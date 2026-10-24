@@ -18,15 +18,15 @@ source. `docs/design.md` D1, D7, D8.
 | `scripts/setup.py` installs everything into `extern/` (JDK 25, Ghidra 12.2, venv, sr2-patcher, SDL3, Wine 10.0 portable + prefix) and builds `games/Raw_Comparison` from `games/ISO` | `setup.py --check` all ok |
 | `patch_game.py` checks the original exe (`.bak`) and the 5 patched files against `manifest/builds.toml` | verify() all ok |
 | The patched game runs headless under Wine, driven by scenarios through the hook (`MUSASHI/dinput.dll`) | `docs/testing/oracle.md` |
-| Lockstep clock: deterministic runs | 2 identical SALU runs over 6 000 steps; probe identical before and after a rebuild |
+| Lockstep clock: deterministic runs; oracle re-qualified on the current target (rule 20) | 3 identical probe runs (46–48 s) and 3 identical SALU runs (12 110 steps, 461–483 s, `.data` dump identical); baselines in `tests/oracle/expected/` |
 | SALU replay plays to the end; laps 1–2 live = header; total and 24 sectors = header at step 11700 | `docs/game/replays.md` |
 | 39 facts re-checked on the originals and on the patched target | `verify_facts.py`, `verify_facts.py --patched`: 0 failures |
 | `src/trace` (shared scenario/trace library) + unit test | `ctest` 100 % |
 
 ## Next, in order
 
-1. Close M0: third identical SALU run (rule 20); Q2 (final times measured
-   or copied from the file?); Q3 (does physics depend on pacing?).
+1. Close M0: Q2 (final times measured or copied from the file?); Q3
+   (does physics depend on pacing?).
 2. Q6: Ghidra scripts on 12.2 (Jython may be gone → PyGhidra); export the
    function list of the patched exe to `analysis/`.
 3. Coverage pass: one-shot `int3` on every known function entry during

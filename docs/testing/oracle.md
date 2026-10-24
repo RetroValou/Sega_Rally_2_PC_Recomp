@@ -31,6 +31,7 @@ prefix into `extern/wine-prefix/` (audio disabled).
 | `src/trace/` | scenario parser + trace writer, shared by the hook and the recompiled build |
 | `tests/oracle/run.py` | runs one scenario on `--target original` (default) or `--target recomp` |
 | `tests/oracle/compare.py` | compares two run folders |
+| `tests/oracle/baseline.py` | writes / checks the committed hashes of a run (`tests/oracle/expected/`) |
 | `tests/oracle/scenarios/` | committed scenarios ([syntax](../../tests/oracle/scenarios/README.md)) |
 | `traces/` | run output, ignored |
 
@@ -84,6 +85,7 @@ on another build.
 | `probe.txt` on a `Raw_Comparison` rebuilt from the ISOs | identical to the runs before the rebuild |
 | Two lockstep runs of the SALU replay, 6 000 steps | identical trace (RNG, car), events, screenshot |
 | SALU replay, wall clock 1x vs 4x | menus identical; RNG diverges at step 2072, car at 2073: pacing changes the state → lockstep |
+| **Re-qualification after removing `frametrace`** (exe `450e5481…`, hook `bedf853f…`, rules.md #20) | 3 runs of `probe.txt` (2 400 steps, 46–48 s each) identical; 3 runs of `replay_salu.txt` (12 110 steps, 483 / 461 / 463 s) identical: trace, 38 events, 5 screenshots, and the 1.1 MB `.data` dump at step 12100 byte for byte. Baselines: `tests/oracle/expected/` |
 | Speed | lockstep with llvmpipe: ~25 steps/s in a race (~0.4× real time), faster in menus |
 
 ## Replay gates

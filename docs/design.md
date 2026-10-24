@@ -210,7 +210,7 @@ Details: [testing/oracle.md](testing/oracle.md),
 
 | | Milestone | Exit criterion | State |
 |---|---|---|---|
-| M0 | Tooling and oracle | game built from ISO; it runs headless under Wine, deterministic, driven by scenarios; traces compared; SALU times = header | **mostly done 2026-10-24**: all but the last point, which is half-proven (laps 1–2 live and end values equal; whether end values are measured is open, study/questions.md #1–2). Rule 20 asks 3 identical runs: 2 done |
+| M0 | Tooling and oracle | game built from ISO; it runs headless under Wine, deterministic, driven by scenarios; traces compared; SALU times = header | **mostly done 2026-10-24**: all but the last point, which is half-proven (laps 1–2 live and end values equal; whether end values are measured is open, study/questions.md #1–2). Rule 20's 3 identical runs: done 2026-10-24 on the frametrace-free target (probe and SALU, `tests/oracle/expected/`) |
 | M1 | Prototype | one recompiled function substituted into the running game under Wine, replay stays in sync | next |
 | M2 | Lifter parity | instruction tests pass; functions under Unicorn match | |
 | M3 | Boot | title and menus natively on Linux, traces equal | |

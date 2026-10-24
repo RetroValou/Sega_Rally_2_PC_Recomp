@@ -1,0 +1,34 @@
+# Baseline of tests/oracle/scenarios/probe.txt (tests/oracle/baseline.py).
+# Hashes only (rules.md #23). Regenerate after re-qualifying the oracle (rules.md #20).
+
+last_step = 2400
+trace_sha256 = "0fe056b02a409dcd95ced547aba8a7ff9f2ab05252c014706f5c9709e23a185d"
+events_sha256 = "b9be20a78627ef4c37652ead5b2ebca1943e6030ed708ee4cc7aa04cbb4961ee"
+
+[made_with]
+"exe_md5" = "450e548198599ad07876ed93017c009f"
+"hook_md5" = "bedf853ff73c689d5522e84289713ae8"
+"scenario_sha256" = "fa55dfc865c14d54e94fc89b9573e1e3de57c5553b288116b5d1b79f63768b6d"
+"wine" = "wine-10.0"
+
+[regions]
+"car0" = "3ac6edf2b1bae2090e8233f575e03da2e75ae99a70c8c8503df8665e79ab2682"
+"car1" = "89059f029cfd1a3f0c2ed72aad5a6cf774da8061e7c3ee73f903dd9b50929cb0"
+"car2" = "8278751e46bf88fadd65307dc9bdb96c585082f4c6221b33451f39a130522c4b"
+"car3" = "8278751e46bf88fadd65307dc9bdb96c585082f4c6221b33451f39a130522c4b"
+"cartab" = "ad483b8a821b003d272b3d2ef347d823f85100fe56ece7b3bfa20a3133df78a3"
+"rng" = "af1688d898fe4bf36da40a0ccd319ba9f6dabf5f995b27b1fa189f73e8c15c87"
+
+[checkpoints]
+"0" = "9674b9ba0c51099519d1e3511b05623cfd9c5ffbf8bd12303649ea6c944f9a8a"
+"1000" = "2b465e96ba465f87b18147e0af3801e90c8615f409a8f6d40f915c21b9acc327"
+"2000" = "5acce124556401796649a0849c38d147e194d8a6c7818e9716ee6b128631ccd2"
+
+[shots]
+"f1200@1200" = "be537876914bc6be"
+"f1500@1500" = "f5bf68ccbea5ac9c"
+"f1800@1800" = "465efb1616515736"
+"f2100@2100" = "314fb90af0bfd188"
+"f300@300" = "91f232686e3d5cf1"
+"f600@600" = "04308ea5bbe86ac9"
+"f900@900" = "8978b4998c069fff"
