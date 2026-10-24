@@ -133,7 +133,8 @@ what is known about the game, with its proof, is in `docs/game/`.
     recompiled. A fact checked on a `*.bak` holds for the target only where
     the patcher left those bytes alone (`verify_facts.py --patched`).
 14. **The milestone order is not optional.**
-    M0 tooling and oracle → M1 prototype (one recompiled function substituted
+    M0 tooling and oracle → M0b tools and methods (docs/design.md §7: no
+    recompilation work before the tools that measure it exist) → M1 prototype (one recompiled function substituted
     into the running game under Wine, replay stays in sync) → M2 lifter parity →
     M3 boot (title and menus natively on Linux) → M4 race (replays match) →
     M5 Linux playable (all screens, inputs, sound) → M6 other platforms (not
@@ -310,6 +311,14 @@ Development is Linux-only. No step may require Windows.
 
 ## Working practice
 
+- **Look before you measure.** Before working on a function or a subsystem
+  (an experiment, an override, its first recompilation), look at it
+  statically: the function that holds it, its callers and callees, its
+  references (Ghidra, `study/ghidra/`), and write what was seen in the
+  study notes. This tells which test to run and which sites matter. What
+  Ghidra shows is a lead (rule 12): a conclusion needs a measurement under
+  the oracle or a test. Whole-game tests (replays, qualification, gates)
+  do not need this step.
 - **Measure before theorising.** Get a measurement that can refute the leading
   theory before changing code. A theory that fits the symptom perfectly is
   still a theory.
@@ -346,3 +355,7 @@ Development is Linux-only. No step may require Windows.
     level gets a test at the lowest level that would have caught it.
     Comparisons use values, never pointers. Changing the plan changes the
     document first.
+33. **Before working on a function or a subsystem, go through
+    `docs/testing/before-you-start.md`**: what it is, whether it is the
+    target's code, whether and when it runs, what can make a comparison
+    lie, what will count as a result, and where it is recorded.

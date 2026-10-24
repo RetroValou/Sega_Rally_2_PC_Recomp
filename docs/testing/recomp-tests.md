@@ -135,6 +135,34 @@ The central test of M1 and M2.
   new check is first seen failing on a deliberate fault (as
   `gate_salu.py` on a 1 ms change).
 
+## Tooling around the levels 🔨 (before M1, see docs/prior-art.md)
+
+- **Progress report** (`tools/report`): for every function of `analysis/`,
+  the highest level it passes (0 to 4), written as JSON; a stored base and
+  a diff against it in every check, so a change shows what got better and
+  what regressed. Optionally HTML.
+- **Noise map**: the fields that differ between qualified oracle runs, or
+  with the hook's activity (FP sites armed or not), found automatically
+  from dumps and left out of every comparison. Replaces hand-written lists
+  of pointer fields (questions #11, #13).
+- **Separate checkers** for vtables, jump tables, global data layout and
+  indirect targets seen at run time (level 0), each with its own report.
+- **Ghidra round trip**: `analysis/*/symbols.toml` loaded into the Ghidra
+  projects, so the study sees names, not `FUN_` labels.
+- **Library tagging**: the statically linked MSVC CRT (FunctionID names
+  such as `__ftol`) tagged once in `analysis/`, across the exe and every
+  screen DLL.
+- **Cold rebuild check**: setup → game → generate → build from scratch,
+  hashes of the generated output and test results in one report.
+- **Seed harvesting at run time**: return addresses found on the stack
+  by the hook (FP sites already do it, docs/game/x87.md) that fall in code
+  Ghidra did not make a function are executed code it missed: seed
+  candidates for `analysis/`, with the run as proof. First measured
+  2026-10-24: 6 of 14 caller addresses seen in probe were outside any
+  Ghidra function.
+- **Function card** (`study/tools/card.py`, ✅): the static answers of
+  docs/testing/before-you-start.md in one call.
+
 ## Order of construction
 
 1. **M1**: level 0 (importer, coverage, determinism); level 1 for the

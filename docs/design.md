@@ -201,8 +201,9 @@ recompiler and its output, from one instruction to the native build:
   update `0x470fd0` **made by the frame gate** `0x4287f0`; nested calls by
   the race manager are not steps ✅. Every scenario command is keyed on it.
 - **Lockstep** (D6): the hook gives the exe a virtual clock so the gate never
-  catches up. Measured: two lockstep runs of the SALU replay are identical
-  over 6 000 steps (RNG, car state, screenshots) ✅; with the wall clock at 1x
+  catches up. Measured: three lockstep runs of the SALU replay are identical
+  over its 12 110 steps (RNG, car state, events, screenshots), the oracle
+  qualification of rules.md #20, `tests/oracle/expected/` ✅; with the wall clock at 1x
   and 4x the RNG diverges at step 2072 and the car object right after ✅.
 - **Gates** (rules.md #25): SALU.SR2 lap and sector times equal its header;
   state traces equal the oracle's; the 31 `.REP` demos complete with equal
@@ -213,7 +214,8 @@ recompiler and its output, from one instruction to the native build:
 | | Milestone | Exit criterion | State |
 |---|---|---|---|
 | M0 | Tooling and oracle | game built from ISO; it runs headless under Wine, deterministic, driven by scenarios; traces compared; SALU times = header | **done 2026-10-24**: target rebuilt without `frametrace` (exe `450e5481…`); 3 identical probe and SALU runs (rule 20, `tests/oracle/expected/`); gate 1 met and automatic, times measured by the simulation (`tests/oracle/gate_salu.py`, 24/24 on 3 runs); physics independent of pacing (SALU 1x vs 4x). Left open, not blocking: FPU 53 vs 24 bit (study/questions.md #5) |
-| M1 | Prototype | one recompiled function substituted into the running game under Wine, replay stays in sync | **next** |
+| M0b | Tools and methods | before any recompilation work: the function card, the progress report with base and diff, the noise map, level 0 checks, the level 1 generator with the native runner, the Ghidra round trip, the CRT tagged, the cold rebuild check (docs/testing/recomp-tests.md § Tooling; docs/prior-art.md); each tool seen failing on a deliberate fault | **next** (owner's direction 2026-10-24); started: function card ✅ |
+| M1 | Prototype | one recompiled function substituted into the running game under Wine, replay stays in sync | after M0b |
 | M2 | Lifter parity | instruction tests pass; functions under Unicorn match | |
 | M3 | Boot | title and menus natively on Linux, traces equal | |
 | M4 | Race | replays match | |
