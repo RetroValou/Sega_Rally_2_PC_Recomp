@@ -26,8 +26,12 @@ negative control (each form's C against another form on the CPU) catches
 255/265. **251/265 match Unicorn on every state.** Real lifter bugs, values
 checked: `imul` never sets CF/OF on overflow (3 forms, 133 uses); PF of
 8/16-bit `shr`/`shl` wrong (34 uses); OF of 8-bit `sbb` (6); SF of
-`repne scasb` / `repe cmpsb` (49). To analyse: `fnstsw` (721 uses) and
-`fnstcw` (14) store a different word. Not relevant: `fyl2x` (Unicorn not a
+`repne scasb` / `repe cmpsb` (49). `fnstsw`: the lifted status word
+has no TOP field and starts with C3 set (CPU: 0x0000, then 0x3000 after
+two loads; lifted: 0x4000); after a real compare (`fcompp`) C0/C2/C3 are
+right — harmless for the game's `fcom; fnstsw ax; test ah` / `sahf`
+patterns (TOP would only reach AF through `sahf`). `fnstcw` alone matches;
+the difference in the full run is unexplained. Not relevant: `fyl2x` (Unicorn not a
 reference), `fisttp` (SSE3, data decoded as code). Fixes go to
 `patches/pcrecomp-*.patch` (rules.md #16); reporting them upstream is the
 owner's call (outward-facing).
