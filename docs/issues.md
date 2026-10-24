@@ -37,7 +37,8 @@ From the sr2-patcher notes; the patch that fixes each is in brackets.
 
 | Difference | Effect | Status |
 |---|---|---|
-| `DDSCL_FPUSETUP` ignored by Wine | x87 at 53 bits instead of 24 | 🔶; replays recorded at 24 bits still play under Wine (by eye). Measure: study/questions.md |
+| `DDSCL_FPUSETUP` ignored by Wine | x87 at 53 bits instead of 24 | ✅ 53-bit measured (`0x027F` on every thread, [game/x87.md](game/x87.md)); forcing 24-bit changes the physics at once (probe, step 1671): the game does not behave the same under Windows and Wine. Size of the effect on SALU: open |
+| SSE estimates `rcpss`/`rsqrtps` (exe 0x46b5a0, 0x46b791; MGameGL) | ~12-bit approximations whose tables differ between CPU vendors 🔶 | measured on one Intel CPU only; effect on the game being measured ([game/x87.md](game/x87.md) Test 3) |
 | Software rendering (llvmpipe) on Xvfb | a race frame takes longer than 1/60 s to draw | lockstep makes it irrelevant for comparisons; runs take ~2× real time |
 | No vblank wait under Wine | the game runs free at 60 Hz on the QPC spin | lockstep replaces the clock |
 | Audio driver disabled in the oracle prefix | no DirectSound device; the game runs without sound ✅ | — |

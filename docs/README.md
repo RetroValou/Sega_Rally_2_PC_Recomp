@@ -11,11 +11,13 @@
 | [game/replays.md](game/replays.md) | replay formats, SALU.SR2, use as the oracle |
 | [game/formats.md](game/formats.md) | file formats |
 | [game/address-map.md](game/address-map.md) | addresses: verified table, then second-hand map, other builds |
+| [game/x87.md](game/x87.md) | floating point: inventory, precision in force, C vs x87 per site (in progress) |
 | [game/patcher.md](game/patcher.md) | sr2-patcher, and the patches allowed in `games/Raw_Comparison` |
 | [game/sources.md](game/sources.md) | where each kind of fact comes from, verification log, corrections |
 | **Testing** | |
 | [testing/oracle.md](testing/oracle.md) | setup, running, the hook, measured properties, the recompiled side's contract |
-| [testing/trace-format.md](testing/trace-format.md) | `trace.txt` and `events.txt` |
+| [testing/trace-format.md](testing/trace-format.md) | `trace.txt`, `events.txt`, `fp_<name>.bin` |
+| [testing/recomp-tests.md](testing/recomp-tests.md) | **binding**: the five test levels of the recompilation and their order |
 | [../tests/oracle/scenarios/README.md](../tests/oracle/scenarios/README.md) | scenario syntax |
 
 Open questions: [../study/questions.md](../study/questions.md). Session

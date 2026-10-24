@@ -24,7 +24,13 @@ source. `docs/design.md` D1, D7, D8.
 | 39 facts re-checked on the originals and on the patched target | `verify_facts.py`, `verify_facts.py --patched`: 0 failures |
 | `src/trace` (shared scenario/trace library) + unit test | `ctest` 100 % |
 
-## In progress — x87 study (docs/game/x87.md)
+## Paused — x87 study (docs/game/x87.md, § Resume has the commands)
+
+Paused 2026-10-24 at the owner's request. Done: Tests 0, 1, 2; Test 3 run
+1 of 9 (`round53` on `fpatan` 0x46b568: no effect at all on SALU). To do:
+8 Test 3 runs, 8 Test 4 runs (~8 min each), then the decision (A/B/C) in
+design.md. Owner's direction to confirm with them: parity mode (bit-exact,
+for developing) + portable mode (like another PC, with tolerances).
 
 - Inventory of the patched modules done (`study/tools/x87_inventory.py`,
   `study/x87_sites.toml`): 3 354 FP sites in 33 modules, mostly the MSVC
@@ -34,9 +40,16 @@ source. `docs/design.md` D1, D7, D8.
 - Hook v2 (SR2T_VERSION 2): `fpu`, `fpcw`, `fpsite`, `fpsse`. Oracle
   re-qualified with it: 3 probe (44–49 s) and 3 SALU (480/479/464 s)
   identical traces, gate 1 met; baselines rewritten.
-- Measured so far: control word 0x027F (53-bit, nearest) on every thread.
+- Measured: control word 0x027F (53-bit, nearest) on every thread and
+  step; forcing 24-bit (what Windows does) changes the physics at once
+  (probe, step 1671). Transcendentals: 0 float mismatches against glibc
+  over ~516 000 SALU results. SSE estimates (rcpss/rsqrtps, exe and
+  MGameGL): never equal to the exact value; effect not yet measured.
 
 ## Next, in order
+
+0. Resume the x87 study (docs/game/x87.md § Resume), then decide.
+   The tests of the recompiler follow docs/testing/recomp-tests.md (rule 32).
 
 1. Q11/Q12: which car fields are heap pointers, which differ with pacing:
    needed to choose the state regions compared against the recomp.
