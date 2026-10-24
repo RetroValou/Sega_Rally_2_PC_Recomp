@@ -1,4 +1,4 @@
-# Trace format (version 1)
+# Trace format (version 2)
 
 Written by `src/trace/sr2trace.c`, the same code on both sides (the hook in
 the original, the recompiled build). Read by `tests/oracle/compare.py`.
@@ -15,13 +15,17 @@ the original, the recompiled build). Read by `tests/oracle/compare.py`.
 
 - Header: version, side, sampling period, then every region in order
   (`name:addr:len`, `name:*ptr+off:len` for a pointer, `name:count:addr`
-  for a call counter).
+  for a call counter, `name:fp:module:addr` for an FP site, and `fpcw,mxcsr`
+  last when the scenario has `fpu`).
 - One line per step N (every `every` steps), written at the **start** of
   step N, so it is the state after step N−1 and the commands of step N.
 - A region of 4 bytes or less prints its little-endian value in hex; a
   longer region prints the 64-bit FNV-1a of its bytes; `-` means a null
   pointer, `?` unreadable memory.
-- Counters print the number of calls since the start, in decimal.
+- Counters and FP sites print the number of calls / executions since the
+  start, in decimal.
+- With `fpu`: `fpcw=<hex>` and `mxcsr=<hex>`, the main thread's x87 control
+  word and MXCSR at the start of the step (version 2).
 
 Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 `cartab` (`0x4d64bc`, 32), `car0`..`car3` (the four first car objects,
@@ -41,11 +45,35 @@ Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 | `dump <name> <addr> <len>` | memory written to `dump_<name>_<step>.bin` |
 | `call <name> from <ret>` | a `logcalls` function was entered, with its return address |
 | `mark <text>` | scenario marker |
+| `fpu context flags …` | which FPU parts the exception context carries (original side, once) |
+| `fpcw <hex> (precision …, rounding …) mxcsr <hex>` | the control word changed (with `fpu`) |
+| `fpu thread <tid> cw=<hex> mxcsr=<hex>` | another thread's FPU state, sampled every 1000 steps (with `fpu`) |
+| `fpsite <name> armed at <addr> (<module> <addr>)` / `disarmed` | an FP site follows its module |
+| `fpsite <name> executions <n> recorded <m>` | at quit: how many executions, how many records |
 | `quit` | end of the scenario |
 | `ERROR …` | the hook disabled itself (wrong build…) |
 
 `compare.py` ignores the `hook` line and handles, which differ between
 sides and runs.
+
+## fp_<name>.bin (version 2)
+
+One 64-byte little-endian record per execution of an FP site (every
+execution up to 262 144, then one in 64; `step` says which):
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | step |
+| 4 | 2 | x87 control word before the instruction |
+| 6 | 1 | kind: 0 x87, 1 SSE |
+| 7 | 1 | 1 when the mode changed the result |
+| 8 | 4 | MXCSR before |
+| 12 | 20 | inputs: x87 ST0, ST1 (10 bytes each, 80-bit); SSE: the source, 16 bytes |
+| 32 | 20 | outputs after the instruction: x87 ST0, ST1; SSE: the destination, 16 bytes |
+| 52 | 10 | the value the mode wrote (x87: first changed output; SSE: first 10 bytes) |
+| 62 | 2 | padding |
+
+Read by `study/tools/x87_compare.py`. Game data: never committed.
 
 ## Compatibility
 

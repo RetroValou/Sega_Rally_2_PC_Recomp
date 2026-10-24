@@ -3,7 +3,7 @@
 ROOT   := ../../..
 OUT    := $(ROOT)/build/hook
 CC     := i686-w64-mingw32-gcc
-CFLAGS := -std=c99 -O2 -Wall -Wextra -Wno-cast-function-type -I$(ROOT)/src/trace
+CFLAGS := -std=c99 -O2 -msse2 -mfpmath=sse -Wall -Wextra -Wno-cast-function-type -I$(ROOT)/src/trace
 SRC    := sr2hook.c $(ROOT)/src/trace/sr2trace.c
 
 $(OUT)/dinput.dll: $(SRC) $(ROOT)/src/trace/sr2trace.h Makefile

@@ -16,6 +16,16 @@ trace <name> <addr> <len>              hash (or value if len <= 4) of memory, ev
 trace <name> *<addr>+<off> <len>       same, through the pointer stored at addr
 count <name> <addr>                    number of calls of a function, in every trace line
 logcalls <name> <addr> <from> <to>     count, and log each call between two steps with its caller
+fpu                                    x87 control word and MXCSR in every trace line (v2)
+fpcw <word>                            load this x87 control word at the start of every step (v2)
+fpsite <name> <module> <addr> <mode> [<arg>] [st0|st1|st01]
+                                       one FP instruction (module "exe" or a DLL name, address at
+                                       its preferred base): counted, inputs/outputs recorded in
+                                       fp_<name>.bin; mode log | round53 | round24 | ulp53 N |
+                                       ulp24 N | rel X changes the given outputs (default st0) (v2)
+fpsse <name> <module> <addr> <xmm dst> <xmmN|reg+disp> log|exact
+                                       an SSE estimate (rcpss, rsqrtps...); exact = replaced by
+                                       the correctly rounded 1/x or 1/sqrt(x) (v2)
 
 <step> tap <KEY> [<steps>]             press for <steps> steps (default 4)
 <step> down <KEY>  |  <step> up <KEY>  hold / release

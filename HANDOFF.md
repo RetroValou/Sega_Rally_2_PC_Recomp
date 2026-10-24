@@ -24,6 +24,18 @@ source. `docs/design.md` D1, D7, D8.
 | 39 facts re-checked on the originals and on the patched target | `verify_facts.py`, `verify_facts.py --patched`: 0 failures |
 | `src/trace` (shared scenario/trace library) + unit test | `ctest` 100 % |
 
+## In progress — x87 study (docs/game/x87.md)
+
+- Inventory of the patched modules done (`study/tools/x87_inventory.py`,
+  `study/x87_sites.toml`): 3 354 FP sites in 33 modules, mostly the MSVC
+  CRT linked into every screen DLL; the exe has the 18 announced
+  transcendentals and also 2 SSE estimates (`rcpss` 0x46b5a0, `rsqrtps`
+  0x46b791); MGameGL 14, MGLBackground 1, Options 1.
+- Hook v2 (SR2T_VERSION 2): `fpu`, `fpcw`, `fpsite`, `fpsse`. Oracle
+  re-qualified with it: 3 probe (44–49 s) and 3 SALU (480/479/464 s)
+  identical traces, gate 1 met; baselines rewritten.
+- Measured so far: control word 0x027F (53-bit, nearest) on every thread.
+
 ## Next, in order
 
 1. Q11/Q12: which car fields are heap pointers, which differ with pacing:
@@ -67,6 +79,13 @@ baselines, whether `MGameGL.dll` is loaded at all.
   addresses (frametrace loaded `kernel32.dll` and allocated, so the heap
   moved). `car0a` probably holds pointers 🔶 — **a trace region that holds
   pointers cannot match between oracle and recomp**; see questions #11.
+- Heap addresses can differ between two oracle runs with the same hook
+  (3 dwords of `.data` holding one COM pointer, run 1 vs runs 2-3 of the
+  v2 re-qualification), while the traces are identical. Compare values,
+  never pointers.
+- `car+0x6f8` takes pointer-like values without FP sites and stays 0 with
+  them, while position, velocity and RNG are identical: probably
+  uninitialised stack data copied into the car (Q13).
 - An old probe run (13:37) differs from today's at step 1668: it was made
   with a hook from before lockstep (`hook_md5` 183b…), not comparable. Only
   runs with the same hook, exe and scenario hashes may be compared.

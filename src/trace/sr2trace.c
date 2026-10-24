@@ -89,7 +89,12 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
     int lineno = 0;
     size_t i;
 
-    t->ncmds = t->next = t->nregions = t->ncounters = 0;
+    t->ncmds = t->next = t->nregions = t->ncounters = t->nfpsites = 0;
+    t->fpu = t->force_cw = 0;
+    t->frame = 0;
+    t->quit = 0;
+    memset(t->keys, 0, sizeof t->keys);
+    memset(t->release_at, 0, sizeof t->release_at);
     t->every = 1;
     t->speed = 1;
     t->lockstep = 1;
@@ -139,6 +144,53 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
             c->n = 0;
             c->log_from = log ? (uint32_t)strtoul(tok[3], NULL, 0) : 1;
             c->log_to = log ? (uint32_t)strtoul(tok[4], NULL, 0) : 0;
+        } else if (!strcmp(tok[0], "fpsite") || !strcmp(tok[0], "fpsse")) {
+            /* fpsite <name> <module> <addr> <mode> [<arg>] [st0|st1|st01]
+             * fpsse  <name> <module> <addr> <xmm dst> <xmm src|reg+disp> <mode> */
+            static const char *const MODES[] = {"log", "round53", "round24", "ulp53", "ulp24", "rel", "exact"};
+            sr2t_fpsite *fs;
+            int sse = !strcmp(tok[0], "fpsse"), m, a = sse ? 6 : 4;
+            if (n < a + 1 || t->nfpsites >= SR2T_MAX_FPSITES)
+                BAD("fpsite <name> <module> <addr> <mode> [<arg>] [st0|st1|st01]  |  "
+                    "fpsse <name> <module> <addr> <xmm> <src> <mode>  (max 64)");
+            fs = &t->fpsites[t->nfpsites];
+            memset(fs, 0, sizeof *fs);
+            snprintf(fs->name, sizeof fs->name, "%s", tok[1]);
+            snprintf(fs->module, sizeof fs->module, "%s", tok[2]);
+            fs->addr = (uint32_t)strtoul(tok[3], NULL, 0);
+            for (m = 0; m < (int)(sizeof MODES / sizeof *MODES) && strcmp(tok[a], MODES[m]); m++)
+                ;
+            if (m == (int)(sizeof MODES / sizeof *MODES) || (sse && m != SR2T_FP_LOG && m != SR2T_FP_EXACT) ||
+                (!sse && m == SR2T_FP_EXACT))
+                BAD("fpsite modes: log round53 round24 ulp53 ulp24 rel; fpsse modes: log exact");
+            fs->mode = m;
+            fs->outs = SR2T_FP_ST0;
+            if (sse) {
+                if (strncmp(tok[4], "xmm", 3))
+                    BAD("fpsse: destination must be xmm0..xmm7");
+                fs->sse = 1;
+                fs->sse_dst = atoi(tok[4] + 3);
+                snprintf(fs->sse_src, sizeof fs->sse_src, "%s", tok[5]);
+            } else {
+                int k;
+                for (k = a + 1; k < n; k++)
+                    if (!strcmp(tok[k], "st0"))
+                        fs->outs = SR2T_FP_ST0;
+                    else if (!strcmp(tok[k], "st1"))
+                        fs->outs = SR2T_FP_ST1;
+                    else if (!strcmp(tok[k], "st01"))
+                        fs->outs = SR2T_FP_ST0 | SR2T_FP_ST1;
+                    else
+                        fs->arg = strtod(tok[k], NULL);
+            }
+            t->nfpsites++;
+        } else if (!strcmp(tok[0], "fpu")) {
+            t->fpu = 1;
+        } else if (!strcmp(tok[0], "fpcw")) {
+            if (n != 2)
+                BAD("fpcw <control word>");
+            t->force_cw = 1;
+            t->cw_value = (uint32_t)strtoul(tok[1], NULL, 0) & 0xffff;
         } else if (!strcmp(tok[0], "every")) {
             if (n != 2 || !(t->every = (uint32_t)strtoul(tok[1], NULL, 0)))
                 BAD("every <n>");
@@ -232,6 +284,11 @@ int sr2t_open(sr2t *t, const char *outdir, const char *target, sr2t_read_fn read
     }
     for (i = 0; i < t->ncounters; i++)
         fprintf(t->trace, "%s%s:count:0x%x", i || t->nregions ? "," : "", t->counters[i].name, t->counters[i].addr);
+    for (i = 0; i < t->nfpsites; i++)
+        fprintf(t->trace, "%s%s:fp:%s:0x%x", i || t->nregions || t->ncounters ? "," : "", t->fpsites[i].name,
+                t->fpsites[i].module, t->fpsites[i].addr);
+    if (t->fpu)
+        fprintf(t->trace, "%sfpcw,mxcsr", t->nregions || t->ncounters || t->nfpsites ? "," : "");
     fputc('\n', t->trace);
     return 0;
 }
@@ -350,6 +407,10 @@ int sr2t_step(sr2t *t, char *shot_name, int shot_len)
             write_region(t, &t->regions[i]);
         for (i = 0; i < t->ncounters; i++)
             fprintf(t->trace, " %s=%u", t->counters[i].name, t->counters[i].n);
+        for (i = 0; i < t->nfpsites; i++)
+            fprintf(t->trace, " %s=%u", t->fpsites[i].name, t->fpsites[i].n);
+        if (t->fpu)
+            fprintf(t->trace, " fpcw=%04x mxcsr=%04x", t->fpcw, t->mxcsr);
         fputc('\n', t->trace);
     }
     if (act & SR2T_ACT_QUIT) {

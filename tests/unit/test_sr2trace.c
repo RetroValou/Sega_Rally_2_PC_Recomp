@@ -77,7 +77,7 @@ int main(int argc, char **argv)
 
     snprintf(path, sizeof path, "%s/trace.txt", dir);
     trace = slurp(path);
-    CHECK(trace && strstr(trace, "# sr2trace 1 target=unit"));
+    CHECK(trace && strstr(trace, "# sr2trace 2 target=unit"));
     CHECK(trace && strstr(trace, "\n0 v=12345678 p="));
     CHECK(trace && strstr(trace, " c=4\n"));
     snprintf(path, sizeof path, "%s/events.txt", dir);
@@ -91,6 +91,40 @@ int main(int argc, char **argv)
         fclose(f);
     free(trace);
     free(events);
+
+    /* version 2: floating-point study directives */
+    snprintf(path, sizeof path, "%s/scenario_fp.txt", dir);
+    f = fopen(path, "w");
+    fputs("fpu\nfpcw 0x007f\ntrace v 0x1000 4\n"
+          "fpsite s1 exe 0x47a303 log\n"
+          "fpsite s2 MGameGL.dll 0x100042b8 ulp24 4 st01\n"
+          "fpsse r1 exe 0x46b5a0 xmm0 esp+4 exact\n"
+          "1 quit\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == 0);
+    CHECK(t.fpu && t.force_cw && t.cw_value == 0x7f && t.nfpsites == 3);
+    CHECK(t.fpsites[0].mode == SR2T_FP_LOG && t.fpsites[0].outs == SR2T_FP_ST0 && t.fpsites[0].addr == 0x47a303);
+    CHECK(t.fpsites[1].mode == SR2T_FP_ULP24 && t.fpsites[1].arg == 4 && t.fpsites[1].outs == 3 &&
+          !strcmp(t.fpsites[1].module, "MGameGL.dll"));
+    CHECK(t.fpsites[2].sse && t.fpsites[2].sse_dst == 0 && !strcmp(t.fpsites[2].sse_src, "esp+4") &&
+          t.fpsites[2].mode == SR2T_FP_EXACT);
+    CHECK(sr2t_open(&t, dir, "unit", read_mem, NULL) == 0);
+    t.fpcw = 0x027f;
+    t.fpsites[0].n = 7;
+    sr2t_step(&t, shot, sizeof shot);
+    sr2t_step(&t, shot, sizeof shot);
+    sr2t_close(&t);
+    snprintf(path, sizeof path, "%s/trace.txt", dir);
+    trace = slurp(path);
+    CHECK(trace && strstr(trace, "s1:fp:exe:0x47a303") && strstr(trace, ",fpcw,mxcsr\n"));
+    CHECK(trace && strstr(trace, "\n0 v=12345678 s1=7 s2=0 r1=0 fpcw=027f mxcsr=0000\n"));
+    free(trace);
+    snprintf(path, sizeof path, "%s/scenario_bad.txt", dir);
+    f = fopen(path, "w");
+    fputs("fpsse r exe 0x46b5a0 xmm0 esp+4 round53\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == -1);
+
     printf("%s (%d failure(s))\n", failures ? "FAILED" : "ok", failures);
     return failures != 0;
 }

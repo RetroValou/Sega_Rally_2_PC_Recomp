@@ -20,11 +20,12 @@
 extern "C" {
 #endif
 
-#define SR2T_VERSION 1
+#define SR2T_VERSION 2
 #define SR2T_MAX_CMDS 4096
 #define SR2T_MAX_REGIONS 32
 #define SR2T_NAME 32
 #define SR2T_MAX_COUNTERS 16
+#define SR2T_MAX_FPSITES 64
 
 /* Reads len bytes of guest memory at addr; returns 0 on success, -1 if any
  * byte is unmapped. The original side reads the process, the recompiled side
@@ -65,6 +66,36 @@ typedef struct {
     uint32_t log_from, log_to;  /* logcalls: steps in which every call is logged with its caller */
 } sr2t_counter;
 
+/* Floating-point study site (version 2): one instruction of a module, given
+ * at the module's preferred base. Each execution is counted; its x87 (or
+ * SSE) inputs and outputs are recorded by the caller in <outdir>/fp_<name>.bin
+ * (docs/testing/trace-format.md) and, unless mode is LOG, the result is
+ * replaced as the mode says. The caller implements all of it; sr2trace only
+ * parses the directive and prints n in every trace line. */
+enum sr2t_fpmode {
+    SR2T_FP_LOG,                /* observe only */
+    SR2T_FP_ROUND53,            /* result rounded to double (what C double gives) */
+    SR2T_FP_ROUND24,            /* result rounded to float */
+    SR2T_FP_ULP53,              /* result + arg ulps of a double */
+    SR2T_FP_ULP24,              /* result + arg ulps of a float */
+    SR2T_FP_REL,                /* result * (1 + arg) */
+    SR2T_FP_EXACT               /* SSE estimate replaced by the exact 1/x or 1/sqrt(x) in float */
+};
+#define SR2T_FP_ST0 1           /* which x87 outputs a mode changes */
+#define SR2T_FP_ST1 2
+typedef struct {
+    char name[SR2T_NAME];
+    char module[SR2T_NAME];     /* "exe" or a DLL file name (case-insensitive) */
+    uint32_t addr;              /* at the module's preferred base */
+    int mode;
+    double arg;
+    int outs;                   /* SR2T_FP_ST0 | SR2T_FP_ST1 (x87; default ST0) */
+    int sse;                    /* 1: SSE estimate (fpsse) */
+    int sse_dst;                /* destination xmm register */
+    char sse_src[16];           /* "xmmN" or "<reg>+<disp>" (memory operand) */
+    uint32_t n;                 /* executions */
+} sr2t_fpsite;
+
 typedef struct {
     sr2t_cmd cmds[SR2T_MAX_CMDS];
     int ncmds, next;
@@ -72,6 +103,12 @@ typedef struct {
     int nregions;
     sr2t_counter counters[SR2T_MAX_COUNTERS];
     int ncounters;
+    sr2t_fpsite fpsites[SR2T_MAX_FPSITES];
+    int nfpsites;
+    int fpu;                    /* "fpu": print fpcw/mxcsr (set by the caller each step) in every line */
+    uint32_t fpcw, mxcsr;       /* the main thread's x87 control word and MXCSR at this step */
+    int force_cw;               /* "fpcw <v>": the caller loads cw_value at the start of every step */
+    uint32_t cw_value;
     uint32_t every;             /* trace every N frames (default 1) */
     uint32_t frame;             /* frames seen so far */
     uint8_t keys[256];          /* injected key state, 0x80 = down */
