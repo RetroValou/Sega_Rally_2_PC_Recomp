@@ -134,10 +134,11 @@ what is known about the game, with its proof, is in `docs/game/`.
     the patcher left those bytes alone (`verify_facts.py --patched`).
 14. **The milestone order is not optional.**
     M0 tooling and oracle → M0b tools and methods (docs/design.md §7: no
-    recompilation work before the tools that measure it exist) → M1 prototype (one recompiled function substituted
-    into the running game under Wine, replay stays in sync) → M2 lifter parity →
-    M3 boot (title and menus natively on Linux) → M4 race (replays match) →
-    M5 Linux playable (all screens, inputs, sound) → M6 other platforms (not
+    recompilation work before the tools that measure it exist) → M1
+    prototype (one recompiled function substituted into the running game
+    under Wine, replay stays in sync) → M2 whole exe lifted, running under
+    Wine against the oracle → M3 boot (title and menus natively on Linux)
+    → M4 race (replays match) → M5 Linux playable (all screens, inputs, sound) → M6 other platforms (not
     designed yet). Within M3 to M5 the order of work is: file loader,
     system-API layer, exe, screen DLLs shortest first, race code last.
     A milestone is met at its exit criterion, not when the work feels finished.

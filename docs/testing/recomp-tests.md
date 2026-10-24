@@ -163,11 +163,23 @@ The central test of M1 and M2.
 - **Function card** (`study/tools/card.py`, ✅): the static answers of
   docs/testing/before-you-start.md in one call.
 
-## Order of construction
+## Order of construction (plan validated 2026-10-24)
 
-1. **M1**: level 0 (importer, coverage, determinism); level 1 for the
-   forms of the RNG `0x46b5f0` and of one float function, with the native
-   runner; level 3 for one function, with the early stop.
-2. **M2**: level 1 for every form and the synthetic MSVC 6 corpus;
-   `capture` and level 2; bisection; then shadow execution.
-3. **M3+**: level 4, reusing the scenarios, baselines and gates.
+pcrecomp (design D9) provides the lifter and its Unicorn differential
+tests, so the levels are built around it rather than around a lifter of
+ours.
+
+1. **M0b**: level 0 (catalog pcrecomp ∪ Ghidra ∪ run-time callers, each
+   entry with its proof; coverage, determinism, decoder consensus);
+   level 1 = pcrecomp's `difftest` on every instruction form of the exe,
+   plus x87/SSE forms against the real CPU (native runner); the tooling
+   above (progress report, noise map, demos as scenarios, DirectDraw /
+   Direct3D call recorder).
+2. **M1**: level 3 for one function (`substitute`, early stop), then for
+   subtrees, with bisection. Level 2 (Unicorn per function) stays for pure
+   functions whose context is easy to capture; in-game substitution is the
+   main function-level test.
+3. **M2**: level 3 at the scale of the whole exe (native32 host under
+   Wine), then of each DLL; shadow execution if bisection is too slow.
+4. **M3+**: level 4, reusing the scenarios, baselines, gates and the
+   recorder's corpus for `src/dx6`.

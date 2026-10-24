@@ -29,7 +29,7 @@ FP study), trace format 3. Its last re-qualification is the batch of
 2026-10-24 night (probe ×3, SALU ×3 in `traces/qual4/`): check it with
 `tests/oracle/baseline.py check` before comparing anything new.
 
-## Proposed plan of attack (awaiting the owner's agreement)
+## Plan of attack (validated by the owner 2026-10-24; design.md §7)
 
 Same milestone order as design.md §7; what changes is *how*: pcrecomp
 replaces writing a lifter, in-game substitution replaces Unicorn as the

@@ -216,13 +216,13 @@ recompiler and its output, from one instruction to the native build:
 | | Milestone | Exit criterion | State |
 |---|---|---|---|
 | M0 | Tooling and oracle | game built from ISO; it runs headless under Wine, deterministic, driven by scenarios; traces compared; SALU times = header | **done 2026-10-24**: target rebuilt without `frametrace` (exe `450e5481…`); 3 identical probe and SALU runs (rule 20, `tests/oracle/expected/`); gate 1 met and automatic, times measured by the simulation (`tests/oracle/gate_salu.py`, 24/24 on 3 runs); physics independent of pacing (SALU 1x vs 4x). Left open, not blocking: FPU 53 vs 24 bit (study/questions.md #5) |
-| M0b | Tools and methods | before any recompilation work: the function card, the progress report with base and diff, the noise map, level 0 checks, the level 1 generator with the native runner, the Ghidra round trip, the CRT tagged, the cold rebuild check (docs/testing/recomp-tests.md § Tooling; docs/prior-art.md); each tool seen failing on a deliberate fault | **next** (owner's direction 2026-10-24); started: function card ✅ |
-| M1 | Prototype | one recompiled function substituted into the running game under Wine, replay stays in sync | after M0b |
-| M2 | Lifter parity | instruction tests pass; functions under Unicorn match | |
+| M0b | Tools and methods | before any recompilation work: instruction conformance (pcrecomp's `difftest` on our forms; x87/SSE against the real CPU), the function catalog with proofs (pcrecomp ∪ Ghidra ∪ run-time callers) and its level-0 checks, the progress report with base and diff, the noise map, the `.REP` demos and menu paths as scenarios with baselines, the DirectDraw/Direct3D call recorder, the function card ✅; each tool seen failing on a deliberate fault | **next**; plan validated by the owner 2026-10-24 |
+| M1 | Prototype | one function lifted by pcrecomp runs inside the game under Wine (hook directive `substitute`): the RNG `0x46b5f0`, then the FP helpers (settles questions #15); SALU and probe equal their baselines, with early stop and automatic bisection | after M0b |
+| M2 | Whole exe lifted, under Wine | pcrecomp's `native32` host ported to GCC (patch in `patches/`), the lifted exe runs with the native DLLs, traced by `src/trace` (`--target recomp`); probe, SALU and the demos equal the oracle; then the DLLs lifted one by one | |
 | M3 | Boot | title and menus natively on Linux, traces equal | |
 | M4 | Race | replays match | |
 | M5 | Linux playable | all screens, input, sound | |
 | M6 | Other platforms | not designed yet | |
 
-Within M3–M5: file loader, system-API layer, exe, screen DLLs shortest
+Within M3–M5: file loader, system-API layer (`src/win32`, then `src/dx6` checked against the M0b recorder's corpus), exe, screen DLLs shortest
 first, race code last.
