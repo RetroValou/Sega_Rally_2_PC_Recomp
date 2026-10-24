@@ -373,9 +373,28 @@ def step_jdk() -> None:
     record("jdk", version=JDK_VERSION, url=url, path=str(final))
 
 
+def install_jython(final: Path) -> None:
+    """Ghidra 12 ships Jython as an optional extension (study/ghidra/*.py need it):
+    unpacked from Ghidra's own archive into Ghidra/Extensions, nothing downloaded."""
+    dest = final / "Ghidra" / "Extensions" / "Jython"
+    if dest.exists():
+        return
+    zips = sorted((final / "Extensions" / "Ghidra").glob("*_Jython.zip"))
+    if not zips:
+        warn("Ghidra's Jython extension not found: study/ghidra/*.py will not run")
+        return
+    if ARGS.dry_run:
+        log(f"would unpack {zips[0].name}")
+        return
+    with zipfile.ZipFile(zips[0]) as z:
+        z.extractall(final / "Ghidra" / "Extensions")
+    log("Jython extension installed into Ghidra")
+
+
 def step_ghidra() -> None:
     final = EXTERN / "ghidra"
     if is_installed("ghidra", final):
+        install_jython(final)
         log("ghidra already installed")
         return
     if platform.machine() != "x86_64":
@@ -390,6 +409,7 @@ def step_ghidra() -> None:
         for f in final.glob("Ghidra/Features/Decompiler/os/*/decompile"):
             f.chmod(f.stat().st_mode | 0o111)
         GHIDRA_PROJ.mkdir(parents=True, exist_ok=True)
+        install_jython(final)
     record("ghidra", version=GHIDRA_VERSION, url=url, path=str(final))
 
 
@@ -561,6 +581,7 @@ def check() -> int:
            f"(java {java_major(java)})" if java.exists() else "")
     analyze = EXTERN / "ghidra" / "support" / "analyzeHeadless"
     report(analyze.exists(), f"ghidra {GHIDRA_VERSION}")
+    report((EXTERN / "ghidra" / "Ghidra" / "Extensions" / "Jython").is_dir(), "ghidra Jython extension (study/ghidra/*.py)")
     if analyze.exists() and java.exists():
         env = dict(os.environ, JAVA_HOME=str(JDK_DIR))
         try:

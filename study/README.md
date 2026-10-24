@@ -8,6 +8,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | Path | Content |
 |---|---|
 | `reference/` | the notes this knowledge started from, kept as received (French digest of the sr2-patcher docs, research notes of 2026-10-22, tree proposal). Second-hand: 🔶 until checked |
+| `x87_sites.toml` | the FP-site inventory (addresses, mnemonics) |
 | `wip.md` | **work in progress**: each started, unfinished task, where it stopped, how to resume |
 | `tools/` | analysis scripts (Python, run with `extern/venv/bin/python`) |
 | `ghidra/` | Ghidra headless scripts and `run.sh`; projects go to `generated/ghidra-projects/` (ignored) |
@@ -19,18 +20,22 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 
 | Tool | Use |
 |---|---|
-| `tools/verify_facts.py` | re-checks on the binaries every fact marked "proof: verify_facts" (39 checks) |
+| `tools/verify_facts.py` | re-checks every fact marked "proof: verify_facts" (39 checks) on the `.bak` originals, or with `--patched` on the target |
+| `tools/x87_inventory.py` | FP instructions of every patched module → `x87_sites.toml` (docs/game/x87.md) |
+| `tools/x87_scenarios.py`, `x87_compare.py`, `x87_effect.py` | the x87 study: scenarios with FP sites, C vs x87 per site, effect on the game |
 | `tools/sr2replay.py` | decodes `.SR2` / `.REP` replays: header, times, 5 input channels |
 | `tools/wine_trace_summary.py` | counts the DirectX methods in a Wine log (`run.py --winedebug +ddraw,+dsound,+dinput`) |
 | `tools/analysis/pe.py` | minimal PE reader shared by the scripts below |
 | `tools/analysis/missing_entries.py` | code pointers in data that Ghidra does not know as functions (seed candidates) |
 | `tools/analysis/vtables.py`, `com_calls.py`, `dx_guid_refs.py` | vtables, COM calls by object, DirectX GUIDs referenced |
-| `ghidra/run.sh` + `DumpAll.py`, `Stats.py`, `HashFuncs.py`, `FindRefs.py`, `Dec.py`, `Range.py`, `Fails.py` | headless Ghidra: decompile all, statistics, function hashes, references; outputs go to `generated/` |
+| `ghidra/run.sh` + `DumpAll.py`, `Stats.py`, `HashFuncs.py`, `FindRefs.py`, `Dec.py`, `Range.py`, `Fails.py`, `FpCallers.py` | headless Ghidra: decompile all, statistics, function hashes, references, callers of FP sites; outputs go to `generated/` |
 | `tests/oracle/` (shared) | run the original under Wine with counters, call logs, dumps: the main way to observe behaviour |
 
 The Ghidra scripts are Jython (`# @runtime Jython`) and were written for
-Ghidra 11.0.3; `setup.py` installs Ghidra 12.2 with JDK 25. Whether they run
-unchanged is ❓ (questions.md #6).
+Ghidra 11.0.3; `setup.py` installs Ghidra 12.2 with JDK 25 and unpacks its
+Jython extension (Ghidra 12 does not install it by default), so they run
+(`FpCallers.py` checked 2026-10-24; the older scripts not each re-run).
+Projects go to `generated/ghidra-projects/` (questions.md #6, closed).
 
 Pseudo-C, disassembly listings, dumps and screenshots are game-derived:
 they go to `generated/` or `traces/`, never into this folder (rules.md #4, #9).
