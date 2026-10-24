@@ -1,0 +1,605 @@
+#!/usr/bin/env python3
+"""setup.py — installs the project's external tools into extern/ (Linux only).
+
+Everything that is not a system package goes under extern/ (git-ignored):
+    extern/jdk17/          Temurin JDK 17 (needed by Ghidra 11.0.3)
+    extern/ghidra/         Ghidra 11.0.3, headless decompilation
+    extern/venv/           Python venv made with uv: unicorn, capstone, pefile, Pillow
+    extern/sr2-patcher/    pairomaniac/sr2-patcher (MIT), via scripts/download_patch.py
+    extern/sdl3/           SDL3 sources (built later by CMake)
+    extern/env.sh          source it: JAVA_HOME, GHIDRA_HOME, GHIDRA_PROJ, PATH
+    extern/installed.json  what was installed, from where, which version
+
+Prerequisites: Python 3 and uv (https://docs.astral.sh/uv/). Nothing else is
+needed to run this script; pip and python3-venv are not used.
+
+System packages (wine, Xvfb, xdotool, mingw-w64...) cannot live in extern/:
+they are detected, and installed with sudo after confirmation (or --yes).
+
+Usage:
+    ./setup.py                  everything
+    ./setup.py --list           list components
+    ./setup.py --check          verify what is installed, change nothing
+    ./setup.py --only ghidra    one or several components (comma separated;
+                                ghidra implies jdk)
+    ./setup.py --skip sdl3,system
+    ./setup.py --dry-run        print what would be done, download nothing
+    ./setup.py --wine-prefix    also create the disposable Wine prefix
+                                ~/.wine-sr2 (outside extern/, see rules.md)
+
+Downloads are pinned (URL + SHA-256). The first download of a file records its
+hash in manifest/deps.sha256 (commit that file); later runs refuse a mismatch.
+Override a URL with SR2_JDK_URL / SR2_GHIDRA_URL if a mirror is needed.
+"""
+from __future__ import annotations
+
+import argparse
+import datetime
+import hashlib
+import json
+import os
+import platform
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tarfile
+import urllib.request
+import zipfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+EXTERN = ROOT / "extern"
+CACHE = EXTERN / ".cache"
+PINS = ROOT / "manifest" / "deps.sha256"
+STATE = EXTERN / "installed.json"
+GHIDRA_PROJ = ROOT / "generated" / "ghidra-projects"
+
+# ----------------------------------------------------------------- versions
+JDK_VERSION = "17.0.21+9"
+_JDK_ARCH = {"x86_64": "x64", "aarch64": "aarch64"}
+JDK_URL = (
+    "https://github.com/adoptium/temurin17-binaries/releases/download/"
+    "jdk-17.0.21%2B9/OpenJDK17U-jdk_{arch}_linux_hotspot_17.0.21_9.tar.gz"
+)
+GHIDRA_VERSION = "12.2"
+GHIDRA_URL = (
+    "https://github.com/NationalSecurityAgency/ghidra/releases/download/"
+    "Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip"
+)
+SDL3_URL = "https://github.com/libsdl-org/SDL"
+SDL3_TAG = "release-3.2.0"
+PIP_PACKAGES = ["unicorn", "capstone", "pefile", "Pillow"]
+
+# command -> package name per package manager
+SYSTEM = {
+    "git":                 {"apt": "git", "dnf": "git", "pacman": "git"},
+    "cmake":               {"apt": "cmake", "dnf": "cmake", "pacman": "cmake"},
+    "ninja":               {"apt": "ninja-build", "dnf": "ninja-build", "pacman": "ninja"},
+    "gcc":                 {"apt": "build-essential", "dnf": "gcc-c++", "pacman": "base-devel"},
+    "wine":                {"apt": "wine", "dnf": "wine", "pacman": "wine"},
+    "Xvfb":                {"apt": "xvfb", "dnf": "xorg-x11-server-Xvfb", "pacman": "xorg-server-xvfb"},
+    "xdotool":             {"apt": "xdotool", "dnf": "xdotool", "pacman": "xdotool"},
+    "import":              {"apt": "imagemagick", "dnf": "ImageMagick", "pacman": "imagemagick"},
+    "ffmpeg":              {"apt": "ffmpeg", "dnf": "ffmpeg-free", "pacman": "ffmpeg"},
+    "xdpyinfo":            {"apt": "x11-utils", "dnf": "xorg-x11-utils", "pacman": "xorg-xdpyinfo"},
+    "glxinfo":             {"apt": "mesa-utils", "dnf": "mesa-demos", "pacman": "mesa-utils"},
+    "i686-w64-mingw32-gcc": {"apt": "mingw-w64", "dnf": "mingw32-gcc", "pacman": "mingw-w64-gcc"},
+}
+
+COMPONENTS = ["system", "jdk", "ghidra", "venv", "sr2-patcher", "sdl3"]
+DEPENDS = {"ghidra": ["jdk"]}
+
+ARGS: argparse.Namespace
+
+
+# ------------------------------------------------------------------ helpers
+def log(msg: str) -> None:
+    print(f"[setup] {msg}", flush=True)
+
+
+def warn(msg: str) -> None:
+    print(f"[setup] ATTENTION: {msg}", file=sys.stderr, flush=True)
+
+
+class SetupError(Exception):
+    pass
+
+
+def run(cmd, check=True, **kw):
+    log("$ " + " ".join(shlex.quote(str(c)) for c in cmd))
+    if ARGS.dry_run:
+        return subprocess.CompletedProcess(cmd, 0, "", "")
+    return subprocess.run([str(c) for c in cmd], check=check, **kw)
+
+
+def load_state() -> dict:
+    try:
+        return json.loads(STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_state(state: dict) -> None:
+    if ARGS.dry_run:
+        return
+    EXTERN.mkdir(parents=True, exist_ok=True)
+    STATE.write_text(json.dumps(state, indent=2, sort_keys=True) + "\n")
+
+
+def record(name: str, **info) -> None:
+    state = load_state()
+    info["date"] = datetime.date.today().isoformat()
+    state[name] = info
+    save_state(state)
+
+
+def is_installed(name: str, path: Path) -> bool:
+    return (not ARGS.force) and path.exists() and name in load_state()
+
+
+def sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def check_pin(path: Path, expected: str | None = None) -> None:
+    """Verify against the publisher's hash when we have one, else trust on
+    first use; then enforce. Pins live in manifest/deps.sha256."""
+    pins = {}
+    if PINS.exists():
+        for line in PINS.read_text().splitlines():
+            parts = line.split()
+            if len(parts) == 2 and not line.startswith("#"):
+                pins[parts[1]] = parts[0]
+    digest = sha256(path)
+    if expected:
+        if digest != expected.lower():
+            path.unlink()
+            raise SetupError(
+                f"SHA-256 mismatch for {path.name}: publisher says {expected}, "
+                f"got {digest}. File deleted; do not use it."
+            )
+        log(f"SHA-256 matches the publisher's ({path.name})")
+    if path.name in pins:
+        if pins[path.name] != digest:
+            path.unlink()
+            raise SetupError(
+                f"SHA-256 mismatch for {path.name}: expected {pins[path.name]}, "
+                f"got {digest}. File deleted; do not use it."
+            )
+        log(f"SHA-256 verified ({path.name})")
+    else:
+        PINS.parent.mkdir(parents=True, exist_ok=True)
+        with open(PINS, "a") as f:
+            f.write(f"{digest}  {path.name}\n")
+        log(f"new pin recorded in {PINS.relative_to(ROOT)} — commit it ({digest[:16]}...)")
+
+
+def download(url: str, dest: Path) -> Path:
+    if dest.exists() and not ARGS.force:
+        log(f"cached: {dest.name}")
+        return dest
+    log(f"download {url}")
+    if ARGS.dry_run:
+        return dest
+    CACHE.mkdir(parents=True, exist_ok=True)
+    part = dest.with_suffix(dest.suffix + ".part")
+    req = urllib.request.Request(url, headers={"User-Agent": "sr2-recomp-setup"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp, open(part, "wb") as out:
+            total = int(resp.headers.get("Content-Length") or 0)
+            done, last = 0, -1
+            while True:
+                chunk = resp.read(1 << 20)
+                if not chunk:
+                    break
+                out.write(chunk)
+                done += len(chunk)
+                if total:
+                    pct = done * 100 // total
+                    if pct // 10 != last // 10:
+                        log(f"  {pct}% ({done >> 20} / {total >> 20} MiB)")
+                        last = pct
+    except Exception as exc:  # network, 404...
+        part.unlink(missing_ok=True)
+        raise SetupError(f"download failed: {url} ({exc})") from exc
+    part.rename(dest)
+    return dest
+
+
+def _inside(base: Path, target: Path) -> bool:
+    return str(target.resolve()).startswith(str(base.resolve()) + os.sep)
+
+
+def extract(archive: Path, dest: Path) -> None:
+    """Extract into dest, refusing paths that escape it; keep exec bits."""
+    dest.mkdir(parents=True, exist_ok=True)
+    if archive.suffix == ".zip":
+        with zipfile.ZipFile(archive) as zf:
+            for info in zf.infolist():
+                target = dest / info.filename
+                if not _inside(dest, target):
+                    raise SetupError(f"unsafe path in archive: {info.filename}")
+                zf.extract(info, dest)
+                mode = info.external_attr >> 16
+                if mode and not info.is_dir():
+                    os.chmod(target, mode & 0o777 | 0o200)
+    else:
+        with tarfile.open(archive) as tf:
+            for member in tf.getmembers():
+                if not _inside(dest, dest / member.name):
+                    raise SetupError(f"unsafe path in archive: {member.name}")
+            if hasattr(tarfile, "data_filter"):
+                tf.extractall(dest, filter="data")
+            else:
+                tf.extractall(dest)
+
+
+def fetch_text(url: str) -> str:
+    req = urllib.request.Request(url, headers={"User-Agent": "sr2-recomp-setup"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as resp:
+            return resp.read().decode()
+    except Exception as exc:
+        raise SetupError(f"cannot fetch {url} ({exc})") from exc
+
+
+def install_archive(url: str, final: Path, sha_url: str | None = None) -> None:
+    archive = download(url, CACHE / url.rsplit("/", 1)[-1])
+    if ARGS.dry_run:
+        log(f"would extract to {final}")
+        return
+    expected = fetch_text(sha_url).split()[0] if sha_url else None
+    check_pin(archive, expected)
+    tmp = EXTERN / f".tmp-{final.name}"
+    shutil.rmtree(tmp, ignore_errors=True)
+    extract(archive, tmp)
+    tops = [p for p in tmp.iterdir()]
+    src = tops[0] if len(tops) == 1 and tops[0].is_dir() else tmp
+    shutil.rmtree(final, ignore_errors=True)
+    shutil.move(str(src), str(final))
+    shutil.rmtree(tmp, ignore_errors=True)
+
+
+def git_clone(url: str, dest: Path, ref: str | None, name: str) -> str:
+    if dest.exists() and not ARGS.force and (dest / ".git").exists():
+        log(f"{name} already cloned")
+        return git_head(dest)
+    if dest.exists():
+        shutil.rmtree(dest)
+    cmd = ["git", "clone", "--depth", "1"]
+    if ref:
+        cmd += ["--branch", ref]
+    run(cmd + [url, str(dest)])
+    return git_head(dest)
+
+
+def git_head(repo: Path) -> str:
+    if ARGS.dry_run or not repo.exists():
+        return "(dry-run)"
+    out = subprocess.run(["git", "-C", str(repo), "rev-parse", "HEAD"],
+                         capture_output=True, text=True)
+    return out.stdout.strip() or "?"
+
+
+def ensure_git_ignored(path: Path) -> None:
+    """rules.md #6: a cloned repo is added to git.ignoredRepositories."""
+    if ARGS.dry_run:
+        return
+    settings = ROOT / ".vscode" / "settings.json"
+    settings.parent.mkdir(exist_ok=True)
+    try:
+        data = json.loads(settings.read_text()) if settings.exists() else {}
+    except ValueError:
+        warn(f"{settings} is not plain JSON (comments?). Add {path} to "
+             "git.ignoredRepositories yourself.")
+        return
+    repos = data.setdefault("git.ignoredRepositories", [])
+    if str(path) not in repos:
+        repos.append(str(path))
+        settings.write_text(json.dumps(data, indent=4) + "\n")
+        log(f"{path.name} added to git.ignoredRepositories")
+
+
+def ensure_gitignore() -> None:
+    if ARGS.dry_run:
+        return
+    gi = ROOT / ".gitignore"
+    text = gi.read_text() if gi.exists() else ""
+    if not re.search(r"^/?extern/?$", text, re.M):
+        gi.write_text(text + ("" if text.endswith("\n") or not text else "\n") + "extern/\n")
+        log("extern/ added to .gitignore")
+
+
+# --------------------------------------------------------------- components
+def step_system() -> None:
+    pm = next((p for p, exe in (("apt", "apt-get"), ("dnf", "dnf"), ("pacman", "pacman"))
+               if shutil.which(exe)), None)
+    missing = [c for c in SYSTEM if not shutil.which(c)]
+    if not missing:
+        log("system tools: all present")
+        return
+    if pm is None:
+        warn("unknown package manager; install by hand: " + ", ".join(missing))
+        return
+    pkgs = sorted({SYSTEM[c][pm] for c in missing})
+    log(f"missing commands: {', '.join(missing)}")
+    log(f"packages ({pm}): {' '.join(pkgs)}")
+    if not ARGS.yes:
+        if not sys.stdin.isatty():
+            warn("non-interactive: skipping system packages (use --yes).")
+            return
+        if input("Install them with sudo? [y/N] ").strip().lower() not in ("y", "yes", "o", "oui"):
+            warn("system packages skipped.")
+            return
+    sudo = [] if os.geteuid() == 0 else ["sudo"]
+    base = {"apt": ["apt-get", "install", "-y"],
+            "dnf": ["dnf", "install", "-y"],
+            "pacman": ["pacman", "-S", "--needed", "--noconfirm"]}[pm]
+    if run(sudo + base + pkgs, check=False).returncode != 0:
+        warn("bulk install failed; retrying package by package.")
+        failed = [p for p in pkgs if run(sudo + base + [p], check=False).returncode != 0]
+        if failed:
+            warn("not installed: " + ", ".join(failed))
+    if pm == "apt":
+        log("Debian/Ubuntu: 32-bit Wine may also need "
+            "`sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install wine32`.")
+
+
+def step_jdk() -> None:
+    final = EXTERN / "jdk17"
+    if is_installed("jdk", final):
+        log("jdk17 already installed")
+        return
+    arch = _JDK_ARCH.get(platform.machine())
+    if not arch:
+        raise SetupError(f"no JDK 17 build for {platform.machine()}")
+    url = os.environ.get("SR2_JDK_URL") or JDK_URL.format(arch=arch)
+    # Adoptium publishes <archive>.sha256.txt next to every archive.
+    install_archive(url, final, sha_url=url + ".sha256.txt")
+    record("jdk", version=JDK_VERSION, url=url, path=str(final))
+
+
+def step_ghidra() -> None:
+    final = EXTERN / "ghidra"
+    if is_installed("ghidra", final):
+        log("ghidra already installed")
+        return
+    if platform.machine() != "x86_64":
+        warn("Ghidra 11.0.3 ships its native decompiler for x86_64 Linux only.")
+    url = os.environ.get("SR2_GHIDRA_URL") or GHIDRA_URL
+    install_archive(url, final)
+    if not ARGS.dry_run:
+        for rel in ("ghidraRun", "support/analyzeHeadless", "support/launch.sh"):
+            f = final / rel
+            if f.exists():
+                f.chmod(f.stat().st_mode | 0o111)
+        for f in final.glob("Ghidra/Features/Decompiler/os/*/decompile"):
+            f.chmod(f.stat().st_mode | 0o111)
+        GHIDRA_PROJ.mkdir(parents=True, exist_ok=True)
+    record("ghidra", version=GHIDRA_VERSION, url=url, path=str(final))
+
+
+def uv_path() -> str:
+    uv = shutil.which("uv")
+    if uv:
+        return uv
+    msg = ("uv not found. Install it with `curl -LsSf https://astral.sh/uv/install.sh | sh` "
+           "(or `pipx install uv`), then re-run.")
+    if ARGS.dry_run:
+        warn(msg)
+        return "uv"
+    raise SetupError(msg)
+
+
+def step_venv() -> None:
+    venv = EXTERN / "venv"
+    py = venv / "bin" / "python"
+    if is_installed("venv", py):
+        log("venv already installed")
+        return
+    uv = uv_path()
+    if venv.exists() and not ARGS.dry_run:
+        shutil.rmtree(venv)
+    # Reuse the interpreter running this script: no Python download.
+    run([uv, "venv", "--python", sys.executable, venv])
+    run([uv, "pip", "install", "--python", py] + PIP_PACKAGES)
+    frozen = ""
+    if not ARGS.dry_run:
+        frozen = subprocess.run([uv, "pip", "freeze", "--python", str(py)],
+                                capture_output=True, text=True).stdout
+    record("venv", tool="uv", packages=frozen.split(), path=str(venv))
+
+
+def step_patcher() -> None:
+    """sr2-patcher has its own script, also used by scripts/patch_game.py."""
+    script = ROOT / "scripts" / "download_patch.py"
+    if not script.exists():
+        raise SetupError(f"{script} is missing")
+    cmd = [sys.executable, str(script)]
+    if ARGS.force:
+        cmd.append("--force")
+    if ARGS.dry_run:
+        cmd.append("--dry-run")
+    log("$ " + " ".join(shlex.quote(c) for c in cmd))
+    if subprocess.run(cmd).returncode != 0:
+        raise SetupError("scripts/download_patch.py failed")
+
+
+def step_sdl3() -> None:
+    dest = EXTERN / "sdl3"
+    commit = git_clone(SDL3_URL, dest, SDL3_TAG, "sdl3")
+    ensure_git_ignored(dest)
+    record("sdl3", url=SDL3_URL, ref=SDL3_TAG, commit=commit, license="zlib", path=str(dest))
+
+
+STEPS = {"system": step_system, "jdk": step_jdk, "ghidra": step_ghidra,
+         "venv": step_venv, "sr2-patcher": step_patcher, "sdl3": step_sdl3}
+
+
+def make_wine_prefix() -> None:
+    prefix = Path.home() / ".wine-sr2"
+    if prefix.exists():
+        log(f"{prefix} already exists")
+        return
+    if not shutil.which("wine"):
+        raise SetupError("wine not found")
+    base = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
+    wrap = ["xvfb-run", "-a"] if shutil.which("xvfb-run") else []
+    # new-WoW64 Wine builds refuse a win32 prefix: fall back to the default.
+    for arch in ("win32", None):
+        env = dict(base)
+        if arch:
+            env["WINEARCH"] = arch
+        shutil.rmtree(prefix, ignore_errors=True)
+        if run(wrap + ["wineboot", "-u"], check=False, env=env).returncode == 0:
+            run(["wineserver", "-w"], check=False, env=env)
+            log(f"prefix created ({arch or 'default arch'}). "
+                "Record `wine --version` in your baselines.")
+            return
+    raise SetupError("could not create the Wine prefix")
+
+
+# ------------------------------------------------------------ env + checks
+def write_env() -> None:
+    if ARGS.dry_run:
+        return
+    lines = ["# generated by setup.py — source this file", f"export SR2_EXTERN={shlex.quote(str(EXTERN))}"]
+    paths = []
+    if (EXTERN / "jdk17").exists():
+        lines.append(f"export JAVA_HOME={shlex.quote(str(EXTERN / 'jdk17'))}")
+        paths.append('"$JAVA_HOME/bin"')
+    if (EXTERN / "ghidra").exists():
+        lines.append(f"export GHIDRA_HOME={shlex.quote(str(EXTERN / 'ghidra'))}")
+        lines.append(f"export GHIDRA_PROJ={shlex.quote(str(GHIDRA_PROJ))}")
+        paths.append('"$GHIDRA_HOME/support"')
+    if (EXTERN / "venv").exists():
+        lines.append(f"export VIRTUAL_ENV={shlex.quote(str(EXTERN / 'venv'))}")
+        paths.append('"$VIRTUAL_ENV/bin"')
+    if paths:
+        lines.append("export PATH=" + ":".join(paths) + ':"$PATH"')
+    (EXTERN / "env.sh").write_text("\n".join(lines) + "\n")
+    log("extern/env.sh written  ->  source extern/env.sh")
+
+
+def java_major(java: Path) -> str:
+    out = subprocess.run([str(java), "-version"], capture_output=True, text=True)
+    m = re.search(r'version "(\d+)', out.stderr + out.stdout)
+    return m.group(1) if m else "?"
+
+
+def check() -> int:
+    bad = 0
+
+    def report(ok, label, detail=""):
+        nonlocal bad
+        bad += 0 if ok else 1
+        print(f"  [{'ok' if ok else '--'}] {label} {detail}")
+
+    print("System commands:")
+    for cmd in SYSTEM:
+        report(bool(shutil.which(cmd)), cmd)
+    print("Prerequisites:")
+    report(bool(shutil.which("uv")), "uv")
+    print("extern/:")
+    java = EXTERN / "jdk17" / "bin" / "java"
+    report(java.exists() and java_major(java) == "17", "jdk17",
+           f"(java {java_major(java)})" if java.exists() else "")
+    analyze = EXTERN / "ghidra" / "support" / "analyzeHeadless"
+    report(analyze.exists(), f"ghidra {GHIDRA_VERSION}")
+    if analyze.exists() and java.exists():
+        env = dict(os.environ, JAVA_HOME=str(EXTERN / "jdk17"))
+        try:
+            out = subprocess.run([str(analyze)], capture_output=True, text=True,
+                                 env=env, timeout=180)
+            report("sage" in (out.stdout + out.stderr), "analyzeHeadless starts")
+        except Exception as exc:
+            report(False, "analyzeHeadless starts", f"({exc})")
+    report((EXTERN / "venv" / "bin" / "python").exists(), "venv via uv (unicorn, capstone, pefile, Pillow)")
+    report((EXTERN / "sr2-patcher" / ".git").exists(), "sr2-patcher")
+    report((EXTERN / "sdl3" / ".git").exists(), "sdl3")
+    report((Path.home() / ".wine-sr2").exists(), "Wine prefix ~/.wine-sr2 (optional)")
+    return 1 if bad else 0
+
+
+# --------------------------------------------------------------------- main
+def parse() -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="Install external tools into extern/.")
+    ap.add_argument("--only", help="comma-separated components")
+    ap.add_argument("--skip", help="comma-separated components to skip")
+    ap.add_argument("--list", action="store_true", help="list components")
+    ap.add_argument("--check", action="store_true", help="verify, change nothing")
+    ap.add_argument("--yes", "-y", action="store_true", help="no confirmation prompts")
+    ap.add_argument("--force", action="store_true", help="reinstall even if present")
+    ap.add_argument("--dry-run", action="store_true", help="show actions, do nothing")
+    ap.add_argument("--wine-prefix", action="store_true", help="create ~/.wine-sr2")
+    return ap.parse_args()
+
+
+def main() -> int:
+    global ARGS
+    ARGS = parse()
+    if not sys.platform.startswith("linux"):
+        print("setup.py supports Linux only (see rules.md).", file=sys.stderr)
+        return 2
+    if ARGS.list:
+        print("\n".join(COMPONENTS))
+        return 0
+    if ARGS.check:
+        return check()
+
+    wanted = [c.strip() for c in (ARGS.only or ",".join(COMPONENTS)).split(",") if c.strip()]
+    unknown = [c for c in wanted + (ARGS.skip or "").split(",") if c and c not in COMPONENTS]
+    if unknown:
+        print(f"unknown component(s): {', '.join(unknown)}", file=sys.stderr)
+        return 2
+    for c in list(wanted):
+        for dep in DEPENDS.get(c, []):
+            if dep not in wanted:
+                wanted.append(dep)
+    skip = {c.strip() for c in (ARGS.skip or "").split(",")}
+    todo = [c for c in COMPONENTS if c in wanted and c not in skip]
+
+    free_gb = shutil.disk_usage(ROOT).free / 2**30
+    if free_gb < 3:
+        warn(f"only {free_gb:.1f} GiB free; Ghidra and the JDK need about 3 GiB.")
+    if not shutil.which("git") and any(c in todo for c in ("sr2-patcher", "sdl3")):
+        warn("git is missing; the system step must install it first.")
+
+    if not ARGS.dry_run:
+        EXTERN.mkdir(exist_ok=True)
+    ensure_gitignore()
+
+    failures = []
+    for name in todo:
+        log(f"=== {name} ===")
+        try:
+            STEPS[name]()
+        except (SetupError, subprocess.CalledProcessError, OSError) as exc:
+            warn(f"{name} failed: {exc}")
+            failures.append(name)
+    if ARGS.wine_prefix:
+        log("=== wine-prefix ===")
+        try:
+            make_wine_prefix()
+        except SetupError as exc:
+            warn(str(exc))
+            failures.append("wine-prefix")
+
+    write_env()
+    log("Reminder: record every new dependency (URL, commit, licence) in THIRD_PARTY.md "
+        "(rules.md #11) and commit manifest/deps.sha256.")
+    if failures:
+        warn("failed: " + ", ".join(failures))
+        return 1
+    log("done.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
