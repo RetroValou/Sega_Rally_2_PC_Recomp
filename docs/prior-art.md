@@ -36,11 +36,115 @@ output is generated C, compiled by modern compilers); hand-written,
 readable source (not a goal); "accuracy %" of machine code (our score is
 the test level a function has passed, and the replay gates).
 
-## Static recompilation projects
+## Static recompilation of x86 games (read 2026-10-24)
 
-N64Recomp (MIPS) and XenonRecomp (PowerPC, Xbox 360) show that whole-game
-static recompilation works with a thin runtime and native re-implementation
-of the system layer. Both targets have fixed-width instructions; x86 is
-harder (variable length, flags, x87 stack, data in code), which is why our
-levels 0 and 1 (coverage, decoder consensus, instruction tests) come
-first. Not read in detail yet.
+Project pages only; claims are the projects' own, not checked by us. None
+of their code is used; anything reused later is recorded first
+(rules.md #11).
+
+### pcrecomp — x86 PC executables to C ([github.com/sp00nznet/pcrecomp](https://github.com/sp00nznet/pcrecomp), **MIT**)
+
+The closest project to ours: Win32 games, x86-32, lifted to C.
+
+- Lifters: `lift32` (registers as globals) and `lift32_cpu` (an explicit
+  CPU struct, reentrant, "for hybrid builds"; covers x87 with 80-bit
+  operands, `fprem`, `fcmov`, MMX, SSE/SSE2, `lock`); also 16- and 64-bit.
+- Hosts: **`native32` forwards the imports to the real Win32 API**;
+  **`win32hle` answers them itself on libc/POSIX/SDL2** (PE loader, window
+  manager, GDI, software DirectDraw and DirectSound, COM, registry,
+  Winsock). Out of scope there: guest SEH / C++ exceptions, and **DirectX
+  past DirectDraw 2 / DirectSound 1** — our game needs DirectDraw 4 and
+  Direct3D 3, exactly the part they have not done.
+- Verification: differential tests against Unicorn (registers, flags,
+  memory) for x86-32, the host CPU for x86-64; a flag self-test; a score
+  of function catalogs against a reference. Runs Tiberian Sun and Red
+  Alert 2 natively on Linux (their claim); Monster Truck Madness 2: 22 279
+  functions lifted, 2.46 M lines of C; a missed thunk table faults at the
+  first call through it.
+- It notes that lifted output is a derivative of the binary and carries
+  its licence — the same reason our generated C is never committed (rules
+  #8, #9).
+
+### xboxrecomp — original Xbox (x86-32) to C ([github.com/sp00nznet/xboxrecomp](https://github.com/sp00nznet/xboxrecomp), licence not checked; parts of its runtime derive from xemu, LGPL)
+
+The most detailed description of the hard parts of x86 lifting:
+
+- **Function detection**: seeds plus control flow; padding (`int3`, `nop`)
+  as boundaries; a *closed-body proof* for vtable methods (the body reaches
+  a `ret` or a proven exit within its gap); a sweep of gaps after padding
+  for code reached only through pointers; weak immediates accepted as
+  callbacks only on a code boundary; measured jump tables.
+- **Library identification before lifting**: Ghidra FunctionID names the
+  statically linked CRT and SDK helpers; calling conventions and argument
+  counts recovered (`abi_analysis`), otherwise cdecl is assumed.
+- **Flags**: per basic block, rebuilt at the consumer; published across
+  joins only when needed (lazy, with selective eager publication).
+- **x87/SSE**: precision control honoured (24-bit under D3D), **a 66-bit pi
+  for trigonometric reduction and the Pentium III's trig results
+  modelled**, `fprem`, `fscale`, `f2xm1`, `fyl2xp1`; MXCSR modelled,
+  `cvtss2si` by RC, **the `rcp`/`rsqrt` estimates modelled**.
+- **Indirect calls**: a generated dispatch table plus manual overrides; a
+  trace ring of indirect calls; call sites whose targets were all observed
+  at run time become guarded direct calls on the next generation.
+  Unsupported instructions emit `RECOMP_UNIMPL` (logged at first hit).
+  SEH prologues detected per title.
+- **Verification**: a **conformance suite** — snippets assembled, lifted,
+  and run against the real CPU as oracle (6 368 vectors, no mismatch on an
+  AMD host); every unit test has a **negative control** that must fail on
+  the faulty expression; `fpdiff` compares lifted and native x87/SSE; the
+  oracle must be 32-bit x86, so Linux runs MSVC under Wine in Docker.
+- **Scale**: millions of lines of C per title; `--split 250` because 1 000
+  functions per file did not build in 15 GB.
+
+### M-HT/SR — DOS and Windows executables ([github.com/M-HT/SR](https://github.com/M-HT/SR), MIT, also GPL/LGPL)
+
+Long-running: Albion, X-Com 1 and 2, Warcraft, Septerra Core, Battle Isle 3
+on Windows, Linux (x86, ARM, RISC-V) and macOS. Takes the executable plus
+a hand-maintained description per game, outputs assembler (x86, ARM, or
+`llasm`, turned into LLVM IR); game-specific code beside it.
+
+### nfs-recompiled — Need for Speed II SE and III, Win32 to C++ ([README](https://raw.githubusercontent.com/motor-dev/nfs-recompiled/HEAD/README.md), "a toy project", licence not stated)
+
+Racing games of the same era. Capstone-based Python generator emitting C++
+on a virtual CPU; 18 Win32 modules reimplemented on SDL2 (kernel32, user32,
+gdi32, DirectDraw, DirectInput, DirectSound, Glide 2x → OpenGL). **An
+optional strict 80-bit FPU mode is "required for NFS3 software renderer
+glitches on Linux"**: in another racing game of the period, x87 precision
+was visible on screen — a reason to keep the parity mode exact and to
+judge the portable mode on pictures too, not only on traces.
+
+### "Practical and portable binary recompilation" (2014, [mp2.dk](https://mp2.dk/blog/blog/2014/04/14/practical-and-portable-binary-recompilation/))
+
+An x86 Win32 executable to C++ by a Python converter: flags computed only
+for the instructions that read them, right after the producer (lazy
+EFLAGS); `.data`/`.rdata` as arrays with the relocation table redirecting
+absolute addresses; a short list of known dynamic call targets; the CRT
+and statically linked libraries replaced by hand-written native versions;
+labels tracked because short jumps land inside what looks like a finished
+subroutine.
+
+### FEX (x86 on ARM emulator), on x87 ([release notes 2408](https://newreleases.io/project/github/FEX-Emu/FEX/release/FEX-2408))
+
+Old games are "filled with x87"; the two problems are 80-bit precision and
+the register stack. FEX offers 64-bit doubles in place of 80-bit floats
+("the game won't notice") and resolves the stack layout statically per
+block so stack accesses become plain registers.
+
+### What we take
+
+| From | Lesson | Where it goes |
+|---|---|---|
+| xboxrecomp, pcrecomp | instruction conformance against the **real CPU**, with a negative control per test | level 1 of recomp-tests.md (already planned; the negative control becomes a rule of the generator) |
+| xboxrecomp | FunctionID and ABI recovery **before** lifting; closed-body proof; gap sweep | level 0 and `analysis/`; our run-time seed harvest complements it |
+| xboxrecomp | indirect targets observed at run time turn into guarded direct calls | the dispatch table design (src/runtime) |
+| xboxrecomp | P3 trig results and rcp/rsqrt estimates are modelled in another x86 recompiler: our parity mode will need the same for the sites x87.md finds in the simulation | x87.md decision |
+| FEX | 64-bit in place of 80-bit is accepted practice for old games | supports the portable mode, to be confirmed by x87.md's runs |
+| nfs-recompiled | a period racing game needed strict 80-bit x87 to avoid visible renderer glitches | the portable mode is also judged on pictures (level 4 RMSE), not only traces |
+| pcrecomp `native32` | the recompiled program can call the **real** Win32 imports: under Wine, a whole recompiled exe can be checked against the oracle before our DirectX layer exists | candidate path for M2 (level 3 of recomp-tests.md at the scale of the whole exe) |
+| pcrecomp `win32hle` | a POSIX/SDL2 Win32 layer exists up to DirectDraw 2 / DirectSound 1 | our src/win32 and src/dx6 cover DirectDraw 4 and Direct3D 3, beyond it |
+| all | split output files; `UNIMPL` markers logged at first hit | lifter output conventions |
+
+**To decide (M0b):** whether to evaluate pcrecomp's `lift32_cpu` (MIT) on
+this game — run its lifter and its Unicorn differential tests on our exe —
+before writing our own lifter. Rules 8–11 allow it if its licence is
+confirmed and recorded; design D2–D4 do not depend on who wrote the lifter.

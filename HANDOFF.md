@@ -48,13 +48,22 @@ for developing) + portable mode (like another PC, with tolerances).
 
 ## Next, in order
 
-0. Resume the x87 study (docs/game/x87.md § Resume), then decide.
+0. Resume the x87 study (study/wip.md), then decide.
+0b. **M0b, tools and methods before any recompilation work** (owner's
+   direction 2026-10-24; design.md §7, recomp-tests.md § Tooling,
+   prior-art.md): function card ✅ (`study/tools/card.py`), then progress
+   report, noise map, level 0 checks, level 1 generator + native runner,
+   Ghidra round trip, CRT tagging, cold rebuild check. **Evaluate pcrecomp**
+   (MIT, x86-32 Win32 → C, docs/prior-art.md) on this exe before writing
+   our own lifter: its lifter, its Unicorn differential tests, and its
+   `native32` host (real Win32 imports, so a whole recompiled exe could run
+   under Wine against the oracle).
    The tests of the recompiler follow docs/testing/recomp-tests.md (rule 32).
 
 1. Q11/Q12: which car fields are heap pointers, which differ with pacing:
    needed to choose the state regions compared against the recomp.
-2. Q6: Ghidra scripts on 12.2 (Jython may be gone → PyGhidra); export the
-   function list of the patched exe to `analysis/`.
+2. Export the function list of the patched exe to `analysis/` (Ghidra
+   12.2 + Jython works, Q6 closed: 2 288 functions found).
 3. Coverage pass: one-shot `int3` on every known function entry during
    SALU, probe and the 31 demos → executed functions, missed entry points.
 4. Choose the lifter's language and IR (proposal: Python + capstone → C).
@@ -92,6 +101,10 @@ baselines, whether `MGameGL.dll` is loaded at all.
   addresses (frametrace loaded `kernel32.dll` and allocated, so the heap
   moved). `car0a` probably holds pointers 🔶 — **a trace region that holds
   pointers cannot match between oracle and recomp**; see questions #11.
+- Ghidra misses executed code: 6 of the 14 caller addresses the hook saw
+  on the stack in probe (0x468c34, 0x479efc, 0x44d2b7, 0x44a2ef, 0x44c523,
+  0x449fb4) are in no Ghidra function. Run-time return addresses are a
+  seed source (recomp-tests.md § Tooling).
 - Heap addresses can differ between two oracle runs with the same hook
   (3 dwords of `.data` holding one COM pointer, run 1 vs runs 2-3 of the
   v2 re-qualification), while the traces are identical. Compare values,
