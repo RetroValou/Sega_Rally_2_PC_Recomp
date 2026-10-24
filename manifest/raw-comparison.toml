@@ -3,7 +3,8 @@
 # changes what is recompiled (target hashes in manifest/builds.toml). Built by scripts/patch_game.py from games/ISO (install,
 # music rip), then re-patched with sr2-patcher 0.9.1 using ONLY these keys.
 #
-# Allowed: what the game needs to run on Wine today, and diagnostics.
+# Allowed: what the game needs to run on Wine today. No diagnostic
+# (frametrace removed 2026-10-24: it patches the frame gate).
 # Forbidden: anything that can change the simulation, the input path, the
 # timing of screens, or the rendering logic (widescreen, xinput, dinput8,
 # loadhold, hudlast, netplay, mix...). Each key carries its reason.
@@ -35,4 +36,3 @@ bgrow      = ".bg images copied correctly on a 32-bit desktop (screenshots would
 titlebg    = "same for Title.dll's own copy"
 music      = "music from music/trackNN.wav instead of the CD (audio is off in the prefix anyway)"
 cdlevel    = "required by music"
-frametrace = "diagnostic: logs/frames.log, one line per drawn frame (start, work, wait, steps)"

@@ -80,7 +80,10 @@ Read on the binary 2026-10-24 (proof: verify_facts and capstone listings of
   three calls per gate step ✅ (measured: with only gate calls counted, the pad
   update runs exactly once per step). The test clock counts gate calls only.
 - Budget: `QueryPerformanceFrequency / 60` (166 666 ticks at Wine's 10 MHz ✅,
-  `logs/frames.log` header), times `n` = `[0x4b2354]` (1 or 2).
+  read in the `frametrace` log header before that patch was removed from
+  the target), times `n` = `[0x4b2354]` (1 or 2).
+- The patched target leaves the gate `0x4287f0`–`0x428912` as stock ✅
+  (`docs/game/patcher.md`).
 - Up to 4 catch-up steps per drawn frame (`cmp ebx, 5` at `0x4288b0`) ✅; they
   run without drawing. The research notes' "up to 5 steps per frame" and the
   patcher's "up to four extra" say the same thing.

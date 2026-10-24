@@ -13,7 +13,7 @@
 file = "SEGA RALLY 2.exe"
 size = 1469952
 md5 = "51b3da97c3c73611d3516b65bb684cb5"
-patched_md5 = "b7175be56610d87e08ae8b839c7f25d0"
+patched_md5 = "450e548198599ad07876ed93017c009f"
 image_base = 0x00400000
 relocations = false
 timestamp = 0x380e75fb

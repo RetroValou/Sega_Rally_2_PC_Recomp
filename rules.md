@@ -248,10 +248,11 @@ Development is Linux-only. No step may require Windows.
     `games/Raw_Comparison/`, rips the music, and applies the pinned
     `sr2-patcher` (0.9.1) with only the patches of
     `manifest/raw-comparison.toml`. Allowed: patches needed to run on Wine
-    (disc, start-up checks, surfaces, text, music, crash fixes) and
-    diagnostics. **Forbidden: any patch that can change the simulation, the
-    input path, the timing of screens or the rendering logic, and every
-    enhancement** (widescreen, resolution, XInput, loadhold…). Each patch is
+    (disc, start-up checks, surfaces, text, music, crash fixes). No
+    diagnostic patch: it would be recompiled with the target.
+    **Forbidden: any patch that can change the simulation, the input path,
+    the timing of screens or the rendering logic, and every enhancement**
+    (widescreen, resolution, XInput, loadhold…). Each patch is
     listed with its reason. **This list defines the recompilation target**
     (goal above): changing it changes what is recompiled, so it is a design
     change (`docs/design.md` D1), followed by a new `manifest/builds.toml`

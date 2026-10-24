@@ -135,12 +135,15 @@ def md5(path: Path) -> str:
     return h.hexdigest()
 
 
-def verify(dst: Path) -> bool:
+def verify(dst: Path) -> tuple[bool, bool]:
+    """(source build ok, patched target ok). The patched files are checked
+    against manifest/builds.toml; on a mismatch the measured MD5 is printed,
+    for the manifest update a deliberate change of the patch list needs."""
     ok = True
     exe, bak = dst / EXE, dst / (EXE + ".bak")
     if not exe.exists():
         print(f"  [--] {EXE} missing in {dst}")
-        return False
+        return False, False
     print(f"  [ok] {EXE}")
     if bak.exists():
         good = md5(bak) == TARGET_MD5
@@ -150,17 +153,26 @@ def verify(dst: Path) -> bool:
     else:
         print("  [--] no .bak next to the exe: cannot confirm the original build")
         ok = False
-    target = tomllib.loads(BUILDS.read_text())["build"]["eu-p3"]["patched"]["md5"]
-    for rel, want in target.items():
-        good = (dst / rel).exists() and md5(dst / rel) == want
-        print(f"  [{'ok' if good else '--'}] {rel} MD5 "
-              f"{'= patched target' if good else 'differs from the target in manifest/builds.toml (patch list or patcher changed? rules.md #18)'}")
-        ok &= good
     for rel in ("MUSASHI", "BINDATA", "music"):
         present = (dst / rel).is_dir()
         print(f"  [{'ok' if present else '--'}] {rel}/")
         ok &= present
-    return ok
+    target_ok = True
+    target = tomllib.loads(BUILDS.read_text())["build"]["eu-p3"]["patched"]["md5"]
+    for rel, want in target.items():
+        got = md5(dst / rel) if (dst / rel).exists() else "missing"
+        good = got == want
+        print(f"  [{'ok' if good else '--'}] {rel} MD5 "
+              + ("= patched target" if good else f"{got}, target {want}"))
+        target_ok &= good
+    return ok, target_ok
+
+
+def target_mismatch() -> None:
+    die("the patched files differ from the target of manifest/builds.toml (measured MD5 above). "
+        "If the patch list or the patcher changed on purpose, update [build.eu-p3.patched.md5] "
+        "and analysis/modules.toml with the measured values and re-qualify the oracle "
+        "(rules.md #18-#20); otherwise rebuild with --force.", 4)
 
 
 def install_hook() -> None:
@@ -181,7 +193,7 @@ def snapshot(keys: list[str]) -> None:
     (PRISTINE / "listing.json").write_text(json.dumps(listing, indent=1) + "\n")
     (PRISTINE / "build.json").write_text(json.dumps({
         "source": "games/ISO", "patches": keys, "exe_bak_md5": TARGET_MD5,
-        "hook_md5": md5(HOOK_DLL)}, indent=1) + "\n")
+        "exe_md5": md5(DST / EXE), "hook_md5": md5(HOOK_DLL)}, indent=1) + "\n")
 
 
 def run(cmd: list[str], dry: bool) -> None:
@@ -216,6 +228,8 @@ def main() -> int:
     if (DST / EXE).exists() and (PRISTINE / "build.json").exists() and not args.force:
         log(f"{DST.relative_to(ROOT)} already built (--force to rebuild); refreshing the hook.")
         install_hook()
+        if not verify(DST)[1]:
+            target_mismatch()
         return 0
     if not SRC.is_dir() or not any(p for p in SRC.iterdir() if not p.name.startswith(".")):
         die(f"{SRC.relative_to(ROOT)} is empty. Put the two disc images there "
@@ -242,10 +256,13 @@ def main() -> int:
         return 0
 
     log(f"verification of {DST.relative_to(ROOT)}:")
-    if not verify(DST):
+    source_ok, target_ok = verify(DST)
+    if not source_ok:
         die("the result is not the European Pentium III build (see above).", 3)
     install_hook()
     snapshot(keys)
+    if not target_ok:
+        target_mismatch()
     log(f"done: {DST.relative_to(ROOT)}. Run a scenario with tests/oracle/run.py.")
     return 0
 

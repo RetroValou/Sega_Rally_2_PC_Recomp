@@ -45,9 +45,7 @@ tests/oracle/compare.py traces/probe/<run A> traces/probe/<run B>
 ```
 
 A run folder contains `trace.txt` (one line per step), `events.txt` (keys,
-DLL loads, shots, dumps, call logs, errors, by step), `shots/*.png`,
-`frames.log` (the patcher's `frametrace`: one line per drawn frame),
-`wine.log`, `dump_*.bin`, and `run.json` (versions, hashes, end reason,
+DLL loads, shots, dumps, call logs, errors, by step), `shots/*.png`, `wine.log`, `dump_*.bin`, and `run.json` (versions, hashes, end reason,
 duration, last step, pixel hash of each shot). Exit status 0 = the scenario
 reached `quit` without error.
 

@@ -7,7 +7,7 @@ State of the work, for the next session (rules.md #15). Session detail:
 
 Static recompilation of the **patched** European Pentium III build (the
 files of `games/Raw_Comparison/`, sr2-patcher 0.9.1 with
-`manifest/raw-comparison.toml`), for **the same behaviour** as that patched
+`manifest/raw-comparison.toml`, 18 patches, no diagnostic), for **the same behaviour** as that patched
 game under Wine. Not byte parity with the unpatched original, not readable
 source. `docs/design.md` D1, D7, D8.
 
@@ -37,8 +37,7 @@ source. `docs/design.md` D1, D7, D8.
 6. M2: instruction tests vs Unicorn, then substitute the exe function by
    function under Wine, bisecting divergences. Native runtime (M3) after.
 
-Tests still to run: SALU with/without `frametrace` and with/without audio
-(does either change the state?), FPU 53 vs 24 bit (Q5), the 31 demos as
+Tests still to run: SALU with/without audio (does it change the state?), FPU 53 vs 24 bit (Q5), the 31 demos as
 baselines, whether `MGameGL.dll` is loaded at all.
 
 ## Findings, including the wrong ones
@@ -53,10 +52,23 @@ baselines, whether `MGameGL.dll` is loaded at all.
   (Source notes said otherwise.)
 - Stock BINDATA has 3554 files; 3583 was a patched install.
 - Ghidra 12.2 needs Java 25; JDK 17 made it fail to start.
-- The patched exe differs from the original by 159 bytes of code plus the
-  `.sr2` section; `frametrace` hooks the frame gate itself and reads the
-  clock every frame. Not a problem since the patched files are the target
-  (D8), but the recomp must reproduce the patcher's code, not skip it.
+- `frametrace` was in the target until 2026-10-24: it hooked the frame gate
+  (`0x4287f0`, `0x42890b`) where the hook counts steps, and read the clock
+  once more per frame. Removed (rules.md #18, D8). Exe patched vs `.bak`:
+  was 159 bytes + `.sr2` 0xb75; now **150 bytes** (15 header, 135
+  sections) + `.sr2` **0x7ee**, gate untouched. Only the exe hash changed
+  (`450e5481…`); the 4 patched DLLs are identical.
+- Effect of removing `frametrace`, measured on SALU (lockstep, same hook
+  `bedf…` and scenario, 12 110 steps each, 471 s / 483 s): RNG and `car0b`
+  identical on every step; 5/5 screenshots identical; lap, total and the
+  24 sector times identical at step 12100. Different: `car0a` from its
+  creation at step 1335, and 144 dwords of `.data`, 140 of them heap
+  addresses (frametrace loaded `kernel32.dll` and allocated, so the heap
+  moved). `car0a` probably holds pointers 🔶 — **a trace region that holds
+  pointers cannot match between oracle and recomp**; see questions #11.
+- An old probe run (13:37) differs from today's at step 1668: it was made
+  with a hook from before lockstep (`hook_md5` 183b…), not comparable. Only
+  runs with the same hook, exe and scenario hashes may be compared.
 - The oracle runs with audio disabled: the game takes its no-sound path.
   The recomp in test mode must do the same until the effect is measured.
 - Code size (capstone sweep, approximate): 2.2 MB of x86 in 32 modules,

@@ -24,12 +24,14 @@ The project uses it for two things only:
 
 ## Patches applied in games/Raw_Comparison
 
-Allowed: what the game needs to start and draw under Wine on Xvfb, crash
-fixes, and diagnostics. Each key's reason is in the manifest.
+Allowed: what the game needs to start and draw under Wine on Xvfb, and
+crash fixes. Each key's reason is in the manifest. No diagnostic: they would
+be recompiled as part of the target (design D8), and the test hook already
+observes what they log.
 
 `nodisc nocardwarn anymode anydepth zdetach texrange replayfree altab
 restoreall texfmt textcolor surfmem noregistry windowed bgrow titlebg music
-cdlevel frametrace`, and `-borderless` (forced by default, left out so the
+cdlevel`, and `-borderless` (forced by default, left out so the
 game uses its own 640x480 window).
 
 Excluded on purpose, because they change behaviour, timing, input path or
@@ -38,7 +40,9 @@ rendering logic: `widescreen*`, `resolution`, `hudlast` (draw order),
 `dinput8`, `nogeneric`, `devices`, `pad*`, `replaypad`, `erasekey`,
 `sortpad`, `tabmenu`, `mix`, `sfxlevel`, `sfxoptions`, `voldefault`,
 `netplay`, `lobby`, `starting`, `depth32`, `altenter`, `clearsize`,
-`win9x`, `mixerless`, and the diagnostics `d3dtrace*` (they need
+`win9x`, `mixerless`, and every diagnostic: `frametrace` (removed
+2026-10-24: it patches the frame gate `0x4287f0`/`0x42890b` and reads the
+clock once more per frame, rules.md #18), `d3dtrace*` (they need
 `widescreen2d`), `gltrace` (needs `widescreen3d`), `voltrace`, `d3dinit`.
 
 Caveat ❓: the allowed patches are believed not to change the simulation
@@ -49,10 +53,20 @@ comparisons are against this same folder.
 
 ## Diagnostics
 
-`frametrace` writes `logs\frames.log`: header `budget <ticks> qpc <0|1>`,
-then one line per drawn frame (`start`, `?`, `end`, steps, ?) 🔶 — column
-meanings to be read from `asm/frametrace.asm` of the patcher (❓). The other
-diagnostics log to the debugger (`WINEDEBUG=+debugstr`).
+None is in the target. For the record: `frametrace` writes
+`logs\frames.log` (header `budget <ticks> qpc <0|1>`, then one line per
+drawn frame) by hooking the gate's entry and exit; the other diagnostics log
+to the debugger (`WINEDEBUG=+debugstr`). Frame and step counts come from the
+test hook instead (`count frame 0x4280a0`).
+
+Effect on the exe, measured 2026-10-24 (patched vs `.bak`): with
+`frametrace` 159 bytes differed in the original image and `.sr2` was
+`0xb75` bytes; without it, **150 bytes** differ (15 in the PE header, 135 in
+the sections), `.sr2` is **`0x7ee`** bytes, and no byte of the gate
+`0x4287f0`–`0x428912` is patched. The four patched DLLs are unchanged by
+the removal (same MD5). SALU before/after (lockstep, 12 110 steps): RNG,
+`car0b`, screenshots and every time identical; only heap addresses moved
+(140 of the 144 differing `.data` dwords) and `car0a` (pointers, 🔶).
 
 ## Patch inventory (all builds) 🔶
 

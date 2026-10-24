@@ -9,7 +9,6 @@ Output (git-ignored): traces/<scenario>/<date>-<target>/
     trace.txt      one line per simulation step (src/trace/sr2trace.c)
     events.txt     keys, screen DLL loads, shots, dumps, errors, by step
     shots/*.png    screenshots requested by the scenario (game stopped on that step)
-    frames.log     the frametrace diagnostic (original only): one line per drawn frame
     wine.log       Wine's stderr (WINEDEBUG channels with --winedebug)
     run.json       summary: versions, hashes, frames, end reason, timings
     video.mp4      with --video
@@ -181,8 +180,6 @@ def main() -> int:
     events = (out / "events.txt").read_text() if (out / "events.txt").exists() else ""
     if "quit" in events.split():
         reason = "quit"
-    if (RAW / "logs" / "frames.log").exists():
-        shutil.copy2(RAW / "logs" / "frames.log", out / "frames.log")
     frames = last_frame(out / "trace.txt")
     summary = {
         "target": args.target, "scenario": str(scenario.relative_to(ROOT) if scenario.is_relative_to(ROOT) else scenario),
