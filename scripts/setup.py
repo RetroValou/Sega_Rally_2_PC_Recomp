@@ -470,7 +470,22 @@ def step_sdl3() -> None:
     record("sdl3", url=SDL3_URL, ref=SDL3_TAG, commit=commit, license="zlib", path=str(dest))
 
 
+PCRECOMP_PATCHES = ROOT / "patches" / "pcrecomp"
+
+
+def pcrecomp_patches() -> list[Path]:
+    return sorted(PCRECOMP_PATCHES.glob("*.patch"))
+
+
+def patch_applied(repo: Path, patch: Path) -> bool:
+    """the patch is in the working tree: it would apply in reverse"""
+    return subprocess.run(["git", "-C", str(repo), "apply", "--check", "--reverse", str(patch)],
+                          capture_output=True).returncode == 0
+
+
 def step_pcrecomp() -> None:
+    """The pinned commit, then our fixes from patches/pcrecomp/ (rules.md #16;
+    the bugs they fix: study/pcrecomp-bugs.md)."""
     dest = EXTERN / "pcrecomp"
     if (dest / ".git").exists() and git_head(dest) == PCRECOMP_COMMIT and not ARGS.force:
         log("pcrecomp already at the pinned commit")
@@ -479,8 +494,14 @@ def step_pcrecomp() -> None:
             shutil.rmtree(dest)
         run(["git", "clone", "--quiet", PCRECOMP_URL, str(dest)])
         run(["git", "-C", str(dest), "checkout", "--quiet", PCRECOMP_COMMIT])
+    for p in pcrecomp_patches():
+        if ARGS.dry_run or patch_applied(dest, p):
+            continue
+        run(["git", "-C", str(dest), "apply", str(p)])
+        log(f"pcrecomp: applied {p.name}")
     ensure_git_ignored(dest)
-    record("pcrecomp", url=PCRECOMP_URL, commit=git_head(dest), license="MIT", path=str(dest))
+    record("pcrecomp", url=PCRECOMP_URL, commit=git_head(dest), license="MIT", path=str(dest),
+           patches=[p.name for p in pcrecomp_patches()])
 
 
 def wine_bin(name: str = "wine") -> Path:
@@ -612,6 +633,9 @@ def check() -> int:
     report((EXTERN / "sdl3" / ".git").exists(), "sdl3")
     pc = EXTERN / "pcrecomp"
     report((pc / ".git").exists() and git_head(pc) == PCRECOMP_COMMIT, "pcrecomp (pinned commit)")
+    if (pc / ".git").exists():
+        missing = [p.name for p in pcrecomp_patches() if not patch_applied(pc, p)]
+        report(not missing, f"pcrecomp patches applied ({len(pcrecomp_patches())})", ", ".join(missing))
     report(wine_bin().exists(), f"wine {WINE_VERSION}", f"({wine_version()})" if wine_bin().exists() else "")
     report((WINE_PREFIX / "system.reg").exists(), "wine-prefix")
     print("games/:")

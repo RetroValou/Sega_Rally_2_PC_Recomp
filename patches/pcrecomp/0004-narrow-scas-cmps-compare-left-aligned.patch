@@ -1,0 +1,33 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 96121ab..edda528 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1494,9 +1494,16 @@ class Lifter:
+             # read whatever the previous instruction left -- every differing
+             # string then compared "greater", and std::map<string> lookups
+             # returned the first node for any key.
++            # Narrow elements are compared left-aligned, like every other
++            # narrow compare (_flag_capture): at 32 bits the zero-extended
++            # bytes gave the wrong SF (and OF) for `repne scasb`/`repe cmpsb`.
++            sh = 32 - 8 * size
++            cap = (f"_flag_a = _a << {sh}; _flag_b = _b << {sh}; " if sh else "_flag_a = _a; _flag_b = _b; ")
++            kind = f"FK_NARROW(FK_CMP, {sh})" if sh else "FK_CMP"
++            self._flag_width = self._insn_flag_width = 8 * size
+             if stop is None:
+                 lines.append(f"{{ uint32_t _a, _b; {load} "
+-                             f"_flag_a = _a; _flag_b = _b; "
++                             f"{cap}"
+                              f"_cf = (uint32_t)CMP_B(_a, _b); }} {comment}")
+                 self._flag_state = ('cmp', "_flag_a, _flag_b")
+             else:
+@@ -1506,8 +1513,8 @@ class Lifter:
+                 # strstr falls out of its search loop on exactly that.
+                 lines.append(f"if (ecx) {{ uint32_t _a = 0, _b = 0; "
+                              f"while (ecx) {{ {load} ecx--; if ({stop}) break; }} "
+-                             f"_flag_a = _a; _flag_b = _b; "
+-                             f"_cf = (uint32_t)CMP_B(_a, _b); _flag_k = FK_CMP; }} {comment}")
++                             f"{cap}"
++                             f"_cf = (uint32_t)CMP_B(_a, _b); _flag_k = {kind}; }} {comment}")
+                 self._flag_state = None
+             self._flag_seq += 1
+ 

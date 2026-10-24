@@ -17,7 +17,7 @@ first. design D1, D7, D8.
 | Milestone | State |
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
-| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 4 real pcrecomp bug classes found, study/wip.md); the rest listed below |
+| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 4 real pcrecomp bugs found and patched, `study/pcrecomp-bugs.md`: 260/265 with the patches); the rest listed below |
 | M1 … M6 | not started |
 
 Decisions taken this session (design.md §2): D1 (target = patched game),

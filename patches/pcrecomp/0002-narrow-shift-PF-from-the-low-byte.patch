@@ -1,0 +1,23 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 91ca241..1d59011 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -552,9 +552,15 @@ class Lifter:
+         A shift of zero writes no flags at all, so the whole thing is guarded --
+         which also retires the `shift.by-zero` divergence the harness carried.
+         """
+-        aligned = res if width >= 32 else f"((uint32_t)({res}) << {32 - width})"
+-        return (f"if ({count}) {{ _flag_a = recomp_flags_pack({aligned}, _cf, 0, 0); "
+-                f"_flag_b = 0; _flag_k = FK_EFLAGS; }}")
++        if width >= 32:
++            return (f"if ({count}) {{ _flag_a = recomp_flags_pack({res}, _cf, 0, 0); "
++                    f"_flag_b = 0; _flag_k = FK_EFLAGS; }}")
++        # Narrow: ZF and SF come from the left-aligned result, but PF is the
++        # parity of the result's own low byte -- the aligned word's low byte
++        # is zeros, which reported PF = 1 for every 8- and 16-bit shift.
++        aligned = f"((uint32_t)({res}) << {32 - width})"
++        return (f"if ({count}) {{ _flag_a = (recomp_flags_pack({aligned}, _cf, 0, 0) & ~4u)"
++                f" | (recomp_parity8((uint8_t)({res})) << 2); _flag_b = 0; _flag_k = FK_EFLAGS; }}")
+ 
+     def _flag_capture(self, a, b, width=32):
+         """Snapshot flag operands into temps and record the flag state to use them.

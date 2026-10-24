@@ -160,7 +160,7 @@ tests/
   emu/                  original functions under Unicorn vs recompiled (needs the game)
   regression-builds/    US, Australian, DigiCube builds, same scenarios (to come, rules.md #26)
 
-patches/                changes to a pinned dependency, as patch files (none yet, rules.md #16)
+patches/                changes to a pinned dependency, as patch files (rules.md #16): pcrecomp/
 
 games/                  [ignored] ISO/ (the user's discs), Raw_Comparison/ (built),
                         Replays/ (replays used by scenarios)

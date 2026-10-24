@@ -36,9 +36,13 @@ reference), `fisttp` (SSE3, data decoded as code). Fixes go to
 `patches/pcrecomp-*.patch` (rules.md #16); reporting them upstream is the
 owner's call (outward-facing).
 
+**Bugs patched 2026-10-24** (`patches/pcrecomp/`, `study/pcrecomp-bugs.md`,
+check: `study/tools/pcrecomp_bugs.py`): with the 4 patches 260/265 forms
+match (251 before), pcrecomp's own suite still 372/372.
+
 **Next.**
-0. Fix or patch the four bug classes; analyse `fnstsw`/`fnstcw`; x87/SSE
-   forms against the real CPU (Unicorn is not a reference there).
+0. Analyse `fnstcw`; x87/SSE forms against the real CPU (Unicorn is not a
+   reference there).
 1. Port the `native32` host's 5 MSVC inline-asm blocks to GCC as a patch
    in `patches/` (rules.md #16), or run MSVC under Wine.
 2. A host `main` for this game: map the exe, bind its imports to the real
