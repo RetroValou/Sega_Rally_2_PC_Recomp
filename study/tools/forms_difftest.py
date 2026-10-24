@@ -18,7 +18,7 @@ pcrecomp and run as C, against Unicorn, from several machine states.
    and scratch memory, and edge values (0, -1, 0x80000000, NaN, ±0).
 4. Run with pcrecomp's own machinery (tools/lift/difftest.py: run_lifted,
    run_unicorn, diff); flags the architecture leaves undefined are not
-   compared. Unicorn is not a reference for x87 transcendentals nor SSE
+   compared; each form runs in its own lifted program. Unicorn is not a reference for x87 transcendentals nor SSE
    estimates (docs/game/x87.md): those forms are reported apart.
 
 Writes a report to generated/pcrecomp/forms_report.json; prints counts and
@@ -221,8 +221,21 @@ def main() -> int:
             m[dt.SCRATCH + 0x80] = struct.pack("<ff", rng.uniform(-100, 100), rng.uniform(0.5, 50))
             cases.append(dt.Case(f"{k}#{j}", code, regs=regs, mem=m, undef=undef_for(fs[k]["mn"])))
             owner.append(k)
+    # One lifted program per form: pcrecomp's harness runs every case of a
+    # program in one process and does not reset the lifted FPU control word
+    # between cases, so a `fldcw` case leaked into the next form's `fnstcw`
+    # (study/pcrecomp-bugs.md, PCR-T1); Unicorn starts each case afresh.
+    lifted = []
     work = tempfile.mkdtemp(prefix="forms-")
-    lifted = dt.run_lifted(cases, work, False)
+    k0 = 0
+    while k0 < len(cases):
+        k1 = k0
+        while k1 < len(cases) and owner[k1] == owner[k0]:
+            k1 += 1
+        sub = os.path.join(work, str(k0))
+        os.makedirs(sub)
+        lifted += dt.run_lifted(cases[k0:k1], sub, False)
+        k0 = k1
     result = collections.defaultdict(lambda: {"ok": 0, "fail": 0, "fields": collections.Counter()})
     swapped = {}
     if args.negative_control:

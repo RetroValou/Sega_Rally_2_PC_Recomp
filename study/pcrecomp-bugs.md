@@ -40,14 +40,22 @@ instructions of that form in the patched exe's function catalog.
 | PCR-3 | flags of an 8- or 16-bit `sbb` computed at 32 bits on zero-extended operands: OF (and SF) wrong | `sbb al, 0x7f` with al = 0x80, CF = 0: OF 0 vs 1 | 6 (`sbb r8, i8`) | `0003-narrow-sbb-flags-at-the-operand-width.patch`: CF, OF, ZF, SF from left-aligned operands, PF and AF from the narrow result | present at `944e296f` |
 | PCR-4 | `scas`/`cmps` on bytes or words compare the zero-extended elements at 32 bits: SF (and OF) wrong | last pair 0x90 vs 0x10 (`repne scasb`, `repe cmpsb`, `scasb`): SF 0 vs 1 | 49 | `0004-narrow-scas-cmps-compare-left-aligned.patch`: elements left-aligned like every other narrow compare, kind `FK_NARROW(FK_CMP, …)` | present at `944e296f` |
 
-With the four patches: `forms_difftest.py` 260/265 forms match Unicorn on
-every state (251 before); pcrecomp's own `difftest.py` still 372/372.
+With the four patches: `forms_difftest.py` 261/265 forms match Unicorn on
+every state (251 before; 260 until PCR-T1 was worked around); pcrecomp's
+own `difftest.py` still 372/372. The 4 left: `fnstsw` r16 and m16 (below),
+`fyl2x` (no reference), `fisttp` (SSE3, data decoded as code).
+
+## Bugs of the test tool
+
+| Id | Bug | Effect | Our handling | Upstream state |
+|---|---|---|---|---|
+| PCR-T1 | `tools/lift/difftest.py` runs all the cases of a run in one lifted process and does not reset the lifted FPU control word between them (Unicorn starts every case from the default) | a `fldcw` case leaks into a later `fnstcw` case: a false failure | `forms_difftest.py` runs each form in its own lifted program (not patched: it is a test tool) | present at `944e296f` |
 
 ## Differences that are not bugs (or not yet)
 
 | What | Why it is kept | Watch |
 |---|---|---|
 | `fnstsw` (721 uses): the lifted status word has no TOP field and starts with C3 set (CPU 0x0000, then 0x3000 after two loads; lifted 0x4000) | after a real compare (`fcompp`) C0/C2/C3 are right, which is what the game's `fcom; fnstsw ax; test ah` and `sahf` read; TOP would only reach AF through `sahf` | a `sahf` followed by an AF reader, or code that reads TOP |
-| `fnstcw` (14 uses): differs in the full run, matches when tested alone | unexplained | analyse before M1 (`_ftol` saves and restores the control word around `fistp`) |
+| `fnstcw` (14 uses): differed in the full run, matched alone | **explained, not a lifter bug**: PCR-T1 below | — |
 | x87 transcendentals (`fyl2x`, …), SSE estimates | Unicorn is not a reference (docs/game/x87.md) | test against the real CPU (level 1, x87/SSE runner) |
 | `lift32` x87 in `double` with libm, SSE estimates exact | the portable semantics, bit-identical on SALU for the x87 (design D10) | questions #15 (the `rsqrtps` normalisation) |
