@@ -193,7 +193,9 @@ The patched game runs headless under a pinned Wine, driven by a test hook; the
 recompiled build runs the same scenario; both write the same trace format;
 `tests/oracle/compare.py` reports the **first** diverging step.
 Details: [testing/oracle.md](testing/oracle.md),
-[testing/trace-format.md](testing/trace-format.md).
+[testing/trace-format.md](testing/trace-format.md). The tests of the
+recompiler and its output, from one instruction to the native build:
+[testing/recomp-tests.md](testing/recomp-tests.md) (binding, rules.md #32).
 
 - **Clock = simulation steps.** Step N is the N-th call of the scene-tree
   update `0x470fd0` **made by the frame gate** `0x4287f0`; nested calls by

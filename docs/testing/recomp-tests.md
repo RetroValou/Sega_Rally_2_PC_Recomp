@@ -1,0 +1,145 @@
+# Tests of the static recompilation
+
+**Binding** (rules.md #32). How the recompiler and its output are checked,
+from many small fast tests to a few large ones. A bug is caught at the
+lowest level that can see it: an instruction test costs milliseconds, a
+replay eight minutes. Each level exists because the one below cannot see
+some class of bugs.
+
+Status marks: ✅ exists, 🔨 to build (with the milestone that needs it).
+
+| Level | What | Reference | Where | Game needed | CI | Time |
+|---|---|---|---|---|---|---|
+| 0 | static checks of the pipeline | `manifest/`, `analysis/`, decoders | `tests/lifter/static` | no (CI) / yes (local) | yes | seconds |
+| 1 | one instruction | Unicorn; the real CPU for x87/SSE | `tests/lifter` | no | yes | < 1 min |
+| 2 | one function | the original under Unicorn | `tests/emu` | yes | no | minutes |
+| 3 | functions substituted into the game under Wine | the oracle's baselines | `tests/oracle` (hook) | yes | no | minutes, early stop |
+| 4 | the native build, whole scenarios | the oracle's baselines, the replay gates | `tests/oracle` (`--target recomp`) | yes | no | per milestone |
+
+## Level 0 — static checks 🔨 (M1)
+
+No execution. Fail the build when one fails.
+
+- **Importer**: hashes, sections, relocations and imports of every module
+  equal `manifest/builds.toml` and `analysis/modules.toml`.
+- **Coverage of the disassembly**: every byte of every executable section
+  is classified (code, data, padding); every seed of `analysis/` is an
+  instruction start; functions do not overlap; every direct call targets a
+  known function; every jump table has proven bounds.
+- **Decoder consensus**: the lifter's decoder, capstone and Ghidra agree on
+  the length and mnemonic of every instruction of the code found. A
+  disagreement is usually data taken for code (e.g. the `fisttp` hits of
+  the exe, docs/game/x87.md).
+- **Determinism**: two runs of the lifter on the same input give
+  byte-identical output.
+- **The output compiles** without warnings with gcc and clang.
+
+## Level 1 — one instruction, many states 🔨 (M1 for the forms of the first functions, M2 for all)
+
+The bulk of the small tests, generated, not written by hand.
+
+1. The **instruction forms actually used** by the target (mnemonic,
+   operand kinds, sizes) are listed from the code found (a few hundred).
+2. For each form a generator produces random states (registers, flags,
+   memory) and the edge values: 0, −1, `0x80000000`, carry in and out,
+   shift counts 0, 1, 31, 32, division overflow, NaN, ±0, denormals,
+   infinities.
+3. The instruction runs on the **reference** and in the lifter's C; all
+   registers, the defined flags (a per-instruction mask for undefined ones)
+   and the memory writes must be equal.
+
+References: **Unicorn** for integer instructions; **the real CPU** for x87
+and SSE (Unicorn does not reproduce the microcode of transcendentals, nor
+the vendor's estimate tables): a small native 32-bit runner (i686 under
+Wine, or `-m32`) executes the instruction and returns the state.
+
+Cases to cover explicitly: `ah`/`al` aliasing; `push esp`, `pop [esp]`;
+`rep movs`/`stos` with DF set; `bsf`/`bsr` on 0; `idiv` overflow (#DE);
+`fs:[0]` (MSVC's SEH chain); x87 stack (`TOP`, tag word, `fxch`),
+`fnstsw`/`sahf` comparisons, `fistp` under each rounding mode (`_ftol`),
+precision 53 and 24 bits; 80-bit loads and stores.
+
+**Synthetic corpus** (CI cannot use game code, rules.md #8, #9): small
+programs of ours in assembler (nasm) imitating MSVC 6 idioms — `switch`
+jump tables, SEH prologues, `_ftol`, `_chkstk`, `thiscall` and vtables, x87
+loops. The lifter translates them, they run, results are compared: an
+end-to-end test of the lifter with no byte of the game. Committed under
+`tests/lifter/corpus/`.
+
+Free checks on the generated C at this level: compile at `-O0` and `-O2`,
+with gcc and clang, results must be identical (a difference is undefined
+behaviour in the output); run the tests under UBSan.
+
+## Level 2 — one function, differential 🔨 (M2)
+
+- One game function at a time: the original under Unicorn and the lifted
+  function, from the same memory and registers. Compared: return
+  registers, memory writes, and the sequence of outgoing calls (target and
+  arguments; callees are stubs that record).
+- **Inputs come from real runs**: a hook directive `capture <addr> <N>`
+  records registers and memory at the first N calls of a function during
+  probe, SALU or a demo. Pages are stored by content hash, so two captures
+  cost only the pages that changed. Captures are game data: they stay in
+  `generated/`, never committed.
+- The result is a list: functions passing, failing, not yet captured. It
+  measures M2's progress.
+
+## Level 3 — substitution into the game under Wine 🔨 (M1: one function; M2: all)
+
+The central test of M1 and M2.
+
+- Lifted functions are compiled for i686 and injected into the running
+  game by the hook (a jump at the original entry to the recompiled code).
+  Probe, SALU or a demo runs in lockstep; the trace is compared with
+  `tests/oracle/expected/`.
+- **Early stop**: the hook compares every step with the baseline and stops
+  at the first difference. Needs a per-step checkpoint in the baselines
+  (today one per 1 000 steps, `tests/oracle/baseline.py`).
+- **Automatic bisection**: when a set of substituted functions diverges,
+  half of them are switched off, then a quarter, and so on: about 12 runs
+  find the culprit among 3 000, without anyone looking.
+- **Shadow execution** (after bisection works): at each call the hook runs
+  the original, records its effects, restores the state, runs the
+  recompiled function and compares. The faulty function is found at its
+  first differing call. Needs write tracking (page protection).
+
+## Level 4 — the native build 🔨 (M3 onwards)
+
+- Same scenarios, same trace format, `run.py --target recomp`, then
+  `compare.py`.
+- The replay gates (rules.md #25): `tests/oracle/gate_salu.py`, the SALU
+  state trace, the 31 `.REP` demos (also a coverage suite).
+- Screenshots compared by RMSE with a stated tolerance (rules.md #23).
+- **No unknown indirect target** over the whole suite: every fallback hit
+  is listed and becomes a seed (rules.md, indirect calls).
+- The recompiled build is deterministic: two runs identical.
+- **Portable mode** (docs/game/x87.md, owner's direction 2026-10-24) is
+  judged by its own criteria: the demos complete, times and car position
+  stay within the tolerances Test 4 of x87.md measures. Parity mode is
+  judged bit for bit.
+
+## Rules common to all levels
+
+- **Compare values, never pointers.** Heap addresses differ between two
+  oracle runs and between oracle and recomp (HANDOFF findings; questions
+  #11, #13). Trace regions used for comparison list only fields known to
+  be values; a region with a pointer or stack garbage is split or left out.
+- **First divergence first** (rules.md #24): every level reports the
+  first failing case, not a count.
+- **Speed budget**: levels 0 and 1 under a minute together; level 2 a few
+  minutes; level 3 a few minutes per run thanks to the early stop; level 4
+  at milestones.
+- **CI** runs levels 0 and 1 only (rules.md #27); the others need the game
+  and run locally.
+- A test that has never failed has not been shown to test anything: each
+  new check is first seen failing on a deliberate fault (as
+  `gate_salu.py` on a 1 ms change).
+
+## Order of construction
+
+1. **M1**: level 0 (importer, coverage, determinism); level 1 for the
+   forms of the RNG `0x46b5f0` and of one float function, with the native
+   runner; level 3 for one function, with the early stop.
+2. **M2**: level 1 for every form and the synthetic MSVC 6 corpus;
+   `capture` and level 2; bisection; then shadow execution.
+3. **M3+**: level 4, reusing the scenarios, baselines and gates.

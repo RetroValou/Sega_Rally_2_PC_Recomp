@@ -335,3 +335,13 @@ Development is Linux-only. No step may require Windows.
 31. **`games/` holds the project's copies of the game, not copies for
     playing.** One reference copy, `games/Raw_Comparison/`, built from
     `games/ISO/`; no second patched copy.
+
+## Testing the recompilation
+
+32. **The test plan is `docs/testing/recomp-tests.md`, and it is followed.**
+    Five levels: static checks, one instruction, one function, functions
+    substituted into the game under Wine, the native build. A bug is caught
+    at the lowest level that can see it; a new kind of bug found at a high
+    level gets a test at the lowest level that would have caught it.
+    Comparisons use values, never pointers. Changing the plan changes the
+    document first.
