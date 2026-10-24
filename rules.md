@@ -26,8 +26,8 @@ what is known about the game, with its proof, is in `docs/game/`.
 ## Working as an agent
 
 1. **Start of every session:** read this file, `HANDOFF.md` (including its
-   "what not to re-propose" section), `study/wip.md` (tasks started and not
-   finished), `docs/design.md`, and the page of
+   "what not to re-propose" section), `TODO.md` (what remains),
+   `study/wip.md` (tasks started and not finished), `docs/design.md`, and the page of
    `docs/game/` that covers the task. Say which section a decision rests on.
 2. **A rule in the way is a reason to stop and ask,** not to work around it.
    The legal rules (8 to 11) are never traded against speed.

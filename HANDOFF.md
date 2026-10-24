@@ -1,7 +1,8 @@
 # HANDOFF
 
 State of the work, for the next session (rules.md #15). Read with
-`study/wip.md` (tasks started and not finished). Session detail:
+`TODO.md` (everything that remains, in order) and `study/wip.md` (tasks
+started and not finished). Session detail:
 `study/log/`. Open questions: `study/questions.md`.
 
 ## Goal

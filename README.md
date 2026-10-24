@@ -55,6 +55,7 @@ portable build is installed into `extern/wine/`.
 | `tools/`, `src/`, `platform/` | the recompilation half (pipeline, runtime, Linux layer) |
 | `tests/` | unit tests and the oracle harness |
 | [`HANDOFF.md`](HANDOFF.md) | state of the work and next steps |
+| [`TODO.md`](TODO.md) | everything that remains, in order |
 | [`THIRD_PARTY.md`](THIRD_PARTY.md) | dependencies, versions, licences |
 
 The study half helps understand the game; the recompilation half must build

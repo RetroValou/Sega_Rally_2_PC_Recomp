@@ -1,0 +1,87 @@
+# TODO — what remains, in order
+
+State at the end of 2026-10-24. The plan is design.md §7 (validated by the
+owner); the context of each item is in HANDOFF.md, the task in progress in
+study/wip.md. Tick an item in the commit that finishes it.
+
+## M0b — tools and methods (in progress)
+
+Done: function card (`study/tools/card.py`); x87 study and its tools;
+pcrecomp evaluation (`study/tools/pcrecomp_eval.py`); level 1 against
+Unicorn and the real CPU (`study/tools/forms_difftest.py`,
+`cpu_runner.py`), 6 pcrecomp bugs patched (`study/pcrecomp-bugs.md`);
+function catalog with proofs (`study/tools/catalog.py` →
+`analysis/exe/functions.txt`).
+
+- [ ] **Noise map** — find automatically the fields that differ between
+      qualified oracle runs, or with the hook's activity (heap pointers,
+      `car+0x6f8`), from memory dumps; leave them out of every comparison
+      (questions #11, #12, #13). Needed before M1 compares anything.
+- [ ] **Progress report** — per function of `analysis/exe/functions.txt`,
+      the highest test level it passes (recomp-tests.md levels 0–4), as
+      JSON with a stored base and a diff against it.
+- [ ] **CRT tagging** — mark the statically linked MSVC CRT in the exe and
+      the screen DLLs (Ghidra FunctionID names only 30 functions: try byte
+      signatures of the CRT routines found so far, or pcrecomp's
+      `classify` tools).
+- [ ] **Demos and menu paths as scenarios** — the attract mode's `.REP`
+      demos (probe shows one at step 1666) and the menu paths, each with a
+      baseline in `tests/oracle/expected/`; check decision D10 on more than
+      the SALU race.
+- [ ] **DirectDraw / Direct3D call recorder** — a proxy `ddraw.dll` like the
+      dinput hook, logging every call, argument, render state and texture
+      format by step: the corpus `src/dx6` will be tested against.
+- [ ] (optional) **D7VK as a second renderer for the oracle**, to tell game
+      behaviour from wined3d quirks in pictures (docs/prior-art.md).
+- [ ] Level 0 checks still missing: decoder consensus (pcrecomp vs Ghidra
+      vs capstone on every instruction), lifter determinism (two runs,
+      identical output), the importer's hash and section checks.
+- [ ] Confirm or drop the 1 316 candidate functions
+      (`study/exe_function_candidates.txt`): by execution (hook) or reading.
+
+## M1 — one lifted function inside the running game
+
+- [ ] Hook directive `substitute <addr>`: at the entry, run the function
+      lifted by pcrecomp (compiled into the hook, i686) on the real
+      registers and stack, put the results back (eax, edx, the x87 top),
+      return to the caller.
+- [ ] Per-step checkpoints in the baselines and an early stop at the first
+      difference (`tests/oracle/baseline.py`).
+- [ ] First function: the RNG `0x46b5f0`; then the helpers `0x46b560`
+      (atan2), `0x46b5a0` (rcp), `0x46b770` (rsqrt normalisation: settles
+      questions #15), the rotations `0x4797b0`/`0x479850`/`0x4798f0`.
+- [ ] Automatic bisection over sets of substituted functions.
+
+## M2 — the whole exe lifted, under Wine
+
+- [ ] Port pcrecomp's `native32` host to GCC (5 MSVC inline-asm blocks), as
+      a patch in `patches/pcrecomp/`.
+- [ ] A host for this game: map the exe, bind its imports to the real DLLs
+      (MUSASHI COM servers and screen DLLs stay native), `src/trace` in the
+      host (`run.py --target recomp`).
+- [ ] probe, SALU and the demos equal the oracle; then lift the DLLs one by
+      one.
+
+## M3–M5 — native Linux
+
+- [ ] `src/win32` (the imported Win32 functions), file loader.
+- [ ] `src/dx6`: DirectDraw 4 and Direct3D 3, emulating the fixed-function
+      pipeline with our own shaders on the OpenGL 2.1 / GLES 2.0 subset
+      (design D11), checked against the recorder's corpus.
+- [ ] `platform/linux`: SDL3 + OpenGL; deterministic test pictures with
+      Mesa llvmpipe.
+- [ ] Title and menus (M3), the race with replays matching (M4), sound,
+      input and every screen (M5).
+
+## Open questions (study/questions.md)
+
+High: #11 pointer fields of the car, #15 the `rsqrtps` normalisation.
+Medium: #4 RNG users in the race, #12 car fields that follow pacing, #13
+`car+0x6f8`. Low: #8, #9, #10 (oracle speed), #14 (the hook cannot set XMM
+registers under Wine).
+
+## Not decided yet
+
+- Whether pcrecomp stays our lifter (design D9, "to evaluate"): decided by
+  M1 and M2.
+- The SSE estimates' half of D10 (exact values or Intel's tables): M1.
