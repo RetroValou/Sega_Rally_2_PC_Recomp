@@ -105,3 +105,24 @@ kind = "data"
 size = 4
 what = "gate flag: non-zero in a race (Present, catch-up and pause test only then)"
 proof = "disassembly of frame_gate"
+
+[[symbol]]
+addr = 0x4d690c
+name = "race_time"
+kind = "data"
+what = "u32[4] ms, indexed by [[0x50b108]+0x64]; [0] = player 1's race time, written every race step from car->0x4426f0() at 0x41bc1f, last at the finish (0x41e573)"
+proof = "hook 2026-10-24, SALU lockstep (tests/oracle/scenarios/salu_times.txt): 10365 writes at 0x41bc1f, steps 1336-11700; final 169727 = header laps sum"
+
+[[symbol]]
+addr = 0x4fda28
+name = "result_sectors"
+kind = "data"
+what = "u32 sector times in ms, 0xa0 bytes per player; for a 3-lap race 3x8 contiguous; filled at race end by 0x41e611-0x41e66a from car+0x7b0 (5 laps x 8)"
+proof = "code read (patched exe) + hook 2026-10-24: zero until step 11700, then the 24 header values; gate_salu.py 24/24 on 3 runs"
+
+[[symbol]]
+addr = 0x4fda08
+name = "best_lap_sectors"
+kind = "data"
+what = "u32[8], the sectors of the best lap, copied at race end with 0x5b22c8 = best lap (0x41e67c-0x41e6ab)"
+proof = "code read (patched exe) 2026-10-24; only references 0x41e683, 0x41e874 (clear)"

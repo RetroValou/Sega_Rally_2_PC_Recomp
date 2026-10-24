@@ -62,7 +62,8 @@ and run without it (`docs/design.md` §3).
 
 ## State
 
-M0 (tooling and oracle): the patched game is built from the discs, runs
-headless and deterministic (lockstep clock), driven by scenarios, with
-traces, screenshots and comparisons. Next: M1, a first recompiled function
+M0 (tooling and oracle) is done: the patched game is built from the discs,
+runs headless and deterministic (lockstep clock), driven by scenarios, with
+traces, screenshots, comparisons and committed baselines; the SALU replay
+reproduces its 24 sector times exactly (`tests/oracle/gate_salu.py`). Next: M1, a first recompiled function
 substituted into the game running under Wine.

@@ -11,7 +11,7 @@ files of `games/Raw_Comparison/`, sr2-patcher 0.9.1 with
 game under Wine. Not byte parity with the unpatched original, not readable
 source. `docs/design.md` D1, D7, D8.
 
-## Current state — M0 mostly done
+## Current state — M0 done (2026-10-24)
 
 | Done | Proof |
 |---|---|
@@ -19,14 +19,15 @@ source. `docs/design.md` D1, D7, D8.
 | `patch_game.py` checks the original exe (`.bak`) and the 5 patched files against `manifest/builds.toml` | verify() all ok |
 | The patched game runs headless under Wine, driven by scenarios through the hook (`MUSASHI/dinput.dll`) | `docs/testing/oracle.md` |
 | Lockstep clock: deterministic runs; oracle re-qualified on the current target (rule 20) | 3 identical probe runs (46–48 s) and 3 identical SALU runs (12 110 steps, 461–483 s, `.data` dump identical); baselines in `tests/oracle/expected/` |
-| SALU replay plays to the end; laps 1–2 live = header; total and 24 sectors = header at step 11700 | `docs/game/replays.md` |
+| Gate 1 (rule 25) met and automatic: 24/24 sectors, 3 laps, best lap = header, on 3 runs; the times are measured by the simulation (car+0x7b0, copied to 0x4fda28 at the finish) | `tests/oracle/gate_salu.py`, `docs/game/replays.md` |
+| The car physics does not depend on frame pacing (SALU, wall clock 1x vs 4x, 12 110 steps): position, velocity, wheels, times identical; RNG and some car fields differ | `docs/game/runtime.md`, scenarios `salu_pacing_*` |
 | 39 facts re-checked on the originals and on the patched target | `verify_facts.py`, `verify_facts.py --patched`: 0 failures |
 | `src/trace` (shared scenario/trace library) + unit test | `ctest` 100 % |
 
 ## Next, in order
 
-1. Close M0: Q2 (final times measured or copied from the file?); Q3
-   (does physics depend on pacing?).
+1. Q11/Q12: which car fields are heap pointers, which differ with pacing:
+   needed to choose the state regions compared against the recomp.
 2. Q6: Ghidra scripts on 12.2 (Jython may be gone → PyGhidra); export the
    function list of the patched exe to `analysis/`.
 3. Coverage pass: one-shot `int3` on every known function entry during
@@ -76,6 +77,17 @@ baselines, whether `MGameGL.dll` is loaded at all.
   (mostly COM), 1 857 indirect jumps; SSE almost only in MGameGL /
   MGLBackground; no 3DNow!.
 
+- Q2 answered: the final sector times are not copied from the replay
+  file. A first static look found only code copying 0x4fda28 *into* the
+  replay header, and the 24 sectors appear all at once at step 11700,
+  which looked like a copy; the source is the car's live record at
+  car+0x7b0 (beyond the 0x700 bytes traced until then).
+- The HUD lap-3 timer 0x5b227c stops 2 steps before the finish; it is not
+  the lap time. Lap 3 = race time - laps 1, 2 = 55 326 = header.
+- A scenario that declares `trace` lines replaces the default regions
+  (rng, cartab, car0-3); add `trace rng 0x4cdc20 4` explicitly.
+- The particle block is probably not at car+0x440 (identical at 1x/4x).
+
 ## What not to re-propose
 
 - Recompiling the unpatched `.bak` originals (D1: the target is the
@@ -85,3 +97,5 @@ baselines, whether `MGameGL.dll` is loaded at all.
 - A second patched copy of the game besides `games/Raw_Comparison` (rule 31).
 - System Wine, or comparing runs on the wall clock (D6).
 - Counting every call of `0x470fd0` as a step.
+- Diagnostic patches (`frametrace` etc.) in the target (rules.md #18).
+- Using the HUD lap timer `0x5b227c` as a lap time.

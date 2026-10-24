@@ -65,15 +65,29 @@ REPLAY GALLERY → REPLAY, in lockstep (2026-10-24, `traces/lap3`):
 | 1517 | race clock starts: lap slot `0x5b2274` +16/17 ms per step |
 | 5110 | lap 1 frozen at **59 892** = header ✅ |
 | (not traced) | lap 2: **54 509** = header ✅ (dump at step 12100) |
-| 11698 | lap-3 slot `0x5b227c` stops at 55 299 (header 55 326) |
-| 11700 | the 10 335 replay frames are consumed; total `0x4d690c` = **169 727** and the 24 sectors at `0x4fda28` = header ✅ |
+| 11698 | the HUD lap-3 timer `0x5b227c` stops at 55 299 (it is not the lap time) |
+| 11700 | the finish: race time `0x4d690c[0]` = **169 727** (last step +10 ms, interpolated crossing), so lap 3 = 169 727 − 59 892 − 54 509 = **55 326** = header ✅; the finish code copies the car's sectors to `0x4fda28`: 24/24 = header ✅; the 10 335 replay frames are consumed at the same step |
 | end screen | BEST LAP 0'54"509, TOTAL 2'49"727 ✅ (screenshot) |
 
-Laps 1 and 2 are measured live and equal to the millisecond; since 59 892
-is not a whole number of 1/60 s steps, the game seems to interpolate the
-crossing inside a step 🔶. Whether the final total and
-sectors are measured or copied from the file in replay mode is open
-(study/questions.md #1, #2), so gate 1 is not yet automatic.
+All the times are **measured by the simulation** ✅ (2026-10-24,
+`tests/oracle/scenarios/salu_times.txt`):
+
+- `0x4d690c[i]`, the race time, is written every race step by `0x41bc1f`
+  from `car->0x4426f0()` (10 365 writes, steps 1336–11700).
+- Each car keeps its sector times at `car+0x7b0` (5 laps × 8 u32, ms),
+  counted up live (+16/17 ms per step) and frozen at each checkpoint: lap 1
+  sector 1 = 5 886 at step 1870, lap 1 sector 8 = 4 655 at 5110 (end of lap
+  1), lap 2 sector 1 = 3 053 at 5293, lap 3 sector 1 = 2 968 at 8559, lap 3
+  sector 8 = 4 661 at 11700.
+- At the finish, `0x41e611`–`0x41e66a` copies them to `0x4fda28` (3 × 8
+  contiguous for 3 laps) and the best lap's 8 to `0x4fda08`. A lap time is
+  the sum of its 8 sectors; the replay writer (`0x445026`, `0x44505d`) fills
+  the header's `+0x88`, `+0x9c`, `+0xfc` from `0x4fda28` the same way.
+- Times that are not whole 1/60 s steps (59 892) come from an interpolated
+  crossing inside a step 🔶 (seen on the last increments: +9, +10 ms).
+
+Gate 1 is automatic: `tests/oracle/gate_salu.py` on a `replay_salu.txt`
+run (it reads the `.data` dump of step 12100).
 
 ## Use for verification (rules.md #25)
 

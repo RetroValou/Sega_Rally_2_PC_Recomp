@@ -289,7 +289,9 @@ Development is Linux-only. No step may require Windows.
     step, not the last.
 25. **Replay gates, in this order:**
     1. `SALU.SR2` (Muddy SS1, car 28, 3 laps, 10 335 frames, recorded under
-       Proton at 53-bit): all 24 times equal the header, exactly.
+       Proton at 53-bit): all 24 times equal the header, exactly
+       (`tests/oracle/gate_salu.py`; the times are measured by the
+       simulation, `docs/game/replays.md`).
     2. State trace of `SALU.SR2` equal to the oracle's, step for step.
     3. The 31 `.REP` demos (19 in `BINDATA/CAR`, 12 in `BINDATA/ADV`): each
        completes, and its state trace equals the oracle's baseline for that

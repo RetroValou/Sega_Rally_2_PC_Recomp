@@ -105,15 +105,29 @@ Measured 2026-10-24 (`tests/oracle/compare.py` on runs of the SALU replay):
   steps were drawn.
 - `car+0x248` is a flag written by drawing (0/1 depending on whether the step
   was drawn) ✅ (byte diff of two dumps).
-- ❓ whether the **physics** of the car is affected, or only fields such as
-  particles stored in the car object (`+0x440..`). The SALU lap-1 time still
-  matched the header at 4x (screenshot), which suggests the physics does not
-  use the RNG in time attack.
+- **The car physics does not depend on pacing** ✅ (2026-10-24, current
+  target, `tests/oracle/scenarios/salu_pacing_1x.txt` / `_4x.txt`: the
+  whole SALU replay, 12 110 steps, wall clock 1x = 5 116 drawn frames vs 4x
+  = 3 005, i.e. 2.37 vs 4.03 steps per frame). Identical on **every** step:
+  position `car+0x24` (x y z), velocity per step `car+0x2c4`, the 8 wheel
+  values `car+0x24c`, the block `car+0x440..+0x700`, the race time, laps
+  and sectors. Different: the RNG from step 2072 (10 039 steps), the draw
+  flag `car+0x248` (90 steps from 1435) and the whole car object (10 041
+  steps from 1435: other fields, not located ❓).
+- Car fields found ✅ (dumps of steps 3000, 3001, 3060): `+0x24` position,
+  `+0x40` the previous step's position, `+0x2c4` velocity per step (=
+  position difference), `+0x158` and `+0x2b4` copies of the position,
+  `+0x7b0` the sector record (`docs/game/replays.md`).
+- 🔶 The particle block is said to be at `this+0x440` of the particle
+  update; `car+0x440..+0x700` is identical at 1x and 4x, so that `this` is
+  probably not the car object.
 
 Consequence (design D6): all comparisons run in **lockstep** — one step per
 drawn frame, which is what the original does on a machine that draws at
-60 Hz. With lockstep, two runs of the SALU replay are identical over 6 000
-steps ✅.
+60 Hz: the RNG is part of the compared state and depends on pacing. With
+lockstep, three runs of the SALU replay are identical over 12 110 steps ✅.
+Because the physics does not depend on pacing, a replay recorded in real
+time (SALU under Proton) still plays to the same times in lockstep ✅.
 
 ## Random generator ✅
 

@@ -85,19 +85,25 @@ on another build.
 | `probe.txt` on a `Raw_Comparison` rebuilt from the ISOs | identical to the runs before the rebuild |
 | Two lockstep runs of the SALU replay, 6 000 steps | identical trace (RNG, car), events, screenshot |
 | SALU replay, wall clock 1x vs 4x | menus identical; RNG diverges at step 2072, car at 2073: pacing changes the state → lockstep |
+| Same, current target, whole replay (204 s / 101 s) | car position, velocity, wheels and all times identical on 12 110 steps; RNG, draw flag `+0x248` and other car fields differ: pacing does not reach the physics |
 | **Re-qualification after removing `frametrace`** (exe `450e5481…`, hook `bedf853f…`, rules.md #20) | 3 runs of `probe.txt` (2 400 steps, 46–48 s each) identical; 3 runs of `replay_salu.txt` (12 110 steps, 483 / 461 / 463 s) identical: trace, 38 events, 5 screenshots, and the 1.1 MB `.data` dump at step 12100 byte for byte. Baselines: `tests/oracle/expected/` |
 | Speed | lockstep with llvmpipe: ~25 steps/s in a race (~0.4× real time), faster in menus |
 
 ## Replay gates
 
 `replay_salu.txt` plays SALU.SR2 from the gallery (MODE SELECT → 7th entry
-→ REPLAY): 12 110 steps, 471 s in lockstep. Results ✅: laps 1 and 2 measured
-live at `0x5b2274` equal the header (59 892, 54 509 ms); at the step the
-replay data ends, the total (169 727) and the 24 sectors (`0x4fda28`) equal
-the header; end screen BEST 0'54"509, TOTAL 2'49"727. Open: whether those
-final values are measured or copied from the file in replay mode
-([study/questions.md](../../study/questions.md) #1, #2) — until then the
-gate is checked on laps 1–2 live and the end values, not fully automatic.
+→ REPLAY): 12 110 steps, 461–483 s in lockstep.
+
+```bash
+tests/oracle/gate_salu.py traces/replay_salu/<run>     # gate 1: exit 0 = met
+tests/oracle/baseline.py check traces/replay_salu/<run> # gate 2 against the oracle's own baseline
+```
+
+Gate 1 ✅ (2026-10-24, 3 runs): the 24 sectors at `0x4fda28` (dump of step
+12100) equal the header, and so do the 3 laps (sums of 8 sectors: 59 892,
+54 509, 55 326 ms) and the best lap. The times are measured by the
+simulation, not copied from the file ([../game/replays.md](../game/replays.md)).
+The check fails on a 1 ms change of one sector (tested).
 
 ## The recompiled side
 

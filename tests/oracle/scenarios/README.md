@@ -36,6 +36,8 @@ Committed scenarios:
 |---|---|---|
 | `probe.txt` | boot, logos, title, attract demo; screenshots every 300 steps | 2 400 |
 | `replay_salu.txt` | MODE SELECT → REPLAY GALLERY → SALU.SR2, the whole replay | 12 110 |
+| `salu_times.txt` | study Q2: the time variables of SALU per step, and the instructions that write them | 12 110 |
+| `salu_pacing_1x.txt`, `salu_pacing_4x.txt` | study Q3: SALU on the wall clock at 1x / 4x, car position and velocity per step | 12 110 |
 
 Screen timings for writing new ones: `docs/game/overview.md` (start-up
 sequence). The first menu answers RETURN from step ~700.
