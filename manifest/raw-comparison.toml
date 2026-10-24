@@ -1,0 +1,38 @@
+# games/Raw_Comparison: the recompilation target and the comparison
+# reference (rules.md goal, #18). This list DEFINES the target: changing it
+# changes what is recompiled (target hashes in manifest/builds.toml). Built by scripts/patch_game.py from games/ISO (install,
+# music rip), then re-patched with sr2-patcher 0.9.1 using ONLY these keys.
+#
+# Allowed: what the game needs to run on Wine today, and diagnostics.
+# Forbidden: anything that can change the simulation, the input path, the
+# timing of screens, or the rendering logic (widescreen, xinput, dinput8,
+# loadhold, hudlast, netplay, mix...). Each key carries its reason.
+
+patcher = "0.9.1"
+source_build = "eu-p3"   # exe .bak MD5 51b3da97c3c73611d3516b65bb684cb5
+
+# Named with a minus so the patcher leaves them out although they are forced
+# by default: borderless scales the picture to the desktop; we want the
+# game's own 640x480 window.
+excluded_forced = ["borderless"]
+
+[patches]
+nodisc     = "no play disc: the loader reads BINDATA from the folder (startup check + drive scan)"
+nocardwarn = "skips the 1999 video-card warning box, which would block a headless start"
+anymode    = "Wine's mode list may lack 640x480x16; the stock check stops with E_FAIL"
+anydepth   = "the windowed path refuses a non-16-bit desktop; Xvfb runs at 24 bits"
+zdetach    = "DeleteAttachedSurface(NULL) crash fix (MGameD3D)"
+texrange   = "texture release out of range crash fix (VendorLogo releases texture -128)"
+replayfree = "double free when leaving the replay gallery (modern heap aborts)"
+altab      = "surface restore on reactivation; harmless headless, avoids a black screen"
+restoreall = "same fix, MGameD3D side (altab depends on it)"
+texfmt     = "texture format order 3,1,2: black text visible under wined3d (rendering semantics kept)"
+textcolor  = "SetTextColor(-1) masked to RGB: lobby text visible"
+surfmem    = "off-screen surfaces in system memory (wined3d)"
+noregistry = "forced by the patcher; settings in SR2.CFG/SR2.DSP beside the exe, no registry"
+windowed   = "forced by the patcher; the game's own windowed path (exclusive mode is not usable on Xvfb)"
+bgrow      = ".bg images copied correctly on a 32-bit desktop (screenshots would be half-width)"
+titlebg    = "same for Title.dll's own copy"
+music      = "music from music/trackNN.wav instead of the CD (audio is off in the prefix anyway)"
+cdlevel    = "required by music"
+frametrace = "diagnostic: logs/frames.log, one line per drawn frame (start, work, wait, steps)"

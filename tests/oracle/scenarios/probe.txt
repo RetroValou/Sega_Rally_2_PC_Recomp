@@ -1,0 +1,9 @@
+# Probe: boot, logos, title, attract demo; no input.
+300 shot f300
+600 shot f600
+900 shot f900
+1200 shot f1200
+1500 shot f1500
+1800 shot f1800
+2100 shot f2100
+2400 quit

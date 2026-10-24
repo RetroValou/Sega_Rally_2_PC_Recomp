@@ -2,18 +2,24 @@
 """setup.py — installs the project's external tools into extern/ (Linux only).
 
 Everything that is not a system package goes under extern/ (git-ignored):
-    extern/jdk17/          Temurin JDK 17 (needed by Ghidra 11.0.3)
-    extern/ghidra/         Ghidra 11.0.3, headless decompilation
+    extern/jdk/            Temurin JDK 25 (Ghidra 12.2 requires Java 25:
+                           application.java.min in its application.properties)
+    extern/ghidra/         Ghidra 12.2, headless decompilation
     extern/venv/           Python venv made with uv: unicorn, capstone, pefile, Pillow
     extern/sr2-patcher/    pairomaniac/sr2-patcher (MIT), via scripts/download_patch.py
     extern/sdl3/           SDL3 sources (built later by CMake)
+    extern/wine/           Wine 10.0, portable wow64 build (Kron4ek/Wine-Builds):
+                           runs the original game, no system Wine needed
+    extern/wine-prefix/    the disposable Wine prefix of the oracle (audio off)
+    games/Raw_Comparison/  the game, extracted from games/ISO and minimally
+                           patched by scripts/patch_game.py (component "game")
     extern/env.sh          source it: JAVA_HOME, GHIDRA_HOME, GHIDRA_PROJ, PATH
     extern/installed.json  what was installed, from where, which version
 
 Prerequisites: Python 3 and uv (https://docs.astral.sh/uv/). Nothing else is
 needed to run this script; pip and python3-venv are not used.
 
-System packages (wine, Xvfb, xdotool, mingw-w64...) cannot live in extern/:
+System packages (Xvfb, xdotool, mingw-w64...) cannot live in extern/:
 they are detected, and installed with sudo after confirmation (or --yes).
 
 Usage:
@@ -24,8 +30,7 @@ Usage:
                                 ghidra implies jdk)
     ./setup.py --skip sdl3,system
     ./setup.py --dry-run        print what would be done, download nothing
-    ./setup.py --wine-prefix    also create the disposable Wine prefix
-                                ~/.wine-sr2 (outside extern/, see rules.md)
+    ./setup.py --only wine-prefix --force   recreate a clean Wine prefix
 
 Downloads are pinned (URL + SHA-256). The first download of a file records its
 hash in manifest/deps.sha256 (commit that file); later runs refuse a mismatch.
@@ -55,13 +60,15 @@ CACHE = EXTERN / ".cache"
 PINS = ROOT / "manifest" / "deps.sha256"
 STATE = EXTERN / "installed.json"
 GHIDRA_PROJ = ROOT / "generated" / "ghidra-projects"
+JDK_DIR = EXTERN / "jdk"
 
 # ----------------------------------------------------------------- versions
-JDK_VERSION = "17.0.21+9"
+JDK_VERSION = "25.0.5+8"
+JDK_MAJOR = "25"
 _JDK_ARCH = {"x86_64": "x64", "aarch64": "aarch64"}
 JDK_URL = (
-    "https://github.com/adoptium/temurin17-binaries/releases/download/"
-    "jdk-17.0.21%2B9/OpenJDK17U-jdk_{arch}_linux_hotspot_17.0.21_9.tar.gz"
+    "https://github.com/adoptium/temurin25-binaries/releases/download/"
+    "jdk-25.0.5%2B8/OpenJDK25U-jdk_{arch}_linux_hotspot_25.0.5_8.tar.gz"
 )
 GHIDRA_VERSION = "12.2"
 GHIDRA_URL = (
@@ -71,6 +78,11 @@ GHIDRA_URL = (
 SDL3_URL = "https://github.com/libsdl-org/SDL"
 SDL3_TAG = "release-3.2.0"
 PIP_PACKAGES = ["unicorn", "capstone", "pefile", "Pillow"]
+# The wow64 build runs 32-bit programs without any i386 system library.
+WINE_VERSION = "10.0"
+WINE_URL = ("https://github.com/Kron4ek/Wine-Builds/releases/download/"
+            "10.0/wine-10.0-amd64-wow64.tar.xz")
+WINE_PREFIX = EXTERN / "wine-prefix"
 
 # command -> package name per package manager
 SYSTEM = {
@@ -78,7 +90,6 @@ SYSTEM = {
     "cmake":               {"apt": "cmake", "dnf": "cmake", "pacman": "cmake"},
     "ninja":               {"apt": "ninja-build", "dnf": "ninja-build", "pacman": "ninja"},
     "gcc":                 {"apt": "build-essential", "dnf": "gcc-c++", "pacman": "base-devel"},
-    "wine":                {"apt": "wine", "dnf": "wine", "pacman": "wine"},
     "Xvfb":                {"apt": "xvfb", "dnf": "xorg-x11-server-Xvfb", "pacman": "xorg-server-xvfb"},
     "xdotool":             {"apt": "xdotool", "dnf": "xdotool", "pacman": "xdotool"},
     "import":              {"apt": "imagemagick", "dnf": "ImageMagick", "pacman": "imagemagick"},
@@ -88,8 +99,8 @@ SYSTEM = {
     "i686-w64-mingw32-gcc": {"apt": "mingw-w64", "dnf": "mingw32-gcc", "pacman": "mingw-w64-gcc"},
 }
 
-COMPONENTS = ["system", "jdk", "ghidra", "venv", "sr2-patcher", "sdl3"]
-DEPENDS = {"ghidra": ["jdk"]}
+COMPONENTS = ["system", "jdk", "ghidra", "venv", "sr2-patcher", "sdl3", "wine", "wine-prefix", "game"]
+DEPENDS = {"ghidra": ["jdk"], "wine-prefix": ["wine"], "game": ["sr2-patcher", "venv"]}
 
 ARGS: argparse.Namespace
 
@@ -346,19 +357,16 @@ def step_system() -> None:
         failed = [p for p in pkgs if run(sudo + base + [p], check=False).returncode != 0]
         if failed:
             warn("not installed: " + ", ".join(failed))
-    if pm == "apt":
-        log("Debian/Ubuntu: 32-bit Wine may also need "
-            "`sudo dpkg --add-architecture i386 && sudo apt update && sudo apt install wine32`.")
 
 
 def step_jdk() -> None:
-    final = EXTERN / "jdk17"
+    final = JDK_DIR
     if is_installed("jdk", final):
-        log("jdk17 already installed")
+        log(f"jdk {JDK_VERSION} already installed")
         return
     arch = _JDK_ARCH.get(platform.machine())
     if not arch:
-        raise SetupError(f"no JDK 17 build for {platform.machine()}")
+        raise SetupError(f"no JDK {JDK_MAJOR} build for {platform.machine()}")
     url = os.environ.get("SR2_JDK_URL") or JDK_URL.format(arch=arch)
     # Adoptium publishes <archive>.sha256.txt next to every archive.
     install_archive(url, final, sha_url=url + ".sha256.txt")
@@ -371,7 +379,7 @@ def step_ghidra() -> None:
         log("ghidra already installed")
         return
     if platform.machine() != "x86_64":
-        warn("Ghidra 11.0.3 ships its native decompiler for x86_64 Linux only.")
+        warn(f"Ghidra {GHIDRA_VERSION} ships its native decompiler for x86_64 Linux only.")
     url = os.environ.get("SR2_GHIDRA_URL") or GHIDRA_URL
     install_archive(url, final)
     if not ARGS.dry_run:
@@ -438,31 +446,68 @@ def step_sdl3() -> None:
     record("sdl3", url=SDL3_URL, ref=SDL3_TAG, commit=commit, license="zlib", path=str(dest))
 
 
-STEPS = {"system": step_system, "jdk": step_jdk, "ghidra": step_ghidra,
-         "venv": step_venv, "sr2-patcher": step_patcher, "sdl3": step_sdl3}
+def wine_bin(name: str = "wine") -> Path:
+    return EXTERN / "wine" / "bin" / name
 
 
-def make_wine_prefix() -> None:
-    prefix = Path.home() / ".wine-sr2"
-    if prefix.exists():
-        log(f"{prefix} already exists")
+def wine_version() -> str:
+    if not wine_bin().exists():
+        return "?"
+    return subprocess.run([str(wine_bin()), "--version"], capture_output=True,
+                          text=True).stdout.strip() or "?"
+
+
+def step_wine() -> None:
+    final = EXTERN / "wine"
+    if is_installed("wine", wine_bin()):
+        log(f"wine already installed ({wine_version()})")
         return
-    if not shutil.which("wine"):
-        raise SetupError("wine not found")
-    base = dict(os.environ, WINEPREFIX=str(prefix), WINEDEBUG="-all")
-    wrap = ["xvfb-run", "-a"] if shutil.which("xvfb-run") else []
-    # new-WoW64 Wine builds refuse a win32 prefix: fall back to the default.
-    for arch in ("win32", None):
-        env = dict(base)
-        if arch:
-            env["WINEARCH"] = arch
-        shutil.rmtree(prefix, ignore_errors=True)
-        if run(wrap + ["wineboot", "-u"], check=False, env=env).returncode == 0:
-            run(["wineserver", "-w"], check=False, env=env)
-            log(f"prefix created ({arch or 'default arch'}). "
-                "Record `wine --version` in your baselines.")
-            return
-    raise SetupError("could not create the Wine prefix")
+    url = os.environ.get("SR2_WINE_URL") or WINE_URL
+    install_archive(url, final)
+    if not ARGS.dry_run and not wine_bin().exists():
+        raise SetupError(f"{wine_bin()} missing after extraction")
+    record("wine", version=WINE_VERSION, reported=wine_version(), url=url,
+           license="LGPL-2.1+", path=str(final))
+
+
+def step_wine_prefix() -> None:
+    """The oracle's prefix (rules.md #17): disposable, recreated with --force.
+    Audio is off so that headless runs make no sound and depend on no device."""
+    if is_installed("wine-prefix", WINE_PREFIX / "system.reg"):
+        log(f"{WINE_PREFIX} already exists")
+        return
+    if not ARGS.dry_run:
+        shutil.rmtree(WINE_PREFIX, ignore_errors=True)
+    env = dict(os.environ, WINEPREFIX=str(WINE_PREFIX), WINEDEBUG="-all")
+    env.pop("DISPLAY", None)            # wineboot needs no display; keep it off the desktop
+    run([wine_bin("wineboot"), "-i"], env=env)
+    run([wine_bin(), "reg", "add", r"HKCU\Software\Wine\Drivers", "/v", "Audio",
+         "/d", "", "/f"], env=env)
+    run([wine_bin("wineserver"), "-w"], check=False, env=env)
+    record("wine-prefix", wine=wine_version(), audio="off", path=str(WINE_PREFIX))
+
+
+def step_game() -> None:
+    """games/ISO -> games/Raw_Comparison (scripts/patch_game.py). Skipped with
+    a warning when no disc image is there yet: the tools still install."""
+    iso = ROOT / "games" / "ISO"
+    if not iso.is_dir() or not any(p for p in iso.iterdir() if not p.name.startswith(".")):
+        warn("games/ISO is empty: put the two disc images there, then run "
+             "./scripts/setup.py --only game")
+        return
+    cmd = [sys.executable, str(ROOT / "scripts" / "patch_game.py")]
+    if ARGS.force:
+        cmd.append("--force")
+    if ARGS.dry_run:
+        cmd.append("--dry-run")
+    log("$ " + " ".join(shlex.quote(c) for c in cmd))
+    if subprocess.run(cmd).returncode != 0:
+        raise SetupError("scripts/patch_game.py failed")
+
+
+STEPS = {"system": step_system, "jdk": step_jdk, "ghidra": step_ghidra,
+         "venv": step_venv, "sr2-patcher": step_patcher, "sdl3": step_sdl3,
+         "wine": step_wine, "wine-prefix": step_wine_prefix, "game": step_game}
 
 
 # ------------------------------------------------------------ env + checks
@@ -471,8 +516,8 @@ def write_env() -> None:
         return
     lines = ["# generated by setup.py — source this file", f"export SR2_EXTERN={shlex.quote(str(EXTERN))}"]
     paths = []
-    if (EXTERN / "jdk17").exists():
-        lines.append(f"export JAVA_HOME={shlex.quote(str(EXTERN / 'jdk17'))}")
+    if JDK_DIR.exists():
+        lines.append(f"export JAVA_HOME={shlex.quote(str(JDK_DIR))}")
         paths.append('"$JAVA_HOME/bin"')
     if (EXTERN / "ghidra").exists():
         lines.append(f"export GHIDRA_HOME={shlex.quote(str(EXTERN / 'ghidra'))}")
@@ -481,6 +526,10 @@ def write_env() -> None:
     if (EXTERN / "venv").exists():
         lines.append(f"export VIRTUAL_ENV={shlex.quote(str(EXTERN / 'venv'))}")
         paths.append('"$VIRTUAL_ENV/bin"')
+    if wine_bin().exists():
+        # Not WINEPREFIX itself: sourcing env.sh must not redirect another Wine.
+        lines.append(f"export SR2_WINE={shlex.quote(str(EXTERN / 'wine'))}")
+        lines.append(f"export SR2_WINEPREFIX={shlex.quote(str(WINE_PREFIX))}")
     if paths:
         lines.append("export PATH=" + ":".join(paths) + ':"$PATH"')
     (EXTERN / "env.sh").write_text("\n".join(lines) + "\n")
@@ -507,13 +556,13 @@ def check() -> int:
     print("Prerequisites:")
     report(bool(shutil.which("uv")), "uv")
     print("extern/:")
-    java = EXTERN / "jdk17" / "bin" / "java"
-    report(java.exists() and java_major(java) == "17", "jdk17",
+    java = JDK_DIR / "bin" / "java"
+    report(java.exists() and java_major(java) == JDK_MAJOR, f"jdk {JDK_MAJOR}",
            f"(java {java_major(java)})" if java.exists() else "")
     analyze = EXTERN / "ghidra" / "support" / "analyzeHeadless"
     report(analyze.exists(), f"ghidra {GHIDRA_VERSION}")
     if analyze.exists() and java.exists():
-        env = dict(os.environ, JAVA_HOME=str(EXTERN / "jdk17"))
+        env = dict(os.environ, JAVA_HOME=str(JDK_DIR))
         try:
             out = subprocess.run([str(analyze)], capture_output=True, text=True,
                                  env=env, timeout=180)
@@ -523,7 +572,11 @@ def check() -> int:
     report((EXTERN / "venv" / "bin" / "python").exists(), "venv via uv (unicorn, capstone, pefile, Pillow)")
     report((EXTERN / "sr2-patcher" / ".git").exists(), "sr2-patcher")
     report((EXTERN / "sdl3" / ".git").exists(), "sdl3")
-    report((Path.home() / ".wine-sr2").exists(), "Wine prefix ~/.wine-sr2 (optional)")
+    report(wine_bin().exists(), f"wine {WINE_VERSION}", f"({wine_version()})" if wine_bin().exists() else "")
+    report((WINE_PREFIX / "system.reg").exists(), "wine-prefix")
+    print("games/:")
+    report((ROOT / "games" / "Raw_Comparison" / ".pristine" / "build.json").exists(),
+           "Raw_Comparison (scripts/patch_game.py)")
     return 1 if bad else 0
 
 
@@ -537,7 +590,6 @@ def parse() -> argparse.Namespace:
     ap.add_argument("--yes", "-y", action="store_true", help="no confirmation prompts")
     ap.add_argument("--force", action="store_true", help="reinstall even if present")
     ap.add_argument("--dry-run", action="store_true", help="show actions, do nothing")
-    ap.add_argument("--wine-prefix", action="store_true", help="create ~/.wine-sr2")
     return ap.parse_args()
 
 
@@ -583,14 +635,6 @@ def main() -> int:
         except (SetupError, subprocess.CalledProcessError, OSError) as exc:
             warn(f"{name} failed: {exc}")
             failures.append(name)
-    if ARGS.wine_prefix:
-        log("=== wine-prefix ===")
-        try:
-            make_wine_prefix()
-        except SetupError as exc:
-            warn(str(exc))
-            failures.append("wine-prefix")
-
     write_env()
     log("Reminder: record every new dependency (URL, commit, licence) in THIRD_PARTY.md "
         "(rules.md #11) and commit manifest/deps.sha256.")

@@ -1,0 +1,30 @@
+# Replay gate 1 (rules.md #25): plays SALU.SR2 (Muddy SS1, car 28, 3 laps,
+# 10335 replay frames) from the replay gallery, in lockstep.
+# games/Replays/SALU.SR2 is the owner's recording (game data: never committed).
+#!put games/Replays/SALU.SR2 SALU.SR2
+clock lockstep
+trace rng 0x4cdc20 4
+trace car0a *0x4d64bc+0 0x440
+trace car0b *0x4d64bc+0x440 0x2c0
+count frame 0x4280a0
+count pad 0x444340
+count repread 0x483790
+# title (Title.dll from step 410) -> MODE SELECT (MainMode.dll from 804)
+700 tap RETURN
+# REPLAY GALLERY is the 7th entry
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1060 shot menu
+1080 tap RETURN
+# gallery (ReplayGallery.dll from 1180): SALU is the only file; REPLAY
+1260 shot gallery
+1300 tap RETURN
+2000 shot race
+5000 shot lap1
+12100 shot end
+12100 dump data 0x4a8000 0x110000
+12110 quit

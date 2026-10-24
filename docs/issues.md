@@ -1,0 +1,43 @@
+# Issues: bugs of the original, and Wine vs Windows
+
+Bugs are reproduced by the recompiled build until parity is reached; fixes
+then become toggles, off by default (rules.md, standing rules). Marks as in
+[game/overview.md](game/overview.md).
+
+## Bugs of the original 🔶
+
+From the sr2-patcher notes; the patch that fixes each is in brackets.
+
+| Bug | Detail |
+|---|---|
+| `DeleteAttachedSurface(0, NULL)` | MGameD3D passes a literal NULL at four places (`0x10002b25`, `0x10002d05`, `0x10002920`, `0x100037df`); Proton dereferences it and the process dies before its window (`zdetach`) |
+| Texture release without range check | `0x10004430` does not compare N with the count; `VendorLogo.dll` releases texture −128 (`texrange`) |
+| Replay freed twice | leaving the gallery (`0x100046c0`) frees MainMode's static buffer; Windows 9x ignored it, modern heaps abort (`replayfree`) |
+| No surface restore | after ALT+TAB every flip fails, black screen (`altab`, `restoreall`) |
+| Opaque black = `0x8000` in X1R5G5B5 | with colour key `{0,0}`, modern drivers mask bit X and drop black texels: black menu text vanishes (`texfmt`) |
+| `SetTextColor(-1)` | meant white on old drivers; lobby text invisible (`textcolor`) |
+| 640x480x16 required | `EnumDisplayModes` may lack it → `E_FAIL`; windowed path refuses a non-16-bit desktop (`anymode`, `anydepth`) |
+| `.bg` copied with `rep movsd` per line | half-width pictures on a 32-bit desktop (`bgrow`, `titlebg`) |
+| DirectInput device scan | null-type devices scanned too: white window at start (`nogeneric`) |
+| Video card warning | < 4 MB free or caps bits missing → OK/Cancel box at every start (`nocardwarn`) |
+| Desert glow drift | `de_light.mdl` root z moves one step per race (models kept loaded) |
+| Draw order HUD / lake | HUD drawn before the lake on *Mountain* (`hudlast`) |
+| `FindPlayerByIndex` | must return an object even for an empty slot (lobby reads it anyway) |
+| Guest loop without timeout | `0x4402a0` waits for its index forever |
+
+## Behaviour that matters for testing ✅
+
+| Issue | Detail | Handling |
+|---|---|---|
+| **State depends on frame pacing** | the particle update `0x424e90` draws from the shared RNG; how many steps are drawn changes the RNG from then on (diverges at step 2072 of the SALU replay between 1x and 4x wall clock) | all comparisons in lockstep ([design.md](design.md) D6) |
+| `car+0x248` written by drawing | render state in the car object | do not compare it as simulation state |
+| Nested step calls | the race manager calls the scene-tree update on its subtrees | the step clock counts gate calls only |
+
+## Wine vs Windows
+
+| Difference | Effect | Status |
+|---|---|---|
+| `DDSCL_FPUSETUP` ignored by Wine | x87 at 53 bits instead of 24 | 🔶; replays recorded at 24 bits still play under Wine (by eye). Measure: study/questions.md |
+| Software rendering (llvmpipe) on Xvfb | a race frame takes longer than 1/60 s to draw | lockstep makes it irrelevant for comparisons; runs take ~2× real time |
+| No vblank wait under Wine | the game runs free at 60 Hz on the QPC spin | lockstep replaces the clock |
+| Audio driver disabled in the oracle prefix | no DirectSound device; the game runs without sound ✅ | — |

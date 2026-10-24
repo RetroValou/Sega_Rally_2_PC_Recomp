@@ -1,0 +1,25 @@
+# SEGA Rally Championship 2 (PC) — static recompilation. Linux only for now
+# (docs/design.md §1). Builds what exists: the shared trace library and the
+# unit tests. The lifted game, runtime and platform targets are added with
+# their milestones (docs/design.md §7).
+#
+#   cmake -S . -B build/linux -G Ninja && cmake --build build/linux && ctest --test-dir build/linux
+cmake_minimum_required(VERSION 3.20)
+project(sr2recomp C CXX)
+
+set(CMAKE_C_STANDARD 99)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# Floating point must match the original's (rules.md): no fast-math, no FMA
+# contraction, anywhere.
+add_compile_options(-Wall -Wextra -ffp-contract=off -fno-fast-math)
+
+add_library(sr2trace STATIC src/trace/sr2trace.c)
+target_include_directories(sr2trace PUBLIC src/trace)
+
+enable_testing()
+add_executable(test_sr2trace tests/unit/test_sr2trace.c)
+target_link_libraries(test_sr2trace PRIVATE sr2trace)
+add_test(NAME sr2trace COMMAND test_sr2trace ${CMAKE_CURRENT_BINARY_DIR})

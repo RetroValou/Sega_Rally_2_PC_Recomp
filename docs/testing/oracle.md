@@ -1,0 +1,119 @@
+# The oracle: running and comparing the patched game and the recompiled game
+
+The patched game (the recompilation target, `games/Raw_Comparison/`) runs headless under a pinned Wine, driven by a scenario;
+the recompiled build will run the same scenario; both write the same trace;
+`compare.py` reports the first step where they differ. Everything is
+scriptable, so an agent can run, observe and compare without a human.
+
+## Setup (once)
+
+```bash
+./scripts/setup.py            # tools into extern/, then games/ISO -> games/Raw_Comparison
+./scripts/setup.py --check    # what is installed
+```
+
+Needs the two disc images in `games/ISO/` (disc 1: `.iso`, `.cue/.bin` or
+`data1.cab`; disc 2: `.cue/.bin` with its audio tracks). System packages:
+`Xvfb`, ImageMagick (`import`, `compare`, `identify`), `ffmpeg` (videos),
+`i686-w64-mingw32-gcc` (the hook), `make`. Wine itself is **not** a system
+package: `setup.py` installs a pinned portable build (Kron4ek Wine 10.0,
+wow64: no 32-bit system library needed) into `extern/wine/`, and the
+prefix into `extern/wine-prefix/` (audio disabled).
+
+## What is where
+
+| Path | Role |
+|---|---|
+| `games/ISO/` | the user's discs, read-only |
+| `games/Raw_Comparison/` | the patched game, the recompilation target, built by `scripts/patch_game.py` with only the patches of `manifest/raw-comparison.toml`, plus the test hook `MUSASHI/dinput.dll`. `.pristine/` holds the files the game writes; they are restored before each run |
+| `games/Replays/` | replays used by scenarios (e.g. `SALU.SR2`), game data, never committed |
+| `tests/oracle/hook/` | the hook: a proxy `dinput.dll` (C, mingw i686) |
+| `src/trace/` | scenario parser + trace writer, shared by the hook and the recompiled build |
+| `tests/oracle/run.py` | runs one scenario on `--target original` (default) or `--target recomp` |
+| `tests/oracle/compare.py` | compares two run folders |
+| `tests/oracle/scenarios/` | committed scenarios ([syntax](../../tests/oracle/scenarios/README.md)) |
+| `traces/` | run output, ignored |
+
+## Running
+
+```bash
+tests/oracle/run.py tests/oracle/scenarios/probe.txt          # ~35 s
+tests/oracle/run.py tests/oracle/scenarios/replay_salu.txt    # full SALU replay
+tests/oracle/run.py <scenario> --video                        # + video.mp4
+tests/oracle/run.py <scenario> --winedebug +ddraw,+dsound     # Wine channels into wine.log
+tests/oracle/compare.py traces/probe/<run A> traces/probe/<run B>
+```
+
+A run folder contains `trace.txt` (one line per step), `events.txt` (keys,
+DLL loads, shots, dumps, call logs, errors, by step), `shots/*.png`,
+`frames.log` (the patcher's `frametrace`: one line per drawn frame),
+`wine.log`, `dump_*.bin`, and `run.json` (versions, hashes, end reason,
+duration, last step, pixel hash of each shot). Exit status 0 = the scenario
+reached `quit` without error.
+
+## How the hook works
+
+`MUSASHI/dinput.dll` is loaded instead of Wine's (`WINEDLLOVERRIDES=dinput=n,b`;
+COM loads MGInput with its own folder as search path). Without `SR2H_OUT`
+in the environment it is a plain pass-through. Otherwise, in memory only:
+
+- **step clock**: an `int3` on `0x470fd0` and a vectored exception handler
+  count the calls made by the frame gate (return address in
+  `0x4287f0`–`0x428912`). Nested calls by the race code are counted apart.
+  The displaced byte is read at run time, so the source holds no game byte;
+- **clock**: the exe's `QueryPerformanceCounter` and `timeGetTime` (patched
+  in its import table) return a virtual clock. In **lockstep** (default)
+  it advances one frame budget per drawn frame (`int3` on `0x4280a0`) and
+  one tick per read: the gate never catches up, one step per drawn frame. In
+  `clock real` it is the wall clock, optionally `speed N` times faster;
+- **keys**: OR-ed into the 256-byte keyboard state returned by
+  `IDirectInputDevice::GetDeviceState`, and posted as `WM_KEYDOWN`/`WM_KEYUP`
+  to the game window (`0x5088ac`);
+- **screenshots**: the hook writes `shot.req` and waits; `run.py` grabs the
+  Xvfb screen and deletes the file; the game resumes. The picture is the
+  last presented frame before that step;
+- **trace, dumps, counters, call logs**: `src/trace/sr2trace.c`;
+- **DLL loads**: the exe's `LoadLibraryA`/`FreeLibrary` are logged.
+
+The hook checks the exe's link timestamp (`0x380e75fb`) and disables itself
+on another build.
+
+## Measured properties ✅ (2026-10-24)
+
+| Property | Result |
+|---|---|
+| Two runs of `probe.txt` (boot, logos, title, attract demo; 2 400 steps) | identical trace, events and 7 screenshots |
+| `probe.txt` on a `Raw_Comparison` rebuilt from the ISOs | identical to the runs before the rebuild |
+| Two lockstep runs of the SALU replay, 6 000 steps | identical trace (RNG, car), events, screenshot |
+| SALU replay, wall clock 1x vs 4x | menus identical; RNG diverges at step 2072, car at 2073: pacing changes the state → lockstep |
+| Speed | lockstep with llvmpipe: ~25 steps/s in a race (~0.4× real time), faster in menus |
+
+## Replay gates
+
+`replay_salu.txt` plays SALU.SR2 from the gallery (MODE SELECT → 7th entry
+→ REPLAY): 12 110 steps, 471 s in lockstep. Results ✅: laps 1 and 2 measured
+live at `0x5b2274` equal the header (59 892, 54 509 ms); at the step the
+replay data ends, the total (169 727) and the 24 sectors (`0x4fda28`) equal
+the header; end screen BEST 0'54"509, TOTAL 2'49"727. Open: whether those
+final values are measured or copied from the file in replay mode
+([study/questions.md](../../study/questions.md) #1, #2) — until then the
+gate is checked on laps 1–2 live and the end values, not fully automatic.
+
+## The recompiled side
+
+`run.py --target recomp` runs `build/linux/sr2` with the working directory
+in `games/Raw_Comparison` and `SR2H_OUT` / `SR2H_SCENARIO` as Unix paths.
+The recompiled build must:
+
+1. link `src/trace/sr2trace.c` and call `sr2t_step()` at the start of every
+   step **made by its frame gate** (the recompiled `0x4287f0`), and count the
+   scenario's `count`/`logcalls` functions through its function table;
+2. read guest memory for the trace through the runtime memory bus
+   (`sr2t_read_fn`), at the original addresses;
+3. run its main loop in lockstep in this mode (one step per drawn frame);
+4. inject the scenario's keys where `GetDeviceState` and `WM_KEYDOWN` are
+   reimplemented (`src/dx6/`, `src/win32/`);
+5. handle `shot.req` the same way (write, wait for deletion).
+
+Then `compare.py traces/<s>/<original run> traces/<s>/<recomp run>` gives
+the first diverging step.

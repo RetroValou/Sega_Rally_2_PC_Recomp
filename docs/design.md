@@ -1,0 +1,222 @@
+# Design — SEGA Rally Championship 2 (PC, 1999), static recompilation
+
+This document is binding (rules.md #12). It is read **before** work, and
+updated in the same change as any work that contradicts it. Facts about the
+game live in [`docs/game/`](game/); this file holds the decisions.
+
+Status marks, used in every document: ✅ verified (code read, measurement or
+test, with its proof), 🔶 deduced but unproven, ❓ open.
+
+---
+
+## 1. Goal
+
+Turn the x86 code of the European Pentium III build of *SEGA Rally
+Championship 2* (PC, 1999), **as patched by sr2-patcher** (the files of
+`games/Raw_Comparison/`), into portable C/C++ by **static recompilation**,
+and run it **natively on Linux**. The result must **behave** like the
+patched game, checked automatically against the patched game running under
+Wine.
+
+- **Behaviour, not bytes.** Matching the unpatched original byte for byte,
+  or its code, is not a goal. The patches already solve running on modern
+  systems; they are recompiled with the rest.
+- **Portable output, not readable source.** The generated C is addressed by
+  original addresses and is a build artefact. Readability is not a goal.
+
+- **Now:** Linux (x86-64). Development is Linux-only (rules.md).
+- **Later, not designed for yet:** other systems (Windows, consoles). They
+  stay possible because platform code is isolated (§5), but nothing is built
+  for them until Linux works.
+
+No Sega code or data is ever committed (rules.md #8–#11). The user supplies
+their own discs; everything derived from them is generated locally.
+
+## 2. Decisions
+
+| # | Decision | Why | Status |
+|---|---|---|---|
+| D1 | Target: the European Pentium III build (original exe MD5 `51b3da97c3c73611d3516b65bb684cb5`) **as patched** by sr2-patcher 0.9.1 with the patches of `manifest/raw-comparison.toml`; target hashes in `manifest/builds.toml` | best documented build; the patches already make it run on modern systems, and the oracle runs the same bytes, so recompiled and oracle code are identical by construction | decided 2026-10-24; ✅ hashes, `verify_facts.py --patched` |
+| D2 | **Recompile all x86 code**: the exe, the screen DLLs **and the MUSASHI COM DLLs** | the Musashi interfaces are 150–300 Sega-specific methods to understand; the system APIs under them are few and documented | decided (rules.md, standing rules) |
+| D3 | Reimplement natively only the **system APIs** actually used: ~90 DirectX 6 methods (`src/dx6/`) and the Win32 imports (`src/win32/`) | narrow, documented, measurable seam ([game/musashi.md](game/musashi.md)) | ✅ measured on a Wine trace |
+| D4 | The recompiler works on **addresses**, not names: `MEM32(0x4d6a3c)` | understanding is needed only where the port must intervene | decided |
+| D5 | **The patched game under Wine is the oracle** (the same bytes as the recompiler's input, D1); replays and scripted scenarios are compared step by step | replays store inputs only; the simulation is fixed-step | ✅ deterministic in lockstep, §6 |
+| D6 | **Lockstep clock** for every comparison: one simulation step per drawn frame | the original's state depends on frame pacing (the RNG is shared with per-frame particles) | ✅ measured 2026-10-24, [game/runtime.md](game/runtime.md#frame-pacing-changes-the-state) |
+| D7 | The only copy of the game is `games/Raw_Comparison/`, built from `games/ISO/` with the minimum of patches. It is both the oracle and the recompiler's input | the patches that make the game run on Wine; no enhancement. One copy means the oracle and the recompiled build start from the same bytes | ✅ `scripts/patch_game.py`, `manifest/raw-comparison.toml` |
+| D8 | Patcher code is recompiled like game code. The `.sr2` section the patcher appends to the exe, and its hooks (e.g. `frametrace` in the frame gate), are part of the target; the test hook (`MUSASHI/dinput.dll`) is not | same bytes on both sides; nothing to re-implement by hand. The sr2-patcher code is MIT (rules.md #11) | decided 2026-10-24 |
+
+Rejected or deferred:
+
+- **Native reimplementation of the Musashi servers** (proposed in an earlier
+  tree draft, `arborescence_en.md` §2): rejected by D2. It needs the
+  semantics of every Musashi method; recompiling them needs only DirectX 6.
+- **Recompiling the unpatched original** (`*.bak`): rejected by D1. It
+  would mean re-implementing every Wine fix the patcher already makes, and
+  the oracle would run different bytes from the recompiled build.
+- **Manual decompilation** (readable source): not the goal; 6–12 months
+  more and legally harder; out of scope.
+- **Emulation** (Box86, Wine on ARM) as the product: not a recompilation;
+  kept only as a test tool (Unicorn, `tests/emu/`).
+
+## 3. Two halves: study and recompilation
+
+The repository has two halves that must stay separable. When the work is
+done, **the recompilation half alone builds and runs the game**; the study
+half is how we get there.
+
+```
+ STUDY (to understand)                     RECOMPILATION (the product)
+ ─────────────────────                     ───────────────────────────
+ study/       notes, Ghidra scripts,       manifest/   what we expect from the discs
+              analysis tools, reference    scripts/    setup, patch_game, (import,
+ docs/game/   current knowledge of the                 recompile, build: to come)
+              game, with proof marks       tools/      importer, lifter (x86 -> C)
+                                           src/        runtime, win32, dx6, hal,
+        │ promotion (proof required)                   game, app, trace
+        ▼                                  platform/   linux/ (SDL3)
+ analysis/    machine-readable facts  ───► read by tools/lifter
+              per PE module                            ▼
+                                           generated/  C/C++ output (ignored)
+                                           build/      binaries (ignored)
+
+ TESTS (both)   tests/oracle  patched game under Wine vs recompiled, same scenario
+                tests/unit, tests/lifter, tests/emu
+```
+
+Rules of the separation (rules.md, "Study and recompilation"):
+
+1. Nothing in `tools/`, `src/`, `platform/` or `scripts/` imports, includes
+   or reads anything under `study/` or `docs/`.
+2. The only bridge is `analysis/`: plain data (TOML/text), one folder per PE
+   module, every entry with its proof (rules.md #13).
+3. `study/` may read anything (it uses `analysis/` and `generated/`).
+4. `tests/oracle/` serves both halves: it observes the patched game for the
+   study and checks the recompiled build for the product. It shares one
+   piece of code with the product: `src/trace/` (scenario + trace format),
+   so both sides are measured by the same code.
+
+## 4. Directory tree
+
+Committed unless marked [ignored].
+
+```
+README.md               what the project is, quick start
+rules.md                binding rules (git, legal, authority, oracle)
+HANDOFF.md              state of the work, next steps, what not to re-propose
+THIRD_PARTY.md          every dependency: URL, version/commit, licence, changes
+CMakeLists.txt          root build (Linux)
+.gitignore
+
+docs/                   design and knowledge, committed
+  design.md             this file (binding)
+  game/                 what is known about the game, with proof marks
+  testing/              how the oracle works, trace format, scenarios
+  issues.md             bugs of the original, Wine vs Windows differences
+
+study/                  ═══ STUDY (never consumed by the product) ═══
+  reference/            the source notes this knowledge started from
+  tools/                analysis scripts (PE, replays, vtables, facts check)
+  ghidra/               Ghidra headless scripts (projects go to generated/)
+  log/                  one file per session: what was established, how
+  questions.md          open questions (❓)
+
+analysis/               ═══ BRIDGE: proven, machine-readable ═══
+  modules.toml          every PE module: base, relocations, role, MD5
+  exe/ MainMode/ …      per module: symbols.toml, seeds.txt, vtables.txt, …
+
+manifest/               expected inputs (hashes only, no game bytes)
+  builds.toml           files and MD5 of the target build
+  raw-comparison.toml   the patches allowed in games/Raw_Comparison, with reasons
+  deps.sha256           pinned downloads (setup.py)
+
+scripts/                one script = one step
+  setup.py              installs everything into extern/ and builds the game copy
+  download_patch.py     fetches sr2-patcher (pinned)
+  patch_game.py         games/ISO -> games/Raw_Comparison
+
+tools/                  ═══ RECOMPILATION PIPELINE ═══ (to be written)
+  importer/             checks the game against manifest/, maps PE modules
+  lifter/               x86 (x87, SSE) -> C; reads analysis/, writes generated/
+
+src/                    ═══ RUNTIME, common to all platforms ═══
+  trace/                scenario player + state trace (shared with the oracle hook)
+  runtime/              guest memory, registers/flags, x87/SSE, indirect dispatch, module loader
+  win32/                the Win32 functions actually imported
+  dx6/                  DirectDraw 4 / Direct3D 3 / DirectInput / DirectSound, once, emitting neutral commands
+  hal/                  interfaces a platform implements (video, audio, input, files, time, log)
+  game/                 native game-specific code: file loader, config, fixes as toggles
+  app/                  main loop (fixed 60 Hz, lockstep test mode)
+
+platform/
+  linux/                SDL3 + OpenGL implementation of src/hal
+
+tests/
+  oracle/               run.py, compare.py, scenarios/, hook/ (proxy dinput.dll), expected/
+  unit/                 runtime, trace, win32, dx6 — no game needed (CI)
+  lifter/               instruction-level tests (CI)
+  emu/                  original functions under Unicorn vs recompiled (needs the game)
+  regression-builds/    US, Australian, DigiCube builds, same scenarios (to come, rules.md #26)
+
+patches/                changes to a pinned dependency, as patch files (none yet, rules.md #16)
+
+games/                  [ignored] ISO/ (the user's discs), Raw_Comparison/ (built),
+                        Replays/ (replays used by scenarios)
+extern/                 [ignored] Wine, wine-prefix, Ghidra, JDK, venv, SDL3, sr2-patcher
+generated/  build/  traces/  dumps/  extracted/      [ignored]
+```
+
+## 5. Runtime layering (recompilation half)
+
+```
+generated/<module>/*.c ─┐
+src/runtime/            ├──► libsr2 ──► + platform/linux (implements src/hal) ──► sr2
+src/win32/  src/dx6/    │
+src/game/   src/app/    │
+src/trace/  ────────────┘
+```
+
+1. `src/` makes no platform call (no SDL, no real Windows API): it talks to
+   `src/hal/` only.
+2. Generated code touches the machine only through the runtime memory bus
+   and the system-API layer, so the same output runs in the test harness
+   and in the shipping build.
+3. Every indirect call goes through the original-address → function table;
+   unknown addresses are logged (they become seeds in `analysis/`).
+4. 2D is drawn in a logical 640x480 space, scaled by the backend.
+5. The main loop runs the game's own 60 Hz step with an accumulator. In
+   **test mode** it runs in lockstep (one step per drawn frame, no wall
+   clock), exactly like the oracle (§6).
+
+## 6. Verification
+
+The patched game runs headless under a pinned Wine, driven by a test hook; the
+recompiled build runs the same scenario; both write the same trace format;
+`tests/oracle/compare.py` reports the **first** diverging step.
+Details: [testing/oracle.md](testing/oracle.md),
+[testing/trace-format.md](testing/trace-format.md).
+
+- **Clock = simulation steps.** Step N is the N-th call of the scene-tree
+  update `0x470fd0` **made by the frame gate** `0x4287f0`; nested calls by
+  the race manager are not steps ✅. Every scenario command is keyed on it.
+- **Lockstep** (D6): the hook gives the exe a virtual clock so the gate never
+  catches up. Measured: two lockstep runs of the SALU replay are identical
+  over 6 000 steps (RNG, car state, screenshots) ✅; with the wall clock at 1x
+  and 4x the RNG diverges at step 2072 and the car object right after ✅.
+- **Gates** (rules.md #25): SALU.SR2 lap and sector times equal its header;
+  state traces equal the oracle's; the 31 `.REP` demos complete with equal
+  traces.
+
+## 7. Milestones (rules.md #14)
+
+| | Milestone | Exit criterion | State |
+|---|---|---|---|
+| M0 | Tooling and oracle | game built from ISO; it runs headless under Wine, deterministic, driven by scenarios; traces compared; SALU times = header | **mostly done 2026-10-24**: all but the last point, which is half-proven (laps 1–2 live and end values equal; whether end values are measured is open, study/questions.md #1–2). Rule 20 asks 3 identical runs: 2 done |
+| M1 | Prototype | one recompiled function substituted into the running game under Wine, replay stays in sync | next |
+| M2 | Lifter parity | instruction tests pass; functions under Unicorn match | |
+| M3 | Boot | title and menus natively on Linux, traces equal | |
+| M4 | Race | replays match | |
+| M5 | Linux playable | all screens, input, sound | |
+| M6 | Other platforms | not designed yet | |
+
+Within M3–M5: file loader, system-API layer, exe, screen DLLs shortest
+first, race code last.

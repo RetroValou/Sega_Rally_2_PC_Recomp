@@ -1,0 +1,524 @@
+/* sr2hook — proxy dinput.dll for the ORIGINAL game under Wine (study and
+ * test only, never part of the recompiled build).
+ *
+ * Placed in games/Raw_Comparison/MUSASHI\ (COM loads MGInput with its own
+ * folder as search path) and enabled with WINEDLLOVERRIDES="dinput=n,b".
+ * Without SR2H_OUT in the environment it is a plain pass-through.
+ *
+ * What it does, all at run time and in memory only (no file of the game is
+ * modified):
+ *   - counts simulation steps: an int3 on the step function (0x470fd0) and a
+ *     vectored handler; the displaced byte is read from memory, put back for
+ *     one single-stepped instruction, then re-armed;
+ *   - drives src/trace/sr2trace.c at every step: scenario commands keyed on
+ *     the step number, state trace, memory dumps;
+ *   - injects keys: OR-ed into the keyboard buffer of
+ *     IDirectInputDevice::GetDeviceState (what MGInput reads), and posted as
+ *     WM_KEYDOWN/WM_KEYUP (what the exe's own text and lobby screens read);
+ *   - screenshots: writes <out>/shot.req and waits until the runner deletes
+ *     it, so the picture is taken with the game stopped on a known step;
+ *   - the exe's clock (QueryPerformanceCounter, timeGetTime through its IAT):
+ *       clock lockstep (default): a virtual clock that advances by exactly one
+ *         frame budget per drawn frame (0x4280a0) and one tick per read, so the
+ *         frame gate never catches up: one step per drawn frame, as on an ideal
+ *         60 Hz machine, as fast as the host draws and independent of its load.
+ *         Needed because the original's state depends on pacing: the particle
+ *         update (0x424e90) draws from the shared RNG per drawn frame;
+ *       clock real + speed N: wall clock, N times faster (catch-up steps);
+ *   - logs screen DLL loads (LoadLibraryA/FreeLibrary of the exe).
+ *
+ * Environment: SR2H_OUT (Windows path of the output folder), SR2H_SCENARIO
+ * (Windows path), SR2H_WMKEYS=0 to stop posting window messages.
+ */
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "../../../src/trace/sr2trace.h"
+
+/* eu-p3 exe (MD5 51b3da97c3c73611d3516b65bb684cb5); see analysis/exe/. */
+#define EXE_TIMESTAMP 0x380e75fbu
+#define STEP_ADDR 0x470fd0u     /* scene-tree update = one simulation step */
+/* Only the calls made by the frame gate 0x4287f0 are steps (1 + up to 4
+ * catch-up per drawn frame). The race manager also calls 0x470fd0 on its own
+ * subtrees (0x417da2, 0x417dd5): nested calls, counted apart as "substep". */
+#define GATE_LO 0x4287f0u
+#define GATE_HI 0x428912u
+#define HWND_ADDR 0x5088acu     /* the game window */
+#define FRAME_ADDR 0x4280a0u    /* one drawn frame: input, gate (steps, Present, spin), draw */
+#define BUDGET_MUL 0x4b2354u    /* the gate's budget multiplier n (1 or 2) */
+
+static sr2t T;
+static int active, wmkeys = 1;
+static HMODULE real_dinput;
+/* int3 sites: [0] is the step (the scenario clock), [1] the frame start
+ * (lockstep clock), the others are the scenario's call counters. */
+typedef struct { volatile uint8_t *at; uint8_t byte; sr2t_counter *counter; } site;
+static site sites[2 + SR2T_MAX_COUNTERS];
+static int nsites;
+static site *rearm;
+static uint32_t n_substeps, n_frames;
+static LONGLONG vclock, qpf;            /* lockstep: virtual QPC value, its frequency */
+static void on_frame(void);
+static uint8_t prev_keys[256];
+static char outdir[MAX_PATH];
+static unsigned speed = 1;
+static unsigned long n_getstate, n_getdata;
+
+/* ------------------------------------------------------------ memory */
+static int read_mem(uint32_t addr, void *dst, uint32_t len, void *user)
+{
+    uintptr_t p = addr, end = (uintptr_t)addr + len;
+    (void)user;
+    while (p < end) {
+        MEMORY_BASIC_INFORMATION mi;
+        if (!VirtualQuery((void *)p, &mi, sizeof mi) || mi.State != MEM_COMMIT ||
+            (mi.Protect & (PAGE_NOACCESS | PAGE_GUARD)))
+            return -1;
+        p = (uintptr_t)mi.BaseAddress + mi.RegionSize;
+    }
+    memcpy(dst, (void *)(uintptr_t)addr, len);
+    return 0;
+}
+
+static void poke(volatile uint8_t *at, uint8_t v)
+{
+    DWORD old;
+    VirtualProtect((void *)at, 1, PAGE_EXECUTE_READWRITE, &old);
+    *at = v;
+    VirtualProtect((void *)at, 1, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), (void *)at, 1);
+}
+
+/* ------------------------------------------------------------ keys */
+static UINT dik_to_vk(int dik, int *ext)
+{
+    *ext = (dik & 0x80) != 0;
+    switch (dik) {
+    case 0xc8: return VK_UP;
+    case 0xd0: return VK_DOWN;
+    case 0xcb: return VK_LEFT;
+    case 0xcd: return VK_RIGHT;
+    case 0x9c: return VK_RETURN;
+    case 0x9d: return VK_RCONTROL;
+    }
+    return MapVirtualKeyA(dik & 0x7f, 1 /* MAPVK_VSC_TO_VK */);
+}
+
+static void post_keys(void)
+{
+    HWND hwnd = *(HWND *)(uintptr_t)HWND_ADDR;
+    int k;
+    for (k = 0; k < 256; k++) {
+        int ext;
+        UINT vk;
+        LPARAM lp;
+        if (T.keys[k] == prev_keys[k])
+            continue;
+        prev_keys[k] = T.keys[k];
+        if (!wmkeys || !hwnd || !(vk = dik_to_vk(k, &ext)))
+            continue;
+        lp = 1 | ((LPARAM)(k & 0x7f) << 16) | ((LPARAM)ext << 24);
+        if (T.keys[k])
+            PostMessageA(hwnd, WM_KEYDOWN, vk, lp);
+        else
+            PostMessageA(hwnd, WM_KEYUP, vk, lp | (1u << 30) | (1u << 31));
+    }
+}
+
+/* ------------------------------------------------------------ per step */
+static void take_shot(const char *name)
+{
+    char req[MAX_PATH + 16];
+    FILE *f;
+    int i;
+    snprintf(req, sizeof req, "%s\\shot.req", outdir);
+    if (!(f = fopen(req, "w")))
+        return;
+    fprintf(f, "%s %u\n", name, T.frame - 1);
+    fclose(f);
+    for (i = 0; i < 3000 && GetFileAttributesA(req) != INVALID_FILE_ATTRIBUTES; i++)
+        Sleep(5);
+    sr2t_event(&T, "shot %s%s", name, i == 3000 ? " TIMEOUT" : "");
+}
+
+static void on_step(void)
+{
+    char shot[SR2T_NAME];
+    int act = sr2t_step(&T, shot, sizeof shot);
+    if (act & SR2T_ACT_KEYS)
+        post_keys();
+    if (act & SR2T_ACT_SHOT)
+        take_shot(shot);
+    if (act & SR2T_ACT_QUIT) {
+        sr2t_event(&T, "getdevicestate %lu getdevicedata %lu substeps %u frames %u", n_getstate, n_getdata, n_substeps, n_frames);
+        sr2t_close(&T);
+        TerminateProcess(GetCurrentProcess(), 0);
+    }
+}
+
+static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
+{
+    DWORD code = e->ExceptionRecord->ExceptionCode;
+    int i;
+    if (code == EXCEPTION_BREAKPOINT) {
+        site *first = NULL;
+        uint32_t ret = *(uint32_t *)(uintptr_t)e->ContextRecord->Esp;
+        /* several sites may share an address (a counter on the frame start):
+         * all of them act, the first holds the displaced byte */
+        for (i = 0; i < nsites; i++) {
+            if (e->ExceptionRecord->ExceptionAddress != (void *)sites[i].at)
+                continue;
+            if (!first)
+                first = &sites[i];
+            if (i == 0) {
+                if (ret >= GATE_LO && ret < GATE_HI)
+                    on_step();
+                else
+                    n_substeps++;
+            } else if (i == 1) {
+                on_frame();
+            } else {
+                sr2t_counter *c = sites[i].counter;
+                c->n++;
+                if (T.frame >= c->log_from && T.frame <= c->log_to)
+                    sr2t_event(&T, "call %s from 0x%08x", c->name, ret);
+            }
+        }
+        if (!first)
+            return EXCEPTION_CONTINUE_SEARCH;
+        poke(first->at, first->byte);
+        e->ContextRecord->Eip = (DWORD)(uintptr_t)first->at;
+        e->ContextRecord->EFlags |= 0x100;      /* trap after the displaced instruction */
+        rearm = first;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    if (code == EXCEPTION_SINGLE_STEP && rearm) {
+        poke(rearm->at, 0xcc);
+        rearm = NULL;
+        e->ContextRecord->EFlags &= ~0x100u;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+static void add_site(uint32_t addr, sr2t_counter *counter)
+{
+    site *s = &sites[nsites++];
+    int i;
+    s->at = (volatile uint8_t *)(uintptr_t)addr;
+    s->byte = *s->at;
+    for (i = 0; i < nsites - 1; i++)    /* shared address: the original byte is the first site's */
+        if (sites[i].at == s->at)
+            s->byte = sites[i].byte;
+    s->counter = counter;
+}
+
+/* ------------------------------------------------------------ IAT of the exe */
+static void **iat_slot(HMODULE mod, const char *dll, const char *func)
+{
+    uint8_t *base = (uint8_t *)mod;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    IMAGE_DATA_DIRECTORY *dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    IMAGE_IMPORT_DESCRIPTOR *d = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress);
+    for (; dir->VirtualAddress && d->Name; d++) {
+        IMAGE_THUNK_DATA *names, *slots;
+        if (lstrcmpiA((char *)base + d->Name, dll))
+            continue;
+        names = (IMAGE_THUNK_DATA *)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        slots = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
+        for (; names->u1.AddressOfData; names++, slots++)
+            if (!(names->u1.Ordinal & IMAGE_ORDINAL_FLAG) &&
+                !strcmp((char *)((IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData))->Name, func))
+                return (void **)&slots->u1.Function;
+    }
+    return NULL;
+}
+
+static void *iat_hook(const char *dll, const char *func, void *fn)
+{
+    void **slot = iat_slot(GetModuleHandleA(NULL), dll, func), *old;
+    DWORD prot;
+    if (!slot)
+        return NULL;
+    old = *slot;
+    VirtualProtect(slot, sizeof *slot, PAGE_READWRITE, &prot);
+    *slot = fn;
+    VirtualProtect(slot, sizeof *slot, prot, &prot);
+    return old;
+}
+
+static BOOL (WINAPI *real_qpc)(LARGE_INTEGER *);
+static DWORD (WINAPI *real_tgt)(void);
+static HMODULE (WINAPI *real_loadlib)(LPCSTR);
+static BOOL (WINAPI *real_freelib)(HMODULE);
+static LONGLONG qpc_base;
+static DWORD tgt_base;
+
+static BOOL WINAPI my_qpc(LARGE_INTEGER *c)
+{
+    BOOL r;
+    if (T.lockstep) {
+        c->QuadPart = ++vclock;
+        return TRUE;
+    }
+    r = real_qpc(c);
+    if (r)
+        c->QuadPart = qpc_base + (c->QuadPart - qpc_base) * speed;
+    return r;
+}
+
+static DWORD WINAPI my_tgt(void)
+{
+    if (T.lockstep)
+        return (DWORD)(++vclock * 1000 / qpf);
+    return tgt_base + (real_tgt() - tgt_base) * speed;
+}
+
+/* Frame k starts at virtual time k * n * budget: the gate then sees just
+ * under one budget elapsed (no catch-up) and its spin exits after a few
+ * reads. */
+static void on_frame(void)
+{
+    LONGLONG start = qpc_base + (LONGLONG)++n_frames * (qpf / 60) * (*(uint32_t *)(uintptr_t)BUDGET_MUL ? *(uint32_t *)(uintptr_t)BUDGET_MUL : 1);
+    if (start > vclock)
+        vclock = start;
+}
+
+static HMODULE WINAPI my_loadlib(LPCSTR name)
+{
+    HMODULE h = real_loadlib(name);
+    sr2t_event(&T, "load %s %p", name ? name : "(null)", (void *)h);
+    return h;
+}
+
+static BOOL WINAPI my_freelib(HMODULE h)
+{
+    char name[MAX_PATH] = "?";
+    GetModuleFileNameA(h, name, sizeof name);
+    sr2t_event(&T, "free %s", strrchr(name, '\\') ? strrchr(name, '\\') + 1 : name);
+    return real_freelib(h);
+}
+
+/* ------------------------------------------------------------ DirectInput wrapping */
+/* Wine's vtables are shared by every object of a class: a slot is patched
+ * once and the original kept per (vtable, slot). */
+typedef struct { void **vtbl; int slot; void *orig; } patch_rec;
+static patch_rec patches[64];
+static int npatches;
+
+static void *orig_of(void *obj, int slot)
+{
+    void **vtbl = *(void ***)obj;
+    int i;
+    for (i = 0; i < npatches; i++)
+        if (patches[i].vtbl == vtbl && patches[i].slot == slot)
+            return patches[i].orig;
+    return vtbl[slot];
+}
+
+static void patch_slot(void *obj, int slot, void *fn)
+{
+    void **vtbl = *(void ***)obj;
+    DWORD prot;
+    if (vtbl[slot] == fn || npatches >= (int)(sizeof patches / sizeof *patches))
+        return;
+    patches[npatches].vtbl = vtbl;
+    patches[npatches].slot = slot;
+    patches[npatches].orig = vtbl[slot];
+    npatches++;
+    VirtualProtect(&vtbl[slot], sizeof(void *), PAGE_READWRITE, &prot);
+    vtbl[slot] = fn;
+    VirtualProtect(&vtbl[slot], sizeof(void *), prot, &prot);
+}
+
+typedef HRESULT (WINAPI *qi_fn)(void *, REFIID, void **);
+typedef HRESULT (WINAPI *create_dev_fn)(void *, REFGUID, void **, void *);
+typedef HRESULT (WINAPI *get_state_fn)(void *, DWORD, void *);
+typedef HRESULT (WINAPI *get_data_fn)(void *, DWORD, void *, DWORD *, DWORD);
+
+static void wrap_device(void *dev);
+static void wrap_dinput(void *di);
+
+static int is_device_iid(REFIID r)
+{
+    return r->Data1 == 0x5944e680 || r->Data1 == 0x5944e682 || r->Data1 == 0x57d7c6bc;
+}
+
+static int is_dinput_iid(REFIID r)
+{
+    return r->Data1 == 0x89521360 || r->Data1 == 0x5944e662 || r->Data1 == 0x9a4cb684;
+}
+
+static HRESULT WINAPI dev_getstate(void *self, DWORD cb, void *data)
+{
+    HRESULT r = ((get_state_fn)orig_of(self, 9))(self, cb, data);
+    n_getstate++;
+    if (SUCCEEDED(r) && cb == 256 && active) {
+        uint8_t *k = (uint8_t *)data;
+        int i;
+        for (i = 0; i < 256; i++)
+            k[i] |= T.keys[i];
+    }
+    return r;
+}
+
+static HRESULT WINAPI dev_getdata(void *self, DWORD cb, void *data, DWORD *n, DWORD flags)
+{
+    n_getdata++;
+    return ((get_data_fn)orig_of(self, 10))(self, cb, data, n, flags);
+}
+
+static HRESULT WINAPI dev_qi(void *self, REFIID riid, void **out)
+{
+    HRESULT r = ((qi_fn)orig_of(self, 0))(self, riid, out);
+    if (SUCCEEDED(r) && out && *out && is_device_iid(riid))
+        wrap_device(*out);
+    return r;
+}
+
+static HRESULT WINAPI di_qi(void *self, REFIID riid, void **out)
+{
+    HRESULT r = ((qi_fn)orig_of(self, 0))(self, riid, out);
+    if (SUCCEEDED(r) && out && *out && is_dinput_iid(riid))
+        wrap_dinput(*out);
+    return r;
+}
+
+static HRESULT WINAPI di_create_device(void *self, REFGUID guid, void **out, void *outer)
+{
+    HRESULT r = ((create_dev_fn)orig_of(self, 3))(self, guid, out, outer);
+    sr2t_event(&T, "dinput CreateDevice {%08lx} -> %08lx", guid ? guid->Data1 : 0, (unsigned long)r);
+    if (SUCCEEDED(r) && out && *out)
+        wrap_device(*out);
+    return r;
+}
+
+static void wrap_device(void *dev)
+{
+    patch_slot(dev, 0, (void *)dev_qi);
+    patch_slot(dev, 9, (void *)dev_getstate);
+    patch_slot(dev, 10, (void *)dev_getdata);
+}
+
+static void wrap_dinput(void *di)
+{
+    patch_slot(di, 0, (void *)di_qi);
+    patch_slot(di, 3, (void *)di_create_device);
+}
+
+/* ------------------------------------------------------------ setup */
+static void install(void)
+{
+    char scen[MAX_PATH], err[256], buf[16];
+    IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)GetModuleHandleA(NULL);
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)((uint8_t *)dos + dos->e_lfanew);
+    LARGE_INTEGER now;
+    int i;
+
+    if (!GetEnvironmentVariableA("SR2H_OUT", outdir, sizeof outdir))
+        return;
+    if (GetEnvironmentVariableA("SR2H_WMKEYS", buf, sizeof buf) && buf[0] == '0')
+        wmkeys = 0;
+    if (!GetEnvironmentVariableA("SR2H_SCENARIO", scen, sizeof scen) ||
+        sr2t_load(&T, scen, err, sizeof err)) {
+        if (!scen[0])
+            snprintf(err, sizeof err, "SR2H_SCENARIO not set");
+        MessageBoxA(NULL, err, "sr2hook", MB_OK);
+        return;
+    }
+    if (sr2t_open(&T, outdir, "original", read_mem, NULL))
+        return;
+    if (nt->FileHeader.TimeDateStamp != EXE_TIMESTAMP) {
+        sr2t_event(&T, "ERROR exe timestamp %08lx, expected the eu-p3 build %08x: hook disabled",
+                   nt->FileHeader.TimeDateStamp, EXE_TIMESTAMP);
+        sr2t_close(&T);
+        return;
+    }
+    speed = T.speed;
+    real_qpc = iat_hook("KERNEL32.dll", "QueryPerformanceCounter", (void *)my_qpc);
+    real_tgt = iat_hook("WINMM.dll", "timeGetTime", (void *)my_tgt);
+    real_loadlib = iat_hook("KERNEL32.dll", "LoadLibraryA", (void *)my_loadlib);
+    real_freelib = iat_hook("KERNEL32.dll", "FreeLibrary", (void *)my_freelib);
+    QueryPerformanceFrequency(&now);
+    qpf = now.QuadPart;
+    QueryPerformanceCounter(&now);          /* the exe may have read the real clock already */
+    qpc_base = vclock = now.QuadPart;
+    if (real_tgt)
+        tgt_base = real_tgt();
+    add_site(STEP_ADDR, NULL);
+    add_site(FRAME_ADDR, NULL);
+    for (i = 0; i < T.ncounters; i++)
+        add_site(T.counters[i].addr, &T.counters[i]);
+    AddVectoredExceptionHandler(1, veh);
+    active = 1;
+    for (i = 0; i < nsites; i++)
+        poke(sites[i].at, 0xcc);
+    sr2t_event(&T, "hook installed: scenario %s, %d commands, %d regions, %d counters, clock %s speed %u, iat qpc=%d tgt=%d load=%d",
+               scen, T.ncmds, T.nregions, T.ncounters, T.lockstep ? "lockstep" : "real", speed, real_qpc != NULL, real_tgt != NULL, real_loadlib != NULL);
+}
+
+static FARPROC real_proc(const char *name)
+{
+    if (!real_dinput) {
+        char path[MAX_PATH];
+        GetSystemDirectoryA(path, sizeof path);
+        lstrcatA(path, "\\dinput.dll");
+        real_dinput = LoadLibraryA(path);
+    }
+    return real_dinput ? GetProcAddress(real_dinput, name) : NULL;
+}
+
+/* ------------------------------------------------------------ exports */
+typedef HRESULT (WINAPI *create_fn)(HINSTANCE, DWORD, void **, void *);
+typedef HRESULT (WINAPI *create_ex_fn)(HINSTANCE, DWORD, REFIID, void **, void *);
+
+__declspec(dllexport) HRESULT WINAPI DirectInputCreateA(HINSTANCE h, DWORD ver, void **out, void *outer)
+{
+    create_fn f = (create_fn)real_proc("DirectInputCreateA");
+    HRESULT r = f ? f(h, ver, out, outer) : E_FAIL;
+    if (active)
+        sr2t_event(&T, "dinput DirectInputCreateA ver %lx -> %08lx", ver, (unsigned long)r);
+    if (SUCCEEDED(r) && out && *out)
+        wrap_dinput(*out);
+    return r;
+}
+
+__declspec(dllexport) HRESULT WINAPI DirectInputCreateW(HINSTANCE h, DWORD ver, void **out, void *outer)
+{
+    create_fn f = (create_fn)real_proc("DirectInputCreateW");
+    return f ? f(h, ver, out, outer) : E_FAIL;
+}
+
+__declspec(dllexport) HRESULT WINAPI DirectInputCreateEx(HINSTANCE h, DWORD ver, REFIID riid, void **out, void *outer)
+{
+    create_ex_fn f = (create_ex_fn)real_proc("DirectInputCreateEx");
+    return f ? f(h, ver, riid, out, outer) : E_FAIL;
+}
+
+__declspec(dllexport) HRESULT WINAPI DllCanUnloadNow(void)
+{
+    return S_FALSE;
+}
+
+__declspec(dllexport) HRESULT WINAPI DllGetClassObject(REFCLSID c, REFIID i, void **o)
+{
+    HRESULT (WINAPI *f)(REFCLSID, REFIID, void **) =
+        (HRESULT (WINAPI *)(REFCLSID, REFIID, void **))real_proc("DllGetClassObject");
+    return f ? f(c, i, o) : E_FAIL;
+}
+
+__declspec(dllexport) HRESULT WINAPI DllRegisterServer(void) { return S_OK; }
+__declspec(dllexport) HRESULT WINAPI DllUnregisterServer(void) { return S_OK; }
+
+BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void *reserved)
+{
+    (void)reserved;
+    if (reason == DLL_PROCESS_ATTACH) {
+        DisableThreadLibraryCalls(inst);
+        install();
+    }
+    return TRUE;
+}

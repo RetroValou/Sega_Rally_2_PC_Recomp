@@ -1,0 +1,22 @@
+# Documentation
+
+| Page | Content |
+|---|---|
+| [design.md](design.md) | **binding**: goal, decisions, study/recompilation split, tree, milestones |
+| [issues.md](issues.md) | bugs of the original, behaviour that matters for tests, Wine vs Windows |
+| **The game** — current knowledge, marked ✅ verified / 🔶 second-hand or deduced / ❓ open | |
+| [game/overview.md](game/overview.md) | architecture, screens, builds, files and hashes, modules and exports |
+| [game/runtime.md](game/runtime.md) | start-up, config, file loader, **frame loop and pacing**, RNG, threads, floats |
+| [game/musashi.md](game/musashi.md) | the COM servers, DirectX calls, rendering, input, audio, network |
+| [game/replays.md](game/replays.md) | replay formats, SALU.SR2, use as the oracle |
+| [game/formats.md](game/formats.md) | file formats |
+| [game/address-map.md](game/address-map.md) | addresses: verified table, then second-hand map, other builds |
+| [game/patcher.md](game/patcher.md) | sr2-patcher, and the patches allowed in `games/Raw_Comparison` |
+| [game/sources.md](game/sources.md) | where each kind of fact comes from, verification log, corrections |
+| **Testing** | |
+| [testing/oracle.md](testing/oracle.md) | setup, running, the hook, measured properties, the recompiled side's contract |
+| [testing/trace-format.md](testing/trace-format.md) | `trace.txt` and `events.txt` |
+| [../tests/oracle/scenarios/README.md](../tests/oracle/scenarios/README.md) | scenario syntax |
+
+Open questions: [../study/questions.md](../study/questions.md). Session
+logs: [../study/log/](../study/log/).

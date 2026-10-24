@@ -5,23 +5,43 @@ agent. They are the single rule file: `CLAUDE.md` or `AGENTS.md`, if present,
 only point here. They exist because breaking them costs a polluted history, a
 legal problem, or hours re-deriving something already established.
 
+The goal, the decisions and the directory tree are in `docs/design.md`;
+what is known about the game, with its proof, is in `docs/game/`.
+
+## The goal, in three lines
+
+- **The target is the patched game**: the European Pentium III build as
+  patched by sr2-patcher 0.9.1 with exactly the patches of
+  `manifest/raw-comparison.toml` — the files of `games/Raw_Comparison/`.
+  That is what is recompiled, and what the oracle runs.
+- **Same behaviour, not same bytes.** Success is the recompiled game
+  behaving like the patched game under Wine (traces, times, pictures).
+  Reproducing the unpatched original byte for byte is not a goal.
+- **Static recompilation for portability, not a readable decompilation.**
+  The generated C exists to be compiled and run on other platforms; it is
+  never cleaned up for reading.
+
 ---
 
 ## Working as an agent
 
 1. **Start of every session:** read this file, `HANDOFF.md` (including its
-   "what not to re-propose" section) and the section of `docs/design.md` that
-   covers the task. Say which section a decision rests on.
+   "what not to re-propose" section), `docs/design.md`, and the page of
+   `docs/game/` that covers the task. Say which section a decision rests on.
 2. **A rule in the way is a reason to stop and ask,** not to work around it.
    The legal rules (8 to 11) are never traded against speed.
-3. **Never modify the owner's installation** (the game folder, the disc
-   images, the Proton prefix). Work on copies under `input/` and `generated/`.
+3. **Never modify the owner's material**: the disc images in `games/ISO/`,
+   the owner's own game folder outside this repository, any Proton prefix.
+   Work on what the scripts generate (`games/Raw_Comparison/`, `generated/`).
    No destructive command (`rm -rf` outside build and generated folders,
    `git reset --hard`, force push, deleting traces or baselines) without an
    explicit request.
-4. **Game bytes stay in ignored folders.** Disassembly, pseudo-C, hex dumps and
-   traces live in `generated/`, `traces/`, `dumps/`. The agent never writes
-   them to a tracked file, a commit message or an issue.
+4. **Game bytes stay in ignored folders.** Game files live in `games/`;
+   disassembly, pseudo-C, hex dumps, memory dumps, screenshots and traces live
+   in `generated/`, `traces/`, `dumps/`. The agent never writes them to a
+   tracked file, a commit message or an issue. Code that must act on game
+   bytes reads them at run time (the test hook reads the byte it displaces;
+   it does not carry it).
 
 ## Git
 
@@ -29,45 +49,49 @@ legal problem, or hours re-deriving something already established.
    lines of body: what changed, the measurement that justifies it, anything
    that would bite the next person. No ALL-CAPS headers, no dramatic build-up.
    Tables of numbers are welcome; it is the prose around them to cut.
-6. **Vendored git repositories are git-ignored.** `extern/`, `third_party/`,
-   `vendor/` — SDL3, Unicorn, Ghidra, `sr2-patcher` and anything else from
-   upstream. They have their own history and licences; they are fetched and
-   pinned (`scripts/fetch_deps.sh`), never committed into this tree. When one
-   is cloned, add it to `git.ignoredRepositories` in `.vscode/settings.json`
-   in the same change, or VS Code's Source Control silently switches
-   repository and a commit lands in the wrong place.
-7. **Build and run output is git-ignored:** `build/<platform>/`, `generated/`,
-   `extracted/`, `traces/`, `dumps/`, CMake/Ninja state, object files, the Wine
-   prefix, Ghidra projects.
+6. **Vendored and downloaded tools are git-ignored.** `extern/` holds SDL3,
+   Ghidra, the JDK, Wine and its prefix, the Python venv, `sr2-patcher` and
+   anything else from upstream. They have their own history and licences; they
+   are fetched and pinned by `scripts/setup.py` (URL + SHA-256 in
+   `manifest/deps.sha256`, or tag + commit), never committed into this tree.
+   When a repository is cloned, add it to `git.ignoredRepositories` in
+   `.vscode/settings.json` in the same change (setup.py does it), or VS Code's
+   Source Control silently switches repository and a commit lands in the
+   wrong place.
+7. **Build and run output is git-ignored:** `games/` (except
+   `games/ISO/.gitkeep`), `build/`, `generated/`, `extracted/`, `traces/`,
+   `dumps/`, CMake/Ninja state, object files, `__pycache__/`, Ghidra projects.
 
 ## Legal — the repository contains only our own code
 
 8. **No Sega code or assets, ever.** No exe, DLL, `BINDATA` file, cabinet,
-   music track or disc image; no recompiled C++, extracted texture, sample or
+   music track or disc image; no recompiled C, extracted texture, sample or
    model; nothing derived from those bytes. Replays (`.SR2`, `.REP`) and
-   `SR2_SAVE.DAT` carry game settings and are treated the same way. The user
-   supplies their own installation; the importer checks it against
-   `manifest/` (sizes and MD5) and refuses anything else. This is the rule
-   that keeps the project distributable.
+   `SR2_SAVE.DAT` carry game settings and are treated the same way (they live
+   in `games/Replays/`). The user supplies their own discs;
+   `scripts/patch_game.py` checks the result against the expected hashes
+   (`manifest/`) and refuses anything else. This is the rule that keeps the
+   project distributable.
 9. **Analysis evidence is committed; game-derived output is not.** Addresses,
    sizes, function and class names, jump-table and vtable targets, hashes,
    run logs and the contents of `analysis/` are our own work and are
-   committed. Pseudo-C, Ghidra projects, full disassemblies, raw traces and
-   screenshots of the original contain or reproduce game data and are not —
-   tests refer to them by hash.
+   committed. Pseudo-C, Ghidra projects, full disassemblies, raw traces, memory
+   dumps and screenshots of the original contain or reproduce game data and
+   are not — tests refer to them by hash.
 10. **Never use leaked source.** No leaked Sega or Musashi source, SDK or
     internal documentation — not read, not consulted, not used to check an
     answer. If a search result or repository turns out to contain it, close it
     and say so. Everything here comes from our own analysis of legally owned
     binaries, public documentation, and the MIT-licensed `sr2-patcher` notes.
 11. **Every third-party component is recorded** in `THIRD_PARTY.md` with its
-    upstream URL, commit, licence and what was changed. "Copied from the
-    patcher" is not a record; a commit hash is. **Check licence compatibility
-    before lifting code, not after.** Only code under a licence compatible with
-    `LICENSE` (MIT, BSD, zlib, public domain) may be lifted, its notice kept.
-    GPL code is read for reference only, never copied. GPL tools (Unicorn is
-    GPLv2) are allowed as development-time tools under `tools/` and `tests/`,
-    never linked into or shipped with the runtime.
+    upstream URL, version or commit, licence and what was changed. "Copied
+    from the patcher" is not a record; a commit hash is. **Check licence
+    compatibility before lifting code, not after.** Only code under a licence
+    compatible with `LICENSE` (MIT, BSD, zlib, public domain) may be lifted,
+    its notice kept. GPL/LGPL code is read for reference only, never copied.
+    GPL/LGPL tools (Unicorn is GPLv2, Wine is LGPL) are allowed as
+    development-time tools under `extern/`, `tools/` and `tests/`, never
+    linked into or shipped with the runtime.
 
 ## The design document governs
 
@@ -75,17 +99,19 @@ legal problem, or hours re-deriving something already established.
 
     Order of authority when sources disagree:
 
-    1. **The original unpatched binaries win** — the `*.bak` files of the
-       target build, European Pentium III exe, MD5
-       `51b3da97c3c73611d3516b65bb684cb5`. What the bytes do is the ground
-       truth. The patched files in the owner's game folder are not.
-    2. **The original running under the qualified Wine oracle wins over any
-       reading of it** — Ghidra output, notes, a theory. It is the behavioural
-       reference and the regression baseline (rules 17 to 26).
-    3. **The `sr2-patcher` documentation is second-hand.** Its addresses and
-       structures were checked by its author on a running game, not by us
-       against the bytes. They are leads, not facts, until confirmed on the
-       `*.bak` files (rule 13).
+    1. **The patched binaries of `games/Raw_Comparison/` win** — the
+       recompilation target (goal above). What their bytes do is the ground
+       truth. The `*.bak` files beside them are the unpatched originals: they
+       identify the source build (European Pentium III exe, MD5
+       `51b3da97c3c73611d3516b65bb684cb5`) and show what a patch changed,
+       nothing more.
+    2. **The patched game running under the oracle wins over any reading of it**
+       — Ghidra output, notes, a theory. It is the behavioural reference and
+       the regression baseline (rules 17 to 26).
+    3. **The `sr2-patcher` documentation and the notes in `study/reference/`
+       are second-hand.** Their addresses and structures are leads, not facts,
+       until confirmed on the binaries (rule 13). Several have already
+       turned out wrong (`docs/game/sources.md`).
     4. **The document wins over convenience.** Do not quietly pick an easier
        design that contradicts it.
     5. **If work contradicts the document, the document is updated in the same
@@ -95,20 +121,23 @@ legal problem, or hours re-deriving something already established.
     Where Wine and real Windows differ (the x87 precision flag, for one), the
     finding is logged in `docs/issues.md`.
 
-13. **Facts carry their proof.** Study notes mark each claim: ✅ verified (code
-    read, measurement or test), 🔶 deduced but unproven, ❓ open. **Only ✅
-    entries are promoted from `study/` to `analysis/`, and each cites its proof
-    in a comment** (trace, xref, test, build and module it was checked on).
-    Machine-readable data is split per PE module; DLLs have their own bases and
-    their own addresses. Ghidra's `FUN_xxxxxxxx` names are labels, not
-    knowledge. Static analysis always runs on the `*.bak` originals.
+13. **Facts carry their proof.** Notes mark each claim: ✅ verified (code
+    read, measurement or test), 🔶 deduced or second-hand, ❓ open. A ✅ says
+    how it was established (a check in `study/tools/verify_facts.py`, a
+    trace, an xref, a test, and on which build and module). **Only ✅ entries
+    are promoted to `analysis/`, and each cites its proof.** Machine-readable
+    data is split per PE module; DLLs have their own bases and their own
+    addresses. Ghidra's `FUN_xxxxxxxx` names are labels, not knowledge.
+    Static analysis runs on the patched files, which are what is
+    recompiled. A fact checked on a `*.bak` holds for the target only where
+    the patcher left those bytes alone (`verify_facts.py --patched`).
 14. **The milestone order is not optional.**
     M0 tooling and oracle → M1 prototype (one recompiled function substituted
-    into the running original, replay stays in sync) → M2 lifter parity →
-    M3 boot (title and menus on PC) → M4 race (replays match) →
-    M5 PC playable (all screens, inputs, sound, regression builds) →
-    M6 consoles (Switch, then Vita). Within M3 to M5 the order of work is: file
-    loader, system-API layer, exe, screen DLLs shortest first, race code last.
+    into the running game under Wine, replay stays in sync) → M2 lifter parity →
+    M3 boot (title and menus natively on Linux) → M4 race (replays match) →
+    M5 Linux playable (all screens, inputs, sound) → M6 other platforms (not
+    designed yet). Within M3 to M5 the order of work is: file loader,
+    system-API layer, exe, screen DLLs shortest first, race code last.
     A milestone is met at its exit criterion, not when the work feels finished.
     **No subsystem is done until the replay gates (rule 25) pass.**
 
@@ -123,12 +152,16 @@ legal problem, or hours re-deriving something already established.
 
 ## Reference locations are read-only
 
-16. **The owner's game folder, the disc images and the Proton prefix are
-    read-only from this project.** Read from them, copy from them, never write
-    to them, never run a tool inside them. The pinned clones in `extern/`
-    (including `sr2-patcher`) are read-only too; changes to a dependency go in
-    `patches/` as a patch file. When the owner's installation looks
-    inconsistent with the manifest, report it; do not repair it.
+16. **`games/ISO/`, the owner's own game folder and any Proton prefix are
+    read-only from this project.** Read from them, copy from them, never
+    write to them, never run a tool inside them. The pinned clones in
+    `extern/` (including `sr2-patcher`) are read-only too; changes to a
+    dependency go in `patches/` as a patch file. `games/Raw_Comparison/` is
+    generated: it is never edited by hand, only rebuilt by
+    `scripts/patch_game.py`; test runs write only its mutable files, which
+    `tests/oracle/run.py` restores from `.pristine/` before each run. When the
+    discs or the result look inconsistent with the manifest, report it; do
+    not repair it.
 
 ## Standing engineering rules
 
@@ -139,7 +172,7 @@ legal problem, or hours re-deriving something already established.
   used are reimplemented natively (`src/win32/`, `src/dx6/`). The Musashi COM
   interfaces are not reimplemented. Changing this changes the design document
   first.
-- **`src/` contains no platform call** (no SDL, libnx, real Windows API). It
+- **`src/` contains no platform call** (no SDL, no real Windows API). It
   talks to `src/hal/*` only; `platform/<name>/` implements `hal/`.
 - **Generated code touches the machine only through the runtime memory bus
   and the system-API layer**, so the same output runs under the trace harness
@@ -157,16 +190,19 @@ legal problem, or hours re-deriving something already established.
   intermediates and a handful of transcendental instructions. The lifter has
   two selectable modes — `float` (24-bit, what Windows gives with
   `DDSCL_FPUSETUP`) and `double` rounded at every store (53-bit, what Wine
-  gives). **Parity runs use the mode that matches the oracle's.** No
-  `-ffast-math`, `-ffp-contract=off` everywhere, flush-to-zero checked on ARM,
-  `sin`/`cos`/`atan2` computed in `double` then rounded to `float`.
+  gives). **Parity runs use the mode that matches the oracle's** (53-bit).
+  No `-ffast-math`, `-ffp-contract=off` everywhere, `sin`/`cos`/`atan2`
+  computed in `double` then rounded to `float`.
 - **The random generator is part of the state.** One linear congruential
-  generator, state at `0x4cdc20`, never reseeded. Every state trace includes
-  it. Nothing in the port calls a host RNG on a game-logic path.
-- **Fixed-step simulation.** The logic runs at the game's own 60 Hz step with
-  an accumulator; no spin on the performance counter is reproduced. The
-  original's catch-up behaviour (extra steps without drawing) is reproduced as
-  documented.
+  generator, state at `0x4cdc20`, never reseeded, shared by game logic and
+  per-frame effects (particles). Every state trace includes it. Nothing in
+  the port calls a host RNG on a game-logic path.
+- **Fixed-step simulation, and pacing is state.** The logic runs at the
+  game's own 60 Hz step. Because the original's state depends on which steps
+  are drawn (`docs/game/runtime.md`), the recompiled main loop has a
+  **lockstep test mode** (one step per drawn frame, no wall clock) that
+  matches the oracle's; the catch-up behaviour of the original is reproduced
+  as documented in normal mode.
 - **Enhancements are off by default and may change game logic when on.**
   Widescreen, higher resolution or fixes can touch culling or timing. With
   every enhancement off the build is the game as the oracle runs it, and all
@@ -176,10 +212,12 @@ legal problem, or hours re-deriving something already established.
 - **One rendering semantics.** The fixed-function Direct3D 6 behaviour is
   implemented once in `src/dx6/` and emits neutral commands; platforms do not
   fork it.
-- **External tools live in `extern/`, installed by `setup.py`.** Python tooling
-  uses uv: the virtual environment is `extern/venv`, created with `uv venv` and
-  filled with `uv pip install`; no global `pip`, no system site-packages. The
-  only prerequisites are Python 3 and uv.
+- **External tools live in `extern/`, installed by `scripts/setup.py`** —
+  Wine included: a pinned portable build, not the system's. Python tooling
+  uses uv: the virtual environment is `extern/venv`, created with `uv venv`
+  and filled with `uv pip install`; no global `pip`, no system site-packages.
+  The only prerequisites are Python 3, uv, and the system packages setup.py
+  lists (Xvfb, ImageMagick, ffmpeg, mingw-w64, compilers).
 - **Ghidra output is for humans.** Names, vtables and jump-table targets go
   into `analysis/`; decompiled pseudo-C is never compiled in and never
   committed.
@@ -192,55 +230,66 @@ Development is Linux-only. No step may require Windows.
 
 | Level | Where | Needs the game | In CI |
 |---|---|---|---|
-| Unit (runtime, win32, dx6) | `tests/unit` | no | yes |
+| Unit (runtime, trace, win32, dx6) | `tests/unit` | no | yes |
 | Lifter, instruction by instruction | `tests/lifter` | no | yes |
 | Original function under Unicorn vs recompiled | `tests/emu` | yes | no |
-| Full scenario, original under Wine vs recompiled | `tests/oracle` | yes | no |
+| Full scenario, patched game under Wine vs recompiled | `tests/oracle` | yes | no |
 | Other builds (US, Australian, DigiCube) | `tests/regression-builds` | yes | no |
 
-17. **The oracle is the original eu-p3 game under Wine, headless**, started by
-    `scripts/run_original.sh`: Xvfb at 640x480x24, `LIBGL_ALWAYS_SOFTWARE=1`,
-    a dedicated disposable prefix (`$HOME/.wine-sr2`). The recompiled build runs
-    the same scenario with the same comparison; only the launched binary
-    changes.
+17. **The oracle is the patched eu-p3 game (`games/Raw_Comparison/`, the
+    recompilation target) under Wine, headless**, started by
+    `tests/oracle/run.py`: the pinned Wine of `extern/wine/`, the disposable
+    prefix `extern/wine-prefix/` (audio off), Xvfb at 640x480x24,
+    `LIBGL_ALWAYS_SOFTWARE=1`. The recompiled build runs the same scenario
+    with the same comparison (`--target recomp`); only the launched binary
+    changes. How it works: `docs/testing/oracle.md`.
 18. **The oracle install is generated, never hand-built.**
-    `scripts/make_oracle_install.sh` copies `input/eu/` to
-    `generated/oracle/` and applies the pinned `sr2-patcher` (0.9.1) with the
-    patch list in `manifest/oracle-patches.toml`. Allowed: patches needed to run
-    on a modern system (COM manifest, disc check, registry, music, surface and
-    crash fixes) and diagnostics. **Forbidden: any patch that can change the
-    simulation, and every enhancement** (widescreen, resolution). Each patch is
-    listed with its reason.
-19. **Versions are pinned and recorded:** Wine (or Proton) version, Mesa, the
-    patcher version and the patch list are stored in the metadata of every
-    baseline. Changing any of them means re-qualifying the oracle (rule 20)
-    and regenerating baselines.
-20. **The oracle is qualified before it is trusted.** The original, run three
-    times on the same scenario, produces identical trace hashes; and for
-    `SALU.SR2` the 3 lap times and 24 split times measured under the oracle
-    equal the values in the file's header. If either fails, the oracle is
-    wrong, not the recompile.
-21. **Scenario time is the game's frame number, never `sleep`.** The game
-    runs free at 60 Hz without waiting for vblank under Wine. Inputs, menu
-    navigation and trace points are driven by a proxy `dinput.dll` placed in
-    `MUSASHI\` (COM loads those DLLs with their own folder as search path),
-    started with `WINEDLLOVERRIDES="dinput=n,b"`. It is built from source with
-    mingw-w64 (i686) by `setup.sh`; only the source is committed. `xdotool` is
-    a fallback for coarse steps such as the first menus.
+    `scripts/patch_game.py` installs the game from `games/ISO/` into
+    `games/Raw_Comparison/`, rips the music, and applies the pinned
+    `sr2-patcher` (0.9.1) with only the patches of
+    `manifest/raw-comparison.toml`. Allowed: patches needed to run on Wine
+    (disc, start-up checks, surfaces, text, music, crash fixes) and
+    diagnostics. **Forbidden: any patch that can change the simulation, the
+    input path, the timing of screens or the rendering logic, and every
+    enhancement** (widescreen, resolution, XInput, loadhold…). Each patch is
+    listed with its reason. **This list defines the recompilation target**
+    (goal above): changing it changes what is recompiled, so it is a design
+    change (`docs/design.md` D1), followed by a new `manifest/builds.toml`
+    target hash and re-qualification (rule 20).
+19. **Versions are pinned and recorded:** the Wine build, the patcher version
+    and patch list (`games/Raw_Comparison/.pristine/build.json`), the hook,
+    the exe and the scenario hashes are stored in every run's `run.json`.
+    Changing any of them means re-qualifying the oracle (rule 20) and
+    regenerating baselines.
+20. **The oracle is qualified before it is trusted.** The patched game, run three
+    times on the same scenario in lockstep, produces identical traces; and
+    for `SALU.SR2` the 3 lap times and 24 sector times measured under the
+    oracle equal the values in the file's header. If either fails, the oracle
+    is wrong, not the recompile.
+21. **Scenario time is the simulation step, never `sleep`.** A step is a call
+    of `0x470fd0` made by the frame gate `0x4287f0` (nested calls from the
+    race code are not steps). **Comparisons run in lockstep** (rule on pacing
+    above): the hook gives the exe a virtual clock. Inputs, menu navigation,
+    screenshots, dumps and trace points are driven by the test hook, a proxy
+    `dinput.dll` placed in `MUSASHI\` (COM loads those DLLs with their own
+    folder as search path), enabled with `WINEDLLOVERRIDES="dinput=n,b"`. It
+    is built from `tests/oracle/hook/` with mingw-w64 (i686) by
+    `scripts/patch_game.py` and `tests/oracle/run.py`; only the source is
+    committed.
 22. **Wine logging is targeted.** `WINEDEBUG=-all` by default; add channels
-    (`+ddraw`, `+d3d`, `+dsound`, `+dinput`) for a time window only. `+relay`
-    is enormous.
+    (`+ddraw`, `+d3d`, `+dsound`, `+dinput`) for a scenario only
+    (`run.py --winedebug`). `+relay` is enormous.
 23. **Compare by value, not by eye.** State traces (car state, RNG) are
-    compared exactly. Frames are compared by hash, or by image difference with
-    a stated tolerance (`compare -metric RMSE`). Captures and traces are never
-    committed; hashes go in `tests/oracle/expected/`.
+    compared exactly. Frames are compared by pixel hash, or by image
+    difference with a stated tolerance (`compare -metric RMSE`). Captures and
+    traces are never committed; hashes go in `tests/oracle/expected/`.
 24. **A divergence is a bug in the lifter or in `analysis/` until the oracle's
     determinism has been re-checked** (rule 20). Report the first diverging
-    frame, not the last.
+    step, not the last.
 25. **Replay gates, in this order:**
     1. `SALU.SR2` (Muddy SS1, car 28, 3 laps, 10 335 frames, recorded under
        Proton at 53-bit): all 24 times equal the header, exactly.
-    2. State trace of `SALU.SR2` equal to the oracle's, frame for frame.
+    2. State trace of `SALU.SR2` equal to the oracle's, step for step.
     3. The 31 `.REP` demos (19 in `BINDATA/CAR`, 12 in `BINDATA/ADV`): each
        completes, and its state trace equals the oracle's baseline for that
        same demo. They were recorded at 24-bit; bit-identity with their
@@ -250,8 +299,8 @@ Development is Linux-only. No step may require Windows.
     only the Pentium III build is targeted.
 26. **Regression builds** (US, Australian, DigiCube) reuse the same scenarios
     for startup and menus. Their addresses derive from the mapping table in
-    `study/reference/`; none is trusted before it is checked on that build's
-    own bytes.
+    `docs/game/address-map.md`; none is trusted before it is checked on that
+    build's own bytes.
 27. **CI runs unit and lifter tests only.** Oracle, emulation and regression
     suites need the game and stay local.
 
@@ -266,3 +315,20 @@ Development is Linux-only. No step may require Windows.
   Wine on this PC", not "<n> runs". A bare count oversells the result.
 - **Open questions go in `study/questions.md`,** not into a confident
   sentence elsewhere.
+
+## Study and recompilation are separate
+
+28. **The recompilation half must build and run without the study half.**
+    Nothing in `tools/`, `src/`, `platform/` or `scripts/` imports, includes
+    or reads a file under `study/` or `docs/`. When the work is done, the study
+    half can be removed and the game still builds (`docs/design.md` §3).
+29. **`analysis/` is the only bridge.** The lifter reads `analysis/` (plain
+    data, per module, every entry with its proof) and nothing else of what
+    the study produced.
+30. **`src/trace/` is shared by both sides of the comparison** (the hook in
+    the original and the recompiled build). A change to the scenario or trace
+    format changes both, bumps `SR2T_VERSION`, and updates
+    `docs/testing/trace-format.md`.
+31. **`games/` holds the project's copies of the game, not copies for
+    playing.** One reference copy, `games/Raw_Comparison/`, built from
+    `games/ISO/`; no second patched copy.
