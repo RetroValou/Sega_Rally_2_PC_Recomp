@@ -144,7 +144,27 @@ block so stack accesses become plain registers.
 | pcrecomp `win32hle` | a POSIX/SDL2 Win32 layer exists up to DirectDraw 2 / DirectSound 1 | our src/win32 and src/dx6 cover DirectDraw 4 and Direct3D 3, beyond it |
 | all | split output files; `UNIMPL` markers logged at first hit | lifter output conventions |
 
-**To decide (M0b):** whether to evaluate pcrecomp's `lift32_cpu` (MIT) on
-this game — run its lifter and its Unicorn differential tests on our exe —
-before writing our own lifter. Rules 8–11 allow it if its licence is
-confirmed and recorded; design D2–D4 do not depend on who wrote the lifter.
+### pcrecomp on our exe — evaluation, 2026-10-24 ✅
+
+`study/tools/pcrecomp_eval.py` (commit `944e296f` pinned by setup.py; all
+output in `generated/pcrecomp/`, never committed), on the patched exe,
+this PC, ~3 min end to end:
+
+| Step | Result |
+|---|---|
+| Function recovery (`disasm32.py`) | 21 s; 2 834 function starts + 1 279 aliases (EH funclets, labels); 96 % of `.text` bytes covered |
+| Against Ghidra (2 258 non-thunk functions) | 1 874 starts in both; 960 found by pcrecomp only, 384 by Ghidra only (the union is the better seed list) |
+| **Against execution** (151 caller sites the hook saw on the stack in SALU and probe) | **151/151 inside a pcrecomp function**, 113/151 inside a Ghidra function |
+| Lift (`translator.py --split 250`) | 27 s; 18 files, 590 561 lines of C, dispatch table of 4 113 entries |
+| Left unimplemented | 39 instructions: `fnop` 18, `int` 16 and `iretd` 1 (probably data decoded as code), `fnstenv`/`fldenv` 2+2 (the CRT's FP exception code) |
+| mingw i686 `-O2` | 18/18 files compile, 0 error, 126 s |
+| FP semantics of `lift32` | x87 in `double` with libm (`fsincos` → `cos`/`sin`), `rcpss`/`rsqrtps` as exact `1/x`, `1/sqrtf` — what x87.md calls the **portable mode**; `lift32_cpu` has 80-bit x87 for a parity mode |
+
+Not yet done: running it. Its `native32` host (real Win32 imports) is
+MSVC-only (5 inline-asm blocks: the import bridge, two trampolines, the
+x87 result hand-over); to run under Wine with our cross toolchain it needs
+a GCC port (a patch file in `patches/`, rules.md #16) or MSVC under Wine,
+and a host `main` for this game (map the exe, bind its imports to the
+real DLLs, trace with `src/trace`). Its hybrid notes (docs/HYBRID.md:
+routed vtables, reentrant trampolines, `ebp` for frameless funclets,
+`edx:eax` returns, bisection by two dials) match our level-3 plan.

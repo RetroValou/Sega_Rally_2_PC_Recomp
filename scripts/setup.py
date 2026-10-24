@@ -77,6 +77,10 @@ GHIDRA_URL = (
 )
 SDL3_URL = "https://github.com/libsdl-org/SDL"
 SDL3_TAG = "release-3.2.0"
+# pcrecomp (MIT): x86-32 static recompilation toolbox, under evaluation as
+# the lifter (docs/prior-art.md, design D9). No tags upstream: a commit pin.
+PCRECOMP_URL = "https://github.com/sp00nznet/pcrecomp"
+PCRECOMP_COMMIT = "944e296fbcd7f7b71ccf2a0549c2d620c5719456"
 PIP_PACKAGES = ["unicorn", "capstone", "pefile", "Pillow"]
 # The wow64 build runs 32-bit programs without any i386 system library.
 WINE_VERSION = "10.0"
@@ -99,7 +103,7 @@ SYSTEM = {
     "i686-w64-mingw32-gcc": {"apt": "mingw-w64", "dnf": "mingw32-gcc", "pacman": "mingw-w64-gcc"},
 }
 
-COMPONENTS = ["system", "jdk", "ghidra", "venv", "sr2-patcher", "sdl3", "wine", "wine-prefix", "game"]
+COMPONENTS = ["system", "jdk", "ghidra", "venv", "sr2-patcher", "sdl3", "pcrecomp", "wine", "wine-prefix", "game"]
 DEPENDS = {"ghidra": ["jdk"], "wine-prefix": ["wine"], "game": ["sr2-patcher", "venv"]}
 
 ARGS: argparse.Namespace
@@ -466,6 +470,19 @@ def step_sdl3() -> None:
     record("sdl3", url=SDL3_URL, ref=SDL3_TAG, commit=commit, license="zlib", path=str(dest))
 
 
+def step_pcrecomp() -> None:
+    dest = EXTERN / "pcrecomp"
+    if (dest / ".git").exists() and git_head(dest) == PCRECOMP_COMMIT and not ARGS.force:
+        log("pcrecomp already at the pinned commit")
+    else:
+        if dest.exists() and not ARGS.dry_run:
+            shutil.rmtree(dest)
+        run(["git", "clone", "--quiet", PCRECOMP_URL, str(dest)])
+        run(["git", "-C", str(dest), "checkout", "--quiet", PCRECOMP_COMMIT])
+    ensure_git_ignored(dest)
+    record("pcrecomp", url=PCRECOMP_URL, commit=git_head(dest), license="MIT", path=str(dest))
+
+
 def wine_bin(name: str = "wine") -> Path:
     return EXTERN / "wine" / "bin" / name
 
@@ -525,7 +542,7 @@ def step_game() -> None:
         raise SetupError("scripts/patch_game.py failed")
 
 
-STEPS = {"system": step_system, "jdk": step_jdk, "ghidra": step_ghidra,
+STEPS = {"pcrecomp": step_pcrecomp, "system": step_system, "jdk": step_jdk, "ghidra": step_ghidra,
          "venv": step_venv, "sr2-patcher": step_patcher, "sdl3": step_sdl3,
          "wine": step_wine, "wine-prefix": step_wine_prefix, "game": step_game}
 
@@ -593,6 +610,8 @@ def check() -> int:
     report((EXTERN / "venv" / "bin" / "python").exists(), "venv via uv (unicorn, capstone, pefile, Pillow)")
     report((EXTERN / "sr2-patcher" / ".git").exists(), "sr2-patcher")
     report((EXTERN / "sdl3" / ".git").exists(), "sdl3")
+    pc = EXTERN / "pcrecomp"
+    report((pc / ".git").exists() and git_head(pc) == PCRECOMP_COMMIT, "pcrecomp (pinned commit)")
     report(wine_bin().exists(), f"wine {WINE_VERSION}", f"({wine_version()})" if wine_bin().exists() else "")
     report((WINE_PREFIX / "system.reg").exists(), "wine-prefix")
     print("games/:")
@@ -641,7 +660,7 @@ def main() -> int:
     free_gb = shutil.disk_usage(ROOT).free / 2**30
     if free_gb < 3:
         warn(f"only {free_gb:.1f} GiB free; Ghidra and the JDK need about 3 GiB.")
-    if not shutil.which("git") and any(c in todo for c in ("sr2-patcher", "sdl3")):
+    if not shutil.which("git") and any(c in todo for c in ("sr2-patcher", "sdl3", "pcrecomp")):
         warn("git is missing; the system step must install it first.")
 
     if not ARGS.dry_run:
