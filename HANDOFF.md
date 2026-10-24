@@ -25,9 +25,9 @@ D8 (patcher code recompiled, no diagnostic patch), D9 (lifter: pcrecomp
 first, **to evaluate**), D10 (floating point: `double` + libm, 53-bit).
 
 Oracle: hook v3+ (`tests/oracle/hook/`: `sr2hook.c` core, `sr2hook_fp.c`
-FP study), trace format 3. Its last re-qualification is the batch of
-2026-10-24 night (probe ×3, SALU ×3 in `traces/qual4/`): check it with
-`tests/oracle/baseline.py check` before comparing anything new.
+FP study), trace format 3. Re-qualified 2026-10-24 night (probe ×3, SALU ×3 in `traces/qual4/`,
+identical, equal to the previous baselines, gate 1 met); baselines
+rewritten with this hook.
 
 ## Plan of attack (validated by the owner 2026-10-24; design.md §7)
 
@@ -66,7 +66,7 @@ gets its test corpus early.
    (`--target recomp`); then the DLLs lifted one by one.
 4. **M3–M5, native Linux (months).** `src/win32`, `src/dx6` (DirectDraw 4,
    Direct3D 3) checked against the recorder's corpus, `platform/linux`
-   (SDL3; a software back end for deterministic pictures); file loader,
+   (SDL3 + OpenGL 2.1 / GLES 2.0 subset, D11; deterministic pictures from Mesa llvmpipe); file loader,
    screens, race, sound, input.
 
 ## Findings, including the wrong ones

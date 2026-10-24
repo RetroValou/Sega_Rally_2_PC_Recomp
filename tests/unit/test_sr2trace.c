@@ -119,6 +119,12 @@ int main(int argc, char **argv)
     CHECK(trace && strstr(trace, "s1:fp:exe:0x47a303") && strstr(trace, ",fpcw,mxcsr\n"));
     CHECK(trace && strstr(trace, "\n0 v=12345678 s1=7 s2=0 r1=0 fpcw=027f mxcsr=0000\n"));
     free(trace);
+    snprintf(path, sizeof path, "%s/scenario_rel.txt", dir);
+    f = fopen(path, "w");
+    fputs("fpsse r exe 0x46b791 xmm1 xmm1 rel 0.5\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == 0);
+    CHECK(t.nfpsites == 1 && t.fpsites[0].sse && t.fpsites[0].mode == SR2T_FP_REL && t.fpsites[0].arg == 0.5);
     snprintf(path, sizeof path, "%s/scenario_bad.txt", dir);
     f = fopen(path, "w");
     fputs("fpsse r exe 0x46b5a0 xmm0 esp+4 round53\n", f);

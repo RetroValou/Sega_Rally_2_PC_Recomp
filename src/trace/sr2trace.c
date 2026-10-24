@@ -146,7 +146,7 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
             c->log_to = log ? (uint32_t)strtoul(tok[4], NULL, 0) : 0;
         } else if (!strcmp(tok[0], "fpsite") || !strcmp(tok[0], "fpsse")) {
             /* fpsite <name> <module> <addr> <mode> [<arg>] [st0|st1|st01]
-             * fpsse  <name> <module> <addr> <xmm dst> <xmm src|reg+disp> <mode> */
+             * fpsse  <name> <module> <addr> <xmm dst> <xmm src|reg+disp> <mode> [<arg>] */
             static const char *const MODES[] = {"log", "round53", "round24", "ulp53", "ulp24", "rel", "exact"};
             sr2t_fpsite *fs;
             int sse = !strcmp(tok[0], "fpsse"), m, a = sse ? 6 : 4;
@@ -160,9 +160,10 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
             fs->addr = (uint32_t)strtoul(tok[3], NULL, 0);
             for (m = 0; m < (int)(sizeof MODES / sizeof *MODES) && strcmp(tok[a], MODES[m]); m++)
                 ;
-            if (m == (int)(sizeof MODES / sizeof *MODES) || (sse && m != SR2T_FP_LOG && m != SR2T_FP_EXACT) ||
+            if (m == (int)(sizeof MODES / sizeof *MODES) ||
+                (sse && m != SR2T_FP_LOG && m != SR2T_FP_EXACT && m != SR2T_FP_REL) ||
                 (!sse && m == SR2T_FP_EXACT))
-                BAD("fpsite modes: log round53 round24 ulp53 ulp24 rel; fpsse modes: log exact");
+                BAD("fpsite modes: log round53 round24 ulp53 ulp24 rel; fpsse modes: log exact rel");
             fs->mode = m;
             fs->outs = SR2T_FP_ST0;
             if (sse) {
@@ -171,6 +172,8 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
                 fs->sse = 1;
                 fs->sse_dst = atoi(tok[4] + 3);
                 snprintf(fs->sse_src, sizeof fs->sse_src, "%s", tok[5]);
+                if (n > 7)
+                    fs->arg = strtod(tok[7], NULL);
             } else {
                 int k;
                 for (k = a + 1; k < n; k++)

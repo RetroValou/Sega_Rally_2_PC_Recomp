@@ -78,7 +78,7 @@ enum sr2t_fpmode {
     SR2T_FP_ROUND24,            /* result rounded to float */
     SR2T_FP_ULP53,              /* result + arg ulps of a double */
     SR2T_FP_ULP24,              /* result + arg ulps of a float */
-    SR2T_FP_REL,                /* result * (1 + arg) */
+    SR2T_FP_REL,                /* result * (1 + arg) (x87 and SSE) */
     SR2T_FP_EXACT               /* SSE estimate replaced by the exact 1/x or 1/sqrt(x) in float */
 };
 #define SR2T_FP_ST0 1           /* which x87 outputs a mode changes */

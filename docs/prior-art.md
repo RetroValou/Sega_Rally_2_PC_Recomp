@@ -36,6 +36,39 @@ output is generated C, compiled by modern compilers); hand-written,
 readable source (not a goal); "accuracy %" of machine code (our score is
 the test level a function has passed, and the replay gates).
 
+## Direct3D 3 / DirectDraw 4 re-implementations (read 2026-10-24)
+
+The game's footprint is narrow (docs/game/musashi.md, a Wine trace):
+`IDirect3DDevice3` (16 methods: DrawPrimitive and DrawIndexedPrimitive
+~137 per frame, SetTransform, SetRenderState, SetTexture, viewports,
+legacy lights), `IDirect3D3` (6), Viewport3/Light/Material3/Texture2,
+`IDirectDraw4` (8), `IDirectDrawSurface4` (7: Blt, Lock/Unlock for texture
+loads, colour keys), a clipper. **No execute buffers** (the old D3D3 path),
+no retained mode, 2D as pre-transformed vertices (FVF `0x1c4`), 3D as
+untransformed vertices transformed by the device, 1555 textures with a
+colour key. The M0b recorder gives the exact list of calls, states and
+formats.
+
+| Project | What it does | Licence | For us |
+|---|---|---|---|
+| **Wine ddraw + wined3d** | DirectDraw 1–7, Direct3D 2–7 on OpenGL/Vulkan; `IDirect3DDevice` 1, 2, 3 and 7 share one implementation; extensive conformance tests for D3D3 corner cases (`dlls/ddraw/tests`) | LGPL-2.1 | **read only** (rules.md #11): the tests are the best executable spec of the API; it is also what the oracle runs, so our pictures are compared with wined3d's |
+| [D7VK](https://github.com/WinterSnowfall/d7vk) | Direct3D 3, 5, 6, 7 on a modified DXVK D3D9 Vulkan back end, with Wine's or Windows' DirectDraw underneath; D3D3 brought "in line" in v2.2 (execute buffers, colour keying, texture lifetime, using Wine's D3D3 tests); now in maintenance mode; Windows DLLs for Wine, not tested on Windows | zlib (DXVK base) | a reference for mapping D3D3/D6 states onto a D3D9-style fixed-function model; liftable with notice. Also a **second renderer for the oracle**: running the original under Wine with D7VK separates the game's behaviour from wined3d's quirks in picture comparisons |
+| [dxwrapper](https://github.com/elishacloud/dxwrapper) (Dd7to9) | DirectDraw/Direct3D 1–7 converted to Direct3D 9 inside a wrapper DLL; tested on hundreds of games, many 2D | zlib-style | another mapping reference (a unified `IDirect3DDeviceX` across versions); Windows only |
+| [DXGL](https://github.com/dxgldotorg/dxgl) | `ddraw.dll` on OpenGL; DirectDraw 1–7 works, "3D graphics only partially supported"; 0.6 dev branch non-functional | LGPL-2.1 | read only; its DirectDraw-on-OpenGL design (surfaces as textures, FBOs) is a lead |
+| [DDrawCompat](https://github.com/narzoul/DDrawCompat) | fixes DirectDraw/D3D 1–7 on modern Windows by hooking the real runtime | source: Free Public License 1.0.0 | not a re-implementation; its notes list the corner cases modern drivers break |
+| dgVoodoo2 | Direct3D 2–7 on D3D11/12 | proprietary | not usable |
+| [isle-portable](https://raw.githubusercontent.com/isledecomp/isle-portable/master/README.md) | LEGO Island (DirectDraw + Direct3D Retained Mode) on SDL3 GPU (Vulkan, Metal, D3D12), D3D9, OpenGL 1.1, GLES 2/3 and a software renderer | — | proof that one rendering layer with several back ends, a software one included, covers 12 platforms |
+
+**What we take.** `src/dx6` stays our own (design D3): the footprint is
+small enough, it must emit neutral commands for every platform back end,
+and no permissive project covers DirectDraw 4 + Direct3D 3 on Linux and
+consoles. Its semantics come from the DirectX 6 SDK documentation, Wine's
+D3D3 tests (read, not copied) and the recorder's corpus; D7VK and
+dxwrapper (zlib) are references, and pieces may be lifted with their
+notice (THIRD_PARTY.md first). Pictures are checked against the oracle
+(wined3d) and, to tell a game behaviour from a wined3d quirk, against the
+oracle run with D7VK.
+
 ## Static recompilation of x86 games (read 2026-10-24)
 
 Project pages only; claims are the projects' own, not checked by us. None
