@@ -34,7 +34,7 @@ No execution. Fail the build when one fails.
   byte-identical output.
 - **The output compiles** without warnings with gcc and clang.
 
-## Level 1 — one instruction, many states (started 2026-10-24: `study/tools/forms_difftest.py`, all 267 forms of the exe against Unicorn with pcrecomp's lifter; x87/SSE against the real CPU 🔨)
+## Level 1 — one instruction, many states ✅ (2026-10-24: `study/tools/forms_difftest.py`, the 267 forms of the exe, pcrecomp's lifter against Unicorn and against the real CPU, `study/tools/cpu_runner.py`)
 
 The bulk of the small tests, generated, not written by hand.
 

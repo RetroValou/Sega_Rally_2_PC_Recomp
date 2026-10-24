@@ -41,9 +41,10 @@ check: `study/tools/pcrecomp_bugs.py`): with the 4 patches 260/265 forms
 match (251 before), pcrecomp's own suite still 372/372.
 
 **Next.**
-0. x87/SSE forms against the real CPU (Unicorn is not a reference there).
-   (`fnstcw` explained: a state leak of pcrecomp's test harness, PCR-T1;
-   261/265 forms match.)
+0. Level 1 done against the real CPU too (`--reference cpu`): two more
+   bugs found and patched, PCR-5 (`fsincos` order: the rotation matrices!)
+   and PCR-6 (`fprem1`); 258/265 forms match the CPU, every difference left
+   explained (study/pcrecomp-bugs.md).
 1. Port the `native32` host's 5 MSVC inline-asm blocks to GCC as a patch
    in `patches/` (rules.md #16), or run MSVC under Wine.
 2. A host `main` for this game: map the exe, bind its imports to the real

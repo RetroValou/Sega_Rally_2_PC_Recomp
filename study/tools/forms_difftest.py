@@ -142,8 +142,22 @@ def context(mn: str) -> str:
     if mn.startswith(FLAG_READERS):
         pre += "cmp eax, ebx\n"
     if mn.startswith("f") and not mn.startswith(X87_NO_STACK):
-        pre += "fld dword ptr [esi + 0x84]\nfld dword ptr [esi + 0x80]\n"
+        # five values: forms such as `fsub st(3)` read st(3), which must not be empty
+        pre += "".join(f"fld dword ptr [esi + 0x{0x80 + 4 * k:x}]\n" for k in range(4, -1, -1))
     return pre
+
+
+def expose(mn: str, text: str) -> str:
+    """what follows the instruction so that its result is compared: the
+    machines compare memory, integer registers and flags, not x87 or XMM
+    registers, so st(0) and the XMM destination are stored"""
+    if mn.startswith("f") and not mn.startswith(X87_NO_STACK) and not mn.startswith(("fst", "fist", "fbstp", "fisttp")):
+        return "\nfst qword ptr [esi + 0x60]"
+    ops = text.split(None, 1)[1] if " " in text else ""
+    dst = ops.split(",")[0].strip()
+    if dst.startswith("xmm") and dst[3:].isdigit():          # a register, not "xmmword ptr [...]"
+        return f"\nmovups xmmword ptr [esi + 0x70], {dst}"
+    return ""
 
 
 def synth(text: str) -> str:
@@ -202,13 +216,16 @@ def main() -> int:
     ap.add_argument("--states", type=int, default=6)
     ap.add_argument("-k", "--filter")
     ap.add_argument("--limit", type=int)
+    ap.add_argument("--reference", choices=("unicorn", "cpu"), default="unicorn",
+                    help="what the lifted C is compared with: Unicorn, or this machine's CPU "
+                         "(study/tools/cpu_runner.py; the reference for x87 and SSE)")
     ap.add_argument("--negative-control", action="store_true",
                     help="compare each form's lifted C with Unicorn running another form: every form must fail")
     args = ap.parse_args()
     fs = forms()
     keys = sorted(k for k in fs if not args.filter or args.filter in k)[:args.limit]
     todo = [k for k in keys if not fs[k]["writes_esp"]]
-    codes = assemble([context(fs[k]["mn"]) + synth(fs[k]["text"]) for k in todo])
+    codes = assemble([context(fs[k]["mn"]) + synth(fs[k]["text"]) + expose(fs[k]["mn"], fs[k]["text"]) for k in todo])
     rng = random.Random(1)
     cases, owner = [], []
     not_asm = []
@@ -218,7 +235,8 @@ def main() -> int:
             continue
         for j, (regs, mem) in enumerate(states(rng, args.states, fs[k]["mn"])):
             m = {dt.SCRATCH + 0x40: mem} if mem else {}
-            m[dt.SCRATCH + 0x80] = struct.pack("<ff", rng.uniform(-100, 100), rng.uniform(0.5, 50))
+            m[dt.SCRATCH + 0x80] = struct.pack("<5f", rng.uniform(-100, 100), rng.uniform(0.5, 50), rng.uniform(-3, 3),
+                                               rng.uniform(-1e4, 1e4), rng.uniform(0.01, 1))
             cases.append(dt.Case(f"{k}#{j}", code, regs=regs, mem=m, undef=undef_for(fs[k]["mn"])))
             owner.append(k)
     # One lifted program per form: pcrecomp's harness runs every case of a
@@ -243,11 +261,19 @@ def main() -> int:
         half = len(firsts) // 2          # far apart in the sorted list: another mnemonic
         for a, b in zip(firsts, firsts[half:] + firsts[:half]):
             swapped[a.name.split("#")[0]] = b.code
-    for case, k, got in zip(cases, owner, lifted):
+    refs = [c if k not in swapped else dt.Case(c.name, swapped[k], regs=c.regs, mem=c.mem, undef=c.undef)
+            for c, k in zip(cases, owner)]
+    if args.reference == "cpu":
+        import cpu_runner
+        cpu = cpu_runner.run_cpu(refs, dt)
+    for n, (case, k, got) in enumerate(zip(cases, owner, lifted)):
         try:
-            ref = case if k not in swapped else dt.Case(case.name, swapped[k], regs=case.regs, mem=case.mem,
-                                                       undef=case.undef)
-            want = dt.run_unicorn(ref)
+            if args.reference == "cpu":
+                want = cpu[n]
+                if "fault" in want:
+                    raise RuntimeError(f"cpu signal {want['fault']}")
+            else:
+                want = dt.run_unicorn(refs[n])
             fields = dt.diff(case, got, want)
         except Exception as e:                      # Unicorn faults on a state (e.g. #DE)
             result[k]["fields"][f"unicorn:{type(e).__name__}"] += 1
@@ -259,7 +285,7 @@ def main() -> int:
         else:
             result[k]["ok"] += 1
     failing = {k: v for k, v in result.items() if v["fail"]}
-    reference_limited = {k for k in failing if fs[k]["mn"] in TRANSC | ESTIMATE}
+    reference_limited = {k for k in failing if fs[k]["mn"] in TRANSC | ESTIMATE} if args.reference == "unicorn" else set()
     report = {"forms": len(fs), "tested": len(todo) - len(not_asm), "not_assembled": not_asm,
               "skipped_esp": [k for k in keys if fs[k]["writes_esp"]], "cases": len(cases),
               "failing_forms": {k: {"fail": v["fail"], "ok": v["ok"], "fields": dict(v["fields"]),
@@ -269,11 +295,14 @@ def main() -> int:
         print(f"negative control: {caught}/{len(set(owner))} forms caught as different (all should be, "
               f"except pairs that happen to compute the same thing)")
         return 0 if caught >= 0.9 * len(set(owner)) else 1
-    json.dump(report, open(os.path.join(OUT, "forms_report.json"), "w"), indent=1)
+    json.dump(report, open(os.path.join(OUT, f"forms_report_{args.reference}.json"), "w"), indent=1)
     print(f"forms in the exe: {len(fs)}; tested {report['tested']} ({len(cases)} cases); "
           f"not assembled {len(not_asm)}; skipped (write esp) {len(report['skipped_esp'])}")
-    print(f"forms matching Unicorn on every state: {report['tested'] - len(failing)}; failing: {len(failing)} "
-          f"({len(reference_limited)} of them x87 transcendental / SSE estimate, Unicorn not a reference)")
+    print(f"reference: {args.reference}")
+    limited = (f" ({len(reference_limited)} of them x87 transcendental / SSE estimate, Unicorn not a reference)"
+               if args.reference == "unicorn" else "")
+    print(f"forms matching the reference on every state: {report['tested'] - len(failing)}; "
+          f"failing: {len(failing)}{limited}")
     for k in sorted(failing, key=lambda k: -fs[k]["count"]):
         v = failing[k]
         tag = "  (reference-limited)" if k in reference_limited else ""

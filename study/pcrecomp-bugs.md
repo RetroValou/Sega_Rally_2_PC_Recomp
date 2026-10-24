@@ -38,12 +38,21 @@ instructions of that form in the patched exe's function catalog.
 | PCR-1 | `imul` with 2 or 3 operands writes no flags: CF/OF stay those of the previous instruction instead of "the product was truncated" | `imul eax, ecx, 0x10000` with ecx = 0x30000: CF/OF 0 vs 1 | 133 (3 forms) | `0001-imul-2-3-operands-set-CF-OF.patch`: 64-bit (or 32-bit for 16-bit operands) product, CF = OF = truncation, flags as a literal word like the 1-operand form | present at `944e296f` |
 | PCR-2 | PF of an 8- or 16-bit shift is always 1: the result is left-aligned for ZF/SF and PF is read off its low byte, which is then zeros | `shr al, 4` with al = 0x78 → 0x07: PF 1 vs 0 | 34 (`shl`/`shr` r8, r16) | `0002-narrow-shift-PF-from-the-low-byte.patch`: PF from the narrow result's low byte | present at `944e296f` |
 | PCR-3 | flags of an 8- or 16-bit `sbb` computed at 32 bits on zero-extended operands: OF (and SF) wrong | `sbb al, 0x7f` with al = 0x80, CF = 0: OF 0 vs 1 | 6 (`sbb r8, i8`) | `0003-narrow-sbb-flags-at-the-operand-width.patch`: CF, OF, ZF, SF from left-aligned operands, PF and AF from the narrow result | present at `944e296f` |
+| PCR-5 | **`fsincos` leaves the sine on top of the x87 stack**; the CPU leaves the cosine (ST0 = cos, ST1 = sin). `lift32_cpu` has it right, `lift32` the other way round. Found against the real CPU (Unicorn agreed with the CPU but its x87 values were not compared until results were stored) | `fld 0.5; fsincos`: ST0 0.479 (sin) vs 0.878 (cos) | 3 sites — **the rotation-matrix builders, ~43 000 executions per SALU race inside the simulation** (docs/game/x87.md): unpatched, every rotation of the recompiled game would be wrong | `0005-fsincos-leaves-cos-on-top.patch` | present at `944e296f` |
+| PCR-6 | `fprem1` lifted as `fmod` (quotient truncated); it is the IEEE remainder (quotient rounded to nearest, C `remainder`) | 8 rem 3: 2 vs −1 | 2 (CRT, not executed in our scenarios) | `0006-fprem1-is-the-IEEE-remainder.patch` | present at `944e296f` |
 | PCR-4 | `scas`/`cmps` on bytes or words compare the zero-extended elements at 32 bits: SF (and OF) wrong | last pair 0x90 vs 0x10 (`repne scasb`, `repe cmpsb`, `scasb`): SF 0 vs 1 | 49 | `0004-narrow-scas-cmps-compare-left-aligned.patch`: elements left-aligned like every other narrow compare, kind `FK_NARROW(FK_CMP, …)` | present at `944e296f` |
 
-With the four patches: `forms_difftest.py` 261/265 forms match Unicorn on
-every state (251 before; 260 until PCR-T1 was worked around); pcrecomp's
-own `difftest.py` still 372/372. The 4 left: `fnstsw` r16 and m16 (below),
-`fyl2x` (no reference), `fisttp` (SSE3, data decoded as code).
+With the six patches (2026-10-24): `forms_difftest.py` matches Unicorn on
+260/265 forms and **this machine's CPU on 258/265** (`--reference cpu`,
+`study/tools/cpu_runner.py`, a freestanding 32-bit runner; the x87 top of
+stack and the XMM destination are stored after each instruction so their
+values are compared). pcrecomp's own `difftest.py` still 372/372; the whole
+exe still lifts and compiles (18/18). The differences left against the CPU
+are all explained below.
+
+PCR-5 and PCR-6 were invisible until the results of x87 instructions were
+stored and compared: comparing registers, flags and stack depth only, as
+the first version of the test did, let a swapped sine and cosine pass.
 
 ## Bugs of the test tool
 
@@ -59,3 +68,4 @@ own `difftest.py` still 372/372. The 4 left: `fnstsw` r16 and m16 (below),
 | `fnstcw` (14 uses): differed in the full run, matched alone | **explained, not a lifter bug**: PCR-T1 below | — |
 | x87 transcendentals (`fyl2x`, …), SSE estimates | Unicorn is not a reference (docs/game/x87.md) | test against the real CPU (level 1, x87/SSE runner) |
 | `lift32` x87 in `double` with libm, SSE estimates exact | the portable semantics, bit-identical on SALU for the x87 (design D10) | questions #15 (the `rsqrtps` normalisation) |
+| against the CPU: `fsincos` (1 state of 8), `fyl2x` (4/8), `f2xm1` (8/8) differ in the last bits of the double result; `rcpss` (7/8) exact vs estimate | expected: libm in double vs the x87's 64-bit result rounded; the game stores floats (D10). `f2xm1` is `pow(2, x) - 1`, which loses precision for small x: CRT `pow`/`exp` code, not executed in our scenarios | `f2xm1`/`fyl2x` if the CRT's `pow`/`exp` ever run in the simulation |
