@@ -24,7 +24,7 @@ source. `docs/design.md` D1, D7, D8.
 | 39 facts re-checked on the originals and on the patched target | `verify_facts.py`, `verify_facts.py --patched`: 0 failures |
 | `src/trace` (shared scenario/trace library) + unit test | `ctest` 100 % |
 
-## Paused — x87 study (docs/game/x87.md, § Resume has the commands)
+## Paused — x87 study → **study/wip.md** (where it stopped, how to resume)
 
 Paused 2026-10-24 at the owner's request. Done: Tests 0, 1, 2; Test 3 run
 1 of 9 (`round53` on `fpatan` 0x46b568: no effect at all on SALU). To do:
