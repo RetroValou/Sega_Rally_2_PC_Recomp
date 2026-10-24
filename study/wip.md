@@ -17,7 +17,24 @@ reproduces it in ~3 min): recovery 2 834 functions, 151/151 executed sites
 covered (Ghidra 113); whole exe lifted (590 561 lines); 18/18 files compile
 with mingw i686 -O2; 39 unimplemented instructions.
 
+**Level 1 done 2026-10-24** (`study/tools/forms_difftest.py`, ~20 s):
+pcrecomp's own suite passes on Linux (372/372, with `pcrecomp_cc.sh` for
+libm). Our exe has 267 instruction forms (control flow and esp writers
+apart: 265 tested, 8 states each, 2 120 cases, in a realistic context: a
+flag producer before flag readers, two values on the x87 stack). The
+negative control (each form's C against another form on the CPU) catches
+255/265. **251/265 match Unicorn on every state.** Real lifter bugs, values
+checked: `imul` never sets CF/OF on overflow (3 forms, 133 uses); PF of
+8/16-bit `shr`/`shl` wrong (34 uses); OF of 8-bit `sbb` (6); SF of
+`repne scasb` / `repe cmpsb` (49). To analyse: `fnstsw` (721 uses) and
+`fnstcw` (14) store a different word. Not relevant: `fyl2x` (Unicorn not a
+reference), `fisttp` (SSE3, data decoded as code). Fixes go to
+`patches/pcrecomp-*.patch` (rules.md #16); reporting them upstream is the
+owner's call (outward-facing).
+
 **Next.**
+0. Fix or patch the four bug classes; analyse `fnstsw`/`fnstcw`; x87/SSE
+   forms against the real CPU (Unicorn is not a reference there).
 1. Port the `native32` host's 5 MSVC inline-asm blocks to GCC as a patch
    in `patches/` (rules.md #16), or run MSVC under Wine.
 2. A host `main` for this game: map the exe, bind its imports to the real
