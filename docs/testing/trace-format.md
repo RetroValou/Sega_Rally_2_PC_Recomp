@@ -1,4 +1,4 @@
-# Trace format (version 2)
+# Trace format (version 3)
 
 Written by `src/trace/sr2trace.c`, the same code on both sides (the hook in
 the original, the recompiled build). Read by `tests/oracle/compare.py`.
@@ -50,15 +50,16 @@ Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 | `fpu thread <tid> cw=<hex> mxcsr=<hex>` | another thread's FPU state, sampled every 1000 steps (with `fpu`) |
 | `fpsite <name> armed at <addr> (<module> <addr>)` / `disarmed` | an FP site follows its module |
 | `fpsite <name> executions <n> recorded <m>` | at quit: how many executions, how many records |
+| `fpmod <id> <file> base <addr>` | at quit (v3): the modules met while scanning stacks, for the `caller_mod` ids of `fp_<name>.bin` |
 | `quit` | end of the scenario |
 | `ERROR …` | the hook disabled itself (wrong build…) |
 
 `compare.py` ignores the `hook` line and handles, which differ between
 sides and runs.
 
-## fp_<name>.bin (version 2)
+## fp_<name>.bin (version 3)
 
-One 64-byte little-endian record per execution of an FP site (every
+One 80-byte little-endian record per execution of an FP site (every
 execution up to 262 144, then one in 64; `step` says which):
 
 | Offset | Size | Field |
@@ -71,9 +72,19 @@ execution up to 262 144, then one in 64; `step` says which):
 | 12 | 20 | inputs: x87 ST0, ST1 (10 bytes each, 80-bit); SSE: the source, 16 bytes |
 | 32 | 20 | outputs after the instruction: x87 ST0, ST1; SSE: the destination, 16 bytes |
 | 52 | 10 | the value the mode wrote (x87: first changed output; SSE: first 10 bytes) |
-| 62 | 2 | padding |
+| 62 | 1 | phase: 1 inside a simulation step (between the gate's call of `0x470fd0` and its return), 0 outside (drawing, input, menus), 2 another thread |
+| 63 | 1 | number of callers found (0–3) |
+| 64 | 12 | callers: the first three return addresses on the stack (inside an executable section, right after a `call`), at their module's preferred base |
+| 76 | 3 | the callers' module ids (`fpmod` events) |
+| 79 | 1 | padding |
 
-Read by `study/tools/x87_compare.py`. Game data: never committed.
+Version 2 records were 64 bytes (offsets 0–61 the same, no phase or
+callers).
+
+Read by `study/tools/x87_compare.py`. Game data: never committed. With FP
+sites, the hook also breaks on the four return addresses of the gate's step
+calls (`0x42880a`, `0x428825`, `0x42888d`, `0x4288cf`) to know when a step
+ends.
 
 ## Compatibility
 

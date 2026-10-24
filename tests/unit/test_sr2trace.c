@@ -77,7 +77,7 @@ int main(int argc, char **argv)
 
     snprintf(path, sizeof path, "%s/trace.txt", dir);
     trace = slurp(path);
-    CHECK(trace && strstr(trace, "# sr2trace 2 target=unit"));
+    CHECK(trace && strstr(trace, "# sr2trace 3 target=unit"));
     CHECK(trace && strstr(trace, "\n0 v=12345678 p="));
     CHECK(trace && strstr(trace, " c=4\n"));
     snprintf(path, sizeof path, "%s/events.txt", dir);

@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define SR2T_VERSION 2
+#define SR2T_VERSION 3
 #define SR2T_MAX_CMDS 4096
 #define SR2T_MAX_REGIONS 32
 #define SR2T_NAME 32

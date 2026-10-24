@@ -7,7 +7,7 @@ events_sha256 = "36bea5b8959a2e6ce47e54029d0ddc640c25378933081d0081622e7d9d5f8d7
 
 [made_with]
 "exe_md5" = "450e548198599ad07876ed93017c009f"
-"hook_md5" = "51b3bcd1a89856dede17d3e1ae598f86"
+"hook_md5" = "0f87b09264d3aced485e703ea4de9e8d"
 "scenario_sha256" = "817f48ff65c1548cab4c691d94c6d8b203a4d2e1c0ba5f709847d516291a0350"
 "wine" = "wine-10.0"
 

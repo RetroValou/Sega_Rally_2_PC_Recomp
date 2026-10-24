@@ -16,8 +16,8 @@ pixel hash of each screenshot.
 
 | File | Qualified | Runs |
 |---|---|---|
-| `probe.toml` | 2026-10-24, exe `450e5481…`, hook `bedf853f…` | 3 identical, 46–48 s each |
-| `replay_salu.toml` | 2026-10-24, same | 3 identical, 461–483 s each |
+| `probe.toml` | 2026-10-24, exe `450e5481…`, hook v3 (trace format 3) | 3 identical, 45–59 s each |
+| `replay_salu.toml` | 2026-10-24, same | 3 identical, 466–482 s each; gate 1 met on each |
 
 A baseline compares the oracle with itself. Against the recompiled build,
 regions holding heap pointers cannot match (study/questions.md #11).

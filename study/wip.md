@@ -24,13 +24,15 @@ B / C in docs/design.md, and the owner's proposed split: *parity mode*
 | Test 0 inventory | ✅ done (`study/x87_sites.toml`) |
 | Test 1 precision in force | ✅ done: `0x027F`, 53-bit, nearest, every thread and step |
 | Test 2 C vs x87 per site | ✅ done on SALU and probe |
-| Test 3 effect, one site at a time | **1 of 9 runs done**: `round53_fpatan_exe_46b568` → no effect |
-| Test 4 sensitivity (24-bit, ulps) | **0 of 8 runs** (scenarios ready) |
-| x87_effect.py: distance car vs reference (cm, m) | not written |
+| Test 2b where/when (Ghidra callers, hook phase + real callers) | ✅ done: exe sites run in the simulation, MGameGL's mostly in drawing |
+| Test 3 effect, one site at a time | 1 run done: `round53_fpatan_exe_46b568` → no effect (hook v2, against its v2 reference `traces/x87/none_salu`). **Replaced** (owner's agreement 2026-10-24) by the 3 runs below |
+| **3 decisive runs** (hook v3, against `traces/x87v3/none_salu`) | queued after the v3 qualification: `portable_salu` (every exe and MGameGL site as C would compute it: transcendentals round53, SSE estimates exact; 29 sites), `cw0x007f_salu` (24-bit, as on Windows), `ulp241_fpatan_exe_46b568_salu` (1 float ulp: chaotic or damped?) |
+| x87_effect.py: distance car vs reference (cm, m) | ✅ written (needs px/py/pz in both runs: all SALU x87 scenarios have them now) |
 | Decision in design.md | not written |
 
-The batch was stopped during run 2 (`round53_fpatan_MGameGL_100042b8`);
-its partial output was deleted. Nothing is running.
+The first batch was stopped during run 2 (`round53_fpatan_MGameGL_100042b8`);
+its partial output was deleted. The remaining runs are to be made with
+hook v3 against `traces/x87v3/none_salu`.
 
 **Known.**
 
@@ -48,17 +50,29 @@ its partial output was deleted. Nothing is running.
 - The hook's activity changes `car+0x6f8` (probably stack garbage, Q13):
   judge on RNG, position, velocity, times, not on the whole car hash.
 
-**Sought.**
+**Sought, and the rule decided before running** (rules.md #33): the
+parity mode needs none of these runs (on x86-64 it runs the real
+instructions). For the portable mode:
 
-1. Does an exact SSE estimate change the game (4 `exact` runs)? → A or B.
-2. Do the 3 `fsincos` and MGameGL `fpatan` in double change anything
-   (4 `round53` runs)?
-3. How far does the car drift with 24-bit precision and with 1 ulp,
-   4 ulps, 10⁻⁶ errors, and does a player see it (times, metres)? → the
-   tolerances of the portable mode, and whether the physics is chaotic (C).
+- `portable` drifts **less than or as much as** `cw0x007f` (the difference
+  that already existed between two PCs of 1999: Windows 24-bit vs 53-bit)
+  → **A**: ordinary C is enough; the drift and time differences measured
+  become the portable mode's tolerances.
+- `portable` drifts **more** → split it site by site (the old per-site
+  scenarios are kept for that) and give the guilty sites a fixed
+  estimate table / exact routine → **B**.
+- `ulp241` tells whether the physics amplifies an error (chaotic) or damps
+  it; if chaotic, replays recorded on one platform may not finish the same
+  on another (C, for replays only).
+- Limit: `rcpss` MGameGL 0x10003aec (absolute operand, source not read) and
+  6 exe sites that may not be code are left out of `portable`.
+
+**Hook v3** (phase, callers, per-thread slot freed, no loader call in the
+handler) needs its own qualification before Test 3/4 comparisons: the
+batch of 2026-10-24 evening reruns probe ×3, SALU ×3 and the reference
+`traces/x87v3/none_salu`; Test 3/4 runs compare against that reference.
 
 **Resume.** Commands in [docs/game/x87.md § Resume](../docs/game/x87.md#resume)
-(~8 min per run, 16 runs, one at a time). Then: add the distance measure
-to `study/tools/x87_effect.py`, fill Tests 3–4 in x87.md, write the
+(~8 min per run, 3 runs, one at a time). Then: fill Tests 3–4 in x87.md, write the
 decision (with its status) in docs/design.md, update questions #5,
 issues.md, HANDOFF.md, the session log; one commit per step.

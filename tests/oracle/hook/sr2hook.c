@@ -71,12 +71,18 @@ typedef struct {
     uint8_t byte;
     sr2t_counter *counter;
     sr2t_fpsite *fp;            /* floating-point site (armed with its module) */
+    int stepend;                /* return address of a gate call of the step: the step is over */
     HMODULE mod;
     int armed;
     FILE *rec;
     uint32_t recorded;
 } site;
-static site sites[2 + SR2T_MAX_COUNTERS + SR2T_MAX_FPSITES];
+static site sites[2 + SR2T_MAX_COUNTERS + 4 + SR2T_MAX_FPSITES];
+/* the gate's four calls of the step (0x428805, 0x428820, 0x428888, 0x4288ca: 5-byte
+ * calls, verify_facts); their return addresses end a step (FP phase tagging) */
+static const uint32_t STEP_RETURNS[4] = {0x42880a, 0x428825, 0x42888d, 0x4288cf};
+static volatile int in_step;
+static DWORD main_tid;
 static int nsites, nfixed;      /* sites [0, nfixed) are armed once, at install */
 
 /* A breakpoint puts the displaced byte back for one single-stepped
@@ -293,8 +299,12 @@ typedef struct {
     uint8_t in[2][10];          /* x87 ST0 ST1 before; SSE: source (16 bytes) */
     uint8_t out[2][10];         /* x87 ST0 ST1 after the instruction; SSE: destination (16 bytes) */
     uint8_t wr[10];             /* the value written by the mode (x87 first changed output) */
-    uint8_t pad[2];
-} fp_record;                    /* 64 bytes, docs/testing/trace-format.md */
+    uint8_t phase;              /* 1: inside a simulation step, 0: outside (drawing, menus), 2: another thread */
+    uint8_t ncallers;
+    uint32_t callers[3];        /* return addresses found on the stack, at their module's preferred base */
+    uint8_t caller_mod[3];      /* module ids, see the "fpmod" events */
+    uint8_t pad;
+} fp_record;                    /* 80 bytes, docs/testing/trace-format.md */
 #pragma pack(pop)
 #define FP_RECORD_ALL 262144u   /* every execution up to this many, then one in 64 */
 
@@ -319,6 +329,81 @@ static void sse_kind(const site *s, int *scalar, int *rsqrt)
     if (*scalar)
         i = 1;
     *rsqrt = (i ? p[i + 1] : p[1]) == 0x52;
+}
+
+/* Modules seen on the stack: base, size, preferred base, executable ranges. */
+typedef struct { uintptr_t base, end, pref, x0[2], x1[2]; } modinfo;
+static modinfo mods[64];
+static int nmods;
+static volatile LONG mods_lock;
+
+static int mod_of(uintptr_t v)
+{
+    MEMORY_BASIC_INFORMATION mi;
+    int i, id = -1;
+    while (InterlockedCompareExchange(&mods_lock, 1, 0))
+        ;
+    for (i = 0; i < nmods && id < 0; i++)
+        if (v >= mods[i].base && v < mods[i].end)
+            id = i;
+    /* only mapped images; no loader or stdio call here (exception handler) */
+    if (id < 0 && nmods < 64 && VirtualQuery((void *)v, &mi, sizeof mi) && mi.State == MEM_COMMIT &&
+        mi.Type == MEM_IMAGE && mi.AllocationBase && *(uint16_t *)mi.AllocationBase == 0x5a4d) {
+        uint8_t *b = (uint8_t *)mi.AllocationBase;
+        IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(b + ((IMAGE_DOS_HEADER *)b)->e_lfanew);
+        IMAGE_SECTION_HEADER *sh = IMAGE_FIRST_SECTION(nt);
+        modinfo *m = &mods[nmods];
+        int k, x = 0;
+        memset(m, 0, sizeof *m);
+        m->base = (uintptr_t)b;
+        m->end = m->base + nt->OptionalHeader.SizeOfImage;
+        m->pref = nt->OptionalHeader.ImageBase;
+        for (k = 0; k < nt->FileHeader.NumberOfSections && x < 2; k++)
+            if (sh[k].Characteristics & IMAGE_SCN_MEM_EXECUTE) {
+                (x ? m->x1 : m->x0)[0] = m->base + sh[k].VirtualAddress;
+                (x ? m->x1 : m->x0)[1] = m->base + sh[k].VirtualAddress + sh[k].Misc.VirtualSize;
+                x++;
+            }
+        id = nmods++;
+    }
+    InterlockedExchange(&mods_lock, 0);
+    return id;
+}
+
+/* v is a return address: inside an executable section, right after a call
+ * (E8 rel32, or FF /2 with 0 to 5 bytes of SIB/displacement). */
+static int is_return(uintptr_t v, int *mod)
+{
+    const uint8_t *p = (const uint8_t *)v;
+    const modinfo *m;
+    int id = mod_of(v), k;
+    if (id < 0)
+        return 0;
+    m = &mods[id];
+    if (!((v >= m->x0[0] + 7 && v <= m->x0[1]) || (v >= m->x1[0] + 7 && v <= m->x1[1])))
+        return 0;
+    *mod = id;
+    if (p[-5] == 0xe8)
+        return 1;
+    for (k = 2; k <= 7; k++)
+        if (p[-k] == 0xff && (p[-k + 1] & 0x38) == 0x10)
+            return 1;
+    return 0;
+}
+
+static void scan_callers(CONTEXT *c, fp_record *r)
+{
+    uint32_t stack[96];
+    int i;
+    if (read_mem(c->Esp, stack, sizeof stack, NULL))
+        return;
+    for (i = 0; i < 96 && r->ncallers < 3; i++) {
+        int mod;
+        if (is_return(stack[i], &mod)) {
+            r->callers[r->ncallers] = (uint32_t)(stack[i] - mods[mod].base + mods[mod].pref);
+            r->caller_mod[r->ncallers++] = (uint8_t)mod;
+        }
+    }
 }
 
 static void fp_before(CONTEXT *c, site *s, pending *pd)
@@ -349,6 +434,8 @@ static void fp_after(CONTEXT *c, pending *pd, int slot)
     r.cw = pd->cw;
     r.mxcsr = pd->mxcsr;
     r.kind = (uint8_t)f->sse;
+    r.phase = GetCurrentThreadId() != main_tid ? 2 : in_step ? 1 : 0;
+    scan_callers(c, &r);
     f->n++;
     if (!f->sse) {
         memcpy(r.in, pd->st, 20);
@@ -524,6 +611,12 @@ static void on_step(void)
     if (act & SR2T_ACT_QUIT) {
         int i;
         sr2t_event(&T, "getdevicestate %lu getdevicedata %lu substeps %u frames %u", n_getstate, n_getdata, n_substeps, n_frames);
+        for (i = 0; i < nmods; i++) {
+            char name[MAX_PATH] = "?";
+            GetModuleFileNameA((HMODULE)mods[i].base, name, sizeof name);
+            sr2t_event(&T, "fpmod %d %s base %p", i, strrchr(name, '\\') ? strrchr(name, '\\') + 1 : name,
+                       (void *)mods[i].base);
+        }
         for (i = nfixed; i < nsites; i++) {
             sr2t_event(&T, "fpsite %s executions %u recorded %u%s", sites[i].fp->name, sites[i].fp->n,
                        sites[i].recorded, sites[i].armed == 1 ? "" : sites[i].armed ? " (not executable)" : " (not armed at the end)");
@@ -571,6 +664,8 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
                 first = &sites[i];
             if (i == 0) {
                 if (ret >= GATE_LO && ret < GATE_HI) {
+                    main_tid = tid;
+                    in_step = 1;
                     on_step_fpu(ctx);
                     on_step();
                     arm_fpsites();
@@ -580,6 +675,8 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
                     n_substeps++;
             } else if (i == 1) {
                 on_frame();
+            } else if (sites[i].stepend) {
+                in_step = 0;
             } else if (sites[i].counter) {
                 sr2t_counter *c = sites[i].counter;
                 c->n++;
@@ -610,6 +707,7 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
         if (s->armed == 1)
             poke(s->at, 0xcc);
         pd->s = NULL;
+        InterlockedExchange((volatile LONG *)&pd->tid, 0);     /* free the slot for any thread */
         ctx->EFlags &= ~0x100u;
         return EXCEPTION_CONTINUE_EXECUTION;
     }
@@ -866,6 +964,11 @@ static void install(void)
     add_site(FRAME_ADDR, NULL);
     for (i = 0; i < T.ncounters; i++)
         add_site(T.counters[i].addr, &T.counters[i]);
+    if (T.nfpsites)
+        for (i = 0; i < 4; i++) {
+            add_site(STEP_RETURNS[i], NULL);
+            sites[nsites - 1].stepend = 1;
+        }
     nfixed = nsites;
     for (i = 0; i < T.nfpsites; i++) {
         site *s = &sites[nsites++];

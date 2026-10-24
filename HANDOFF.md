@@ -37,6 +37,10 @@ for developing) + portable mode (like another PC, with tolerances).
   CRT linked into every screen DLL; the exe has the 18 announced
   transcendentals and also 2 SSE estimates (`rcpss` 0x46b5a0, `rsqrtps`
   0x46b791); MGameGL 14, MGLBackground 1, Options 1.
+- Hook v3 (SR2T_VERSION 3, 2026-10-24 evening): phase tagging and stack
+  callers in FP records; a per-thread slot leak and a loader-lock call in
+  the exception handler fixed; re-qualified: probe ×3 (45–59 s), SALU ×3
+  (466–482 s) identical, traces equal the v2 baselines, gate 1 met.
 - Hook v2 (SR2T_VERSION 2): `fpu`, `fpcw`, `fpsite`, `fpsse`. Oracle
   re-qualified with it: 3 probe (44–49 s) and 3 SALU (480/479/464 s)
   identical traces, gate 1 met; baselines rewritten.

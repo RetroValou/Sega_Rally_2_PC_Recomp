@@ -31,8 +31,11 @@ import struct
 import sys
 from fractions import Fraction
 
-REC = struct.Struct("<IHBBI10s10s10s10s10s2s")      # 64 bytes, tests/oracle/hook/sr2hook.c fp_record
-assert REC.size == 64
+# 80 bytes, tests/oracle/hook/sr2hook.c fp_record (trace format v3):
+# step cw kind modified mxcsr in0 in1 out0 out1 wr phase ncallers callers[3] caller_mod[3] pad
+REC = struct.Struct("<IHBBI10s10s10s10s10sBB3I3Bx")
+assert REC.size == 80
+PHASES = {0: "outside step", 1: "in step", 2: "other thread"}
 
 
 def f80(b: bytes) -> Fraction | float:
@@ -122,9 +125,12 @@ def as_double(q) -> float:
 
 
 def analyse(run: str) -> dict:
-    execs = {}
+    execs, mods = {}, {}
     ev = os.path.join(run, "events.txt")
     for line in open(ev) if os.path.exists(ev) else []:
+        m = re.search(r"fpmod (\d+) (.+) base", line)
+        if m:
+            mods[int(m.group(1))] = m.group(2)
         m = re.search(r"fpsite (\S+) executions (\d+) recorded (\d+)", line)
         if m:
             execs[m.group(1)] = (int(m.group(2)), int(m.group(3)))
@@ -138,11 +144,19 @@ def analyse(run: str) -> dict:
             continue
         data = open(path, "rb").read()
         cws = collections.Counter()
+        phases, callers = collections.Counter(), collections.Counter()
+        for off in range(0, len(data) - REC.size + 1, REC.size):
+            f = REC.unpack_from(data, off)
+            phases[PHASES.get(f[10], "?")] += 1
+            if f[11]:
+                callers[(mods.get(f[15], "?"), f[12])] += 1
+        r["phase"] = dict(phases)
+        r["top_callers"] = [f"{m} {a:#x} x{n}" for (m, a), n in callers.most_common(6)]
         if mn in ("rcpss", "rcpps", "rsqrtss", "rsqrtps"):
             lanes = 1 if mn.endswith("ss") else 4
             diff = total = 0
             worst = 0.0
-            for off in range(0, len(data) - 63, 64):
+            for off in range(0, len(data) - REC.size + 1, REC.size):
                 f = REC.unpack_from(data, off)
                 cws[f[1]] += 1
                 xin = struct.unpack("<4f", (f[5] + f[6])[:16])
@@ -161,7 +175,7 @@ def analyse(run: str) -> dict:
             stats = collections.Counter()
             worst32 = worst64 = 0
             inexact_in = 0
-            for off in range(0, len(data) - 63, 64):
+            for off in range(0, len(data) - REC.size + 1, REC.size):
                 f = REC.unpack_from(data, off)
                 cws[f[1]] += 1
                 a, b = f80(f[5]), f80(f[6])
@@ -211,6 +225,9 @@ def main() -> int:
             print(f"{name:32} exec {r['executions']:>8}  rec {r['recorded']:>7}  float mism {r['float_mismatches']:>6}"
                   f" (max {r['max_ulp_float']} ulp)  double mism {r['double_mismatches']:>7} (max {r['max_ulp_double']} ulp)"
                   f"  round53==libm {r['round53_equals_libm']}/{r['outputs']}  in>53b {r['inputs_not_double']}  cw {r['cw_before']}")
+    for name, r in res.items():
+        if r.get("phase"):
+            print(f"  {name:30} phase {r['phase']}  callers {', '.join(r['top_callers'])}")
     never = [n for n, r in res.items() if not r["executions"]]
     print(f"never executed ({len(never)}): {' '.join(never)}")
     if args.json:

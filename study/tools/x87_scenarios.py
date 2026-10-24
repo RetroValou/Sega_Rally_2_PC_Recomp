@@ -6,6 +6,9 @@ from the inventory study/x87_sites.toml (study/tools/x87_inventory.py).
     study/tools/x87_scenarios.py mode salu <site> <mode> [<arg>]   Test 3/4: one site changed
     study/tools/x87_scenarios.py cw salu <control word>    Test 4: forced control word
     study/tools/x87_scenarios.py none probe|salu           the same without any site (reference)
+    study/tools/x87_scenarios.py portable salu             every site of the exe and MGameGL as ordinary C
+                                                           would compute it: transcendentals rounded to
+                                                           double, SSE estimates exact (the portable mode)
 
 Output: tests/oracle/scenarios/x87/<name>.txt. Every scenario has `fpu` (the
 control word and MXCSR in each trace line) and the navigation and trace
@@ -24,6 +27,10 @@ X87_OUT = {"fsincos": "st01", "fptan": "st1"}
 # DLLs whose transcendentals (statically linked CRT) are observed; the other
 # screen DLLs carry the same CRT code at other addresses.
 CRT_DLLS = ("MainMode.dll", "AdvTelop.dll")
+# Sites of the exe in no Ghidra function and never executed (probe, SALU):
+# possibly data decoded as code; an int3 there would change a byte the game
+# may read. Left out of the portable scenario (docs/game/x87.md, Test 2b).
+NOT_CODE = {0x48c6bd, 0x48c6f9, 0x48c751, 0x48c775, 0x4909d5, 0x4909d8}
 
 NAV = {
     "probe": """trace rng 0x4cdc20 4
@@ -116,6 +123,17 @@ def main() -> int:
         s = next(x for x in all_sites if name_of(x) == site)
         write(f"{mode}{arg.replace('.', 'p').replace('-', 'm')}_{site}_{base}"[:80], base,
               directive(s, mode, arg) + "\n", f"site {site} in mode {mode} {arg} (Tests 3, 4)")
+    elif what == "portable":
+        mods = ("SEGA RALLY 2.exe", "MUSASHI/MGameGL.dll")
+        chosen = [x for x in all_sites if x["module"] in mods and
+                  not (x["group"] == "sse-estimate" and x.get("sse_src") == "none") and
+                  not (x["module"] == "SEGA RALLY 2.exe" and x["addr"] in NOT_CODE)]
+        skipped = [name_of(x) for x in all_sites if x["module"] in mods and x not in chosen]
+        body = "\n".join(directive(x, "exact" if x["group"] == "sse-estimate" else "round53") for x in chosen)
+        write("portable_salu" if base == "salu" else f"portable_{base}", base, body + "\n",
+              "the portable mode: every exe and MGameGL site as C computes it (transcendentals "
+              "round53, SSE estimates exact); left out (source not readable, or maybe not code): "
+              + (" ".join(skipped) or "none"))
     elif what == "none":
         write(f"none_{base}", base, "", "no site: the same regions as log_<base>, to show that observing changes nothing")
     elif what == "cw":
