@@ -111,7 +111,7 @@ addr = 0x4d690c
 name = "race_time"
 kind = "data"
 what = "u32[4] ms, indexed by [[0x50b108]+0x64]; [0] = player 1's race time, written every race step from car->0x4426f0() at 0x41bc1f, last at the finish (0x41e573)"
-proof = "hook 2026-10-24, SALU lockstep (tests/oracle/scenarios/salu_times.txt): 10365 writes at 0x41bc1f, steps 1336-11700; final 169727 = header laps sum"
+proof = "hook 2026-10-24, SALU lockstep (tests/oracle/scenarios/study/salu_times.txt): 10365 writes at 0x41bc1f, steps 1336-11700; final 169727 = header laps sum"
 
 [[symbol]]
 addr = 0x4fda28

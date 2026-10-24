@@ -1,6 +1,7 @@
 {
     "git.ignoredRepositories": [
         "/home/retrovalou/Documents/git_project/Sega_Rally_2_PC_Recomp/extern/sdl3",
-        "/home/retrovalou/Documents/git_project/Sega_Rally_2_PC_Recomp/extern/sr2-patcher"
+        "/home/retrovalou/Documents/git_project/Sega_Rally_2_PC_Recomp/extern/sr2-patcher",
+        "/home/retrovalou/Documents/git_project/Sega_Rally_2_PC_Recomp/extern/pcrecomp"
     ]
 }

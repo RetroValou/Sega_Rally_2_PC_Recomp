@@ -18,6 +18,7 @@ below is linked into or shipped with the recompiled game today; SDL3 will be
 | Capstone (Python) | 5.0.9 | https://www.capstone-engine.org | BSD-3-Clause | disassembly in study tools | none |
 | pefile | 2024.8.26 | https://github.com/erocarrera/pefile | MIT | PE parsing in study tools and patcher | none |
 | Pillow | 13.0.0 | https://python-pillow.org | MIT-CMU (HPND) | image handling (patcher, study) | none |
+| pyflakes | 4.0.3 | https://github.com/PyCQA/pyflakes | MIT | lint of the Python tools (development) | none |
 
 System packages used but not vendored: Xvfb, ImageMagick, ffmpeg,
 mingw-w64 (builds the test hook), GCC/Clang, CMake, Ninja, Mesa (llvmpipe

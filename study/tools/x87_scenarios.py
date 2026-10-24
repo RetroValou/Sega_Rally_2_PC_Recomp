@@ -10,7 +10,7 @@ from the inventory study/x87_sites.toml (study/tools/x87_inventory.py).
                                                            would compute it: transcendentals rounded to
                                                            double, SSE estimates exact (the portable mode)
 
-Output: tests/oracle/scenarios/x87/<name>.txt. Every scenario has `fpu` (the
+Output: tests/oracle/scenarios/study/x87/<name>.txt. Every scenario has `fpu` (the
 control word and MXCSR in each trace line) and the navigation and trace
 regions of probe.txt or replay_salu.txt, so its trace compares with theirs.
 """
@@ -21,7 +21,7 @@ import sys
 import tomllib
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-OUT = os.path.join(ROOT, "tests", "oracle", "scenarios", "x87")
+OUT = os.path.join(ROOT, "tests", "oracle", "scenarios", "study", "x87")
 MODULE_ALIAS = {"SEGA RALLY 2.exe": "exe"}
 X87_OUT = {"fsincos": "st01", "fptan": "st1"}
 # DLLs whose transcendentals (statically linked CRT) are observed; the other
@@ -75,7 +75,7 @@ def sites() -> list[dict]:
     inv = tomllib.load(open(os.path.join(ROOT, "study", "x87_sites.toml"), "rb"))["site"]
     keep = []
     for s in inv:
-        mod, mn = s["module"], s["mnemonic"]
+        mod = s["module"]
         if s["group"] == "sse-estimate":
             keep.append(s)
         elif s["group"] == "transcendental" and (mod in ("SEGA RALLY 2.exe", "MUSASHI/MGameGL.dll") or mod in CRT_DLLS):
@@ -93,8 +93,8 @@ def directive(s: dict, mode: str = "log", arg: str = "") -> str:
     mn = s["mnemonic"]
     if s["group"] == "sse-estimate":
         dst, src = s["sse_dst"], s["sse_src"]  # "none": absolute operand, relocated in a DLL, not read
-        sse_mode = "exact" if mode == "exact" else "log"
-        return f"fpsse {name_of(s)} {mod} {s['addr']:#x} {dst} {src} {sse_mode}"
+        sse_mode = mode if mode in ("exact", "rel") else "log"
+        return f"fpsse {name_of(s)} {mod} {s['addr']:#x} {dst} {src} {sse_mode}" + (f" {arg}" if mode == "rel" and arg else "")
     return f"fpsite {name_of(s)} {mod} {s['addr']:#x} {mode}{(' ' + arg) if arg else ''} {X87_OUT.get(mn, 'st0')}"
 
 

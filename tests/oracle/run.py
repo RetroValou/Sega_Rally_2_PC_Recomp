@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""run.py — runs one scenario, headless, on the original game or on the
+"""run.py — runs one scenario, headless, on the patched game under Wine or on the
 recompiled build, and collects everything into one folder.
 
-    tests/oracle/run.py tests/oracle/scenarios/attract.txt               # original (Wine)
-    tests/oracle/run.py tests/oracle/scenarios/attract.txt --target recomp
+    tests/oracle/run.py tests/oracle/scenarios/probe.txt                 # the patched game under Wine
+    tests/oracle/run.py tests/oracle/scenarios/probe.txt --target recomp
 
 Output (git-ignored): traces/<scenario>/<date>-<target>/
     trace.txt      one line per simulation step (src/trace/sr2trace.c)

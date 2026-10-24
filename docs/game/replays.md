@@ -70,7 +70,7 @@ REPLAY GALLERY → REPLAY, in lockstep (2026-10-24, `traces/lap3`):
 | end screen | BEST LAP 0'54"509, TOTAL 2'49"727 ✅ (screenshot) |
 
 All the times are **measured by the simulation** ✅ (2026-10-24,
-`tests/oracle/scenarios/salu_times.txt`):
+`tests/oracle/scenarios/study/salu_times.txt`):
 
 - `0x4d690c[i]`, the race time, is written every race step by `0x41bc1f`
   from `car->0x4426f0()` (10 365 writes, steps 1336–11700).

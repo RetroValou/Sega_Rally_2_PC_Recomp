@@ -37,8 +37,9 @@ From the sr2-patcher notes; the patch that fixes each is in brackets.
 
 | Difference | Effect | Status |
 |---|---|---|
-| `DDSCL_FPUSETUP` ignored by Wine | x87 at 53 bits instead of 24 | ✅ 53-bit measured (`0x027F` on every thread, [game/x87.md](game/x87.md)); forcing 24-bit changes the physics at once (probe, step 1671): the game does not behave the same under Windows and Wine. Size of the effect on SALU: open |
-| SSE estimates `rcpss`/`rsqrtps` (exe 0x46b5a0, 0x46b791; MGameGL) | ~12-bit approximations whose tables differ between CPU vendors 🔶 | measured on one Intel CPU only; effect on the game being measured ([game/x87.md](game/x87.md) Test 3) |
+| `DDSCL_FPUSETUP` ignored by Wine | x87 at 53 bits instead of 24 | ✅ 53-bit measured (`0x027F` on every thread, [game/x87.md](game/x87.md)). Forcing 24-bit loses the SALU replay: the car is 1 unit off at step 2 742 and completes no lap. **A replay plays back only in the precision it was recorded in**: SALU (53-bit, Proton) under Wine; the `.REP` demos (24-bit, Windows) may not play back as recorded under Wine |
+| SSE estimates `rcpss`/`rsqrtps` (exe 0x46b5a0, 0x46b791; MGameGL) | ~12-bit approximations whose tables differ between CPU vendors 🔶 | one Intel CPU measured; the `rcp` helper's result is not used by the physics (a 10⁻³ error changes nothing); the `rsqrtps` normalisation: open until M1 ([game/x87.md](game/x87.md)). If it matters, the game itself already differed between Intel and AMD PCs |
+| Hook: XMM registers set in the exception context are not kept | Wine's wow64 restores them from elsewhere; x87 registers and the control word are kept | x87 changes only from the hook; SSE effects are measured through lifted code (M1) — questions #14 |
 | Software rendering (llvmpipe) on Xvfb | a race frame takes longer than 1/60 s to draw | lockstep makes it irrelevant for comparisons; runs take ~2× real time |
 | No vblank wait under Wine | the game runs free at 60 Hz on the QPC spin | lockstep replaces the clock |
 | Audio driver disabled in the oracle prefix | no DirectSound device; the game runs without sound ✅ | — |

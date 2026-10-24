@@ -106,7 +106,7 @@ Measured 2026-10-24 (`tests/oracle/compare.py` on runs of the SALU replay):
 - `car+0x248` is a flag written by drawing (0/1 depending on whether the step
   was drawn) ✅ (byte diff of two dumps).
 - **The car physics does not depend on pacing** ✅ (2026-10-24, current
-  target, `tests/oracle/scenarios/salu_pacing_1x.txt` / `_4x.txt`: the
+  target, `tests/oracle/scenarios/study/salu_pacing_1x.txt` / `_4x.txt`: the
   whole SALU replay, 12 110 steps, wall clock 1x = 5 116 drawn frames vs 4x
   = 3 005, i.e. 2.37 vs 4.03 steps per frame). Identical on **every** step:
   position `car+0x24` (x y z), velocity per step `car+0x2c4`, the 8 wheel

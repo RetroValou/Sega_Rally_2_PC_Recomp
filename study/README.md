@@ -9,6 +9,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 |---|---|
 | `reference/` | the notes this knowledge started from, kept as received (French digest of the sr2-patcher docs, research notes of 2026-10-22, tree proposal). Second-hand: 🔶 until checked |
 | `x87_sites.toml` | the FP-site inventory (addresses, mnemonics) |
+| `archive.md` | what was removed from the tree, why, and the commit that still holds it |
 | `wip.md` | **work in progress**: each started, unfinished task, where it stopped, how to resume |
 | `tools/` | analysis scripts (Python, run with `extern/venv/bin/python`) |
 | `ghidra/` | Ghidra headless scripts and `run.sh`; projects go to `generated/ghidra-projects/` (ignored) |
