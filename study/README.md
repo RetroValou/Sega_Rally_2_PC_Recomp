@@ -10,6 +10,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `reference/` | the notes this knowledge started from, kept as received (French digest of the sr2-patcher docs, research notes of 2026-10-22, tree proposal). Second-hand: 🔶 until checked |
 | `x87_sites.toml` | the FP-site inventory (addresses, mnemonics) |
 | `pcrecomp-bugs.md` | the pcrecomp lifter bugs we found, our patches, and how to check a newer pcrecomp against them |
+| `exe_function_candidates.txt` | function starts found by one recovery only (🔶), to confirm |
 | `archive.md` | what was removed from the tree, why, and the commit that still holds it |
 | `wip.md` | **work in progress**: each started, unfinished task, where it stopped, how to resume |
 | `tools/` | analysis scripts (Python, run with `extern/venv/bin/python`) |
@@ -23,6 +24,8 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | Tool | Use |
 |---|---|
 | `tools/verify_facts.py` | re-checks every fact marked "proof: verify_facts" (39 checks) on the `.bak` originals, or with `--patched` on the target |
+| `tools/catalog.py` | the function catalog: pcrecomp ∪ Ghidra ∪ execution → `analysis/exe/functions.txt` (✅) and `exe_function_candidates.txt` (🔶) |
+| `tools/forms_difftest.py`, `cpu_runner.py`, `pcrecomp_bugs.py`, `pcrecomp_eval.py` | level 1 against Unicorn and the real CPU; the pcrecomp bug record's checks; the pcrecomp evaluation |
 | `tools/x87_inventory.py` | FP instructions of every patched module → `x87_sites.toml` (docs/game/x87.md) |
 | `tools/x87_scenarios.py`, `x87_compare.py`, `x87_effect.py` | the x87 study: scenarios with FP sites, C vs x87 per site, effect on the game |
 | `tools/sr2replay.py` | decodes `.SR2` / `.REP` replays: header, times, 5 input channels |
