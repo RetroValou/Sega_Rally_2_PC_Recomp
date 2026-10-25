@@ -47,6 +47,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#define RECOMP_TRACK_CALL_SITES
 #include "recomp_types.h"
 #include "sr2sub.h"
 
@@ -60,6 +61,13 @@ uint16_t g_fpu_cw;
 xmm_t g_xmm[8];
 uint32_t g_mxcsr;
 uint32_t g_fs_base;                     /* fs: is the thread's TEB (SEH chain at fs:[0]) */
+uint32_t g_call_site;                   /* the original return address of the call being made (PCR-10) */
+
+/* the original return addresses of the calls out to real code in progress,
+ * innermost last: the hook reports them instead of the bridge's own */
+#define MAX_DEPTH 256
+static uint32_t site_stack[MAX_DEPTH];
+static int site_depth;
 
 /* ---- the bridge ---- */
 #define STACK_BYTES (1u << 20)
@@ -283,7 +291,11 @@ void sr2sub_call_real(uint32_t target)
     out_trail[out_n++ % TRAIL].esp = g_esp;
     __asm__ volatile("fnsave %0" : "=m"(img));  /* an empty FPU of this state: the template */
     fpu_out(img, 0);
+    if (site_depth < MAX_DEPTH)
+        site_stack[site_depth] = g_call_site;
+    site_depth++;
     sr2sub_real_asm(target, img);
+    site_depth--;
     fpu_in(img);
 }
 
@@ -492,6 +504,20 @@ __declspec(dllexport) unsigned long sr2sub_calls(int i)
 __declspec(dllexport) unsigned long sr2sub_other_thread(void)
 {
     return other_thread;
+}
+
+/* a return address the hook read on the stack: if it is this DLL's (real
+ * code called by lifted code), the original one of that call */
+__declspec(dllexport) uint32_t sr2sub_logical_ret(uint32_t ret)
+{
+    MEMORY_BASIC_INFORMATION mi;
+    static void *base;
+    if (!base && VirtualQuery((void *)sr2sub_logical_ret, &mi, sizeof mi))
+        base = mi.AllocationBase;
+    if (site_depth <= 0 || site_depth > MAX_DEPTH || !VirtualQuery((void *)(uintptr_t)ret, &mi, sizeof mi) ||
+        mi.AllocationBase != base)
+        return ret;
+    return site_stack[site_depth - 1];
 }
 
 /* calls from lifted code into real code */

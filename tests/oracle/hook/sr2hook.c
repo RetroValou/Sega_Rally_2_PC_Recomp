@@ -155,6 +155,7 @@ static int (*sub_wanted)(int);
 static void (*sub_enable)(int);
 static unsigned long (*sub_total)(int *);
 static unsigned long (*sub_real)(void);
+static uint32_t (*sub_logical_ret)(uint32_t);
 
 static int near_site(uint32_t a);
 
@@ -200,8 +201,9 @@ static void subst_install(void)
     sub_enable = (void (*)(int))(void *)GetProcAddress(subdll, "sr2sub_enable");
     sub_total = (unsigned long (*)(int *))(void *)GetProcAddress(subdll, "sr2sub_total_calls");
     sub_real = (unsigned long (*)(void))(void *)GetProcAddress(subdll, "sr2sub_real_calls");
+    sub_logical_ret = (uint32_t (*)(uint32_t))(void *)GetProcAddress(subdll, "sr2sub_logical_ret");
     if (!sub_count || !sub_addr || !sub_entry || !sub_calls || !sub_fault || !sub_other_thread ||
-        !sub_wanted || !sub_enable || !sub_total || !sub_real) {
+        !sub_wanted || !sub_enable || !sub_total || !sub_real || !sub_logical_ret) {
         sr2t_event(&T, "ERROR substitute: sr2sub.dll lacks its exports");
         return;
     }
@@ -361,6 +363,10 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
         site *first = NULL;
         pending *pd;
         uint32_t ret = *(uint32_t *)(uintptr_t)ctx->Esp;
+        /* real code called by lifted code returns into sr2sub.dll: report the
+         * original call's return address, as the game's own code would show */
+        if (sub_logical_ret)
+            ret = sub_logical_ret(ret);
         /* several sites may share an address (a counter on the frame start):
          * all of them act, the first holds the displaced byte */
         for (i = 0; i < nsites; i++) {

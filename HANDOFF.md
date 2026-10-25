@@ -36,17 +36,17 @@ recompiled, no diagnostic patch), D9 (lifter: pcrecomp with our patches,
 decided by the owner 2026-10-25 at M1's end), D10 (floating point: `double` + libm, 53-bit), D12 (2026-10-25:
 relocated addresses as `BASE_<module> + offset`; fixed bases natively).
 
-Oracle: hook `db21d26c…` (**v6**) qualified 2026-10-25 (`tests/oracle/hook/`:
-`sr2hook.c` core, `sr2hook_fp.c` FP study), trace format v6 (v5's `cover`,
+Oracle: hook `efdfbf5a…` (**v7**) qualified 2026-10-25 (`tests/oracle/hook/`:
+`sr2hook.c` core, `sr2hook_fp.c` FP study), trace format v7: v5's `cover`,
 `sr2h_now` for the ddraw recorder, 64 pending slots, a site disarmed
-instead of a crash, trace flushed per step; v6's `substitute`, its events
-left out of comparisons). Qualified with `qualify.py` in parallel slots:
-probe ×3 and SALU ×3 identical, gate 1 met on the three (24/24), against
-the v5 baselines only the hook's hash differs (`traces/qual/`; the v5
-qualification, hook `4034a7ae…`, in `traces/qual_v5/`); baselines
-rewritten from those runs. **The hook in the tree is newer** (M2a:
-`substitute @file`, the frame gate kept real, totals events) and not yet
-re-qualified. Runs go in slots
+instead of a crash, trace flushed per step; v6's `substitute <addr>`; v7's
+`substitute @file`, the frame gate kept real, the original return address
+reported through sr2sub.dll (PCR-10). Qualified with `qualify.py` in
+parallel slots (`traces/qual/`): probe ×3 and SALU ×3 identical, gate 1
+24/24 ×3, only `hook_md5` differs from the previous baselines; probe and
+SALU baselines rewritten. The attract baseline still carries hook
+`4034a7ae…` until its v7 run ends. Earlier qualifications kept:
+`traces/qual_v5/` (`4034a7ae…`), `traces/qual_v6/` (`db21d26c…`). Runs go in slots
 (`build/slots/`, docs/testing/oracle.md): no run writes
 `games/Raw_Comparison` or `extern/wine-prefix` any more. `traces/` keeps only the runs a tool reads or a note
 cites (owner, 2026-10-25): qual, qual_v5, qual_v6, qual6, noise, x87v3,

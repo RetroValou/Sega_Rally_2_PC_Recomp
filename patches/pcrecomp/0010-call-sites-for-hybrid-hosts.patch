@@ -1,0 +1,37 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index adfd421..48683fd 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1142,6 +1142,17 @@ recomp_func_t recomp_lookup_import(uint32_t va);    /* import bridges */
+  * ever leaks it into a value (e.g. a size argument) the high bits are destructive.
+  * Projects that have hit such a leak can define RECOMP_RETADDR=0u so a leak is
+  * benign while it's tracked down. */
++/* RECOMP_CALL_SITE(ret): emitted before every call with the address the
++ * original call returns to. A hybrid host that runs callees as real code
++ * (where the return address on the stack is the host's) defines
++ * RECOMP_TRACK_CALL_SITES to know the original one; free otherwise. */
++#ifdef RECOMP_TRACK_CALL_SITES
++extern uint32_t g_call_site;
++#define RECOMP_CALL_SITE(ret) (g_call_site = (ret))
++#else
++#define RECOMP_CALL_SITE(ret) ((void)0)
++#endif
++
+ #ifndef RECOMP_RETADDR
+ #define RECOMP_RETADDR 0xDEAD0000u
+ #endif
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index c2b35a8..bdab9ec 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1536,6 +1536,10 @@ class Lifter:
+ 
+         elif m == 'call':
+             target = insn.get_branch_target()
++            # where the call returns to in the original: a host that runs part of
++            # the program as real code reports it (RECOMP_TRACK_CALL_SITES); no
++            # code otherwise
++            lines.append(f"RECOMP_CALL_SITE(0x{insn.address + insn.size:08X}u);")
+             if target:
+                 # Check IAT (import)
+                 if target in self.iat_map:
