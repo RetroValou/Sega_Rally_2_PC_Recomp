@@ -18,7 +18,10 @@ Levels (recomp-tests.md), each one requiring the one below:
   3  substituted into the game under Wine, baselines still met
   4  in the native build, baselines still met
 Levels 2-4 are read from generated/report/level<N>.txt (one address per
-line, written by their tools) when the file exists; none exists before M1.
+line, written by their tools) when the file exists; level 3 by
+tests/oracle/subst.py (the functions that ran lifted in a run equal to its
+baseline). A function's level is the highest it passed; a lower level not
+run for it is listed (levels_not_run), not required.
 
 Output: generated/report/progress.json (game-derived inputs, not committed);
 the base, tests/report/progress_base.json, holds addresses and levels only
@@ -101,10 +104,14 @@ def report() -> dict:
                 e.update(level=0, why="forms differ from the CPU: " + ", ".join(bad))
             else:
                 e["level"] = 1
-                for n in (2, 3, 4):
-                    if a not in higher[n]:
-                        break
-                    e["level"] = n
+                # the highest level passed; a level between it and 1 that has no
+                # result yet (level 2 needs its Unicorn tool) is listed, not required
+                passed = [n for n in (2, 3, 4) if a in higher[n]]
+                if passed:
+                    e["level"] = max(passed)
+                    gaps = [n for n in range(2, max(passed)) if n not in passed]
+                    if gaps:
+                        e["levels_not_run"] = gaps
             if mine & untested:
                 e["untested_forms"] = sorted(mine & untested)
         funcs[f"0x{a:08x}"] = e

@@ -46,6 +46,22 @@ def scenario_copy(stem: str, addrs: list[str], out: Path, listed: Path | None) -
     return dest
 
 
+LEVEL3 = ROOT / "generated" / "report" / "level3.txt"
+
+
+def add_level3(hits: Path) -> None:
+    """The functions that ran lifted in a run equal to its baseline: level 3
+    of tests/report/progress.py (generated/report/level3.txt, a union)."""
+    if not hits.exists():
+        return
+    have = set(LEVEL3.read_text().split()) if LEVEL3.exists() else set()
+    new = set(hits.read_text().split()) - have
+    if new:
+        LEVEL3.parent.mkdir(parents=True, exist_ok=True)
+        LEVEL3.write_text("".join(f"{a}\n" for a in sorted(have | new, key=lambda a: int(a, 16))))
+    print(f"[subst] level 3: {len(new)} new, {len(have | new)} in all ({LEVEL3.relative_to(ROOT)})")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("addr", nargs="*")
@@ -111,6 +127,8 @@ def main() -> int:
               f"{'EQUAL to the baseline' if not behaviour else 'differs: ' + ', '.join(behaviour)}"
               f" -> {'PASS' if ok else 'FAIL'}")
         failed += not ok
+        if ok and not args.fault:
+            add_level3(run / "lifted_hits.txt")
     if args.fault:
         print(f"[subst] deliberate fault: {'caught' if failed == len(procs) else 'NOT caught by every scenario'}")
         return 0 if failed == len(procs) else 1

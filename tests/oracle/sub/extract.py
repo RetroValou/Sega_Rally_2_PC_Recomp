@@ -126,7 +126,8 @@ def main() -> int:
             text += [body,
                      # g_call_site is consumed here (the call reached its callee), so a later
                      # jump through a pointer, which sets none, is not taken for a call
-                     f"void {n}(void) {{ if (sr2sub_on[{index[n]}]) {{ g_call_site = 0; lifted_{n[4:]}(); }} "
+                     f"void {n}(void) {{ if (sr2sub_on[{index[n]}]) {{ if (!sr2sub_hit[{index[n]}]) sr2sub_first_hit({index[n]}); "
+                     f"g_call_site = 0; lifted_{n[4:]}(); }} "
                      f"else sr2sub_call_real(0x{addr(n):08x}u); }}", ""]
         (out / f"sub_gen_{nfiles:02d}.c").write_text("\n".join(text))
         nfiles += 1
@@ -135,7 +136,8 @@ def main() -> int:
     roots_c.append("const sr2sub_root SR2SUB_ROOTS[] = {")
     roots_c += [f"    {{0x{addr(n):08x}u, {n}, {int(n in always_on)}}}," for n in lifted]
     roots_c += ["};", f"const int SR2SUB_NROOTS = {len(lifted)};",
-                f"unsigned char sr2sub_on[{max(1, len(lifted))}];", ""]
+                f"unsigned char sr2sub_on[{max(1, len(lifted))}];",
+                f"unsigned char sr2sub_hit[{max(1, len(lifted))}];", ""]
     (out / "sub_roots.c").write_text("\n".join(roots_c))
     print(f"[extract] {len(roots)} entr{'y' if len(roots) == 1 else 'ies'}, {len(lifted)} lifted, "
           f"{len(real)} callees real, {nfiles} files -> {out}"

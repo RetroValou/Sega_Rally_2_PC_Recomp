@@ -515,6 +515,22 @@ static LONG CALLBACK crash_veh(EXCEPTION_POINTERS *e)
     return EXCEPTION_CONTINUE_SEARCH;
 }
 
+/* the first run of each lifted body: appended to <SR2H_OUT>\\lifted_hits.txt
+ * (which functions really ran lifted: level 3 of the progress report) */
+void sr2sub_first_hit(int i)
+{
+    char path[MAX_PATH];
+    FILE *f;
+    sr2sub_hit[i] = 1;
+    if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 24)) {
+        strcat(path, "\\lifted_hits.txt");
+        if ((f = fopen(path, "a"))) {
+            fprintf(f, "0x%08x\n", SR2SUB_ROOTS[i].addr);
+            fclose(f);
+        }
+    }
+}
+
 /* SR2SUB_LIST=<file>: one address per line (# comments); without it every
  * entry is wanted (a DLL built for a few addresses) */
 static void read_list(void)

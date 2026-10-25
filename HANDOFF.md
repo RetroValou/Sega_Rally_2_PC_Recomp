@@ -155,6 +155,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   (st1) comes back wrong. The bridge test (`make -C tests/oracle/sub
   test`) passes on a simple stack: the failing case is still sought
   (`SR2SUB_FPUTRACE`).
+- Level 3 counted (2026-10-25): 930 of the 2 959 verified functions ran
+  lifted in probe or SALU with every function substituted, baselines met
+  (`tests/report/progress.py`; level 2 not required).
 - Import census (M2a): lifted code calls 26 of the exe's 156 imports on
   probe + SALU (`analysis/exe/imports_used.txt`: files, memory, clock,
   messages, CoCreateInstance). A local git pre-commit hook refuses a

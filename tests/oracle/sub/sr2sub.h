@@ -13,6 +13,8 @@ typedef struct {
 extern const sr2sub_root SR2SUB_ROOTS[];      /* sorted by address */
 extern const int SR2SUB_NROOTS;
 extern unsigned char sr2sub_on[];
+extern unsigned char sr2sub_hit[];      /* the lifted body ran at least once */
+void sr2sub_first_hit(int i);
 
 void sr2sub_call_real(uint32_t target);
 

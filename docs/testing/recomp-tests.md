@@ -197,7 +197,11 @@ The central test of M1 and M2.
   one synthetic instance of each form, not each instruction of the
   function. Levels 2 to 4 are read from `generated/report/level<N>.txt`,
   written by their tools once they exist. Base: the verified
-  functions, all at level 1.
+  functions at level 1, and since 2026-10-25 level 3 for those that ran
+  lifted in a substituted run equal to its baseline (sr2sub.dll's
+  `lifted_hits.txt`, collected by `subst.py`): 930 of 2 959 after probe and
+  SALU with every function substituted. A level with no tool yet (2) is
+  not required to count a higher one.
 - **Noise map** ✅ (2026-10-25, `tests/oracle/noise.py`, oracle.md § Noise
   map): the fields that differ between oracle runs, with the hook's
   activity or with the heap moved, found from dumps and masked in every

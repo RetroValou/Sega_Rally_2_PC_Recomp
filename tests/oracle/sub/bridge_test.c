@@ -89,6 +89,7 @@ void sub_00010000(void)
 const sr2sub_root SR2SUB_ROOTS[] = {{0x00010000u, sub_00010000, 0}};
 const int SR2SUB_NROOTS = 1;
 unsigned char sr2sub_on[1];
+unsigned char sr2sub_hit[1];
 
 void *sr2sub_entry(int i);
 int sr2sub_count(void);
