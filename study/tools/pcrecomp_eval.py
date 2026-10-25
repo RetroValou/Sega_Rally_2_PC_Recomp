@@ -97,7 +97,7 @@ def main() -> int:
         print(f"2. mingw i686 -O2: {len(srcs) - fails}/{len(srcs)} files compile, {time.time() - t0:.0f} s")
     cat = json.load(open(os.path.join(OUT, "functions.json")))["functions"]
     pc_starts = {f["address"] for f in cat if f.get("entry_kind") == "start"}
-    pc_inside = ranges([(f["address"], f["end"]) for f in cat])
+    pc_inside = ranges([(f["address"], f["end"] - 1) for f in cat])     # pcrecomp's end is exclusive
     gh_path = os.path.join(OUT, "ghidra_functions.json")
     if not os.path.exists(gh_path) or "seeded" not in json.load(open(gh_path)):
         subprocess.run([os.path.join(ROOT, "study", "ghidra", "run.sh"), EXE, "ListFunctions.py", gh_path, SEEDS],

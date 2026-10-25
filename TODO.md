@@ -42,9 +42,10 @@ function catalog with proofs (`study/tools/catalog.py` →
       format by step: the corpus `src/dx6` will be tested against.
 - [ ] (optional) **D7VK as a second renderer for the oracle**, to tell game
       behaviour from wined3d quirks in pictures (docs/prior-art.md).
-- [ ] Level 0 checks still missing: decoder consensus (pcrecomp vs Ghidra
-      vs capstone on every instruction), lifter determinism (two runs,
-      identical output), the importer's hash and section checks.
+- [x] Level 0 checks: `tests/lifter/static/level0.py` (importer, catalog,
+      direct calls, decoder consensus with Ghidra and objdump, determinism)
+      passes on the exe. Left for later: byte classification, jump-table
+      bounds, the DLLs, warnings of the generated C.
 - [ ] Confirm or drop the 934 candidate functions
       (`study/exe_function_candidates.txt`): by execution (hook) or reading.
 

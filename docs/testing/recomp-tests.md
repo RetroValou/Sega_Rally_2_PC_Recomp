@@ -16,9 +16,24 @@ Status marks: ✅ exists, 🔨 to build (with the milestone that needs it).
 | 3 | functions substituted into the game under Wine | the oracle's baselines | `tests/oracle` (hook) | yes | no | minutes, early stop |
 | 4 | the native build, whole scenarios | the oracle's baselines, the replay gates | `tests/oracle` (`--target recomp`) | yes | no | per milestone |
 
-## Level 0 — static checks 🔨 (M1)
+## Level 0 — static checks (M1)
 
 No execution. Fail the build when one fails.
+
+✅ On the exe (2026-10-25, `tests/lifter/static/level0.py`, ~30 s, ~1 min
+with `--determinism`; local, it needs the game): importer (32 modules:
+size, MD5 original and patched, base, relocations, timestamp, sections);
+catalog (2 509 functions, no overlap, the 607 seeds are starts, every start
+is an instruction start); 5 189 direct calls, every target catalogued;
+decoder consensus of pcrecomp (capstone) with Ghidra (161 020 common
+addresses) and GNU objdump (169 305): no length difference once capstone's
+split of `fwait` + `fnstcw` (Ghidra and objdump fuse them, 17 and 20
+cases) is recognised, mnemonic differences only aliases (`je`/`jz`…);
+two lifts byte-identical. Not covered yet: every byte classified (code,
+data, padding), jump-table bounds, the DLLs, warnings of the generated C
+(compiled with `-w` so far). It found a real bug at once: the catalog mixed
+pcrecomp's exclusive function ends with Ghidra's inclusive ones (743
+"overlaps"); ends are now last bytes.
 
 - **Importer**: hashes, sections, relocations and imports of every module
   equal `manifest/builds.toml` and `analysis/modules.toml`.

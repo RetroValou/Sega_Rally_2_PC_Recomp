@@ -114,7 +114,7 @@ def forms() -> dict:
     for f in cat:
         if f.get("entry_kind") != "start":
             continue
-        lo, hi = f["address"], f["end"]
+        lo, hi = f["address"], f["end"] - 1         # pcrecomp's end is exclusive
         mine = by_function.setdefault(f"0x{lo:08x}", set())
         for i in md.disasm(img[lo - base:hi - base + 1], lo):
             if i.address > hi:

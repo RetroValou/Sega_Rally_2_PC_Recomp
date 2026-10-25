@@ -1,0 +1,10 @@
+# Attract mode left alone: which demos play, in which order, at which steps
+# (study: TODO "demos as scenarios"; docs/game/replays.md). No input.
+# 0x417990 loads demo pair n (BINDATA/ADV <name>P0/P1.rep, n = [this+0x1c], 0..5).
+clock lockstep
+trace rng 0x4cdc20 4
+logcalls demo 0x417990 0 100000
+count frame 0x4280a0
+count pad 0x444340
+count repread 0x483790
+32000 quit

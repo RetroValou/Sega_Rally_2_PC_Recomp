@@ -18,7 +18,7 @@ first. design D1, D7, D8.
 | Milestone | State |
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
-| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 509 verified with the exception-table seeds, 934 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: 2 509 functions at level 1, base committed); the rest listed below |
+| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 509 verified with the exception-table seeds, 934 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: 2 509 functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
 | M1 … M6 | not started |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -30,9 +30,10 @@ first, **to evaluate**), D10 (floating point: `double` + libm, 53-bit).
 
 Oracle: hook `22fb3871…` (`tests/oracle/hook/`: `sr2hook.c` core,
 `sr2hook_fp.c` FP study), trace format 4 (masks). Re-qualified 2026-10-25
-with the noise masks (probe ×3, SALU ×3 in `traces/qual5/`, identical,
-gate 1 met), again after the code review (`traces/qual6/`, only the hook's
-hash changed); baselines rewritten.
+with the noise masks (probe ×3, SALU ×3, identical, gate 1 met), again
+after the code review (`traces/qual6/`, only the hook's hash changed);
+baselines rewritten. `traces/` keeps only the runs a tool reads or a note
+cites (owner, 2026-10-25): qual6, noise, x87v3, x87v4, lap3, one probe.
 
 ## Plan of attack (validated by the owner 2026-10-24; design.md §7)
 
@@ -98,6 +99,11 @@ gets its test corpus early.
   exception entry points were aliases in pcrecomp and 383 of them functions
   in Ghidra; seeded, all are starts in both and nothing else is lost.
   Ghidra names their funclets `Unwind@…`: not FunctionID library names.
+- Function ends: pcrecomp's `end` is exclusive, Ghidra's inclusive; the
+  catalog mixed them (743 apparent overlaps, found by level 0). Ends in
+  `analysis/exe/functions.txt` are last bytes since 2026-10-25.
+- pcrecomp decodes with capstone: a "consensus" pcrecomp/capstone checks
+  nothing; level 0 compares with Ghidra and objdump instead.
 - A run that ends on `timeout` (`run.json` `"end"`) is incomplete: two
   SALU runs of the noise map hit the 900 s timeout while the machine
   swapped (a VS Code Node service at 13 GB, killed by the OOM killer twice
