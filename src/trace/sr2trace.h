@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define SR2T_VERSION 4
+#define SR2T_VERSION 5
 #define SR2T_MAX_CMDS 4096
 #define SR2T_MAX_REGIONS 32
 #define SR2T_NAME 32
@@ -29,6 +29,7 @@ extern "C" {
 #define SR2T_MAX_MASKS 2048
 #define SR2T_MAX_INCLUDE 4         /* include depth */
 #define SR2T_MAX_REGION 0x4000     /* bytes of one traced region */
+#define SR2T_MAX_COVER 4096        /* cover sites */
 
 /* Reads len bytes of guest memory at addr; returns 0 on success, -1 if any
  * byte is unmapped. The original side reads the process, the recompiled side
@@ -122,6 +123,8 @@ typedef struct {
     int ncounters;
     sr2t_fpsite fpsites[SR2T_MAX_FPSITES];
     int nfpsites;
+    uint32_t covers[SR2T_MAX_COVER];    /* "cover <addr>" (v5): one-shot sites, sorted; the caller logs the first hit */
+    int ncovers;
     int fpu;                    /* "fpu": print fpcw/mxcsr (set by the caller each step) in every line */
     uint32_t fpcw, mxcsr;       /* the main thread's x87 control word and MXCSR at this step */
     int force_cw;               /* "fpcw <v>": the caller loads cw_value at the start of every step */

@@ -43,6 +43,36 @@ The replay gallery lists the `.SR2` files of the game folder ✅.
 **`.REP`** (demos): settings at `+0x10`, container at `+0x40`. 31 files ✅:
 19 in `BINDATA/CAR` (one per car), 12 in `BINDATA/ADV` (attract mode).
 
+## The attract mode plays the 12 ADV demos ✅ (2026-10-25)
+
+The attract state machine `0x4013c0` (a virtual method: entry of the vtable
+`0x495294`) calls `0x417990(n)` once per cycle. `0x417990` builds
+`<name>.rep` from the table at `0x4b0cbc` (pairs: `<course>P0`, `<course>P1`,
+two cars on a split screen), loads both through `0x41b720`, copies each
+file's 0x30 bytes of race settings to `[0x50b108]+0x100` / `+0x130`, and
+starts a `0xe10` (3 600) step object. The state machine then advances `n`
+(`this+0x1c`) and wraps after 5; a button (mask `0x40`) ends the attract
+mode. Code read on the patched exe (Ghidra, `study/tools/card.py`).
+
+| n | Demo pair (BINDATA/ADV) |
+|---|---|
+| 0 | DESSS1P0 / P1 |
+| 1 | ISLSS2P0 / P1 |
+| 2 | MNTSS2P0 / P1 |
+| 3 | INDSS1P0 / P1 |
+| 4 | SNWSS3P0 / P1 |
+| 5 | DESSS2P0 / P1 |
+
+Measured with no input (`tests/oracle/scenarios/study/attract_long.txt`,
+lockstep, 32 000 steps, ~28 min under Wine on this PC): the first demo
+starts at step 1666 and one starts every **5 235 steps** (1666, 6901,
+12136, 17371, 22606, 27841); each runs **3 785 steps** (AdvTelop.dll loaded
+for its length), then the SEGA logo and the title screen. Files opened
+(`+file`): `ADV\DESSS1P0.rep`, `P1` for the first, `ISLSS2P0/P1` for the
+second, as the table says. So one scenario of ~31 700 steps covers all 12
+ADV demos. The 19 `BINDATA/CAR/<car>.REP` are not loaded by the attract
+mode ❓ (question #17).
+
 ## The reference replay: SALU.SR2 ✅
 
 The owner's recording (game data: kept in `games/Replays/`, never

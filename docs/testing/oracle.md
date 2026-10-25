@@ -50,6 +50,30 @@ DLL loads, shots, dumps, call logs, errors, by step), `shots/*.png`, `wine.log`,
 duration, last step, pixel hash of each shot). Exit status 0 = the scenario
 reached `quit` without error.
 
+Runs need no supervision (2026-10-25):
+
+- **One at a time.** A run takes `games/Raw_Comparison/.pristine/run.lock`
+  before it writes anything (hook, recorder, mutable files, Wine prefix); a
+  second run waits. Runs can be queued from several shells.
+- **Stopping.** `tests/oracle/run.py --stop` sends SIGTERM to the run that
+  holds the lock; it, like a closed terminal (SIGHUP) or Ctrl-C, ends the
+  run cleanly: game, wineserver, Xvfb and ffmpeg stopped, `run.json` written
+  with `"end": "stopped (…)"`. Never `pkill` by pattern: the command lines
+  of the shells that started the run match too.
+- **End reasons** in `run.json`: `quit` (the scenario's quit was reached:
+  the only complete run), `stalled` (no new step or screenshot for
+  `--stall` seconds, default 300: a hung or crashed game), `timeout`
+  (`--timeout`, default 2 h, a last resort), `exit` (the game ended by
+  itself, e.g. a crash: Wine's debugger is disabled so it cannot wait), or
+  `stopped`. Tools that read runs check `"end" == "quit"`.
+- **Clean starts.** The output folder's files of an earlier run are removed
+  first; a wineserver left by a killed run is stopped; the hook and the
+  recorder are replaced by rename, so a game still running keeps its copy.
+- The hook flushes `trace.txt` at every step (a crash keeps every finished
+  step), waits up to 60 s for a screenshot, and puts a breakpoint's byte
+  back for good, with an `ERROR` event, rather than crash the game when it
+  runs out of re-arm slots (64 threads).
+
 ## How the hook works
 
 `MUSASHI/dinput.dll` is loaded instead of Wine's (`WINEDLLOVERRIDES=dinput=n,b`;

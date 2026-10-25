@@ -14,7 +14,7 @@
 #define CTX_FP 0x00010008u      /* CONTEXT_i386 | CONTEXT_FLOATING_POINT */
 #define CTX_FX 0x00010020u      /* CONTEXT_i386 | CONTEXT_EXTENDED_REGISTERS */
 static int ctx_noted;
-static uint8_t fxbuf[32][512] __attribute__((aligned(16)));
+static uint8_t fxbuf[64][512] __attribute__((aligned(16)));
 
 /* x87 register i (ST order) of a context: the FXSAVE image when present */
 static uint8_t *ctx_st(CONTEXT *c, int i)

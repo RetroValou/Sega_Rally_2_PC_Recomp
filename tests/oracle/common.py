@@ -38,7 +38,8 @@ def wine_env(display: str | None = None, winedebug: str = "-all") -> dict:
     env = dict(os.environ)
     env.update(WINEPREFIX=str(WINEPREFIX), WINEDEBUG=winedebug,
                LIBGL_ALWAYS_SOFTWARE="1",     # llvmpipe: same pixels on every machine and run
-               WINEDLLOVERRIDES="dinput=n,b;winemenubuilder.exe=d")
+               # winedbg disabled: a crash ends the game instead of waiting in the debugger
+               WINEDLLOVERRIDES="dinput=n,b;winemenubuilder.exe=d;winedbg.exe=d")
     if display:
         env["DISPLAY"] = display
     return env

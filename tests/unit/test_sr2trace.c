@@ -77,7 +77,7 @@ int main(int argc, char **argv)
 
     snprintf(path, sizeof path, "%s/trace.txt", dir);
     trace = slurp(path);
-    CHECK(trace && strstr(trace, "# sr2trace 4 target=unit"));
+    CHECK(trace && strstr(trace, "# sr2trace 5 target=unit"));
     CHECK(trace && strstr(trace, "\n0 v=12345678 p="));
     CHECK(trace && strstr(trace, " c=4\n"));
     snprintf(path, sizeof path, "%s/events.txt", dir);
@@ -179,6 +179,14 @@ int main(int argc, char **argv)
     fputs("include scenario_loop.txt\n", f);
     fclose(f);
     CHECK(sr2t_load(&t, path, err, sizeof err) == -1 && strstr(err, "too deep"));
+
+    /* cover sites (v5): parsed and sorted for the hook's binary search */
+    snprintf(path, sizeof path, "%s/scenario_cover.txt", dir);
+    f = fopen(path, "w");
+    fputs("cover 0x401300\ncover 0x401100\ncover 0x401200\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == 0);
+    CHECK(t.ncovers == 3 && t.covers[0] == 0x401100 && t.covers[1] == 0x401200 && t.covers[2] == 0x401300);
 
     /* a region larger than the hashing buffer is refused, not truncated */
     snprintf(path, sizeof path, "%s/scenario_big.txt", dir);

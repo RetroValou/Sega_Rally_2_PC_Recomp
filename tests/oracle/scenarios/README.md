@@ -20,6 +20,8 @@ include <file>                         read another scenario file here, relative
                                        (shared masks: include ../noise/car.txt); its #!put lines
                                        are ignored (v4)
 count <name> <addr>                    number of calls of a function, in every trace line
+cover <addr>                           one-shot breakpoint: its first execution is the event
+                                       "cover <addr>" (which candidate functions run) (v5)
 logcalls <name> <addr> <from> <to>     count, and log each call between two steps with its caller
 fpu                                    x87 control word and MXCSR in every trace line (v2)
 fpcw <word>                            load this x87 control word at the start of every step (v2)

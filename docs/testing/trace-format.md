@@ -1,4 +1,4 @@
-# Trace format (version 4)
+# Trace format (version 5)
 
 Written by `src/trace/sr2trace.c`, the same code on both sides (the hook in
 the original, the recompiled build). Read by `tests/oracle/compare.py`.
@@ -54,6 +54,7 @@ Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 | `dump <name> <addr> <len>` | memory written to `dump_<name>_<step>.bin` |
 | `call <name> from <ret>` | a `logcalls` function was entered, with its return address |
 | `alloc` / `palloc` / `valloc <bytes> at <addr> (step <n>)` | the hook allocated a block (the exe's malloc, the process heap, VirtualAlloc; version 4); the line is stamped one step later |
+| `cover 0x<addr>` | the first execution of a `cover` site (version 5); the byte is put back, the site never fires again |
 | `mark <text>` | scenario marker |
 | `fpu context flags …` | which FPU parts the exception context carries (original side, once) |
 | `fpcw <hex> (precision …, rounding …) mxcsr <hex>` | the control word changed (with `fpu`) |

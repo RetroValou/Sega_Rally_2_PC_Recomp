@@ -220,6 +220,14 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
                         fs->arg = strtod(tok[k], NULL);
             }
             t->nfpsites++;
+        } else if (!strcmp(tok[0], "cover")) {
+            /* cover <addr>: a one-shot breakpoint; its first execution is an
+             * event "cover <addr>" (v5: which candidate functions run) */
+            if (n != 2)
+                BAD("cover <addr>");
+            if (t->ncovers >= SR2T_MAX_COVER)
+                BAD("too many cover sites");
+            t->covers[t->ncovers++] = (uint32_t)strtoul(tok[1], NULL, 0);
         } else if (!strcmp(tok[0], "fpu")) {
             t->fpu = 1;
         } else if (!strcmp(tok[0], "fpcw")) {
@@ -291,7 +299,7 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
 {
     size_t i;
 
-    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = 0;
+    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = 0;
     t->fpu = t->force_cw = 0;
     t->frame = 0;
     t->quit = 0;
@@ -312,6 +320,15 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
             j--;
         }
         t->cmds[j] = c;
+    }
+    for (i = 1; i < (size_t)t->ncovers; i++) {    /* sorted, for the caller's lookup */
+        uint32_t a = t->covers[i];
+        size_t j = i;
+        while (j > 0 && t->covers[j - 1] > a) {
+            t->covers[j] = t->covers[j - 1];
+            j--;
+        }
+        t->covers[j] = a;
     }
     if (!t->nregions)
         for (i = 0; i < sizeof DEFAULT_REGIONS / sizeof *DEFAULT_REGIONS; i++)
@@ -508,6 +525,7 @@ int sr2t_step(sr2t *t, char *shot_name, int shot_len)
         if (t->fpu)
             fprintf(t->trace, " fpcw=%04x mxcsr=%04x", t->fpcw, t->mxcsr);
         fputc('\n', t->trace);
+        fflush(t->trace);       /* a crash keeps every finished step; run.py watches the file grow */
     }
     if (act & SR2T_ACT_QUIT) {
         sr2t_event(t, "quit");

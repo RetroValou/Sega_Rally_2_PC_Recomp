@@ -40,7 +40,7 @@ extern sr2t T;
 extern char outdir[MAX_PATH];
 extern site sites[];
 extern int nsites, nfixed;      /* sites [0, nfixed) are armed once, at install */
-extern pending pend[32];
+extern pending pend[64];
 extern volatile int in_step;    /* inside a simulation step (FP phase tagging) */
 extern DWORD main_tid;
 

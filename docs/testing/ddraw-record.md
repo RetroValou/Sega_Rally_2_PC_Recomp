@@ -1,0 +1,61 @@
+# DirectDraw / Direct3D record (ddrec, version 1)
+
+What the original game asks of DirectX, call by call: the corpus `src/dx6`
+is tested against (recomp-tests.md; design: the platform seam is the ~90
+DirectX 6 methods). Written by `tests/oracle/ddrec/ddrec.c`, a proxy
+`ddraw.dll` in `MUSASHI\` next to the test hook.
+
+```bash
+tests/oracle/run.py tests/oracle/scenarios/probe.txt --ddrec 0:999999     # every step
+tests/oracle/run.py tests/oracle/scenarios/replay_salu.txt --ddrec 3000:3010
+```
+
+`--ddrec FROM:TO` builds the proxy, puts it in `MUSASHI\`, and sets
+`WINEDLLOVERRIDES=dinput,ddraw=n,b` and `SR2D_STEPS`. Every run without
+`--ddrec` removes it, so the oracle stays as qualified. The record is
+`<run>/ddraw.txt`: game-derived, never committed (rules.md #9); its hash
+may be.
+
+## Lines
+
+```
+# ddrec 1 steps=<from>:<to>
+<step> <frame> <text>
+```
+
+`<step>` is the hook's step counter (the scenario clock), `<frame>` the
+hook's drawn-frame counter (`sr2h_now`, exported by the test hook); calls
+made between two steps carry the step that last started. Objects are
+`#<n>`, numbered in creation order from 1 (`#0` = null, `#-1` = an object
+the recorder did not see created); `new #<n> <interface>` names each one.
+Results are `-> <HRESULT>` in hex. Floats are written as the hex of their
+bits, never in decimal: the record is exact and the recorder runs no FP
+instruction.
+
+Every method of the interfaces below is recorded (`<Interface>.<Method>`
+alone when it has no typed wrapper). Typed wrappers add the arguments:
+
+| Call | Text |
+|---|---|
+| `DirectDrawCreate`, `QueryInterface` | result, new object; QI gives the IID's first dword |
+| `CreateSurface` | `size flags caps=<caps>,<caps2> <w>x<h> bpp pf=<flags>,<fourcc>,<r>,<g>,<b>,<a> back=<n>` |
+| `SetCooperativeLevel`, `SetDisplayMode` | flags; mode |
+| `Blt`, `BltFast` | destination rectangle, source object and rectangle, flags, fill colour |
+| `Lock` / `Unlock` | whole-surface locks: size and depth; at `Unlock`, a 64-bit FNV-1a of the pixels (row by row, pitch excluded) |
+| `SetColorKey`, `SetClipper`, `AddAttachedSurface`, `GetAttachedSurface`, `Flip` | arguments as objects and values |
+| `CreateDevice`, `CreateViewport`, `CreateLight`, `CreateMaterial` | new object |
+| `SetRenderState`, `SetLightState`, `SetTextureStageState` | state number (decimal) and value (hex) |
+| `SetTransform` | type and the 16 matrix floats, row-major as given |
+| `DrawPrimitive` | primitive type, FVF, vertex count, flags, FNV-1a of the vertices (size from the FVF) |
+| `DrawIndexedPrimitive` | same, index count, FNV-1a of the indices |
+| `SetTexture` | stage, texture object |
+| `SetCurrentViewport`, `AddViewport`, `AddLight`, `Load` | objects |
+| `SetViewport2` | position, size, clip volume and depth range (float bits) |
+| `Clear2` | first rectangle, flags, colour, depth |
+| `SetLight`, `SetMaterial` | the structure as dwords |
+
+Interfaces: `DD`, `DD2`, `DD4` (IDirectDraw 1/2/4), `Surf`, `Surf4`,
+`Clip`, `Pal`, `D3D3`, `Dev3` (IDirect3DDevice3), `VP3`, `Light`, `Mat3`,
+`Tex2`. Wine shares one vtable per class, so each method is patched once
+for all objects; an interface the recorder does not know (a QueryInterface
+to another IID) is not followed.

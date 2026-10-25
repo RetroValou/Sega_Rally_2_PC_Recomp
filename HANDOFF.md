@@ -19,61 +19,37 @@ first. design D1, D7, D8.
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
 | **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 509 verified with the exception-table seeds, 934 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: 2 509 functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
-| M1 … M6 | not started |
+| **Phase 0** (close M0b) | in progress: coverage of the candidates, the ADV demos scenario, `qualify.py`, hook frozen at format v5 and re-qualified |
+| M1 … M6 | not started; plan re-validated 2026-10-25 (design.md §7: M1, M2a exe in-process, M2b DLLs with D12, M3 native) |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
 (owner, 2026-10-25: kept local, not sent upstream until the end).
 
-Decisions taken this session (design.md §2): D1 (target = patched game),
-D8 (patcher code recompiled, no diagnostic patch), D9 (lifter: pcrecomp
-first, **to evaluate**), D10 (floating point: `double` + libm, 53-bit).
+Decisions (design.md §2): D1 (target = patched game), D8 (patcher code
+recompiled, no diagnostic patch), D9 (lifter: pcrecomp first, decided at
+M1), D10 (floating point: `double` + libm, 53-bit), D12 (2026-10-25:
+relocated addresses as `BASE_<module> + offset`; fixed bases natively).
 
-Oracle: hook `22fb3871…` (`tests/oracle/hook/`: `sr2hook.c` core,
-`sr2hook_fp.c` FP study), trace format 4 (masks). Re-qualified 2026-10-25
+Oracle: hook `22fb3871…` qualified (`tests/oracle/hook/`: `sr2hook.c` core,
+`sr2hook_fp.c` FP study), trace format 4 (masks). **The hook in the tree is
+newer and not yet qualified** (format v5 `cover`, `sr2h_now` for the ddraw
+recorder, 64 pending slots, a site disarmed instead of a crash, trace
+flushed per step): `baseline.py check` reports `made_with.hook_md5` until
+phase 0 re-qualifies. Re-qualified 2026-10-25
 with the noise masks (probe ×3, SALU ×3, identical, gate 1 met), again
 after the code review (`traces/qual6/`, only the hook's hash changed);
 baselines rewritten. `traces/` keeps only the runs a tool reads or a note
 cites (owner, 2026-10-25): qual6, noise, x87v3, x87v4, lap3, one probe.
 
-## Plan of attack (validated by the owner 2026-10-24; design.md §7)
+## Plan (re-validated by the owner 2026-10-25; design.md §7, TODO.md)
 
-Same milestone order as design.md §7; what changes is *how*: pcrecomp
-replaces writing a lifter, in-game substitution replaces Unicorn as the
-main function-level test, and the DirectX layer — now the critical path —
-gets its test corpus early.
-
-1. **M0b, tools first (days).**
-   - Instruction conformance: pcrecomp's `difftest.py` on every
-     instruction form of our exe; x87/SSE forms against the real CPU (an
-     i686 runner under Wine). Level 1 of recomp-tests.md.
-   - Function catalog = pcrecomp ∪ Ghidra ∪ run-time callers, into
-     `analysis/exe/functions.toml` with each entry's proof; level-0 checks.
-   - Progress report per function (highest test level passed), base +
-     diff.
-   - Noise map: the fields that differ between qualified oracle runs or
-     with the hook's activity (pointers, `car+0x6f8`), left out of
-     comparisons automatically (questions #11, #13).
-   - **More oracle content**: the attract mode's `.REP` demos and menu
-     paths as scenarios with baselines (coverage, and D10 on more than one
-     race).
-   - **DirectDraw/Direct3D call recorder**: a proxy `ddraw.dll` like the
-     dinput hook, logging every call and argument by step — the corpus
-     `src/dx6` is later tested against, frame by frame.
-2. **M1, one lifted function in the running game (days).** Hook directive
-   `substitute <addr>`: at the entry, the lifted C (pcrecomp output,
-   compiled into the hook) runs on the real registers and stack; results
-   go back; SALU/probe compared with the baselines, early stop at the
-   first difference. First the RNG `0x46b5f0`, then the helpers `0x46b560`,
-   `0x46b5a0`, `0x46b770` (settles questions #15), the rotations, then
-   whole subtrees; automatic bisection.
-3. **M2, the whole exe lifted, under Wine (weeks).** pcrecomp's `native32`
-   host ported to GCC (patch in `patches/`), a host for this game (exe
-   lifted, MUSASHI and screen DLLs native), `src/trace` in the host
-   (`--target recomp`); then the DLLs lifted one by one.
-4. **M3–M5, native Linux (months).** `src/win32`, `src/dx6` (DirectDraw 4,
-   Direct3D 3) checked against the recorder's corpus, `platform/linux`
-   (SDL3 + OpenGL 2.1 / GLES 2.0 subset, D11; deterministic pictures from Mesa llvmpipe); file loader,
-   screens, race, sound, input.
+Phase 0 closes M0b as "enough for M1". M1 (~1 week): `substitute` in the
+hook, RNG then FP helpers then rotations, checkpoint per step, bisection,
+D9 decided. M2a (2–4 weeks): every exe function substituted inside the
+original process (no host port first), with the indirect-target, import
+and code-integrity censuses. M2b (3–6 weeks): the DLLs with D12. M3 (1–3
+months): the native host (runtime, win32 subset, dx6 on GL), modules at
+fixed bases. The tools left from M0b moved to the phase that needs them.
 
 ## Findings, including the wrong ones
 
@@ -99,6 +75,20 @@ gets its test corpus early.
   exception entry points were aliases in pcrecomp and 383 of them functions
   in Ghidra; seeded, all are starts in both and nothing else is lost.
   Ghidra names their funclets `Unwind@…`: not FunctionID library names.
+- The game has no RTTI (pcrecomp's `rtti.py`: one class): the vtable
+  proof rests on stored table addresses and runs of function starts only.
+- The 31 DLLs all prefer `0x10000000`; Wine puts them elsewhere, at bases
+  that depend on what is loaded (SegaLogo `0x02d90000`, later `0x02df0000`):
+  D12.
+- The attract mode plays the 6 ADV demo pairs in turn, one every 5 235
+  steps (docs/game/replays.md); the 19 CAR demos are not played by it (#17).
+- ddrec, first version: calling the real stdcall methods through a
+  variadic (cdecl) pointer popped their arguments twice and crashed the
+  game at the first IDirectDraw4 call; the oracle's baseline check caught
+  it at once. Fixed-arity calls since.
+- A queue that waits with `pgrep -f <pattern>` matches its own shell and
+  waits forever; `pkill -f` the same way kills the shell. Use
+  `run.py --stop`, and let the run lock serialise runs.
 - Function ends: pcrecomp's `end` is exclusive, Ghidra's inclusive; the
   catalog mixed them (743 apparent overlaps, found by level 0). Ends in
   `analysis/exe/functions.txt` are last bytes since 2026-10-25.

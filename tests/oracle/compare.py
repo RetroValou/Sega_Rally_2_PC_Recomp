@@ -41,7 +41,7 @@ def read_events(path: Path) -> list[str]:
     keep = []
     for line in path.read_text().splitlines():
         words = line.split()
-        if len(words) > 1 and words[1] in ("hook", "getdevicestate"):
+        if len(words) > 1 and words[1] in ("hook", "getdevicestate", "cover"):     # cover: instrumentation
             continue
         if len(words) > 1 and words[1] in ("load", "alloc", "palloc", "valloc"):     # drop the handle / address
             line = " ".join(words[:3])

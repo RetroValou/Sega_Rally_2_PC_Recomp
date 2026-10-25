@@ -26,6 +26,9 @@
  *         update (0x424e90) draws from the shared RNG per drawn frame;
  *       clock real + speed N: wall clock, N times faster (catch-up steps);
  *   - logs screen DLL loads (LoadLibraryA/FreeLibrary of the exe);
+ *   - "cover <addr>": a one-shot int3 per address of the exe; the first
+ *     execution logs "cover <addr>" and puts the byte back for good (which
+ *     candidate functions run, without slowing the game after);
  *   - "<step> alloc|palloc|valloc <bytes>": allocates and leaks a block at
  *     that step, with the exe's own malloc, from the process heap, or as
  *     fresh pages, so later allocations of that allocator move (noise map:
@@ -73,7 +76,7 @@ volatile int in_step;
 DWORD main_tid;
 int nsites, nfixed;
 
-pending pend[32];
+pending pend[64];
 static volatile LONG pend_lock;
 static uint32_t n_substeps, n_frames;
 static LONGLONG vclock, qpf;            /* lockstep: virtual QPC value, its frequency */
@@ -82,6 +85,33 @@ static uint8_t prev_keys[256];
 char outdir[MAX_PATH];
 static unsigned speed = 1;
 static unsigned long n_getstate, n_getdata;
+static uint8_t cover_byte[SR2T_MAX_COVER];
+static volatile LONG cover_lock;
+
+/* a cover site at addr: put its byte back, log the first hit; 0 if none */
+static int cover_hit(uint32_t addr)
+{
+    int lo = 0, hi = T.ncovers - 1, found = 0;
+    while (lo <= hi) {
+        int mid = (lo + hi) / 2;
+        if (T.covers[mid] == addr) {
+            while (InterlockedCompareExchange(&cover_lock, 1, 0))
+                ;
+            if (*(volatile uint8_t *)(uintptr_t)addr == 0xcc) {     /* another thread may have restored it */
+                poke((volatile uint8_t *)(uintptr_t)addr, cover_byte[mid]);
+                sr2t_event(&T, "cover 0x%08x", addr);
+            }
+            InterlockedExchange(&cover_lock, 0);
+            found = 1;
+            break;
+        }
+        if (T.covers[mid] < addr)
+            lo = mid + 1;
+        else
+            hi = mid - 1;
+    }
+    return found;
+}
 
 /* ------------------------------------------------------------ memory */
 int read_mem(uint32_t addr, void *dst, uint32_t len, void *user)
@@ -155,9 +185,9 @@ static void take_shot(const char *name)
         return;
     fprintf(f, "%s %u\n", name, T.frame - 1);
     fclose(f);
-    for (i = 0; i < 3000 && GetFileAttributesA(req) != INVALID_FILE_ATTRIBUTES; i++)
+    for (i = 0; i < 12000 && GetFileAttributesA(req) != INVALID_FILE_ATTRIBUTES; i++)     /* 60 s */
         Sleep(5);
-    sr2t_event(&T, "shot %s%s", name, i == 3000 ? " TIMEOUT" : "");
+    sr2t_event(&T, "shot %s%s", name, i == 12000 ? " TIMEOUT" : "");
 }
 
 static void on_step(void)
@@ -242,10 +272,22 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
                     sr2t_event(&T, "call %s from 0x%08x", c->name, ret);
             }
         }
-        if (!first)
+        if (!first) {
+            if (cover_hit((uint32_t)(uintptr_t)e->ExceptionRecord->ExceptionAddress)) {
+                ctx->Eip = (DWORD)(uintptr_t)e->ExceptionRecord->ExceptionAddress;
+                return EXCEPTION_CONTINUE_EXECUTION;
+            }
             return EXCEPTION_CONTINUE_SEARCH;
-        if (!(pd = pend_get(tid, 1)))
-            return EXCEPTION_CONTINUE_SEARCH;
+        }
+        if (!(pd = pend_get(tid, 1))) {
+            /* no slot left to re-arm it: put the byte back for good rather than
+             * let the int3 reach the game (which would crash it) */
+            first->armed = 0;
+            poke(first->at, first->byte);
+            sr2t_event(&T, "ERROR site 0x%08x disarmed: no pending slot", (uint32_t)(uintptr_t)first->at);
+            ctx->Eip = (DWORD)(uintptr_t)first->at;
+            return EXCEPTION_CONTINUE_EXECUTION;
+        }
         pd->s = first;
         if (first->fp)
             fp_before(ctx, first, pd);
@@ -544,9 +586,17 @@ static void install(void)
     active = 1;
     for (i = 0; i < nfixed; i++)
         poke(sites[i].at, 0xcc);
+    for (i = 0; i < T.ncovers; i++) {
+        int k, shared = 0;
+        for (k = 0; k < nfixed && !shared; k++)          /* a site of its own wins */
+            shared = (uint32_t)(uintptr_t)sites[k].at == T.covers[i];
+        cover_byte[i] = *(volatile uint8_t *)(uintptr_t)T.covers[i];
+        if (!shared && cover_byte[i] != 0xcc)
+            poke((volatile uint8_t *)(uintptr_t)T.covers[i], 0xcc);
+    }
     fp_arm_sites();
-    sr2t_event(&T, "hook installed: scenario %s, %d commands, %d regions, %d counters, %d fp sites, clock %s speed %u, iat qpc=%d tgt=%d load=%d",
-               scen, T.ncmds, T.nregions, T.ncounters, T.nfpsites, T.lockstep ? "lockstep" : "real", speed, real_qpc != NULL, real_tgt != NULL, real_loadlib != NULL);
+    sr2t_event(&T, "hook installed: scenario %s, %d commands, %d regions, %d counters, %d fp sites, %d cover, clock %s speed %u, iat qpc=%d tgt=%d load=%d",
+               scen, T.ncmds, T.nregions, T.ncounters, T.nfpsites, T.ncovers, T.lockstep ? "lockstep" : "real", speed, real_qpc != NULL, real_tgt != NULL, real_loadlib != NULL);
 }
 
 static FARPROC real_proc(const char *name)
@@ -561,6 +611,14 @@ static FARPROC real_proc(const char *name)
 }
 
 /* ------------------------------------------------------------ exports */
+/* The current step and drawn frame, for the DirectDraw recorder
+ * (tests/oracle/ddrec), which labels each call with them. */
+__declspec(dllexport) void sr2h_now(uint32_t *step, uint32_t *frame)
+{
+    *step = T.frame;
+    *frame = n_frames;
+}
+
 typedef HRESULT (WINAPI *create_fn)(HINSTANCE, DWORD, void **, void *);
 typedef HRESULT (WINAPI *create_ex_fn)(HINSTANCE, DWORD, REFIID, void **, void *);
 

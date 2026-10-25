@@ -1,0 +1,17 @@
+# Title -> MODE SELECT -> first mode -> car selection: which files the car
+# screens open (study: who loads BINDATA/CAR/<car>.REP; docs/game/replays.md).
+clock lockstep
+trace rng 0x4cdc20 4
+count frame 0x4280a0
+count pad 0x444340
+count repread 0x483790
+700 tap RETURN
+1000 shot mode
+1050 tap RETURN
+1400 shot next1
+1450 tap RETURN
+1800 shot next2
+2400 shot next3
+3000 shot next4
+3600 shot next5
+3700 quit
