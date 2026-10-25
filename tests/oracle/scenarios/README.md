@@ -25,6 +25,9 @@ cover <addr>                           one-shot breakpoint: its first execution 
 substitute <addr>                      the function at <addr> runs lifted by pcrecomp instead of the
                                        original (v6, recomp-tests.md level 3): run.py builds
                                        sr2sub.dll (tests/oracle/sub), the hook jumps to it
+substitute @<file>                     every address of <file> (one per line, # comments; relative
+                                       to the scenario) runs lifted: the DLL of the whole exe,
+                                       the list passed to it at run time (v7)
 logcalls <name> <addr> <from> <to>     count, and log each call between two steps with its caller
 fpu                                    x87 control word and MXCSR in every trace line (v2)
 fpcw <word>                            load this x87 control word at the start of every step (v2)

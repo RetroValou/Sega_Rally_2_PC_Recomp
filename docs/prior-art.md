@@ -201,7 +201,8 @@ Ghidra); lift 591 128 lines, 18/18 files compile. Catalog
 (`study/tools/catalog.py`): 2 509 verified, 934 candidates; with the
 vtable and direct-call proofs (same day) 2 922 verified, 521 candidates;
 with the candidates seen running (cover.py on probe, SALU, attract) 2 989
-verified, 454 candidates.
+verified, 454 candidates — **wrong**: running proves code, not an entry
+(below); since then 2 921 verified, 522 candidates.
 
 **What each function count counts** (the numbers that appear in the notes):
 
@@ -216,11 +217,12 @@ verified, 454 candidates.
 | 2 509 | **verified** catalog before the vtable and call proofs: both tools, eh-table, ran | catalog, 2026-10-25 morning |
 | 2 922 | **verified** catalog = 2 509 + 381 vtable-only + 32 called-only | catalog, 2026-10-25 afternoon |
 | 2 989 | **verified** catalog now = 2 922 + 67 candidates seen running (`analysis/exe/executed.txt`: 23 in probe, 56 in SALU, 36 in attract); every line of `analysis/exe/functions.txt` | catalog, current |
-| 934 → 521 → 454 | **candidates** (one tool only, 🔶): now 453 pcrecomp only, 1 Ghidra only | `study/exe_function_candidates.txt` |
+| 2 921 | **verified** catalog now: 2 989 minus the 68 whose only proof was `ran`. Execution (a return address inside, or the first byte run) shows the code runs, not that the start is an entry: `0x444468`, entered by a jump inside its function, was "verified" that way and crashed the game when substituted (M2a, 2026-10-25). `ran` is now information only | catalog, current |
+| 934 → 521 → 454 → 522 | **candidates** (🔶): 453 pcrecomp only, 1 Ghidra only, 68 seen running only | `study/exe_function_candidates.txt` |
 
 Verified + candidates = 3 443 = pcrecomp's 3 442 seeded starts + the one
-Ghidra-only start. A "function" in level 0, level 1 and the progress
-report is a verified one (2 989).
+Ghidra-only start (2 921 + 522). A "function" in level 0, level 1 and the progress
+report is a verified one (2 921).
 
 Not yet done: running it. Its `native32` host (real Win32 imports) is
 MSVC-only (5 inline-asm blocks: the import bridge, two trampolines, the

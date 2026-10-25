@@ -1,0 +1,110 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 7f0896c..c2b35a8 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -268,13 +268,20 @@ class Lifter:
+                  lifted: set = None, precise_sbb: bool = False,
+                  patch_sites: set = None, precise_carry: bool = False,
+                  reloc=None, dos: bool = False, call_pop: set = None,
+-                 computed_ret: bool = False):
++                 computed_ret: bool = False, func_starts: set = None):
+         """
+         iat_map: VA -> (dll, func_name) for import resolution
+         func_names: VA -> name for known function names
+         """
+         self.iat_map = iat_map or {}
+         self.func_names = func_names or {}
++        # Starts of the functions that get a body. A jump to one of them (a
++        # tail jump) becomes a call of that body, not a goto into a copy of
++        # its blocks inside the jumping function: each function then runs as
++        # its one body, which a host that swaps or watches single functions
++        # (a hybrid run, a breakpoint on an entry) relies on.
++        self.func_starts = func_starts or set()
++        self._func_va = None
+         # VAs that will actually be emitted. Direct calls to anything else
+         # (garbage targets from data decoded as code) degrade to RECOMP_ICALL,
+         # which logs at runtime instead of failing the link on a symbol nobody
+@@ -1590,7 +1597,10 @@ class Lifter:
+ 
+         elif m == 'jmp':
+             target = insn.get_branch_target()
+-            if target and self._labels is not None and target not in self._labels:
++            if target and target in self.func_starts and target != self._func_va:
++                lines.append(f"RECOMP_FLAGS_OUT(); RECOMP_REGS_OUT(); sub_{target:08X}(); RECOMP_REGS_IN(); return; "
++                             f"/* tail call */ {comment}")
++            elif target and self._labels is not None and target not in self._labels:
+                 # Branch leaves the function: a tail call, or a run of bytes that
+                 # was never really code. Either way there is no label to jump to,
+                 # so dispatch and return instead of emitting an undefined goto.
+@@ -1613,7 +1623,10 @@ class Lifter:
+         elif m in COND_MAP:
+             target = insn.get_branch_target()
+             cond = self._make_condition(m)
+-            if target and self._labels is not None and target not in self._labels:
++            if target and target in self.func_starts and target != self._func_va:
++                lines.append(f"if ({cond}) {{ RECOMP_FLAGS_OUT(); RECOMP_REGS_OUT(); sub_{target:08X}(); RECOMP_REGS_IN(); "
++                             f"return; }} /* tail call */ {comment}")
++            elif target and self._labels is not None and target not in self._labels:
+                 lines.append(f"if ({cond}) {{ RECOMP_ITAIL(0x{target:08X}u); return; }} {comment}")
+             elif target:
+                 lines.append(f"if ({cond}) goto L_{target:08X}; {comment}")
+@@ -2348,6 +2361,7 @@ class Lifter:
+         # A plain global store; the ring-buffer half only exists under -DRECOMP_TRACE.
+         lines.append(f"    RECOMP_ENTER(0x{func.address:08X}u);")
+         lines.append(f"")
++        self._func_va = func.address
+ 
+         # Emit blocks in address order
+         self._labels = set(func.blocks.keys())
+diff --git a/tools/lift/translator.py b/tools/lift/translator.py
+index e67cb77..cb88eb4 100644
+--- a/tools/lift/translator.py
++++ b/tools/lift/translator.py
+@@ -93,7 +93,7 @@ def resolve_iat_calls(iat_map: dict, info) -> dict:
+ 
+ 
+ def generate_recomp_files(functions: dict, iat_map: dict, output_dir: str,
+-                          split_size: int = 1000, func_names: dict = None):
++                          split_size: int = 1000, func_names: dict = None, tail_call_starts: set = None):
+     """
+     Generate recompiled C source files from discovered functions.
+ 
+@@ -105,7 +105,11 @@ def generate_recomp_files(functions: dict, iat_map: dict, output_dir: str,
+     """
+     os.makedirs(output_dir, exist_ok=True)
+ 
+-    lifter = Lifter(iat_map=iat_map, func_names=func_names or {})
++    # tail jumps become calls only to starts known to be real function entries
++    # (a scan's "start" may be a jump target inside a function, whose code
++    # expects its frame, not a return address, at esp)
++    starts = set(tail_call_starts or ()) & set(functions.keys())
++    lifter = Lifter(iat_map=iat_map, func_names=func_names or {}, func_starts=starts)
+ 
+     sorted_funcs = sorted(functions.values(), key=lambda f: f.address)
+     total = len(sorted_funcs)
+@@ -234,6 +238,9 @@ def main():
+                         help='Generate import stub file')
+     parser.add_argument('--pe-json', default=None,
+                         help='Export PE analysis to JSON')
++    parser.add_argument('--tail-call-starts', action='append', default=[], metavar='FILE',
++                        help='Function entries (same formats as --seed-functions): a jump to one of '
++                             'them is lifted as a call of its body, not a goto into a copy; repeatable')
+     parser.add_argument('--seed-functions', action='append', default=[], metavar='FILE',
+                         help='Addresses that are functions whether or not the scans find them '
+                              '(JSON list as for disasm32, or one address per line); repeatable')
+@@ -271,9 +278,14 @@ def main():
+     if args.all:
+         # Step 3: Generate recompiled C code
+         print(f"\n[*] Phase 3: Code generation...")
++        tail = set()
++        for path in args.tail_call_starts:
++            tail |= read_seed_file(path)
++        if tail:
++            print(f"[*] {len(tail)} tail-call starts from {', '.join(args.tail_call_starts)}")
+         all_funcs = generate_recomp_files(
+             functions, iat_map, args.output,
+-            split_size=args.split,
++            split_size=args.split, tail_call_starts=tail,
+         )
+ 
+         elapsed = time.time() - start_time

@@ -232,7 +232,11 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
             /* substitute <addr>: the function at addr runs lifted (v6,
              * recomp-tests.md level 3); the hook installs it, run.py builds it */
             if (n != 2)
-                BAD("substitute <addr>");
+                BAD("substitute <addr> | substitute @<file>");
+            if (tok[1][0] == '@') {         /* the list goes to sr2sub.dll (run.py), not here */
+                t->subst_list = 1;
+                continue;
+            }
             if (t->nsubsts >= SR2T_MAX_SUBST)
                 BAD("too many substitute lines");
             t->substs[t->nsubsts++] = (uint32_t)strtoul(tok[1], NULL, 0);
@@ -307,7 +311,7 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
 {
     size_t i;
 
-    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = t->nsubsts = 0;
+    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = t->nsubsts = t->subst_list = 0;
     t->fpu = t->force_cw = 0;
     t->frame = 0;
     t->quit = 0;

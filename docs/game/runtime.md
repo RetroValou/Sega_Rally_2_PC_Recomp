@@ -146,6 +146,16 @@ gradient (`0x428420` → `0x428510`, `0x4709d0` `CreateThread`); it does not
 call the RNG. `MGAudio` creates a thread per CD command; `MStream` and
 `MGNetWk` have their own. No thread in the game logic.
 
+Measured 2026-10-25 (hook counters on `0x451c80`, `0x41f230`, `0x4709d0`,
+probe and SALU; `traces/threads/`): none of the exe's two `CreateThread`
+sites runs after the hook is installed (at the first DirectInput call);
+the second start routine, `0x41f230`, created by `0x451c80` when
+`[[0x50afdc]+0x2c]` is 0, ends with `ExitThread` (probably the network
+side, not reached). Wine's `+thread` log of probe: every line from the
+game's main thread but Wine's own (rpcrt4, dinput worker, `wined3d_cs`).
+A thread created before the hook is installed would not be counted: the
+substitution bridge's second-thread counter checks it at run time.
+
 ## Floating point 🔶
 
 - The game code (`0x401000`–`0x47ffff`) only stores `float`: ~5 300 `fld/fstp

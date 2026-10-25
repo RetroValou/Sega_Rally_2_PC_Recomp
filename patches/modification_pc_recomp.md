@@ -45,6 +45,7 @@ drop the patches of the bugs it reports fixed, rebase the others, update
 | `0006-fprem1-is-the-IEEE-remainder.patch` (PCR-6) | `fprem1` lifted as `fmod`; it is the IEEE remainder | 8 rem 3: 2 vs −1 | 2 (CRT) | C `remainder` | present at `944e296f` |
 | `0007-translator-takes-seed-functions.patch` (PCR-7) | not a bug, a missing option: `disasm32.py` takes `--seed-functions`, `translator.py` (the lifter) does not, so entry points reached only through the C++ exception tables are lifted as aliases at best | 607 entry points of `analysis/exe/seeds.txt`: 0 function starts unseeded, 607 seeded | — | `--seed-functions FILE` (repeatable): a JSON list as for `disasm32.py`, or one address per line with `#` comments; added to the entry point and exports | absent at `944e296f` |
 | `0008-sse-estimates-through-a-runtime-helper.patch` (PCR-8) | not a bug, a parity option: `rcpss`/`rcpps`/`rsqrtss`/`rsqrtps` are always lifted as the exact `1/x`, `1/sqrtf(x)`; the CPU gives a 12-bit estimate, and the game's physics depends on its bits | the normalisation `0x46b770` substituted into probe: exact, both cars differ from step 1854; host instruction, equal to the baseline (`tests/oracle/subst.py --estimate host`) | 2 in the exe, 15 in MGameGL / MGLBackground | the lifter emits `sse_rcpf` / `sse_rsqrtf` (recomp_types.h): exact by default, the host's instruction with `RECOMP_SSE_ESTIMATE_HOST` on an SSE host | absent at `944e296f` |
+| `0009-tail-jumps-to-a-function-are-calls.patch` (PCR-9) | a `jmp`/`jcc` to the start of another function is lifted as a `goto` into a copy of that function's blocks inside the jumping one: the target's code then also runs as part of its caller, so a host that swaps or watches single functions misses it | `0x427940` ends with `jmp 0x4280a0` (the frame function): with every exe function substituted, the frame counter (an int3 on `0x4280a0`) missed the frames run through the copy; SALU and attract diverged at step 0 | 668 tail jumps in the exe | `translator.py --tail-call-starts FILE` (entries known to be real functions; ours: `analysis/exe/functions.txt`): a jump to one of them becomes `RECOMP_FLAGS_OUT(); RECOMP_REGS_OUT(); sub_X(); RECOMP_REGS_IN(); return;`. Without the option nothing changes. First version used every start of pcrecomp's scan: 8 797 tail calls, and a jump to a "start" that is a jump target inside a function (`0x427145` in `0x426ea0`) ran as real code with a frame, not a return address, at esp: crash on the dummy return address `0xDEAD0000` | absent at `944e296f` |
 
 Measured with all six (2026-10-24): `forms_difftest.py` 260/265 forms equal
 to Unicorn and **258/265 equal to this machine's CPU** (`--reference cpu`,
@@ -57,6 +58,9 @@ explained below.
 With all eight (2026-10-25): pcrecomp's `difftest.py` 372/372; the exe
 lifts (591 128 lines) and compiles (18/18 files); the lift calls
 `sse_rcpf` / `sse_rsqrtf` at the exe's two estimate sites.
+With all nine (2026-10-25): `difftest.py` 372/372; the exe lifts and
+compiles (18/18), 668 tail calls; every verified exe function substituted
+into the game: probe equal to its baseline.
 
 PCR-5 and PCR-6 were invisible until the results of x87 instructions were
 stored and compared: comparing registers, flags and stack depth only, as

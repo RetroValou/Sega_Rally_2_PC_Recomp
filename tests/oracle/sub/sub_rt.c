@@ -59,16 +59,23 @@ int g_fp_top;
 uint16_t g_fpu_cw;
 xmm_t g_xmm[8];
 uint32_t g_mxcsr;
+uint32_t g_fs_base;                     /* fs: is the thread's TEB (SEH chain at fs:[0]) */
 
 /* ---- the bridge ---- */
-#define MAX_ROOTS 64
 #define STACK_BYTES (1u << 20)
 uint32_t sr2sub_idx, sr2sub_ret, sr2sub_stack_top, sr2sub_target, sr2sub_priv_sp;
-static unsigned long calls[MAX_ROOTS], other_thread, real_calls;
+static unsigned long *calls, other_thread, real_calls;
+static unsigned char *wanted;           /* SR2SUB_LIST: the entries this run substitutes */
 static DWORD first_tid;
-static uint8_t *stubs;                  /* MAX_ROOTS stubs of STUB_BYTES bytes, executable */
+static uint8_t *stubs;                  /* one stub of STUB_BYTES bytes per entry, executable */
 #define STUB_BYTES 15
 static int fault;
+
+/* trails, not "last" (pcrecomp HYBRID.md): the last calls out to real code
+ * and the last entries from it, written by crash_veh on an access violation */
+#define TRAIL 32
+static struct { uint32_t target, from, esp; } out_trail[TRAIL], in_trail[TRAIL];
+static unsigned out_n, in_n;
 
 #define XMM_TO_G \
     "    movups %xmm0, _g_xmm\n" "    movups %xmm1, _g_xmm+16\n" "    movups %xmm2, _g_xmm+32\n" \
@@ -250,11 +257,15 @@ uint32_t sr2sub_run(uint8_t *img, uint32_t i)
     uint32_t ret = *(volatile uint32_t *)(uintptr_t)g_esp;
     int depth;
     calls[i]++;
+    in_trail[in_n % TRAIL].target = SR2SUB_ROOTS[i].addr;
+    in_trail[in_n % TRAIL].from = ret;
+    in_trail[in_n++ % TRAIL].esp = g_esp;
     if (!first_tid)
         first_tid = tid;
     else if (tid != first_tid)
         other_thread++;                 /* the one-thread limit broken: reported */
     depth = fpu_in(img);
+    g_fs_base = (uint32_t)(uintptr_t)NtCurrentTeb();
     SR2SUB_ROOTS[i].fn();
     if (fault)
         g_eax += 1;
@@ -267,6 +278,9 @@ void sr2sub_call_real(uint32_t target)
 {
     uint8_t img[108] __attribute__((aligned(16)));
     real_calls++;
+    out_trail[out_n % TRAIL].target = target;
+    out_trail[out_n % TRAIL].from = g_cur_func;
+    out_trail[out_n++ % TRAIL].esp = g_esp;
     __asm__ volatile("fnsave %0" : "=m"(img));  /* an empty FPU of this state: the template */
     fpu_out(img, 0);
     sr2sub_real_asm(target, img);
@@ -287,19 +301,26 @@ recomp_func_t recomp_lookup_manual(uint32_t va)
     return NULL;
 }
 
-recomp_func_t recomp_lookup(uint32_t va)
+static int root_index(uint32_t va)
 {
-    int lo = 0, hi = SR2SUB_NLIFTED - 1;
-    while (lo <= hi) {                  /* SR2SUB_LIFTED is sorted */
+    int lo = 0, hi = SR2SUB_NROOTS - 1;
+    while (lo <= hi) {                  /* SR2SUB_ROOTS is sorted */
         int mid = (lo + hi) / 2;
-        if (SR2SUB_LIFTED[mid].addr == va)
-            return SR2SUB_LIFTED[mid].fn;
-        if (SR2SUB_LIFTED[mid].addr < va)
+        if (SR2SUB_ROOTS[mid].addr == va)
+            return mid;
+        if (SR2SUB_ROOTS[mid].addr < va)
             lo = mid + 1;
         else
             hi = mid - 1;
     }
-    return NULL;
+    return -1;
+}
+
+/* the switch: lifted when that entry is on, real otherwise */
+recomp_func_t recomp_lookup(uint32_t va)
+{
+    int i = root_index(va);
+    return i < 0 ? NULL : SR2SUB_ROOTS[i].fn;
 }
 
 recomp_func_t recomp_lookup_import(uint32_t va)
@@ -310,17 +331,97 @@ recomp_func_t recomp_lookup_import(uint32_t va)
 
 uint32_t g_icall_trace[ICALL_TRACE_SIZE], g_icall_from[ICALL_TRACE_SIZE], g_icall_trace_idx, g_icall_count;
 
+/* an access violation: the trails and the stack to <SR2H_OUT>\\sub_crash.txt,
+ * then the normal handling (the game dies as it would) */
+static LONG CALLBACK crash_veh(EXCEPTION_POINTERS *e)
+{
+    char path[MAX_PATH];
+    FILE *f;
+    unsigned k;
+    CONTEXT *c = e->ContextRecord;
+    static int written;
+    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || written)
+        return EXCEPTION_CONTINUE_SEARCH;
+    written = 1;
+    if (!GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20))
+        return EXCEPTION_CONTINUE_SEARCH;
+    strcat(path, "\\sub_crash.txt");
+    if (!(f = fopen(path, "w")))
+        return EXCEPTION_CONTINUE_SEARCH;
+    fprintf(f, "access violation at eip %08lx (address %08lx) esp %08lx ebp %08lx g_cur_func %08x g_esp %08x\n",
+            c->Eip, (unsigned long)e->ExceptionRecord->ExceptionInformation[1], c->Esp, c->Ebp, g_cur_func, g_esp);
+    {
+        MEMORY_BASIC_INFORMATION mi;
+        char mod[MAX_PATH] = "?";
+        HMODULE h = NULL;
+        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                               (LPCSTR)(uintptr_t)c->Eip, &h))
+            GetModuleFileNameA(h, mod, sizeof mod);
+        VirtualQuery((void *)(uintptr_t)c->Eip, &mi, sizeof mi);
+        fprintf(f, "eip in %s, allocation base %p; stubs at %p (%d entries of %d bytes)\n",
+                mod, mi.AllocationBase, (void *)stubs, SR2SUB_NROOTS, STUB_BYTES);
+        if (mi.State == MEM_COMMIT) {
+            fprintf(f, "bytes at eip-16:");
+            for (k = 0; k < 32; k++)
+                fprintf(f, " %02x", *(uint8_t *)(uintptr_t)(c->Eip - 16 + k));
+            fprintf(f, "\n");
+        }
+    }
+    fprintf(f, "stack from esp-0x20:\n");
+    for (k = 0; k < 24; k++) {
+        MEMORY_BASIC_INFORMATION mi;
+        uint32_t a = (uint32_t)c->Esp - 0x20 + 4 * k;
+        if (VirtualQuery((void *)(uintptr_t)a, &mi, sizeof mi) && mi.State == MEM_COMMIT)
+            fprintf(f, "  %08x: %08x\n", a, *(uint32_t *)(uintptr_t)a);
+    }
+    fprintf(f, "last calls out to real code (target, from lifted function, g_esp), oldest first:\n");
+    for (k = out_n > TRAIL ? out_n - TRAIL : 0; k < out_n; k++)
+        fprintf(f, "  %08x from %08x esp %08x\n", out_trail[k % TRAIL].target, out_trail[k % TRAIL].from, out_trail[k % TRAIL].esp);
+    fprintf(f, "last entries from real code (entry, return address, esp), oldest first:\n");
+    for (k = in_n > TRAIL ? in_n - TRAIL : 0; k < in_n; k++)
+        fprintf(f, "  %08x ret %08x esp %08x\n", in_trail[k % TRAIL].target, in_trail[k % TRAIL].from, in_trail[k % TRAIL].esp);
+    fclose(f);
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
+/* SR2SUB_LIST=<file>: one address per line (# comments); without it every
+ * entry is wanted (a DLL built for a few addresses) */
+static void read_list(void)
+{
+    char path[MAX_PATH], line[256];
+    FILE *f;
+    int i;
+    if (!GetEnvironmentVariableA("SR2SUB_LIST", path, sizeof path)) {
+        for (i = 0; i < SR2SUB_NROOTS; i++)
+            wanted[i] = 1;
+        return;
+    }
+    if (!(f = fopen(path, "r")))
+        return;
+    while (fgets(line, sizeof line, f)) {
+        char *hash = strchr(line, '#');
+        if (hash)
+            *hash = 0;
+        if (strspn(line, " \t\r\n") == strlen(line))
+            continue;
+        i = root_index((uint32_t)strtoul(line, NULL, 0));
+        if (i >= 0)
+            wanted[i] = 1;
+    }
+    fclose(f);
+}
+
 static int init(void)
 {
     int i;
     void *stack;
     if (stubs)
         return 1;
-    if (SR2SUB_NROOTS > MAX_ROOTS)
-        return 0;
     stack = VirtualAlloc(NULL, STACK_BYTES, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
-    stubs = VirtualAlloc(NULL, MAX_ROOTS * STUB_BYTES, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    if (!stack || !stubs)
+    stubs = VirtualAlloc(NULL, (SIZE_T)SR2SUB_NROOTS * STUB_BYTES + 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
+    calls = calloc((size_t)SR2SUB_NROOTS + 1, sizeof *calls);
+    wanted = calloc((size_t)SR2SUB_NROOTS + 1, 1);
+    if (!stack || !stubs || !calls || !wanted)
         return 0;
     sr2sub_stack_top = (uint32_t)(uintptr_t)stack + STACK_BYTES - 16;
     for (i = 0; i < SR2SUB_NROOTS; i++) {
@@ -332,7 +433,10 @@ static int init(void)
         memcpy(t + 6, &k, 4);
         t[10] = 0xe9;                           /* jmp sr2sub_common */
         memcpy(t + 11, &rel, 4);
+        sr2sub_on[i] = (unsigned char)SR2SUB_ROOTS[i].always_on;
     }
+    read_list();
+    AddVectoredExceptionHandler(0, crash_veh);
     fault = getenv("SR2SUB_FAULT") && atoi(getenv("SR2SUB_FAULT"));
     return 1;
 }
@@ -351,6 +455,32 @@ __declspec(dllexport) uint32_t sr2sub_addr(int i)
 __declspec(dllexport) void *sr2sub_entry(int i)
 {
     return init() && i >= 0 && i < SR2SUB_NROOTS ? stubs + i * STUB_BYTES : NULL;
+}
+
+/* whether this run substitutes entry i (SR2SUB_LIST) */
+__declspec(dllexport) int sr2sub_wanted(int i)
+{
+    return init() && i >= 0 && i < SR2SUB_NROOTS && wanted[i];
+}
+
+/* the hook installed entry i: its switch now runs the lifted body */
+__declspec(dllexport) void sr2sub_enable(int i)
+{
+    if (i >= 0 && i < SR2SUB_NROOTS)
+        sr2sub_on[i] = 1;
+}
+
+/* calls through all entries, and how many entries are on */
+__declspec(dllexport) unsigned long sr2sub_total_calls(int *on)
+{
+    unsigned long n = 0;
+    int i, k = 0;
+    for (i = 0; i < SR2SUB_NROOTS; i++) {
+        n += calls[i];
+        k += sr2sub_on[i];
+    }
+    *on = k;
+    return n;
 }
 
 __declspec(dllexport) unsigned long sr2sub_calls(int i)

@@ -151,14 +151,37 @@ static void *(*sub_entry)(int);
 static unsigned long (*sub_calls)(int);
 static int (*sub_fault)(void);
 static unsigned long (*sub_other_thread)(void);
+static int (*sub_wanted)(int);
+static void (*sub_enable)(int);
+static unsigned long (*sub_total)(int *);
+static unsigned long (*sub_real)(void);
 
 static int near_site(uint32_t a);
+
+/* the jmp rel32 at a; 0 when the hook's own instruments need the original
+ * there: a breakpoint site in the first 5 bytes, or the frame gate, whose
+ * return addresses are how a step is recognised (rules.md #21) */
+static int subst_patch(uint32_t a, void *entry)
+{
+    uint8_t jmp[5];
+    int32_t rel = (int32_t)((uint32_t)(uintptr_t)entry - (a + 5));
+    DWORD old;
+    if (near_site(a) || a == GATE_LO)
+        return 0;
+    jmp[0] = 0xe9;
+    memcpy(jmp + 1, &rel, 4);
+    VirtualProtect((void *)(uintptr_t)a, 5, PAGE_EXECUTE_READWRITE, &old);
+    memcpy((void *)(uintptr_t)a, jmp, 5);
+    VirtualProtect((void *)(uintptr_t)a, 5, old, &old);
+    FlushInstructionCache(GetCurrentProcess(), (void *)(uintptr_t)a, 5);
+    return 1;
+}
 
 static void subst_install(void)
 {
     char path[MAX_PATH], *slash;
-    int i, k, n;
-    if (!T.nsubsts)
+    int i, k, n, done = 0, blocked = 0;
+    if (!T.nsubsts && !T.subst_list)
         return;
     GetModuleFileNameA(self_module, path, sizeof path);
     slash = strrchr(path, '\\');
@@ -173,44 +196,61 @@ static void subst_install(void)
     sub_calls = (unsigned long (*)(int))(void *)GetProcAddress(subdll, "sr2sub_calls");
     sub_fault = (int (*)(void))(void *)GetProcAddress(subdll, "sr2sub_fault");
     sub_other_thread = (unsigned long (*)(void))(void *)GetProcAddress(subdll, "sr2sub_other_thread");
-    if (!sub_count || !sub_addr || !sub_entry || !sub_calls || !sub_fault || !sub_other_thread) {
+    sub_wanted = (int (*)(int))(void *)GetProcAddress(subdll, "sr2sub_wanted");
+    sub_enable = (void (*)(int))(void *)GetProcAddress(subdll, "sr2sub_enable");
+    sub_total = (unsigned long (*)(int *))(void *)GetProcAddress(subdll, "sr2sub_total_calls");
+    sub_real = (unsigned long (*)(void))(void *)GetProcAddress(subdll, "sr2sub_real_calls");
+    if (!sub_count || !sub_addr || !sub_entry || !sub_calls || !sub_fault || !sub_other_thread ||
+        !sub_wanted || !sub_enable || !sub_total || !sub_real) {
         sr2t_event(&T, "ERROR substitute: sr2sub.dll lacks its exports");
         return;
     }
     n = sub_count();
+    if (T.subst_list) {
+        /* every entry SR2SUB_LIST asks for; one under a breakpoint site stays real */
+        for (k = 0; k < n; k++)
+            if (sub_wanted(k)) {
+                if (subst_patch(sub_addr(k), sub_entry(k))) {
+                    sub_enable(k);
+                    done++;
+                } else
+                    blocked++;
+            }
+        sr2t_event(&T, "substitute list: %d installed, %d left real (the hook's instruments: breakpoint sites, the frame gate), "
+                   "%d in sr2sub.dll%s", done, blocked, n, sub_fault() ? " (deliberate fault)" : "");
+    }
     for (i = 0; i < T.nsubsts; i++) {
         uint32_t a = T.substs[i];
-        uint8_t jmp[5];
-        int32_t rel;
-        DWORD old;
         for (k = 0; k < n && sub_addr(k) != a; k++)
             ;
         if (k == n) {
             sr2t_event(&T, "ERROR substitute 0x%08x: not in sr2sub.dll", a);
             continue;
         }
-        if (near_site(a)) {
-            sr2t_event(&T, "ERROR substitute 0x%08x: a breakpoint site lies in its first 5 bytes", a);
+        if (!subst_patch(a, sub_entry(k))) {
+            sr2t_event(&T, "ERROR substitute 0x%08x: the hook's instruments need the original (a breakpoint site, the frame gate)", a);
             continue;
         }
-        rel = (int32_t)((uint32_t)(uintptr_t)sub_entry(k) - (a + 5));
-        jmp[0] = 0xe9;
-        memcpy(jmp + 1, &rel, 4);
-        VirtualProtect((void *)(uintptr_t)a, 5, PAGE_EXECUTE_READWRITE, &old);
-        memcpy((void *)(uintptr_t)a, jmp, 5);
-        VirtualProtect((void *)(uintptr_t)a, 5, old, &old);
-        FlushInstructionCache(GetCurrentProcess(), (void *)(uintptr_t)a, 5);
+        sub_enable(k);
         sr2t_event(&T, "substitute 0x%08x -> %p%s", a, sub_entry(k), sub_fault() ? " (deliberate fault)" : "");
     }
 }
 
 static void subst_report(void)
 {
-    int i, k, n = sub_count ? sub_count() : 0;
+    int i, k, on = 0, n = sub_count ? sub_count() : 0;
     for (i = 0; i < T.nsubsts; i++)
         for (k = 0; k < n; k++)
             if (sub_addr(k) == T.substs[i])
                 sr2t_event(&T, "substitute 0x%08x calls %lu", T.substs[i], sub_calls(k));
+    if (sub_total) {
+        unsigned long total = sub_total(&on);
+        int ran = 0;
+        for (k = 0; k < n; k++)
+            ran += sub_calls(k) != 0;
+        sr2t_event(&T, "substitute totals: %d on, %d entered from real code, %lu entries, %lu calls out to real code",
+                   on, ran, total, sub_real());
+    }
     if (sub_other_thread && sub_other_thread())
         sr2t_event(&T, "ERROR substitute: %lu calls from a second thread (one private stack)", sub_other_thread());
 }

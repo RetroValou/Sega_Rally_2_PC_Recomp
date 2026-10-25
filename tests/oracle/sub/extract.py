@@ -3,16 +3,26 @@
 taken from pcrecomp's lift of the exe (generated/pcrecomp/lift, written by
 study/tools/pcrecomp_eval.py).
 
-    tests/oracle/sub/extract.py 0x46b5f0 [more addresses] [-o build/sub/sub_gen.c]
+    tests/oracle/sub/extract.py 0x46b5f0 [more addresses]      -> build/sub/one/
+    tests/oracle/sub/extract.py --all                          -> build/sub/all/
 
-Output (game-derived, git-ignored, rules.md #9): one C file with the
-bodies, their prototypes and the table of the requested entries
-(`SR2SUB_ROOTS`), compiled into sr2sub.dll with sub_rt.c by the Makefile.
-Only the requested functions are lifted: every function they call
-directly becomes a stub that runs the real one (sr2sub_call_real), so a
-run tests exactly the requested set (what bisection needs). --closure
-lifts the direct callees too, recursively. Calls through a pointer go to
-a lifted body when the DLL has one (SR2SUB_LIFTED), to real code otherwise.
+Output (game-derived, git-ignored, rules.md #9): sub_gen_NN.c files,
+sub_decl.h and sub_roots.c, compiled into sr2sub.dll with sub_rt.c by the
+Makefile.
+
+Each lifted body is renamed lifted_X; the name the lifted code calls,
+sub_X, becomes a switch: the lifted body when that entry is on, the real
+function otherwise (sr2sub_call_real). An entry is on when the hook
+installed it (sr2sub_enable), so the set of substituted functions is the
+only dial, whatever else the DLL holds (pcrecomp's HYBRID.md, "the bisect
+that lied"). Callees with no lifted body here run real.
+
+Without --all: the requested functions (and with --closure their direct
+callees, recursively, always on). With --all: every verified function of
+analysis/exe/functions.txt that pcrecomp lifted and that is at least 5
+bytes long (the hook's jmp rel32); which of them a run substitutes is the
+list given at run time (SR2SUB_LIST, run.py). Calls through a pointer go
+to the switch of a lifted function, or to real code (imports included).
 --estimate host makes rcpss/rsqrtps run the host's own instruction
 (pcrecomp patch PCR-8) instead of the exact value.
 """
@@ -25,8 +35,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 LIFT = ROOT / "generated" / "pcrecomp" / "lift"
+CATALOG = ROOT / "analysis" / "exe" / "functions.txt"
 HEAD = re.compile(r"^void (sub_[0-9A-F]{8})\(void\) \{$", re.M)
 CALLEE = re.compile(r"\bsub_[0-9A-F]{8}\b")
+FILES = 16                                      # sub_gen_NN.c, compiled in parallel
 
 
 def bodies(lift: Path) -> dict[str, str]:
@@ -39,54 +51,93 @@ def bodies(lift: Path) -> dict[str, str]:
     return found
 
 
+def addr(name: str) -> int:
+    return int(name[4:], 16)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("addr", nargs="+", help="entry addresses (hex)")
-    ap.add_argument("-o", "--out", type=Path, default=ROOT / "build" / "sub" / "sub_gen.c")
+    ap.add_argument("addr", nargs="*", help="entry addresses (hex)")
+    ap.add_argument("--all", action="store_true", help="every verified function (the list comes at run time)")
+    ap.add_argument("-o", "--out", type=Path, help="output folder (default build/sub/one or build/sub/all)")
     ap.add_argument("--lift", type=Path, default=LIFT)
-    ap.add_argument("--closure", action="store_true", help="lift the direct callees too (default: they run real)")
+    ap.add_argument("--closure", action="store_true", help="lift the direct callees too, always on")
     ap.add_argument("--estimate", choices=("exact", "host"), default="exact",
                     help="SSE rcp/rsqrt estimates: exact values (portable) or the host CPU's")
     args = ap.parse_args()
     if not args.lift.is_dir():
         raise SystemExit(f"no lift in {args.lift}: run study/tools/pcrecomp_eval.py first")
+    if bool(args.addr) == args.all:
+        ap.error("addresses or --all")
+    out = args.out or ROOT / "build" / "sub" / ("all" if args.all else "one")
     code = bodies(args.lift)
-    roots = list(dict.fromkeys(f"sub_{int(a, 16):08X}" for a in args.addr))
-    todo, seen, real = list(roots), [], set()
-    while todo:
-        name = todo.pop()
-        if name in seen:
-            continue
-        if name not in code:
-            raise SystemExit(f"{name} is not a function of the lift")
-        seen.append(name)
-        for c in CALLEE.findall(code[name]):
-            if c == name or c in seen:
+    skipped = {"not lifted": 0, "shorter than 5 bytes": 0}
+    always_on: list[str] = []
+    if args.all:
+        roots = []
+        for line in CATALOG.read_text().splitlines():
+            if not line.startswith("0x"):
                 continue
-            if args.closure or c in roots:
-                todo.append(c)
+            start, end = (int(x, 16) for x in line.split()[:2])
+            name = f"sub_{start:08X}"
+            if name not in code:
+                skipped["not lifted"] += 1
+            elif end - start + 1 < 5:
+                skipped["shorter than 5 bytes"] += 1
             else:
-                real.add(c)
-    seen.sort()
-    real = sorted(real - set(seen))
-    out = ["/* Generated by tests/oracle/sub/extract.py from pcrecomp's lift: game-derived, never committed. */",
-           *(["#define RECOMP_SSE_ESTIMATE_HOST"] if args.estimate == "host" else []),
-           "#define RECOMP_GENERATED_CODE", '#include "recomp_types.h"', "#include <math.h>", "#include <string.h>",
-           '#include "sr2sub.h"', ""]
-    out += [f"void {n}(void);" for n in seen] + [""]
-    out += ["/* callees that run real */"]
-    out += [f"void {n}(void) {{ sr2sub_call_real(0x{n[4:].lower()}u); }}" for n in real] + [""]
-    out += [code[n] for n in seen]
-    out.append("const sr2sub_root SR2SUB_ROOTS[] = {")
-    out += [f"    {{0x{n[4:].lower()}u, {n}}}," for n in roots]
-    out += ["};", f"const int SR2SUB_NROOTS = {len(roots)};"]
-    out.append("const sr2sub_root SR2SUB_LIFTED[] = {")
-    out += [f"    {{0x{n[4:].lower()}u, {n}}}," for n in seen]
-    out += ["};", f"const int SR2SUB_NLIFTED = {len(seen)};", ""]
-    args.out.parent.mkdir(parents=True, exist_ok=True)
-    args.out.write_text("\n".join(out))
-    print(f"[extract] {len(roots)} entr{'y' if len(roots) == 1 else 'ies'}, {len(seen)} lifted, "
-          f"{len(real)} callees real -> {args.out}")
+                roots.append(name)
+    else:
+        roots = list(dict.fromkeys(f"sub_{int(a, 16):08X}" for a in args.addr))
+        missing = [r for r in roots if r not in code]
+        if missing:
+            raise SystemExit(f"not functions of the lift: {' '.join(missing)}")
+        if args.closure:
+            todo, seen = list(roots), set(roots)
+            while todo:
+                for c in CALLEE.findall(code[todo.pop()]):
+                    if c not in seen and c in code:
+                        seen.add(c)
+                        todo.append(c)
+                        always_on.append(c)
+    lifted = sorted(set(roots) | set(always_on), key=addr)
+    index = {n: i for i, n in enumerate(lifted)}
+    called = set()
+    for n in lifted:
+        called.update(CALLEE.findall(code[n]))
+    real = sorted(called - set(lifted), key=addr)
+
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("sub_gen_*.c"):
+        old.unlink()
+    head = ["/* Generated by tests/oracle/sub/extract.py from pcrecomp's lift: game-derived, never committed. */",
+            *(["#define RECOMP_SSE_ESTIMATE_HOST"] if args.estimate == "host" else []),
+            "#define RECOMP_GENERATED_CODE", '#include "recomp_types.h"', "#include <math.h>", "#include <string.h>",
+            '#include "sr2sub.h"', '#include "sub_decl.h"', ""]
+    (out / "sub_decl.h").write_text("\n".join(
+        ["/* Generated by tests/oracle/sub/extract.py. */", "#pragma once"]
+        + [f"void {n}(void);" for n in sorted(called | set(lifted), key=addr)]
+        + [f"void lifted_{n[4:]}(void);" for n in lifted]) + "\n")
+    per = max(1, -(-len(lifted) // FILES))
+    nfiles = 0
+    for k in range(0, len(lifted), per):
+        text = head[:]
+        for n in lifted[k:k + per]:
+            body = code[n].replace(f"void {n}(void) {{", f"void lifted_{n[4:]}(void) {{", 1)
+            text += [body,
+                     f"void {n}(void) {{ if (sr2sub_on[{index[n]}]) lifted_{n[4:]}(); "
+                     f"else sr2sub_call_real(0x{addr(n):08x}u); }}", ""]
+        (out / f"sub_gen_{nfiles:02d}.c").write_text("\n".join(text))
+        nfiles += 1
+    roots_c = head + ["/* callees with no lifted body here: they run real */"]
+    roots_c += [f"void {n}(void) {{ sr2sub_call_real(0x{addr(n):08x}u); }}" for n in real] + [""]
+    roots_c.append("const sr2sub_root SR2SUB_ROOTS[] = {")
+    roots_c += [f"    {{0x{addr(n):08x}u, {n}, {int(n in always_on)}}}," for n in lifted]
+    roots_c += ["};", f"const int SR2SUB_NROOTS = {len(lifted)};",
+                f"unsigned char sr2sub_on[{max(1, len(lifted))}];", ""]
+    (out / "sub_roots.c").write_text("\n".join(roots_c))
+    print(f"[extract] {len(roots)} entr{'y' if len(roots) == 1 else 'ies'}, {len(lifted)} lifted, "
+          f"{len(real)} callees real, {nfiles} files -> {out}"
+          + "".join(f"; {v} skipped ({k})" for k, v in skipped.items() if v))
     return 0
 
 

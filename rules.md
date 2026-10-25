@@ -140,8 +140,15 @@ what is known about the game, with its proof, is in `docs/game/`.
     under Wine, replay stays in sync) → M2 whole exe lifted, running under
     Wine against the oracle → M3 boot (title and menus natively on Linux)
     → M4 race (replays match) → M5 Linux playable (all screens, inputs, sound) → M6 other platforms (not
-    designed yet). Within M3 to M5 the order of work is: file loader,
+    designed yet) → M7 network. Within M3 to M5 the order of work is: file loader,
     system-API layer, exe, screen DLLs shortest first, race code last.
+    **The network is not worked on before M7** (owner, 2026-10-25): LAN and
+    online play — `MUSASHI/MGNetWk.dll`, the exe's Winsock imports
+    (`WSOCK32.dll`), the network and lobby screens — come after the port to
+    other platforms. Until then no milestone's exit criterion includes them,
+    no scenario or gate tests them, and the native system-API layer answers
+    "no network". Their x86 code is not singled out: it is lifted with the
+    module that holds it, untested.
     A milestone is met at its exit criterion, not when the work feels finished.
     **No subsystem is done until the replay gates (rule 25) pass.**
 

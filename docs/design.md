@@ -227,6 +227,7 @@ recompiler and its output, from one instruction to the native build:
 | M4 | Race | replays match | |
 | M5 | Linux playable | all screens, input, sound | |
 | M6 | Other platforms | not designed yet; includes rerunning the oracle and the recompiled build on other CPUs (AMD, ARM, another Intel generation) and comparing, since the SSE estimates make the state CPU-dependent (D10, docs/issues.md) | |
+| M7 | Network | LAN and online play (`MUSASHI/MGNetWk.dll`, the exe's Winsock imports, the network and lobby screens), after the port to other platforms (owner, 2026-10-25; rules.md #14). Until then the native layer answers "no network" and nothing tests it | not designed yet |
 
 Across phases: a phase ends on the replay gates (rules.md #25), never when
 the work feels done; the hook and run.py are frozen during a phase, and a

@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define SR2T_VERSION 6
+#define SR2T_VERSION 7
 #define SR2T_MAX_CMDS 4096
 #define SR2T_MAX_REGIONS 32
 #define SR2T_NAME 32
@@ -128,6 +128,7 @@ typedef struct {
     int ncovers;
     uint32_t substs[SR2T_MAX_SUBST];    /* "substitute <addr>" (v6): run the lifted function instead (the hook) */
     int nsubsts;
+    int subst_list;                     /* "substitute @<file>" (v7): every function the DLL was told to take */
     int fpu;                    /* "fpu": print fpcw/mxcsr (set by the caller each step) in every line */
     uint32_t fpcw, mxcsr;       /* the main thread's x87 control word and MXCSR at this step */
     int force_cw;               /* "fpcw <v>": the caller loads cw_value at the start of every step */

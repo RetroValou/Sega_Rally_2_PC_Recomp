@@ -10,13 +10,15 @@ fails, both halves are run at once (run.py's slots), and each failing half
 is split again, down to single functions: every culprit is found, not only
 the first, in about 2·k·log2(n) runs for k culprits among n. A set whose
 halves both pass while it fails is reported as an interaction (two
-functions wrong only together). Runs go to traces/bisect/<trial>/.
+functions wrong only together). Every trial is in list mode (the DLL of
+the whole exe, the set its only dial). Runs go to traces/bisect/<trial>/.
 """
 from __future__ import annotations
 
 import argparse
 import concurrent.futures
 import subprocess
+import threading
 import sys
 from pathlib import Path
 
@@ -28,13 +30,17 @@ PY = sys.executable
 
 class Bisect:
     def __init__(self, args):
-        self.args, self.n = args, 0
+        self.args, self.n, self.lock = args, 0, threading.Lock()
         self.pool = concurrent.futures.ThreadPoolExecutor(max_workers=16)
 
     def passes(self, addrs: list[str]) -> bool:
-        self.n += 1
-        out = OUT / f"t{self.n:03d}"
-        r = subprocess.run([PY, str(HERE / "subst.py"), *addrs, "--scenario", self.args.scenario,
+        with self.lock:
+            self.n += 1
+            out = OUT / f"t{self.n:03d}"
+        out.mkdir(parents=True, exist_ok=True)
+        listed = out / "trial.list"                 # always list mode: the same DLL in every trial
+        listed.write_text("".join(f"{a}\n" for a in addrs))
+        r = subprocess.run([PY, str(HERE / "subst.py"), "--list", str(listed), "--scenario", self.args.scenario,
                             "--estimate", self.args.estimate, "--out", str(out)],
                            capture_output=True, text=True)
         verdict = r.stdout.strip().splitlines()[-1] if r.stdout.strip() else r.stderr.strip()[-200:]

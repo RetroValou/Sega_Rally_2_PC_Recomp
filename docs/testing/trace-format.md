@@ -1,4 +1,4 @@
-# Trace format (version 6)
+# Trace format (version 7)
 
 Written by `src/trace/sr2trace.c`, the same code on both sides (the hook in
 the original, the recompiled build). Read by `tests/oracle/compare.py`.
@@ -56,6 +56,8 @@ Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 | `alloc` / `palloc` / `valloc <bytes> at <addr> (step <n>)` | the hook allocated a block (the exe's malloc, the process heap, VirtualAlloc; version 4); the line is stamped one step later |
 | `cover 0x<addr>` | the first execution of a `cover` site (version 5); the byte is put back, the site never fires again |
 | `substitute 0x<addr> -> <entry>` / `substitute 0x<addr> calls <n>` | a `substitute` line installed (a jmp to sr2sub.dll), and at quit how many calls went through it (version 6); `ERROR substitute …` when it could not be installed. Instrumentation: left out of the comparison like `cover` |
+| `substitute list: <n> installed, <m> left real (…), <k> in sr2sub.dll` | `substitute @<file>` (version 7): the entries of the list installed; those under the hook's instruments (an int3 site in their first 5 bytes, the frame gate) stay real |
+| `substitute totals: <on> on, <ran> entered from real code, <entries> entries, <calls> calls out to real code` | at quit (version 7): entries switched on, how many of them real code entered and how often, calls from lifted code into real code |
 | `mark <text>` | scenario marker |
 | `fpu context flags …` | which FPU parts the exception context carries (original side, once) |
 | `fpcw <hex> (precision …, rounding …) mxcsr <hex>` | the control word changed (with `fpu`) |

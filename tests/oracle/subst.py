@@ -31,7 +31,7 @@ OUT = ROOT / "traces" / "subst"        # traces/subst_fault with --fault
 PY = sys.executable
 
 
-def scenario_copy(stem: str, addrs: list[str], out: Path) -> Path:
+def scenario_copy(stem: str, addrs: list[str], out: Path, listed: Path | None) -> Path:
     src = HERE / "scenarios" / f"{stem}.txt"
     lines = []
     for line in src.read_text().splitlines():          # relative includes rebased to traces/subst/
@@ -40,14 +40,16 @@ def scenario_copy(stem: str, addrs: list[str], out: Path) -> Path:
             line = f"include {os.path.relpath(src.parent / w[1], out)}"
         lines.append(line)
     dest = out / f"{stem}.txt"
+    subs = [f"substitute @{listed}"] if listed else [f"substitute {a}" for a in addrs]
     dest.write_text("\n".join([f"# subst.py: {src.relative_to(ROOT)} with {len(addrs)} substituted", *lines,
-                               *(f"substitute {a}" for a in addrs)]) + "\n")
+                               *subs]) + "\n")
     return dest
 
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("addr", nargs="+")
+    ap.add_argument("addr", nargs="*")
+    ap.add_argument("--list", type=Path, help="addresses from a file (one per line, # comments): list mode")
     ap.add_argument("--scenario", action="append", help="scenario stem with a baseline (default probe)")
     ap.add_argument("--fault", action="store_true", help="deliberate fault: the runs must differ")
     ap.add_argument("--estimate", choices=("exact", "host"), default="exact",
@@ -58,10 +60,21 @@ def main() -> int:
     args = ap.parse_args()
     out = (args.out or (OUT.with_name("subst_fault") if args.fault else OUT)).resolve()
     out.mkdir(parents=True, exist_ok=True)
+    if args.list:
+        args.addr += [l.split("#", 1)[0].split()[0] for l in args.list.read_text().splitlines()
+                      if l.split("#", 1)[0].strip()]
+    if not args.addr:
+        ap.error("no address")
+    # more than a few: list mode, the DLL of the whole exe told the list (run.py);
+    # every address is then not checked for calls (most never run in a scenario)
+    listed = None
+    if args.list or len(args.addr) > 16:
+        listed = out / "substitute.list"
+        listed.write_text("".join(f"{a}\n" for a in args.addr))
     env = {**os.environ, "SR2SUB_ESTIMATE": args.estimate, **({"SR2SUB_FAULT": "1"} if args.fault else {})}
     procs = {}
     for stem in args.scenario or ["probe"]:
-        procs[stem] = subprocess.Popen([PY, str(HERE / "run.py"), str(scenario_copy(stem, args.addr, out)),
+        procs[stem] = subprocess.Popen([PY, str(HERE / "run.py"), str(scenario_copy(stem, args.addr, out, listed)),
                                         "--out", str(out / stem), "--timeout", str(args.timeout)]
                                        + ([] if args.full else ["--early-stop", stem]),
                                        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -82,7 +95,14 @@ def main() -> int:
             print(f"[subst] {stem}: {end} ({meta.get('seconds')} s) -> FAIL")
             failed += 1
             continue
-        uncalled = [a for a in args.addr if calls.get(f"0x{int(a, 16):08x}", 0) == 0]
+        uncalled = [] if listed else [a for a in args.addr if calls.get(f"0x{int(a, 16):08x}", 0) == 0]
+        totals = re.search(r"substitute list: (\d+) installed, (\d+) left real", events)
+        tot = re.search(r"substitute totals: (\d+) on, (\d+) entered from real code, (\d+) entries, (\d+) calls out", events)
+        if listed:
+            calls = {"installed": int(totals.group(1)) if totals else 0,
+                     "blocked": int(totals.group(2)) if totals else 0,
+                     "ran": int(tot.group(2)) if tot else 0, "entries": int(tot.group(3)) if tot else 0,
+                     "out to real": int(tot.group(4)) if tot else 0}
         ok = end == "quit" and not errors and not uncalled and not behaviour
         print(f"[subst] {stem}: end {meta.get('end')}, {meta.get('seconds')} s, calls "
               f"{', '.join(f'{a} {n}' for a, n in calls.items()) or 'none'}"

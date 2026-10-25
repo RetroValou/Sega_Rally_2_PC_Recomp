@@ -6,13 +6,13 @@
 
 typedef struct {
     uint32_t addr;          /* original entry */
-    void (*fn)(void);       /* its lifted body */
+    void (*fn)(void);       /* its switch: the lifted body when on, the real code when off */
+    int always_on;          /* a --closure callee: lifted whenever called */
 } sr2sub_root;
 
-extern const sr2sub_root SR2SUB_ROOTS[];      /* the substituted entries */
+extern const sr2sub_root SR2SUB_ROOTS[];      /* sorted by address */
 extern const int SR2SUB_NROOTS;
-extern const sr2sub_root SR2SUB_LIFTED[];     /* every lifted body, sorted: calls through pointers */
-extern const int SR2SUB_NLIFTED;
+extern unsigned char sr2sub_on[];
 
 void sr2sub_call_real(uint32_t target);
 

@@ -18,7 +18,8 @@ the ddraw recorder deterministic (two records identical).
 
 - [x] Collect the running results: `study/tools/cover.py` (67 of the 521
       candidates run: 23 in probe, 56 in SALU, 36 in attract → catalog
-      2 989 verified, 454 candidates), the attract-mode reference run.
+      2 989 verified, 454 candidates; then 2 921 / 522 once `ran` stopped
+      counting as a proof alone), the attract-mode reference run.
 - [x] The 12 ADV demos as one scenario with a baseline
       (`tests/oracle/scenarios/attract.txt`, two runs identical).
 - [x] `tests/oracle/qualify.py`: the whole re-qualification (3× probe,
@@ -97,6 +98,12 @@ the ddraw recorder deterministic (two records identical).
 ## M4–M5
 
 - [ ] The race with replays matching (M4); sound, input and every screen (M5).
+
+## M7 — network (after M6; owner, 2026-10-25)
+
+- [ ] LAN and online play: `MUSASHI/MGNetWk.dll`, the exe's Winsock imports
+      (`WSOCK32.dll`), the network and lobby screens. Not worked on before
+      M6 is done (rules.md #14); until then "no network" natively.
 
 ## Whenever useful (no milestone needs them yet)
 

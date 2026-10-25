@@ -80,7 +80,7 @@ class Stopped(Exception):
 
 # what a run writes into its folder: removed first, so a reused --out never
 # mixes an old run's dumps or screenshots with the new one's
-OUTPUTS = ("trace.txt", "events.txt", "run.json", "wine.log", "hook_error.txt", "shot.req", "ddraw.txt", "video.mp4")
+OUTPUTS = ("trace.txt", "events.txt", "run.json", "wine.log", "hook_error.txt", "shot.req", "ddraw.txt", "video.mp4", "sub_crash.txt")
 OUTPUT_GLOBS = ("dump_*.bin", "fp_*.bin", "shots/*.png")
 SLOTS_DEFAULT = int(os.environ.get("SR2_SLOTS", "4"))
 
@@ -181,28 +181,57 @@ def scenario_includes(scenario: Path, depth: int = 0) -> list[Path]:
 
 
 def scenario_substs(scenario: Path) -> list[str]:
-    """The addresses of the 'substitute <addr>' lines of the scenario and its
-    includes (v6): run.py builds sr2sub.dll for them."""
+    """The 'substitute <addr>' and 'substitute @<file>' arguments of the
+    scenario and its includes (v6); a file is resolved against the file
+    that names it."""
     found = []
     for f in [scenario] + scenario_includes(scenario):
         for line in f.read_text().splitlines():
             words = line.split("#", 1)[0].split()
             if len(words) == 2 and words[0] == "substitute":
-                found.append(words[1])
+                w = words[1]
+                found.append("@" + str((f.parent / w[1:]).resolve()) if w.startswith("@") else w)
     return found
 
 
-def build_sub(addrs: list[str], game: Path) -> None:
-    """sr2sub.dll with the lifted functions (tests/oracle/sub), next to the hook."""
+def build_sub(substs: list[str], game: Path, env: dict) -> None:
+    """sr2sub.dll (tests/oracle/sub), next to the hook. Addresses only: a DLL
+    of those functions (build/sub/one). A list (@file): the DLL of the whole
+    exe (build/sub/all-<estimate>, extracted again only when the lift, the
+    catalog or extract.py is newer), told the list through SR2SUB_LIST."""
     sub_dir = ROOT / "tests" / "oracle" / "sub"
+    estimate = os.environ.get("SR2SUB_ESTIMATE", "exact")
+    lists = [s[1:] for s in substs if s.startswith("@")]
+    addrs = [s for s in substs if not s.startswith("@")]
+    if len(lists) > 1:
+        raise SystemExit("one 'substitute @<file>' per scenario")
     with build_lock():
-        out = ROOT / "build" / "sub" / "sub_gen.c"
-        r = subprocess.run([sys.executable, str(sub_dir / "extract.py"), *addrs, "-o", str(out),
-                            "--estimate", os.environ.get("SR2SUB_ESTIMATE", "exact")])
-        if r.returncode:
-            raise SystemExit("extract.py failed")
-        make(sub_dir, "sr2sub")
-        install_dll(ROOT / "build" / "sub" / "sr2sub.dll", game / "MUSASHI" / "sr2sub.dll")
+        if lists:
+            sset = f"all-{estimate}"
+            out = ROOT / "build" / "sub" / sset
+            lift = ROOT / "generated" / "pcrecomp" / "lift"
+            stamp = out / "sub_roots.c"
+            newest = max([f.stat().st_mtime for f in lift.glob("recomp_*.c")]          # the lift, the catalog
+                         + [(ROOT / "analysis" / "exe" / "functions.txt").stat().st_mtime])  # and extract.py choose
+            newest = max(newest, (sub_dir / "extract.py").stat().st_mtime)
+            if not stamp.exists() or stamp.stat().st_mtime < newest:
+                args = ["--all"]
+            else:
+                args = None
+        else:
+            sset, args = "one", addrs
+            out = ROOT / "build" / "sub" / sset
+        if args is not None:
+            r = subprocess.run([sys.executable, str(sub_dir / "extract.py"), *args, "-o", str(out),
+                                "--estimate", estimate])
+            if r.returncode:
+                raise SystemExit("extract.py failed")
+        if subprocess.run(["make", "-s", "-j", str(os.cpu_count() or 4), "-C", str(sub_dir), f"SET={sset}"]).returncode:
+            raise SystemExit("sr2sub build failed")
+        install_dll(out / "sr2sub.dll", game / "MUSASHI" / "sr2sub.dll")
+    if lists:
+        require(Path(lists[0]), "the substitute list")
+        env["SR2SUB_LIST"] = winpath(Path(lists[0]))
 
 
 def cpu_model() -> str:
@@ -327,7 +356,7 @@ def main() -> int:
         if args.ddrec is not None:
             install_ddrec(game_dir)
         if substs:
-            build_sub(substs, game_dir)
+            build_sub(substs, game_dir, env)
             sub_md5 = md5(game_dir / "MUSASHI" / "sr2sub.dll")
         cmd = [str(WINE), EXE]
     else:
@@ -439,7 +468,7 @@ def main() -> int:
             "substitute": substs, "sub_md5": sub_md5,
             "exe_md5": md5(RAW / EXE),
             "cpu": cpu_model(),
-            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT", "SR2SUB_ESTIMATE") if k in env},
+            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT", "SR2SUB_ESTIMATE", "SR2SUB_LIST") if k in env},
         }
         (out / "run.json").write_text(json.dumps(summary, indent=1) + "\n")
         lock.close()
