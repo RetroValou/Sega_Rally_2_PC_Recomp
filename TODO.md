@@ -74,7 +74,11 @@ the ddraw recorder deterministic (two records identical).
       the DLLs (M2b) still to check.
 - [ ] **Jump tables with bounds** exported from pcrecomp →
       `analysis/exe/jumptables.txt`, with a level 0 check; **byte
-      classification** of the code sections.
+      classification** of the code sections. Jump tables done 2026-10-26
+      (`study/tools/jumptables.py`): 135 tables (258 lifted switches, the
+      rest duplicates), every entry read from the exe is a case of the
+      lifted switch (no gap); 34 sizes overestimated by the bound
+      heuristic. Byte classification still to do.
 - [ ] **Lifted-C hygiene**: gcc and clang warnings, `-O0` vs `-O2`, UBSan.
       Started 2026-10-26 (`subst.py --cflags`): probe with every function
       at `-O0` equal; UBSan (`-fsanitize=undefined`, alignment and null
