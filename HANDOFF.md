@@ -147,6 +147,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   crash trails (`sub_crash.txt`: last calls out, last entries in, stack).
   The lift depends on the catalog (tail-call starts): rerun
   `pcrecomp_eval.py` after `catalog.py`.
+- The lift is made by `tools/lifter/lift.py` (2026-10-25 cleanup; it was
+  inside a study tool). `make -C tests/unit` runs the unit test of
+  `src/trace`, which had silently failed since format v6: nothing ran it.
 - SSE estimates: exact values (pcrecomp's default) are not parity; with
   `--estimate host` (PCR-8) the rcp and rsqrt helpers equal the baselines.
 - Function counts used to be quoted without saying what they count (2 509,

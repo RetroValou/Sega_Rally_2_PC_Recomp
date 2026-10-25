@@ -64,7 +64,6 @@ MUL = {"mul", "imul"}
 DIV = {"div", "idiv"}
 BITSCAN = {"bsf", "bsr"}
 BT = {"bt", "bts", "btr", "btc"}
-SIZES = {1: "byte", 2: "word", 4: "dword", 6: "fword", 8: "qword", 10: "tbyte", 16: "xmmword"}
 
 
 def undef_for(mn: str) -> tuple:

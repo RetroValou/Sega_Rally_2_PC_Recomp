@@ -24,15 +24,17 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `tools/verify_facts.py` | re-checks every fact marked "proof: verify_facts" (39 checks) on the `.bak` originals, or with `--patched` on the target |
 | `tools/card.py` (+ `ghidra/FuncCard.py`) | the card of one function before working on it: callers, callees, references, FP sites, patched or not |
 | `tools/crt_tag.py` | the MSVC library, exception funclets and seeds of every module → `analysis/*/library.txt`, `regions.toml`, `seeds.txt` (docs/game/code-layout.md) |
-| `tools/catalog.py` | the function catalog: pcrecomp ∪ Ghidra ∪ execution → `analysis/exe/functions.txt` (✅) and `exe_function_candidates.txt` (🔶) |
-| `tools/forms_difftest.py`, `cpu_runner.py`, `pcrecomp_bugs.py`, `pcrecomp_eval.py`, `pcrecomp_cc.sh` | level 1 against Unicorn and the real CPU; the pcrecomp bug record's checks; the pcrecomp evaluation |
+| `tools/catalog.py` | the function catalog: both recoveries, exception tables, vtables, direct calls → `analysis/exe/functions.txt` (✅) and `exe_function_candidates.txt` (🔶); execution is recorded, never a proof alone |
+| `tools/cover.py` | which candidate starts run (one-shot `cover` breakpoints) → `analysis/exe/executed.txt` |
+| `tools/vtables_exe.py` | the vtables a constructor stores in the exe → `analysis/exe/vtables.txt` (proof `vtable`) |
+| `tools/forms_difftest.py`, `cpu_runner.py`, `pcrecomp_bugs.py`, `pcrecomp_eval.py`, `pcrecomp_cc.sh` | level 1 against Unicorn and the real CPU; the pcrecomp bug record's checks; the pcrecomp evaluation (it runs the lift through `tools/lifter/lift.py`) |
 | `tools/x87_inventory.py` | FP instructions of every patched module → `x87_sites.toml` (docs/game/x87.md) |
 | `tools/x87_scenarios.py`, `x87_compare.py`, `x87_effect.py` | the x87 study: scenarios with FP sites, C vs x87 per site, effect on the game |
 | `tools/sr2replay.py` | decodes `.SR2` / `.REP` replays: header, times, 5 input channels |
 | `tools/wine_trace_summary.py` | counts the DirectX methods in a Wine log (`run.py --winedebug +ddraw,+dsound,+dinput`) |
 | `tools/analysis/pe.py` | minimal PE reader shared by the scripts below |
 | `tools/analysis/missing_entries.py` | code pointers in data that Ghidra does not know as functions (seed candidates) |
-| `tools/analysis/vtables.py`, `com_calls.py`, `dx_guid_refs.py` | vtables, COM calls by object, DirectX GUIDs referenced |
+| `tools/analysis/vtables.py`, `com_calls.py`, `dx_guid_refs.py` (+ `dx_iids.txt`, the IIDs it looks for) | vtables, COM calls by object, DirectX GUIDs referenced |
 | `ghidra/run.sh` + `ListFunctions.py`, `DumpAll.py`, `Stats.py`, `HashFuncs.py`, `FindRefs.py`, `Dec.py`, `Range.py`, `Fails.py`, `FpCallers.py` | headless Ghidra: function list (with seeds), decompile all, statistics, function hashes, references, callers of FP sites; outputs go to `generated/` |
 | `tests/oracle/` (shared) | run the original under Wine with counters, call logs, dumps: the main way to observe behaviour |
 

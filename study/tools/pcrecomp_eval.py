@@ -5,9 +5,10 @@ setup.py) as the lifter for the patched exe (docs/prior-art.md, design D9).
     . extern/env.sh && extern/venv/bin/python study/tools/pcrecomp_eval.py [--skip-build]
 
 Steps, all output in generated/pcrecomp/ (game-derived, never committed):
-1. pcrecomp's disassembler (function catalog) and translator (C, split 250),
-   both given the entry points of analysis/exe/seeds.txt (reached only
-   through the C++ exception tables, study/tools/crt_tag.py);
+1. pcrecomp's disassembler (function catalog), given the entry points of
+   analysis/exe/seeds.txt (reached only through the C++ exception tables,
+   study/tools/crt_tag.py); then the lift itself, by tools/lifter/lift.py
+   (the recompilation pipeline's lifter: translator, seeds, tail-call starts);
 2. the generated C compiled with mingw i686 at -O2 (compile only: the
    native32 host is MSVC-only for now);
 3. the catalog against Ghidra's (study/ghidra/ListFunctions.py): starts in
@@ -34,8 +35,6 @@ PC = os.path.join(ROOT, "extern", "pcrecomp")
 OUT = os.path.join(ROOT, "generated", "pcrecomp")
 EXE = os.path.join(ROOT, "games", "Raw_Comparison", "SEGA RALLY 2.exe")
 SEEDS = os.path.join(ROOT, "analysis", "exe", "seeds.txt")
-# verified entries: a jump to one is lifted as a tail call (pcrecomp PCR-9)
-CATALOG = os.path.join(ROOT, "analysis", "exe", "functions.txt")
 PY = sys.executable
 
 
@@ -83,8 +82,7 @@ def main() -> int:
     t = run([PY, os.path.join(PC, "tools", "disasm", "disasm32.py"), EXE, "-o", os.path.join(OUT, "functions.json"),
              "--seed-functions", seeds_json], "disasm.log")
     print(f"1. disassembly: {t:.0f} s")
-    t = run([PY, os.path.join(PC, "tools", "lift", "translator.py"), EXE, "--all", "-o", os.path.join(OUT, "lift"),
-             "--split", "250", "--seed-functions", SEEDS, "--tail-call-starts", CATALOG], "lift.log")
+    t = run([PY, os.path.join(ROOT, "tools", "lifter", "lift.py")], "lift_tool.log")
     srcs = sorted(glob.glob(os.path.join(OUT, "lift", "*.c")))
     lines = sum(sum(1 for _ in open(f)) for f in srcs)
     print(f"   lift: {t:.0f} s, {len(srcs)} files, {lines} lines of C")

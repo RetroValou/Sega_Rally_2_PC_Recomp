@@ -63,8 +63,13 @@ and run without it (`docs/design.md` §3).
 
 ## State
 
-M0 (tooling and oracle) is done: the patched game is built from the discs,
-runs headless and deterministic (lockstep clock), driven by scenarios, with
-traces, screenshots, comparisons and committed baselines; the SALU replay
-reproduces its 24 sector times exactly (`tests/oracle/gate_salu.py`). Next: M1, a first recompiled function
-substituted into the game running under Wine.
+M0 (tooling and oracle) and M0b (measuring tools) are done: the patched game
+is built from the discs, runs headless and deterministic (lockstep clock),
+driven by scenarios, with traces, screenshots, comparisons and committed
+baselines; the SALU replay reproduces its 24 sector times exactly
+(`tests/oracle/gate_salu.py`). M1 is done: functions lifted by pcrecomp,
+substituted into the game under Wine, give the same game (design D9:
+pcrecomp is the lifter). M2a is in progress: with every verified function
+of the exe substituted, probe and SALU equal the original. All of it is
+measured on one PC (Intel Core i7-1355U, `docs/issues.md`). Details:
+`HANDOFF.md`.

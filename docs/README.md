@@ -19,6 +19,7 @@
 | **Testing** | |
 | [testing/oracle.md](testing/oracle.md) | setup, running, the hook, measured properties, the recompiled side's contract |
 | [testing/trace-format.md](testing/trace-format.md) | `trace.txt`, `events.txt`, `fp_<name>.bin` |
+| [testing/ddraw-record.md](testing/ddraw-record.md) | the DirectDraw / Direct3D call recorder (`run.py --ddrec`), the corpus `src/dx6` is tested against |
 | [testing/before-you-start.md](testing/before-you-start.md) | **binding**: the questions to answer before working on a function or subsystem |
 | [testing/recomp-tests.md](testing/recomp-tests.md) | **binding**: the five test levels of the recompilation and their order |
 | [../tests/oracle/scenarios/README.md](../tests/oracle/scenarios/README.md) | scenario syntax |

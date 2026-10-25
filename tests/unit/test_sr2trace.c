@@ -77,7 +77,11 @@ int main(int argc, char **argv)
 
     snprintf(path, sizeof path, "%s/trace.txt", dir);
     trace = slurp(path);
-    CHECK(trace && strstr(trace, "# sr2trace 5 target=unit"));
+    {
+        char head[64];
+        snprintf(head, sizeof head, "# sr2trace %d target=unit", SR2T_VERSION);
+        CHECK(trace && strstr(trace, head));
+    }
     CHECK(trace && strstr(trace, "\n0 v=12345678 p="));
     CHECK(trace && strstr(trace, " c=4\n"));
     snprintf(path, sizeof path, "%s/events.txt", dir);
@@ -187,6 +191,19 @@ int main(int argc, char **argv)
     fclose(f);
     CHECK(sr2t_load(&t, path, err, sizeof err) == 0);
     CHECK(t.ncovers == 3 && t.covers[0] == 0x401100 && t.covers[1] == 0x401200 && t.covers[2] == 0x401300);
+
+    /* substitute (v6) and substitute @list (v7): addresses kept in order, a
+     * list only flagged (the list itself goes to sr2sub.dll) */
+    snprintf(path, sizeof path, "%s/scenario_subst.txt", dir);
+    f = fopen(path, "w");
+    fputs("substitute 0x46b5f0\nsubstitute 0x46b560\nsubstitute @all.list\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == 0);
+    CHECK(t.nsubsts == 2 && t.substs[0] == 0x46b5f0 && t.substs[1] == 0x46b560 && t.subst_list == 1);
+    f = fopen(path, "w");
+    fputs("substitute\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == -1 && strstr(err, "substitute <addr>"));
 
     /* a region larger than the hashing buffer is refused, not truncated */
     snprintf(path, sizeof path, "%s/scenario_big.txt", dir);

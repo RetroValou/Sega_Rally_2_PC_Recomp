@@ -137,8 +137,8 @@ what is known about the game, with its proof, is in `docs/game/`.
     M0 tooling and oracle → M0b tools and methods (docs/design.md §7: no
     recompilation work before the tools that measure it exist) → M1
     prototype (one recompiled function substituted into the running game
-    under Wine, replay stays in sync) → M2 whole exe lifted, running under
-    Wine against the oracle → M3 boot (title and menus natively on Linux)
+    under Wine, replay stays in sync) → M2 all the x86 code lifted, running
+    under Wine against the oracle (M2a the exe, M2b the DLLs) → M3 boot (title and menus natively on Linux)
     → M4 race (replays match) → M5 Linux playable (all screens, inputs, sound) → M6 other platforms (not
     designed yet) → M7 network. Within M3 to M5 the order of work is: file loader,
     system-API layer, exe, screen DLLs shortest first, race code last.
