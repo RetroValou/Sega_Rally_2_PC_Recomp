@@ -1,4 +1,4 @@
-# Trace format (version 5)
+# Trace format (version 6)
 
 Written by `src/trace/sr2trace.c`, the same code on both sides (the hook in
 the original, the recompiled build). Read by `tests/oracle/compare.py`.
@@ -55,6 +55,7 @@ Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 | `call <name> from <ret>` | a `logcalls` function was entered, with its return address |
 | `alloc` / `palloc` / `valloc <bytes> at <addr> (step <n>)` | the hook allocated a block (the exe's malloc, the process heap, VirtualAlloc; version 4); the line is stamped one step later |
 | `cover 0x<addr>` | the first execution of a `cover` site (version 5); the byte is put back, the site never fires again |
+| `substitute 0x<addr> -> <entry>` / `substitute 0x<addr> calls <n>` | a `substitute` line installed (a jmp to sr2sub.dll), and at quit how many calls went through it (version 6); `ERROR substitute …` when it could not be installed. Instrumentation: left out of the comparison like `cover` |
 | `mark <text>` | scenario marker |
 | `fpu context flags …` | which FPU parts the exception context carries (original side, once) |
 | `fpcw <hex> (precision …, rounding …) mxcsr <hex>` | the control word changed (with `fpu`) |

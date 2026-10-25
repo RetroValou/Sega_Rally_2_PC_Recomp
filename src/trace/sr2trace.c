@@ -228,6 +228,14 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
             if (t->ncovers >= SR2T_MAX_COVER)
                 BAD("too many cover sites");
             t->covers[t->ncovers++] = (uint32_t)strtoul(tok[1], NULL, 0);
+        } else if (!strcmp(tok[0], "substitute")) {
+            /* substitute <addr>: the function at addr runs lifted (v6,
+             * recomp-tests.md level 3); the hook installs it, run.py builds it */
+            if (n != 2)
+                BAD("substitute <addr>");
+            if (t->nsubsts >= SR2T_MAX_SUBST)
+                BAD("too many substitute lines");
+            t->substs[t->nsubsts++] = (uint32_t)strtoul(tok[1], NULL, 0);
         } else if (!strcmp(tok[0], "fpu")) {
             t->fpu = 1;
         } else if (!strcmp(tok[0], "fpcw")) {
@@ -299,7 +307,7 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
 {
     size_t i;
 
-    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = 0;
+    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = t->nsubsts = 0;
     t->fpu = t->force_cw = 0;
     t->frame = 0;
     t->quit = 0;

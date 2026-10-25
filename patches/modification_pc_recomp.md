@@ -44,6 +44,7 @@ drop the patches of the bugs it reports fixed, rebase the others, update
 | `0005-fsincos-leaves-cos-on-top.patch` (PCR-5) | `fsincos` leaves the sine on top; the CPU leaves the cosine (`lift32_cpu` was right) | `fld 0.5; fsincos`: ST0 0.479 vs 0.878 | 3 sites, the rotation-matrix builders (~43 000 runs per SALU race) | ST0 = sin, then push cos | present at `944e296f` |
 | `0006-fprem1-is-the-IEEE-remainder.patch` (PCR-6) | `fprem1` lifted as `fmod`; it is the IEEE remainder | 8 rem 3: 2 vs −1 | 2 (CRT) | C `remainder` | present at `944e296f` |
 | `0007-translator-takes-seed-functions.patch` (PCR-7) | not a bug, a missing option: `disasm32.py` takes `--seed-functions`, `translator.py` (the lifter) does not, so entry points reached only through the C++ exception tables are lifted as aliases at best | 607 entry points of `analysis/exe/seeds.txt`: 0 function starts unseeded, 607 seeded | — | `--seed-functions FILE` (repeatable): a JSON list as for `disasm32.py`, or one address per line with `#` comments; added to the entry point and exports | absent at `944e296f` |
+| `0008-sse-estimates-through-a-runtime-helper.patch` (PCR-8) | not a bug, a parity option: `rcpss`/`rcpps`/`rsqrtss`/`rsqrtps` are always lifted as the exact `1/x`, `1/sqrtf(x)`; the CPU gives a 12-bit estimate, and the game's physics depends on its bits | the normalisation `0x46b770` substituted into probe: exact, both cars differ from step 1854; host instruction, equal to the baseline (`tests/oracle/subst.py --estimate host`) | 2 in the exe, 15 in MGameGL / MGLBackground | the lifter emits `sse_rcpf` / `sse_rsqrtf` (recomp_types.h): exact by default, the host's instruction with `RECOMP_SSE_ESTIMATE_HOST` on an SSE host | absent at `944e296f` |
 
 Measured with all six (2026-10-24): `forms_difftest.py` 260/265 forms equal
 to Unicorn and **258/265 equal to this machine's CPU** (`--reference cpu`,
@@ -52,6 +53,10 @@ stack and the XMM destination are stored after each instruction so their
 values are compared); pcrecomp's own `difftest.py` 372/372; the whole exe
 lifts and compiles (18/18 files). Every difference left against the CPU is
 explained below.
+
+With all eight (2026-10-25): pcrecomp's `difftest.py` 372/372; the exe
+lifts (591 128 lines) and compiles (18/18 files); the lift calls
+`sse_rcpf` / `sse_rsqrtf` at the exe's two estimate sites.
 
 PCR-5 and PCR-6 were invisible until the results of x87 instructions were
 stored and compared: comparing registers, flags and stack depth only, as
@@ -71,7 +76,7 @@ game would be wrong (docs/game/x87.md).
 |---|---|---|
 | `fnstsw` (721 uses): the lifted status word has no TOP field and starts with C3 set (CPU 0x0000, then 0x3000 after two loads; lifted 0x4000) | after a real compare (`fcompp`) C0/C2/C3 are right, which is what the game's `fcom; fnstsw ax; test ah` and `sahf` read; TOP would only reach AF through `sahf` | a `sahf` followed by an AF reader, or code that reads TOP |
 | `fnstcw` (14 uses): differed in the full run, matched alone | not a lifter bug: PCR-T1 | — |
-| `lift32` x87 in `double` with libm, SSE estimates exact | the portable semantics, bit-identical on SALU for the x87 (design D10) | questions #15 (the `rsqrtps` normalisation) |
+| `lift32` x87 in `double` with libm | the portable semantics, bit-identical on SALU for the x87 (design D10); the SSE estimates go through PCR-8 | — |
 | against the CPU: `fsincos` (1 state of 8), `fyl2x` (4/8), `f2xm1` (8/8) differ in the last bits of the double result; `rcpss` (7/8) exact vs estimate | expected: libm in double vs the x87's 64-bit result rounded; the game stores floats (D10). `f2xm1` is `pow(2, x) - 1`, which loses precision for small x: CRT `pow`/`exp` code, not executed in our scenarios | `f2xm1`/`fyl2x` if the CRT's `pow`/`exp` ever run in the simulation |
 | x87 transcendentals and SSE estimates against Unicorn | Unicorn is not a reference for them (docs/game/x87.md); the CPU is | — |
 

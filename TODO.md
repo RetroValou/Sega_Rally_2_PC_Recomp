@@ -30,16 +30,20 @@ the ddraw recorder deterministic (two records identical).
 
 ## M1 — one lifted function inside the running game (~1 week)
 
-- [ ] Hook directive `substitute <addr>`: at the entry, run the function
-      lifted by pcrecomp (compiled into a DLL the hook loads, i686) on the
-      real registers and stack, put the results back (eax, edx, the x87
-      top), return to the caller.
+- [x] Hook directive `substitute <addr>` (trace format v6): sr2sub.dll
+      (`tests/oracle/sub`), registers, private stack, x87 stack and XMM
+      handed over; `tests/oracle/subst.py` runs and checks it.
 - [ ] A checkpoint per step in the baselines and an early stop at the first
       difference (`tests/oracle/baseline.py`).
-- [ ] First function: the RNG `0x46b5f0`; then the helpers `0x46b560`
-      (atan2), `0x46b5a0` (rcp), `0x46b770` (rsqrt normalisation: settles
-      question #15; measure whether the SSE estimates make the oracle depend
-      on the CPU), the rotations `0x4797b0`/`0x479850`/`0x4798f0`.
+- [x] First function: the RNG `0x46b5f0`; then the helpers `0x46b560`
+      (atan2), `0x46b5a0` (rcp), `0x46b770` (rsqrt normalisation: question
+      #15 answered, the CPU's estimate is needed: PCR-8), the rotations
+      `0x4797b0`/`0x479850`/`0x4798f0`: each equal on probe, all seven
+      together on probe; SALU and attract running.
+- [ ] Re-qualify the oracle with hook v6 (`qualify.py --write`).
+- [ ] Callbacks into real code from lifted code (pcrecomp's `runtime/hybrid`
+      is MSVC `__asm`: port its call_machine to GCC as a patch, or ours),
+      then functions with indirect calls and calls to unlifted code.
 - [ ] Automatic bisection over sets of substituted functions.
 - [ ] Decide D9 (pcrecomp stays the lifter or not) on these runs.
 
@@ -94,13 +98,21 @@ the ddraw recorder deterministic (two records identical).
 
 ## Whenever useful (no milestone needs them yet)
 
-- [ ] CI workflow running `tests/unit` (rules.md #27; none exists), then a
-      synthetic nasm corpus (`tests/lifter/corpus/`) for the lifter in CI.
-- [ ] (optional) D7VK as a second renderer for the oracle (docs/prior-art.md).
+- [ ] **M6: test on other platforms and compare.** Everything so far is
+      measured on one PC, Intel Core i7-1355U (13th gen, GenuineIntel, family 6 model 186 stepping 3). The SSE estimates (`rcpss`/`rsqrtps`)
+      make the game's state depend on the CPU, so: rerun the oracle and
+      the recompiled build on an AMD CPU, on ARM, on another Intel
+      generation; compare traces and the SALU gate with this PC's
+      baselines (docs/issues.md § State depends on the CPU).
+- [ ] (M6, only if those differ) Intel's `rcpss`/`rsqrtss` estimates
+      emulated bit for bit: a table built on this CPU, checked on all 2³²
+      inputs. Lead: R. O'Callahan, "Emulating AMD approximate arithmetic
+      instructions on Intel" (2021): the result depends on the upper input
+      bits only.
 
 ## Open questions (study/questions.md)
 
-High: #15 the `rsqrtps` normalisation. Medium: #4 RNG users in the race,
+Medium: #4 RNG users in the race,
 #12 car fields that follow pacing, #17 the CAR demos. Low: #8, #9, #10
 (oracle speed), #13 `car+0x6f8`'s writer, #14 (the hook cannot set XMM
 registers under Wine), #16.
@@ -108,4 +120,5 @@ registers under Wine), #16.
 ## Not decided yet
 
 - Whether pcrecomp stays our lifter (design D9): decided at M1.
-- The SSE estimates' half of D10 (exact values or Intel's tables): M1.
+- (decided 2026-10-25) The SSE estimates' half of D10: the recording
+  CPU's estimates bit for bit (docs/game/x87.md).

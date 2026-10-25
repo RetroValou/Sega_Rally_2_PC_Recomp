@@ -10,7 +10,7 @@ Output (git-ignored): traces/<scenario>/<date>-<target>/
     events.txt     keys, screen DLL loads, shots, dumps, errors, by step
     shots/*.png    screenshots requested by the scenario (game stopped on that step)
     wine.log       Wine's stderr (WINEDEBUG channels with --winedebug)
-    run.json       summary: versions, hashes, frames, end reason, timings
+    run.json       summary: versions, hashes, CPU model, frames, end reason, timings
     video.mp4      with --video
 
 Both targets get the same scenario and write the same trace format; compare
@@ -196,11 +196,24 @@ def build_sub(addrs: list[str], game: Path) -> None:
     sub_dir = ROOT / "tests" / "oracle" / "sub"
     with build_lock():
         out = ROOT / "build" / "sub" / "sub_gen.c"
-        r = subprocess.run([sys.executable, str(sub_dir / "extract.py"), *addrs, "-o", str(out)])
+        r = subprocess.run([sys.executable, str(sub_dir / "extract.py"), *addrs, "-o", str(out),
+                            "--estimate", os.environ.get("SR2SUB_ESTIMATE", "exact")])
         if r.returncode:
             raise SystemExit("extract.py failed")
         make(sub_dir, "sr2sub")
         install_dll(ROOT / "build" / "sub" / "sr2sub.dll", game / "MUSASHI" / "sr2sub.dll")
+
+
+def cpu_model() -> str:
+    """The CPU the run ran on: the SSE estimates make the state depend on it
+    (docs/issues.md), so every run says which one."""
+    try:
+        for line in open("/proc/cpuinfo"):
+            if line.startswith("model name"):
+                return line.split(":", 1)[1].strip()
+    except OSError:
+        pass
+    return "?"
 
 
 def screenshot(display: str, dest: Path) -> None:
@@ -383,7 +396,8 @@ def main() -> int:
             "hook_md5": hook_md5,
             "substitute": substs, "sub_md5": sub_md5,
             "exe_md5": md5(RAW / EXE),
-            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT") if k in env},
+            "cpu": cpu_model(),
+            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT", "SR2SUB_ESTIMATE") if k in env},
         }
         (out / "run.json").write_text(json.dumps(summary, indent=1) + "\n")
         lock.close()

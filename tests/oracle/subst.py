@@ -1,0 +1,93 @@
+#!/usr/bin/env python3
+"""subst.py — recomp-tests.md level 3: scenarios played with functions of the
+exe replaced by pcrecomp's lift of them (hook directive `substitute`), each
+compared with the plain scenario's baseline.
+
+    tests/oracle/subst.py 0x46b5f0 --scenario probe --scenario replay_salu
+    tests/oracle/subst.py 0x46b5f0 --scenario probe --fault     # must FAIL
+
+Per scenario: a copy with the `substitute` lines (traces/subst/<name>.txt),
+run into traces/subst/<name>/ (every run started at once, run.py queues
+them on its slots), then tests/oracle/baseline.py check. A run passes when
+it reached `quit`, every substituted address was called at least once, and
+nothing but `made_with.*` differs from the baseline. --fault sets
+SR2SUB_FAULT=1 (eax + 1 after every substituted call): a check that does
+not fail then tests nothing (before-you-start.md §5).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+OUT = ROOT / "traces" / "subst"        # traces/subst_fault with --fault
+PY = sys.executable
+
+
+def scenario_copy(stem: str, addrs: list[str], out: Path) -> Path:
+    src = HERE / "scenarios" / f"{stem}.txt"
+    lines = []
+    for line in src.read_text().splitlines():          # relative includes rebased to traces/subst/
+        w = line.split("#", 1)[0].split()
+        if len(w) == 2 and w[0] == "include" and not w[1].startswith("/"):
+            line = f"include {os.path.relpath(src.parent / w[1], out)}"
+        lines.append(line)
+    dest = out / f"{stem}.txt"
+    dest.write_text("\n".join([f"# subst.py: {src.relative_to(ROOT)} with {len(addrs)} substituted", *lines,
+                               *(f"substitute {a}" for a in addrs)]) + "\n")
+    return dest
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("addr", nargs="+")
+    ap.add_argument("--scenario", action="append", help="scenario stem with a baseline (default probe)")
+    ap.add_argument("--fault", action="store_true", help="deliberate fault: the runs must differ")
+    ap.add_argument("--estimate", choices=("exact", "host"), default="exact",
+                    help="SSE rcp/rsqrt: exact (pcrecomp's portable values) or the host CPU's own instruction")
+    ap.add_argument("--timeout", type=float, default=7200)
+    ap.add_argument("--out", type=Path, help="output folder (default traces/subst, traces/subst_fault)")
+    args = ap.parse_args()
+    out = (args.out or (OUT.with_name("subst_fault") if args.fault else OUT)).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    env = {**os.environ, "SR2SUB_ESTIMATE": args.estimate, **({"SR2SUB_FAULT": "1"} if args.fault else {})}
+    procs = {}
+    for stem in args.scenario or ["probe"]:
+        procs[stem] = subprocess.Popen([PY, str(HERE / "run.py"), str(scenario_copy(stem, args.addr, out)),
+                                        "--out", str(out / stem), "--timeout", str(args.timeout)],
+                                       env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    failed = 0
+    for stem, p in procs.items():
+        p.wait()
+        run = out / stem
+        meta = json.loads((run / "run.json").read_text()) if (run / "run.json").exists() else {}
+        events = (run / "events.txt").read_text() if (run / "events.txt").exists() else ""
+        calls = {m.group(1): int(m.group(2)) for m in re.finditer(r"substitute (0x[0-9a-f]+) calls (\d+)", events)}
+        errors = [l for l in events.splitlines() if "ERROR" in l]
+        check = subprocess.run([PY, str(HERE / "baseline.py"), "check", str(run), "--scenario", stem],
+                               capture_output=True, text=True).stdout
+        diff = re.search(r"differs from its baseline: (.*)", check)
+        behaviour = [k for k in (diff.group(1).split(", ") if diff else []) if not k.startswith("made_with.")]
+        uncalled = [a for a in args.addr if calls.get(f"0x{int(a, 16):08x}", 0) == 0]
+        ok = meta.get("end") == "quit" and not errors and not uncalled and not behaviour
+        print(f"[subst] {stem}: end {meta.get('end')}, {meta.get('seconds')} s, calls "
+              f"{', '.join(f'{a} {n}' for a, n in calls.items()) or 'none'}"
+              f"{', errors ' + '; '.join(errors) if errors else ''}"
+              f"{', never called ' + ' '.join(uncalled) if uncalled else ''}: "
+              f"{'EQUAL to the baseline' if not behaviour else 'differs: ' + ', '.join(behaviour)}"
+              f" -> {'PASS' if ok else 'FAIL'}")
+        failed += not ok
+    if args.fault:
+        print(f"[subst] deliberate fault: {'caught' if failed == len(procs) else 'NOT caught by every scenario'}")
+        return 0 if failed == len(procs) else 1
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

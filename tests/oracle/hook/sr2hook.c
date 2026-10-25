@@ -67,7 +67,7 @@
 
 sr2t T;
 static int active, wmkeys = 1;
-static HMODULE real_dinput;
+static HMODULE real_dinput, self_module;
 site sites[2 + SR2T_MAX_COUNTERS + 4 + SR2T_MAX_FPSITES];
 /* the gate's four calls of the step (0x428805, 0x428820, 0x428888, 0x4288ca: 5-byte
  * calls, verify_facts); their return addresses end a step (FP phase tagging) */
@@ -136,6 +136,83 @@ void poke(volatile uint8_t *at, uint8_t v)
     *at = v;
     VirtualProtect((void *)at, 1, old, &old);
     FlushInstructionCache(GetCurrentProcess(), (void *)at, 1);
+}
+
+/* ------------------------------------------------------------ substitute */
+/* "substitute <addr>" (v6, recomp-tests.md level 3): the function runs lifted
+ * by pcrecomp. sr2sub.dll (tests/oracle/sub, built by run.py for the
+ * scenario's lines, next to this DLL in MUSASHI\\) gives an entry per
+ * address; a jmp rel32 over the first 5 bytes of the original sends every
+ * call there. At quit, one event per address with its number of calls. */
+static HMODULE subdll;
+static int (*sub_count)(void);
+static uint32_t (*sub_addr)(int);
+static void *(*sub_entry)(int);
+static unsigned long (*sub_calls)(int);
+static int (*sub_fault)(void);
+static unsigned long (*sub_other_thread)(void);
+
+static int near_site(uint32_t a);
+
+static void subst_install(void)
+{
+    char path[MAX_PATH], *slash;
+    int i, k, n;
+    if (!T.nsubsts)
+        return;
+    GetModuleFileNameA(self_module, path, sizeof path);
+    slash = strrchr(path, '\\');
+    lstrcpyA(slash ? slash + 1 : path, "sr2sub.dll");
+    if (!(subdll = LoadLibraryA(path))) {
+        sr2t_event(&T, "ERROR substitute: %s not loaded (%lu)", path, GetLastError());
+        return;
+    }
+    sub_count = (int (*)(void))(void *)GetProcAddress(subdll, "sr2sub_count");
+    sub_addr = (uint32_t (*)(int))(void *)GetProcAddress(subdll, "sr2sub_addr");
+    sub_entry = (void *(*)(int))(void *)GetProcAddress(subdll, "sr2sub_entry");
+    sub_calls = (unsigned long (*)(int))(void *)GetProcAddress(subdll, "sr2sub_calls");
+    sub_fault = (int (*)(void))(void *)GetProcAddress(subdll, "sr2sub_fault");
+    sub_other_thread = (unsigned long (*)(void))(void *)GetProcAddress(subdll, "sr2sub_other_thread");
+    if (!sub_count || !sub_addr || !sub_entry || !sub_calls || !sub_fault || !sub_other_thread) {
+        sr2t_event(&T, "ERROR substitute: sr2sub.dll lacks its exports");
+        return;
+    }
+    n = sub_count();
+    for (i = 0; i < T.nsubsts; i++) {
+        uint32_t a = T.substs[i];
+        uint8_t jmp[5];
+        int32_t rel;
+        DWORD old;
+        for (k = 0; k < n && sub_addr(k) != a; k++)
+            ;
+        if (k == n) {
+            sr2t_event(&T, "ERROR substitute 0x%08x: not in sr2sub.dll", a);
+            continue;
+        }
+        if (near_site(a)) {
+            sr2t_event(&T, "ERROR substitute 0x%08x: a breakpoint site lies in its first 5 bytes", a);
+            continue;
+        }
+        rel = (int32_t)((uint32_t)(uintptr_t)sub_entry(k) - (a + 5));
+        jmp[0] = 0xe9;
+        memcpy(jmp + 1, &rel, 4);
+        VirtualProtect((void *)(uintptr_t)a, 5, PAGE_EXECUTE_READWRITE, &old);
+        memcpy((void *)(uintptr_t)a, jmp, 5);
+        VirtualProtect((void *)(uintptr_t)a, 5, old, &old);
+        FlushInstructionCache(GetCurrentProcess(), (void *)(uintptr_t)a, 5);
+        sr2t_event(&T, "substitute 0x%08x -> %p%s", a, sub_entry(k), sub_fault() ? " (deliberate fault)" : "");
+    }
+}
+
+static void subst_report(void)
+{
+    int i, k, n = sub_count ? sub_count() : 0;
+    for (i = 0; i < T.nsubsts; i++)
+        for (k = 0; k < n; k++)
+            if (sub_addr(k) == T.substs[i])
+                sr2t_event(&T, "substitute 0x%08x calls %lu", T.substs[i], sub_calls(k));
+    if (sub_other_thread && sub_other_thread())
+        sr2t_event(&T, "ERROR substitute: %lu calls from a second thread (one private stack)", sub_other_thread());
 }
 
 /* ------------------------------------------------------------ keys */
@@ -211,6 +288,7 @@ static void on_step(void)
     if (act & SR2T_ACT_QUIT) {
         sr2t_event(&T, "getdevicestate %lu getdevicedata %lu substeps %u frames %u", n_getstate, n_getdata, n_substeps, n_frames);
         fp_report();
+        subst_report();
         sr2t_close(&T);
         TerminateProcess(GetCurrentProcess(), 0);
     }
@@ -328,6 +406,19 @@ static void add_site(uint32_t addr, sr2t_counter *counter)
 }
 
 /* ------------------------------------------------------------ IAT of the exe */
+/* an int3 site (fixed, fp or cover) inside [a, a + 5): a jmp there would break it */
+static int near_site(uint32_t a)
+{
+    int i;
+    for (i = 0; i < nsites; i++)
+        if (sites[i].at && (uint32_t)(uintptr_t)sites[i].at - a < 5)
+            return 1;
+    for (i = 0; i < T.ncovers; i++)
+        if (T.covers[i] - a < 5)
+            return 1;
+    return 0;
+}
+
 static void **iat_slot(HMODULE mod, const char *dll, const char *func)
 {
     uint8_t *base = (uint8_t *)mod;
@@ -595,6 +686,7 @@ static void install(void)
             poke((volatile uint8_t *)(uintptr_t)T.covers[i], 0xcc);
     }
     fp_arm_sites();
+    subst_install();
     sr2t_event(&T, "hook installed: scenario %s, %d commands, %d regions, %d counters, %d fp sites, %d cover, clock %s speed %u, iat qpc=%d tgt=%d load=%d",
                scen, T.ncmds, T.nregions, T.ncounters, T.nfpsites, T.ncovers, T.lockstep ? "lockstep" : "real", speed, real_qpc != NULL, real_tgt != NULL, real_loadlib != NULL);
 }
@@ -665,6 +757,7 @@ BOOL WINAPI DllMain(HINSTANCE inst, DWORD reason, void *reserved)
     (void)reserved;
     if (reason == DLL_PROCESS_ATTACH) {
         DisableThreadLibraryCalls(inst);
+        self_module = inst;
         install();
     }
     return TRUE;

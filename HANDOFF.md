@@ -20,7 +20,7 @@ first. design D1, D7, D8.
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
 | **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 989 verified (both tools, exception tables, vtables, direct calls, execution), 454 candidates found by pcrecomp alone; each count defined in docs/prior-art.md; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: the 2 989 verified functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
 | **Phase 0** (close M0b) | **done** 2026-10-25: runs in parallel (slots, 4 by default), `qualify.py` (passed), hook v5 re-qualified and baselines rewritten, ddraw recorder deterministic, attract scenario (the 12 ADV demos) with a baseline, coverage of the candidates (67 run) |
-| **M1** | started: `substitute` written (hook v6, sr2sub.dll, subst.py), not yet run; study/wip.md |
+| **M1** | in progress: `substitute` works (hook v6, sr2sub.dll, subst.py). The 7 M1 functions lifted by pcrecomp equal the probe baseline, alone and together; question #15 answered (the CPU's `rsqrtps` estimate is needed: PCR-8). SALU and attract runs pending; study/wip.md |
 | M1 … M6 | not started; plan re-validated 2026-10-25 (design.md §7: M1, M2a exe in-process, M2b DLLs with D12, M3 native) |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -34,8 +34,10 @@ relocated addresses as `BASE_<module> + offset`; fixed bases natively).
 Oracle: hook `4034a7ae…` qualified 2026-10-25 (`tests/oracle/hook/`:
 `sr2hook.c` core, `sr2hook_fp.c` FP study), trace format v5 (`cover`,
 `sr2h_now` for the ddraw recorder, 64 pending slots, a site disarmed
-instead of a crash, trace flushed per step), frozen: changing it means
-`tests/oracle/qualify.py` again. Qualified with `qualify.py`, in parallel
+instead of a crash, trace flushed per step). **The hook in the tree is
+v6** (`substitute`, its events left out of comparisons) and not yet
+re-qualified: `baseline.py check` reports `made_with.hook_md5` until
+`qualify.py --write` runs. Qualified with `qualify.py`, in parallel
 slots: probe ×3 and SALU ×3 identical, gate 1 met on the three (24/24),
 against the old baselines only the hook's hash differs (`traces/qual/`);
 baselines rewritten from those runs. Runs go in slots
@@ -57,6 +59,10 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 ## Findings, including the wrong ones
 
 **Oracle and state**
+- **The game's state depends on the CPU** (2026-10-25): the `rsqrtps`
+  estimate feeds the physics. Everything (oracle, baselines, gates, M1
+  substitutions) ran on one PC, Intel Core i7-1355U (13th gen, GenuineIntel, family 6 model 186 stepping 3); results hold for it only.
+  To be retested on other platforms at the end (M6, docs/issues.md).
 - Frame pacing changes the RNG (shared with per-frame particles); car
   physics does not depend on pacing (1x vs 4x). Hence lockstep for every
   comparison (D6).
@@ -112,6 +118,16 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - `.vscode/settings.json` held absolute paths (`git.ignoredRepositories`
   needs them): replaced by a sub-folder scan that skips `extern/`
   (setup.py and download_patch.py write it; rules.md #6).
+- M1 bridge: the lifted code writes the game's stack below its esp
+  through g_esp, so the C side runs on a private stack. `fnsave` resets
+  the control word to 64-bit precision: the bridge loads the game's 53-bit
+  word back before running lifted code. The 80-bit ↔ double conversions
+  are by the bits (no FP instruction while the game's state is in
+  transit), checked natively on 4 million values. A rebuild of the hook
+  during a run used to change that run's recorded `hook_md5` (read from
+  build/ at the end): now read from the slot's copy.
+- SSE estimates: exact values (pcrecomp's default) are not parity; with
+  `--estimate host` (PCR-8) the rcp and rsqrt helpers equal the baselines.
 - Function counts used to be quoted without saying what they count (2 509,
   2 834, 2 922, 3 442): docs/prior-art.md § What each function count
   counts.
@@ -193,6 +209,7 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   tolerance-based portable mode for replays (D10).
 - Writing our own lifter before pcrecomp's evaluation is concluded (D9).
 - Setting XMM registers from the hook's exception handler under Wine.
+- Exact `1/x`, `1/sqrtf` for the SSE estimates in a parity build (D10).
 - Testing an instruction form through its first instance only: the first
   `add r32, i32` of the exe is `add esp, 4`, so the whole form was skipped
   as an esp writer and never tested (fixed 2026-10-25: a non-esp instance

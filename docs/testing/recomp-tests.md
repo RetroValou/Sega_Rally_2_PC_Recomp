@@ -107,6 +107,15 @@ The central test of M1 and M2.
   game by the hook (a jump at the original entry to the recompiled code).
   Probe, SALU or a demo runs in lockstep; the trace is compared with
   `tests/oracle/expected/`.
+  ✅ Built 2026-10-25: `substitute <addr>` (hook, format v6),
+  `tests/oracle/sub/` (extract.py: the bodies and their direct-call
+  closure from pcrecomp's lift; sub_rt.c: the bridge — registers into
+  pcrecomp's g_*, a private stack, the x87 stack through fnsave/frstor and
+  80-bit ↔ double, xmm0-7 and MXCSR), `tests/oracle/subst.py` (runs, checks
+  against the baseline, `--fault` must fail, `--estimate host`). The
+  80-bit ↔ double conversions checked natively on 4 million values. First
+  results in docs/game/x87.md § SSE estimates under substitution: the 7
+  M1 functions equal on probe, alone and together.
 - **Early stop**: the hook compares every step with the baseline and stops
   at the first difference. Needs a per-step checkpoint in the baselines
   (today one per 1 000 steps, `tests/oracle/baseline.py`).

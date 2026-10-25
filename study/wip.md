@@ -23,7 +23,15 @@ not patched by sr2-patcher; the 5 first bytes are one instruction
 pcrecomp's `runtime/hybrid` (both directions) is MSVC `__asm`: not usable
 with mingw yet; for M1 only real → lifted is needed.
 
-**Built (not yet run):**
+**Results (2026-10-25)**, probe, each alone unless said:
+RNG 696 calls equal, `--fault` caught (rng region); atan2 6 793 equal;
+rcp 6 938 exact: a shot differs, host estimate: equal; rsqrt 5 116 exact:
+cars differ from step 1854, host: equal (question #15); rotations 6 084
+each, the three together equal; the seven together equal. SALU and attract
+with the RNG, SALU with the seven: running. Not committed yet: hook v6
+and sr2sub, PCR-8.
+
+**Built:**
 - `tests/oracle/sub/extract.py`: the bodies + direct-call closure from the
   lift; refuses RECOMP_ICALL/ITAIL (no dispatch back into real code yet).
 - `tests/oracle/sub/sub_rt.c`: g_* state, per-entry stub → GCC asm bridge
@@ -42,8 +50,13 @@ with mingw yet; for M1 only real → lifted is needed.
 differs from the baselines. With `--fault`: both must differ. Cost: probe
 ~1 min, SALU ~8–16 min, in parallel.
 
-**Limits (stated):** one thread at a time in the DLL; no flags handed
-back; no x87 hand-over (needed for the FP helpers next).
+**Limits (stated):** one thread at a time in the DLL (counted: an ERROR
+event if a second thread calls); no flags handed back; no call back into
+real code.
+
+**Next:** SALU and attract results; re-qualify with hook v6; commit;
+then calls back into real code (hybrid call_machine in GCC) so functions
+with callees outside the lift can be substituted; bisection; D9.
 
 ---
 

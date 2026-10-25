@@ -32,6 +32,7 @@ From the sr2-patcher notes; the patch that fixes each is in brackets.
 | **State depends on frame pacing** | the particle update `0x424e90` draws from the shared RNG; how many steps are drawn changes the RNG from then on (diverges at step 2072 of the SALU replay between 1x and 4x wall clock) | all comparisons in lockstep ([design.md](design.md) D6) |
 | `car+0x248` written by drawing | render state in the car object | do not compare it as simulation state |
 | Nested step calls | the race manager calls the scene-tree update on its subtrees | the step clock counts gate calls only |
+| **State depends on the CPU** (2026-10-25) | `rcpss`/`rsqrtps` return an estimate whose bits differ between CPU vendors (Intel vs AMD) and possibly generations; the physics reads the `rsqrtps` normalisation `0x46b770` (exact values move the cars from step 1854 of probe). **Every oracle run, baseline and gate so far ran on one PC: Intel Core i7-1355U (13th gen, GenuineIntel, family 6 model 186 stepping 3).** The same game on another CPU may not replay SALU or match these baselines; this is platform dependence, not a recompilation bug | the lift runs the host's instruction (PCR-8): equal to the oracle on this PC. Before calling the port portable: rerun the oracle and the recompiled build on other platforms (an AMD CPU, ARM, another Intel generation) and compare (TODO.md, M6) |
 
 ## Wine vs Windows
 
