@@ -9,7 +9,6 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 |---|---|
 | `reference/` | the notes this knowledge started from, kept as received (French digest of the sr2-patcher docs, research notes of 2026-10-22, tree proposal). Second-hand: 🔶 until checked |
 | `x87_sites.toml` | the FP-site inventory (addresses, mnemonics) |
-| `pcrecomp-bugs.md` | the pcrecomp lifter bugs we found, our patches, and how to check a newer pcrecomp against them |
 | `exe_function_candidates.txt` | function starts found by one recovery only (🔶), to confirm |
 | `archive.md` | what was removed from the tree, why, and the commit that still holds it |
 | `wip.md` | **work in progress**: each started, unfinished task, where it stopped, how to resume |

@@ -9,7 +9,7 @@ study/wip.md. Tick an item in the commit that finishes it.
 Done: function card (`study/tools/card.py`); x87 study and its tools;
 pcrecomp evaluation (`study/tools/pcrecomp_eval.py`); level 1 against
 Unicorn and the real CPU (`study/tools/forms_difftest.py`,
-`cpu_runner.py`), 6 pcrecomp bugs patched (`study/pcrecomp-bugs.md`);
+`cpu_runner.py`), 6 pcrecomp bugs patched (`patches/modification_pc_recomp.md`);
 function catalog with proofs (`study/tools/catalog.py` →
 `analysis/exe/functions.txt`).
 

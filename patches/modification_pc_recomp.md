@@ -11,11 +11,13 @@ development; whether to offer them, or whether upstream has fixed the bugs
 by then, is decided at the end of the recompilation (owner's decision,
 2026-10-24, restated 2026-10-25).
 
-How the bugs were found (level 1 of docs/testing/recomp-tests.md, every
-instruction form of the patched exe against Unicorn and the real CPU), the
-differences that are not bugs, and the bugs of pcrecomp's test tool:
-`study/pcrecomp-bugs.md`. "Uses" counts the instructions of that form in
-the patched exe's function catalog.
+The bugs were found 2026-10-24 on commit `944e296f` by
+`study/tools/forms_difftest.py` (level 1 of docs/testing/recomp-tests.md:
+every instruction form of the patched exe, lifted C against Unicorn and
+against this machine's CPU), values checked one by one. "Uses" counts the
+instructions of that form in the patched exe's function catalog. This file
+also keeps the bug of pcrecomp's test tool and the differences that are
+not bugs (below).
 
 ## Checking a pcrecomp version
 
@@ -43,9 +45,34 @@ drop the patches of the bugs it reports fixed, rebase the others, update
 | `0006-fprem1-is-the-IEEE-remainder.patch` (PCR-6) | `fprem1` lifted as `fmod`; it is the IEEE remainder | 8 rem 3: 2 vs −1 | 2 (CRT) | C `remainder` | present at `944e296f` |
 
 Measured with all six (2026-10-24): `forms_difftest.py` 260/265 forms equal
-to Unicorn, 258/265 equal to this machine's CPU, every remaining
-difference explained in `study/pcrecomp-bugs.md`; pcrecomp's own
-`difftest.py` 372/372; the whole exe lifts and compiles (18/18 files).
+to Unicorn and **258/265 equal to this machine's CPU** (`--reference cpu`,
+`study/tools/cpu_runner.py`, a freestanding 32-bit runner; the x87 top of
+stack and the XMM destination are stored after each instruction so their
+values are compared); pcrecomp's own `difftest.py` 372/372; the whole exe
+lifts and compiles (18/18 files). Every difference left against the CPU is
+explained below.
+
+PCR-5 and PCR-6 were invisible until the results of x87 instructions were
+stored and compared: comparing registers, flags and stack depth only, as
+the first version of the test did, let a swapped sine and cosine pass.
+PCR-5 matters most: unpatched, every rotation matrix of the recompiled
+game would be wrong (docs/game/x87.md).
+
+## Bug of pcrecomp's test tool (not patched)
+
+| Id | Bug | Effect | Our handling | Upstream |
+|---|---|---|---|---|
+| PCR-T1 | `tools/lift/difftest.py` runs all the cases of a run in one lifted process and does not reset the lifted FPU control word between them (Unicorn starts every case afresh) | a `fldcw` case leaks into a later `fnstcw` case: a false failure | `forms_difftest.py` runs each form in its own lifted program | present at `944e296f` |
+
+## Differences that are not bugs (or not yet)
+
+| What | Why it is kept | Watch |
+|---|---|---|
+| `fnstsw` (721 uses): the lifted status word has no TOP field and starts with C3 set (CPU 0x0000, then 0x3000 after two loads; lifted 0x4000) | after a real compare (`fcompp`) C0/C2/C3 are right, which is what the game's `fcom; fnstsw ax; test ah` and `sahf` read; TOP would only reach AF through `sahf` | a `sahf` followed by an AF reader, or code that reads TOP |
+| `fnstcw` (14 uses): differed in the full run, matched alone | not a lifter bug: PCR-T1 | — |
+| `lift32` x87 in `double` with libm, SSE estimates exact | the portable semantics, bit-identical on SALU for the x87 (design D10) | questions #15 (the `rsqrtps` normalisation) |
+| against the CPU: `fsincos` (1 state of 8), `fyl2x` (4/8), `f2xm1` (8/8) differ in the last bits of the double result; `rcpss` (7/8) exact vs estimate | expected: libm in double vs the x87's 64-bit result rounded; the game stores floats (D10). `f2xm1` is `pow(2, x) - 1`, which loses precision for small x: CRT `pow`/`exp` code, not executed in our scenarios | `f2xm1`/`fyl2x` if the CRT's `pow`/`exp` ever run in the simulation |
+| x87 transcendentals and SSE estimates against Unicorn | Unicorn is not a reference for them (docs/game/x87.md); the CPU is | — |
 
 ## Adding a patch
 

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """pcrecomp_bugs.py — replays the pcrecomp lifter bugs we found
-(study/pcrecomp-bugs.md) against a pcrecomp checkout, and says for each
+(patches/modification_pc_recomp.md) against a pcrecomp checkout, and says for each
 one whether it is still there.
 
     extern/venv/bin/python study/tools/pcrecomp_bugs.py                     # extern/pcrecomp (patched by setup.py)
@@ -26,7 +26,7 @@ import tempfile
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 
 # id, title, [(asm, regs)], flags not compared. The ids are those of
-# study/pcrecomp-bugs.md.
+# patches/modification_pc_recomp.md.
 BUGS = [
     ("PCR-1", "imul with 2 or 3 operands leaves CF/OF unset on overflow",
      [("imul eax, ecx, 0x10000", {"ecx": 0x00030000}), ("imul eax, ecx", {"eax": 0x12345678, "ecx": 0x100}),

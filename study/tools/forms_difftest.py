@@ -242,7 +242,7 @@ def main() -> int:
     # One lifted program per form: pcrecomp's harness runs every case of a
     # program in one process and does not reset the lifted FPU control word
     # between cases, so a `fldcw` case leaked into the next form's `fnstcw`
-    # (study/pcrecomp-bugs.md, PCR-T1); Unicorn starts each case afresh.
+    # (patches/modification_pc_recomp.md, PCR-T1); Unicorn starts each case afresh.
     lifted = []
     work = tempfile.mkdtemp(prefix="forms-")
     k0 = 0

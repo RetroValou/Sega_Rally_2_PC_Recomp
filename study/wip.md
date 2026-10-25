@@ -36,7 +36,7 @@ reference), `fisttp` (SSE3, data decoded as code). Fixes go to
 `patches/pcrecomp-*.patch` (rules.md #16); reporting them upstream is the
 owner's call (outward-facing).
 
-**Bugs patched 2026-10-24** (`patches/pcrecomp/`, `study/pcrecomp-bugs.md`,
+**Bugs patched 2026-10-24** (`patches/pcrecomp/`, `patches/modification_pc_recomp.md`,
 check: `study/tools/pcrecomp_bugs.py`): with the 4 patches 260/265 forms
 match (251 before), pcrecomp's own suite still 372/372.
 
@@ -44,7 +44,7 @@ match (251 before), pcrecomp's own suite still 372/372.
 0. Level 1 done against the real CPU too (`--reference cpu`): two more
    bugs found and patched, PCR-5 (`fsincos` order: the rotation matrices!)
    and PCR-6 (`fprem1`); 258/265 forms match the CPU, every difference left
-   explained (study/pcrecomp-bugs.md).
+   explained (patches/modification_pc_recomp.md).
 1. Port the `native32` host's 5 MSVC inline-asm blocks to GCC as a patch
    in `patches/` (rules.md #16), or run MSVC under Wine.
 2. A host `main` for this game: map the exe, bind its imports to the real
