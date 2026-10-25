@@ -217,13 +217,15 @@ def build_sub(substs: list[str], game: Path, env: dict) -> None:
     catalog or extract.py is newer), told the list through SR2SUB_LIST."""
     sub_dir = ROOT / "tests" / "oracle" / "sub"
     estimate = os.environ.get("SR2SUB_ESTIMATE", "exact")
+    cflags = os.environ.get("SR2SUB_CFLAGS", "-O2")             # the lifted code's optimisation, checks
+    tag = "" if cflags == "-O2" else "-" + hashlib.sha256(cflags.encode()).hexdigest()[:8]
     lists = [s[1:] for s in substs if s.startswith("@")]
     addrs = [s for s in substs if not s.startswith("@")]
     if len(lists) > 1:
         raise SystemExit("one 'substitute @<file>' per scenario")
     with build_lock():
         if lists:
-            sset = f"all-{estimate}"
+            sset = f"all-{estimate}{tag}"
             out = ROOT / "build" / "sub" / sset
             lift = ROOT / "generated" / "pcrecomp" / "lift"
             stamp = out / "sub_roots.c"
@@ -235,14 +237,15 @@ def build_sub(substs: list[str], game: Path, env: dict) -> None:
             else:
                 args = None
         else:
-            sset, args = "one", addrs
+            sset, args = f"one{tag}", addrs
             out = ROOT / "build" / "sub" / sset
         if args is not None:
             r = subprocess.run([sys.executable, str(sub_dir / "extract.py"), *args, "-o", str(out),
                                 "--estimate", estimate])
             if r.returncode:
                 raise SystemExit("extract.py failed")
-        if subprocess.run(["make", "-s", "-j", str(os.cpu_count() or 4), "-C", str(sub_dir), f"SET={sset}"]).returncode:
+        if subprocess.run(["make", "-s", "-j", str(os.cpu_count() or 4), "-C", str(sub_dir), f"SET={sset}",
+                           f"OPT={cflags}"]).returncode:
             raise SystemExit("sr2sub build failed")
         install_dll(out / "sr2sub.dll", game / "MUSASHI" / "sr2sub.dll")
     # the list at a fixed path in the slot (SR2SUB_LIST is always set, to it)
@@ -507,6 +510,7 @@ def main() -> int:
             "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT",
                                         "SR2SUB_FPUTRACE") if k in env},
             "estimate": os.environ.get("SR2SUB_ESTIMATE", "exact") if substs else None,
+            "sub_cflags": os.environ.get("SR2SUB_CFLAGS", "-O2") if substs else None,
             # the whole environment the game got: equal hashes, equal heap layouts
             "env_sha256": hashlib.sha256("".join(f"{k}={v}\n" for k, v in sorted(env.items())).encode()).hexdigest(),
         }

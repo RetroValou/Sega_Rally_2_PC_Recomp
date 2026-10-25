@@ -76,6 +76,11 @@ the ddraw recorder deterministic (two records identical).
       `analysis/exe/jumptables.txt`, with a level 0 check; **byte
       classification** of the code sections.
 - [ ] **Lifted-C hygiene**: gcc and clang warnings, `-O0` vs `-O2`, UBSan.
+      Started 2026-10-26 (`subst.py --cflags`): probe with every function
+      at `-O0` equal; UBSan (`-fsanitize=undefined`, alignment and null
+      left out: unaligned and low-address guest accesses are the guest's)
+      found one UB, the `idiv` dividend (PCR-11), then none. SALU,
+      attract and clang still to run.
 - [ ] Confirm or drop the candidates the coverage runs did not reach.
 - [ ] probe, SALU and the 12 ADV demos equal the oracle.
 

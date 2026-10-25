@@ -9,19 +9,24 @@ DIR    := $(ROOT)/build/sub/$(SET)
 CC     := i686-w64-mingw32-gcc
 INC    := -I$(ROOT)/extern/pcrecomp/runtime/recomp32 -I. -I$(DIR)
 # double arithmetic in SSE (exact double, D10), no -ffast-math, no contraction
-CFLAGS := -std=gnu11 -O2 -msse2 -mfpmath=sse -ffp-contract=off $(INC)
+# OPT: the lifted code's optimisation and checks (run.py passes SR2SUB_CFLAGS),
+# e.g. -O0, or -O2 -fsanitize=undefined -fsanitize-undefined-trap-on-error
+OPT    ?= -O2
+CFLAGS := -std=gnu11 $(OPT) -msse2 -mfpmath=sse -ffp-contract=off $(INC)
+# the runtime (bridge, diagnostics) keeps -O2: OPT is for the lifted code only
+RTFLAGS := -std=gnu11 -O2 -msse2 -mfpmath=sse -ffp-contract=off $(INC)
 GEN    := $(sort $(wildcard $(DIR)/sub_gen_*.c)) $(DIR)/sub_roots.c
 OBJS   := $(GEN:.c=.o) $(DIR)/sub_rt.o $(DIR)/sub_diag.o
 
 $(DIR)/sr2sub.dll: $(OBJS)
-	$(CC) -shared -o $@ $(OBJS) -Wl,--kill-at -static-libgcc -lm
+	$(CC) $(OPT) -shared -o $@ $(OBJS) -Wl,--kill-at -static-libgcc -lm
 
 $(DIR)/%.o: $(DIR)/%.c $(DIR)/sub_decl.h sr2sub.h Makefile
 	$(CC) $(CFLAGS) -w -c -o $@ $<
 
 # the runtime (the bridge, the diagnostics): ours, so warnings on
 $(DIR)/sub_rt.o $(DIR)/sub_diag.o: $(DIR)/sub_%.o: sub_%.c sr2sub.h sub_diag.h Makefile
-	$(CC) $(CFLAGS) -Wall -Wextra -c -o $@ $<
+	$(CC) $(RTFLAGS) -Wall -Wextra -c -o $@ $<
 
 clean:
 	rm -rf $(DIR)

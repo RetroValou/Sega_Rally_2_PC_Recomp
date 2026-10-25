@@ -169,6 +169,11 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - sr2sub.dll split (2026-10-26): `sub_rt.c` the bridge, `sub_diag.c` the
   diagnostics and censuses, written with CreateFile/WriteFile and
   VirtualAlloc only (no C heap while the game runs).
+- Lifted-C hygiene (M2a, 2026-10-26): `-O0` equal on probe; UBSan found
+  pcrecomp's `idiv` dividend built by a signed left shift (PCR-11), then
+  nothing. A sanitizer trap is an illegal instruction: the DLL's crash
+  report covers it (before, the game's SEH unwound it into a later
+  access violation elsewhere).
 - Code integrity (M2a): the exe's code is not written at run time on probe
   and SALU (`tests/oracle/integrity.py`).
 - Import census (M2a): lifted code calls 26 of the exe's 156 imports on

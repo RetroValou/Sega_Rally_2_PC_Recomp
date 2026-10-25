@@ -71,6 +71,8 @@ def main() -> int:
     ap.add_argument("--estimate", choices=("exact", "host"), default="exact",
                     help="SSE rcp/rsqrt: exact (pcrecomp's portable values) or the host CPU's own instruction")
     ap.add_argument("--timeout", type=float, default=7200)
+    ap.add_argument("--cflags", default="-O2", help="the lifted code's compiler options (lifted-C hygiene: -O0, "
+                    "-O2 -fsanitize=undefined -fsanitize-undefined-trap-on-error)")
     ap.add_argument("--full", action="store_true", help="run to the end even after a difference (no --early-stop)")
     ap.add_argument("--out", type=Path, help="output folder (default traces/subst, traces/subst_fault)")
     args = ap.parse_args()
@@ -87,7 +89,7 @@ def main() -> int:
     if args.list or len(args.addr) > 16:
         listed = out / "substitute.list"
         listed.write_text("".join(f"{a}\n" for a in args.addr))
-    env = {**os.environ, "SR2SUB_ESTIMATE": args.estimate, **({"SR2SUB_FAULT": "1"} if args.fault else {})}
+    env = {**os.environ, "SR2SUB_ESTIMATE": args.estimate, "SR2SUB_CFLAGS": args.cflags, **({"SR2SUB_FAULT": "1"} if args.fault else {})}
     procs = {}
     for stem in args.scenario or ["probe"]:
         procs[stem] = subprocess.Popen([PY, str(HERE / "run.py"), str(scenario_copy(stem, args.addr, out, listed)),

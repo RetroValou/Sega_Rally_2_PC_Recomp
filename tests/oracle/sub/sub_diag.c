@@ -1,7 +1,8 @@
 /* sub_diag.c — diagnostics of sr2sub.dll, written to the run's folder
  * (<SR2H_OUT>, files moved to the run's --out by run.py):
  *
- *   sub_crash.txt    on an access violation: where, the stack, the last calls
+ *   sub_crash.txt    on an access violation or an illegal instruction (a
+ *                    sanitizer trap): where, the stack, the last calls
  *                    out to real code and entries from it (trails, not "last":
  *                    pcrecomp's HYBRID.md)
  *   sub_fpu.txt      SR2SUB_FPUTRACE=<n>: the x87 stack at the entry, around
@@ -86,10 +87,14 @@ static LONG CALLBACK crash_veh(EXCEPTION_POINTERS *e)
     char mod[MAX_PATH] = "?", bytes[32 * 3 + 1] = "";
     HMODULE h = NULL;
     unsigned k;
-    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || written)
+    DWORD code = e->ExceptionRecord->ExceptionCode;
+    /* an illegal instruction is how a -fsanitize-undefined-trap-on-error check
+     * fires (ud2): the first one is the place of the undefined behaviour */
+    if ((code != EXCEPTION_ACCESS_VIOLATION && code != EXCEPTION_ILLEGAL_INSTRUCTION) || written)
         return EXCEPTION_CONTINUE_SEARCH;
     written = 1;
-    diag_append(F, 1, "access violation at eip %08lx (address %08lx) esp %08lx ebp %08lx g_cur_func %08x g_esp %08x\n",
+    diag_append(F, 1, "%s at eip %08lx (address %08lx) esp %08lx ebp %08lx g_cur_func %08x g_esp %08x\n",
+                code == EXCEPTION_ACCESS_VIOLATION ? "access violation" : "illegal instruction (a sanitizer trap?)",
                 c->Eip, (unsigned long)e->ExceptionRecord->ExceptionInformation[1], c->Esp, c->Ebp, g_cur_func, g_esp);
     if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
                            (LPCSTR)(uintptr_t)c->Eip, &h))

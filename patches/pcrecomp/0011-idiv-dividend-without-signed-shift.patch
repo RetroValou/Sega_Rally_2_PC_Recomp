@@ -1,0 +1,15 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index bdab9ec..2c42a1a 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1069,7 +1069,9 @@ class Lifter:
+                     lines.append(f"  if (_dv) {{ eax = (uint32_t)(_dividend / _dv); edx = (uint32_t)(_dividend % _dv); }}")
+                     lines.append(f"  else {{ eax = 0; edx = 0; }} }}")
+                 else:
+-                    lines.append(f"{{ int64_t _dividend = ((int64_t)(int32_t)edx << 32) | eax; int32_t _dv = (int32_t){divisor}; {comment}")
++                    # built unsigned then converted: shifting a negative int64_t left is
++                    # undefined behaviour in C (edx = -1 after a cdq of a negative eax)
++                    lines.append(f"{{ int64_t _dividend = (int64_t)(((uint64_t)edx << 32) | eax); int32_t _dv = (int32_t){divisor}; {comment}")
+                     lines.append(f"  if (_dv && !(_dv == -1 && _dividend == INT64_MIN)) {{ eax = (uint32_t)((int32_t)(_dividend / _dv)); edx = (uint32_t)((int32_t)(_dividend % _dv)); }}")
+                     lines.append(f"  else {{ eax = 0; edx = 0; }} }}")
+ 
