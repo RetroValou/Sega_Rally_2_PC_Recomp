@@ -49,8 +49,11 @@ rewritten from those runs. **The hook in the tree is newer** (M2a:
 re-qualified. Runs go in slots
 (`build/slots/`, docs/testing/oracle.md): no run writes
 `games/Raw_Comparison` or `extern/wine-prefix` any more. `traces/` keeps only the runs a tool reads or a note
-cites (owner, 2026-10-25): qual6, qual, noise, x87v3, x87v4, lap3, one
-probe, cover, attract, ddrec_a/b.
+cites (owner, 2026-10-25): qual, qual_v5, qual_v6, qual6, noise, x87v3,
+x87v4, lap3, one probe, cover, threads, attract and attract_2 (the attract
+baseline's runs), ddrec_a/b, subst_all5 and m2a_first (M2a). Obsolete
+traces may be deleted without asking (rules.md #3, each listed in the
+session log).
 
 ## Plan (re-validated by the owner 2026-10-25; design.md §7, TODO.md)
 

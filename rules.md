@@ -35,8 +35,14 @@ what is known about the game, with its proof, is in `docs/game/`.
    the owner's own game folder outside this repository, any Proton prefix.
    Work on what the scripts generate (`games/Raw_Comparison/`, `generated/`).
    No destructive command (`rm -rf` outside build and generated folders,
-   `git reset --hard`, force push, deleting traces or baselines) without an
-   explicit request.
+   `git reset --hard`, force push, deleting baselines) without an explicit
+   request. **Traces** (`traces/`) may be deleted without asking only when
+   they are absolutely no longer needed or obsolete (owner, 2026-10-25):
+   no document, note, baseline, tool or open task cites or reads them, and
+   they are superseded (a failed experiment whose cause is understood and
+   written down, a run redone with a later hook or lift). Qualification
+   runs and the runs a note cites as proof stay. Every deletion is listed
+   in the session log (`study/log/`); when in doubt, keep it and ask.
 4. **Game bytes stay in ignored folders.** Game files live in `games/`;
    disassembly, pseudo-C, hex dumps, memory dumps, screenshots and traces live
    in `generated/`, `traces/`, `dumps/`. The agent never writes them to a
