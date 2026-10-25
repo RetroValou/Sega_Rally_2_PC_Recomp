@@ -139,10 +139,18 @@ The central test of M1 and M2.
 
 ## Tooling around the levels 🔨 (before M1, see docs/prior-art.md)
 
-- **Progress report** (`tools/report`): for every function of `analysis/`,
-  the highest level it passes (0 to 4), written as JSON; a stored base and
-  a diff against it in every check, so a change shows what got better and
-  what regressed. Optionally HTML.
+- **Progress report** ✅ (2026-10-25, `tests/report/progress.py`): for
+  every function of `analysis/exe/functions.txt`, the highest level it
+  passes, written to `generated/report/progress.json`; the committed base
+  `tests/report/progress_base.json` (addresses and levels only) and a diff
+  against it; exit 1 when a function goes down. Level 0 here = catalogued
+  with a proof, lifted, its file compiles; level 1 = every instruction form
+  it uses matches the CPU (`forms_difftest.py --reference cpu`), the six
+  explained differences listed per function under `known`. Level 1 tests
+  one synthetic instance of each form, not each instruction of the
+  function. Levels 2 to 4 are read from `generated/report/level<N>.txt`,
+  written by their tools once they exist. First base: 2 509 functions,
+  all at level 1.
 - **Noise map** ✅ (2026-10-25, `tests/oracle/noise.py`, oracle.md § Noise
   map): the fields that differ between oracle runs, with the hook's
   activity or with the heap moved, found from dumps and masked in every

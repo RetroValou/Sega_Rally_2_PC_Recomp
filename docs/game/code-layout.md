@@ -24,8 +24,13 @@ written by `study/tools/crt_tag.py` (~4 s, all modules). Marks: ✅ verified,
   `operator new` at `0x4881f0`).
 - 224 game functions use C++ exception handling. Their FuncInfo lists 607
   entry points (stubs, unwind actions, catch blocks) reached only through
-  the exception tables: `analysis/exe/seeds.txt`. pcrecomp's recovery
-  already has 606 of them; Ghidra's needs them as seeds.
+  the exception tables: `analysis/exe/seeds.txt`. Unseeded, pcrecomp's
+  recovery has 606 of them as aliases (not function starts) and Ghidra 383
+  as functions. ✅ Seeded (2026-10-25: `disasm32.py` and `translator.py
+  --seed-functions`, patch PCR-7; Ghidra through `ListFunctions.py`), all
+  607 are function starts in both, nothing else is lost, and one function
+  (`0x491a10`) ends at the seed `0x491b69` instead of running over it.
+  The catalog gives them the proof `eh-table`.
 
 ## The DLLs ✅ by signature, conservative
 

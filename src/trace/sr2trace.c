@@ -126,6 +126,8 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
             {
                 uint32_t addr, off;
                 int kind = parse_spec(tok[2], &addr, &off);
+                if (strtoul(tok[3], NULL, 0) > SR2T_MAX_REGION)
+                    BAD("region longer than SR2T_MAX_REGION (use dump for larger memory)");
                 if (add_region(t, tok[1], kind, addr, off, (uint32_t)strtoul(tok[3], NULL, 0)))
                     BAD("too many regions");
             }
@@ -393,8 +395,8 @@ static void apply_masks(const sr2t *t, const sr2t_region *r, uint8_t *buf, uint3
 
 static void write_region(sr2t *t, const sr2t_region *r)
 {
-    uint8_t buf[0x4000];
-    uint32_t addr = r->addr, len = r->len < sizeof buf ? r->len : (uint32_t)sizeof buf;
+    uint8_t buf[SR2T_MAX_REGION];
+    uint32_t addr = r->addr, len = r->len;     /* <= SR2T_MAX_REGION (parse_file) */
     if (r->kind == 1) {
         uint32_t ptr;
         if (t->read(r->addr, &ptr, 4, t->user) || !ptr) {

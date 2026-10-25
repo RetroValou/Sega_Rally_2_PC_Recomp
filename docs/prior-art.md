@@ -193,6 +193,13 @@ this PC, ~3 min end to end:
 | mingw i686 `-O2` | 18/18 files compile, 0 error, 126 s |
 | FP semantics of `lift32` | x87 in `double` with libm (`fsincos` → `cos`/`sin`), `rcpss`/`rsqrtps` as exact `1/x`, `1/sqrtf` — what x87.md calls the **portable mode**; `lift32_cpu` has 80-bit x87 for a parity mode |
 
+**With the seeds** (2026-10-25, `analysis/exe/seeds.txt`, 607 exception
+entry points; patch PCR-7 lets `translator.py` take them): pcrecomp 3 442
+starts, Ghidra 2 482 non-thunk; 2 481 in both, 961 pcrecomp only, 1 Ghidra
+only; 166/166 executed caller sites inside a pcrecomp function (124 for
+Ghidra); lift 591 128 lines, 18/18 files compile. Catalog
+(`study/tools/catalog.py`): 2 509 verified, 934 candidates.
+
 Not yet done: running it. Its `native32` host (real Win32 imports) is
 MSVC-only (5 inline-asm blocks: the import bridge, two trampolines, the
 x87 result hand-over); to run under Wine with our cross toolchain it needs

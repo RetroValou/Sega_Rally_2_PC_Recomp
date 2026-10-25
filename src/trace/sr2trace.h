@@ -28,6 +28,7 @@ extern "C" {
 #define SR2T_MAX_FPSITES 64
 #define SR2T_MAX_MASKS 2048
 #define SR2T_MAX_INCLUDE 4         /* include depth */
+#define SR2T_MAX_REGION 0x4000     /* bytes of one traced region */
 
 /* Reads len bytes of guest memory at addr; returns 0 on success, -1 if any
  * byte is unmapped. The original side reads the process, the recompiled side

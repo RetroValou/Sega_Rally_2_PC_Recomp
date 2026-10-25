@@ -16,8 +16,8 @@ pixel hash of each screenshot.
 
 | File | Qualified | Runs |
 |---|---|---|
-| `probe.toml` | 2026-10-25, exe `450e5481…`, hook `7ee32bf1…` (trace format 4, noise masks included) | 3 identical, 49–51 s each |
-| `replay_salu.toml` | 2026-10-25, same | 3 identical, 459–471 s each; gate 1 met on each |
+| `probe.toml` | 2026-10-25, exe `450e5481…`, hook `22fb3871…` (trace format 4, noise masks included) | 3 identical, 46–54 s each |
+| `replay_salu.toml` | 2026-10-25, same | 3 identical, 470–561 s each; gate 1 met on each |
 
 The scenarios include the noise map (`tests/oracle/noise/`): heap
 pointers and hook- or run-dependent bytes are zeroed before hashing, so a

@@ -18,7 +18,7 @@ first. design D1, D7, D8.
 | Milestone | State |
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
-| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 258/265 forms match the real CPU, the rest explained); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 1 902 verified, 1 316 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); the rest listed below |
+| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 509 verified with the exception-table seeds, 934 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: 2 509 functions at level 1, base committed); the rest listed below |
 | M1 … M6 | not started |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -28,10 +28,11 @@ Decisions taken this session (design.md §2): D1 (target = patched game),
 D8 (patcher code recompiled, no diagnostic patch), D9 (lifter: pcrecomp
 first, **to evaluate**), D10 (floating point: `double` + libm, 53-bit).
 
-Oracle: hook `7ee32bf1…` (`tests/oracle/hook/`: `sr2hook.c` core,
+Oracle: hook `22fb3871…` (`tests/oracle/hook/`: `sr2hook.c` core,
 `sr2hook_fp.c` FP study), trace format 4 (masks). Re-qualified 2026-10-25
 with the noise masks (probe ×3, SALU ×3 in `traces/qual5/`, identical,
-gate 1 met); baselines rewritten.
+gate 1 met), again after the code review (`traces/qual6/`, only the hook's
+hash changed); baselines rewritten.
 
 ## Plan of attack (validated by the owner 2026-10-24; design.md §7)
 
@@ -92,6 +93,11 @@ gets its test corpus early.
   between some pairs of runs only: the map is the union of all analysed
   runs. Masked, the state trace is equal in all seven variants on probe
   and SALU.
+- Seeds (2026-10-25): pcrecomp's lifter (`translator.py`) took no seeds,
+  only its disassembler did; PCR-7 adds `--seed-functions`. The 607
+  exception entry points were aliases in pcrecomp and 383 of them functions
+  in Ghidra; seeded, all are starts in both and nothing else is lost.
+  Ghidra names their funclets `Unwind@…`: not FunctionID library names.
 - A run that ends on `timeout` (`run.json` `"end"`) is incomplete: two
   SALU runs of the noise map hit the 900 s timeout while the machine
   swapped (a VS Code Node service at 13 GB, killed by the OOM killer twice
@@ -163,5 +169,9 @@ gets its test corpus early.
   tolerance-based portable mode for replays (D10).
 - Writing our own lifter before pcrecomp's evaluation is concluded (D9).
 - Setting XMM registers from the hook's exception handler under Wine.
+- Testing an instruction form through its first instance only: the first
+  `add r32, i32` of the exe is `add esp, 4`, so the whole form was skipped
+  as an esp writer and never tested (fixed 2026-10-25: a non-esp instance
+  is chosen).
 - Hand-written lists of pointer fields to leave out of traces: the noise
   map finds them (`tests/oracle/noise.py`); rerun it for a new region.

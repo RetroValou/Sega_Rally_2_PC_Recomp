@@ -5,7 +5,9 @@ setup.py) as the lifter for the patched exe (docs/prior-art.md, design D9).
     . extern/env.sh && extern/venv/bin/python study/tools/pcrecomp_eval.py [--skip-build]
 
 Steps, all output in generated/pcrecomp/ (game-derived, never committed):
-1. pcrecomp's disassembler (function catalog) and translator (C, split 250);
+1. pcrecomp's disassembler (function catalog) and translator (C, split 250),
+   both given the entry points of analysis/exe/seeds.txt (reached only
+   through the C++ exception tables, study/tools/crt_tag.py);
 2. the generated C compiled with mingw i686 at -O2 (compile only: the
    native32 host is MSVC-only for now);
 3. the catalog against Ghidra's (study/ghidra/ListFunctions.py): starts in
@@ -31,6 +33,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 PC = os.path.join(ROOT, "extern", "pcrecomp")
 OUT = os.path.join(ROOT, "generated", "pcrecomp")
 EXE = os.path.join(ROOT, "games", "Raw_Comparison", "SEGA RALLY 2.exe")
+SEEDS = os.path.join(ROOT, "analysis", "exe", "seeds.txt")
 PY = sys.executable
 
 
@@ -72,11 +75,14 @@ def executed_callers() -> set[int]:
 
 def main() -> int:
     os.makedirs(os.path.join(OUT, "obj"), exist_ok=True)
-    t = run([PY, os.path.join(PC, "tools", "disasm", "disasm32.py"), EXE, "-o", os.path.join(OUT, "functions.json")],
-            "disasm.log")
+    seeds = [w for w in (line.split("#", 1)[0].strip() for line in open(SEEDS)) if w]
+    seeds_json = os.path.join(OUT, "seeds_exe.json")       # disasm32 takes a JSON list
+    json.dump(seeds, open(seeds_json, "w"))
+    t = run([PY, os.path.join(PC, "tools", "disasm", "disasm32.py"), EXE, "-o", os.path.join(OUT, "functions.json"),
+             "--seed-functions", seeds_json], "disasm.log")
     print(f"1. disassembly: {t:.0f} s")
     t = run([PY, os.path.join(PC, "tools", "lift", "translator.py"), EXE, "--all", "-o", os.path.join(OUT, "lift"),
-             "--split", "250"], "lift.log")
+             "--split", "250", "--seed-functions", SEEDS], "lift.log")
     srcs = sorted(glob.glob(os.path.join(OUT, "lift", "*.c")))
     lines = sum(sum(1 for _ in open(f)) for f in srcs)
     print(f"   lift: {t:.0f} s, {len(srcs)} files, {lines} lines of C")
@@ -93,8 +99,8 @@ def main() -> int:
     pc_starts = {f["address"] for f in cat if f.get("entry_kind") == "start"}
     pc_inside = ranges([(f["address"], f["end"]) for f in cat])
     gh_path = os.path.join(OUT, "ghidra_functions.json")
-    if not os.path.exists(gh_path):
-        subprocess.run([os.path.join(ROOT, "study", "ghidra", "run.sh"), EXE, "ListFunctions.py", gh_path],
+    if not os.path.exists(gh_path) or "seeded" not in json.load(open(gh_path)):
+        subprocess.run([os.path.join(ROOT, "study", "ghidra", "run.sh"), EXE, "ListFunctions.py", gh_path, SEEDS],
                        cwd=ROOT, capture_output=True)
     gh = json.load(open(gh_path))["functions"]
     gh_starts = {f["entry"] for f in gh if not f["thunk"]}

@@ -21,7 +21,9 @@ pcrecomp and run as C, against Unicorn, from several machine states.
    compared; each form runs in its own lifted program. Unicorn is not a reference for x87 transcendentals nor SSE
    estimates (docs/game/x87.md): those forms are reported apart.
 
-Writes a report to generated/pcrecomp/forms_report.json; prints counts and
+Writes a report to generated/pcrecomp/forms_report_<reference>.json and the
+forms each function uses to forms_by_function.json (for the progress report,
+tests/report/progress.py); prints counts and
 mnemonics only (rules.md #9). Needs extern/pcrecomp (setup.py), gcc,
 i686-w64-mingw32-as.
 """
@@ -108,10 +110,12 @@ def forms() -> dict:
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     md.detail = True
     seen = {}
+    by_function = {}
     for f in cat:
         if f.get("entry_kind") != "start":
             continue
         lo, hi = f["address"], f["end"]
+        mine = by_function.setdefault(f"0x{lo:08x}", set())
         for i in md.disasm(img[lo - base:hi - base + 1], lo):
             if i.address > hi:
                 break
@@ -122,10 +126,16 @@ def forms() -> dict:
                                                                     "stosw", "cmpsb", "cmpsd", "scasb", "scasd",
                                                                     "lodsb", "lodsd") else ""
             key = pre + mn + " " + ",".join(op_kind(i, o) for o in i.operands)
-            if key not in seen:
-                seen[key] = {"mn": mn, "rep": bool(pre), "text": f"{i.mnemonic} {i.op_str}".strip(), "count": 0,
-                             "writes_esp": any(i.reg_name(r) in ("esp", "sp") for r in i.regs_access()[1])}
+            esp = any(i.reg_name(r) in ("esp", "sp") for r in i.regs_access()[1])
+            # the instance tested is one that does not write esp when the form has one
+            # (the first `add r32, i32` met is `add esp, 4`: the whole form went untested)
+            if key not in seen or (seen[key]["writes_esp"] and not esp):
+                seen[key] = {"mn": mn, "rep": bool(pre), "text": f"{i.mnemonic} {i.op_str}".strip(),
+                             "count": seen.get(key, {}).get("count", 0), "writes_esp": esp}
             seen[key]["count"] += 1
+            mine.add(key)
+    json.dump({a: sorted(v) for a, v in by_function.items()},
+              open(os.path.join(OUT, "forms_by_function.json"), "w"))
     return seen
 
 
@@ -295,7 +305,8 @@ def main() -> int:
         print(f"negative control: {caught}/{len(set(owner))} forms caught as different (all should be, "
               f"except pairs that happen to compute the same thing)")
         return 0 if caught >= 0.9 * len(set(owner)) else 1
-    json.dump(report, open(os.path.join(OUT, f"forms_report_{args.reference}.json"), "w"), indent=1)
+    part = "_partial" if args.filter or args.limit else ""      # a filtered run never replaces the full report
+    json.dump(report, open(os.path.join(OUT, f"forms_report_{args.reference}{part}.json"), "w"), indent=1)
     print(f"forms in the exe: {len(fs)}; tested {report['tested']} ({len(cases)} cases); "
           f"not assembled {len(not_asm)}; skipped (write esp) {len(report['skipped_esp'])}")
     print(f"reference: {args.reference}")

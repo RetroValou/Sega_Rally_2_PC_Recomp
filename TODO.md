@@ -18,9 +18,10 @@ function catalog with proofs (`study/tools/catalog.py` →
       format v4) included by every scenario; masked traces equal in all
       variants on probe and SALU (docs/testing/oracle.md § Noise map).
       Left: question #12 (1x vs 4x fields), #13's writer.
-- [ ] **Progress report** — per function of `analysis/exe/functions.txt`,
-      the highest test level it passes (recomp-tests.md levels 0–4), as
-      JSON with a stored base and a diff against it.
+- [x] **Progress report** — `tests/report/progress.py`, base
+      `tests/report/progress_base.json`: 2 509 functions, all at level 1.
+      Levels 2–4 come from `generated/report/level<N>.txt` once their
+      tools write them (M1's substitution writes level 3).
 - [x] **CRT tagging** — `study/tools/crt_tag.py` → `analysis/*/library.txt`,
       `regions.toml`, `seeds.txt` (docs/game/code-layout.md): exe library
       `0x488100`–`0x4924c0` by the call graph; DLLs by masked byte
@@ -28,8 +29,10 @@ function catalog with proofs (`study/tools/catalog.py` →
       points. pcrecomp's `classify` tools are Gunman-specific, no MSVC 6
       FunctionID database exists. Left: question #16 (an unknown shared
       block in the screen DLLs; miscdll, spcArcdll untagged).
-- [ ] Feed `analysis/*/seeds.txt` to the catalog (`study/tools/catalog.py`)
-      and to Ghidra's recovery.
+- [x] Feed `analysis/exe/seeds.txt` to the catalog and both recoveries
+      (PCR-7: `translator.py --seed-functions`; `ListFunctions.py <seeds>`):
+      2 509 verified, 934 candidates (were 1 902 / 1 316). The DLLs' seeds
+      follow when the DLLs are catalogued.
 - [ ] **Demos and menu paths as scenarios** — the attract mode's `.REP`
       demos (probe shows one at step 1666) and the menu paths, each with a
       baseline in `tests/oracle/expected/`; check decision D10 on more than
@@ -42,7 +45,7 @@ function catalog with proofs (`study/tools/catalog.py` →
 - [ ] Level 0 checks still missing: decoder consensus (pcrecomp vs Ghidra
       vs capstone on every instruction), lifter determinism (two runs,
       identical output), the importer's hash and section checks.
-- [ ] Confirm or drop the 1 316 candidate functions
+- [ ] Confirm or drop the 934 candidate functions
       (`study/exe_function_candidates.txt`): by execution (hook) or reading.
 
 ## M1 — one lifted function inside the running game

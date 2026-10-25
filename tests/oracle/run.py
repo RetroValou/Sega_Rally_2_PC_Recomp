@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import argparse
 import datetime
+import fcntl
 import hashlib
 import json
 import os
@@ -33,7 +34,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from common import (EXE, HOOK_DIR, HOOK_DLL, RAW, RECOMP_BIN, ROOT, TRACES, WINE, WINESERVER,  # noqa: E402
+from common import (EXE, HOOK_DIR, HOOK_DLL, PRISTINE, RAW, RECOMP_BIN, ROOT, TRACES, WINE, WINESERVER,  # noqa: E402
                     md5, require, reset_state, wine_env, wine_version, winpath)
 
 
@@ -139,6 +140,14 @@ def main() -> int:
         require(RECOMP_BIN, "no recompiled build yet (scripts/build.py --platform linux)")
         cmd = [str(RECOMP_BIN)]
 
+    # one run at a time: every run resets and writes games/Raw_Comparison and
+    # its Wine prefix; a second run waits for the first instead of corrupting it
+    lock = open(PRISTINE / "run.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        log("another run holds games/Raw_Comparison: waiting")
+        fcntl.flock(lock, fcntl.LOCK_EX)
     removed = reset_state()
     for src, dest in scenario_puts(scenario):
         shutil.copy2(src, RAW / dest)

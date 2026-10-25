@@ -482,7 +482,7 @@ static void wrap_dinput(void *di)
 /* ------------------------------------------------------------ setup */
 static void install(void)
 {
-    char scen[MAX_PATH], err[256], buf[16];
+    char scen[MAX_PATH] = "", err[256] = "", buf[16];
     IMAGE_DOS_HEADER *dos = (IMAGE_DOS_HEADER *)GetModuleHandleA(NULL);
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)((uint8_t *)dos + dos->e_lfanew);
     LARGE_INTEGER now;

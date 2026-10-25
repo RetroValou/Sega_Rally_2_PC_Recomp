@@ -43,6 +43,7 @@ drop the patches of the bugs it reports fixed, rebase the others, update
 | `0004-narrow-scas-cmps-compare-left-aligned.patch` (PCR-4) | byte/word `scas`/`cmps` compare zero-extended at 32 bits: SF, OF wrong | 0x90 vs 0x10: SF 0 vs 1 | 49 | elements left-aligned, `FK_NARROW(FK_CMP, …)` | present at `944e296f` |
 | `0005-fsincos-leaves-cos-on-top.patch` (PCR-5) | `fsincos` leaves the sine on top; the CPU leaves the cosine (`lift32_cpu` was right) | `fld 0.5; fsincos`: ST0 0.479 vs 0.878 | 3 sites, the rotation-matrix builders (~43 000 runs per SALU race) | ST0 = sin, then push cos | present at `944e296f` |
 | `0006-fprem1-is-the-IEEE-remainder.patch` (PCR-6) | `fprem1` lifted as `fmod`; it is the IEEE remainder | 8 rem 3: 2 vs −1 | 2 (CRT) | C `remainder` | present at `944e296f` |
+| `0007-translator-takes-seed-functions.patch` (PCR-7) | not a bug, a missing option: `disasm32.py` takes `--seed-functions`, `translator.py` (the lifter) does not, so entry points reached only through the C++ exception tables are lifted as aliases at best | 607 entry points of `analysis/exe/seeds.txt`: 0 function starts unseeded, 607 seeded | — | `--seed-functions FILE` (repeatable): a JSON list as for `disasm32.py`, or one address per line with `#` comments; added to the entry point and exports | absent at `944e296f` |
 
 Measured with all six (2026-10-24): `forms_difftest.py` 260/265 forms equal
 to Unicorn and **258/265 equal to this machine's CPU** (`--reference cpu`,

@@ -40,6 +40,7 @@ car objects through the car table 0x4d64bc (0x800 bytes each).
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import re
 import subprocess
@@ -205,6 +206,10 @@ def cmd_analyse(args) -> int:
     roots = [f.resolve() for f in args.folder]
     for root in roots:
         runs = {d.name: dumps_of(d) for d in sorted(root.iterdir()) if d.is_dir() and (d / "trace.txt").exists()}
+        for name in runs:       # a run cut by its timeout lacks its last dumps (2026-10-25)
+            end = json.loads((root / name / "run.json").read_text()).get("end") if (root / name / "run.json").exists() else None
+            if end != "quit":
+                raise SystemExit(f"{root.relative_to(ROOT)}/{name} ended on {end!r}, not 'quit': rerun it")
         if "base1" not in runs:
             raise SystemExit(f"no base1 run under {root}")
         print(f"== {root.relative_to(ROOT)}: " + ", ".join(f"{n} {len(r)} dumps" for n, r in runs.items()))

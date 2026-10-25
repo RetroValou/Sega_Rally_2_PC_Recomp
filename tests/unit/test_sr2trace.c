@@ -180,6 +180,13 @@ int main(int argc, char **argv)
     fclose(f);
     CHECK(sr2t_load(&t, path, err, sizeof err) == -1 && strstr(err, "too deep"));
 
+    /* a region larger than the hashing buffer is refused, not truncated */
+    snprintf(path, sizeof path, "%s/scenario_big.txt", dir);
+    f = fopen(path, "w");
+    fputs("trace ok 0x1000 0x4000\ntrace big 0x1000 0x4001\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == -1 && strstr(err, ":2:") && strstr(err, "SR2T_MAX_REGION"));
+
     printf("%s (%d failure(s))\n", failures ? "FAILED" : "ok", failures);
     return failures != 0;
 }
