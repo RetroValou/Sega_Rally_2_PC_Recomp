@@ -169,6 +169,10 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - sr2sub.dll split (2026-10-26): `sub_rt.c` the bridge, `sub_diag.c` the
   diagnostics and censuses, written with CreateFile/WriteFile and
   VirtualAlloc only (no C heap while the game runs).
+- The candidates are in sr2sub.dll too (2026-10-26), always on, never
+  installed: a call from lifted code runs their lifted body (a call proves
+  an entry). On probe none is called from lifted code: after the hook is
+  installed, all exe code but the hook's instruments already runs lifted.
 - Byte classification (M2a): .text 75.1 % verified functions, 20.7 %
   candidate functions (not substituted yet), 0.4 % unknown
   (`analysis/exe/byteclass.txt`).

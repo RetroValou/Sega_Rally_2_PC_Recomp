@@ -21,7 +21,10 @@ Without --all: the requested functions (and with --closure their direct
 callees, recursively, always on). With --all: every verified function of
 analysis/exe/functions.txt that pcrecomp lifted and that is at least 5
 bytes long (the hook's jmp rel32); which of them a run substitutes is the
-list given at run time (SR2SUB_LIST, run.py). Calls through a pointer go
+list given at run time (SR2SUB_LIST, run.py). Every other function pcrecomp
+lifted (the catalog's candidates) is in the DLL too, always on but never
+installed: lifted code that calls one (a call proves an entry) runs its
+lifted body, real code that jumps into one stays real. Calls through a pointer go
 to the switch of a lifted function, or to real code (imports included).
 --estimate host makes rcpss/rsqrtps run the host's own instruction
 (pcrecomp patch PCR-8) instead of the exact value.
@@ -86,6 +89,9 @@ def main() -> int:
                 skipped["shorter than 5 bytes"] += 1
             else:
                 roots.append(name)
+        listed = set(roots) | {f"sub_{int(l.split()[0], 16):08X}" for l in CATALOG.read_text().splitlines()
+                               if l.startswith("0x")}
+        always_on = sorted(n for n in code if n not in listed)
     else:
         roots = list(dict.fromkeys(f"sub_{int(a, 16):08X}" for a in args.addr))
         missing = [r for r in roots if r not in code]
@@ -139,7 +145,8 @@ def main() -> int:
                 f"unsigned char sr2sub_on[{max(1, len(lifted))}];",
                 f"unsigned char sr2sub_hit[{max(1, len(lifted))}];", ""]
     (out / "sub_roots.c").write_text("\n".join(roots_c))
-    print(f"[extract] {len(roots)} entr{'y' if len(roots) == 1 else 'ies'}, {len(lifted)} lifted, "
+    print(f"[extract] {len(roots)} entr{'y' if len(roots) == 1 else 'ies'}, {len(lifted)} lifted "
+          f"({len(always_on)} always on), "
           f"{len(real)} callees real, {nfiles} files -> {out}"
           + "".join(f"; {v} skipped ({k})" for k, v in skipped.items() if v))
     return 0
