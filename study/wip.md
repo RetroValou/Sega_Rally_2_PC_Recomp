@@ -28,7 +28,10 @@ RNG 696 calls equal, `--fault` caught (rng region); atan2 6 793 equal;
 rcp 6 938 exact: a shot differs, host estimate: equal; rsqrt 5 116 exact:
 cars differ from step 1854, host: equal (question #15); rotations 6 084
 each, the three together equal; the seven together equal. SALU and attract
-with the RNG, SALU with the seven: running. Not committed yet: hook v6
+with the RNG: equal; SALU with the seven (host estimates): equal, gate 1
+met, 341 525 calls; attract with the RNG: running. Early stop and
+bisection done (bisect.py found the two exact-estimate culprits in 11
+runs). Not committed yet: hook v6
 and sr2sub, PCR-8.
 
 **Built:**

@@ -125,9 +125,12 @@ The central test of M1 and M2.
   probe with exact `rsqrt` stops at step 1854 after 16.5 s (a full probe
   run ~80 s); a correct substitution runs to `quit`. subst.py uses it by
   default (`--full` to go on).
-- **Automatic bisection**: when a set of substituted functions diverges,
-  half of them are switched off, then a quarter, and so on: about 12 runs
-  find the culprit among 3 000, without anyone looking.
+- **Automatic bisection** ✅ (2026-10-25, `tests/oracle/bisect.py`): the
+  set, then both halves at once on the slots, each failing half again,
+  down to single functions; every culprit is found, and a set failing
+  while both halves pass is reported as an interaction. Checked on a known
+  answer: the 7 M1 functions with exact SSE values on probe → culprits
+  `0x46b5a0` and `0x46b770`, 11 runs, 5 min.
 - **Shadow execution** (after bisection works): at each call the hook runs
   the original, records its effects, restores the state, runs the
   recompiled function and compares. The faulty function is found at its

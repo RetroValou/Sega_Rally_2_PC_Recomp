@@ -39,12 +39,13 @@ the ddraw recorder deterministic (two records identical).
       (atan2), `0x46b5a0` (rcp), `0x46b770` (rsqrt normalisation: question
       #15 answered, the CPU's estimate is needed: PCR-8), the rotations
       `0x4797b0`/`0x479850`/`0x4798f0`: each equal on probe, all seven
-      together on probe; SALU and attract running.
+      together on probe and on SALU (gate 1 met, 341 525 calls).
 - [ ] Re-qualify the oracle with hook v6 (`qualify.py --write`).
 - [ ] Callbacks into real code from lifted code (pcrecomp's `runtime/hybrid`
       is MSVC `__asm`: port its call_machine to GCC as a patch, or ours),
       then functions with indirect calls and calls to unlifted code.
-- [ ] Automatic bisection over sets of substituted functions.
+- [x] Automatic bisection over sets of substituted functions
+      (`tests/oracle/bisect.py`).
 - [ ] Decide D9 (pcrecomp stays the lifter or not) on these runs.
 
 ## M2a — the whole exe lifted, inside the original process (2–4 weeks)
