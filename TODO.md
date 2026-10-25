@@ -20,10 +20,15 @@ function catalog with proofs (`study/tools/catalog.py` →
 - [ ] **Progress report** — per function of `analysis/exe/functions.txt`,
       the highest test level it passes (recomp-tests.md levels 0–4), as
       JSON with a stored base and a diff against it.
-- [ ] **CRT tagging** — mark the statically linked MSVC CRT in the exe and
-      the screen DLLs (Ghidra FunctionID names only 30 functions: try byte
-      signatures of the CRT routines found so far, or pcrecomp's
-      `classify` tools).
+- [x] **CRT tagging** — `study/tools/crt_tag.py` → `analysis/*/library.txt`,
+      `regions.toml`, `seeds.txt` (docs/game/code-layout.md): exe library
+      `0x488100`–`0x4924c0` by the call graph; DLLs by masked byte
+      signatures; the C++ exception funclets and their 607 (exe) entry
+      points. pcrecomp's `classify` tools are Gunman-specific, no MSVC 6
+      FunctionID database exists. Left: question #16 (an unknown shared
+      block in the screen DLLs; miscdll, spcArcdll untagged).
+- [ ] Feed `analysis/*/seeds.txt` to the catalog (`study/tools/catalog.py`)
+      and to Ghidra's recovery.
 - [ ] **Demos and menu paths as scenarios** — the attract mode's `.REP`
       demos (probe shows one at step 1666) and the menu paths, each with a
       baseline in `tests/oracle/expected/`; check decision D10 on more than

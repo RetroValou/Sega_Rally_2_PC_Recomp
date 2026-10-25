@@ -18,7 +18,7 @@ first. design D1, D7, D8.
 | Milestone | State |
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
-| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 258/265 forms match the real CPU, the rest explained); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 1 902 verified, 1 316 candidates; Ghidra's FunctionID names only 30 CRT functions); the rest listed below |
+| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 258/265 forms match the real CPU, the rest explained); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 1 902 verified, 1 316 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); the rest listed below |
 | M1 … M6 | not started |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -122,6 +122,16 @@ gets its test corpus early.
   host is MSVC-only.
 - Stock BINDATA has 3 554 files (3 583 was a patched install); MainMode.dll
   is MODE SELECT, not the race.
+- The exe's MSVC library is one block, `0x488100`–`0x4924c0` (7 %): the
+  library never calls game code (only the CRT entry calls WinMain), so the
+  call graph bounds it. The C++ exception funclets follow (`0x4924c0`–
+  `0x4946ca`, 224 FuncInfo, 607 entry points reached only through the
+  exception tables: `analysis/exe/seeds.txt`). The call-graph method fails
+  on the screen DLLs (small, loosely connected game part); masked byte
+  signatures of the exe's library functions work there: each screen DLL
+  carries its own ~200 library functions, often half its code.
+- pcrecomp's `classify` tools are specific to its first game; no MSVC 6
+  FunctionID database exists for Ghidra.
 - Code size: 2.2 MB of x86 in 32 modules, 589 KB in the exe; ~27 500 x87
   instructions; 12 572 indirect calls.
 

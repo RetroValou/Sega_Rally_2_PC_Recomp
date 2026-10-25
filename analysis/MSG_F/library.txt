@@ -1,0 +1,37 @@
+# Statically linked MSVC library functions of MSG_F.dll (patched target).
+# Written by study/tools/crt_tag.py. Proof per entry: sig = same masked bytes as a
+# function of the exe's library region (analysis/exe/regions.toml); called = called
+# directly by a library function. Untagged code may still be library (conservative).
+# start      proof
+0x100021ea sig
+0x10002216 called
+0x1000227d called
+0x100022dc called
+0x10002330 sig
+0x10002410 sig
+0x10002638 sig
+0x10002682 sig
+0x100026b5 sig
+0x100026de sig
+0x10002880 sig
+0x10002f70 sig
+0x10002fe7 sig
+0x1000333b sig
+0x10003644 called
+0x100036f5 sig
+0x100037f0 called
+0x10003ae8 called
+0x10003cf0 called
+0x10003ea0 sig
+0x10003f9e called
+0x10003fc0 sig
+0x10004018 sig
+0x1000405a sig
+0x100040ee called
+0x100041e8 sig
+0x1000440c sig
+0x10004437 sig
+0x100046c4 sig
+0x10004740 sig
+0x10004e55 called
+0x10004f54 called

@@ -1,0 +1,15 @@
+# Entry points of Title.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x1000725a)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x1000fe0a
+0x100139d0
+0x100139d8
+0x100139e3
+0x100139f0
+0x100139f8
+0x10013a10
+0x10013a1b
+0x10013a30
+0x10013a3b
+0x10013a50

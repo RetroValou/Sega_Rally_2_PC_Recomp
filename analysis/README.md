@@ -16,7 +16,9 @@ that module's own (DLLs at their preferred base `0x10000000`).
 | `modules.toml` | every module: file, size, MD5, base, relocations, timestamp, role |
 | `<module>/symbols.toml` | address → name, kind, what it does, proof |
 | `exe/functions.txt` | the verified functions of the exe: start, end, proof (both recoveries agree, or seen running), CRT name when Ghidra recognises one — `study/tools/catalog.py` |
-| `<module>/seeds.txt` | entry points automatic analysis misses (to come) |
+| `<module>/seeds.txt` | entry points automatic analysis misses: so far the C++ exception funclets (handler stubs, unwind actions, catch blocks) read from each FuncInfo — `study/tools/crt_tag.py` |
+| `<module>/library.txt` | functions of the statically linked MSVC library (CRT and C++ library), with the proof of each (same masked bytes as an exe library function, or called by one) — `study/tools/crt_tag.py`; conservative: untagged code may still be library |
+| `<module>/regions.toml` | code regions: the exe's library region (call graph), the C++ exception funclets at the end of `.text` (every module that has them) — `study/tools/crt_tag.py` |
 | `<module>/jumptables.txt`, `vtables.txt` | indirect targets (to come) |
 | `<module>/overrides.toml` | functions replaced by native code (to come) |
 | `hooks.toml` | interception points: time, files, input, rendering (to come) |

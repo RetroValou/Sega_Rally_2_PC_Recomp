@@ -1,0 +1,16 @@
+# Code regions of SEGA RALLY 2.exe (patched target). Written by study/tools/crt_tag.py.
+# Only verified entries (rules.md #13).
+
+[[region]]
+start = 0x488100
+end = 0x4924c0
+kind = "library"
+what = "statically linked MSVC run-time and C++ library"
+proof = "crt_tag.py: capstone sweep of .text; no direct call from [start, end) lands below start except the entry 0x488b46 calling 0x440340; the 30 FunctionID names of functions.txt are inside"
+
+[[region]]
+start = 0x4924c0
+end = 0x4946ca
+kind = "eh_funclets"
+what = "C++ exception funclets of the game (.text$x): unwind actions, catch blocks, handler stubs; reached only through the FuncInfo tables"
+proof = "crt_tag.py: 224 stubs mov eax, FuncInfo; jmp 0x48829a with FuncInfo magic 0x19930520"

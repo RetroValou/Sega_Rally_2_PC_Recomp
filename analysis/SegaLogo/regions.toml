@@ -1,0 +1,9 @@
+# Code regions of SegaLogo.dll (patched target). Written by study/tools/crt_tag.py.
+# Only verified entries (rules.md #13).
+
+[[region]]
+start = 0x100104f0
+end = 0x1001055a
+kind = "eh_funclets"
+what = "C++ exception funclets of the game (.text$x): unwind actions, catch blocks, handler stubs; reached only through the FuncInfo tables"
+proof = "crt_tag.py: 4 stubs mov eax, FuncInfo; jmp 0x10003e0a with FuncInfo magic 0x19930520"

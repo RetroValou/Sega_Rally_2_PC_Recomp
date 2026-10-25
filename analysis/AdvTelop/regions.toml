@@ -1,0 +1,9 @@
+# Code regions of AdvTelop.dll (patched target). Written by study/tools/crt_tag.py.
+# Only verified entries (rules.md #13).
+
+[[region]]
+start = 0x10011590
+end = 0x1001174a
+kind = "eh_funclets"
+what = "C++ exception funclets of the game (.text$x): unwind actions, catch blocks, handler stubs; reached only through the FuncInfo tables"
+proof = "crt_tag.py: 12 stubs mov eax, FuncInfo; jmp 0x10007daa with FuncInfo magic 0x19930520"

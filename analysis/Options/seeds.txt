@@ -1,0 +1,24 @@
+# Entry points of Options.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x1000f06a)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x10017bba
+0x100186e0
+0x100186e8
+0x100186f3
+0x100186fe
+0x10018709
+0x10018720
+0x1001872b
+0x10018736
+0x10018741
+0x1001874c
+0x10018757
+0x10018770
+0x1001877b
+0x10018786
+0x10018790
+0x1001879b
+0x100187b0
+0x100187bb
+0x100187d0

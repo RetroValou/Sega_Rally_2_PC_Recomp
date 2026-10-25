@@ -1,0 +1,12 @@
+# Entry points of VendorLogo.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x1000313a)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x10008baa
+0x1000fde0
+0x1000fdeb
+0x1000fe00
+0x1000fe0b
+0x1000fe20
+0x1000fe2b
+0x1000fe40

@@ -12,6 +12,7 @@
 | [game/replays.md](game/replays.md) | replay formats, SALU.SR2, use as the oracle |
 | [game/formats.md](game/formats.md) | file formats |
 | [game/address-map.md](game/address-map.md) | addresses: verified table, then second-hand map, other builds |
+| [game/code-layout.md](game/code-layout.md) | game code vs statically linked MSVC library vs C++ exception funclets, per module |
 | [game/x87.md](game/x87.md) | floating point: inventory, precision in force, C vs x87 per site (in progress) |
 | [game/patcher.md](game/patcher.md) | sr2-patcher, and the patches allowed in `games/Raw_Comparison` |
 | [game/sources.md](game/sources.md) | where each kind of fact comes from, verification log, corrections |

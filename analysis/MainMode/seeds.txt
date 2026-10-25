@@ -1,0 +1,19 @@
+# Entry points of MainMode.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10007a98)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x100105fa
+0x100142e0
+0x100142eb
+0x100142f9
+0x10014310
+0x10014318
+0x10014330
+0x1001433b
+0x10014350
+0x1001435b
+0x10014370
+0x10014378
+0x10014390
+0x10014398
+0x100143b0

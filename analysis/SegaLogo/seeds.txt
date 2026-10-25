@@ -1,0 +1,12 @@
+# Entry points of SegaLogo.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10003e0a)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x1000b5aa
+0x100104f0
+0x100104fb
+0x10010510
+0x1001051b
+0x10010530
+0x1001053b
+0x10010550
