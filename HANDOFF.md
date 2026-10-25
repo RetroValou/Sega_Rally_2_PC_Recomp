@@ -18,17 +18,17 @@ first. design D1, D7, D8.
 | Milestone | State |
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
-| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 989 verified (both tools, exception tables, vtables, direct calls, execution), 454 candidates found by pcrecomp alone; each count defined in docs/prior-art.md; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: the 2 989 verified functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
+| **M0b** tools and methods | **done** (closed by phase 0): function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 989 verified (both tools, exception tables, vtables, direct calls, execution), 454 candidates found by pcrecomp alone; each count defined in docs/prior-art.md; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: the 2 989 verified functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
 | **Phase 0** (close M0b) | **done** 2026-10-25: runs in parallel (slots, 4 by default), `qualify.py` (passed), hook v5 re-qualified and baselines rewritten, ddraw recorder deterministic, attract scenario (the 12 ADV demos) with a baseline, coverage of the candidates (67 run) |
-| **M1** | in progress: `substitute` works (hook v6, sr2sub.dll, subst.py). The 7 M1 functions lifted by pcrecomp equal the probe baseline, alone and together; question #15 answered (the CPU's `rsqrtps` estimate is needed: PCR-8). SALU with all seven: equal, gate 1 met (341 525 substituted calls). Per-step checkpoints (`expected/*.steps`), `run.py --early-stop`, `tests/oracle/bisect.py` done. Hook v6 qualified. Lifted → real calls work (three functions with real callees equal on probe). Left: D9; study/wip.md |
-| M1 … M6 | not started; plan re-validated 2026-10-25 (design.md §7: M1, M2a exe in-process, M2b DLLs with D12, M3 native) |
+| **M1** | **done** 2026-10-25: `substitute` works (hook v6, sr2sub.dll, subst.py). The 7 M1 functions lifted by pcrecomp equal the probe baseline, alone and together; question #15 answered (the CPU's `rsqrtps` estimate is needed: PCR-8). SALU with all seven: equal, gate 1 met (341 525 substituted calls). Per-step checkpoints (`expected/*.steps`), `run.py --early-stop`, `tests/oracle/bisect.py` done. Hook v6 qualified. Lifted → real calls work (four functions with real callees equal on probe). **Exit criterion met; D9 decided by the owner: pcrecomp stays the lifter.** Next: M2a |
+| M2a … M6 | M2a next (every exe function substituted in-process); plan re-validated 2026-10-25 (design.md §7: M2a exe in-process, M2b DLLs with D12, M3 native) |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
 (owner, 2026-10-25: kept local, not sent upstream until the end).
 
 Decisions (design.md §2): D1 (target = patched game), D8 (patcher code
-recompiled, no diagnostic patch), D9 (lifter: pcrecomp first, decided at
-M1), D10 (floating point: `double` + libm, 53-bit), D12 (2026-10-25:
+recompiled, no diagnostic patch), D9 (lifter: pcrecomp with our patches,
+decided by the owner 2026-10-25 at M1's end), D10 (floating point: `double` + libm, 53-bit), D12 (2026-10-25:
 relocated addresses as `BASE_<module> + offset`; fixed bases natively).
 
 Oracle: hook `db21d26c…` (**v6**) qualified 2026-10-25 (`tests/oracle/hook/`:
@@ -206,7 +206,7 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - The HUD lap timer `0x5b227c` as a lap time.
 - 24-bit (`float`-only) arithmetic in the recompiled game, or a
   tolerance-based portable mode for replays (D10).
-- Writing our own lifter before pcrecomp's evaluation is concluded (D9).
+- Writing our own lifter (D9: pcrecomp kept, owner 2026-10-25).
 - Setting XMM registers from the hook's exception handler under Wine.
 - Exact `1/x`, `1/sqrtf` for the SSE estimates in a parity build (D10).
 - Testing an instruction form through its first instance only: the first

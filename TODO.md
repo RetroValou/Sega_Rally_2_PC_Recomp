@@ -28,7 +28,7 @@ the ddraw recorder deterministic (two records identical).
       baselines rewritten).
 - [x] Commit, with the attract baseline.
 
-## M1 — one lifted function inside the running game (~1 week)
+## M1 — one lifted function inside the running game (done 2026-10-25)
 
 - [x] Hook directive `substitute <addr>` (trace format v6): sr2sub.dll
       (`tests/oracle/sub`), registers, private stack, x87 stack and XMM
@@ -47,7 +47,7 @@ the ddraw recorder deterministic (two records identical).
       reentrant.
 - [x] Automatic bisection over sets of substituted functions
       (`tests/oracle/bisect.py`).
-- [ ] Decide D9 (pcrecomp stays the lifter or not) on these runs.
+- [x] D9 decided by the owner (2026-10-25): pcrecomp stays the lifter.
 
 ## M2a — the whole exe lifted, inside the original process (2–4 weeks)
 
@@ -121,6 +121,6 @@ registers under Wine), #16.
 
 ## Not decided yet
 
-- Whether pcrecomp stays our lifter (design D9): decided at M1.
+- (decided 2026-10-25) D9: pcrecomp stays the lifter, with our patches.
 - (decided 2026-10-25) The SSE estimates' half of D10: the recording
   CPU's estimates bit for bit (docs/game/x87.md).
