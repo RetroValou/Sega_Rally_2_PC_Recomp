@@ -1,14 +1,23 @@
-"""Paths and helpers shared by the oracle scripts (run, compare) and mirrored in scripts/patch_game.py."""
+"""Paths and helpers shared by the oracle scripts (run, compare, noise). The
+game folder's layout (exe name, files the game writes, the hook) is
+scripts/patch_game.py's, which builds it: imported from there, not copied."""
 from __future__ import annotations
 
-import hashlib
 import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from patch_game import EXE, HOOK_DIR, HOOK_DLL, MUTABLE, md5  # noqa: E402
+
+__all__ = ["EXE", "HOOK_DIR", "HOOK_DLL", "MUTABLE", "md5", "ROOT", "GAMES", "RAW", "PRISTINE", "EXTERN", "WINE",
+           "WINESERVER", "WINEPREFIX", "RECOMP_BIN", "TRACES", "winpath", "wine_env", "wine_version", "require",
+           "reset_state"]
+
 GAMES = ROOT / "games"
 RAW = GAMES / "Raw_Comparison"
 PRISTINE = RAW / ".pristine"            # the mutable files as built, restored before each run
@@ -16,24 +25,8 @@ EXTERN = ROOT / "extern"
 WINE = EXTERN / "wine" / "bin" / "wine"
 WINESERVER = EXTERN / "wine" / "bin" / "wineserver"
 WINEPREFIX = EXTERN / "wine-prefix"
-HOOK_DIR = ROOT / "tests" / "oracle" / "hook"
-HOOK_DLL = ROOT / "build" / "hook" / "dinput.dll"
 RECOMP_BIN = ROOT / "build" / "linux" / "sr2"
 TRACES = ROOT / "traces"
-EXE = "SEGA RALLY 2.exe"
-EXE_MD5 = "51b3da97c3c73611d3516b65bb684cb5"
-
-# Files of the game that the game itself writes: restored from PRISTINE before
-# every run, so every run starts from the same state.
-MUTABLE = ("SR2.CFG", "SR2.DSP", "SR2_SAVE.DAT", "MPDATA.DAT", "MPDATA.TMP")
-
-
-def md5(path: Path) -> str:
-    h = hashlib.md5()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
 
 
 def winpath(p: Path) -> str:

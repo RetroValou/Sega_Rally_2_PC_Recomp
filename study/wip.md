@@ -15,12 +15,15 @@ instead of writing one.
 **Done** (docs/prior-art.md § pcrecomp on our exe; `study/tools/pcrecomp_eval.py`
 reproduces it in ~3 min): recovery 2 834 functions, 151/151 executed sites
 covered (Ghidra 113); whole exe lifted (590 561 lines); 18/18 files compile
-with mingw i686 -O2; 39 unimplemented instructions.
+with mingw i686 -O2; 39 unimplemented instructions. With the exception
+seeds (2026-10-25, PCR-7): 3 442 functions, 166/166 sites (Ghidra 124),
+591 128 lines, 18/18 compile.
 
 **Level 1 done 2026-10-24** (`study/tools/forms_difftest.py`, ~20 s):
 pcrecomp's own suite passes on Linux (372/372, with `pcrecomp_cc.sh` for
 libm). Our exe has 267 instruction forms (control flow and esp writers
-apart: 265 tested, 8 states each, 2 120 cases, in a realistic context: a
+apart: 265 tested, 8 states each, 2 120 cases; since 2026-10-25 all 267,
+the esp writers through a non-esp instance, in a realistic context: a
 flag producer before flag readers, two values on the x87 stack). The
 negative control (each form's C against another form on the CPU) catches
 255/265. **251/265 match Unicorn on every state.** Real lifter bugs, values

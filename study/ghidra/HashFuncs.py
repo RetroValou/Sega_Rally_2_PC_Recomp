@@ -1,6 +1,6 @@
 # Ghidra headless post-script: per-function mnemonic hash + sample decompilation of the most x87-heavy function
 # @runtime Jython
-import hashlib, re
+import hashlib
 from ghidra.app.decompiler import DecompInterface
 from ghidra.util.task import ConsoleTaskMonitor
 prog = currentProgram; args = getScriptArgs()

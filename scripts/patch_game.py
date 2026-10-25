@@ -53,7 +53,8 @@ HOOK_DLL = ROOT / "build" / "hook" / "dinput.dll"
 EXE = "SEGA RALLY 2.exe"
 TARGET_MD5 = "51b3da97c3c73611d3516b65bb684cb5"   # European Pentium III exe
 LANGUAGES = ("English", "French", "German", "Italian", "Spanish", "Japanese")
-# Written by the game itself; snapshot in .pristine/ (tests/oracle/common.py).
+# Written by the game itself; snapshot in .pristine/ and restored before every
+# test run (tests/oracle/common.py reset_state).
 MUTABLE = ("SR2.CFG", "SR2.DSP", "SR2_SAVE.DAT", "MPDATA.DAT", "MPDATA.TMP")
 
 
