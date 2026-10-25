@@ -42,10 +42,14 @@ Oracle: hook `efdfbf5a…` (**v7**) qualified 2026-10-25 (`tests/oracle/hook/`:
 instead of a crash, trace flushed per step; v6's `substitute <addr>`; v7's
 `substitute @file`, the frame gate kept real, the original return address
 reported through sr2sub.dll (PCR-10). Qualified with `qualify.py` in
-parallel slots (`traces/qual/`): probe ×3 and SALU ×3 identical, gate 1
+parallel slots (`traces/qual_v7/`): probe ×3 and SALU ×3 identical, gate 1
 24/24 ×3, only `hook_md5` differs from the previous baselines; probe and
-SALU baselines rewritten; attract's from a v7 run identical to the v5
-ones (`traces/attract_v7`). Earlier qualifications kept:
+SALU baselines rewritten. **2026-10-26: re-qualified with run.py's fixed
+environment** (`traces/qual/`: probe ×3, SALU ×3 identical, gate 1 ×3,
+both equal to their previous baselines; the v7 shell-environment runs in
+`traces/qual_v7/`); attract's baseline rewritten from two identical
+fixed-environment runs (`traces/attract_env1/2`), the old one differed
+from step 12139 (the demos depend on the environment). Earlier qualifications kept:
 `traces/qual_v5/` (`4034a7ae…`), `traces/qual_v6/` (`db21d26c…`). Runs go in slots
 (`build/slots/`, docs/testing/oracle.md): no run writes
 `games/Raw_Comparison` or `extern/wine-prefix` any more. `traces/` keeps only the runs a tool reads or a note
@@ -150,14 +154,21 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   crash trails (`sub_crash.txt`: last calls out, last entries in, stack).
   The lift depends on the catalog (tail-call starts): rerun
   `pcrecomp_eval.py` after `catalog.py`.
-- Demo 4 of attract (SNWSS3) diverges with 0x455640 substituted alone:
-  its return value is right, but the x87 value its caller keeps below it
-  (st1) comes back wrong. The bridge test (`make -C tests/oracle/sub
-  test`) passes on a simple stack: the failing case is still sought
-  (`SR2SUB_FPUTRACE`).
+- Demo 4 of attract (SNWSS3): the divergence at step 22609 was **not**
+  the lift. One environment variable more, with no substitution at all,
+  gives it too (`traces/envsize/`): the demo reads memory that follows
+  the heap layout (docs/issues.md; question #18). Wrong turns on the way:
+  "0x455640 is the culprit" (substituted alone it diverged because
+  subst.py adds SR2SUB_* variables); "the bridge corrupts st1" (st1 was an
+  empty register: the fp probe reads registers whatever their tag);
+  "the probe perturbs the run" (it did not, same-length paths). Fixed:
+  run.py gives the game the same environment in every run.
 - Level 3 counted (2026-10-25): 930 of the 2 959 verified functions ran
   lifted in probe or SALU with every function substituted, baselines met
   (`tests/report/progress.py`; level 2 not required).
+- sr2sub.dll split (2026-10-26): `sub_rt.c` the bridge, `sub_diag.c` the
+  diagnostics and censuses, written with CreateFile/WriteFile and
+  VirtualAlloc only (no C heap while the game runs).
 - Code integrity (M2a): the exe's code is not written at run time on probe
   and SALU (`tests/oracle/integrity.py`).
 - Import census (M2a): lifted code calls 26 of the exe's 156 imports on
@@ -251,6 +262,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - Writing our own lifter (D9: pcrecomp kept, owner 2026-10-25).
 - Setting XMM registers from the hook's exception handler under Wine.
 - Exact `1/x`, `1/sqrtf` for the SSE estimates in a parity build (D10).
+- Comparing x87 registers below the live stack (an fp probe's `st1` on a
+  depth-0 stack is garbage).
+- Inheriting the shell's environment in an oracle run.
 - Execution (`ran`) as proof that an address is a function entry: a jump
   target inside a function runs too.
 - Substituting the hook's own instruments (int3 sites, the frame gate).

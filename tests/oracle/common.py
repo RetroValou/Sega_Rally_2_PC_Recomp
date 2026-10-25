@@ -36,7 +36,12 @@ def winpath(p: Path) -> str:
 
 
 def wine_env(display: str | None = None, winedebug: str = "-all") -> dict:
-    env = dict(os.environ)
+    """The game's whole environment, the same in every run: the exe's CRT
+    copies each variable to its own heap block before the game starts, so a
+    variable more or a longer value moves what the game allocates, and the
+    attract's demo 4 reads memory whose content that changes (2026-10-25).
+    Nothing is inherited from the shell that started run.py."""
+    env = {"HOME": os.environ.get("HOME", "/tmp"), "PATH": "/usr/local/bin:/usr/bin:/bin", "LANG": "C.UTF-8"}
     env.update(WINEPREFIX=str(WINEPREFIX), WINEDEBUG=winedebug,
                LIBGL_ALWAYS_SOFTWARE="1",     # llvmpipe: same pixels on every machine and run
                # winedbg disabled: a crash ends the game instead of waiting in the debugger

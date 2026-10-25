@@ -66,6 +66,14 @@ Runs need no supervision (2026-10-25):
   baseline (only `made_with.hook_md5` differs, the hook not yet
   re-qualified): the game's path and the prefix's path changing did not
   move anything the masked trace sees.
+- **The same environment in every run** (2026-10-25). The game's
+  environment changes its heap layout, and the attract's demo 4 depends on
+  it (docs/issues.md). `run.py` builds it from nothing (HOME, a fixed
+  PATH, LANG, the Wine and hook variables, every optional one present with
+  a neutral value), puts the scenario (`scenario.txt`, includes made
+  absolute), the substitution list (`sub.list`) and the game's output
+  folder (`out/`, moved to `--out` at the end) at fixed paths of the slot,
+  and gives slot k the display `:9k`. `run.json` records `env_sha256`.
 - **Early stop.** `--early-stop [BASELINE]` ends the run at the first step
   whose masked trace line differs from `expected/<BASELINE>.steps`
   (written by `baseline.py write`); `run.json` `"end": "diverged at step N"`.

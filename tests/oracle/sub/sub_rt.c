@@ -41,7 +41,8 @@
  *
  * SR2SUB_FAULT=1 in the environment adds 1 to eax after every substituted
  * call: the deliberate fault that must make a comparison fail
- * (before-you-start.md §5). */
+ * (before-you-start.md §5). Diagnostics and censuses: sub_diag.c. Nothing
+ * here allocates on the C heap once the game runs (sub_diag.h). */
 #include <windows.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -50,6 +51,7 @@
 #define RECOMP_TRACK_CALL_SITES
 #include "recomp_types.h"
 #include "sr2sub.h"
+#include "sub_diag.h"
 
 /* ---- pcrecomp's machine state (declared in recomp_types.h) ---- */
 uint32_t g_eax, g_ecx, g_edx, g_esp, g_ebx, g_esi, g_edi, g_ebp;
@@ -78,29 +80,6 @@ static DWORD first_tid;
 static uint8_t *stubs;                  /* one stub of STUB_BYTES bytes per entry, executable */
 #define STUB_BYTES 15
 static int fault;
-
-/* SR2SUB_FPUTRACE=<n>: the x87 stack (depth, values) at the entry, around
- * every call out to real code and at the exit of the first n entries, to
- * <SR2H_OUT>\\sub_fpu.txt: the hand-over of the FPU made visible */
-static long fputrace;
-static FILE *fpu_log;
-
-static void fpu_note(const char *what, uint32_t at)
-{
-    int i;
-    if (!fpu_log)
-        return;
-    fprintf(fpu_log, "%-6s %08x depth %d:", what, at, g_fp_top);
-    for (i = 0; i < g_fp_top && i < 8; i++)
-        fprintf(fpu_log, " %.9g", g_st[i]);
-    fprintf(fpu_log, "\n");
-}
-
-/* trails, not "last" (pcrecomp HYBRID.md): the last calls out to real code
- * and the last entries from it, written by crash_veh on an access violation */
-#define TRAIL 32
-static struct { uint32_t target, from, esp; } out_trail[TRAIL], in_trail[TRAIL];
-static unsigned out_n, in_n;
 
 #define XMM_TO_G \
     "    movups %xmm0, _g_xmm\n" "    movups %xmm1, _g_xmm+16\n" "    movups %xmm2, _g_xmm+32\n" \
@@ -282,24 +261,18 @@ uint32_t sr2sub_run(uint8_t *img, uint32_t i)
     uint32_t ret = *(volatile uint32_t *)(uintptr_t)g_esp;
     int depth;
     calls[i]++;
-    in_trail[in_n % TRAIL].target = SR2SUB_ROOTS[i].addr;
-    in_trail[in_n % TRAIL].from = ret;
-    in_trail[in_n++ % TRAIL].esp = g_esp;
+    diag_enter((int)i, ret, g_esp);
     if (!first_tid)
         first_tid = tid;
     else if (tid != first_tid)
         other_thread++;                 /* the one-thread limit broken: reported */
     depth = fpu_in(img);
     __asm__ volatile("movl %%fs:0x18, %0" : "=r"(g_fs_base));    /* the TEB's own address */
-    if (fpu_log && fputrace-- <= 0) {
-        fclose(fpu_log);
-        fpu_log = NULL;
-    }
-    fpu_note("enter", SR2SUB_ROOTS[i].addr);
+    diag_fpu("enter", SR2SUB_ROOTS[i].addr);
     SR2SUB_ROOTS[i].fn();
     if (fault)
         g_eax += 1;
-    fpu_note("exit", SR2SUB_ROOTS[i].addr);
+    diag_fpu("exit", SR2SUB_ROOTS[i].addr);
     fpu_out(img, depth);
     return ret;
 }
@@ -309,11 +282,9 @@ void sr2sub_call_real(uint32_t target)
 {
     uint8_t img[108] __attribute__((aligned(16)));
     real_calls++;
-    out_trail[out_n % TRAIL].target = target;
-    out_trail[out_n % TRAIL].from = g_cur_func;
-    out_trail[out_n++ % TRAIL].esp = g_esp;
+    diag_out(target);
     __asm__ volatile("fnsave %0" : "=m"(img));  /* an empty FPU of this state: the template */
-    fpu_note("out", target);
+    diag_fpu("out", target);
     fpu_out(img, 0);
     if (site_depth < MAX_DEPTH)
         site_stack[site_depth] = g_call_site;
@@ -322,7 +293,7 @@ void sr2sub_call_real(uint32_t target)
     sr2sub_real_asm(target, img);
     site_depth--;
     fpu_in(img);
-    fpu_note("back", target);
+    diag_fpu("back", target);
 }
 
 /* calls through a pointer: a function of this DLL, else the real code */
@@ -361,201 +332,52 @@ recomp_func_t recomp_lookup(uint32_t va)
     return i < 0 ? NULL : SR2SUB_ROOTS[i].fn;
 }
 
-/* a call through a pointer to exe code with no lifted body here: a
- * fallback hit (rules.md: every one logged). Each distinct target once,
- * with the lifted function that made the call, appended to
- * <SR2H_OUT>\\fallbacks.txt as it happens (the game ends by
- * TerminateProcess: nothing runs at exit). Imports and DLL code are not
- * hits: they are real code by design. */
-#define EXE_LO 0x401000u
-#define EXE_HI 0x63c000u
-static uint32_t *hit_set;
-static unsigned hit_n, hit_cap;
-
-static void fallback_hit(uint32_t va)
-{
-    unsigned i;
-    char path[MAX_PATH];
-    FILE *f;
-    for (i = 0; i < hit_n; i++)
-        if (hit_set[i] == va)
-            return;
-    if (hit_n == hit_cap) {
-        uint32_t *more = realloc(hit_set, (hit_cap = hit_cap ? 2 * hit_cap : 256) * sizeof *hit_set);
-        if (!more)
-            return;
-        hit_set = more;
-    }
-    hit_set[hit_n++] = va;
-    if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20)) {
-        strcat(path, "\\fallbacks.txt");
-        if ((f = fopen(path, "a"))) {
-            /* a call sets g_call_site (PCR-10), a jump through a pointer does not:
-             * only a call proves an entry */
-            fprintf(f, "0x%08x %s from 0x%08x\n", va, g_call_site ? "call" : "jump", g_cur_func);
-            fclose(f);
-        }
-    }
-}
-
-/* import census (TODO M2a): the exe's import table read at init (the exe is
- * mapped at 0x400000); the first call of each import from lifted code is
- * appended to <SR2H_OUT>\\imports.txt. Calls made by real code (start-up
- * before the hook, the hook's instruments) are not seen here. */
-#define MAX_IMPORTS 512
-static struct { uint32_t fn; char name[64]; int seen; } imports[MAX_IMPORTS];
-static int nimports;
-
-static void read_imports(void)
-{
-    uint8_t *base = (uint8_t *)(uintptr_t)0x400000u;
-    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
-    IMAGE_DATA_DIRECTORY *dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
-    IMAGE_IMPORT_DESCRIPTOR *d;
-    if (!dir->VirtualAddress)
-        return;
-    for (d = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress); d->Name && nimports < MAX_IMPORTS; d++) {
-        IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
-        IMAGE_THUNK_DATA *iat = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
-        for (; names->u1.AddressOfData && nimports < MAX_IMPORTS; names++, iat++) {
-            imports[nimports].fn = (uint32_t)iat->u1.Function;
-            if (names->u1.Ordinal & IMAGE_ORDINAL_FLAG32)
-                snprintf(imports[nimports].name, sizeof imports[nimports].name, "%s!#%lu",
-                         (char *)(base + d->Name), (unsigned long)(names->u1.Ordinal & 0xffff));
-            else
-                snprintf(imports[nimports].name, sizeof imports[nimports].name, "%s!%s",
-                         (char *)(base + d->Name), ((IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData))->Name);
-            nimports++;
-        }
-    }
-}
-
-static void import_seen(uint32_t va)
-{
-    int i;
-    char path[MAX_PATH];
-    FILE *f;
-    for (i = 0; i < nimports; i++)
-        if (imports[i].fn == va) {
-            if (imports[i].seen++)
-                return;
-            if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20)) {
-                strcat(path, "\\imports.txt");
-                if ((f = fopen(path, "a"))) {
-                    fprintf(f, "%s from 0x%08x\n", imports[i].name, g_cur_func);
-                    fclose(f);
-                }
-            }
-            return;
-        }
-}
-
+/* a call through a pointer that no lifted body takes: real code (an import,
+ * DLL code, exe code not lifted: the last two logged by sub_diag.c) */
 recomp_func_t recomp_lookup_import(uint32_t va)
 {
-    if (va >= EXE_LO && va < EXE_HI)
-        fallback_hit(va);
-    else
-        import_seen(va);
+    diag_unlifted(va);
     icall_va = va;                      /* read at once by real_icall: one thread */
     return real_icall;
 }
 
 uint32_t g_icall_trace[ICALL_TRACE_SIZE], g_icall_from[ICALL_TRACE_SIZE], g_icall_trace_idx, g_icall_count;
 
-/* an access violation: the trails and the stack to <SR2H_OUT>\\sub_crash.txt,
- * then the normal handling (the game dies as it would) */
-static LONG CALLBACK crash_veh(EXCEPTION_POINTERS *e)
-{
-    char path[MAX_PATH];
-    FILE *f;
-    unsigned k;
-    CONTEXT *c = e->ContextRecord;
-    static int written;
-    if (e->ExceptionRecord->ExceptionCode != EXCEPTION_ACCESS_VIOLATION || written)
-        return EXCEPTION_CONTINUE_SEARCH;
-    written = 1;
-    if (!GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20))
-        return EXCEPTION_CONTINUE_SEARCH;
-    strcat(path, "\\sub_crash.txt");
-    if (!(f = fopen(path, "w")))
-        return EXCEPTION_CONTINUE_SEARCH;
-    fprintf(f, "access violation at eip %08lx (address %08lx) esp %08lx ebp %08lx g_cur_func %08x g_esp %08x\n",
-            c->Eip, (unsigned long)e->ExceptionRecord->ExceptionInformation[1], c->Esp, c->Ebp, g_cur_func, g_esp);
-    {
-        MEMORY_BASIC_INFORMATION mi;
-        char mod[MAX_PATH] = "?";
-        HMODULE h = NULL;
-        if (GetModuleHandleExA(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                               (LPCSTR)(uintptr_t)c->Eip, &h))
-            GetModuleFileNameA(h, mod, sizeof mod);
-        VirtualQuery((void *)(uintptr_t)c->Eip, &mi, sizeof mi);
-        fprintf(f, "eip in %s, allocation base %p; stubs at %p (%d entries of %d bytes)\n",
-                mod, mi.AllocationBase, (void *)stubs, SR2SUB_NROOTS, STUB_BYTES);
-        if (mi.State == MEM_COMMIT) {
-            fprintf(f, "bytes at eip-16:");
-            for (k = 0; k < 32; k++)
-                fprintf(f, " %02x", *(uint8_t *)(uintptr_t)(c->Eip - 16 + k));
-            fprintf(f, "\n");
-        }
-    }
-    fprintf(f, "stack from esp-0x20:\n");
-    for (k = 0; k < 24; k++) {
-        MEMORY_BASIC_INFORMATION mi;
-        uint32_t a = (uint32_t)c->Esp - 0x20 + 4 * k;
-        if (VirtualQuery((void *)(uintptr_t)a, &mi, sizeof mi) && mi.State == MEM_COMMIT)
-            fprintf(f, "  %08x: %08x\n", a, *(uint32_t *)(uintptr_t)a);
-    }
-    fprintf(f, "last calls out to real code (target, from lifted function, g_esp), oldest first:\n");
-    for (k = out_n > TRAIL ? out_n - TRAIL : 0; k < out_n; k++)
-        fprintf(f, "  %08x from %08x esp %08x\n", out_trail[k % TRAIL].target, out_trail[k % TRAIL].from, out_trail[k % TRAIL].esp);
-    fprintf(f, "last entries from real code (entry, return address, esp), oldest first:\n");
-    for (k = in_n > TRAIL ? in_n - TRAIL : 0; k < in_n; k++)
-        fprintf(f, "  %08x ret %08x esp %08x\n", in_trail[k % TRAIL].target, in_trail[k % TRAIL].from, in_trail[k % TRAIL].esp);
-    fclose(f);
-    return EXCEPTION_CONTINUE_SEARCH;
-}
-
-/* the first run of each lifted body: appended to <SR2H_OUT>\\lifted_hits.txt
- * (which functions really ran lifted: level 3 of the progress report) */
-void sr2sub_first_hit(int i)
-{
-    char path[MAX_PATH];
-    FILE *f;
-    sr2sub_hit[i] = 1;
-    if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 24)) {
-        strcat(path, "\\lifted_hits.txt");
-        if ((f = fopen(path, "a"))) {
-            fprintf(f, "0x%08x\n", SR2SUB_ROOTS[i].addr);
-            fclose(f);
-        }
-    }
-}
-
-/* SR2SUB_LIST=<file>: one address per line (# comments); without it every
- * entry is wanted (a DLL built for a few addresses) */
+/* SR2SUB_LIST=<file>: one address per line (# comments), the entries this
+ * run substitutes (run.py always sets it; a DLL built for a few addresses
+ * gets them listed). Read with ReadFile into VirtualAlloc'd memory. */
 static void read_list(void)
 {
-    char path[MAX_PATH], line[256];
-    FILE *f;
+    char path[MAX_PATH], *text, *line, *next;
+    HANDLE h;
+    DWORD size, got;
     int i;
     if (!GetEnvironmentVariableA("SR2SUB_LIST", path, sizeof path)) {
         for (i = 0; i < SR2SUB_NROOTS; i++)
             wanted[i] = 1;
         return;
     }
-    if (!(f = fopen(path, "r")))
+    h = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (h == INVALID_HANDLE_VALUE)
         return;
-    while (fgets(line, sizeof line, f)) {
-        char *hash = strchr(line, '#');
-        if (hash)
-            *hash = 0;
-        if (strspn(line, " \t\r\n") == strlen(line))
-            continue;
-        i = root_index((uint32_t)strtoul(line, NULL, 0));
-        if (i >= 0)
-            wanted[i] = 1;
-    }
-    fclose(f);
+    size = GetFileSize(h, NULL);
+    text = diag_zalloc(size + 1);
+    if (text && ReadFile(h, text, size, &got, NULL))
+        for (line = text; line && *line; line = next) {
+            char *hash;
+            next = strchr(line, '\n');
+            if (next)
+                *next++ = 0;
+            if ((hash = strchr(line, '#')))
+                *hash = 0;
+            if (strspn(line, " \t\r") == strlen(line))
+                continue;
+            if ((i = root_index((uint32_t)strtoul(line, NULL, 0))) >= 0)
+                wanted[i] = 1;
+        }
+    CloseHandle(h);
+    if (text)
+        VirtualFree(text, 0, MEM_RELEASE);
 }
 
 static int init(void)
@@ -566,8 +388,8 @@ static int init(void)
         return 1;
     stack = VirtualAlloc(NULL, STACK_BYTES, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     stubs = VirtualAlloc(NULL, (SIZE_T)SR2SUB_NROOTS * STUB_BYTES + 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
-    calls = calloc((size_t)SR2SUB_NROOTS + 1, sizeof *calls);
-    wanted = calloc((size_t)SR2SUB_NROOTS + 1, 1);
+    calls = diag_zalloc((uint32_t)(SR2SUB_NROOTS + 1) * sizeof *calls);
+    wanted = diag_zalloc((uint32_t)SR2SUB_NROOTS + 1);
     if (!stack || !stubs || !calls || !wanted)
         return 0;
     sr2sub_stack_top = (uint32_t)(uintptr_t)stack + STACK_BYTES - 16;
@@ -583,15 +405,10 @@ static int init(void)
         sr2sub_on[i] = (unsigned char)SR2SUB_ROOTS[i].always_on;
     }
     read_list();
-    read_imports();
-    AddVectoredExceptionHandler(0, crash_veh);
-    fault = getenv("SR2SUB_FAULT") && atoi(getenv("SR2SUB_FAULT"));
-    if (getenv("SR2SUB_FPUTRACE") && (fputrace = atol(getenv("SR2SUB_FPUTRACE"))) > 0) {
-        char path[MAX_PATH];
-        if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20)) {
-            strcat(path, "\\sub_fpu.txt");
-            fpu_log = fopen(path, "w");
-        }
+    diag_init(stubs, STUB_BYTES);
+    {
+        char buf[8];
+        fault = GetEnvironmentVariableA("SR2SUB_FAULT", buf, sizeof buf) && buf[0] == '1';
     }
     return 1;
 }

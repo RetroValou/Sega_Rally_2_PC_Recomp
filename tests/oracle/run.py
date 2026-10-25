@@ -139,17 +139,33 @@ def clean_output(out: Path) -> None:
             f.unlink()
 
 
-def start_xvfb() -> tuple[subprocess.Popen, str]:
-    r, w = os.pipe()
-    proc = subprocess.Popen(["Xvfb", "-displayfd", str(w), "-screen", "0", "640x480x24",
-                             "-nolisten", "tcp", "-noreset"], pass_fds=(w,),
+def start_xvfb(slot: int) -> tuple[subprocess.Popen, str]:
+    """Display :9<slot>: the same DISPLAY (and its length, in the game's
+    environment) in every run of a slot."""
+    display = f":9{slot}"
+    proc = subprocess.Popen(["Xvfb", display, "-screen", "0", "640x480x24", "-nolisten", "tcp", "-noreset"],
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    os.close(w)
-    with os.fdopen(r) as f:
-        num = f.readline().strip()
-    if not num:
-        raise SystemExit("Xvfb did not start")
-    return proc, f":{num}"
+    for _ in range(100):                    # up when its socket exists
+        if Path(f"/tmp/.X11-unix/X9{slot}").exists() and proc.poll() is None:
+            return proc, display
+        if proc.poll() is not None:
+            break
+        time.sleep(0.05)
+    raise SystemExit(f"Xvfb {display} did not start (a stale server on it? /tmp/.X9{slot}-lock)")
+
+
+def slot_scenario(scenario: Path, slot: int) -> Path:
+    """The scenario at a fixed path in the slot (SR2H_SCENARIO has the same
+    length in every run), its relative includes made absolute."""
+    lines = []
+    for line in scenario.read_text().splitlines():
+        words = line.split("#", 1)[0].split()
+        if len(words) == 2 and words[0] == "include" and not words[1].startswith("/"):
+            line = f"include {(scenario.parent / words[1]).resolve()}"
+        lines.append(line)
+    dest = slot_dir(slot) / "scenario.txt"
+    dest.write_text("\n".join(lines) + "\n")
+    return dest
 
 
 def scenario_puts(scenario: Path) -> list[tuple[Path, str]]:
@@ -229,9 +245,13 @@ def build_sub(substs: list[str], game: Path, env: dict) -> None:
         if subprocess.run(["make", "-s", "-j", str(os.cpu_count() or 4), "-C", str(sub_dir), f"SET={sset}"]).returncode:
             raise SystemExit("sr2sub build failed")
         install_dll(out / "sr2sub.dll", game / "MUSASHI" / "sr2sub.dll")
+    # the list at a fixed path in the slot (SR2SUB_LIST is always set, to it)
+    listed = game.parent / "sub.list"
     if lists:
         require(Path(lists[0]), "the substitute list")
-        env["SR2SUB_LIST"] = winpath(Path(lists[0]))
+        shutil.copy2(lists[0], listed)
+    else:
+        listed.write_text("".join(f"{a}\n" for a in addrs))
 
 
 def cpu_model() -> str:
@@ -347,6 +367,13 @@ def main() -> int:
         if Path(env["WINEPREFIX"]).exists():
             subprocess.run([str(WINESERVER), "-k"], env=env, stderr=subprocess.DEVNULL)
     game_dir, prefix = prepare_slot(slot)
+    # what the game writes goes to a fixed folder of the slot (SR2H_OUT has the
+    # same length in every run) and is moved to `out` at the end
+    work = slot_dir(slot) / "out"
+    if work.exists():
+        shutil.rmtree(work)
+    work.mkdir()
+    (slot_dir(slot) / "sub.list").write_text("")
     substs = scenario_substs(scenario)
     hook_md5 = sub_md5 = None
     if args.target == "original":
@@ -379,23 +406,25 @@ def main() -> int:
     reason, shots = "exit", {}
     xvfb = video = game = None
     try:
-        xvfb, display = start_xvfb()
+        xvfb, display = start_xvfb(slot)
         env["DISPLAY"] = display
-        if args.target == "original":
-            env.update(SR2H_OUT=winpath(out), SR2H_SCENARIO=winpath(scenario))
-        else:
-            env.update(SR2H_OUT=str(out), SR2H_SCENARIO=str(scenario))
-        if args.no_wmkeys:
-            env["SR2H_WMKEYS"] = "0"
+        scen_in_slot = slot_scenario(scenario, slot)
+        conv = winpath if args.target == "original" else str
+        # every variable always present, with fixed-length values in normal runs
+        env.update(SR2H_OUT=conv(work), SR2H_SCENARIO=conv(scen_in_slot),
+                   SR2H_WMKEYS="0" if args.no_wmkeys else "1",
+                   SR2SUB_LIST=conv(slot_dir(slot) / "sub.list"),
+                   SR2SUB_FAULT=os.environ.get("SR2SUB_FAULT", "0")[:1] or "0",
+                   SR2SUB_FPUTRACE=os.environ.get("SR2SUB_FPUTRACE", "0"),
+                   SR2D_STEPS=args.ddrec or "-")
         if args.ddrec:
             env["WINEDLLOVERRIDES"] = env["WINEDLLOVERRIDES"].replace("dinput=n,b", "dinput,ddraw=n,b")
-            env["SR2D_STEPS"] = args.ddrec
         if args.video:
             video = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-video_size", "640x480",
                                       "-framerate", "30", "-i", display, "-pix_fmt", "yuv420p", str(out / "video.mp4")],
                                      stdin=subprocess.PIPE)
         log(f"{args.target}: {scenario.name} on {display}, slot {slot} -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
-        req, trace = out / "shot.req", out / "trace.txt"
+        req, trace = work / "shot.req", work / "trace.txt"
         if args.early_stop is not None:
             early = EarlyStop(trace, want)
         progress, last_size = time.time(), -1
@@ -450,6 +479,13 @@ def main() -> int:
         elapsed = time.time() - t0
         for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
             signal.signal(sig, signal.SIG_DFL)
+        for f in work.iterdir():            # what the game wrote, to the run's folder
+            dest = out / f.name
+            if dest.is_dir() and f.is_dir():
+                for g in f.iterdir():
+                    shutil.move(str(g), str(dest / g.name))
+            else:
+                shutil.move(str(f), str(dest))
 
         events = (out / "events.txt").read_text() if (out / "events.txt").exists() else ""
         # the hook writes the event "<step> quit" (then its counters) and ends the game
@@ -468,7 +504,11 @@ def main() -> int:
             "substitute": substs, "sub_md5": sub_md5,
             "exe_md5": md5(RAW / EXE),
             "cpu": cpu_model(),
-            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT", "SR2SUB_ESTIMATE", "SR2SUB_LIST") if k in env},
+            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT",
+                                        "SR2SUB_FPUTRACE") if k in env},
+            "estimate": os.environ.get("SR2SUB_ESTIMATE", "exact") if substs else None,
+            # the whole environment the game got: equal hashes, equal heap layouts
+            "env_sha256": hashlib.sha256("".join(f"{k}={v}\n" for k, v in sorted(env.items())).encode()).hexdigest(),
         }
         (out / "run.json").write_text(json.dumps(summary, indent=1) + "\n")
         lock.close()

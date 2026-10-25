@@ -11,7 +11,7 @@ INC    := -I$(ROOT)/extern/pcrecomp/runtime/recomp32 -I. -I$(DIR)
 # double arithmetic in SSE (exact double, D10), no -ffast-math, no contraction
 CFLAGS := -std=gnu11 -O2 -msse2 -mfpmath=sse -ffp-contract=off $(INC)
 GEN    := $(sort $(wildcard $(DIR)/sub_gen_*.c)) $(DIR)/sub_roots.c
-OBJS   := $(GEN:.c=.o) $(DIR)/sub_rt.o
+OBJS   := $(GEN:.c=.o) $(DIR)/sub_rt.o $(DIR)/sub_diag.o
 
 $(DIR)/sr2sub.dll: $(OBJS)
 	$(CC) -shared -o $@ $(OBJS) -Wl,--kill-at -static-libgcc -lm
@@ -19,7 +19,8 @@ $(DIR)/sr2sub.dll: $(OBJS)
 $(DIR)/%.o: $(DIR)/%.c $(DIR)/sub_decl.h sr2sub.h Makefile
 	$(CC) $(CFLAGS) -w -c -o $@ $<
 
-$(DIR)/sub_rt.o: sub_rt.c sr2sub.h Makefile
+# the runtime (the bridge, the diagnostics): ours, so warnings on
+$(DIR)/sub_rt.o $(DIR)/sub_diag.o: $(DIR)/sub_%.o: sub_%.c sr2sub.h sub_diag.h Makefile
 	$(CC) $(CFLAGS) -Wall -Wextra -c -o $@ $<
 
 clean:
@@ -34,7 +35,7 @@ test: $(TEST)/bridge_test.exe
 	test -d $(TEST)/prefix || cp -a $(ROOT)/extern/wine-prefix $(TEST)/prefix
 	WINEPREFIX=$(abspath $(TEST)/prefix) WINEDEBUG=-all $(WINE) $(TEST)/bridge_test.exe
 
-$(TEST)/bridge_test.exe: bridge_test.c sub_rt.c sr2sub.h Makefile
+$(TEST)/bridge_test.exe: bridge_test.c sub_rt.c sub_diag.c sr2sub.h sub_diag.h Makefile
 	mkdir -p $(TEST)
-	$(CC) $(CFLAGS) -Wall -o $@ bridge_test.c sub_rt.c -static-libgcc -lm
+	$(CC) $(CFLAGS) -Wall -o $@ bridge_test.c sub_rt.c sub_diag.c -static-libgcc -lm
 .PHONY: test
