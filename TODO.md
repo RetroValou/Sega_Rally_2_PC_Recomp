@@ -57,7 +57,10 @@ the ddraw recorder deterministic (two records identical).
 - [ ] **Indirect-target census** (static): every function whose address is
       taken → `analysis/exe/indirect_targets.txt`; the function table holds
       them all. **Indirect-call sampling** (oracle) checks it covers what
-      runs.
+      runs: started 2026-10-25, sr2sub.dll logs every call through a
+      pointer to exe code with no lifted body (`fallbacks.txt`, call vs
+      jump), `study/tools/icall_targets.py` makes them catalog proofs
+      (19 on probe, 10 of them new entries); SALU and attract to collect.
 - [ ] **Import census** (oracle): every Win32 import counted by an IAT
       thunk, `CreateThread` start routines and system callbacks logged
       (seeds; the scope of `src/win32`).

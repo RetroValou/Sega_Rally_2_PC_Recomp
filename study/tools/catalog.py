@@ -66,6 +66,10 @@ def main() -> int:
                 ran[int(line.split()[0], 16)] += 1
     seeds = {int(w, 16) for w in (line.split("#", 1)[0].strip()
                                    for line in open(os.path.join(ROOT, "analysis", "exe", "seeds.txt"))) if w}
+    icall = set()                                  # called through a pointer at run time: entries
+    ic_path = os.path.join(ROOT, "analysis", "exe", "icall_targets.txt")
+    if os.path.exists(ic_path):
+        icall = {int(line.split()[0], 16) for line in open(ic_path) if line.startswith("0x")}
     vt = set()
     vt_path = os.path.join(ROOT, "analysis", "exe", "vtables.txt")
     if os.path.exists(vt_path):
@@ -76,7 +80,7 @@ def main() -> int:
     for a in starts:
         p, g = pc_by.get(a), gh_by.get(a)
         first[a] = ((["eh-table"] if a in seeds else ["pcrecomp+ghidra"] if p and g else []) + (["ran"] if a in ran else [])
-                    + (["vtable"] if a in vt else []))
+                    + (["vtable"] if a in vt else []) + (["icall"] if a in icall else []))
     # "ran" shows the code runs, not that the start is an entry: a jump target
     # inside a function runs too (0x444468, entered by a jump inside its
     # function, was "verified" by it, 2026-10-25). It is kept as information
@@ -102,6 +106,8 @@ def main() -> int:
             proof.append("ran")
         if a in vt:
             proof.append("vtable")
+        if a in icall:
+            proof.append("icall")
         if a in called:
             proof.append("called")
         # FUN_ and Unwind@/Catch@ are Ghidra's automatic labels, not FunctionID matches
@@ -116,7 +122,8 @@ def main() -> int:
             "#              never a proof alone (a jump target inside a function runs too);\n"
             "#        eh-table = an entry point listed by a C++ exception table (analysis/exe/seeds.txt);\n"
             "#        vtable = an entry of a C++ vtable stored by a constructor (analysis/exe/vtables.txt);\n"
-            "#        called = the target of a direct call from a verified function.\n"
+            "#        called = the target of a direct call from a verified function;\n"
+            "#        icall = called through a pointer at run time (analysis/exe/icall_targets.txt).\n"
             "# Library names are Ghidra FunctionID matches (statically linked MSVC CRT).\n"
             "# start      end (last byte) proof            library\n")
     with open(os.path.join(ROOT, "analysis", "exe", "functions.txt"), "w") as f:
@@ -132,7 +139,7 @@ def main() -> int:
     libs = sum(1 for v in verified if v[3])
     print(f"verified {len(verified)} (both tools {sum('pcrecomp+ghidra' in v[2] for v in verified)}, "
           f"exception tables {sum('eh-table' in v[2] for v in verified)}, vtable {sum('vtable' in v[2] for v in verified)}, called {len(called)}, "
-          f"ran {sum('ran' in v[2] for v in verified)}, library-named {libs}); "
+          f"icall {sum('icall' in v[2] for v in verified)}, ran {sum('ran' in v[2] for v in verified)}, library-named {libs}); "
           f"candidates {len(candidates)} (pcrecomp only {sum(c[2] == 'pcrecomp-only' for c in candidates)}, "
           f"Ghidra only {sum(c[2] == 'ghidra-only' for c in candidates)})")
     return 0

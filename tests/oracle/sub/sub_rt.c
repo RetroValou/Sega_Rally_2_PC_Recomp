@@ -294,6 +294,7 @@ void sr2sub_call_real(uint32_t target)
     if (site_depth < MAX_DEPTH)
         site_stack[site_depth] = g_call_site;
     site_depth++;
+    g_call_site = 0;                    /* set again by the next call: a jump leaves it 0 */
     sr2sub_real_asm(target, img);
     site_depth--;
     fpu_in(img);
@@ -335,8 +336,47 @@ recomp_func_t recomp_lookup(uint32_t va)
     return i < 0 ? NULL : SR2SUB_ROOTS[i].fn;
 }
 
+/* a call through a pointer to exe code with no lifted body here: a
+ * fallback hit (rules.md: every one logged). Each distinct target once,
+ * with the lifted function that made the call, appended to
+ * <SR2H_OUT>\\fallbacks.txt as it happens (the game ends by
+ * TerminateProcess: nothing runs at exit). Imports and DLL code are not
+ * hits: they are real code by design. */
+#define EXE_LO 0x401000u
+#define EXE_HI 0x63c000u
+static uint32_t *hit_set;
+static unsigned hit_n, hit_cap;
+
+static void fallback_hit(uint32_t va)
+{
+    unsigned i;
+    char path[MAX_PATH];
+    FILE *f;
+    for (i = 0; i < hit_n; i++)
+        if (hit_set[i] == va)
+            return;
+    if (hit_n == hit_cap) {
+        uint32_t *more = realloc(hit_set, (hit_cap = hit_cap ? 2 * hit_cap : 256) * sizeof *hit_set);
+        if (!more)
+            return;
+        hit_set = more;
+    }
+    hit_set[hit_n++] = va;
+    if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20)) {
+        strcat(path, "\\fallbacks.txt");
+        if ((f = fopen(path, "a"))) {
+            /* a call sets g_call_site (PCR-10), a jump through a pointer does not:
+             * only a call proves an entry */
+            fprintf(f, "0x%08x %s from 0x%08x\n", va, g_call_site ? "call" : "jump", g_cur_func);
+            fclose(f);
+        }
+    }
+}
+
 recomp_func_t recomp_lookup_import(uint32_t va)
 {
+    if (va >= EXE_LO && va < EXE_HI)
+        fallback_hit(va);
     icall_va = va;                      /* read at once by real_icall: one thread */
     return real_icall;
 }

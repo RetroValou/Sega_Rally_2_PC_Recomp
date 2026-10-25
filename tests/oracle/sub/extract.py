@@ -124,7 +124,9 @@ def main() -> int:
         for n in lifted[k:k + per]:
             body = code[n].replace(f"void {n}(void) {{", f"void lifted_{n[4:]}(void) {{", 1)
             text += [body,
-                     f"void {n}(void) {{ if (sr2sub_on[{index[n]}]) lifted_{n[4:]}(); "
+                     # g_call_site is consumed here (the call reached its callee), so a later
+                     # jump through a pointer, which sets none, is not taken for a call
+                     f"void {n}(void) {{ if (sr2sub_on[{index[n]}]) {{ g_call_site = 0; lifted_{n[4:]}(); }} "
                      f"else sr2sub_call_real(0x{addr(n):08x}u); }}", ""]
         (out / f"sub_gen_{nfiles:02d}.c").write_text("\n".join(text))
         nfiles += 1

@@ -6,7 +6,8 @@
 #              never a proof alone (a jump target inside a function runs too);
 #        eh-table = an entry point listed by a C++ exception table (analysis/exe/seeds.txt);
 #        vtable = an entry of a C++ vtable stored by a constructor (analysis/exe/vtables.txt);
-#        called = the target of a direct call from a verified function.
+#        called = the target of a direct call from a verified function;
+#        icall = called through a pointer at run time (analysis/exe/icall_targets.txt).
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
 0x00401000 0x00401056 pcrecomp+ghidra
@@ -23,7 +24,7 @@
 0x004012f0 0x0040130f pcrecomp+ghidra,vtable
 0x00401310 0x00401364 pcrecomp+ghidra
 0x00401370 0x0040137f pcrecomp+ghidra
-0x00401380 0x00401380 vtable
+0x00401380 0x00401380 vtable,icall
 0x00401390 0x004013af pcrecomp+ghidra,vtable
 0x004013b0 0x004013bf vtable
 0x004013c0 0x0040179b pcrecomp+ghidra,vtable
@@ -79,13 +80,13 @@
 0x00407840 0x00407c0a vtable
 0x00410d10 0x00410d8e pcrecomp+ghidra
 0x00410d90 0x00410d96 pcrecomp+ghidra
-0x00410da0 0x00410da3 vtable
-0x00410db0 0x00410db3 vtable
+0x00410da0 0x00410da3 vtable,icall
+0x00410db0 0x00410db3 vtable,icall
 0x00410dc0 0x00410dc3 vtable
-0x00410dd0 0x00410dd3 vtable
+0x00410dd0 0x00410dd3 vtable,icall
 0x00410de0 0x00410de7 vtable
 0x00410df0 0x00410e13 vtable
-0x00410e20 0x00410e23 vtable
+0x00410e20 0x00410e23 vtable,icall
 0x00410e30 0x00410e4d vtable
 0x00410e50 0x00410f32 pcrecomp+ghidra,vtable
 0x00410f40 0x00410f82 ran,vtable
@@ -234,6 +235,7 @@
 0x004193a0 0x0041943f pcrecomp+ghidra
 0x00419440 0x00419500 pcrecomp+ghidra
 0x00419510 0x00419526 pcrecomp+ghidra
+0x00419530 0x004195a4 ran,icall
 0x004195b0 0x00419629 pcrecomp+ghidra
 0x00419630 0x00419640 pcrecomp+ghidra
 0x00419650 0x00419693 pcrecomp+ghidra
@@ -451,6 +453,7 @@
 0x00426820 0x0042685f pcrecomp+ghidra
 0x00426860 0x0042692a pcrecomp+ghidra,vtable
 0x00426930 0x0042693f vtable
+0x00426940 0x004269bb ran,icall
 0x00426a40 0x00426a45 pcrecomp+ghidra
 0x00426a50 0x00426a55 pcrecomp+ghidra
 0x00426a60 0x00426a6a pcrecomp+ghidra
@@ -751,7 +754,7 @@
 0x0043f8e0 0x0043f962 pcrecomp+ghidra
 0x0043f970 0x0043f974 called
 0x0043f980 0x0043f98c pcrecomp+ghidra
-0x0043f990 0x0043f990 pcrecomp+ghidra,vtable
+0x0043f990 0x0043f990 pcrecomp+ghidra,vtable,icall
 0x0043f9a0 0x0043f9c2 pcrecomp+ghidra
 0x0043f9d0 0x0043faa6 pcrecomp+ghidra
 0x0043fab0 0x0043fad7 pcrecomp+ghidra
@@ -979,6 +982,7 @@
 0x00450220 0x00450267 pcrecomp+ghidra
 0x00450270 0x004503f5 pcrecomp+ghidra
 0x00450400 0x00450493 pcrecomp+ghidra
+0x004504a0 0x004504eb ran,icall
 0x004504f0 0x00450574 pcrecomp+ghidra
 0x00450580 0x00450604 pcrecomp+ghidra
 0x00450610 0x004506f7 pcrecomp+ghidra
@@ -995,6 +999,7 @@
 0x00451730 0x004517d5 pcrecomp+ghidra
 0x004517e0 0x00451866 pcrecomp+ghidra
 0x00451870 0x00451907 pcrecomp+ghidra
+0x00451ce0 0x00451d0f ran,icall
 0x00451d10 0x00451d7e pcrecomp+ghidra
 0x00451d80 0x00451f25 pcrecomp+ghidra,ran
 0x00451f30 0x00451f4f pcrecomp+ghidra,vtable
@@ -1196,6 +1201,7 @@
 0x0045a5f0 0x0045a627 pcrecomp+ghidra
 0x0045a630 0x0045a6e3 pcrecomp+ghidra,vtable
 0x0045aa80 0x0045ab8e pcrecomp+ghidra
+0x0045ab90 0x0045aba1 ran,icall
 0x0045abb0 0x0045abd9 pcrecomp+ghidra
 0x0045abe0 0x0045abfd pcrecomp+ghidra,vtable
 0x0045ac00 0x0045ac28 pcrecomp+ghidra
@@ -1237,6 +1243,7 @@
 0x0045def0 0x0045e037 pcrecomp+ghidra
 0x0045e050 0x0045e0a3 vtable
 0x0045e0b0 0x0045e161 pcrecomp+ghidra
+0x0045e170 0x0045e189 ran,icall
 0x0045e190 0x0045e259 pcrecomp+ghidra
 0x0045e260 0x0045e2e7 pcrecomp+ghidra
 0x0045e2f0 0x0045e355 pcrecomp+ghidra,vtable
@@ -1266,11 +1273,14 @@
 0x0045eeb0 0x0045f06e pcrecomp+ghidra
 0x0045f070 0x0045f081 vtable
 0x0045f090 0x0045f18d pcrecomp+ghidra
+0x0045f190 0x0045f19a ran,icall
+0x0045f1a0 0x0045f1aa ran,icall
 0x0045f210 0x00461c8c pcrecomp+ghidra
 0x00461fd0 0x004622ed pcrecomp+ghidra
 0x00462360 0x004623b4 pcrecomp+ghidra,ran
 0x00462420 0x00462438 pcrecomp+ghidra
 0x00462440 0x00462a05 ran,vtable
+0x00462a10 0x00462a20 ran,icall
 0x00462a30 0x00462af8 pcrecomp+ghidra
 0x00462b00 0x00462b6b vtable
 0x00462b70 0x00462cf4 pcrecomp+ghidra
@@ -1733,6 +1743,7 @@
 0x0047b140 0x0047b167 pcrecomp+ghidra,vtable
 0x0047b170 0x0047b1bf pcrecomp+ghidra
 0x0047b1c0 0x0047b3ea pcrecomp+ghidra
+0x0047b3f0 0x0047b400 ran,icall
 0x0047b410 0x0047b462 vtable
 0x0047b470 0x0047b509 pcrecomp+ghidra
 0x0047b510 0x0047b52c pcrecomp+ghidra
@@ -1834,7 +1845,7 @@
 0x0047ecf0 0x0047ecf7 vtable
 0x0047ed00 0x0047ed07 vtable
 0x0047ed10 0x0047ed17 vtable
-0x0047ed20 0x0047ed22 vtable
+0x0047ed20 0x0047ed22 vtable,icall
 0x0047ed30 0x0047ed4d pcrecomp+ghidra,vtable
 0x0047ed50 0x0047eda2 pcrecomp+ghidra
 0x0047edb0 0x0047ee1b vtable
@@ -2010,11 +2021,12 @@
 0x00484be0 0x00484c36 pcrecomp+ghidra
 0x00484c40 0x00484ccc vtable
 0x00484cd0 0x00484d2b pcrecomp+ghidra,vtable
+0x00484d30 0x00484d72 ran,icall
 0x00485100 0x00485164 pcrecomp+ghidra
 0x00485170 0x00485203 pcrecomp+ghidra
 0x00485210 0x00485242 pcrecomp+ghidra
 0x00485250 0x0048535c pcrecomp+ghidra
-0x00485360 0x00485363 vtable
+0x00485360 0x00485363 vtable,icall
 0x00485370 0x004853c3 pcrecomp+ghidra
 0x004853d0 0x004854cc pcrecomp+ghidra
 0x004854d0 0x00485509 pcrecomp+ghidra

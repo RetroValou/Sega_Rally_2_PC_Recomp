@@ -2,7 +2,7 @@
 """lift.py — lifts the patched exe to C with pcrecomp (design D9: pcrecomp,
 pinned by scripts/setup.py, with our patches from patches/pcrecomp/).
 
-    extern/venv/bin/python tools/lifter/lift.py
+    extern/venv/bin/python tools/lifter/lift.py [--no-compile]
 
 Input: games/Raw_Comparison/SEGA RALLY 2.exe (the recompilation target,
 rules.md #12) and analysis/exe/ only (rules.md #29):
@@ -11,12 +11,15 @@ rules.md #12) and analysis/exe/ only (rules.md #29):
     lifted as a tail call of its body (pcrecomp PCR-9), so each function
     runs as its one body.
 Output: generated/pcrecomp/lift/ (recomp_NNNN.c, recomp_funcs.h,
-recomp_dispatch.c) and generated/pcrecomp/lift.log; game-derived, never
-committed (rules.md #9). The lift depends on functions.txt: rerun it
+recomp_dispatch.c) and generated/pcrecomp/lift.log; then every file compiled
+with mingw i686 -O2 into generated/pcrecomp/obj/ (level 0: the lift compiles;
+tests/report/progress.py reads it). Game-derived, never committed (rules.md #9). The lift depends on functions.txt: rerun it
 after study/tools/catalog.py changes the catalog.
 """
 from __future__ import annotations
 
+import concurrent.futures
+import os
 import subprocess
 import sys
 import time
@@ -49,7 +52,19 @@ def main() -> int:
     srcs = sorted((OUT / "lift").glob("*.c"))
     lines = sum(sum(1 for _ in open(f)) for f in srcs)
     print(f"[lift] {time.time() - t0:.0f} s, {len(srcs)} files, {lines} lines of C -> {(OUT / 'lift').relative_to(ROOT)}")
-    return 0
+    if "--no-compile" in sys.argv:
+        return 0
+    (OUT / "obj").mkdir(exist_ok=True)
+    t0 = time.time()
+
+    def compile_one(c: Path) -> bool:
+        return subprocess.run(["i686-w64-mingw32-gcc", "-std=gnu11", "-O2", "-w", "-c",
+                               "-I" + str(PC / "runtime" / "recomp32"), "-I" + str(OUT / "lift"),
+                               str(c), "-o", str(OUT / "obj" / (c.stem + ".o"))], capture_output=True).returncode == 0
+    with concurrent.futures.ThreadPoolExecutor(max_workers=os.cpu_count() or 4) as pool:
+        ok = list(pool.map(compile_one, srcs))
+    print(f"[lift] mingw i686 -O2: {sum(ok)}/{len(srcs)} files compile, {time.time() - t0:.0f} s")
+    return 0 if all(ok) else 1
 
 
 if __name__ == "__main__":

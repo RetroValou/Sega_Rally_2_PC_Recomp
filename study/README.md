@@ -26,6 +26,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `tools/crt_tag.py` | the MSVC library, exception funclets and seeds of every module → `analysis/*/library.txt`, `regions.toml`, `seeds.txt` (docs/game/code-layout.md) |
 | `tools/catalog.py` | the function catalog: both recoveries, exception tables, vtables, direct calls → `analysis/exe/functions.txt` (✅) and `exe_function_candidates.txt` (🔶); execution is recorded, never a proof alone |
 | `tools/cover.py` | which candidate starts run (one-shot `cover` breakpoints) → `analysis/exe/executed.txt` |
+| `tools/icall_targets.py` | exe addresses called through a pointer at run time (sr2sub.dll's `fallbacks.txt`, runs equal to their baseline) → `analysis/exe/icall_targets.txt` (proof `icall`) |
 | `tools/vtables_exe.py` | the vtables a constructor stores in the exe → `analysis/exe/vtables.txt` (proof `vtable`) |
 | `tools/forms_difftest.py`, `cpu_runner.py`, `pcrecomp_bugs.py`, `pcrecomp_eval.py`, `pcrecomp_cc.sh` | level 1 against Unicorn and the real CPU; the pcrecomp bug record's checks; the pcrecomp evaluation (it runs the lift through `tools/lifter/lift.py`) |
 | `tools/x87_inventory.py` | FP instructions of every patched module → `x87_sites.toml` (docs/game/x87.md) |

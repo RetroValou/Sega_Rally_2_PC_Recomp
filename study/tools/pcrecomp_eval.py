@@ -82,19 +82,10 @@ def main() -> int:
     t = run([PY, os.path.join(PC, "tools", "disasm", "disasm32.py"), EXE, "-o", os.path.join(OUT, "functions.json"),
              "--seed-functions", seeds_json], "disasm.log")
     print(f"1. disassembly: {t:.0f} s")
-    t = run([PY, os.path.join(ROOT, "tools", "lifter", "lift.py")], "lift_tool.log")
-    srcs = sorted(glob.glob(os.path.join(OUT, "lift", "*.c")))
-    lines = sum(sum(1 for _ in open(f)) for f in srcs)
-    print(f"   lift: {t:.0f} s, {len(srcs)} files, {lines} lines of C")
-    if "--skip-build" not in sys.argv:
-        t0, fails = time.time(), 0
-        for f in srcs:
-            o = os.path.join(OUT, "obj", os.path.basename(f)[:-2] + ".o")
-            r = subprocess.run(["i686-w64-mingw32-gcc", "-std=gnu11", "-O2", "-w", "-c",
-                                "-I" + os.path.join(PC, "runtime", "recomp32"), "-I" + os.path.join(OUT, "lift"),
-                                f, "-o", o], capture_output=True, text=True)
-            fails += r.returncode != 0
-        print(f"2. mingw i686 -O2: {len(srcs) - fails}/{len(srcs)} files compile, {time.time() - t0:.0f} s")
+    # the lift and its compile check (mingw i686 -O2): tools/lifter/lift.py
+    t = run([PY, os.path.join(ROOT, "tools", "lifter", "lift.py")]
+            + (["--no-compile"] if "--skip-build" in sys.argv else []), "lift_tool.log")
+    print("   " + open(os.path.join(OUT, "lift_tool.log")).read().strip().replace("\n", "\n2. " if "--skip-build" not in sys.argv else "\n   "))
     cat = json.load(open(os.path.join(OUT, "functions.json")))["functions"]
     pc_starts = {f["address"] for f in cat if f.get("entry_kind") == "start"}
     pc_inside = ranges([(f["address"], f["end"] - 1) for f in cat])     # pcrecomp's end is exclusive
@@ -115,7 +106,7 @@ def main() -> int:
     else:
         print("4. no x87v3 run with callers: skipped")
     unimpl = {}
-    for f in srcs:
+    for f in sorted(glob.glob(os.path.join(OUT, "lift", "*.c"))):
         for m in re.finditer(r"UNIMPLEMENTED: (\w+)", open(f).read()):
             unimpl[m.group(1)] = unimpl.get(m.group(1), 0) + 1
     print(f"5. unimplemented instructions: {sum(unimpl.values())} {dict(sorted(unimpl.items()))}")
