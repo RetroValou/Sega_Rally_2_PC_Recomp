@@ -79,6 +79,23 @@ static uint8_t *stubs;                  /* one stub of STUB_BYTES bytes per entr
 #define STUB_BYTES 15
 static int fault;
 
+/* SR2SUB_FPUTRACE=<n>: the x87 stack (depth, values) at the entry, around
+ * every call out to real code and at the exit of the first n entries, to
+ * <SR2H_OUT>\\sub_fpu.txt: the hand-over of the FPU made visible */
+static long fputrace;
+static FILE *fpu_log;
+
+static void fpu_note(const char *what, uint32_t at)
+{
+    int i;
+    if (!fpu_log)
+        return;
+    fprintf(fpu_log, "%-6s %08x depth %d:", what, at, g_fp_top);
+    for (i = 0; i < g_fp_top && i < 8; i++)
+        fprintf(fpu_log, " %.9g", g_st[i]);
+    fprintf(fpu_log, "\n");
+}
+
 /* trails, not "last" (pcrecomp HYBRID.md): the last calls out to real code
  * and the last entries from it, written by crash_veh on an access violation */
 #define TRAIL 32
@@ -274,9 +291,15 @@ uint32_t sr2sub_run(uint8_t *img, uint32_t i)
         other_thread++;                 /* the one-thread limit broken: reported */
     depth = fpu_in(img);
     g_fs_base = (uint32_t)(uintptr_t)NtCurrentTeb();
+    if (fpu_log && fputrace-- <= 0) {
+        fclose(fpu_log);
+        fpu_log = NULL;
+    }
+    fpu_note("enter", SR2SUB_ROOTS[i].addr);
     SR2SUB_ROOTS[i].fn();
     if (fault)
         g_eax += 1;
+    fpu_note("exit", SR2SUB_ROOTS[i].addr);
     fpu_out(img, depth);
     return ret;
 }
@@ -290,6 +313,7 @@ void sr2sub_call_real(uint32_t target)
     out_trail[out_n % TRAIL].from = g_cur_func;
     out_trail[out_n++ % TRAIL].esp = g_esp;
     __asm__ volatile("fnsave %0" : "=m"(img));  /* an empty FPU of this state: the template */
+    fpu_note("out", target);
     fpu_out(img, 0);
     if (site_depth < MAX_DEPTH)
         site_stack[site_depth] = g_call_site;
@@ -298,6 +322,7 @@ void sr2sub_call_real(uint32_t target)
     sr2sub_real_asm(target, img);
     site_depth--;
     fpu_in(img);
+    fpu_note("back", target);
 }
 
 /* calls through a pointer: a function of this DLL, else the real code */
@@ -490,6 +515,13 @@ static int init(void)
     read_list();
     AddVectoredExceptionHandler(0, crash_veh);
     fault = getenv("SR2SUB_FAULT") && atoi(getenv("SR2SUB_FAULT"));
+    if (getenv("SR2SUB_FPUTRACE") && (fputrace = atol(getenv("SR2SUB_FPUTRACE"))) > 0) {
+        char path[MAX_PATH];
+        if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20)) {
+            strcat(path, "\\sub_fpu.txt");
+            fpu_log = fopen(path, "w");
+        }
+    }
     return 1;
 }
 

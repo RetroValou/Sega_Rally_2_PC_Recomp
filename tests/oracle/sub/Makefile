@@ -25,3 +25,16 @@ $(DIR)/sub_rt.o: sub_rt.c sr2sub.h Makefile
 clean:
 	rm -rf $(DIR)
 .PHONY: clean
+
+# the bridge without the game: bridge_test.exe under the pinned Wine, in a
+# prefix of its own (a copy of extern/wine-prefix, made once)
+TEST   := $(ROOT)/build/sub/test
+WINE   := $(ROOT)/extern/wine/bin/wine
+test: $(TEST)/bridge_test.exe
+	test -d $(TEST)/prefix || cp -a $(ROOT)/extern/wine-prefix $(TEST)/prefix
+	WINEPREFIX=$(abspath $(TEST)/prefix) WINEDEBUG=-all $(WINE) $(TEST)/bridge_test.exe
+
+$(TEST)/bridge_test.exe: bridge_test.c sub_rt.c sr2sub.h Makefile
+	mkdir -p $(TEST)
+	$(CC) $(CFLAGS) -Wall -o $@ bridge_test.c sub_rt.c -static-libgcc -lm
+.PHONY: test

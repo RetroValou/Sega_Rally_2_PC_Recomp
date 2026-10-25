@@ -1,0 +1,116 @@
+/* bridge_test.c — the sr2sub bridge without the game (recomp-tests.md: a
+ * bug class seen at level 3 gets a test at the lowest level that sees it).
+ * Built with sub_rt.c into bridge_test.exe and run under Wine:
+ *
+ *     make -C tests/oracle/sub test
+ *
+ * A real caller (asm) leaves values on the x87 stack and calls a "lifted"
+ * function through its bridge entry, as the game calls a substituted one.
+ * The lifted function (written here the way pcrecomp writes them) pushes
+ * a value and calls a real function (asm), which records the x87 stack it
+ * receives and returns a float in st0. Checked: what the real callee sees,
+ * and what the caller finds on its stack when the call returns. */
+#define RECOMP_GENERATED_CODE
+#define RECOMP_TRACK_CALL_SITES
+#include "recomp_types.h"
+#include "sr2sub.h"
+#include <stdio.h>
+#include <windows.h>
+
+double seen[8];                         /* the stack the real callee received, st0 first */
+int seen_depth;
+double back[8];                         /* the caller's stack after the call */
+int back_depth;
+const float SEVEN = 7.0f;            /* read by the asm (a global symbol) */
+uint32_t entry_addr;                    /* the bridge entry of the lifted function */
+
+/* real callee: stores its x87 stack (depth from the tag word), returns 7.0 in st0 */
+void real_callee(void);
+/* real caller: st = [2.0, 1.0], calls the bridge entry, stores what it finds */
+void real_caller(void);
+__asm__(
+    ".text\n"
+    ".globl _real_callee\n"
+    "_real_callee:\n"
+    "    subl $112, %esp\n"
+    "    fnsave (%esp)\n"               /* its own state, read below in C */
+    "    pushl %esp\n"
+    "    call _record_seen\n"
+    "    addl $4, %esp\n"
+    "    frstor (%esp)\n"
+    "    addl $112, %esp\n"
+    "    flds _SEVEN\n"
+    "    ret\n"
+    ".globl _real_caller\n"
+    "_real_caller:\n"
+    "    fld1\n"
+    "    fld1\n"
+    "    fadd %st(0), %st(0)\n"         /* st = [2.0, 1.0] */
+    "    call *_entry_addr\n"
+    "    subl $112, %esp\n"
+    "    fnsave (%esp)\n"
+    "    pushl %esp\n"
+    "    call _record_back\n"
+    "    addl $116, %esp\n"             /* the stack is left empty by fnsave */
+    "    ret\n");
+
+static int fsave_stack(const uint8_t *img, double *out)
+{
+    uint16_t sw = (uint16_t)(img[4] | img[5] << 8), tw = (uint16_t)(img[8] | img[9] << 8);
+    int top = sw >> 11 & 7, i;
+    for (i = 0; i < 8 && (tw >> 2 * ((top + i) & 7) & 3) != 3; i++) {
+        long double v;
+        memcpy(&v, img + 28 + 10 * i, 10);
+        out[i] = (double)v;
+    }
+    return i;
+}
+
+void record_seen(const uint8_t *img) { seen_depth = fsave_stack(img, seen); }
+void record_back(const uint8_t *img) { back_depth = fsave_stack(img, back); }
+
+/* the lifted function: push 3.0, call the real callee, store its result
+ * (pop), return with 3.0 on top, as pcrecomp's code does it */
+void sub_00010000(void);
+void sub_REAL(void) { sr2sub_call_real((uint32_t)(uintptr_t)real_callee); }
+float stored;
+void sub_00010000(void)
+{
+    uint32_t _cf = 0, _flag_a = 0, _flag_b = 0, _flag_k = FK_NONE;
+    RECOMP_ENTER(0x00010000u);
+    fp_push(3.0);
+    RECOMP_CALL_SITE(0x00010005u);
+    RECOMP_CALL(sub_REAL);
+    RECOMP_FLAGS_IN();
+    { float _v = (float)fp_pop(); stored = _v; }
+    RECOMP_FLAGS_OUT(); esp += 4; return;
+}
+
+const sr2sub_root SR2SUB_ROOTS[] = {{0x00010000u, sub_00010000, 0}};
+const int SR2SUB_NROOTS = 1;
+unsigned char sr2sub_on[1];
+
+void *sr2sub_entry(int i);
+int sr2sub_count(void);
+
+static int failures;
+#define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
+
+int main(void)
+{
+    sr2sub_count();                     /* init: stubs, private stack */
+    entry_addr = (uint32_t)(uintptr_t)sr2sub_entry(0);
+    real_caller();
+    printf("real callee saw depth %d:", seen_depth);
+    for (int i = 0; i < seen_depth; i++)
+        printf(" %g", seen[i]);
+    printf("\ncaller found depth %d:", back_depth);
+    for (int i = 0; i < back_depth; i++)
+        printf(" %g", back[i]);
+    printf("\n");
+    CHECK(seen_depth == 3 && seen[0] == 3.0 && seen[1] == 2.0 && seen[2] == 1.0);
+    CHECK(stored == 7.0f);
+    CHECK(back_depth == 3 && back[0] == 3.0 && back[1] == 2.0 && back[2] == 1.0);
+    printf("%s (%d failure(s))\n", failures ? "FAILED" : "ok", failures);
+    return failures != 0;
+}

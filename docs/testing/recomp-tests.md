@@ -122,7 +122,12 @@ The central test of M1 and M2.
   real code may call a substituted function again (reentrant: FSAVE image
   per entry on the private stack, the private stack's top moved below an
   entry that went out). pcrecomp's three hybrid rules followed (ebp
-  loaded, reentrancy, edx kept). probe: `0x449db0` (12 real callees) and
+  loaded, reentrancy, edx kept). The bridge alone: `make -C tests/oracle/sub
+  test` (bridge_test.exe under Wine, no game, seconds): a real caller with
+  values on the x87 stack, a lifted function that calls real code, the
+  stacks checked on both sides. `SR2SUB_FPUTRACE=<n>` logs the x87 stack
+  at the entry, around each call out and at the exit of the first n entries
+  (`sub_fpu.txt`). probe: `0x449db0` (12 real callees) and
   `0x44d160` (6) and `0x4063b0` (10) 1 460 calls each, `0x479e10` (2)
   551 calls: all equal.
 - **Early stop** ✅ (2026-10-25): `baseline.py write` also writes

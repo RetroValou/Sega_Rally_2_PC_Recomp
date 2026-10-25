@@ -150,6 +150,11 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   crash trails (`sub_crash.txt`: last calls out, last entries in, stack).
   The lift depends on the catalog (tail-call starts): rerun
   `pcrecomp_eval.py` after `catalog.py`.
+- Demo 4 of attract (SNWSS3) diverges with 0x455640 substituted alone:
+  its return value is right, but the x87 value its caller keeps below it
+  (st1) comes back wrong. The bridge test (`make -C tests/oracle/sub
+  test`) passes on a simple stack: the failing case is still sought
+  (`SR2SUB_FPUTRACE`).
 - The lift is made by `tools/lifter/lift.py` (2026-10-25 cleanup; it was
   inside a study tool). `make -C tests/unit` runs the unit test of
   `src/trace`, which had silently failed since format v6: nothing ran it.
