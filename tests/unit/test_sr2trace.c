@@ -77,7 +77,7 @@ int main(int argc, char **argv)
 
     snprintf(path, sizeof path, "%s/trace.txt", dir);
     trace = slurp(path);
-    CHECK(trace && strstr(trace, "# sr2trace 3 target=unit"));
+    CHECK(trace && strstr(trace, "# sr2trace 4 target=unit"));
     CHECK(trace && strstr(trace, "\n0 v=12345678 p="));
     CHECK(trace && strstr(trace, " c=4\n"));
     snprintf(path, sizeof path, "%s/events.txt", dir);
@@ -130,6 +130,55 @@ int main(int argc, char **argv)
     fputs("fpsse r exe 0x46b5a0 xmm0 esp+4 round53\n", f);
     fclose(f);
     CHECK(sr2t_load(&t, path, err, sizeof err) == -1);
+
+    /* version 4: include, masks, alloc */
+    snprintf(path, sizeof path, "%s/masks.txt", dir);
+    f = fopen(path, "w");
+    fputs("mask 0x1008 4\nmask *0x1004+0 6\nmask 0x2000 4   # no region there\n", f);
+    fclose(f);
+    snprintf(path, sizeof path, "%s/scenario_v4.txt", dir);
+    f = fopen(path, "w");
+    fputs("trace a 0x1000 16\ntrace p *0x1004+4 8\ninclude masks.txt\n"
+          "1 alloc 100\n1 palloc 28\n9 quit\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == 0);
+    CHECK(t.nmasks == 3 && t.masks[1].kind == 1 && t.masks[1].addr == 0x1004 && t.masks[1].len == 6);
+    CHECK(t.ncmds == 3 && t.cmds[0].op == SR2T_ALLOC);
+    memset(mem, 0, sizeof mem);
+    mem[4] = 0x10; mem[5] = 0x10;           /* pointer 0x1010 at 0x1004: p = 0x1014..0x101b */
+    CHECK(sr2t_open(&t, dir, "unit", read_mem, NULL) == 0);
+    act = sr2t_step(&t, shot, sizeof shot);                 /* step 0: reference */
+    CHECK(!(act & SR2T_ACT_ALLOC) && t.nalloc == 0);
+    mem[0x09] = 0xaa;                                       /* masked in a */
+    mem[0x15] = 0xbb;                                       /* object offset 5: masked in p */
+    act = sr2t_step(&t, shot, sizeof shot);                 /* step 1: same hashes */
+    CHECK((act & SR2T_ACT_ALLOC) && t.nalloc == 2 && t.alloc[0] == 100 && t.alloc[1] == 28 &&
+          t.alloc_kind[0] == SR2T_ALLOC_GAME && t.alloc_kind[1] == SR2T_ALLOC_PROCESS);
+    mem[0x0c] = 0xcc;                                       /* not masked in a */
+    mem[0x16] = 0xdd;                                       /* object offset 6: not masked */
+    act = sr2t_step(&t, shot, sizeof shot);                 /* step 2: both differ */
+    CHECK(!(act & SR2T_ACT_ALLOC) && t.nalloc == 0);
+    sr2t_close(&t);
+    snprintf(path, sizeof path, "%s/trace.txt", dir);
+    trace = slurp(path);
+    CHECK(trace && strstr(trace, " masks=3:"));
+    if (trace) {
+        char l0[128] = "", l1[128] = "", l2[128] = "";
+        char *a = strstr(trace, "\n0 "), *b = strstr(trace, "\n1 "), *c = strstr(trace, "\n2 ");
+        if (a && b && c) {
+            sscanf(a + 3, "%127[^\n]", l0);
+            sscanf(b + 3, "%127[^\n]", l1);
+            sscanf(c + 3, "%127[^\n]", l2);
+        }
+        CHECK(l0[0] && !strcmp(l0, l1));
+        CHECK(l2[0] && strcmp(l1, l2) && strncmp(l1, l2, 20) && strcmp(strchr(l1, 'p'), strchr(l2, 'p')));
+    }
+    free(trace);
+    snprintf(path, sizeof path, "%s/scenario_loop.txt", dir);
+    f = fopen(path, "w");
+    fputs("include scenario_loop.txt\n", f);
+    fclose(f);
+    CHECK(sr2t_load(&t, path, err, sizeof err) == -1 && strstr(err, "too deep"));
 
     printf("%s (%d failure(s))\n", failures ? "FAILED" : "ok", failures);
     return failures != 0;

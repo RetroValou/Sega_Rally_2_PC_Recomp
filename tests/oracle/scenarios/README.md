@@ -14,6 +14,11 @@ speed <N>                              clock real only: wall clock N times faste
 every <N>                              trace one step in N (default 1)
 trace <name> <addr> <len>              hash (or value if len <= 4) of memory, every traced step
 trace <name> *<addr>+<off> <len>       same, through the pointer stored at addr
+mask <addr> <len>                      leave these bytes out of every region (zeroed before hashing) (v4)
+mask *<addr>+<off> <len>               same, offsets in the object read through the pointer at addr (v4)
+include <file>                         read another scenario file here, relative to this one
+                                       (shared masks: include ../noise/car.txt); its #!put lines
+                                       are ignored (v4)
 count <name> <addr>                    number of calls of a function, in every trace line
 logcalls <name> <addr> <from> <to>     count, and log each call between two steps with its caller
 fpu                                    x87 control word and MXCSR in every trace line (v2)
@@ -34,6 +39,9 @@ fpsse <name> <module> <addr> <xmm dst> <xmmN|reg+disp> log|exact|rel [X]
 <step> dump <name> <addr> <len>        memory to dump_<name>_<step>.bin
 <step> dump <name> *<addr>+<off> <len>
 <step> mark <text>                     a marker in events.txt
+<step> alloc <bytes>                   the exe's own malloc, block leaked: moves every later
+                                       allocation (noise map) (v4)
+<step> palloc <bytes>                  same from the process heap; valloc: fresh pages (v4)
 <step> quit                            end the run
 ```
 

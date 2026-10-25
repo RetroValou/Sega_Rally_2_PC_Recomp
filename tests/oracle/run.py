@@ -78,6 +78,20 @@ def scenario_puts(scenario: Path) -> list[tuple[Path, str]]:
     return puts
 
 
+def scenario_includes(scenario: Path, depth: int = 0) -> list[Path]:
+    """Files pulled in by 'include <file>' lines (relative to the including
+    file), recursively, so run.json can record their hashes. Their '#!put'
+    lines are not honoured: puts belong in the top scenario."""
+    found = []
+    for line in scenario.read_text().splitlines():
+        words = line.split("#", 1)[0].split()
+        if len(words) == 2 and words[0] == "include" and depth < 4:
+            sub = (scenario.parent / words[1]).resolve()
+            require(sub, f"file included by {scenario.name}")
+            found += [sub] + scenario_includes(sub, depth + 1)
+    return found
+
+
 def screenshot(display: str, dest: Path) -> None:
     subprocess.run(["import", "-display", display, "-window", "root", str(dest)],
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -184,6 +198,8 @@ def main() -> int:
     summary = {
         "target": args.target, "scenario": str(scenario.relative_to(ROOT) if scenario.is_relative_to(ROOT) else scenario),
         "scenario_sha256": hashlib.sha256(scenario.read_bytes()).hexdigest(),
+        "includes": {str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p): hashlib.sha256(p.read_bytes()).hexdigest()
+                     for p in scenario_includes(scenario)},
         "date": stamp, "end": reason, "seconds": round(elapsed, 1),
         "last_frame": frames, "shots": shots, "removed_before_run": removed,
         "wine": wine_version() if args.target == "original" else None,
@@ -196,6 +212,8 @@ def main() -> int:
     log(f"end={reason} after {elapsed:.0f}s, last frame {frames}, {len(shots)} shot(s)")
     for line in errors:
         log(f"  {line}")
+    if (out / "hook_error.txt").exists():
+        log(f"  hook: {(out / 'hook_error.txt').read_text().strip()}")
     if frames is None:
         log("no trace: the hook did not start (see events.txt / wine.log)")
     return 0 if reason == "quit" and not errors and frames is not None else 1

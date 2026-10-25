@@ -20,12 +20,14 @@
 extern "C" {
 #endif
 
-#define SR2T_VERSION 3
+#define SR2T_VERSION 4
 #define SR2T_MAX_CMDS 4096
 #define SR2T_MAX_REGIONS 32
 #define SR2T_NAME 32
 #define SR2T_MAX_COUNTERS 16
 #define SR2T_MAX_FPSITES 64
+#define SR2T_MAX_MASKS 2048
+#define SR2T_MAX_INCLUDE 4         /* include depth */
 
 /* Reads len bytes of guest memory at addr; returns 0 on success, -1 if any
  * byte is unmapped. The original side reads the process, the recompiled side
@@ -34,14 +36,14 @@ typedef int (*sr2t_read_fn)(uint32_t addr, void *dst, uint32_t len, void *user);
 
 enum sr2t_op {
     SR2T_DOWN, SR2T_UP, SR2T_TAP, SR2T_SHOT, SR2T_DUMP, SR2T_QUIT,
-    SR2T_SPEED, SR2T_TRACE, SR2T_MARK
+    SR2T_SPEED, SR2T_TRACE, SR2T_MARK, SR2T_ALLOC
 };
 
 typedef struct {
     uint32_t frame;
     int op;
-    int key;                    /* DIK scancode for DOWN/UP/TAP */
-    uint32_t arg;               /* TAP: frames held; SPEED: factor; DUMP: len */
+    int key;                    /* DIK scancode for DOWN/UP/TAP; ALLOC: SR2T_ALLOC_* */
+    uint32_t arg;               /* TAP: frames held; SPEED: factor; DUMP: len; ALLOC: bytes */
     uint32_t addr;              /* DUMP: address, or where the pointer is (deref) */
     uint32_t off;               /* DUMP deref: offset added to the pointer */
     int deref;                  /* DUMP: 1 when written *<addr>+<off> */
@@ -55,6 +57,18 @@ typedef struct {
     int kind;
     uint32_t addr, off, len;
 } sr2t_region;
+
+/* Bytes left out of every region they overlap (version 4): zeroed before the
+ * region is hashed or printed. Written like a region, so a mask is tied to
+ * memory, not to a region name: kind 0 covers [addr, addr+len); kind 1 covers
+ * offsets [off, off+len) of the object whose pointer is stored at addr, in
+ * every kind-1 region read through the same addr. The noise map
+ * (tests/oracle/noise.py) writes them: heap pointers, values that follow the
+ * hook's activity. */
+typedef struct {
+    int kind;
+    uint32_t addr, off, len;
+} sr2t_mask;
 
 /* Call counter on a guest function: the caller increments n each time the
  * function is entered (the hook uses a breakpoint, the recompiled build its
@@ -101,6 +115,8 @@ typedef struct {
     int ncmds, next;
     sr2t_region regions[SR2T_MAX_REGIONS];
     int nregions;
+    sr2t_mask masks[SR2T_MAX_MASKS];
+    int nmasks;
     sr2t_counter counters[SR2T_MAX_COUNTERS];
     int ncounters;
     sr2t_fpsite fpsites[SR2T_MAX_FPSITES];
@@ -116,6 +132,9 @@ typedef struct {
     uint32_t speed;             /* clock real: time scale requested by the scenario */
     int lockstep;               /* clock lockstep (default): one step per drawn frame */
     int quit;
+    uint32_t alloc[8];          /* ALLOC: blocks the caller allocates this frame, one call each */
+    int alloc_kind[8];          /* SR2T_ALLOC_*: which allocator */
+    int nalloc;
     FILE *trace, *events;
     char outdir[512];
     sr2t_read_fn read;
@@ -136,6 +155,10 @@ int sr2t_open(sr2t *t, const char *outdir, const char *target, sr2t_read_fn read
 #define SR2T_ACT_SHOT 1
 #define SR2T_ACT_QUIT 2
 #define SR2T_ACT_KEYS 4         /* the key state changed this frame */
+#define SR2T_ACT_ALLOC 8        /* allocate t->alloc[0..nalloc) and leak them (v4) */
+#define SR2T_ALLOC_GAME 0       /* "alloc": the game's own malloc (its CRT heap) */
+#define SR2T_ALLOC_PROCESS 1    /* "palloc": the process heap (HeapAlloc(GetProcessHeap())) */
+#define SR2T_ALLOC_VIRTUAL 2    /* "valloc": fresh pages (VirtualAlloc) */
 int sr2t_step(sr2t *t, char *shot_name, int shot_len);
 
 void sr2t_event(sr2t *t, const char *fmt, ...);

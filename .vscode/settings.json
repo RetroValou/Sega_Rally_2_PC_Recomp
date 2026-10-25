@@ -3,5 +3,34 @@
         "/home/retrovalou/Documents/git_project/Sega_Rally_2_PC_Recomp/extern/sdl3",
         "/home/retrovalou/Documents/git_project/Sega_Rally_2_PC_Recomp/extern/sr2-patcher",
         "/home/retrovalou/Documents/git_project/Sega_Rally_2_PC_Recomp/extern/pcrecomp"
-    ]
+    ],
+    "files.watcherExclude": {
+        "**/extern/**": true,
+        "**/games/**": true,
+        "**/generated/**": true,
+        "**/extracted/**": true,
+        "**/traces/**": true,
+        "**/dumps/**": true,
+        "**/build/**": true
+    },
+    "search.exclude": {
+        "extern/**": true,
+        "games/**": true,
+        "generated/**": true,
+        "extracted/**": true,
+        "traces/**": true,
+        "dumps/**": true,
+        "build/**": true
+    },
+    "python.analysis.exclude": [
+        "extern/**",
+        "games/**",
+        "generated/**",
+        "extracted/**",
+        "traces/**",
+        "dumps/**",
+        "build/**"
+    ],
+    "python.analysis.indexing": false,
+    "python.defaultInterpreterPath": "${workspaceFolder}/extern/venv/bin/python"
 }

@@ -87,7 +87,44 @@ on another build.
 | SALU replay, wall clock 1x vs 4x | menus identical; RNG diverges at step 2072, car at 2073: pacing changes the state → lockstep |
 | Same, current target, whole replay (204 s / 101 s) | car position, velocity, wheels and all times identical on 12 110 steps; RNG, draw flag `+0x248` and other car fields differ: pacing does not reach the physics |
 | **Re-qualification after removing `frametrace`** (exe `450e5481…`, hook `bedf853f…`, rules.md #20) | 3 runs of `probe.txt` (2 400 steps, 46–48 s each) identical; 3 runs of `replay_salu.txt` (12 110 steps, 483 / 461 / 463 s) identical: trace, 38 events, 5 screenshots, and the 1.1 MB `.data` dump at step 12100 byte for byte. Baselines: `tests/oracle/expected/` |
+| **Re-qualification with the noise masks** (2026-10-25, exe `450e5481…`, hook `7ee32bf1…`, trace format 4, 1 160 masks) | 3 runs of `probe.txt` (49–51 s) identical; 3 runs of `replay_salu.txt` (459–471 s) identical: trace, 39 events, 5 screenshots; gate 1 met on each. Against the previous baselines only the masked regions' hashes changed (car, cartab); `rng`, events and screenshots equal. Baselines rewritten |
 | Speed | lockstep with llvmpipe: ~25 steps/s in a race (~0.4× real time), faster in menus |
+
+## Noise map ✅ (2026-10-25)
+
+The bytes of the traced memory that cannot match between two runs that
+should agree are masked (`mask` lines, trace format v4) before hashing.
+`tests/oracle/noise.py run` plays a scenario in seven variants, each
+dumping `.data`..`MGAMEMAT` (`0x4a8000`–`0x63a000`) and the car objects
+(0x800 bytes through the car table `0x4d64bc`) at the same steps:
+
+| Variant | Change | Class of a dword it moves |
+|---|---|---|
+| base1, base2 | none | run |
+| hook | counters on 7 hot functions (more breakpoint exceptions) | hook |
+| heapA, heapB | the exe's malloc `0x489245` called at step 1 and leaked (40 + 70 000, 1 000 + 300 000 bytes) | heap |
+| heapP | process heap (3 000, 200 000) and VirtualAlloc (4 MB) | heap |
+| heapE | ~480 KB environment: moves what is allocated before step 1 | heap |
+
+`noise.py analyse --write` writes the dwords that differ, by class, to
+`tests/oracle/noise/exe_data.txt` and `car.txt`; `probe.txt` and
+`replay_salu.txt` include both. Made from `probe` (dumps at 1000, 1800,
+2300) and `replay_salu` (3000, 6000, 9000):
+
+| Region | run | hook | heap |
+|---|---|---|---|
+| `.data`..`MGAMEMAT` | 6 ranges (`0x4d6e18` 12 bytes, `0x505084` 8, `0x50b114` 8, `0x50b124`, `0x556abc`, `0x556c50`; not every pair of runs) | `0x5a11b8` | 985 ranges |
+| car object | — | `+0x6f8` (question #13) | 20 ranges, `+0x4` … `+0x7ac` |
+
+Car masks are written for the 8 car slots `0x4d64bc`–`0x4d64d8`.
+A replay has only car0 (car1..3 are null).
+
+Check: the seven variants rerun with the masks give a state trace equal
+to base1's in every variant, on probe (2 400 steps) and on SALU (9 010
+steps); unmasked, the heap variants diverge at the first traced pointer
+(probe step 1669, SALU 1335). Seven SALU variants take ~6 min each under
+Wine on this PC (330–360 s, lockstep). A run ending on `timeout` instead
+of `quit` (`run.json` `"end"`) is incomplete and must not be analysed.
 
 ## Replay gates
 

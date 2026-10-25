@@ -16,8 +16,11 @@ pixel hash of each screenshot.
 
 | File | Qualified | Runs |
 |---|---|---|
-| `probe.toml` | 2026-10-24, exe `450e5481…`, hook v3 (trace format 3) | 3 identical, 45–59 s each |
-| `replay_salu.toml` | 2026-10-24, same | 3 identical, 466–482 s each; gate 1 met on each |
+| `probe.toml` | 2026-10-25, exe `450e5481…`, hook `7ee32bf1…` (trace format 4, noise masks included) | 3 identical, 49–51 s each |
+| `replay_salu.toml` | 2026-10-25, same | 3 identical, 459–471 s each; gate 1 met on each |
 
-A baseline compares the oracle with itself. Against the recompiled build,
-regions holding heap pointers cannot match (study/questions.md #11).
+The scenarios include the noise map (`tests/oracle/noise/`): heap
+pointers and hook- or run-dependent bytes are zeroed before hashing, so a
+baseline can be compared with a build that has its own memory. The hash
+of the included files is in `made_with.includes_sha256`: a new noise map
+means new baselines.

@@ -43,7 +43,7 @@ def read_events(path: Path) -> list[str]:
         words = line.split()
         if len(words) > 1 and words[1] in ("hook", "getdevicestate"):
             continue
-        if len(words) > 1 and words[1] == "load":
+        if len(words) > 1 and words[1] in ("load", "alloc", "palloc", "valloc"):     # drop the handle / address
             line = " ".join(words[:3])
         keep.append(line)
     return keep

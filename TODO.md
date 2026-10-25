@@ -1,6 +1,6 @@
 # TODO — what remains, in order
 
-State at the end of 2026-10-24. The plan is design.md §7 (validated by the
+State at 2026-10-25. The plan is design.md §7 (validated by the
 owner); the context of each item is in HANDOFF.md, the task in progress in
 study/wip.md. Tick an item in the commit that finishes it.
 
@@ -13,10 +13,11 @@ Unicorn and the real CPU (`study/tools/forms_difftest.py`,
 function catalog with proofs (`study/tools/catalog.py` →
 `analysis/exe/functions.txt`).
 
-- [ ] **Noise map** — find automatically the fields that differ between
-      qualified oracle runs, or with the hook's activity (heap pointers,
-      `car+0x6f8`), from memory dumps; leave them out of every comparison
-      (questions #11, #12, #13). Needed before M1 compares anything.
+- [x] **Noise map** — `tests/oracle/noise.py` (seven variants: runs, hook,
+      heap moved four ways) → `tests/oracle/noise/*.txt`, masks (trace
+      format v4) included by every scenario; masked traces equal in all
+      variants on probe and SALU (docs/testing/oracle.md § Noise map).
+      Left: question #12 (1x vs 4x fields), #13's writer.
 - [ ] **Progress report** — per function of `analysis/exe/functions.txt`,
       the highest test level it passes (recomp-tests.md levels 0–4), as
       JSON with a stored base and a diff against it.

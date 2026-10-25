@@ -43,8 +43,12 @@ def summarize(run: Path) -> dict:
             checkpoints[str(step)] = whole.copy().hexdigest()
     events = "\n".join(read_events(run / "events.txt")) + "\n"
     shots = {f"{name}@{info['frame']}": info["pixels"] for name, info in sorted(meta.get("shots", {}).items())}
+    made_with = {k: meta[k] for k in ("exe_md5", "hook_md5", "scenario_sha256", "wine") if k in meta}
+    if meta.get("includes"):        # files pulled in by 'include' (the noise masks): one hash for all
+        made_with["includes_sha256"] = hashlib.sha256("".join(
+            f"{Path(k).name} {v}\n" for k, v in sorted(meta["includes"].items())).encode()).hexdigest()
     return {
-        "made_with": {k: meta[k] for k in ("exe_md5", "hook_md5", "scenario_sha256", "wine") if k in meta},
+        "made_with": made_with,
         "last_step": steps[-1] if steps else -1,
         "trace_sha256": whole.hexdigest(),
         "events_sha256": hashlib.sha256(events.encode()).hexdigest(),

@@ -13,12 +13,12 @@ Static recompilation of the **patched** European Pentium III build
 as that game under Wine; portable output, not readable source; Linux
 first. design D1, D7, D8.
 
-## State (2026-10-24)
+## State (2026-10-25)
 
 | Milestone | State |
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
-| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 258/265 forms match the real CPU, the rest explained); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 1 902 verified, 1 316 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); the rest listed below |
+| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 258/265 forms match the real CPU, the rest explained); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 1 902 verified, 1 316 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); the rest listed below |
 | M1 … M6 | not started |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -28,10 +28,10 @@ Decisions taken this session (design.md §2): D1 (target = patched game),
 D8 (patcher code recompiled, no diagnostic patch), D9 (lifter: pcrecomp
 first, **to evaluate**), D10 (floating point: `double` + libm, 53-bit).
 
-Oracle: hook v3+ (`tests/oracle/hook/`: `sr2hook.c` core, `sr2hook_fp.c`
-FP study), trace format 3. Re-qualified 2026-10-24 night (probe ×3, SALU ×3 in `traces/qual4/`,
-identical, equal to the previous baselines, gate 1 met); baselines
-rewritten with this hook.
+Oracle: hook `7ee32bf1…` (`tests/oracle/hook/`: `sr2hook.c` core,
+`sr2hook_fp.c` FP study), trace format 4 (masks). Re-qualified 2026-10-25
+with the noise masks (probe ×3, SALU ×3 in `traces/qual5/`, identical,
+gate 1 met); baselines rewritten.
 
 ## Plan of attack (validated by the owner 2026-10-24; design.md §7)
 
@@ -84,6 +84,20 @@ gets its test corpus early.
 - Heap addresses differ between runs, even between two oracle runs with
   the same hook; `car+0x6f8` follows the hook's activity (probably stack
   garbage). Compare values, never pointers.
+- Noise map (2026-10-25): moving the heap needs four ways — the exe's
+  malloc (a 40-byte block alone does not move the small-block heap), the
+  process heap, VirtualAlloc, and a large environment (the only one that
+  moves what is allocated before step 1, the car table's pointers among
+  them). Some `.data` dwords (`0x4d6e18`, `0x505084`, `0x50b114`…) differ
+  between some pairs of runs only: the map is the union of all analysed
+  runs. Masked, the state trace is equal in all seven variants on probe
+  and SALU.
+- A run that ends on `timeout` (`run.json` `"end"`) is incomplete: two
+  SALU runs of the noise map hit the 900 s timeout while the machine
+  swapped (a VS Code Node service at 13 GB, killed by the OOM killer twice
+  on 2026-10-25), and lacked their last dumps. `.vscode/settings.json` now
+  keeps `extern/`, `games/`, `generated/`, traces and build away from the
+  file watcher, search and Pylance.
 - A scenario that declares `trace` lines replaces the default regions.
 - Only runs with the same hook, exe and scenario hashes are comparable (an
   early probe run from a pre-lockstep hook looked like a regression).
@@ -149,3 +163,5 @@ gets its test corpus early.
   tolerance-based portable mode for replays (D10).
 - Writing our own lifter before pcrecomp's evaluation is concluded (D9).
 - Setting XMM registers from the hook's exception handler under Wine.
+- Hand-written lists of pointer fields to leave out of traces: the noise
+  map finds them (`tests/oracle/noise.py`); rerun it for a new region.

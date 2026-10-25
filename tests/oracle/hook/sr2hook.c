@@ -26,6 +26,10 @@
  *         update (0x424e90) draws from the shared RNG per drawn frame;
  *       clock real + speed N: wall clock, N times faster (catch-up steps);
  *   - logs screen DLL loads (LoadLibraryA/FreeLibrary of the exe);
+ *   - "<step> alloc|palloc|valloc <bytes>": allocates and leaks a block at
+ *     that step, with the exe's own malloc, from the process heap, or as
+ *     fresh pages, so later allocations of that allocator move (noise map:
+ *     which fields are pointers);
  *   - floating-point study (scenario "fpu", "fpcw", "fpsite", "fpsse"): the
  *     x87 control word and MXCSR of the main thread at every step (other
  *     threads sampled every 1000 steps), a forced control word, and int3
@@ -56,6 +60,7 @@
 #define HWND_ADDR 0x5088acu     /* the game window */
 #define FRAME_ADDR 0x4280a0u    /* one drawn frame: input, gate (steps, Present, spin), draw */
 #define BUDGET_MUL 0x4b2354u    /* the gate's budget multiplier n (1 or 2) */
+#define GAME_MALLOC 0x489245u   /* the exe's statically linked CRT malloc (cdecl, size) */
 
 sr2t T;
 static int active, wmkeys = 1;
@@ -163,6 +168,16 @@ static void on_step(void)
         post_keys();
     if (act & SR2T_ACT_SHOT)
         take_shot(shot);
+    if (act & SR2T_ACT_ALLOC) {
+        int i;
+        static const char *const KIND[] = {"alloc", "palloc", "valloc"};
+        for (i = 0; i < T.nalloc; i++) {
+            void *p = T.alloc_kind[i] == SR2T_ALLOC_GAME ? ((void *(__cdecl *)(size_t))(uintptr_t)GAME_MALLOC)(T.alloc[i])
+                    : T.alloc_kind[i] == SR2T_ALLOC_PROCESS ? HeapAlloc(GetProcessHeap(), 0, T.alloc[i])
+                    : VirtualAlloc(NULL, T.alloc[i], MEM_RESERVE | MEM_COMMIT, PAGE_READWRITE);
+            sr2t_event(&T, "%s %u at %p (step %u)", KIND[T.alloc_kind[i]], T.alloc[i], p, T.frame - 1);
+        }
+    }
     if (act & SR2T_ACT_QUIT) {
         sr2t_event(&T, "getdevicestate %lu getdevicedata %lu substeps %u frames %u", n_getstate, n_getdata, n_substeps, n_frames);
         fp_report();
@@ -479,9 +494,16 @@ static void install(void)
         wmkeys = 0;
     if (!GetEnvironmentVariableA("SR2H_SCENARIO", scen, sizeof scen) ||
         sr2t_load(&T, scen, err, sizeof err)) {
+        /* no message box: it would hang a headless run; run.py prints the file */
+        char path[MAX_PATH + 32];
+        FILE *f;
         if (!scen[0])
             snprintf(err, sizeof err, "SR2H_SCENARIO not set");
-        MessageBoxA(NULL, err, "sr2hook", MB_OK);
+        snprintf(path, sizeof path, "%s\\hook_error.txt", outdir);
+        if ((f = fopen(path, "w"))) {
+            fprintf(f, "%s\n", err);
+            fclose(f);
+        }
         return;
     }
     if (sr2t_open(&T, outdir, "original", read_mem, NULL))

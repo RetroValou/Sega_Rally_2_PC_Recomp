@@ -7,3 +7,7 @@
 1800 shot f1800
 2100 shot f2100
 2400 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../noise/car.txt
+include ../noise/exe_data.txt

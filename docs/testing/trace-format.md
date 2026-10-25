@@ -1,4 +1,4 @@
-# Trace format (version 3)
+# Trace format (version 4)
 
 Written by `src/trace/sr2trace.c`, the same code on both sides (the hook in
 the original, the recompiled build). Read by `tests/oracle/compare.py`.
@@ -26,6 +26,15 @@ the original, the recompiled build). Read by `tests/oracle/compare.py`.
   start, in decimal.
 - With `fpu`: `fpcw=<hex>` and `mxcsr=<hex>`, the main thread's x87 control
   word and MXCSR at the start of the step (version 2).
+- With `mask` lines (version 4): the header ends with ` masks=<n>:<fnv>`,
+  the number of masks and a 64-bit FNV-1a of them (kind, addr, off, len as
+  four u32 each), so two traces made with different masks are told apart.
+  The masked bytes of a region are zeroed before it is hashed or printed:
+  a direct mask (`mask <addr> <len>`) applies to every direct region it
+  overlaps, a pointer mask (`mask *<ptr>+<off> <len>`, offsets in the
+  object) to every region read through the same pointer `<ptr>`. Masks
+  come from the noise map (`tests/oracle/noise.py`, files in
+  `tests/oracle/noise/`).
 
 Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 `cartab` (`0x4d64bc`, 32), `car0`..`car3` (the four first car objects,
@@ -44,6 +53,7 @@ Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 | `shot <name>` | screenshot taken (`TIMEOUT` if the runner did not answer) |
 | `dump <name> <addr> <len>` | memory written to `dump_<name>_<step>.bin` |
 | `call <name> from <ret>` | a `logcalls` function was entered, with its return address |
+| `alloc` / `palloc` / `valloc <bytes> at <addr> (step <n>)` | the hook allocated a block (the exe's malloc, the process heap, VirtualAlloc; version 4); the line is stamped one step later |
 | `mark <text>` | scenario marker |
 | `fpu context flags …` | which FPU parts the exception context carries (original side, once) |
 | `fpcw <hex> (precision …, rounding …) mxcsr <hex>` | the control word changed (with `fpu`) |

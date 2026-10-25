@@ -122,8 +122,10 @@ The central test of M1 and M2.
 
 - **Compare values, never pointers.** Heap addresses differ between two
   oracle runs and between oracle and recomp (HANDOFF findings; questions
-  #11, #13). Trace regions used for comparison list only fields known to
-  be values; a region with a pointer or stack garbage is split or left out.
+  #11, #13). The noise map masks the bytes that cannot match (pointers,
+  hook- and run-dependent values) in every compared region
+  (`tests/oracle/noise/`, oracle.md § Noise map); a new scenario includes it,
+  and a new region is checked with `noise.py` before it is compared.
 - **First divergence first** (rules.md #24): every level reports the
   first failing case, not a count.
 - **Speed budget**: levels 0 and 1 under a minute together; level 2 a few
@@ -141,10 +143,10 @@ The central test of M1 and M2.
   the highest level it passes (0 to 4), written as JSON; a stored base and
   a diff against it in every check, so a change shows what got better and
   what regressed. Optionally HTML.
-- **Noise map**: the fields that differ between qualified oracle runs, or
-  with the hook's activity (FP sites armed or not), found automatically
-  from dumps and left out of every comparison. Replaces hand-written lists
-  of pointer fields (questions #11, #13).
+- **Noise map** ✅ (2026-10-25, `tests/oracle/noise.py`, oracle.md § Noise
+  map): the fields that differ between oracle runs, with the hook's
+  activity or with the heap moved, found from dumps and masked in every
+  comparison (questions #11, #13).
 - **Separate checkers** for vtables, jump tables, global data layout and
   indirect targets seen at run time (level 0), each with its own report.
 - **Ghidra round trip**: `analysis/*/symbols.toml` loaded into the Ghidra

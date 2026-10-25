@@ -82,22 +82,28 @@ static int add_region(sr2t *t, const char *name, int kind, uint32_t addr, uint32
     return 0;
 }
 
-int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
+/* "<addr>" -> kind 0, or "*<addr>+<off>" -> kind 1 (the pointer stored at addr, plus off) */
+static int parse_spec(char *s, uint32_t *addr, uint32_t *off)
+{
+    if (s[0] == '*') {
+        char *plus = strchr(s, '+');
+        *off = plus ? (uint32_t)strtoul(plus + 1, NULL, 0) : 0;
+        if (plus)
+            *plus = 0;
+        *addr = (uint32_t)strtoul(s + 1, NULL, 0);
+        return 1;
+    }
+    *addr = (uint32_t)strtoul(s, NULL, 0);
+    *off = 0;
+    return 0;
+}
+
+static int parse_file(sr2t *t, const char *path, int depth, char *err, int errlen)
 {
     FILE *f = fopen(path, "r");
     char line[512];
     int lineno = 0;
-    size_t i;
 
-    t->ncmds = t->next = t->nregions = t->ncounters = t->nfpsites = 0;
-    t->fpu = t->force_cw = 0;
-    t->frame = 0;
-    t->quit = 0;
-    memset(t->keys, 0, sizeof t->keys);
-    memset(t->release_at, 0, sizeof t->release_at);
-    t->every = 1;
-    t->speed = 1;
-    t->lockstep = 1;
     if (!f) {
         snprintf(err, errlen, "cannot open %s", path);
         return -1;
@@ -117,17 +123,42 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
             /* trace <name> <addr> <len>   |   trace <name> *<addr>+<off> <len> */
             if (n != 4)
                 BAD("trace <name> <addr>|*<addr>+<off> <len>");
-            if (tok[2][0] == '*') {
-                char *plus = strchr(tok[2], '+');
-                uint32_t off = plus ? (uint32_t)strtoul(plus + 1, NULL, 0) : 0;
-                if (plus)
-                    *plus = 0;
-                if (add_region(t, tok[1], 1, (uint32_t)strtoul(tok[2] + 1, NULL, 0), off,
-                               (uint32_t)strtoul(tok[3], NULL, 0)))
+            {
+                uint32_t addr, off;
+                int kind = parse_spec(tok[2], &addr, &off);
+                if (add_region(t, tok[1], kind, addr, off, (uint32_t)strtoul(tok[3], NULL, 0)))
                     BAD("too many regions");
-            } else if (add_region(t, tok[1], 0, (uint32_t)strtoul(tok[2], NULL, 0), 0,
-                                  (uint32_t)strtoul(tok[3], NULL, 0)))
-                BAD("too many regions");
+            }
+        } else if (!strcmp(tok[0], "mask")) {
+            /* mask <addr> <len>  |  mask *<addr>+<off> <len> (v4) */
+            sr2t_mask *m;
+            if (n != 3)
+                BAD("mask <addr>|*<addr>+<off> <len>");
+            if (t->nmasks >= SR2T_MAX_MASKS)
+                BAD("too many masks");
+            m = &t->masks[t->nmasks++];
+            m->kind = parse_spec(tok[1], &m->addr, &m->off);
+            m->len = (uint32_t)strtoul(tok[2], NULL, 0);
+        } else if (!strcmp(tok[0], "include")) {
+            /* include <file>, relative to the including file's folder (v4) */
+            char sub[512];
+            const char *slash = strrchr(path, '/'), *bslash = strrchr(path, '\\');
+            int dirlen;
+            if (bslash > slash)         /* the hook gets a Windows path */
+                slash = bslash;
+            dirlen = slash ? (int)(slash - path) + 1 : 0;
+            if (n != 2)
+                BAD("include <file>");
+            if (depth >= SR2T_MAX_INCLUDE)
+                BAD("include nested too deep");
+            if (tok[1][0] == '/' || tok[1][0] == '\\' || (tok[1][0] && tok[1][1] == ':'))
+                snprintf(sub, sizeof sub, "%s", tok[1]);
+            else
+                snprintf(sub, sizeof sub, "%.*s%s", dirlen, path, tok[1]);
+            if (parse_file(t, sub, depth + 1, err, errlen)) {
+                fclose(f);
+                return -1;
+            }
         } else if (!strcmp(tok[0], "count") || !strcmp(tok[0], "logcalls")) {
             /* count <name> <addr>: calls of a guest function, in every trace line;
              * logcalls <name> <addr> <from> <to>: same, and each call between
@@ -237,6 +268,10 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
             } else if (!strcmp(tok[1], "mark") && n >= 3) {
                 c->op = SR2T_MARK;
                 snprintf(c->name, sizeof c->name, "%s", tok[2]);
+            } else if ((!strcmp(tok[1], "alloc") || !strcmp(tok[1], "palloc") || !strcmp(tok[1], "valloc")) && n == 3) {
+                c->op = SR2T_ALLOC;
+                c->key = tok[1][0] == 'a' ? SR2T_ALLOC_GAME : tok[1][0] == 'p' ? SR2T_ALLOC_PROCESS : SR2T_ALLOC_VIRTUAL;
+                c->arg = (uint32_t)strtoul(tok[2], NULL, 0);
             } else if (!strcmp(tok[1], "quit")) {
                 c->op = SR2T_QUIT;
             } else
@@ -247,6 +282,25 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
 #undef BAD
     }
     fclose(f);
+    return 0;
+}
+
+int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
+{
+    size_t i;
+
+    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = 0;
+    t->fpu = t->force_cw = 0;
+    t->frame = 0;
+    t->quit = 0;
+    t->nalloc = 0;
+    memset(t->keys, 0, sizeof t->keys);
+    memset(t->release_at, 0, sizeof t->release_at);
+    t->every = 1;
+    t->speed = 1;
+    t->lockstep = 1;
+    if (parse_file(t, path, 0, err, errlen))
+        return -1;
     /* stable sort by frame, so commands on one frame keep file order */
     for (i = 1; i < (size_t)t->ncmds; i++) {
         sr2t_cmd c = t->cmds[i];
@@ -292,6 +346,14 @@ int sr2t_open(sr2t *t, const char *outdir, const char *target, sr2t_read_fn read
                 t->fpsites[i].module, t->fpsites[i].addr);
     if (t->fpu)
         fprintf(t->trace, "%sfpcw,mxcsr", t->nregions || t->ncounters || t->nfpsites ? "," : "");
+    if (t->nmasks) {
+        uint64_t h = 0;
+        for (i = 0; i < t->nmasks; i++) {
+            uint32_t m[4] = {(uint32_t)t->masks[i].kind, t->masks[i].addr, t->masks[i].off, t->masks[i].len};
+            h = sr2t_fnv1a(m, sizeof m, h);
+        }
+        fprintf(t->trace, " masks=%d:%016llx", t->nmasks, (unsigned long long)h);
+    }
     fputc('\n', t->trace);
     return 0;
 }
@@ -307,6 +369,26 @@ void sr2t_event(sr2t *t, const char *fmt, ...)
     va_end(ap);
     fputc('\n', t->events);
     fflush(t->events);
+}
+
+/* Zeroes the masked bytes of a region's copy (buf holds len bytes of it) */
+static void apply_masks(const sr2t *t, const sr2t_region *r, uint8_t *buf, uint32_t len)
+{
+    int i;
+    for (i = 0; i < t->nmasks; i++) {
+        const sr2t_mask *m = &t->masks[i];
+        uint32_t start = r->kind ? r->off : r->addr, mstart = m->kind ? m->off : m->addr;
+        uint32_t lo, hi;
+        if (m->kind != r->kind || (m->kind && m->addr != r->addr))
+            continue;
+        lo = mstart > start ? mstart - start : 0;
+        if (mstart + m->len <= start || mstart >= start + len)
+            continue;
+        hi = mstart + m->len - start;
+        if (hi > len)
+            hi = len;
+        memset(buf + lo, 0, hi - lo);
+    }
 }
 
 static void write_region(sr2t *t, const sr2t_region *r)
@@ -325,6 +407,7 @@ static void write_region(sr2t *t, const sr2t_region *r)
         fprintf(t->trace, " %s=?", r->name);
         return;
     }
+    apply_masks(t, r, buf, len);
     if (len <= 4) {
         uint32_t v = 0;
         memcpy(&v, buf, len);
@@ -363,6 +446,7 @@ static void dump(sr2t *t, const sr2t_cmd *c)
 int sr2t_step(sr2t *t, char *shot_name, int shot_len)
 {
     int act = 0, k;
+    t->nalloc = 0;
     for (k = 0; k < 256; k++)
         if (t->release_at[k] && t->release_at[k] == t->frame) {
             t->keys[k] = 0;
@@ -397,6 +481,13 @@ int sr2t_step(sr2t *t, char *shot_name, int shot_len)
             break;
         case SR2T_MARK:
             sr2t_event(t, "mark %s", c->name);
+            break;
+        case SR2T_ALLOC:
+            if (t->nalloc < (int)(sizeof t->alloc / sizeof *t->alloc)) {
+                t->alloc_kind[t->nalloc] = c->key;
+                t->alloc[t->nalloc++] = c->arg;
+                act |= SR2T_ACT_ALLOC;
+            }
             break;
         case SR2T_QUIT:
             act |= SR2T_ACT_QUIT;
