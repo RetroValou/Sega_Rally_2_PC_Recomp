@@ -27,6 +27,22 @@ EXPECTED = Path(__file__).parent / "expected"
 CHECKPOINT = 1000
 
 
+def step_hash(fields: dict[str, str]) -> str:
+    """The per-step checkpoint: 32 bits of the sha256 of the step's masked
+    trace line (its regions sorted). <scenario>.steps holds one per step,
+    line i for step i; run.py --early-stop computes the same while a run
+    goes and stops it at the first difference."""
+    line = " ".join(f"{k}={v}" for k, v in sorted(fields.items()))
+    return hashlib.sha256(line.encode()).hexdigest()[:8]
+
+
+def read_steps(scenario: str) -> list[str] | None:
+    path = EXPECTED / f"{scenario}.steps"
+    if not path.exists():
+        return None
+    return [l for l in path.read_text().splitlines() if l and not l.startswith("#")]
+
+
 def summarize(run: Path) -> dict:
     meta = json.loads((run / "run.json").read_text())
     _, rows = read_trace(run / "trace.txt")
@@ -55,6 +71,7 @@ def summarize(run: Path) -> dict:
         "regions": {k: h.hexdigest() for k, h in sorted(regions.items())},
         "checkpoints": checkpoints,
         "shots": shots,
+        "steps": [step_hash(rows[s]) for s in steps] if steps == list(range(len(steps))) else None,
     }
 
 
@@ -82,6 +99,11 @@ def main() -> int:
     if args.mode == "write":
         path.write_text(to_toml(scenario, s))
         print(f"wrote {path.relative_to(Path.cwd()) if path.is_relative_to(Path.cwd()) else path}")
+        if s["steps"] is not None:
+            steps_path = EXPECTED / f"{scenario}.steps"
+            steps_path.write_text(f"# {scenario}: per-step checkpoints, line i = step i (baseline.py step_hash)\n"
+                                  + "\n".join(s["steps"]) + "\n")
+            print(f"wrote {steps_path.name} ({len(s['steps'])} steps)")
         return 0
     want = tomllib.loads(path.read_text())
     bad = [k for k in ("last_step", "trace_sha256", "events_sha256") if want[k] != s[k]]
@@ -94,7 +116,15 @@ def main() -> int:
         print(f"{scenario}: matches its baseline ({s['last_step'] + 1} steps)")
         return 0
     print(f"{scenario}: differs from its baseline: {', '.join(bad)}")
-    if first is not None:
+    want_steps = read_steps(scenario)
+    exact = None
+    if want_steps is not None and s["steps"] is not None:
+        exact = next((i for i, (a, b) in enumerate(zip(want_steps, s["steps"])) if a != b), None)
+        if exact is None and len(want_steps) != len(s["steps"]):
+            exact = min(len(want_steps), len(s["steps"]))
+    if exact is not None:
+        print(f"  first differing step: {exact}")
+    elif first is not None:
         print(f"  first differing checkpoint: step {first} (divergence within the {CHECKPOINT} steps before it)")
     return 1
 

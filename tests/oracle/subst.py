@@ -8,7 +8,8 @@ compared with the plain scenario's baseline.
 
 Per scenario: a copy with the `substitute` lines (traces/subst/<name>.txt),
 run into traces/subst/<name>/ (every run started at once, run.py queues
-them on its slots), then tests/oracle/baseline.py check. A run passes when
+them on its slots) with --early-stop (the run ends at the first step that
+differs from the baseline; --full to go on), then baseline.py check. A run passes when
 it reached `quit`, every substituted address was called at least once, and
 nothing but `made_with.*` differs from the baseline. --fault sets
 SR2SUB_FAULT=1 (eax + 1 after every substituted call): a check that does
@@ -52,6 +53,7 @@ def main() -> int:
     ap.add_argument("--estimate", choices=("exact", "host"), default="exact",
                     help="SSE rcp/rsqrt: exact (pcrecomp's portable values) or the host CPU's own instruction")
     ap.add_argument("--timeout", type=float, default=7200)
+    ap.add_argument("--full", action="store_true", help="run to the end even after a difference (no --early-stop)")
     ap.add_argument("--out", type=Path, help="output folder (default traces/subst, traces/subst_fault)")
     args = ap.parse_args()
     out = (args.out or (OUT.with_name("subst_fault") if args.fault else OUT)).resolve()
@@ -60,7 +62,8 @@ def main() -> int:
     procs = {}
     for stem in args.scenario or ["probe"]:
         procs[stem] = subprocess.Popen([PY, str(HERE / "run.py"), str(scenario_copy(stem, args.addr, out)),
-                                        "--out", str(out / stem), "--timeout", str(args.timeout)],
+                                        "--out", str(out / stem), "--timeout", str(args.timeout)]
+                                       + ([] if args.full else ["--early-stop", stem]),
                                        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     failed = 0
     for stem, p in procs.items():
@@ -74,8 +77,13 @@ def main() -> int:
                                capture_output=True, text=True).stdout
         diff = re.search(r"differs from its baseline: (.*)", check)
         behaviour = [k for k in (diff.group(1).split(", ") if diff else []) if not k.startswith("made_with.")]
+        end = str(meta.get("end"))
+        if end.startswith("diverged"):          # stopped early: no call counts, the step says it all
+            print(f"[subst] {stem}: {end} ({meta.get('seconds')} s) -> FAIL")
+            failed += 1
+            continue
         uncalled = [a for a in args.addr if calls.get(f"0x{int(a, 16):08x}", 0) == 0]
-        ok = meta.get("end") == "quit" and not errors and not uncalled and not behaviour
+        ok = end == "quit" and not errors and not uncalled and not behaviour
         print(f"[subst] {stem}: end {meta.get('end')}, {meta.get('seconds')} s, calls "
               f"{', '.join(f'{a} {n}' for a, n in calls.items()) or 'none'}"
               f"{', errors ' + '; '.join(errors) if errors else ''}"

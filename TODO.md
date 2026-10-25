@@ -33,8 +33,8 @@ the ddraw recorder deterministic (two records identical).
 - [x] Hook directive `substitute <addr>` (trace format v6): sr2sub.dll
       (`tests/oracle/sub`), registers, private stack, x87 stack and XMM
       handed over; `tests/oracle/subst.py` runs and checks it.
-- [ ] A checkpoint per step in the baselines and an early stop at the first
-      difference (`tests/oracle/baseline.py`).
+- [x] A checkpoint per step in the baselines (`expected/*.steps`) and an
+      early stop at the first difference (`run.py --early-stop`).
 - [x] First function: the RNG `0x46b5f0`; then the helpers `0x46b560`
       (atan2), `0x46b5a0` (rcp), `0x46b770` (rsqrt normalisation: question
       #15 answered, the CPU's estimate is needed: PCR-8), the rotations

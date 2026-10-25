@@ -116,9 +116,15 @@ The central test of M1 and M2.
   80-bit ↔ double conversions checked natively on 4 million values. First
   results in docs/game/x87.md § SSE estimates under substitution: the 7
   M1 functions equal on probe, alone and together.
-- **Early stop**: the hook compares every step with the baseline and stops
-  at the first difference. Needs a per-step checkpoint in the baselines
-  (today one per 1 000 steps, `tests/oracle/baseline.py`).
+- **Early stop** ✅ (2026-10-25): `baseline.py write` also writes
+  `expected/<scenario>.steps`, 32 bits of the hash of every step's masked
+  trace line; `run.py --early-stop` follows `trace.txt` while the game runs
+  and ends the run at the first differing step (`"end": "diverged at step
+  N"`), and `baseline.py check` names that step exactly. Done in run.py,
+  not the hook, so the oracle needs no re-qualification for it. Checked:
+  probe with exact `rsqrt` stops at step 1854 after 16.5 s (a full probe
+  run ~80 s); a correct substitution runs to `quit`. subst.py uses it by
+  default (`--full` to go on).
 - **Automatic bisection**: when a set of substituted functions diverges,
   half of them are switched off, then a quarter, and so on: about 12 runs
   find the culprit among 3 000, without anyone looking.

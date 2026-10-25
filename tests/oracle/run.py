@@ -37,6 +37,7 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
+from baseline import read_steps, step_hash  # noqa: E402
 from common import (EXE, HOOK_DIR, HOOK_DLL, RAW, RECOMP_BIN, ROOT, SLOTS, TRACES, WINE, WINESERVER,  # noqa: E402
                     md5, prepare_slot, require, slot_dir, wine_env, wine_version, winpath)
 
@@ -216,6 +217,32 @@ def cpu_model() -> str:
     return "?"
 
 
+class EarlyStop:
+    """--early-stop: follows trace.txt while the game runs and compares each
+    step with the baseline's per-step checkpoints (expected/<name>.steps)."""
+
+    def __init__(self, path: Path, want: list[str]):
+        self.path, self.want, self.pos, self.part = path, want, 0, ""
+
+    def first_difference(self) -> int | None:
+        if not self.path.exists():
+            return None
+        with open(self.path) as f:
+            f.seek(self.pos)
+            data = f.read()
+            self.pos = f.tell()
+        lines = (self.part + data).split("\n")
+        self.part = lines.pop()                 # an incomplete last line waits for the next read
+        for line in lines:
+            parts = line.split()
+            if not parts or not parts[0].isdigit():
+                continue
+            step = int(parts[0])
+            if step >= len(self.want) or step_hash(dict(x.split("=", 1) for x in parts[1:])) != self.want[step]:
+                return step
+        return None
+
+
 def screenshot(display: str, dest: Path) -> None:
     try:
         subprocess.run(["import", "-display", display, "-window", "root", str(dest)],
@@ -256,6 +283,9 @@ def main() -> int:
     ap.add_argument("--winedebug", default="-all", help="WINEDEBUG, e.g. +ddraw,+dsound (large!)")
     ap.add_argument("--video", action="store_true", help="record video.mp4 (ffmpeg x11grab)")
     ap.add_argument("--no-wmkeys", action="store_true", help="inject keys through DirectInput only")
+    ap.add_argument("--early-stop", nargs="?", const="", metavar="BASELINE",
+                    help="stop at the first step that differs from expected/<BASELINE>.steps "
+                         "(default: the scenario's name); end reason 'diverged at step N'")
     ap.add_argument("--ddrec", metavar="FROM:TO", help="record the DirectDraw / Direct3D calls of these steps "
                     "to ddraw.txt (tests/oracle/ddrec, docs/testing/ddraw-record.md); 0:999999 for all")
     args = ap.parse_args()
@@ -271,6 +301,11 @@ def main() -> int:
     require(RAW / EXE, "run ./scripts/setup.py (or scripts/patch_game.py) first")
     if not 1 <= args.slots <= 10:
         ap.error("--slots: 1 to 10")
+    early = None
+    if args.early_stop is not None:
+        want = read_steps(args.early_stop or scenario.stem)
+        if want is None:
+            ap.error(f"--early-stop: no expected/{args.early_stop or scenario.stem}.steps (baseline.py write makes it)")
     if args.target == "original":
         require(WINE, "run ./scripts/setup.py --only wine,wine-prefix")
         with build_lock():
@@ -332,6 +367,8 @@ def main() -> int:
                                      stdin=subprocess.PIPE)
         log(f"{args.target}: {scenario.name} on {display}, slot {slot} -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
         req, trace = out / "shot.req", out / "trace.txt"
+        if args.early_stop is not None:
+            early = EarlyStop(trace, want)
         progress, last_size = time.time(), -1
         with open(out / "wine.log", "w") as wlog:
             game = subprocess.Popen(cmd, cwd=game_dir, env=env, stdout=wlog, stderr=subprocess.STDOUT)
@@ -351,6 +388,11 @@ def main() -> int:
                 size = trace.stat().st_size if trace.exists() else -1
                 if size != last_size:           # a step was traced: the game is alive
                     last_size, progress = size, time.time()
+                    if early is not None:
+                        diverged = early.first_difference()
+                        if diverged is not None:
+                            reason = f"diverged at step {diverged}"
+                            break
                 if time.time() - progress > args.stall:
                     reason = "stalled"
                     break

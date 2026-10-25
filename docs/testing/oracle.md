@@ -66,6 +66,9 @@ Runs need no supervision (2026-10-25):
   baseline (only `made_with.hook_md5` differs, the hook not yet
   re-qualified): the game's path and the prefix's path changing did not
   move anything the masked trace sees.
+- **Early stop.** `--early-stop [BASELINE]` ends the run at the first step
+  whose masked trace line differs from `expected/<BASELINE>.steps`
+  (written by `baseline.py write`); `run.json` `"end": "diverged at step N"`.
 - **Stopping.** `tests/oracle/run.py --stop` sends SIGTERM to every run
   in progress; each, like a closed terminal (SIGHUP) or Ctrl-C, ends the
   run cleanly: game, wineserver, Xvfb and ffmpeg stopped, `run.json` written
