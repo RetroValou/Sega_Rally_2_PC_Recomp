@@ -115,7 +115,16 @@ The central test of M1 and M2.
   against the baseline, `--fault` must fail, `--estimate host`). The
   80-bit ↔ double conversions checked natively on 4 million values. First
   results in docs/game/x87.md § SSE estimates under substitution: the 7
-  M1 functions equal on probe, alone and together.
+  M1 functions equal on probe, alone and together, and on SALU.
+  ✅ Lifted → real (2026-10-25): only the requested functions are lifted;
+  each direct callee is a stub that runs the real one, calls through a
+  pointer go to a lifted body or to real code (imports included), and the
+  real code may call a substituted function again (reentrant: FSAVE image
+  per entry on the private stack, the private stack's top moved below an
+  entry that went out). pcrecomp's three hybrid rules followed (ebp
+  loaded, reentrancy, edx kept). probe: `0x449db0` (12 real callees) and
+  `0x44d160` (6) and `0x4063b0` (10) 1 460 calls each, `0x479e10` (2)
+  551 calls: all equal.
 - **Early stop** ✅ (2026-10-25): `baseline.py write` also writes
   `expected/<scenario>.steps`, 32 bits of the hash of every step's masked
   trace line; `run.py --early-stop` follows `trace.txt` while the game runs

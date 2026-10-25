@@ -57,9 +57,12 @@ differs from the baselines. With `--fault`: both must differ. Cost: probe
 event if a second thread calls); no flags handed back; no call back into
 real code.
 
-**Next:** SALU and attract results; re-qualify with hook v6; commit;
-then calls back into real code (hybrid call_machine in GCC) so functions
-with callees outside the lift can be substituted; bisection; D9.
+**Done since:** hook v6 qualified (traces/qual/; the v5 runs kept in
+traces/qual_v5/); lifted → real calls (stubs for unlifted callees,
+lookup for calls through pointers, reentrant): three functions with real
+callees equal on probe.
+
+**Next:** D9 on these runs; then M2a (every exe function substituted).
 
 ---
 

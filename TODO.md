@@ -40,10 +40,11 @@ the ddraw recorder deterministic (two records identical).
       #15 answered, the CPU's estimate is needed: PCR-8), the rotations
       `0x4797b0`/`0x479850`/`0x4798f0`: each equal on probe, all seven
       together on probe and on SALU (gate 1 met, 341 525 calls).
-- [ ] Re-qualify the oracle with hook v6 (`qualify.py --write`).
-- [ ] Callbacks into real code from lifted code (pcrecomp's `runtime/hybrid`
-      is MSVC `__asm`: port its call_machine to GCC as a patch, or ours),
-      then functions with indirect calls and calls to unlifted code.
+- [x] Re-qualify the oracle with hook v6 (passed 2026-10-25, baselines
+      rewritten).
+- [x] Calls from lifted code into real code (our GCC bridge, pcrecomp's
+      hybrid rules): unlifted callees, imports, calls through pointers;
+      reentrant.
 - [x] Automatic bisection over sets of substituted functions
       (`tests/oracle/bisect.py`).
 - [ ] Decide D9 (pcrecomp stays the lifter or not) on these runs.

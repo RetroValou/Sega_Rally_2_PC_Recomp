@@ -24,10 +24,20 @@
  * xmm0-7 and MXCSR are loaded from g_xmm / g_mxcsr. C0-C3 of the status
  * word are the game's from entry (the lift keeps compares local).
  *
- * M1 limits, checked or stated: one thread at a time (one private stack);
- * no call back into real code (extract.py refuses indirect calls); EFLAGS are
- * not handed back (the game's callers are C and do not read flags after a
- * call).
+ * Lifted -> real (sr2sub_call_real, docs HYBRID.md of pcrecomp, its three
+ * rules): a callee that is not lifted (extract.py makes it a stub), an
+ * import or any target of a call through a pointer that the DLL does not
+ * hold runs as real code: x87 and SSE state materialised from g_st/g_xmm,
+ * every register loaded from g_* (ebp too: rule 1), esp = g_esp + 4 so
+ * the `call` writes its return address over RECOMP_CALL's dummy one; after
+ * it eax and edx (rule 3), esp (with any `ret N`) and the FPU come back.
+ * Reentrant (rule 2): the real code may call a substituted function again;
+ * each entry keeps its FSAVE image on the private stack, and the private
+ * stack's top moves below the frames of an entry that went out to real code.
+ *
+ * Limits, checked or stated: one thread at a time (one private stack); EFLAGS
+ * are not handed back (the game's callers are C and do not read flags after
+ * a call).
  *
  * SR2SUB_FAULT=1 in the environment adds 1 to eax after every substituted
  * call: the deliberate fault that must make a comparison fail
@@ -53,58 +63,92 @@ uint32_t g_mxcsr;
 /* ---- the bridge ---- */
 #define MAX_ROOTS 64
 #define STACK_BYTES (1u << 20)
-uint32_t sr2sub_idx, sr2sub_ret, sr2sub_stack_top;
-uint8_t sr2sub_fpu[108] __attribute__((aligned(16)));    /* FSAVE image, 32-bit layout */
-static unsigned long calls[MAX_ROOTS], other_thread;
+uint32_t sr2sub_idx, sr2sub_ret, sr2sub_stack_top, sr2sub_target, sr2sub_priv_sp;
+static unsigned long calls[MAX_ROOTS], other_thread, real_calls;
 static DWORD first_tid;
 static uint8_t *stubs;                  /* MAX_ROOTS stubs of STUB_BYTES bytes, executable */
 #define STUB_BYTES 15
 static int fault;
 
+#define XMM_TO_G \
+    "    movups %xmm0, _g_xmm\n" "    movups %xmm1, _g_xmm+16\n" "    movups %xmm2, _g_xmm+32\n" \
+    "    movups %xmm3, _g_xmm+48\n" "    movups %xmm4, _g_xmm+64\n" "    movups %xmm5, _g_xmm+80\n" \
+    "    movups %xmm6, _g_xmm+96\n" "    movups %xmm7, _g_xmm+112\n" "    stmxcsr _g_mxcsr\n"
+#define G_TO_XMM \
+    "    ldmxcsr _g_mxcsr\n" \
+    "    movups _g_xmm, %xmm0\n" "    movups _g_xmm+16, %xmm1\n" "    movups _g_xmm+32, %xmm2\n" \
+    "    movups _g_xmm+48, %xmm3\n" "    movups _g_xmm+64, %xmm4\n" "    movups _g_xmm+80, %xmm5\n" \
+    "    movups _g_xmm+96, %xmm6\n" "    movups _g_xmm+112, %xmm7\n"
+#define REGS_TO_G \
+    "    movl %eax, _g_eax\n" "    movl %ecx, _g_ecx\n" "    movl %edx, _g_edx\n" "    movl %ebx, _g_ebx\n" \
+    "    movl %esi, _g_esi\n" "    movl %edi, _g_edi\n" "    movl %ebp, _g_ebp\n" "    movl %esp, _g_esp\n"
+#define G_TO_REGS_BUT_ESP \
+    "    movl _g_ecx, %ecx\n" "    movl _g_edx, %edx\n" "    movl _g_ebx, %ebx\n" "    movl _g_esi, %esi\n" \
+    "    movl _g_edi, %edi\n" "    movl _g_ebp, %ebp\n" "    movl _g_eax, %eax\n"
+
+/* real -> lifted: the stubs jump here, the game's return address at [esp] */
 void sr2sub_common(void);
+uint32_t sr2sub_run(uint8_t *img, uint32_t i);
 __asm__(
     ".text\n"
     ".globl _sr2sub_common\n"
     "_sr2sub_common:\n"
-    "    movl %eax, _g_eax\n"
-    "    movl %ecx, _g_ecx\n"
-    "    movl %edx, _g_edx\n"
-    "    movl %ebx, _g_ebx\n"
-    "    movl %esi, _g_esi\n"
-    "    movl %edi, _g_edi\n"
-    "    movl %ebp, _g_ebp\n"
-    "    movl %esp, _g_esp\n"
+    REGS_TO_G
     "    movl _sr2sub_stack_top, %esp\n"
-    "    fnsave _sr2sub_fpu\n"
-    "    movups %xmm0, _g_xmm\n"
-    "    movups %xmm1, _g_xmm+16\n"
-    "    movups %xmm2, _g_xmm+32\n"
-    "    movups %xmm3, _g_xmm+48\n"
-    "    movups %xmm4, _g_xmm+64\n"
-    "    movups %xmm5, _g_xmm+80\n"
-    "    movups %xmm6, _g_xmm+96\n"
-    "    movups %xmm7, _g_xmm+112\n"
-    "    stmxcsr _g_mxcsr\n"
-    "    call _sr2sub_run\n"
-    "    ldmxcsr _g_mxcsr\n"
-    "    movups _g_xmm, %xmm0\n"
-    "    movups _g_xmm+16, %xmm1\n"
-    "    movups _g_xmm+32, %xmm2\n"
-    "    movups _g_xmm+48, %xmm3\n"
-    "    movups _g_xmm+64, %xmm4\n"
-    "    movups _g_xmm+80, %xmm5\n"
-    "    movups _g_xmm+96, %xmm6\n"
-    "    movups _g_xmm+112, %xmm7\n"
-    "    frstor _sr2sub_fpu\n"
-    "    movl _g_eax, %eax\n"
-    "    movl _g_ecx, %ecx\n"
-    "    movl _g_edx, %edx\n"
-    "    movl _g_ebx, %ebx\n"
-    "    movl _g_esi, %esi\n"
-    "    movl _g_edi, %edi\n"
-    "    movl _g_ebp, %ebp\n"
+    "    subl $112, %esp\n"                  /* this entry's FSAVE image */
+    "    fnsave (%esp)\n"
+    XMM_TO_G
+    "    movl %esp, %eax\n"
+    "    pushl _sr2sub_idx\n"
+    "    pushl %eax\n"
+    "    call _sr2sub_run\n"                 /* -> the return address */
+    "    addl $8, %esp\n"
+    "    movl %eax, _sr2sub_ret\n"
+    G_TO_XMM
+    "    frstor (%esp)\n"
+    G_TO_REGS_BUT_ESP
     "    movl _g_esp, %esp\n"
     "    jmp *_sr2sub_ret\n");
+
+/* lifted -> real: sr2sub_real_asm(target, img); img holds the FPU image to
+ * load, and gets the one the real code left */
+void sr2sub_real_asm(uint32_t target, uint8_t *img);
+__asm__(
+    ".text\n"
+    ".globl _sr2sub_real_asm\n"
+    "_sr2sub_real_asm:\n"
+    "    pushl %ebp\n"
+    "    pushl %ebx\n"
+    "    pushl %esi\n"
+    "    pushl %edi\n"
+    "    movl 20(%esp), %eax\n"
+    "    movl %eax, _sr2sub_target\n"
+    "    movl 24(%esp), %eax\n"
+    "    pushl %eax\n"                       /* img, for after */
+    "    frstor (%eax)\n"
+    G_TO_XMM
+    "    pushl _sr2sub_stack_top\n"         /* a nested entry starts below these frames */
+    "    leal -256(%esp), %eax\n"
+    "    andl $-16, %eax\n"
+    "    movl %eax, _sr2sub_stack_top\n"
+    "    pushl _sr2sub_priv_sp\n"
+    "    movl %esp, _sr2sub_priv_sp\n"
+    "    movl _g_esp, %esp\n"
+    "    addl $4, %esp\n"                    /* the call's return address goes over the dummy one */
+    G_TO_REGS_BUT_ESP
+    "    call *_sr2sub_target\n"
+    REGS_TO_G
+    "    movl _sr2sub_priv_sp, %esp\n"
+    "    popl _sr2sub_priv_sp\n"
+    "    popl _sr2sub_stack_top\n"
+    XMM_TO_G
+    "    popl %eax\n"
+    "    fnsave (%eax)\n"
+    "    popl %edi\n"
+    "    popl %esi\n"
+    "    popl %ebx\n"
+    "    popl %ebp\n"
+    "    ret\n");
 
 /* x87 80-bit <-> double, by the bits (no FP instruction: the FPU is the
  * game's state in transit) */
@@ -167,53 +211,104 @@ static int double_to_ext(double d, uint8_t *r)
     return tag;
 }
 
-static int depth_in;
-
-static void fpu_in(void)
+/* an FSAVE image -> g_st, g_fp_top, g_fpu_cw; returns the depth */
+static int fpu_in(const uint8_t *img)
 {
-    uint16_t sw = (uint16_t)(sr2sub_fpu[4] | sr2sub_fpu[5] << 8), tw = (uint16_t)(sr2sub_fpu[8] | sr2sub_fpu[9] << 8);
-    int top = sw >> 11 & 7, i;
-    g_fpu_cw = (uint16_t)(sr2sub_fpu[0] | sr2sub_fpu[1] << 8);
+    uint16_t sw = (uint16_t)(img[4] | img[5] << 8), tw = (uint16_t)(img[8] | img[9] << 8);
+    int top = sw >> 11 & 7, i, depth;
+    g_fpu_cw = (uint16_t)(img[0] | img[1] << 8);
     for (i = 0; i < 8 && (tw >> 2 * ((top + i) & 7) & 3) != 3; i++)
-        g_st[i] = ext_to_double(sr2sub_fpu + 28 + 10 * i);
-    depth_in = g_fp_top = i;
+        g_st[i] = ext_to_double(img + 28 + 10 * i);
+    depth = g_fp_top = i;
     for (; i < 8; i++)
         g_st[i] = 0.0;
     __asm__ volatile("fldcw %0" : : "m"(g_fpu_cw));
+    return depth;
 }
 
-static void fpu_out(void)
+/* g_st -> the FSAVE image img, which held a state of depth_in registers:
+ * TOP moves by the change of depth */
+static void fpu_out(uint8_t *img, int depth_in)
 {
-    uint16_t sw = (uint16_t)(sr2sub_fpu[4] | sr2sub_fpu[5] << 8), tw = 0xffff;
+    uint16_t sw = (uint16_t)(img[4] | img[5] << 8), tw = 0xffff;
     int depth = g_fp_top < 0 ? 0 : g_fp_top > 8 ? 8 : g_fp_top;
     int top = ((sw >> 11 & 7) + depth_in - depth) & 7, i;
     for (i = 0; i < depth; i++) {
-        int phys = (top + i) & 7, tag = double_to_ext(g_st[i], sr2sub_fpu + 28 + 10 * i);
+        int phys = (top + i) & 7, tag = double_to_ext(g_st[i], img + 28 + 10 * i);
         tw = (uint16_t)((tw & ~(3u << 2 * phys)) | (unsigned)tag << 2 * phys);
     }
     sw = (uint16_t)((sw & ~0x3800) | top << 11);
-    sr2sub_fpu[4] = (uint8_t)sw; sr2sub_fpu[5] = (uint8_t)(sw >> 8);
-    sr2sub_fpu[8] = (uint8_t)tw; sr2sub_fpu[9] = (uint8_t)(tw >> 8);
+    img[4] = (uint8_t)sw; img[5] = (uint8_t)(sw >> 8);
+    img[8] = (uint8_t)tw; img[9] = (uint8_t)(tw >> 8);
     /* the control word: the lifted code's (fldcw is lifted into g_fpu_cw) */
-    sr2sub_fpu[0] = (uint8_t)g_fpu_cw; sr2sub_fpu[1] = (uint8_t)(g_fpu_cw >> 8);
+    img[0] = (uint8_t)g_fpu_cw; img[1] = (uint8_t)(g_fpu_cw >> 8);
 }
 
-void sr2sub_run(void)
+uint32_t sr2sub_run(uint8_t *img, uint32_t i)
 {
-    uint32_t i = sr2sub_idx;
     DWORD tid = GetCurrentThreadId();
-    sr2sub_ret = *(volatile uint32_t *)(uintptr_t)g_esp;
+    uint32_t ret = *(volatile uint32_t *)(uintptr_t)g_esp;
+    int depth;
     calls[i]++;
     if (!first_tid)
         first_tid = tid;
     else if (tid != first_tid)
         other_thread++;                 /* the one-thread limit broken: reported */
-    fpu_in();
+    depth = fpu_in(img);
     SR2SUB_ROOTS[i].fn();
     if (fault)
         g_eax += 1;
-    fpu_out();
+    fpu_out(img, depth);
+    return ret;
 }
+
+/* lifted -> real: the target runs as the machine code it is */
+void sr2sub_call_real(uint32_t target)
+{
+    uint8_t img[108] __attribute__((aligned(16)));
+    real_calls++;
+    __asm__ volatile("fnsave %0" : "=m"(img));  /* an empty FPU of this state: the template */
+    fpu_out(img, 0);
+    sr2sub_real_asm(target, img);
+    fpu_in(img);
+}
+
+/* calls through a pointer: a function of this DLL, else the real code */
+static uint32_t icall_va;
+
+static void real_icall(void)
+{
+    sr2sub_call_real(icall_va);
+}
+
+recomp_func_t recomp_lookup_manual(uint32_t va)
+{
+    (void)va;
+    return NULL;
+}
+
+recomp_func_t recomp_lookup(uint32_t va)
+{
+    int lo = 0, hi = SR2SUB_NLIFTED - 1;
+    while (lo <= hi) {                  /* SR2SUB_LIFTED is sorted */
+        int mid = (lo + hi) / 2;
+        if (SR2SUB_LIFTED[mid].addr == va)
+            return SR2SUB_LIFTED[mid].fn;
+        if (SR2SUB_LIFTED[mid].addr < va)
+            lo = mid + 1;
+        else
+            hi = mid - 1;
+    }
+    return NULL;
+}
+
+recomp_func_t recomp_lookup_import(uint32_t va)
+{
+    icall_va = va;                      /* read at once by real_icall: one thread */
+    return real_icall;
+}
+
+uint32_t g_icall_trace[ICALL_TRACE_SIZE], g_icall_from[ICALL_TRACE_SIZE], g_icall_trace_idx, g_icall_count;
 
 static int init(void)
 {
@@ -267,6 +362,12 @@ __declspec(dllexport) unsigned long sr2sub_calls(int i)
 __declspec(dllexport) unsigned long sr2sub_other_thread(void)
 {
     return other_thread;
+}
+
+/* calls from lifted code into real code */
+__declspec(dllexport) unsigned long sr2sub_real_calls(void)
+{
+    return real_calls;
 }
 
 __declspec(dllexport) int sr2sub_fault(void)

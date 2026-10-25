@@ -9,7 +9,11 @@ typedef struct {
     void (*fn)(void);       /* its lifted body */
 } sr2sub_root;
 
-extern const sr2sub_root SR2SUB_ROOTS[];
+extern const sr2sub_root SR2SUB_ROOTS[];      /* the substituted entries */
 extern const int SR2SUB_NROOTS;
+extern const sr2sub_root SR2SUB_LIFTED[];     /* every lifted body, sorted: calls through pointers */
+extern const int SR2SUB_NLIFTED;
+
+void sr2sub_call_real(uint32_t target);
 
 #endif

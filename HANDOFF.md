@@ -20,7 +20,7 @@ first. design D1, D7, D8.
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
 | **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 989 verified (both tools, exception tables, vtables, direct calls, execution), 454 candidates found by pcrecomp alone; each count defined in docs/prior-art.md; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: the 2 989 verified functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
 | **Phase 0** (close M0b) | **done** 2026-10-25: runs in parallel (slots, 4 by default), `qualify.py` (passed), hook v5 re-qualified and baselines rewritten, ddraw recorder deterministic, attract scenario (the 12 ADV demos) with a baseline, coverage of the candidates (67 run) |
-| **M1** | in progress: `substitute` works (hook v6, sr2sub.dll, subst.py). The 7 M1 functions lifted by pcrecomp equal the probe baseline, alone and together; question #15 answered (the CPU's `rsqrtps` estimate is needed: PCR-8). SALU with all seven: equal, gate 1 met (341 525 substituted calls). Per-step checkpoints (`expected/*.steps`), `run.py --early-stop`, `tests/oracle/bisect.py` done. Left: re-qualify with hook v6, calls back into real code, D9; study/wip.md |
+| **M1** | in progress: `substitute` works (hook v6, sr2sub.dll, subst.py). The 7 M1 functions lifted by pcrecomp equal the probe baseline, alone and together; question #15 answered (the CPU's `rsqrtps` estimate is needed: PCR-8). SALU with all seven: equal, gate 1 met (341 525 substituted calls). Per-step checkpoints (`expected/*.steps`), `run.py --early-stop`, `tests/oracle/bisect.py` done. Hook v6 qualified. Lifted → real calls work (three functions with real callees equal on probe). Left: D9; study/wip.md |
 | M1 … M6 | not started; plan re-validated 2026-10-25 (design.md §7: M1, M2a exe in-process, M2b DLLs with D12, M3 native) |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -31,16 +31,15 @@ recompiled, no diagnostic patch), D9 (lifter: pcrecomp first, decided at
 M1), D10 (floating point: `double` + libm, 53-bit), D12 (2026-10-25:
 relocated addresses as `BASE_<module> + offset`; fixed bases natively).
 
-Oracle: hook `4034a7ae…` qualified 2026-10-25 (`tests/oracle/hook/`:
-`sr2hook.c` core, `sr2hook_fp.c` FP study), trace format v5 (`cover`,
+Oracle: hook `db21d26c…` (**v6**) qualified 2026-10-25 (`tests/oracle/hook/`:
+`sr2hook.c` core, `sr2hook_fp.c` FP study), trace format v6 (v5's `cover`,
 `sr2h_now` for the ddraw recorder, 64 pending slots, a site disarmed
-instead of a crash, trace flushed per step). **The hook in the tree is
-v6** (`substitute`, its events left out of comparisons) and not yet
-re-qualified: `baseline.py check` reports `made_with.hook_md5` until
-`qualify.py --write` runs. Qualified with `qualify.py`, in parallel
-slots: probe ×3 and SALU ×3 identical, gate 1 met on the three (24/24),
-against the old baselines only the hook's hash differs (`traces/qual/`);
-baselines rewritten from those runs. Runs go in slots
+instead of a crash, trace flushed per step; v6's `substitute`, its events
+left out of comparisons). Qualified with `qualify.py` in parallel slots:
+probe ×3 and SALU ×3 identical, gate 1 met on the three (24/24), against
+the v5 baselines only the hook's hash differs (`traces/qual/`; the v5
+qualification, hook `4034a7ae…`, in `traces/qual_v5/`); baselines
+rewritten from those runs. Runs go in slots
 (`build/slots/`, docs/testing/oracle.md): no run writes
 `games/Raw_Comparison` or `extern/wine-prefix` any more. `traces/` keeps only the runs a tool reads or a note
 cites (owner, 2026-10-25): qual6, qual, noise, x87v3, x87v4, lap3, one
