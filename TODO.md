@@ -78,7 +78,11 @@ the ddraw recorder deterministic (two records identical).
       (`study/tools/jumptables.py`): 135 tables (258 lifted switches, the
       rest duplicates), every entry read from the exe is a case of the
       lifted switch (no gap); 34 sizes overestimated by the bound
-      heuristic. Byte classification still to do.
+      heuristic. Byte classification done (`study/tools/byteclass.py`,
+      `analysis/exe/byteclass.txt`): .text is 75.1 % verified functions,
+      20.7 % candidate functions (not substituted: the next thing to prove
+      or drop; the largest, 0x407c20, 36 KB, pcrecomp only), 0.4 % jump
+      tables, 3.4 % padding, 0.4 % unknown (43 ranges of 16+ bytes).
 - [ ] **Lifted-C hygiene**: gcc and clang warnings, `-O0` vs `-O2`, UBSan.
       Started 2026-10-26 (`subst.py --cflags`): probe with every function
       at `-O0` equal; UBSan (`-fsanitize=undefined`, alignment and null

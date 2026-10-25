@@ -169,6 +169,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - sr2sub.dll split (2026-10-26): `sub_rt.c` the bridge, `sub_diag.c` the
   diagnostics and censuses, written with CreateFile/WriteFile and
   VirtualAlloc only (no C heap while the game runs).
+- Byte classification (M2a): .text 75.1 % verified functions, 20.7 %
+  candidate functions (not substituted yet), 0.4 % unknown
+  (`analysis/exe/byteclass.txt`).
 - Jump tables (M2a, 2026-10-26): 135 in the exe, no target missing from
   the lifted switches (`analysis/exe/jumptables.txt`).
 - Lifted-C hygiene (M2a, 2026-10-26): `-O0` equal on probe; UBSan found
