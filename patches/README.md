@@ -7,4 +7,4 @@ verifies.
 
 | Folder | Upstream | What and why |
 |---|---|---|
-| `pcrecomp/` | sp00nznet/pcrecomp at `PCRECOMP_COMMIT` (setup.py) | lifter bug fixes found by our level-1 tests; each bug, its reproduction and its upstream state: `study/pcrecomp-bugs.md` |
+| `pcrecomp/` | sp00nznet/pcrecomp at `PCRECOMP_COMMIT` (setup.py) | lifter bug fixes found by our level-1 tests; each patch, the bug it fixes and its upstream state: `modification_pc_recomp.md` (not sent upstream) |

@@ -485,7 +485,7 @@ def patch_applied(repo: Path, patch: Path) -> bool:
 
 def step_pcrecomp() -> None:
     """The pinned commit, then our fixes from patches/pcrecomp/ (rules.md #16;
-    the bugs they fix: study/pcrecomp-bugs.md)."""
+    the bugs they fix: patches/modification_pc_recomp.md)."""
     dest = EXTERN / "pcrecomp"
     if (dest / ".git").exists() and git_head(dest) == PCRECOMP_COMMIT and not ARGS.force:
         log("pcrecomp already at the pinned commit")

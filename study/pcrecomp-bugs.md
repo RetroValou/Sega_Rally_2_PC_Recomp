@@ -7,6 +7,9 @@ patch. The fixes live in `patches/pcrecomp/` and are applied by
 `scripts/setup.py` on top of the pinned commit (rules.md #16); `extern/`
 stays a pristine clone plus these patches. They are not reported upstream
 (owner's decision, 2026-10-24).
+The list of our patches, kept with them, is
+`patches/modification_pc_recomp.md`; this file keeps how each bug was
+found and the differences that are not bugs.
 
 ## Checking a version
 

@@ -21,6 +21,9 @@ first. design D1, D7, D8.
 | **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `study/pcrecomp-bugs.md`, among them `fsincos` returning sin and cos swapped; with the patches 258/265 forms match the real CPU, the rest explained); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 1 902 verified, 1 316 candidates; Ghidra's FunctionID names only 30 CRT functions); the rest listed below |
 | M1 … M6 | not started |
 
+pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
+(owner, 2026-10-25: kept local, not sent upstream until the end).
+
 Decisions taken this session (design.md §2): D1 (target = patched game),
 D8 (patcher code recompiled, no diagnostic patch), D9 (lifter: pcrecomp
 first, **to evaluate**), D10 (floating point: `double` + libm, 53-bit).
