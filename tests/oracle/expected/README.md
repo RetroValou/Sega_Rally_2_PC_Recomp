@@ -20,7 +20,7 @@ stops a run at the first differing step, `baseline.py check` names it.
 |---|---|---|
 | `probe.toml`, `.steps` | 2026-10-25, exe `450e5481…`, hook `efdfbf5a…` (trace format 7, noise masks included; `tests/oracle/qualify.py`) | 3 identical, 98–100 s each in parallel slots |
 | `replay_salu.toml`, `.steps` | 2026-10-25, same | 3 identical, 940–951 s each; gate 1 met on each |
-| `attract.toml`, `.steps` | 2026-10-25, hook `4034a7ae…` (format v5); two runs identical; the six ADV demo loads at the documented steps | 2 157–2 723 s each |
+| `attract.toml`, `.steps` | 2026-10-25, hook `efdfbf5a…` (format v7), from `traces/attract_v7`, identical to the two v5 runs (`attract`, `attract_2`) but for the hook hash; the six ADV demo loads at the documented steps | 2 157–2 929 s each |
 
 The scenarios include the noise map (`tests/oracle/noise/`): heap
 pointers and hook- or run-dependent bytes are zeroed before hashing, so a

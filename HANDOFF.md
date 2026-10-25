@@ -44,8 +44,8 @@ instead of a crash, trace flushed per step; v6's `substitute <addr>`; v7's
 reported through sr2sub.dll (PCR-10). Qualified with `qualify.py` in
 parallel slots (`traces/qual/`): probe ×3 and SALU ×3 identical, gate 1
 24/24 ×3, only `hook_md5` differs from the previous baselines; probe and
-SALU baselines rewritten. The attract baseline still carries hook
-`4034a7ae…` until its v7 run ends. Earlier qualifications kept:
+SALU baselines rewritten; attract's from a v7 run identical to the v5
+ones (`traces/attract_v7`). Earlier qualifications kept:
 `traces/qual_v5/` (`4034a7ae…`), `traces/qual_v6/` (`db21d26c…`). Runs go in slots
 (`build/slots/`, docs/testing/oracle.md): no run writes
 `games/Raw_Comparison` or `extern/wine-prefix` any more. `traces/` keeps only the runs a tool reads or a note
