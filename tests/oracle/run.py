@@ -80,7 +80,7 @@ class Stopped(Exception):
 
 # what a run writes into its folder: removed first, so a reused --out never
 # mixes an old run's dumps or screenshots with the new one's
-OUTPUTS = ("trace.txt", "events.txt", "run.json", "wine.log", "hook_error.txt", "shot.req", "ddraw.txt", "video.mp4", "sub_crash.txt", "fallbacks.txt")
+OUTPUTS = ("trace.txt", "events.txt", "run.json", "wine.log", "hook_error.txt", "shot.req", "ddraw.txt", "video.mp4", "sub_crash.txt", "fallbacks.txt", "imports.txt", "sub_fpu.txt")
 OUTPUT_GLOBS = ("dump_*.bin", "fp_*.bin", "shots/*.png")
 SLOTS_DEFAULT = int(os.environ.get("SR2_SLOTS", "4"))
 

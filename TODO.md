@@ -63,7 +63,11 @@ the ddraw recorder deterministic (two records identical).
       (19 on probe, 10 of them new entries); SALU and attract to collect.
 - [ ] **Import census** (oracle): every Win32 import counted by an IAT
       thunk, `CreateThread` start routines and system callbacks logged
-      (seeds; the scope of `src/win32`).
+      (seeds; the scope of `src/win32`). Started 2026-10-25: sr2sub.dll
+      logs the first call of each import from lifted code
+      (`imports.txt`) → `analysis/exe/imports_used.txt`: 26 of the exe's
+      156 on probe + SALU. Still to see: start-up code (runs before the
+      hook), the screen DLLs' imports (M2b), the attract and menus.
 - [ ] **Code integrity** (oracle): code sections late in a run equal the file.
 - [ ] **Jump tables with bounds** exported from pcrecomp →
       `analysis/exe/jumptables.txt`, with a level 0 check; **byte

@@ -398,10 +398,64 @@ static void fallback_hit(uint32_t va)
     }
 }
 
+/* import census (TODO M2a): the exe's import table read at init (the exe is
+ * mapped at 0x400000); the first call of each import from lifted code is
+ * appended to <SR2H_OUT>\\imports.txt. Calls made by real code (start-up
+ * before the hook, the hook's instruments) are not seen here. */
+#define MAX_IMPORTS 512
+static struct { uint32_t fn; char name[64]; int seen; } imports[MAX_IMPORTS];
+static int nimports;
+
+static void read_imports(void)
+{
+    uint8_t *base = (uint8_t *)(uintptr_t)0x400000u;
+    IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+    IMAGE_DATA_DIRECTORY *dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    IMAGE_IMPORT_DESCRIPTOR *d;
+    if (!dir->VirtualAddress)
+        return;
+    for (d = (IMAGE_IMPORT_DESCRIPTOR *)(base + dir->VirtualAddress); d->Name && nimports < MAX_IMPORTS; d++) {
+        IMAGE_THUNK_DATA *names = (IMAGE_THUNK_DATA *)(base + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk));
+        IMAGE_THUNK_DATA *iat = (IMAGE_THUNK_DATA *)(base + d->FirstThunk);
+        for (; names->u1.AddressOfData && nimports < MAX_IMPORTS; names++, iat++) {
+            imports[nimports].fn = (uint32_t)iat->u1.Function;
+            if (names->u1.Ordinal & IMAGE_ORDINAL_FLAG32)
+                snprintf(imports[nimports].name, sizeof imports[nimports].name, "%s!#%lu",
+                         (char *)(base + d->Name), (unsigned long)(names->u1.Ordinal & 0xffff));
+            else
+                snprintf(imports[nimports].name, sizeof imports[nimports].name, "%s!%s",
+                         (char *)(base + d->Name), ((IMAGE_IMPORT_BY_NAME *)(base + names->u1.AddressOfData))->Name);
+            nimports++;
+        }
+    }
+}
+
+static void import_seen(uint32_t va)
+{
+    int i;
+    char path[MAX_PATH];
+    FILE *f;
+    for (i = 0; i < nimports; i++)
+        if (imports[i].fn == va) {
+            if (imports[i].seen++)
+                return;
+            if (GetEnvironmentVariableA("SR2H_OUT", path, sizeof path - 20)) {
+                strcat(path, "\\imports.txt");
+                if ((f = fopen(path, "a"))) {
+                    fprintf(f, "%s from 0x%08x\n", imports[i].name, g_cur_func);
+                    fclose(f);
+                }
+            }
+            return;
+        }
+}
+
 recomp_func_t recomp_lookup_import(uint32_t va)
 {
     if (va >= EXE_LO && va < EXE_HI)
         fallback_hit(va);
+    else
+        import_seen(va);
     icall_va = va;                      /* read at once by real_icall: one thread */
     return real_icall;
 }
@@ -513,6 +567,7 @@ static int init(void)
         sr2sub_on[i] = (unsigned char)SR2SUB_ROOTS[i].always_on;
     }
     read_list();
+    read_imports();
     AddVectoredExceptionHandler(0, crash_veh);
     fault = getenv("SR2SUB_FAULT") && atoi(getenv("SR2SUB_FAULT"));
     if (getenv("SR2SUB_FPUTRACE") && (fputrace = atol(getenv("SR2SUB_FPUTRACE"))) > 0) {
