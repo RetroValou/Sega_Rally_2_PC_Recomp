@@ -69,6 +69,9 @@ the ddraw recorder deterministic (two records identical).
       156 on probe + SALU. Still to see: start-up code (runs before the
       hook), the screen DLLs' imports (M2b), the attract and menus.
 - [ ] **Code integrity** (oracle): code sections late in a run equal the file.
+      `tests/oracle/integrity.py`: probe and SALU, `.text` and `.sr2` equal
+      to the file but for the hook's int3 sites (2026-10-25); attract and
+      the DLLs (M2b) still to check.
 - [ ] **Jump tables with bounds** exported from pcrecomp →
       `analysis/exe/jumptables.txt`, with a level 0 check; **byte
       classification** of the code sections.

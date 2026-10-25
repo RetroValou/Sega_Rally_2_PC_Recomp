@@ -156,6 +156,14 @@ game's main thread but Wine's own (rpcrt4, dinput worker, `wined3d_cs`).
 A thread created before the hook is installed would not be counted: the
 substitution bridge's second-thread counter checks it at run time.
 
+## Code integrity ✅
+
+The exe writes none of its code at run time (2026-10-25,
+`tests/oracle/integrity.py`, probe and SALU): `.text` (603 850 bytes) and
+the patcher's `.sr2` (2 030 bytes), dumped one step before the end, equal
+the file but for the hook's own int3 sites. Not checked yet: the attract
+mode, the screen DLLs, MUSASHI.
+
 ## Floating point 🔶
 
 - The game code (`0x401000`–`0x47ffff`) only stores `float`: ~5 300 `fld/fstp

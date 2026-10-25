@@ -290,7 +290,7 @@ uint32_t sr2sub_run(uint8_t *img, uint32_t i)
     else if (tid != first_tid)
         other_thread++;                 /* the one-thread limit broken: reported */
     depth = fpu_in(img);
-    g_fs_base = (uint32_t)(uintptr_t)NtCurrentTeb();
+    __asm__ volatile("movl %%fs:0x18, %0" : "=r"(g_fs_base));    /* the TEB's own address */
     if (fpu_log && fputrace-- <= 0) {
         fclose(fpu_log);
         fpu_log = NULL;
