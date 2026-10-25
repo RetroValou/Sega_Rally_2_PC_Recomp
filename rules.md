@@ -55,10 +55,11 @@ what is known about the game, with its proof, is in `docs/game/`.
    anything else from upstream. They have their own history and licences; they
    are fetched and pinned by `scripts/setup.py` (URL + SHA-256 in
    `manifest/deps.sha256`, or tag + commit), never committed into this tree.
-   When a repository is cloned, add it to `git.ignoredRepositories` in
-   `.vscode/settings.json` in the same change (setup.py does it), or VS Code's
-   Source Control silently switches repository and a commit lands in the
-   wrong place.
+   VS Code must not pick up a repository cloned there, or its Source
+   Control silently switches repository and a commit lands in the wrong
+   place: `.vscode/settings.json` scans sub-folders only and skips
+   `extern/` (`git.autoRepositoryDetection`, `git.repositoryScanIgnoredFolders`;
+   setup.py keeps it so). No absolute or personal path in that file.
 7. **Build and run output is git-ignored:** `games/` (except
    `games/ISO/.gitkeep`), `build/`, `generated/`, `extracted/`, `traces/`,
    `dumps/`, CMake/Ninja state, object files, `__pycache__/`, Ghidra projects.
@@ -161,8 +162,9 @@ what is known about the game, with its proof, is in `docs/game/`.
     `extern/` (including `sr2-patcher`) are read-only too; changes to a
     dependency go in `patches/` as a patch file. `games/Raw_Comparison/` is
     generated: it is never edited by hand, only rebuilt by
-    `scripts/patch_game.py`; test runs write only its mutable files, which
-    `tests/oracle/run.py` restores from `.pristine/` before each run. When the
+    `scripts/patch_game.py`; test runs do not write it: each runs in a slot
+    of `build/slots/` (links to its files, the mutable files copied from
+    `.pristine/`, a copy of the Wine prefix). When the
     discs or the result look inconsistent with the manifest, report it; do
     not repair it.
 

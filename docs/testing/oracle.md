@@ -25,7 +25,8 @@ prefix into `extern/wine-prefix/` (audio disabled).
 | Path | Role |
 |---|---|
 | `games/ISO/` | the user's discs, read-only |
-| `games/Raw_Comparison/` | the patched game, the recompilation target, built by `scripts/patch_game.py` with only the patches of `manifest/raw-comparison.toml`, plus the test hook `MUSASHI/dinput.dll`. `.pristine/` holds the files the game writes; they are restored before each run |
+| `games/Raw_Comparison/` | the patched game, the recompilation target, built by `scripts/patch_game.py` with only the patches of `manifest/raw-comparison.toml`, plus the test hook `MUSASHI/dinput.dll`. `.pristine/` holds the files the game writes. Runs never write this folder |
+| `build/slots/slot<k>/` | one run's place (run.py): `game/` mirrors `Raw_Comparison` with a symbolic link per file, the mutable files copied from `.pristine/`, the hook (and the recorder) copied into `MUSASHI/`; `prefix/` a copy of `extern/wine-prefix/`. Rebuilt at every run |
 | `games/Replays/` | replays used by scenarios (e.g. `SALU.SR2`), game data, never committed |
 | `tests/oracle/hook/` | the hook: a proxy `dinput.dll` (C, mingw i686) |
 | `src/trace/` | scenario parser + trace writer, shared by the hook and the recompiled build |
@@ -52,11 +53,21 @@ reached `quit` without error.
 
 Runs need no supervision (2026-10-25):
 
-- **One at a time.** A run takes `games/Raw_Comparison/.pristine/run.lock`
-  before it writes anything (hook, recorder, mutable files, Wine prefix); a
-  second run waits. Runs can be queued from several shells.
-- **Stopping.** `tests/oracle/run.py --stop` sends SIGTERM to the run that
-  holds the lock; it, like a closed terminal (SIGHUP) or Ctrl-C, ends the
+- **In parallel** (2026-10-25). A run takes the first free slot of
+  `--slots` (default `$SR2_SLOTS` or 4; a lock per slot,
+  `build/slots/slot<k>.lock`) and rebuilds it: a link mirror of the game
+  and a copy of the Wine prefix, its own Xvfb display and its own
+  wineserver. When every slot is busy it waits, so runs can be started
+  from several shells or all at once (qualify.py, cover.py, noise.py do).
+  Measured, probe (2 400 steps) on this PC (12 threads): 63 s alone (55–57
+  s before slots: ~6 s to build the slot); 4 at once 112 s, 6 at once
+  153 s (~2.3× the throughput of one at a time). `LP_NUM_THREADS=3` gave
+  nothing (112 s). Every run, alone or in parallel, equal to the probe
+  baseline (only `made_with.hook_md5` differs, the hook not yet
+  re-qualified): the game's path and the prefix's path changing did not
+  move anything the masked trace sees.
+- **Stopping.** `tests/oracle/run.py --stop` sends SIGTERM to every run
+  in progress; each, like a closed terminal (SIGHUP) or Ctrl-C, ends the
   run cleanly: game, wineserver, Xvfb and ffmpeg stopped, `run.json` written
   with `"end": "stopped (…)"`. Never `pkill` by pattern: the command lines
   of the shells that started the run match too.

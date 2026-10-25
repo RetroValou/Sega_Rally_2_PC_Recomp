@@ -59,3 +59,18 @@ Interfaces: `DD`, `DD2`, `DD4` (IDirectDraw 1/2/4), `Surf`, `Surf4`,
 `Tex2`. Wine shares one vtable per class, so each method is patched once
 for all objects; an interface the recorder does not know (a QueryInterface
 to another IID) is not followed.
+
+## Object ids and determinism
+
+Ids follow creation order, not addresses: the heap differs between runs
+(oracle.md § Noise map), so a freed object's address is reused by a
+different later object in different runs. When `Release` returns 0 the
+recorder forgets the object **and every interface obtained from it by
+QueryInterface** (a group): in Wine the `IDirect3DTexture2` of a surface
+shares the surface's reference count and dies with it.
+
+✅ 2026-10-25, probe, every step, two runs in parallel slots: the two
+records are identical (345 111 lines, 304 objects), and both runs equal
+the probe baseline (the recorder changes nothing the masked trace sees).
+Before the groups: two runs diverged at step 1630 (a texture's id
+reused), with or without forgetting the released surface alone.

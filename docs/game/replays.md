@@ -73,6 +73,13 @@ second, as the table says. So one scenario of ~31 700 steps covers all 12
 ADV demos. The 19 `BINDATA/CAR/<car>.REP` are not loaded by the attract
 mode ❓ (question #17).
 
+That scenario is `tests/oracle/scenarios/attract.txt` (31 700 steps, a
+shot 2 000 steps into each demo), with a baseline ✅ (2026-10-25,
+`tests/oracle/expected/attract.toml`): two runs identical (trace, 56
+events, 6 shots), the six demo loads at the steps above; 36–45 min a run
+beside other runs, ~28 min alone. Replay gate 3's ADV half (rules.md #25)
+compares against it.
+
 ## The reference replay: SALU.SR2 ✅
 
 The owner's recording (game data: kept in `games/Replays/`, never

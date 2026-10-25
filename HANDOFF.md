@@ -18,8 +18,9 @@ first. design D1, D7, D8.
 | Milestone | State |
 |---|---|
 | **M0** tooling and oracle | **done**: the game is built from the discs; runs headless, deterministic (lockstep), driven by scenarios; baselines in `tests/oracle/expected/`; gate 1 automatic (`gate_salu.py`) |
-| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 509 verified with the exception-table seeds, 934 candidates; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: 2 509 functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
-| **Phase 0** (close M0b) | in progress: coverage of the candidates, the ADV demos scenario, `qualify.py`, hook frozen at format v5 and re-qualified |
+| **M0b** tools and methods | started: function card (`study/tools/card.py`), x87 tooling, pcrecomp evaluation tool, **level 1** (`study/tools/forms_difftest.py`: 251/265 forms match Unicorn; 6 pcrecomp bugs found and patched, `patches/modification_pc_recomp.md`, among them `fsincos` returning sin and cos swapped; with the patches 261/267 forms match the real CPU, the rest explained; since 2026-10-25 all 267 forms are tested); **function catalog** (`study/tools/catalog.py` → `analysis/exe/functions.txt`: 2 989 verified (both tools, exception tables, vtables, direct calls, execution), 454 candidates found by pcrecomp alone; each count defined in docs/prior-art.md; Ghidra's FunctionID names only 30 CRT functions); **CRT tagging** (`study/tools/crt_tag.py` → `analysis/*/library.txt`, `regions.toml`, `seeds.txt`; docs/game/code-layout.md); **noise map** (`tests/oracle/noise.py` → `tests/oracle/noise/*.txt`, masks included by every scenario; docs/testing/oracle.md § Noise map); **progress report** (`tests/report/progress.py`: the 2 989 verified functions at level 1, base committed); **level 0** (`tests/lifter/static/level0.py`: passes on the exe); the rest listed below |
+| **Phase 0** (close M0b) | **done** 2026-10-25: runs in parallel (slots, 4 by default), `qualify.py` (passed), hook v5 re-qualified and baselines rewritten, ddraw recorder deterministic, attract scenario (the 12 ADV demos) with a baseline, coverage of the candidates (67 run) |
+| **M1** | started: `substitute` written (hook v6, sr2sub.dll, subst.py), not yet run; study/wip.md |
 | M1 … M6 | not started; plan re-validated 2026-10-25 (design.md §7: M1, M2a exe in-process, M2b DLLs with D12, M3 native) |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -30,16 +31,18 @@ recompiled, no diagnostic patch), D9 (lifter: pcrecomp first, decided at
 M1), D10 (floating point: `double` + libm, 53-bit), D12 (2026-10-25:
 relocated addresses as `BASE_<module> + offset`; fixed bases natively).
 
-Oracle: hook `22fb3871…` qualified (`tests/oracle/hook/`: `sr2hook.c` core,
-`sr2hook_fp.c` FP study), trace format 4 (masks). **The hook in the tree is
-newer and not yet qualified** (format v5 `cover`, `sr2h_now` for the ddraw
-recorder, 64 pending slots, a site disarmed instead of a crash, trace
-flushed per step): `baseline.py check` reports `made_with.hook_md5` until
-phase 0 re-qualifies. Re-qualified 2026-10-25
-with the noise masks (probe ×3, SALU ×3, identical, gate 1 met), again
-after the code review (`traces/qual6/`, only the hook's hash changed);
-baselines rewritten. `traces/` keeps only the runs a tool reads or a note
-cites (owner, 2026-10-25): qual6, noise, x87v3, x87v4, lap3, one probe.
+Oracle: hook `4034a7ae…` qualified 2026-10-25 (`tests/oracle/hook/`:
+`sr2hook.c` core, `sr2hook_fp.c` FP study), trace format v5 (`cover`,
+`sr2h_now` for the ddraw recorder, 64 pending slots, a site disarmed
+instead of a crash, trace flushed per step), frozen: changing it means
+`tests/oracle/qualify.py` again. Qualified with `qualify.py`, in parallel
+slots: probe ×3 and SALU ×3 identical, gate 1 met on the three (24/24),
+against the old baselines only the hook's hash differs (`traces/qual/`);
+baselines rewritten from those runs. Runs go in slots
+(`build/slots/`, docs/testing/oracle.md): no run writes
+`games/Raw_Comparison` or `extern/wine-prefix` any more. `traces/` keeps only the runs a tool reads or a note
+cites (owner, 2026-10-25): qual6, qual, noise, x87v3, x87v4, lap3, one
+probe, cover, attract, ddrec_a/b.
 
 ## Plan (re-validated by the owner 2026-10-25; design.md §7, TODO.md)
 
@@ -88,7 +91,30 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   it at once. Fixed-arity calls since.
 - A queue that waits with `pgrep -f <pattern>` matches its own shell and
   waits forever; `pkill -f` the same way kills the shell. Use
-  `run.py --stop`, and let the run lock serialise runs.
+  `run.py --stop`, and let run.py's slots queue the runs.
+- Parallel runs (2026-10-25): a slot = a mirror of the game (one symbolic
+  link per file, mutable files and hook copied) + a copy of the Wine prefix
+  (~1 s). The game's and the prefix's paths change, the environment's size
+  with them: the masked traces did not move (13 probe runs, 3 SALU runs,
+  all equal to the baselines). Probe: 63 s alone, 4 at once 112 s, 6 at
+  once 153 s on this PC (12 threads); `LP_NUM_THREADS=3` gained nothing.
+  Slots are counted with one digit so every slot's path has the same
+  length.
+- ddrec: forgetting a released surface was not enough to make two records
+  equal (they diverged at step 1630): Wine's `IDirect3DTexture2` shares its
+  surface's count and dies with it, so its address was reused by another
+  texture. QueryInterface results now form a group forgotten as one; two
+  records identical (345 111 lines).
+- VS Code's `package.json` search runs `rg --follow --no-ignore` on the
+  workspace: it followed the Wine prefix's `dosdevices/z: -> /` through the
+  whole disk (10 cores for 10+ minutes, and every timing wrong).
+  `search.followSymlinks` is off in `.vscode/settings.json`.
+- `.vscode/settings.json` held absolute paths (`git.ignoredRepositories`
+  needs them): replaced by a sub-folder scan that skips `extern/`
+  (setup.py and download_patch.py write it; rules.md #6).
+- Function counts used to be quoted without saying what they count (2 509,
+  2 834, 2 922, 3 442): docs/prior-art.md § What each function count
+  counts.
 - Function ends: pcrecomp's `end` is exclusive, Ghidra's inclusive; the
   catalog mixed them (743 apparent overlaps, found by level 0). Ends in
   `analysis/exe/functions.txt` are last bytes since 2026-10-25.
@@ -156,7 +182,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - Recompiling the unpatched `.bak` originals (D1).
 - Reimplementing the Musashi COM servers natively (D2).
 - A readable or manual decompilation (not the goal).
-- A second patched copy of the game (rule 31).
+- A second patched copy of the game (rule 31); a run slot links to the
+  files, it copies none but the mutable ones.
+- One run at a time: slots exist (run.py --slots).
 - System Wine, or comparing runs on the wall clock (D6).
 - Counting every call of `0x470fd0` as a step.
 - Diagnostic patches in the target (rules.md #18).

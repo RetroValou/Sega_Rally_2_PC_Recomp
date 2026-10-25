@@ -198,7 +198,29 @@ entry points; patch PCR-7 lets `translator.py` take them): pcrecomp 3 442
 starts, Ghidra 2 482 non-thunk; 2 481 in both, 961 pcrecomp only, 1 Ghidra
 only; 166/166 executed caller sites inside a pcrecomp function (124 for
 Ghidra); lift 591 128 lines, 18/18 files compile. Catalog
-(`study/tools/catalog.py`): 2 509 verified, 934 candidates.
+(`study/tools/catalog.py`): 2 509 verified, 934 candidates; with the
+vtable and direct-call proofs (same day) 2 922 verified, 521 candidates;
+with the candidates seen running (cover.py on probe, SALU, attract) 2 989
+verified, 454 candidates.
+
+**What each function count counts** (the numbers that appear in the notes):
+
+| Count | What it counts | Source |
+|---|---|---|
+| 2 258 | Ghidra, non-thunk functions, **no** seeds | `ghidra_functions.json` (first run) |
+| 2 482 | Ghidra, non-thunk functions, **with** the 607 exception seeds | same, seeded run |
+| 2 834 | pcrecomp starts, **no** seeds (+ 1 279 aliases: EH funclets, labels) | `functions.json` (first run) |
+| 3 442 | pcrecomp starts, **with** the seeds (+ 674 aliases = 4 116 entries) | `functions.json`, seeded |
+| 1 874 | starts found by both tools, exception seeds apart | catalog, proof `pcrecomp+ghidra` |
+| 2 481 | starts found by both tools, seeds included (1 874 + 607) | |
+| 2 509 | **verified** catalog before the vtable and call proofs: both tools, eh-table, ran | catalog, 2026-10-25 morning |
+| 2 922 | **verified** catalog = 2 509 + 381 vtable-only + 32 called-only | catalog, 2026-10-25 afternoon |
+| 2 989 | **verified** catalog now = 2 922 + 67 candidates seen running (`analysis/exe/executed.txt`: 23 in probe, 56 in SALU, 36 in attract); every line of `analysis/exe/functions.txt` | catalog, current |
+| 934 → 521 → 454 | **candidates** (one tool only, 🔶): now 453 pcrecomp only, 1 Ghidra only | `study/exe_function_candidates.txt` |
+
+Verified + candidates = 3 443 = pcrecomp's 3 442 seeded starts + the one
+Ghidra-only start. A "function" in level 0, level 1 and the progress
+report is a verified one (2 989).
 
 Not yet done: running it. Its `native32` host (real Win32 imports) is
 MSVC-only (5 inline-asm blocks: the import bridge, two trampolines, the

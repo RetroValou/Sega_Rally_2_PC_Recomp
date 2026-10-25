@@ -13,17 +13,20 @@ Done in M0b: function card; x87 study; pcrecomp evaluation, level 1 against
 Unicorn and the CPU (7 pcrecomp patches); function catalog with proofs
 (exception tables, vtables, direct calls, execution); CRT tagging; noise
 map; progress report; level 0 on the exe; run.py and the hook hardened
-(lock, `--stop`, stall detection, clean starts).
+(lock, `--stop`, stall detection, clean starts); runs in parallel slots;
+the ddraw recorder deterministic (two records identical).
 
-- [ ] Collect the running results: `study/tools/cover.py` (which of the
-      521 candidates run, probe, SALU, attract), the attract-mode reference
-      run, the ddraw recorder's retest (`run.py --ddrec`).
-- [ ] The 12 ADV demos as one scenario with a baseline
-      (`tests/oracle/scenarios/attract.txt`, ~31 700 steps: docs/game/replays.md).
-- [ ] `tests/oracle/qualify.py`: the whole re-qualification (3× probe,
+- [x] Collect the running results: `study/tools/cover.py` (67 of the 521
+      candidates run: 23 in probe, 56 in SALU, 36 in attract → catalog
+      2 989 verified, 454 candidates), the attract-mode reference run.
+- [x] The 12 ADV demos as one scenario with a baseline
+      (`tests/oracle/scenarios/attract.txt`, two runs identical).
+- [x] `tests/oracle/qualify.py`: the whole re-qualification (3× probe,
       3× SALU, gate 1, identical traces) and the baseline rewrite in one
-      command.
-- [ ] Freeze the hook (format v5), re-qualify, commit.
+      command; its runs in parallel.
+- [x] Freeze the hook (format v5), re-qualify (passed 2026-10-25,
+      baselines rewritten).
+- [x] Commit, with the attract baseline.
 
 ## M1 — one lifted function inside the running game (~1 week)
 

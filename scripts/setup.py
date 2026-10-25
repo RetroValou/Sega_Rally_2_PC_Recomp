@@ -303,7 +303,11 @@ def git_head(repo: Path) -> str:
 
 
 def ensure_git_ignored(path: Path) -> None:
-    """rules.md #6: a cloned repo is added to git.ignoredRepositories."""
+    """rules.md #6: VS Code must not pick up the repositories cloned in extern/.
+    Done with portable settings (no absolute path in the tracked file):
+    repositories are found by scanning sub-folders only, never by opening a
+    file, and the scan skips extern/. git.ignoredRepositories, which needs
+    absolute paths, is not used; entries an older setup.py wrote are removed."""
     if ARGS.dry_run:
         return
     settings = ROOT / ".vscode" / "settings.json"
@@ -311,14 +315,22 @@ def ensure_git_ignored(path: Path) -> None:
     try:
         data = json.loads(settings.read_text()) if settings.exists() else {}
     except ValueError:
-        warn(f"{settings} is not plain JSON (comments?). Add {path} to "
-             "git.ignoredRepositories yourself.")
+        warn(f"{settings} is not plain JSON (comments?). Set git.autoRepositoryDetection "
+             f"to \"subFolders\" and add \"{path.parent.name}\" to git.repositoryScanIgnoredFolders yourself.")
         return
-    repos = data.setdefault("git.ignoredRepositories", [])
-    if str(path) not in repos:
-        repos.append(str(path))
+    before = json.dumps(data, sort_keys=True)
+    data["git.autoRepositoryDetection"] = "subFolders"
+    folders = data.setdefault("git.repositoryScanIgnoredFolders", ["node_modules"])
+    if path.parent.name not in folders:
+        folders.append(path.parent.name)
+    repos = [r for r in data.get("git.ignoredRepositories", []) if not r.startswith(str(ROOT))]
+    if repos:
+        data["git.ignoredRepositories"] = repos
+    else:
+        data.pop("git.ignoredRepositories", None)
+    if json.dumps(data, sort_keys=True) != before:
         settings.write_text(json.dumps(data, indent=4) + "\n")
-        log(f"{path.name} added to git.ignoredRepositories")
+        log(f"VS Code: {path.parent.name}/ left out of the repository scan")
 
 
 def ensure_gitignore() -> None:

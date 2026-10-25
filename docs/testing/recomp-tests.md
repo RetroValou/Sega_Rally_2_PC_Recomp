@@ -23,8 +23,8 @@ No execution. Fail the build when one fails.
 ✅ On the exe (2026-10-25, `tests/lifter/static/level0.py`, ~30 s, ~1 min
 with `--determinism`; local, it needs the game): importer (32 modules:
 size, MD5 original and patched, base, relocations, timestamp, sections);
-catalog (2 509 functions, no overlap, the 607 seeds are starts, every start
-is an instruction start); 5 189 direct calls, every target catalogued;
+catalog (2 989 verified functions, no overlap, the 607 seeds are starts, every start
+is an instruction start); 5 951 direct calls (5 189 with the 2 509-function catalog), every target catalogued;
 decoder consensus of pcrecomp (capstone) with Ghidra (161 020 common
 addresses) and GNU objdump (169 305): no length difference once capstone's
 split of `fwait` + `fnstcw` (Ghidra and objdump fuse them, 17 and 20
@@ -164,8 +164,8 @@ The central test of M1 and M2.
   explained differences listed per function under `known`. Level 1 tests
   one synthetic instance of each form, not each instruction of the
   function. Levels 2 to 4 are read from `generated/report/level<N>.txt`,
-  written by their tools once they exist. First base: 2 509 functions,
-  all at level 1.
+  written by their tools once they exist. Base: the 2 989 verified
+  functions, all at level 1.
 - **Noise map** ✅ (2026-10-25, `tests/oracle/noise.py`, oracle.md § Noise
   map): the fields that differ between oracle runs, with the hook's
   activity or with the heap moved, found from dumps and masked in every

@@ -16,7 +16,7 @@ from patch_game import EXE, HOOK_DIR, HOOK_DLL, MUTABLE, md5  # noqa: E402
 
 __all__ = ["EXE", "HOOK_DIR", "HOOK_DLL", "MUTABLE", "md5", "ROOT", "GAMES", "RAW", "PRISTINE", "EXTERN", "WINE",
            "WINESERVER", "WINEPREFIX", "RECOMP_BIN", "TRACES", "winpath", "wine_env", "wine_version", "require",
-           "reset_state"]
+           "SLOTS", "slot_dir", "prepare_slot"]
 
 GAMES = ROOT / "games"
 RAW = GAMES / "Raw_Comparison"
@@ -27,6 +27,7 @@ WINESERVER = EXTERN / "wine" / "bin" / "wineserver"
 WINEPREFIX = EXTERN / "wine-prefix"
 RECOMP_BIN = ROOT / "build" / "linux" / "sr2"
 TRACES = ROOT / "traces"
+SLOTS = ROOT / "build" / "slots"         # one folder per parallel run (run.py)
 
 
 def winpath(p: Path) -> str:
@@ -57,18 +58,40 @@ def require(path: Path, hint: str) -> None:
         raise SystemExit(f"missing {path.relative_to(ROOT)}: {hint}")
 
 
-def reset_state() -> list[str]:
-    """Restore the mutable files and remove what earlier runs created at the
-    top level of games/Raw_Comparison (logs, new replays...). Returns what
-    was removed."""
+def slot_dir(k: int) -> Path:
+    return SLOTS / f"slot{k}"            # one digit: every slot's game path has the same length
+
+
+def prepare_slot(k: int) -> tuple[Path, Path]:
+    """A fresh place for one run, so runs go in parallel and none writes
+    games/Raw_Comparison or extern/wine-prefix. The game is a mirror of
+    Raw_Comparison: real folders, a symbolic link per file (no game byte is
+    copied, rules.md #31), the mutable files copied from .pristine/; only
+    what patch_game.py installed (listing.json) is mirrored, so the leftovers
+    of an older run and the ddraw recorder are not. The Wine prefix is a
+    copy of extern/wine-prefix (~1 s). Returns (game folder, prefix)."""
+    base = slot_dir(k)
+    game, prefix = base / "game", base / "prefix"
+    for d in (game, prefix):
+        if d.exists():
+            shutil.rmtree(d)
     listing = json.loads((PRISTINE / "listing.json").read_text())
-    removed = []
-    for entry in RAW.iterdir():
-        if entry.name not in listing and entry.name != PRISTINE.name:
-            removed.append(entry.name)
-            shutil.rmtree(entry) if entry.is_dir() and not entry.is_symlink() else entry.unlink()
+    for name in listing:
+        src = RAW / name
+        if src.is_dir():
+            for d, dirs, files in os.walk(src):
+                rel = Path(d).relative_to(RAW)
+                (game / rel).mkdir(parents=True, exist_ok=True)
+                for f in files:
+                    if rel == Path("MUSASHI") and f.lower() == "ddraw.dll":
+                        continue
+                    (game / rel / f).symlink_to(Path(d) / f)
+        elif src.exists():
+            game.mkdir(parents=True, exist_ok=True)
+            (game / name).symlink_to(src)
     for name in MUTABLE:
-        src = PRISTINE / name
-        if src.exists():
-            shutil.copy2(src, RAW / name)
-    return removed
+        (game / name).unlink(missing_ok=True)
+        if (PRISTINE / name).exists():
+            shutil.copy2(PRISTINE / name, game / name)
+    subprocess.run(["cp", "-a", str(WINEPREFIX), str(prefix)], check=True)
+    return game, prefix

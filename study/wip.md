@@ -7,16 +7,56 @@ finished, its section is removed and the results live in docs/.
 
 ---
 
+## M1 — substitution (recomp-tests.md level 3) — STARTED 2026-10-25
+
+**Goal.** One function lifted by pcrecomp runs inside the game under Wine
+in place of the original; probe and SALU equal their baselines. First the
+RNG `0x46b5f0` (design.md §7 M1).
+
+**Static look (before-you-start.md §1–2).** `card.py exe 0x46b5f0`: 30
+bytes, 27 direct callers, no callee, no FP, no indirect jump, no `fs:`,
+not patched by sr2-patcher; the 5 first bytes are one instruction
+(`mov eax, [0x4cdc20]`), so a jmp rel32 fits. Lifted: `sub_0046B5F0` in
+`generated/pcrecomp/lift/recomp_0008.c`, global registers `g_*`, memory
+`MEM32(va)` = `va + g_mem_base` (0 here: the exe at 0x400000), `ret` =
+`esp += 4`, calls `RECOMP_CALL` (pushes 0xDEAD0000 on the game's stack).
+pcrecomp's `runtime/hybrid` (both directions) is MSVC `__asm`: not usable
+with mingw yet; for M1 only real → lifted is needed.
+
+**Built (not yet run):**
+- `tests/oracle/sub/extract.py`: the bodies + direct-call closure from the
+  lift; refuses RECOMP_ICALL/ITAIL (no dispatch back into real code yet).
+- `tests/oracle/sub/sub_rt.c`: g_* state, per-entry stub → GCC asm bridge
+  (registers into g_*, private 1 MB stack, the return address read at
+  entry, jmp back); `SR2SUB_FAULT=1` adds 1 to eax (deliberate fault).
+- Hook: directive `substitute <addr>` (trace format v6): loads sr2sub.dll
+  from MUSASHI\, jmp over the 5 first bytes, refuses a breakpoint site in
+  them; events `substitute … ->`, `… calls <n>` at quit.
+- run.py builds sr2sub.dll for the scenario's lines; `hook_md5` now taken
+  from the slot's copy (it was read from build/ at the end of the run: a
+  rebuild during a run would have given the wrong hash).
+- `tests/oracle/subst.py`: the copies, the runs, the baseline checks.
+
+**Pass criterion (written before running).** probe and SALU with
+`substitute 0x46b5f0`: `end quit`, `calls` > 0, nothing but `made_with.*`
+differs from the baselines. With `--fault`: both must differ. Cost: probe
+~1 min, SALU ~8–16 min, in parallel.
+
+**Limits (stated):** one thread at a time in the DLL; no flags handed
+back; no x87 hand-over (needed for the FP helpers next).
+
+---
+
 ## pcrecomp evaluation (design D9) — IN PROGRESS 2026-10-24
 
 **Goal.** Know whether pcrecomp (MIT, pinned in setup.py) can be our lifter
 instead of writing one.
 
 **Done** (docs/prior-art.md § pcrecomp on our exe; `study/tools/pcrecomp_eval.py`
-reproduces it in ~3 min): recovery 2 834 functions, 151/151 executed sites
+reproduces it in ~3 min): recovery 2 834 pcrecomp starts (no seeds), 151/151 executed sites
 covered (Ghidra 113); whole exe lifted (590 561 lines); 18/18 files compile
 with mingw i686 -O2; 39 unimplemented instructions. With the exception
-seeds (2026-10-25, PCR-7): 3 442 functions, 166/166 sites (Ghidra 124),
+seeds (2026-10-25, PCR-7): 3 442 pcrecomp starts, 166/166 sites (Ghidra 124),
 591 128 lines, 18/18 compile.
 
 **Level 1 done 2026-10-24** (`study/tools/forms_difftest.py`, ~20 s):
@@ -42,6 +82,9 @@ owner's call (outward-facing).
 **Bugs patched 2026-10-24** (`patches/pcrecomp/`, `patches/modification_pc_recomp.md`,
 check: `study/tools/pcrecomp_bugs.py`): with the 4 patches 260/265 forms
 match (251 before), pcrecomp's own suite still 372/372.
+
+Each count is defined in docs/prior-art.md § What each function count
+counts (verified catalog 2 989, candidates 454).
 
 **Next.**
 0. Level 1 done against the real CPU too (`--reference cpu`): two more

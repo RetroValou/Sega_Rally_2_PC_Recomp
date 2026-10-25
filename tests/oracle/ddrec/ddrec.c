@@ -154,7 +154,9 @@ static uint64_t fnv(const void *p, uint32_t len, uint64_t h)
 
 /* ------------------------------------------------------------ object ids */
 #define MAX_OBJ 4096
-static struct { void *p; int id, type; } objs[MAX_OBJ];
+/* grp: the interfaces of one COM object (QueryInterface results share the
+ * group of the object asked); they live and die together */
+static struct { void *p; int id, type, grp; } objs[MAX_OBJ];
 static int nobjs, next_id = 1;
 
 static int obj_id(void *p)
@@ -165,6 +167,15 @@ static int obj_id(void *p)
     for (i = nobjs - 1; i >= 0; i--)
         if (objs[i].p == p)
             return objs[i].id;
+    return -1;
+}
+
+static int obj_grp(void *p)
+{
+    int i;
+    for (i = nobjs - 1; i >= 0; i--)
+        if (objs[i].p == p)
+            return objs[i].grp;
     return -1;
 }
 
@@ -227,6 +238,7 @@ static void wrap(void *obj, int iface)
         objs[nobjs].p = obj;
         objs[nobjs].id = next_id++;
         objs[nobjs].type = iface;
+        objs[nobjs].grp = objs[nobjs].id;
         nobjs++;
         line("new #%d %s", next_id - 1, IFACE[iface].name);
     }
@@ -288,9 +300,32 @@ static HRESULT WINAPI w_qi(void *self, REFIID riid, void **o)
     HRESULT r = CALL2(self, 0, riid, o);
     int k = iface_of_iid(riid);
     line("#%d.QueryInterface {%08lx} -> %08lx", ID(self), riid ? riid->Data1 : 0, (unsigned long)r);
-    if (SUCCEEDED(r) && o && *o && k >= 0)
+    if (SUCCEEDED(r) && o && *o && k >= 0) {
+        int fresh = obj_id(*o) < 0, g = obj_grp(self);
         wrap(*o, k);
+        if (fresh && g > 0)
+            objs[nobjs - 1].grp = g;
+    }
     return r;
+}
+
+/* Release: when the object goes away the pointers of all its interfaces
+ * may be reused by new objects (Wine's texture interface shares the
+ * surface's count); forget them all, so ids follow creation order and not
+ * address reuse */
+static HRESULT WINAPI w_release(void *self)
+{
+    ULONG n = (ULONG)((ULONG (WINAPI *)(void *))orig_of(self, 2))(self);
+    if (n == 0) {
+        int i;
+        int g = obj_grp(self);
+        line("#%d.Release -> 0", ID(self));
+        for (i = nobjs - 1; i >= 0; i--)
+            if (objs[i].p == self || (g > 0 && objs[i].grp == g))
+                objs[i] = objs[--nobjs];
+    } else
+        line("#%d.Release -> %lu", ID(self), n);
+    return (HRESULT)n;
 }
 
 static int iface_of_obj(void *p)
@@ -658,6 +693,8 @@ static void *typed_for(int iface, int slot)
 {
     if (slot == 0)
         return (void *)w_qi;
+    if (slot == 2)
+        return (void *)w_release;
     switch (iface) {
     case I_DD: case I_DD2: case I_DD4:
         switch (slot) {

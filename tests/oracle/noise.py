@@ -95,7 +95,7 @@ def cmd_run(args) -> int:
     quit_at = [int(m.group(1)) for m in re.finditer(r"^(\d+)\s+quit\b", text, re.M)]
     if quit_at and max(steps) >= min(quit_at):
         raise SystemExit(f"dump steps must come before the scenario's quit (step {min(quit_at)})")
-    failed = []
+    procs = {}
     for name in args.variants.split(","):
         scen = out / f"{name}.txt"
         # the copy lives in traces/, so relative includes and puts of the base are rebased
@@ -109,11 +109,11 @@ def cmd_run(args) -> int:
         scen.write_text("\n".join([f"# noise.py variant {name} of {base.relative_to(ROOT)}", *lines, *includes,
                                    *VARIANTS[name], *dump_lines(steps)]) + "\n")
         print(f"[noise] {name}", flush=True)
-        r = subprocess.run([sys.executable, str(ROOT / "tests" / "oracle" / "run.py"), str(scen),
-                            "--out", str(out / name), "--timeout", str(args.timeout)],
-                           env={**os.environ, **VARIANT_ENV.get(name, {})})
-        if r.returncode:
-            failed.append(name)
+        # all started at once: run.py queues them on its slots
+        procs[name] = subprocess.Popen([sys.executable, str(ROOT / "tests" / "oracle" / "run.py"), str(scen),
+                                        "--out", str(out / name), "--timeout", str(args.timeout)],
+                                       env={**os.environ, **VARIANT_ENV.get(name, {})})
+    failed = [name for name, p in procs.items() if p.wait()]
     if failed:
         print(f"[noise] failed runs: {', '.join(failed)}")
     return 1 if failed else 0

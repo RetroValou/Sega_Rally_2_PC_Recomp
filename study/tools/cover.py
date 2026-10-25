@@ -40,7 +40,7 @@ def cmd_run(args) -> int:
     sites = [l.split()[0] for l in CANDIDATES.read_text().splitlines() if l and not l.startswith("#")]
     (OUT / "sites.txt").write_text("# cover sites: the candidate starts (study/tools/cover.py)\n"
                                    + "".join(f"cover {a}\n" for a in sites))
-    bad = 0
+    procs = []
     for scen in args.scenario:
         scen = scen.resolve()
         text = []
@@ -53,11 +53,16 @@ def cmd_run(args) -> int:
         copy.write_text("\n".join([f"# cover.py: {scen.relative_to(ROOT)} with the cover sites", *text,
                                    "include sites.txt"]) + "\n")
         run = OUT / scen.stem
-        r = subprocess.run([PY, str(ROOT / "tests" / "oracle" / "run.py"), str(copy), "--out", str(run),
-                            "--timeout", str(args.timeout)])
-        hits = sum(1 for l in (run / "events.txt").read_text().splitlines() if l.split()[1:2] == ["cover"])
-        print(f"[cover] {scen.stem}: run rc={r.returncode}, {hits}/{len(sites)} sites hit")
-        bad += r.returncode != 0
+        # all started at once: run.py queues them on its slots
+        procs.append((scen, run, subprocess.Popen([PY, str(ROOT / "tests" / "oracle" / "run.py"), str(copy),
+                                                   "--out", str(run), "--timeout", str(args.timeout)])))
+    bad = 0
+    for scen, run, p in procs:
+        rc = p.wait()
+        events = run / "events.txt"
+        hits = sum(1 for l in events.read_text().splitlines() if l.split()[1:2] == ["cover"]) if events.exists() else 0
+        print(f"[cover] {scen.stem}: run rc={rc}, {hits}/{len(sites)} sites hit")
+        bad += rc != 0
     return 1 if bad else 0
 
 
@@ -99,7 +104,8 @@ def main() -> int:
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
     r.add_argument("scenario", type=Path, nargs="+")
-    r.add_argument("--timeout", type=float, default=1800)
+    r.add_argument("--timeout", type=float, default=7200,
+                   help="per run; the attract scenario takes ~45 min with other runs beside it")
     sub.add_parser("collect")
     args = ap.parse_args()
     return cmd_run(args) if args.cmd == "run" else cmd_collect(args)

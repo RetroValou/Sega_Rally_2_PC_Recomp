@@ -16,8 +16,8 @@ oracle runs them. It is made for the project, not for playing. Steps:
   4. check the result: exe .bak = European Pentium III build, patched files
      = the target hashes of manifest/builds.toml;
   5. install the test hook (tests/oracle/hook -> MUSASHI\\dinput.dll);
-  6. snapshot the files the game writes into .pristine/, restored before
-     every test run (tests/oracle/run.py).
+  6. snapshot the files the game writes into .pristine/, copied into each
+     test run's slot (tests/oracle/run.py).
 
 games/ISO is read-only for this project (rules.md #16): it is only read.
 sr2-patcher is fetched by scripts/download_patch.py if missing.
@@ -53,8 +53,8 @@ HOOK_DLL = ROOT / "build" / "hook" / "dinput.dll"
 EXE = "SEGA RALLY 2.exe"
 TARGET_MD5 = "51b3da97c3c73611d3516b65bb684cb5"   # European Pentium III exe
 LANGUAGES = ("English", "French", "German", "Italian", "Spanish", "Japanese")
-# Written by the game itself; snapshot in .pristine/ and restored before every
-# test run (tests/oracle/common.py reset_state).
+# Written by the game itself; snapshot in .pristine/ and copied into every
+# test run's slot (tests/oracle/common.py prepare_slot).
 MUTABLE = ("SR2.CFG", "SR2.DSP", "SR2_SAVE.DAT", "MPDATA.DAT", "MPDATA.TMP")
 
 

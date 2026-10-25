@@ -15,12 +15,15 @@ Output (git-ignored): traces/<scenario>/<date>-<target>/
 
 Both targets get the same scenario and write the same trace format; compare
 two folders with tests/oracle/compare.py. Scenario syntax:
-tests/oracle/scenarios/README.md. Every run first restores the mutable files
-of games/Raw_Comparison, so runs are independent.
+tests/oracle/scenarios/README.md. Every run gets a fresh slot
+(build/slots/slot<k>/: a link mirror of games/Raw_Comparison with the
+mutable files restored, and a copy of the Wine prefix), so runs are
+independent and up to --slots of them go in parallel.
 """
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime
 import fcntl
 import hashlib
@@ -34,92 +37,95 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, os.path.dirname(__file__))
-from common import (EXE, HOOK_DIR, HOOK_DLL, PRISTINE, RAW, RECOMP_BIN, ROOT, TRACES, WINE, WINESERVER,  # noqa: E402
-                    md5, require, reset_state, wine_env, wine_version, winpath)
+from common import (EXE, HOOK_DIR, HOOK_DLL, RAW, RECOMP_BIN, ROOT, SLOTS, TRACES, WINE, WINESERVER,  # noqa: E402
+                    md5, prepare_slot, require, slot_dir, wine_env, wine_version, winpath)
 
 
 def log(msg: str) -> None:
     print(f"[run] {msg}", flush=True)
 
 
+@contextlib.contextmanager
+def build_lock():
+    """One build at a time: parallel runs share build/hook/ and build/sub/."""
+    SLOTS.mkdir(parents=True, exist_ok=True)
+    with open(SLOTS / "build.lock", "a+") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        yield
+
+
+def make(folder: Path, what: str) -> None:
+    """Rebuild a DLL if its sources changed (the caller holds build_lock)."""
+    if subprocess.run(["make", "-s", "-C", str(folder)]).returncode != 0:
+        raise SystemExit(f"{what} build failed")
+
+
 def install_dll(src: Path, dest: Path) -> None:
-    """Copy, then rename over: a game still running keeps the file it mapped
-    (copying in place would rewrite the pages under it)."""
-    tmp = dest.with_name(dest.name + ".new")
-    shutil.copy2(src, tmp)
-    os.replace(tmp, dest)
+    dest.unlink(missing_ok=True)            # the mirror's link to Raw_Comparison, never written through
+    shutil.copy2(src, dest)
 
 
-def refresh_hook() -> None:
-    """Rebuild the hook if its sources changed, and keep the game's copy current."""
-    if subprocess.run(["make", "-s", "-C", str(HOOK_DIR)]).returncode != 0:
-        raise SystemExit("hook build failed")
-    dest = RAW / "MUSASHI" / "dinput.dll"
-    if not dest.exists() or md5(dest) != md5(HOOK_DLL):
-        install_dll(HOOK_DLL, dest)
-        log("hook updated in the game folder")
-
-
-def refresh_ddrec(on: bool) -> None:
+def install_ddrec(game: Path) -> None:
     """The recorder sits in MUSASHI\\ only for a recording run, so every
     other run is the oracle as qualified."""
-    dest = RAW / "MUSASHI" / "ddraw.dll"
-    if not on:
-        dest.unlink(missing_ok=True)
-        return
-    if subprocess.run(["make", "-s", "-C", str(ROOT / "tests" / "oracle" / "ddrec")]).returncode != 0:
-        raise SystemExit("ddrec build failed")
-    install_dll(ROOT / "build" / "hook" / "ddraw.dll", dest)
+    with build_lock():
+        make(ROOT / "tests" / "oracle" / "ddrec", "ddrec")
+        install_dll(ROOT / "build" / "hook" / "ddraw.dll", game / "MUSASHI" / "ddraw.dll")
 
 
 class Stopped(Exception):
     pass
 
 
-LOCK = PRISTINE / "run.lock"
 # what a run writes into its folder: removed first, so a reused --out never
 # mixes an old run's dumps or screenshots with the new one's
 OUTPUTS = ("trace.txt", "events.txt", "run.json", "wine.log", "hook_error.txt", "shot.req", "ddraw.txt", "video.mp4")
 OUTPUT_GLOBS = ("dump_*.bin", "fp_*.bin", "shots/*.png")
+SLOTS_DEFAULT = int(os.environ.get("SR2_SLOTS", "4"))
 
 
-def take_lock():
-    """One run at a time: every run writes games/Raw_Comparison (hook,
-    recorder, mutable files) and the Wine prefix. A second run waits before
-    touching any of it. The holder's pid is in the file, for --stop."""
-    lock = open(LOCK, "a+")
-    try:
-        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        log("another run holds games/Raw_Comparison: waiting")
-        fcntl.flock(lock, fcntl.LOCK_EX)
-    lock.seek(0)
-    lock.truncate()
-    lock.write(f"{os.getpid()}\n")
-    lock.flush()
-    return lock
+def take_slot(n: int):
+    """The first free slot of n (a lock per slot); waits when all are busy.
+    The holder's pid is in the lock file, for --stop."""
+    SLOTS.mkdir(parents=True, exist_ok=True)
+    waiting = False
+    while True:
+        for k in range(n):
+            lock = open(SLOTS / f"slot{k}.lock", "a+")
+            try:
+                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                lock.close()
+                continue
+            lock.seek(0)
+            lock.truncate()
+            lock.write(f"{os.getpid()}\n")
+            lock.flush()
+            return lock, k
+        if not waiting:
+            log(f"all {n} slots busy: waiting")
+            waiting = True
+        time.sleep(1)
 
 
 def stop_run() -> int:
-    """--stop: end the run that holds the lock (it cleans up after itself)."""
-    if not LOCK.exists():
+    """--stop: end every run in progress (each cleans up after itself)."""
+    stopped = 0
+    for path in sorted(SLOTS.glob("slot*.lock")) if SLOTS.exists() else []:
+        with open(path, "a+") as f:
+            try:
+                fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                continue                        # free
+            except BlockingIOError:
+                pass
+            f.seek(0)
+            words = f.read().split()
+        if words and words[0].isdigit():
+            os.kill(int(words[0]), signal.SIGTERM)
+            log(f"asked run {words[0]} ({path.stem}) to stop")
+            stopped += 1
+    if not stopped:
         log("no run")
-        return 0
-    with open(LOCK, "a+") as f:
-        try:
-            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            log("no run")
-            return 0
-        except BlockingIOError:
-            pass
-        f.seek(0)
-        words = f.read().split()
-    if not words or not words[0].isdigit():
-        log("a run holds the lock but left no pid (started by an older run.py): stop it by hand")
-        return 1
-    pid = int(words[0])
-    os.kill(pid, signal.SIGTERM)
-    log(f"asked run {pid} to stop")
     return 0
 
 
@@ -173,6 +179,30 @@ def scenario_includes(scenario: Path, depth: int = 0) -> list[Path]:
     return found
 
 
+def scenario_substs(scenario: Path) -> list[str]:
+    """The addresses of the 'substitute <addr>' lines of the scenario and its
+    includes (v6): run.py builds sr2sub.dll for them."""
+    found = []
+    for f in [scenario] + scenario_includes(scenario):
+        for line in f.read_text().splitlines():
+            words = line.split("#", 1)[0].split()
+            if len(words) == 2 and words[0] == "substitute":
+                found.append(words[1])
+    return found
+
+
+def build_sub(addrs: list[str], game: Path) -> None:
+    """sr2sub.dll with the lifted functions (tests/oracle/sub), next to the hook."""
+    sub_dir = ROOT / "tests" / "oracle" / "sub"
+    with build_lock():
+        out = ROOT / "build" / "sub" / "sub_gen.c"
+        r = subprocess.run([sys.executable, str(sub_dir / "extract.py"), *addrs, "-o", str(out)])
+        if r.returncode:
+            raise SystemExit("extract.py failed")
+        make(sub_dir, "sr2sub")
+        install_dll(ROOT / "build" / "sub" / "sr2sub.dll", game / "MUSASHI" / "sr2sub.dll")
+
+
 def screenshot(display: str, dest: Path) -> None:
     try:
         subprocess.run(["import", "-display", display, "-window", "root", str(dest)],
@@ -207,7 +237,9 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=7200, help="seconds before the run is ended whatever happens")
     ap.add_argument("--stall", type=float, default=300,
                     help="seconds without a new step (or screenshot) before the run is ended as stalled")
-    ap.add_argument("--stop", action="store_true", help="stop the run in progress, cleanly, and exit")
+    ap.add_argument("--stop", action="store_true", help="stop every run in progress, cleanly, and exit")
+    ap.add_argument("--slots", type=int, default=SLOTS_DEFAULT,
+                    help="runs allowed in parallel (default $SR2_SLOTS or 4; 1-10)")
     ap.add_argument("--winedebug", default="-all", help="WINEDEBUG, e.g. +ddraw,+dsound (large!)")
     ap.add_argument("--video", action="store_true", help="record video.mp4 (ffmpeg x11grab)")
     ap.add_argument("--no-wmkeys", action="store_true", help="inject keys through DirectInput only")
@@ -224,23 +256,39 @@ def main() -> int:
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = (args.out or TRACES / scenario.stem / f"{stamp}-{args.target}").resolve()
     require(RAW / EXE, "run ./scripts/setup.py (or scripts/patch_game.py) first")
-    lock = take_lock()
-    clean_output(out)
+    if not 1 <= args.slots <= 10:
+        ap.error("--slots: 1 to 10")
     if args.target == "original":
         require(WINE, "run ./scripts/setup.py --only wine,wine-prefix")
-        refresh_hook()
-        refresh_ddrec(args.ddrec is not None)
+        with build_lock():
+            make(HOOK_DIR, "hook")
+    lock, slot = take_slot(args.slots)
+    clean_output(out)
+    env = wine_env(None, args.winedebug)
+    if args.target == "original":           # a wineserver left by a killed run would serve this one
+        env["WINEPREFIX"] = str(slot_dir(slot) / "prefix")
+        if Path(env["WINEPREFIX"]).exists():
+            subprocess.run([str(WINESERVER), "-k"], env=env, stderr=subprocess.DEVNULL)
+    game_dir, prefix = prepare_slot(slot)
+    substs = scenario_substs(scenario)
+    hook_md5 = sub_md5 = None
+    if args.target == "original":
+        with build_lock():
+            install_dll(HOOK_DLL, game_dir / "MUSASHI" / "dinput.dll")
+        hook_md5 = md5(game_dir / "MUSASHI" / "dinput.dll")   # the copy this run uses, not build/'s later one
+        if args.ddrec is not None:
+            install_ddrec(game_dir)
+        if substs:
+            build_sub(substs, game_dir)
+            sub_md5 = md5(game_dir / "MUSASHI" / "sr2sub.dll")
         cmd = [str(WINE), EXE]
     else:
         require(RECOMP_BIN, "no recompiled build yet (scripts/build.py --platform linux)")
         cmd = [str(RECOMP_BIN)]
-    env = wine_env(None, args.winedebug)
-    if args.target == "original":           # a wineserver left by a killed run would serve this one
-        subprocess.run([str(WINESERVER), "-k"], env=env, stderr=subprocess.DEVNULL)
 
-    removed = reset_state()
     for src, dest in scenario_puts(scenario):
-        shutil.copy2(src, RAW / dest)
+        (game_dir / dest).unlink(missing_ok=True)
+        shutil.copy2(src, game_dir / dest)
         log(f"put {src.name} -> {dest}")
 
     # SIGTERM (run.py --stop), SIGHUP (the terminal went away), Ctrl-C: end the
@@ -269,11 +317,11 @@ def main() -> int:
             video = subprocess.Popen(["ffmpeg", "-loglevel", "error", "-f", "x11grab", "-video_size", "640x480",
                                       "-framerate", "30", "-i", display, "-pix_fmt", "yuv420p", str(out / "video.mp4")],
                                      stdin=subprocess.PIPE)
-        log(f"{args.target}: {scenario.name} on {display} -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
+        log(f"{args.target}: {scenario.name} on {display}, slot {slot} -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
         req, trace = out / "shot.req", out / "trace.txt"
         progress, last_size = time.time(), -1
         with open(out / "wine.log", "w") as wlog:
-            game = subprocess.Popen(cmd, cwd=RAW, env=env, stdout=wlog, stderr=subprocess.STDOUT)
+            game = subprocess.Popen(cmd, cwd=game_dir, env=env, stdout=wlog, stderr=subprocess.STDOUT)
             while game.poll() is None:
                 if req.exists():
                     try:
@@ -330,11 +378,12 @@ def main() -> int:
             "includes": {str(p.relative_to(ROOT) if p.is_relative_to(ROOT) else p): hashlib.sha256(p.read_bytes()).hexdigest()
                          for p in scenario_includes(scenario)},
             "date": stamp, "end": reason, "seconds": round(elapsed, 1),
-            "last_frame": frames, "shots": shots, "removed_before_run": removed,
+            "last_frame": frames, "shots": shots, "slot": slot,
             "wine": wine_version() if args.target == "original" else None,
-            "hook_md5": md5(HOOK_DLL) if HOOK_DLL.exists() else None,
+            "hook_md5": hook_md5,
+            "substitute": substs, "sub_md5": sub_md5,
             "exe_md5": md5(RAW / EXE),
-            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS") if k in env},
+            "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT") if k in env},
         }
         (out / "run.json").write_text(json.dumps(summary, indent=1) + "\n")
         lock.close()

@@ -53,7 +53,8 @@ def find_ref() -> str | None:
 
 
 def ensure_ignored() -> None:
-    """extern/ in .gitignore; the clone in VS Code's git.ignoredRepositories (rules #6)."""
+    """extern/ in .gitignore; VS Code's repository scan skips extern/ (rules #6;
+    portable settings, same as setup.py's ensure_git_ignored)."""
     gi = ROOT / ".gitignore"
     text = gi.read_text() if gi.exists() else ""
     if not re.search(r"^/?extern/?$", text, re.M):
@@ -63,14 +64,17 @@ def ensure_ignored() -> None:
     try:
         data = json.loads(settings.read_text()) if settings.exists() else {}
     except ValueError:
-        warn(f"{settings} is not plain JSON; add {DEST} to git.ignoredRepositories yourself.")
+        warn(f"{settings} is not plain JSON; make VS Code's repository scan skip extern/ yourself.")
         return
-    repos = data.setdefault("git.ignoredRepositories", [])
-    if str(DEST) not in repos:
-        repos.append(str(DEST))
+    before = json.dumps(data, sort_keys=True)
+    data["git.autoRepositoryDetection"] = "subFolders"
+    folders = data.setdefault("git.repositoryScanIgnoredFolders", ["node_modules"])
+    if "extern" not in folders:
+        folders.append("extern")
+    if json.dumps(data, sort_keys=True) != before:
         settings.parent.mkdir(exist_ok=True)
         settings.write_text(json.dumps(data, indent=4) + "\n")
-        log("sr2-patcher added to git.ignoredRepositories")
+        log("VS Code: extern/ left out of the repository scan")
 
 
 def record(ref: str, commit: str) -> None:

@@ -1,0 +1,21 @@
+# Replay gate 3, ADV half (rules.md #25): the attract mode left alone plays
+# the six BINDATA/ADV demo pairs (12 .REP files, two cars on a split screen)
+# in turn, one every 5 235 steps from step 1666, each 3 785 steps long
+# (docs/game/replays.md). No input. ~31 700 steps, ~28 min in lockstep.
+clock lockstep
+count frame 0x4280a0
+count pad 0x444340
+count repread 0x483790
+logcalls demo 0x417990 0 100000
+# one picture inside each demo, 2 000 steps after it starts
+3666 shot desss1
+8901 shot islss2
+14136 shot mntss2
+19371 shot indss1
+24606 shot snwss3
+29841 shot desss2
+31700 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../noise/car.txt
+include ../noise/exe_data.txt
