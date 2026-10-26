@@ -130,6 +130,10 @@ The central test of M1 and M2.
   (`sub_fpu.txt`). probe: `0x449db0` (12 real callees) and
   `0x44d160` (6) and `0x4063b0` (10) 1 460 calls each, `0x479e10` (2)
   551 calls: all equal.
+  ✅ The whole exe (M2a, 2026-10-26): every verified function substituted
+  at once (one DLL, the set given at run time), the hook's instruments
+  kept real: probe, SALU (gate 1) and attract (12 demos, 1 005 M lifted
+  entries) equal their baselines. 1 060 functions at level 3.
 - **Early stop** ✅ (2026-10-25): `baseline.py write` also writes
   `expected/<scenario>.steps`, 32 bits of the hash of every step's masked
   trace line; `run.py --early-stop` follows `trace.txt` while the game runs

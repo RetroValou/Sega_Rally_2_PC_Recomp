@@ -52,8 +52,10 @@ the ddraw recorder deterministic (two records identical).
 
 ## M2a — the whole exe lifted, inside the original process (2–4 weeks)
 
-- [ ] Substitute every function of the exe (the exe stays at `0x400000`);
-      level 3 of the progress report written by the runs.
+- [x] Substitute every function of the exe (the exe stays at `0x400000`);
+      level 3 of the progress report written by the runs. 2026-10-26:
+      probe, SALU and attract equal with all 2 930 installed; 1 060
+      functions at level 3.
 - [ ] **Indirect-target census** (static): every function whose address is
       taken → `analysis/exe/indirect_targets.txt`; the function table holds
       them all. **Indirect-call sampling** (oracle) checks it covers what
