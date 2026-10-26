@@ -110,6 +110,13 @@ at step 6805). `study/carprofiles_all.txt` (20 carousel positions,
 Then: 19 scenarios (one per car, parallel slots), their baselines, then
 the same with every module substituted (replay gate 3's CAR half).
 
+**menus scenario (2026-10-26).** `menus.txt` (RECORDS, OPTIONS, CAR
+SETTINGS and back, 4 900 steps): baseline from two identical runs;
+with every module substituted: EQUAL (163.9 s; record.dll, Options.dll,
+mselect.dll run lifted). Left without a scenario: the races (ARCADE, TIME
+ATTACK, 10YEAR CHAMPIONSHIP, 2PLAYER: mselect.dll then the race code),
+Champagn.dll, PASSWORD.dll, miscdll, spcArcdll, MEvent, MStream, SR2.dll.
+
 Found on the way (study/log/2026-10-26.md): the return target of a
 nested entry was overwritten; MUSASHI's lift predated PCR-13's get-EIP
 (MGAudio's `.sr2` code), relifted; the catalog took get-EIP targets for

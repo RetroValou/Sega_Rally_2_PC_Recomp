@@ -189,6 +189,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   overlapping patches (0007, 0009 reported missing): the series is now
   checked as a whole. With it, the extended catalogs (11 672 functions):
   probe, SALU (gate 1 24/24) and attract EQUAL (`traces/m2b_ext`).
+- New scenario `menus` (2026-10-26): RECORDS, OPTIONS, CAR SETTINGS and
+  back; baseline from two identical runs; with every module substituted
+  EQUAL (record.dll, Options.dll, mselect.dll lifted for the first time).
 - Question #17 answered for COROLLA (2026-10-26): CAR PROFILES
   (mselect.dll) plays `BINDATA/CAR/<car>.REP`; the demo ends by itself.
   Static reading had found no `.rep` name for them: the measurement did.
