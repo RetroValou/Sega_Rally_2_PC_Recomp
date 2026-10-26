@@ -62,26 +62,17 @@ its context.
       per car → baseline, then every module substituted. The first batch
       (38 runs) was stopped at the owner's re-plan, 2026-10-26.
 
-## M3 spike — native host to the title screen (2 weeks, owner 2026-10-26)
+## M3 spike — native host to the title screen (done 2026-10-26: docs/m3-spike.md)
 
-- [ ] `tools/importer` minimal: the exe and the DLLs mapped at their fixed
-      bases (D12) into the guest space (`mmap` `MAP_FIXED`, Linux x86-64).
-      With win32hle (D9, 2026-10-26) its PE loader maps them at run time
-      (the exe at 0x400000, DLLs relocated where there is room); fixed
-      DLL bases still to choose.
-- [ ] `src/runtime` minimal: guest memory, the address → function table,
-      every fallback logged.
-- [ ] `src/win32`: the imports of `analysis/exe/imports_used.txt` and those
-      needed to go on; the rest stubs logging name and arguments.
-- [ ] `src/dx6`: a facade that accepts the calls and draws nothing (no
-      OpenGL in the spike).
-- [ ] SEH, C++ exceptions, threads, COM: what blocks, precisely, and what
-      it needs (a list, not a solution).
-- [ ] Exit: the title screen natively with a trace compared to the
-      oracle, or a written report of the blockers ranked by cost; either
-      way design.md §7 gets a realistic M3 estimate.
+- [x] The lifted game natively to Title and beyond (win32hle, platform/linux,
+      the src/dx6 facade); traces equal the oracle on probe, SALU (gate 1)
+      and menus; arcade, championship and attract equal but for heap
+      pointers (RNG identical every step).
+- [x] Blockers and costs, SEH / C++ exceptions / threads / COM: docs/m3-spike.md.
+- [x] design.md §7: M3 estimated at 5–8 weeks.
+- [ ] D9: keep win32hle or replace it (owner's decision, docs/m3-spike.md).
 
-## M3 — native boot (estimate after the spike)
+## M3 — native boot (5–8 weeks, docs/m3-spike.md)
 
 - [ ] The importer (`tools/importer`): maps every module at its fixed base
       (D12) into `generated/image/`.
@@ -94,7 +85,12 @@ its context.
       (D11), checked against the ddraw recorder's corpus.
 - [ ] `platform/linux`: SDL3 + OpenGL; deterministic pictures with llvmpipe.
 - [ ] A build system for the lifted C and the runtime.
-- [ ] Title and menus natively, traces equal.
+- [ ] Title and menus natively, traces equal (traces done in the spike;
+      the picture and the controls remain).
+- [ ] Keyboard **and gamepad** from SDL into the DirectInput facade (the
+      game takes both, owner 2026-10-26): a joystick device, DIJOYSTATE.
+- [ ] The noise map for cars 1–3 and the car table (heap pointers; arcade
+      and championship natively differ only there), then new baselines.
 
 ## M4–M5
 

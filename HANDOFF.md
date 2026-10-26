@@ -25,7 +25,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
 | M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Not met, in TODO.md « Plus tard »: gate 3's CAR half, the censuses, modules never loaded |
-| **M3 spike** | **started 2026-10-26**, 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. attract diverges at 12139 (the known heap-dependent demo set-up, question #18), arcade at 1418 and champ10_1 at 1429 (the opponents' cars at the race start): being located |
+| **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. attract diverges at 12139 (the known heap-dependent demo set-up, question #18), arcade at 1418 and champ10_1 at 1429 (the opponents' cars at the race start): being located |
 | M3 … M7 | not started (design.md §7) |
 
 Function counts (2026-10-26; each counts something different):
@@ -50,13 +50,11 @@ baselines. 12 runs on 8 slots, 53 min. Docs: oracle.md.
 
 ## Next, in order
 
-1. M3 spike (TODO.md § M3 spike, design.md §7): `tools/importer`,
-   `src/runtime`, `src/win32` stubs, `src/dx6` facade, to the title screen
-   or a costed report. Before it, the owner's steps C (D10 and rule 25:
-   parity and portable modes; libm and 32-bit-space risks, in design.md)
-   and D (HANDOFF the only state; CI; `tests/oracle/replay_metrics.py`).
-2. Afterwards, TODO.md « Plus tard »: the CAR demos (mapped, scenarios
-   written), the censuses, the modules never loaded, the candidates.
+1. The owner's decision on D9 (keep win32hle for the Win32 base or not;
+   docs/m3-spike.md recommends keeping it).
+2. M3 (5–8 weeks): `src/dx6` on OpenGL (the facade draws nothing),
+   keyboard and gamepad input, the noise map for every car, the window.
+3. TODO.md « Plus tard »: the CAR demos, the censuses, the rest of M2.
 
 ## Findings of this session (2026-10-26)
 
