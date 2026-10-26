@@ -138,3 +138,29 @@ must fail.
 docs/testing/recomp-tests.md § Level 3; the pcrecomp evaluation ended
 with D9, its results in docs/prior-art.md and
 patches/modification_pc_recomp.md. Next: M2a, TODO.md.)
+
+## Level 2 tool: one function, Unicorn vs lifted (started 2026-10-26)
+
+Owner, 2026-10-26: a missing tool is built, after looking for existing
+ones. Found: pcrecomp's `tools/lift/difftest.py` (MIT) is per instruction
+(our level 1); nothing per function on the web (McSema/remill/rev.ng fuzz
+or recompile, they do not compare a function with an emulator); reusable
+ideas: snapcorn (a process snapshot resumed in Unicorn), Qiling (GPLv2,
+a PE loader on Unicorn: more than needed, we have the real memory).
+Plan (docs/testing/recomp-tests.md level 2):
+1. hook directive `capture <addr> <N>`: registers and the process's
+   memory at the first N entries, pages by content hash in generated/
+   (scenario format change: SR2T_VERSION, trace-format.md, rules.md #30);
+2. the original replayed in Unicorn from a capture until it returns; a
+   call into a module that is not the game's ends it ("not pure");
+3. the lifted function in a small Windows harness under Wine, the same
+   pages at the same addresses;
+4. compared: return registers, memory written, outgoing calls; the result
+   a list per function (pass, fail, not captured), level2.txt for
+   tests/report/progress.py.
+Status (2026-10-26): built, steps 1 to 4. probe captures of the RNG, the
+rsqrt helper and 0x449db0: 9/9 equal, the deliberate fault caught.
+Next: captures of many functions (a capture list from the catalog, a
+scenario per run: probe, SALU, menus), DLL functions (a host per module's
+lift), not-pure functions (stub the system calls with the captured
+results?).

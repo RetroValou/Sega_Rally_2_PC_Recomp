@@ -592,6 +592,8 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
             } else if (sites[i].counter) {
                 sr2t_counter *c = sites[i].counter;
                 c->n++;
+                if (c->n <= c->capture)
+                    capture_entry(c, ctx);
                 if (T.frame >= c->log_from && T.frame <= c->log_to)
                     sr2t_event(&T, "call %s from 0x%08x", c->name, ret);
             }

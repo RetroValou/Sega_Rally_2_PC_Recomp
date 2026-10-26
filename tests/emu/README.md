@@ -1,1 +1,23 @@
-# tests/emu — original functions under Unicorn (extern/venv) vs lifted; to be written (M2).
+# tests/emu — level 2: one function, the original under Unicorn against the lifted C
+
+docs/testing/recomp-tests.md level 2. Needs the game (local only, rules.md #27).
+
+1. Capture inputs in the game: a scenario with `capture <name> <addr> <N>`
+   (e.g. `tests/oracle/scenarios/study/capture_probe.txt`), run by
+   `tests/oracle/run.py`; the run's `capture/` folder holds each entry's
+   CONTEXT, the process's pages (stored once per content) and modules.
+   Game data: it stays in traces/.
+2. `extern/venv/bin/python tests/emu/l2.py check <run>/capture`: for every
+   capture, the original under Unicorn (`l2.py original`) and the lifted
+   function natively on Linux x86-64 (`l2host`, `l2.py lifted`), compared:
+   the eight registers, the x87 depth, every byte changed outside the dead
+   stack. Functions whose every capture agrees go to
+   `generated/report/level2.txt` (tests/report/progress.py). Exit 1 on a
+   failure. `L2_FAULT=1` adds 1 to the lifted side's eax: the check must fail.
+
+Files: `l2.py` (capture loader, Unicorn side, comparison), `l2host.c` (the
+native host: the guest's 4 GB reserved, `g_mem_base`, the lift's dispatch
+table; a call to an address with no lifted body ends the run "not pure"),
+`sse_est.c` (the host CPU's rcp/rsqrt estimates for the Unicorn side, as
+the game and the lifted code built with RECOMP_SSE_ESTIMATE_HOST compute
+them), `Makefile` (build/emu/: the exe's lift compiled for x86-64).

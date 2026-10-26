@@ -55,4 +55,7 @@ void fp_after(CONTEXT *c, pending *pd, int slot);
 void fp_arm_sites(void);                /* arm the FP sites whose module is loaded */
 void fp_disarm_module(HMODULE h);       /* before the exe frees a DLL */
 void fp_report(void);                   /* at quit: modules seen on stacks, counts per site */
+
+/* sr2hook_capture.c */
+void capture_entry(sr2t_counter *c, CONTEXT *ctx);  /* "capture": registers and memory at an entry */
 #endif

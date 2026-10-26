@@ -94,7 +94,30 @@ Free checks on the generated C at this level: compile at `-O0` and `-O2`,
 with gcc and clang, results must be identical (a difference is undefined
 behaviour in the output); run the tests under UBSan.
 
-## Level 2 — one function, differential 🔨 (M2)
+## Level 2 — one function, differential ✅ (built 2026-10-26)
+
+✅ `tests/emu/` (README there). Inputs: the hook's `capture <name> <addr>
+<N>` (trace format v8) takes the CONTEXT at the function's first
+instruction, every readable page of the process (deduplicated by content:
+9 captures of probe, 54 MB) and the modules. The original runs under
+Unicorn from it: contiguous pages mapped as one region (one mapping per
+page took over 5 min), fs: through a GDT with the TEB as a segment base
+(Unicorn ignores FS_BASE in 32-bit mode), x87/SSE loaded by an `fxrstor`
+stub (its register writes do not take), a flat data segment for ss/ds/es,
+the SSE estimates computed by the host CPU (as in the game); a fetch
+outside the game's modules ends it ("not pure"). The lifted function runs
+natively on Linux x86-64 (`l2host`: the exe's whole lift, 4 116
+functions, compiles in 13 s; the guest's 4 GB reserved, pcrecomp's
+`g_mem_base`). Compared: registers, x87 depth, bytes changed except the
+dead stack below the final esp (callees' frames: real return addresses
+against RECOMP_RETADDR). First result (probe): the RNG `0x46b5f0`, the
+rsqrt helper `0x46b770` and `0x449db0` (1 639 instructions, 12 callees),
+3 captures each: 9/9 equal, under 2 s; with `L2_FAULT=1` 9/9 differ.
+Not covered: functions that call the system (stopped "not pure"), DLL
+functions (the host links the exe's lift), captures before the hook
+(miscdll).
+
+Design notes kept from the plan:
 
 - One game function at a time: the original under Unicorn and the lifted
   function, from the same memory and registers. Compared: return

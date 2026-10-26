@@ -20,7 +20,7 @@
 extern "C" {
 #endif
 
-#define SR2T_VERSION 7
+#define SR2T_VERSION 8
 #define SR2T_MAX_CMDS 4096
 #define SR2T_MAX_REGIONS 32
 #define SR2T_NAME 32
@@ -75,12 +75,16 @@ typedef struct {
 
 /* Call counter on a guest function: the caller increments n each time the
  * function is entered (the hook uses a breakpoint, the recompiled build its
- * function table). Printed in every trace line as name=<n>. */
+ * function table). Printed in every trace line as name=<n>. "capture"
+ * (version 8) is a counter whose first `capture` entries are also captured
+ * by the caller: registers and the process's memory, for the level-2 test
+ * (docs/testing/recomp-tests.md; the hook writes <outdir>/capture_<name>/). */
 typedef struct {
     char name[SR2T_NAME];
     uint32_t addr;
     uint32_t n;
     uint32_t log_from, log_to;  /* logcalls: steps in which every call is logged with its caller */
+    uint32_t capture;           /* capture: entries to capture (0: none) */
 } sr2t_counter;
 
 /* Floating-point study site (version 2): one instruction of a module, given

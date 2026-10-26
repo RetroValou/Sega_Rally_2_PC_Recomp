@@ -205,6 +205,16 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   on a scripted race: same keys, replay identical). The owner will record
   an arcade race and a 10-year championship. Keys (owner): arrows steer,
   X accelerate (measured), C brake, UP/DOWN gears, V view.
+- **Level 2 built** (2026-10-26, owner: missing tools are built, after a
+  search for existing ones; none per function found, pcrecomp's difftest
+  is per instruction): `capture` directive (trace format v8), the
+  original under Unicorn (GDT for fs:, fxrstor for x87/SSE, host-CPU
+  estimates, pages mapped as regions), the lifted exe natively on Linux
+  x86-64 (`tests/emu/l2host`, a first piece of M3), compared. probe: 3
+  functions, 9 captures, all equal; the deliberate fault caught. Hook
+  changed again (capture): the requalification waits for it to settle
+  (probe, SALU, menus baselines written with the record-mode hook, not
+  committed; attract, arcade, champ10_1 to write).
 - Second recording (2026-10-26): `scenarios/champ10_1.txt`, the owner's
   10-year championship (24 374 steps, 1 601 key changes): 4 races,
   CHAMPAGN.DLL (podium), record.dll, ReplayGallery, EXIT. Replays running.

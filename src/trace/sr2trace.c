@@ -161,14 +161,15 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
                 fclose(f);
                 return -1;
             }
-        } else if (!strcmp(tok[0], "count") || !strcmp(tok[0], "logcalls")) {
+        } else if (!strcmp(tok[0], "count") || !strcmp(tok[0], "logcalls") || !strcmp(tok[0], "capture")) {
             /* count <name> <addr>: calls of a guest function, in every trace line;
              * logcalls <name> <addr> <from> <to>: same, and each call between
-             * steps from and to goes to events.txt with its return address */
+             * steps from and to goes to events.txt with its return address;
+             * capture <name> <addr> <N>: counted, the first N entries captured */
             sr2t_counter *c;
-            int log = tok[0][0] == 'l';
-            if (n != (log ? 5 : 3))
-                BAD("count <name> <addr>  |  logcalls <name> <addr> <from> <to>");
+            int log = tok[0][0] == 'l', cap = tok[0][1] == 'a';
+            if (n != (log ? 5 : cap ? 4 : 3))
+                BAD("count <name> <addr>  |  logcalls <name> <addr> <from> <to>  |  capture <name> <addr> <N>");
             if (t->ncounters >= SR2T_MAX_COUNTERS)
                 BAD("too many counters");
             c = &t->counters[t->ncounters++];
@@ -177,6 +178,7 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
             c->n = 0;
             c->log_from = log ? (uint32_t)strtoul(tok[3], NULL, 0) : 1;
             c->log_to = log ? (uint32_t)strtoul(tok[4], NULL, 0) : 0;
+            c->capture = cap ? (uint32_t)strtoul(tok[3], NULL, 0) : 0;
         } else if (!strcmp(tok[0], "fpsite") || !strcmp(tok[0], "fpsse")) {
             /* fpsite <name> <module> <addr> <mode> [<arg>] [st0|st1|st01]
              * fpsse  <name> <module> <addr> <xmm dst> <xmm src|reg+disp> <mode> [<arg>] */

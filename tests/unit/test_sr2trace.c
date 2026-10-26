@@ -211,6 +211,22 @@ int main(int argc, char **argv)
     fputs("trace ok 0x1000 0x4000\ntrace big 0x1000 0x4001\n", f);
     fclose(f);
     CHECK(sr2t_load(&t, path, err, sizeof err) == -1 && strstr(err, ":2:") && strstr(err, "SR2T_MAX_REGION"));
+    /* capture (v8): a counter that also asks for its first N entries */
+    {
+        static sr2t t2;
+        snprintf(path, sizeof path, "%s/capture.txt", dir);
+        f = fopen(path, "w");
+        fputs("capture cap 0x2000 3\ncount c 0x1234\n1 quit\n", f);
+        fclose(f);
+        CHECK(sr2t_load(&t2, path, err, sizeof err) == 0);
+        CHECK(t2.ncounters == 2 && t2.counters[0].addr == 0x2000 && t2.counters[0].capture == 3);
+        CHECK(t2.counters[1].capture == 0);
+        f = fopen(path, "w");
+        fputs("capture cap 0x2000\n", f);       /* N missing */
+        fclose(f);
+        CHECK(sr2t_load(&t2, path, err, sizeof err) != 0);
+    }
+
 
     printf("%s (%d failure(s))\n", failures ? "FAILED" : "ok", failures);
     return failures != 0;

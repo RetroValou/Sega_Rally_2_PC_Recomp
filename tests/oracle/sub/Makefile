@@ -25,7 +25,7 @@ $(DIR)/%.o: $(DIR)/%.c $(DIR)/sub_decl.h sr2sub.h Makefile
 	$(CC) $(CFLAGS) -w -c -o $@ $<
 
 # the runtime (the bridge, the diagnostics): ours, so warnings on
-$(DIR)/sub_rt.o $(DIR)/sub_diag.o: $(DIR)/sub_%.o: sub_%.c sr2sub.h sub_diag.h Makefile
+$(DIR)/sub_rt.o $(DIR)/sub_diag.o: $(DIR)/sub_%.o: sub_%.c sr2sub.h sub_diag.h x87ext.h Makefile
 	$(CC) $(RTFLAGS) -Wall -Wextra -c -o $@ $<
 
 clean:
@@ -40,7 +40,7 @@ test: $(TEST)/bridge_test.exe
 	test -d $(TEST)/prefix || cp -a $(ROOT)/extern/wine-prefix $(TEST)/prefix
 	WINEPREFIX=$(abspath $(TEST)/prefix) WINEDEBUG=-all $(WINE) $(TEST)/bridge_test.exe
 
-$(TEST)/bridge_test.exe: bridge_test.c sub_rt.c sub_diag.c sr2sub.h sub_diag.h Makefile
+$(TEST)/bridge_test.exe: bridge_test.c sub_rt.c sub_diag.c sr2sub.h sub_diag.h x87ext.h Makefile
 	mkdir -p $(TEST)
 	$(CC) $(CFLAGS) -Wall -o $@ bridge_test.c sub_rt.c sub_diag.c -static-libgcc -lm
 .PHONY: test
