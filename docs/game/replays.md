@@ -71,7 +71,21 @@ for its length), then the SEGA logo and the title screen. Files opened
 (`+file`): `ADV\DESSS1P0.rep`, `P1` for the first, `ISLSS2P0/P1` for the
 second, as the table says. So one scenario of ~31 700 steps covers all 12
 ADV demos. The 19 `BINDATA/CAR/<car>.REP` are not loaded by the attract
-mode ❓ (question #17).
+mode.
+
+## CAR PROFILES plays the CAR demos ✅ (2026-10-26)
+
+Mode select's 9th entry, CAR PROFILES, loads `mselect.dll` (a SELECT CAR
+carousel with each car's data; RIGHT turns it). RETURN on a car plays its
+demo: Wine's `+file` log of `tests/oracle/scenarios/study/
+menu_carprofiles.txt` shows `CreateFileW …\BINDATA\CAR\COROLLA.REP`
+for the first car, and the replay reader `0x483790` runs once per step
+from step ~1905. The demo ends by itself: COROLLA's after 4 890 reads (its
+file holds 7 435 frames, `study/tools/sr2replay.py`), and mselect.dll is
+loaded again at step 6805, with or without ESCAPE pressed at 6500. How the
+name is built was not found statically (no `.rep` string in mselect.dll,
+none in the exe's BINDATA name table `0x4cef48`): measured, not read.
+Every carousel position: `study/carprofiles_all.txt` (running).
 
 That scenario is `tests/oracle/scenarios/attract.txt` (31 700 steps, a
 shot 2 000 steps into each demo), with a baseline ✅ (2026-10-25,

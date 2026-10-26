@@ -100,7 +100,15 @@ the catalogs extended by vtables and seeds (traces/m2b_all2.list, 11 672
 functions, SR2_MSG.dll included), then the 19 CAR demos. Done for probe
 and SALU (2026-10-26, `traces/m2b_ext`, after PCR-14: 173 s and 956 s,
 EQUAL, gate 1 24/24; MGameD3D's vtable methods now run lifted, 405 590
-entries in probe); attract running.
+entries in probe); attract EQUAL too (2 644 s, 1 005 M lifted entries).
+
+**CAR demos (question #17).** CAR PROFILES (mode select's 9th entry,
+mselect.dll) plays `BINDATA/CAR/<car>.REP` (measured for COROLLA, `+file`);
+a demo ends by itself (COROLLA: 4 890 replay reads, back to the carousel
+at step 6805). `study/carprofiles_all.txt` (20 carousel positions,
+`+file`) running: which position opens which file, and each demo's end.
+Then: 19 scenarios (one per car, parallel slots), their baselines, then
+the same with every module substituted (replay gate 3's CAR half).
 
 Found on the way (study/log/2026-10-26.md): the return target of a
 nested entry was overwritten; MUSASHI's lift predated PCR-13's get-EIP

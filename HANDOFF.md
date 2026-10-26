@@ -188,8 +188,10 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   `0x10004410` and its callee. setup.py's patch check was wrong for
   overlapping patches (0007, 0009 reported missing): the series is now
   checked as a whole. With it, the extended catalogs (11 672 functions):
-  probe and SALU EQUAL, gate 1 24/24 (`traces/m2b_ext`); 1 415 DLL
-  functions at level 3.
+  probe, SALU (gate 1 24/24) and attract EQUAL (`traces/m2b_ext`).
+- Question #17 answered for COROLLA (2026-10-26): CAR PROFILES
+  (mselect.dll) plays `BINDATA/CAR/<car>.REP`; the demo ends by itself.
+  Static reading had found no `.rep` name for them: the measurement did.
 - **M2b: every module substituted, every scenario equal** (2026-10-26,
   `traces/m2b_all3`): the exe, the 13 screen DLLs and the 11 MUSASHI DLLs
   (10 452 functions listed): probe 184 s, SALU 878 s (gate 1 24/24),
