@@ -85,7 +85,9 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   analysis, tests) were behind the work; vulture in the venv, no orphan
   script; study/wip.md back to the three open tasks; TODO.md and
   design.md §7 milestone states brought up to date; the capture events
-  and lists documented; mselect.dll's role seen (✅).
+  and lists documented; mselect.dll's role seen (✅); the record-mode
+  wrong-turn traces deleted (listed in the log). The local pre-commit
+  hook let SKIP_HANDOFF=0 bypass it: only =1 does now.
 - Wrong turns: blaming the bridge for subst.py's default `--estimate
   exact`; blaming the pool, the desktop, the pacing, GL for an unmasked
   scenario; a "known SSE" category that hid an injected fault.
