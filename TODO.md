@@ -125,6 +125,14 @@ the ddraw recorder deterministic (two records identical).
       (2026-10-26), also with the extended catalogs (11 672 functions);
       menus equal too. Recorded by the owner: arcade, champ10_1
       (baselines after the requalification).
+- [x] Level 2 tool (2026-10-26, tests/emu/): `capture` / `capture @list`
+      in the hook, the original under Unicorn, every module's lift
+      natively on Linux x86-64, compared. probe: 511 of 711 exe functions
+      pass, 0 fail, 200 not pure.
+- [x] Level 2 over SALU, menus, arcade, champ10_1 (the race code): 0
+      fail; 1029 distinct exe functions pass.
+- [ ] Level 2 for DLL functions as capture targets (sites at the
+      module's actual base).
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
       before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
       MEvent are never loaded; MStream needs audio (question #19, M5).

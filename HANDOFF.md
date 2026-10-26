@@ -205,6 +205,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   on a scripted race: same keys, replay identical). The owner will record
   an arcade race and a 10-year championship. Keys (owner): arrows steer,
   X accelerate (measured), C brake, UP/DOWN gears, V view.
+- **Level 2 on the races** (2026-10-26): captures of every verified exe
+  function on SALU, menus, arcade, champ10_1: 0 fail; 1029 distinct exe
+  functions pass (SALU 645, arcade 888, champ10_1 910 per run).
 - **Level 2 at scale** (2026-10-26): `capture @<list>` + delta maps;
   probe with every verified exe function: 711 captured (29 s, 112 MB),
   checked in 47 s: 484 pass (11 with the documented fnstsw residue), 200

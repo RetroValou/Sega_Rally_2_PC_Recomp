@@ -132,7 +132,11 @@ the host routes calls between modules. probe, 711 functions: **511 pass
 `L2_FAULT=1`: 0 pass, 511 fail. The fnstsw rule is narrow: only eax, the
 lifted low 16 bits hold nothing but C0/C2/C3 and those equal the
 original's (a first, wider rule let an injected eax + 1 pass in 118
-functions). Ambiguity kept: SR2_MSG.dll sits at 0x10000000, inside the
+functions). The race code (2026-10-26, every verified exe function
+captured at its first entry): SALU 897 captured, 645 pass, 252 not pure;
+menus 205, 109, 96; arcade (recorded) 1 269, 888, 381; champ10_1
+(recorded) 1 327, 910, 417; **0 fail anywhere**; checks 12 to 182 s.
+1029 distinct exe functions pass level 2. Ambiguity kept: SR2_MSG.dll sits at 0x10000000, inside the
 other DLLs' preferred range; a pointer into it from such a DLL would be
 taken for the DLL's own (as in the in-game bridge). Two tool bugs found on the way and fixed: the Unicorn run stopped at
 the first pass through the return address (a virtual method, 0x417bd0,
