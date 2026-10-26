@@ -53,7 +53,7 @@ portable build is installed into `extern/wine/`.
 | `study/` | the study half: notes, analysis tools, Ghidra scripts, open questions |
 | `analysis/` | proven, machine-readable facts read by the recompiler |
 | `tools/`, `src/`, `platform/` | the recompilation half (pipeline, runtime, Linux layer) |
-| `tests/` | unit tests and the oracle harness |
+| `tests/` | the test levels (`tests/README.md`): unit, level 0, level 2 (`emu/`), the oracle and level 3 (`oracle/`), the progress report |
 | [`HANDOFF.md`](HANDOFF.md) | state of the work and next steps |
 | [`TODO.md`](TODO.md) | everything that remains, in order |
 | [`THIRD_PARTY.md`](THIRD_PARTY.md) | dependencies, versions, licences |
@@ -63,13 +63,15 @@ and run without it (`docs/design.md` §3).
 
 ## State
 
-M0 (tooling and oracle) and M0b (measuring tools) are done: the patched game
-is built from the discs, runs headless and deterministic (lockstep clock),
-driven by scenarios, with traces, screenshots, comparisons and committed
-baselines; the SALU replay reproduces its 24 sector times exactly
-(`tests/oracle/gate_salu.py`). M1 is done: functions lifted by pcrecomp,
-substituted into the game under Wine, give the same game (design D9:
-pcrecomp is the lifter). M2a is in progress: with every verified function
-of the exe substituted, probe and SALU equal the original. All of it is
-measured on one PC (Intel Core i7-1355U, `docs/issues.md`). Details:
-`HANDOFF.md`.
+M0 (tooling and oracle), M0b (measuring tools), M1 and M2a are done; M2b
+is nearly done. The patched game is built from the discs and runs headless
+and deterministic, driven by scenarios (also recorded from a player:
+`run.py --record`), against committed baselines; the SALU replay
+reproduces its 24 sector times exactly. Every module of the game (the exe
+and its 31 DLLs, about 11 700 verified functions) is lifted by pcrecomp
+(design D9) and, substituted into the game under Wine all at once, gives
+the same game on every scenario. Function by function, the original under
+Unicorn and the lifted code run natively on Linux agree on every function
+whose calls stay in the game (level 2). Next: M3, the native Linux build.
+All of it is measured on one PC (Intel Core i7-1355U, `docs/issues.md`).
+Details: `HANDOFF.md`.

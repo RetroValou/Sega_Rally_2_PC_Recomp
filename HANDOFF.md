@@ -79,6 +79,11 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   (a return through the same address from deeper; concurrent captures;
   a module armed twice). The fnstsw residue is the one known difference,
   narrowly checked; the deliberate fault fails every pure function.
+- Cleanup pass (owner, 2026-10-26): HANDOFF shortened (findings to
+  study/findings.md); `tests/docs/check_paths.py` (every path the docs
+  name exists) found 12 stale paths; entry READMEs (root, src, tools,
+  analysis, tests) were behind the work; vulture in the venv, no orphan
+  script.
 - Wrong turns: blaming the bridge for subst.py's default `--estimate
   exact`; blaming the pool, the desktop, the pacing, GL for an unmasked
   scenario; a "known SSE" category that hid an injected fault.
