@@ -57,7 +57,7 @@ the ddraw recorder deterministic (two records identical).
       probe, SALU and attract equal with all 2 930 installed; 1 060
       functions at level 3.
 - [ ] **Indirect-target census** (static): every function whose address is
-      taken → `analysis/exe/indirect_targets.txt`; the function table holds
+      taken → a file of analysis/exe/ (to write); the function table holds
       them all. **Indirect-call sampling** (oracle) checks it covers what
       runs: started 2026-10-25, sr2sub.dll logs every call through a
       pointer to exe code with no lifted body (`fallbacks.txt`, call vs

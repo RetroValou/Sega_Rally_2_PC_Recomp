@@ -2,8 +2,8 @@
 
 Marks as in [overview.md](overview.md). ✅ entries are also machine data in
 [`analysis/exe/symbols.toml`](../../analysis/exe/symbols.toml), with their
-proof. 🔶 entries come from the sr2-patcher notes (`docs/MAP.md` of the
-patcher, digest §13) or the research notes, not re-checked by us.
+proof. 🔶 entries come from the sr2-patcher notes
+(`extern/sr2-patcher/docs/MAP.md`, digest §13) or the research notes, not re-checked by us.
 `FUN_xxxxxxxx` names of Ghidra are labels, not knowledge.
 
 ## Exe layout ✅

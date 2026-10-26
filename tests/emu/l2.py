@@ -6,18 +6,26 @@ Unicorn against the lifted C, from the same captured memory and registers.
     extern/venv/bin/python tests/emu/l2.py lifted <run>/capture <name> <k> --entry 0x46b5f0
     extern/venv/bin/python tests/emu/l2.py check <run>/capture     every capture of the folder
 
-Captures come from the hook's `capture <name> <addr> <N>` directive (trace
-format v8, tests/oracle/hook/sr2hook_capture.c): the CONTEXT at the
-function's first instruction, every readable page of the process (stored
-once per content), the loaded modules. Game data: they stay in traces/.
+Captures come from the hook (trace format v8, tests/oracle/hook/
+sr2hook_capture.c): `capture <name> <addr> <N>` (a counter's first N
+entries) or `capture @<list>` (each listed function's first entry; exe
+addresses, and `<Module.dll> 0x<preferred>` lines for DLL functions): the
+CONTEXT at the function's first instruction, every readable page of the
+process (stored once per content, each map a delta on the previous
+capture: order.txt), the loaded modules. Game data: they stay in traces/.
 
-`original` maps the pages in Unicorn, loads the registers (general, x87,
-SSE, the thread's fs: base) and runs from the entry until the function
-returns to the address at [esp]. A fetch outside the game's modules (the
-exe and the DLLs of its folder) ends the run: the function calls the
-system, it is "not pure" and level 2 does not judge it. The result, as
-JSON on stdout: the registers at the return, every byte written (last
-value), the instructions executed, or why the run stopped.
+`original`: the pages in Unicorn, the registers (general; x87, SSE and
+MXCSR by an fxrstor stub; fs: through a GDT), the SSE estimates computed
+by the host CPU; it runs until the function returns (the return address
+with the entry's stack popped). A fetch outside the game's modules ends
+the run: the function calls the system, it is "not pure".
+`lifted`: tests/emu/l2host, every module's lift natively (x86-64 Linux).
+`check`: both on every capture of a folder, in parallel; verdicts pass,
+pass (known: fnstsw) (a documented difference, narrowly checked), not
+pure, FAIL, capture broken; passing functions go to
+generated/report/[<module>/]level2.txt (tests/report/progress.py).
+`L2_FAULT=1` in the environment adds 1 to the lifted side's eax: every
+pure function must then fail.
 """
 from __future__ import annotations
 
@@ -35,9 +43,12 @@ from unicorn import (UC_ARCH_X86, UC_HOOK_CODE, UC_HOOK_MEM_UNMAPPED, UC_HOOK_ME
                      UC_PROT_ALL, Uc, UcError)
 from unicorn import x86_const as X
 
+ROOT = Path(__file__).resolve().parents[2]
+HOST = ROOT / "build" / "emu" / "l2host"
+LEVEL2 = ROOT / "generated" / "report" / "level2.txt"
 PAGE = 4096
 # CONTEXT (i386, winnt.h): offsets of what level 2 uses
-CTX_FLOATSAVE, CTX_EDI, CTX_ESP, CTX_EXT = 0x1c, 0x9c, 0xc4, 0xcc
+CTX_EDI, CTX_EXT = 0x9c, 0xcc                  # the registers, the FXSAVE area (x87, MXCSR, xmm)
 CTX_SIZE = 0x2cc
 GPR = ("edi", "esi", "ebx", "edx", "ecx", "eax", "ebp", "eip", "cs", "eflags", "esp", "ss")
 UC_GPR = {"eax": X.UC_X86_REG_EAX, "ecx": X.UC_X86_REG_ECX, "edx": X.UC_X86_REG_EDX, "ebx": X.UC_X86_REG_EBX,
@@ -90,7 +101,6 @@ class Capture:
         self.teb, self.step = struct.unpack_from("<II", raw, CTX_SIZE)
         vals = struct.unpack_from("<12I", self.ctx, CTX_EDI)
         self.regs = dict(zip(GPR, vals))
-        self.floatsave = self.ctx[CTX_FLOATSAVE:CTX_FLOATSAVE + 112]
         self.fxsave = self.ctx[CTX_EXT:CTX_EXT + 512]
         pages = pages or Pages(folder)
         pagemap = pagemap if pagemap is not None else pages.map_of(name, k)
@@ -338,11 +348,6 @@ def ranges_of(written: dict[int, int]) -> list[list]:
             cur = [a, [written[a]]]
             runs.append(cur)
     return [[f"0x{a:08x}", bytes(v).hex()] for a, v in runs]
-
-
-ROOT = Path(__file__).resolve().parents[2]
-HOST = ROOT / "build" / "emu" / "l2host"
-LEVEL2 = ROOT / "generated" / "report" / "level2.txt"
 
 
 _preferred: dict[str, int] = {}

@@ -105,7 +105,7 @@ entries in probe); attract EQUAL too (2 644 s, 1 005 M lifted entries).
 **CAR demos (question #17).** CAR PROFILES (mode select's 9th entry,
 mselect.dll) plays `BINDATA/CAR/<car>.REP` (measured for COROLLA, `+file`);
 a demo ends by itself (COROLLA: 4 890 replay reads, back to the carousel
-at step 6805). `study/carprofiles_all.txt` (20 carousel positions,
+at step 6805). `tests/oracle/scenarios/study/carprofiles_all.txt` (20 carousel positions,
 `+file`) running: which position opens which file, and each demo's end.
 Then: 19 scenarios (one per car, parallel slots), their baselines, then
 the same with every module substituted (replay gate 3's CAR half).
@@ -142,7 +142,7 @@ patches/modification_pc_recomp.md. Next: M2a, TODO.md.)
 ## Level 2 tool: one function, Unicorn vs lifted (started 2026-10-26)
 
 Owner, 2026-10-26: a missing tool is built, after looking for existing
-ones. Found: pcrecomp's `tools/lift/difftest.py` (MIT) is per instruction
+ones. Found: pcrecomp's `extern/pcrecomp/tools/lift/difftest.py` (MIT) is per instruction
 (our level 1); nothing per function on the web (McSema/remill/rev.ng fuzz
 or recompile, they do not compare a function with an emulator); reusable
 ideas: snapcorn (a process snapshot resumed in Unicorn), Qiling (GPLv2,

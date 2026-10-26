@@ -5,7 +5,7 @@ Everything that is not a system package goes under extern/ (git-ignored):
     extern/jdk/            Temurin JDK 25 (Ghidra 12.2 requires Java 25:
                            application.java.min in its application.properties)
     extern/ghidra/         Ghidra 12.2, headless decompilation
-    extern/venv/           Python venv made with uv: unicorn, capstone, pefile, Pillow, pyflakes
+    extern/venv/           Python venv made with uv: unicorn, capstone, pefile, Pillow, pyflakes, vulture
     extern/sr2-patcher/    pairomaniac/sr2-patcher (MIT), via scripts/download_patch.py
     extern/sdl3/           SDL3 sources (built later by CMake)
     extern/wine/           Wine 10.0, portable wow64 build (Kron4ek/Wine-Builds):
@@ -82,7 +82,7 @@ SDL3_TAG = "release-3.2.0"
 # the lifter (docs/prior-art.md, design D9). No tags upstream: a commit pin.
 PCRECOMP_URL = "https://github.com/sp00nznet/pcrecomp"
 PCRECOMP_COMMIT = "944e296fbcd7f7b71ccf2a0549c2d620c5719456"
-PIP_PACKAGES = ["unicorn", "capstone", "pefile", "Pillow", "pyflakes"]
+PIP_PACKAGES = ["unicorn", "capstone", "pefile", "Pillow", "pyflakes", "vulture"]
 # The wow64 build runs 32-bit programs without any i386 system library.
 WINE_VERSION = "10.0"
 WINE_URL = ("https://github.com/Kron4ek/Wine-Builds/releases/download/"
@@ -661,7 +661,7 @@ def check() -> int:
             report("sage" in (out.stdout + out.stderr), "analyzeHeadless starts")
         except Exception as exc:
             report(False, "analyzeHeadless starts", f"({exc})")
-    report((EXTERN / "venv" / "bin" / "python").exists(), "venv via uv (unicorn, capstone, pefile, Pillow, pyflakes)")
+    report((EXTERN / "venv" / "bin" / "python").exists(), "venv via uv (unicorn, capstone, pefile, Pillow, pyflakes, vulture)")
     report((EXTERN / "sr2-patcher" / ".git").exists(), "sr2-patcher")
     report((EXTERN / "sdl3" / ".git").exists(), "sdl3")
     pc = EXTERN / "pcrecomp"

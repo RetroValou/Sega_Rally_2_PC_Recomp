@@ -87,8 +87,8 @@ precision 53 and 24 bits; 80-bit loads and stores.
 programs of ours in assembler (nasm) imitating MSVC 6 idioms — `switch`
 jump tables, SEH prologues, `_ftol`, `_chkstk`, `thiscall` and vtables, x87
 loops. The lifter translates them, they run, results are compared: an
-end-to-end test of the lifter with no byte of the game. Committed under
-`tests/lifter/corpus/`.
+end-to-end test of the lifter with no byte of the game. To be committed
+under tests/lifter/corpus/ (not written yet).
 
 Free checks on the generated C at this level: compile at `-O0` and `-O2`,
 with gcc and clang, results must be identical (a difference is undefined

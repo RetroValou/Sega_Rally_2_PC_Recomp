@@ -85,7 +85,7 @@ file holds 7 435 frames, `study/tools/sr2replay.py`), and mselect.dll is
 loaded again at step 6805, with or without ESCAPE pressed at 6500. How the
 name is built was not found statically (no `.rep` string in mselect.dll,
 none in the exe's BINDATA name table `0x4cef48`): measured, not read.
-Every carousel position: `study/carprofiles_all.txt` (running).
+Every carousel position: `tests/oracle/scenarios/study/carprofiles_all.txt` (running).
 
 That scenario is `tests/oracle/scenarios/attract.txt` (31 700 steps, a
 shot 2 000 steps into each demo), with a baseline ✅ (2026-10-25,

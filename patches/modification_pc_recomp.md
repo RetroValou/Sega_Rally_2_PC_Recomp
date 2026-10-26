@@ -77,7 +77,7 @@ game would be wrong (docs/game/x87.md).
 
 | Id | Bug | Effect | Our handling | Upstream |
 |---|---|---|---|---|
-| PCR-T1 | `tools/lift/difftest.py` runs all the cases of a run in one lifted process and does not reset the lifted FPU control word between them (Unicorn starts every case afresh) | a `fldcw` case leaks into a later `fnstcw` case: a false failure | `forms_difftest.py` runs each form in its own lifted program | present at `944e296f` |
+| PCR-T1 | `extern/pcrecomp/tools/lift/difftest.py` runs all the cases of a run in one lifted process and does not reset the lifted FPU control word between them (Unicorn starts every case afresh) | a `fldcw` case leaks into a later `fnstcw` case: a false failure | `forms_difftest.py` runs each form in its own lifted program | present at `944e296f` |
 
 ## Differences that are not bugs (or not yet)
 
@@ -94,6 +94,6 @@ game would be wrong (docs/game/x87.md).
 1. Reproduce the bug with a minimal case in `study/tools/pcrecomp_bugs.py`
    (PRESENT on the unpatched checkout).
 2. Fix it in a scratch clone, `git format-patch` it to
-   `patches/pcrecomp/NNNN-short-name.patch`, rerun `scripts/setup.py
+   `patches/pcrecomp/<NNNN>-short-name.patch`, rerun `scripts/setup.py
    --force` (or reapply) and check the case now reports fixed.
 3. Add the row above, with the measurement, in the same commit.

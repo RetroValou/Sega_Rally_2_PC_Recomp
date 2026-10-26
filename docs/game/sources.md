@@ -7,7 +7,7 @@ rest on and what was checked when.
 
 | Source | Kept at | Nature | Trust |
 |---|---|---|---|
-| sr2-patcher 0.9.1 documentation and tables (`docs/GAME.md`, `MAP.md`, `NOTES.md`, `GAMEPAD.md`, `NETWORK.md`, `BUILDS`) | `extern/sr2-patcher/` (pinned) | the author's reverse engineering, checked by them on the running game | 🔶 second-hand (rules.md #12) |
+| sr2-patcher 0.9.1 documentation and tables (`extern/sr2-patcher/docs/`: GAME.md, MAP.md, NOTES.md, GAMEPAD.md, NETWORK.md, BUILDS) | `extern/sr2-patcher/` (pinned) | the author's reverse engineering, checked by them on the running game | 🔶 second-hand (rules.md #12) |
 | Digest of the above, in French, with an analysis section | `study/reference/sr2-patcher-digest.fr.md` | summary written 2026; sections marked [Suggestion] are opinions | 🔶 |
 | Research notes of 2026-10-22, in French (Ghidra statistics, Wine trace, replay format) | `study/reference/research-notes-2026-10-22.fr.md` | our own earlier analysis, with ✅/🔶/❓ marks | its ✅ were checked then on the `.bak` files; Ghidra 11.0.3 |
 | Tree proposal | `study/reference/tree-proposal.md` | draft of the directory layout | superseded by [../design.md](../design.md) where they differ |
