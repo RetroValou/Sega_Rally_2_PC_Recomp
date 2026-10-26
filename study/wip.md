@@ -72,9 +72,23 @@ loaded at the base SegaLogo had), Title (384), AdvTelop (366) ran lifted.
 A catalog function the translator did not lift stays real (counted).
 SALU and attract: running.
 
-**Next.** MUSASHI
-DLLs are loaded through COM (ole32), not the exe's LoadLibraryA: the hook
-will need another way to see them.
+**MUSASHI (2026-10-26).** The 11 DLLs catalogued (141–286 verified each)
+and lifted. The hook now sees every load through ntdll's
+LdrRegisterDllNotification (mapped and relocated, before DllMain) and the
+modules already there at install (toolhelp); the exe's LoadLibraryA path
+stays as a fallback. The lifted code reads segment selectors (g_seg_*,
+the process's own). probe with every DLL substituted: crashes at once.
+MUSASHI is called from other threads (COM, Wine's threads): MGAudio,
+then MGameD3D / MGameReg / MGInput from a second stack. **The bridge
+must become thread-safe**: per-thread private stack, return chain and
+call-site stack in a block found through a TLS slot read with fs: (no
+free register in the stubs), one recursive lock held while lifted code
+runs and released around every call out to real code (the g_* registers
+are only touched under it).
+
+**Screen DLLs on SALU**: crashed at step 1324, at an address in no module,
+after MainMode was freed and ReplayGallery loaded at the same base;
+being isolated (one module at a time).
 
 **Pass criterion.** probe (VendorLogo and SegaLogo load at its start)
 equal to its baseline with the module's functions substituted; a fault

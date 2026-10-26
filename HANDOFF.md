@@ -168,6 +168,12 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   (`tests/report/progress.py`; level 2 not required).
 - Candidate lists moved to `study/candidates/<module>.txt` (exe.txt and one
   per catalogued DLL).
+- M2b MUSASHI (2026-10-26): catalogued and lifted; the hook sees every
+  module load (LdrRegisterDllNotification). Substituting them crashes:
+  COM and Wine call them from other threads, and the bridge is
+  single-threaded (one private stack, global registers). Next: a
+  thread-safe bridge (study/wip.md). SALU with the screen DLLs crashed
+  at step 1324 (being isolated).
 - M2b screen DLLs (2026-10-26): the 13 screen DLLs catalogued
   (`catalog.py --module`) and lifted; probe with the exe and all of them
   substituted (8 072 functions listed by `tests/oracle/make_list.py

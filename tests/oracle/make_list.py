@@ -5,6 +5,7 @@ bytes long (the hook's jmp rel32 must fit in it).
 
     tests/oracle/make_list.py exe VendorLogo.dll SegaLogo.dll -o traces/m2b.list
     tests/oracle/make_list.py --screen -o traces/m2b.list          # the exe and every screen DLL with a catalog
+    tests/oracle/make_list.py --all -o traces/m2b.list             # and the MUSASHI DLLs
 
 `exe` is the exe (`0x<addr>` lines), a DLL name its own (`<Module.dll>
 0x<addr>` lines, from analysis/<stem>/functions.txt; study/tools/catalog.py
@@ -38,11 +39,14 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("module", nargs="*", help="exe, or DLL names")
     ap.add_argument("--screen", action="store_true", help="the exe and every screen DLL (game folder) with a catalog")
+    ap.add_argument("--all", action="store_true", help="the exe and every DLL with a catalog, MUSASHI's too")
     ap.add_argument("-o", "--out", type=Path, required=True)
     args = ap.parse_args()
     mods = list(args.module)
-    if args.screen:
-        mods = ["exe"] + [p.name for p in sorted(GAME.glob("*.dll")) if (ROOT / "analysis" / p.stem / "functions.txt").exists()]
+    if args.screen or args.all:
+        dlls = sorted(GAME.glob("*.dll")) + (sorted((GAME / "MUSASHI").glob("*.dll")) if args.all else [])
+        mods = ["exe"] + [p.name for p in dlls if p.name.lower() != "dinput.dll"
+                          and (ROOT / "analysis" / p.stem / "functions.txt").exists()]
     if not mods:
         ap.error("modules or --screen")
     lines = [e for m in mods for e in entries(m)]

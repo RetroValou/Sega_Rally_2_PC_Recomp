@@ -49,6 +49,8 @@
  * (Windows path), SR2H_WMKEYS=0 to stop posting window messages.
  */
 #include "sr2hook.h"
+#include <tlhelp32.h>
+#include <winternl.h>
 
 #include <string.h>
 
@@ -161,6 +163,7 @@ typedef struct {
     unsigned long (*real)(void);
     uint32_t (*logical_ret)(uint32_t);
     void (*set_base)(uint32_t);
+    uint32_t installed_base;            /* where its entries are patched now, 0 = nowhere */
 } subdll;
 #define MAX_SUBDLL 40
 static subdll subs[MAX_SUBDLL];
@@ -294,19 +297,79 @@ static void subst_module_loaded(const char *name, HMODULE h)
     const char *base = strrchr(name, '\\');
     subdll *s;
     int done, blocked;
-    if (!T.subst_list || !h)
+    if (!T.subst_list || !h || h == GetModuleHandleA(NULL) || h == self_module)
         return;
     base = base ? base + 1 : name;
     lstrcpynA(stem, base, sizeof stem);
     if ((dot = strrchr(stem, '.')))
         *dot = 0;
     snprintf(file, sizeof file, "sr2sub_%s.dll", stem);
-    if (!(s = sub_load(file, base)))
-        return;
+    if (!(s = sub_load(file, base)) || s->installed_base == (uint32_t)(uintptr_t)h)
+        return;                         /* none, or already patched at this load */
+    s->installed_base = (uint32_t)(uintptr_t)h;
     s->set_base((uint32_t)(uintptr_t)h);
     sub_install_wanted(s, &done, &blocked);
     sr2t_event(&T, "substitute module %s at %p: %d installed, %d left real, %d in %s", base, (void *)h, done, blocked,
                s->count(), file);
+}
+
+/* the module is gone: its patches went with it */
+static void subst_module_unloaded(HMODULE h)
+{
+    int i;
+    for (i = 0; i < nsubs; i++)
+        if (subs[i].installed_base == (uint32_t)(uintptr_t)h)
+            subs[i].installed_base = 0;
+}
+
+/* every load and unload, whoever asks for it (the MUSASHI DLLs come through
+ * COM, not the exe's LoadLibraryA): ntdll's DLL notifications, sent once a
+ * module is mapped and relocated, before its DllMain */
+typedef struct {
+    ULONG flags;
+    const UNICODE_STRING *full_name, *base_name;
+    void *base;
+    ULONG size;
+} dll_notification;
+
+static VOID CALLBACK on_dll_notification(ULONG reason, const dll_notification *d, void *ctx)
+{
+    char name[MAX_PATH];
+    int n;
+    (void)ctx;
+    if (reason == 2) {
+        subst_module_unloaded((HMODULE)d->base);
+        return;
+    }
+    n = WideCharToMultiByte(CP_ACP, 0, d->base_name->Buffer, d->base_name->Length / 2, name, sizeof name - 1, NULL, NULL);
+    name[n > 0 ? n : 0] = 0;
+    subst_module_loaded(name, (HMODULE)d->base);
+}
+
+static int dll_notifications;           /* 1 when registered: the exe's LoadLibraryA path is then not needed */
+
+/* at install: the modules already there, then every later load */
+static void subst_watch_modules(void)
+{
+    typedef LONG (NTAPI *reg_fn)(ULONG, void *, void *, void **);
+    reg_fn reg = (reg_fn)(void *)GetProcAddress(GetModuleHandleA("ntdll.dll"), "LdrRegisterDllNotification");
+    HANDLE snap;
+    MODULEENTRY32 me;
+    void *cookie;
+    if (!T.subst_list)
+        return;
+    if ((snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0)) != INVALID_HANDLE_VALUE) {
+        me.dwSize = sizeof me;
+        if (Module32First(snap, &me))
+            do
+                subst_module_loaded(me.szModule, me.hModule);
+            while (Module32Next(snap, &me));
+        CloseHandle(snap);
+    }
+    if (reg && reg(0, (void *)on_dll_notification, NULL, &cookie) == 0)
+        dll_notifications = 1;
+    else
+        sr2t_event(&T, "ERROR substitute: no LdrRegisterDllNotification, only the exe's LoadLibraryA loads are seen");
 }
 
 /* a return address the hook read: the original one if a substitution DLL's */
@@ -621,8 +684,8 @@ static HMODULE WINAPI my_loadlib(LPCSTR name)
 {
     HMODULE h = real_loadlib(name);
     sr2t_event(&T, "load %s %p", name ? name : "(null)", (void *)h);
-    if (name)
-        subst_module_loaded(name, h);   /* the module's substitution DLL, if any */
+    if (name && !dll_notifications)
+        subst_module_loaded(name, h);   /* the module's substitution DLL, if any (no notifications) */
     return h;
 }
 
@@ -817,6 +880,7 @@ static void install(void)
     }
     fp_arm_sites();
     subst_install();
+    subst_watch_modules();
     sr2t_event(&T, "hook installed: scenario %s, %d commands, %d regions, %d counters, %d fp sites, %d cover, clock %s speed %u, iat qpc=%d tgt=%d load=%d",
                scen, T.ncmds, T.nregions, T.ncounters, T.nfpsites, T.ncovers, T.lockstep ? "lockstep" : "real", speed, real_qpc != NULL, real_tgt != NULL, real_loadlib != NULL);
 }

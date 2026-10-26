@@ -64,6 +64,7 @@ xmm_t g_xmm[8];
 uint32_t g_mxcsr;
 uint32_t g_fs_base;                     /* fs: is the thread's TEB (SEH chain at fs:[0]) */
 uint32_t g_call_site;                   /* the original return address of the call being made (PCR-10) */
+uint16_t g_seg_cs, g_seg_ds, g_seg_es, g_seg_fs, g_seg_gs, g_seg_ss;  /* the process's own selectors (init) */
 
 /* the original return addresses of the calls out to real code in progress,
  * innermost last: the hook reports them instead of the bridge's own */
@@ -418,6 +419,8 @@ static int init(void)
         sr2sub_on[i] = (unsigned char)SR2SUB_ROOTS[i].always_on;
     }
     read_list();
+    __asm__ volatile("movw %%cs, %0; movw %%ds, %1; movw %%es, %2; movw %%fs, %3; movw %%gs, %4; movw %%ss, %5"
+                     : "=m"(g_seg_cs), "=m"(g_seg_ds), "=m"(g_seg_es), "=m"(g_seg_fs), "=m"(g_seg_gs), "=m"(g_seg_ss));
     diag_init(stubs, STUB_BYTES);
     {
         char buf[8];
