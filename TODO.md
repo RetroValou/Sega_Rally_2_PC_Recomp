@@ -125,7 +125,7 @@ the ddraw recorder deterministic (two records identical).
       probe, SALU (gate 1) and attract with all of them: equal
       (2026-10-26), also with the extended catalogs (11 672 functions);
       menus equal too. Recorded by the owner: arcade, champ10_1
-      (baselines after the requalification).
+      (baselines written 2026-10-26).
 - [x] Level 2 tool (2026-10-26, tests/emu/): `capture` / `capture @list`
       in the hook, the original under Unicorn, every module's lift
       natively on Linux x86-64, compared. probe: 511 of 711 exe functions
@@ -143,7 +143,8 @@ the ddraw recorder deterministic (two records identical).
 - [ ] The 19 `BINDATA/CAR` demos: played by CAR PROFILES (question #17,
       answered); map the 19 cars with the full-unlock save, one scenario
       per car, baselines, then substituted (study/wip.md).
-- [ ] Requalification after the hook changes (study/wip.md).
+- [x] Requalification after the hook changes (2026-10-26, hook
+      `db6ec895…`; arcade and champ10_1 baselines written).
 
 ## M3 — native boot (1–3 months)
 

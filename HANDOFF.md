@@ -27,29 +27,22 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | **M2b** | **nearly done**: the 31 DLLs catalogued (vtables, exception seeds), level 0 on 32 modules, lifted, substituted with the exe at once (11 672 functions listed): probe, SALU (gate 1 24/24), attract, menus EQUAL. Level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Left below |
 | M3 … M7 | not started (design.md §7) |
 
-Scenarios with a baseline: probe, replay_salu, attract, menus; recorded
-by the owner (`run.py --record`): arcade, champ10_1 (replays identical,
-baselines to write at the requalification).
+Scenarios with a baseline: probe, replay_salu, attract, menus, and the
+owner's recordings (`run.py --record`) arcade and champ10_1.
 
-**Oracle: to requalify.** The last qualification is hook `73a33052…`
-(`traces/qual_73a33052/`; the committed baselines of probe, SALU, menus,
-attract were made with it). The hook changed since: the record mode, then
-`capture` and `capture @<list>` (trace format v8). Behaviour is unchanged
-(the runs differ only by `hook_md5`, which the tools tolerate), but rules.md
-#19 asks for a requalification and new baselines; planned once the hook
-stops changing, in one pass (8 slots, one run per non-qualification
-scenario compared with its baseline, ~50 min). The working tree holds
-probe, SALU and menus baselines rewritten by an interrupted pass with the
-record-mode hook: not committed, to be replaced by that pass.
+**Oracle: qualified** (2026-10-26, hook `db6ec895…`, trace format v8,
+`traces/requal/`): 3 probe and 3 SALU identical, gate 1 met on each;
+menus and attract equal to their baselines but for `hook_md5`
+(rewritten); arcade and champ10_1, two runs each identical, first
+baselines. 12 runs on 8 slots, 53 min. Docs: oracle.md.
 
 ## Next, in order
 
-1. Requalification and baselines (above), arcade and champ10_1 included.
-2. The CAR PROFILES demos with the full-unlock save
+1. The CAR PROFILES demos with the full-unlock save
    (`games/Replays/SR2_SAVE_ALL.DAT`, study/test-saves.md): which car is
    where, a scenario per car, baselines, then substituted (replay gate 3's
    CAR half).
-3. M3: the native Linux host (design.md §7). The level-2 host (`tests/emu/l2host.c`) already
+2. M3: the native Linux host (design.md §7). The level-2 host (`tests/emu/l2host.c`) already
    runs the 32 lifted modules natively in one Linux process.
 
 ## Findings of this session (2026-10-26)
@@ -95,6 +88,8 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   captured after; a nested capture on the lock's own thread is skipped.
 - PCR-15: pcrecomp lifted `fdivp`/`fdivrp` with a zero-divisor guard (the
   dividend came back; the x87 gives ±infinity). Every module relifted.
+- Requalified with the final hook (above); arcade and champ10_1 have
+  baselines.
 - run.py writes `stall.txt` (winedbg `bt all` of the game) when a run
   stalls, before killing it.
 - Wrong turns: blaming the bridge for subst.py's default `--estimate

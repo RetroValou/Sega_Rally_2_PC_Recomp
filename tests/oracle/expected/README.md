@@ -18,9 +18,12 @@ stops a run at the first differing step, `baseline.py check` names it.
 
 | File | Qualified | Runs |
 |---|---|---|
-| `probe.toml`, `.steps` | 2026-10-26, exe `450e5481…`, hook `efdfbf5a…` (trace format 7, noise masks included), run.py's fixed environment (`tests/oracle/qualify.py`) | 3 identical, 91–116 s each in parallel slots; equal to the baseline made in the shell's environment |
-| `replay_salu.toml`, `.steps` | 2026-10-26, same | 3 identical, gate 1 met on each; equal to the previous baseline |
-| `attract.toml`, `.steps` | 2026-10-26, same, from `traces/attract_env1`; `attract_env2` identical. Differs from the baseline made in the shell's environment from step 12139 (demo 3): the demos depend on the environment (docs/issues.md) | ~2 760 s each |
+| `probe.toml`, `.steps` | 2026-10-26, exe `450e5481…`, hook `db6ec895…` (trace format 8), run.py's fixed environment (`tests/oracle/qualify.py`, `traces/requal/`) | 3 identical, 184–193 s each, 8 runs in parallel |
+| `replay_salu.toml`, `.steps` | same | 3 identical, gate 1 met on each |
+| `menus.toml`, `.steps` | same, one run; equal to the previous baseline but for `hook_md5` | 449 s |
+| `attract.toml`, `.steps` | same, one run; equal to the previous baseline but for `hook_md5`. The demos depend on the environment (docs/issues.md) | 3 560 s |
+| `arcade.toml`, `.steps` | same; first baseline of the owner's recording (`run.py --record`) | 2 identical, ~2 400 s |
+| `champ10_1.toml`, `.steps` | same; first baseline of the owner's recording (championship, 10 years) | 2 identical, ~3 120 s |
 
 The scenarios include the noise map (`tests/oracle/noise/`): heap
 pointers and hook- or run-dependent bytes are zeroed before hashing, so a

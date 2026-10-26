@@ -7,20 +7,6 @@ finished, its section is removed and the results live in docs/.
 
 ---
 
-## Requalification after the hook changes — TO DO
-
-**For.** rules.md #19, #20: the hook changed after `73a33052` (record
-mode, `capture`, `capture @<list>` with DLL lines, the capture lock).
-
-**Plan.** When the hook stops changing: `qualify.py --write` (probe ×3,
-SALU ×3, gate 1), then one run per other scenario (menus, attract, arcade,
-champ10_1) compared with its baseline and rewritten from it when only
-`hook_md5` differs; arcade and champ10_1 get their first baselines. 8
-slots, longest first (~50 min). The uncommitted probe/SALU/menus
-baselines in the working tree (an interrupted pass with the record-mode
-hook) are replaced by it. Then rerun one substituted scenario
-(`subst.py --list traces/m2b_all2.list`) against the new baselines.
-
 ## The CAR PROFILES demos (replay gate 3, CAR half) — STARTED 2026-10-26
 
 **Known** (docs/game/replays.md § CAR PROFILES): mode select's 9th entry
