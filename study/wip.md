@@ -7,23 +7,6 @@ finished, its section is removed and the results live in docs/.
 
 ---
 
-## Level 2 on every module, over the races — STARTED 2026-10-26
-
-**For.** The level-2 test (docs/testing/recomp-tests.md, tests/emu/) on
-the functions the race code reaches, the exe's and the DLLs'.
-
-**Where it stopped.** `traces/l2/full_<scenario>/`: SALU, menus, arcade,
-champ10_1 captured with every verified function of every module
-(`traces/m2b_all2.list`, 11 672 lines: exe addresses and `<Module.dll>
-0x<addr>` lines), then `l2.py check` on each (`check.txt` there). Before
-that, with the exe's functions only: 0 fail on all four, 1 029 exe
-functions pass; probe with every module: 960 pass, 0 fail.
-
-**Resume.** Read the four `check.txt`; a FAIL is a lifter or tool bug to
-explain before anything else (rules.md #24); passing functions are
-already in `generated/report/[<module>/]level2.txt`; commit the counts
-(recomp-tests.md level 2, HANDOFF, TODO).
-
 ## Requalification after the hook changes — TO DO
 
 **For.** rules.md #19, #20: the hook changed after `73a33052` (record

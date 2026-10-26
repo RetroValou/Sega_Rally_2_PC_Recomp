@@ -11,6 +11,7 @@ Output (git-ignored): traces/<scenario>/<date>-<target>/
     shots/*.png    screenshots requested by the scenario (game stopped on that step)
     wine.log       Wine's stderr (WINEDEBUG channels with --winedebug)
     run.json       summary: versions, hashes, CPU model, frames, end reason, timings
+    stall.txt      a stalled run: every thread's backtrace (winedbg), before the kill
     video.mp4      with --video
 
 Both targets get the same scenario and write the same trace format; compare
@@ -391,6 +392,28 @@ def record_scenario(base: Path, out: Path, name: str, frames: int | None) -> Non
     log(f"recorded {len(keys)} key changes over {end} steps -> {(out / f'{name}.txt').relative_to(ROOT)}")
 
 
+def dump_threads(env: dict, dest: Path) -> None:
+    """A stalled game: every thread's backtrace (winedbg) to dest, before it is killed."""
+    dbg_env = dict(env, WINEDLLOVERRIDES=env["WINEDLLOVERRIDES"].replace(";winedbg.exe=d", ""))
+
+    def dbg(*args: str) -> str:
+        try:
+            return subprocess.run([str(WINE), "winedbg", *args], env=dbg_env, capture_output=True,
+                                  text=True, errors="replace", timeout=120).stdout
+        except subprocess.TimeoutExpired as e:
+            return f"(winedbg timed out: {e})\n"
+    procs = dbg("--command", "info process")
+    text = procs
+    for line in procs.splitlines():
+        pid = next((w for w in line.split() if len(w) == 8 and all(c in "0123456789abcdef" for c in w)), None)
+        if pid and Path(EXE).name.lower() in line.lower():
+            # "bt all" also tries every other process: keep the game's threads only
+            text += "".join(l + "\n" for l in dbg("--command", "bt all", str(int(pid, 16))).splitlines()
+                            if not l.startswith(("WineDbg can't", "Either 'detach'", "warning: could not attach"))
+                            and l.strip())
+    dest.write_text(text)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Run a scenario headless and collect traces.")
     ap.add_argument("scenario", type=Path, nargs="?")
@@ -536,7 +559,7 @@ def main() -> int:
                                       "-framerate", "30", "-i", display, "-pix_fmt", "yuv420p", str(out / "video.mp4")],
                                      stdin=subprocess.PIPE)
         log(f"{args.target}: {scenario.name} on {display}, slot {slot} -> {out.relative_to(ROOT) if out.is_relative_to(ROOT) else out}")
-        req, trace = work / "shot.req", work / "trace.txt"
+        req, trace, events_file = work / "shot.req", work / "trace.txt", work / "events.txt"
         if args.early_stop is not None:
             early = EarlyStop(trace, want)
         progress, last_size = time.time(), -1
@@ -555,8 +578,9 @@ def main() -> int:
                     req.unlink()
                     progress = time.time()
                     continue
-                size = trace.stat().st_size if trace.exists() else -1
-                if size != last_size:           # a step was traced: the game is alive
+                # a step traced or an event written (a level-2 capture takes seconds): alive
+                size = sum(f.stat().st_size for f in (trace, events_file) if f.exists())
+                if size != last_size:
                     last_size, progress = size, time.time()
                     if early is not None:
                         diverged = early.first_difference()
@@ -565,6 +589,8 @@ def main() -> int:
                             break
                 if time.time() - progress > args.stall:
                     reason = "stalled"
+                    if args.target == "original":
+                        dump_threads(env, out / "stall.txt")
                     break
                 if time.time() - t0 > args.timeout:
                     reason = "timeout"

@@ -135,11 +135,16 @@ static int init(void)
 }
 
 /* the page's bytes as the game has them: the hook's breakpoints undone
- * (its int3 sites, and the one-shot cover/capture sites still armed) */
-static void page_copy(uint32_t base)
+ * (its int3 sites, and the one-shot cover/capture sites still armed).
+ * 0 if the page is gone: the game's other threads run during a capture and
+ * may free a region between VirtualQuery and the copy (a memcpy faulted
+ * there, champ10_1 step 1613, 2026-10-26); ReadProcessMemory fails instead */
+static int page_copy(uint32_t base)
 {
     int i, lo = 0, hi = T.ncovers;
-    memcpy(page_buf, (const void *)(uintptr_t)base, PAGE);
+    SIZE_T got = 0;
+    if (!ReadProcessMemory(GetCurrentProcess(), (const void *)(uintptr_t)base, page_buf, PAGE, &got) || got != PAGE)
+        return 0;
     for (i = 0; i < nsites; i++) {
         uint32_t at = (uint32_t)(uintptr_t)sites[i].at;
         if (sites[i].armed && at - base < PAGE && page_buf[at - base] == 0xcc)
@@ -158,6 +163,7 @@ static void page_copy(uint32_t base)
     for (i = 0; i < T.ndllcaps; i++)
         if (dsites[i].at && dsites[i].at - base < PAGE && page_buf[dsites[i].at - base] == 0xcc)
             page_buf[dsites[i].at - base] = dsites[i].byte;
+    return 1;
 }
 
 /* the module's preferred base, from its file (the header in memory may
@@ -231,32 +237,45 @@ int capture_dll_hit(uint32_t addr, CONTEXT *ctx)
     for (i = 0; i < T.ndllcaps && !found; i++)
         if (dsites[i].at == addr) {
             char name[SR2T_NAME + 16];
+            int mine = 0;
+            /* the site is claimed under the lock, captured after it: game code may run
+             * on this thread during a capture (an APC) and reach another site */
             while (InterlockedCompareExchange(&dlock, 1, 0))
                 ;
             if (dsites[i].at == addr && *(volatile uint8_t *)(uintptr_t)addr == 0xcc) {
                 poke((volatile uint8_t *)(uintptr_t)addr, dsites[i].byte);
                 dsites[i].at = 0;
                 dsites[i].done = 1;
+                mine = 1;
+            }
+            InterlockedExchange(&dlock, 0);
+            if (mine) {
                 snprintf(name, sizeof name, "%s_%08x", T.dllcaps[i].module, T.dllcaps[i].pref);
                 capture_at(name, 0, ctx);
             }
-            InterlockedExchange(&dlock, 0);
             found = 1;
         }
     return found;
 }
 
-static volatile LONG capture_lock;      /* one capture at a time: they share the page buffer and the
-                                           previous map, and DLL functions run on other threads too */
+static volatile LONG capture_owner;     /* one capture at a time (the thread id, 0 when free): they
+                                           share the page buffer and the previous map, and DLL
+                                           functions run on other threads too */
 
 static void capture_locked(const char *name, uint32_t k, CONTEXT *ctx);
 
 void capture_at(const char *name, uint32_t k, CONTEXT *ctx)
 {
-    while (InterlockedCompareExchange(&capture_lock, 1, 0))
+    LONG tid = (LONG)GetCurrentThreadId();
+    if (capture_owner == tid) {         /* game code run by this thread during its own capture
+                                           (an APC): waiting would never end (champ10_1, 2026-10-26) */
+        sr2t_event(&T, "capture %s %u skipped: nested in a capture on its thread", name, k);
+        return;
+    }
+    while (InterlockedCompareExchange(&capture_owner, tid, 0))
         Sleep(0);
     capture_locked(name, k, ctx);
-    InterlockedExchange(&capture_lock, 0);
+    InterlockedExchange(&capture_owner, 0);
 }
 
 static void capture_locked(const char *name, uint32_t k, CONTEXT *ctx)
@@ -294,7 +313,8 @@ static void capture_locked(const char *name, uint32_t k, CONTEXT *ctx)
             if (readable && !ours)
                 for (p = base; p < end; p += PAGE) {
                     uint64_t h;
-                    page_copy(p);
+                    if (!page_copy(p))
+                        continue;               /* freed meanwhile: not seen, so reported gone */
                     h = page_hash(page_buf);
                     if (!stored(h)) {
                         put(pack, page_buf, PAGE);

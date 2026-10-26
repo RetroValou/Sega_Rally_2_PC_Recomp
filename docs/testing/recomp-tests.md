@@ -147,7 +147,18 @@ run on other threads too, and two concurrent captures mixed their maps:
 with every verified function of every module (11 672 listed): 716 exe
 and 1 087 DLL functions captured; **960 pass, 0 fail, 843 not pure**;
 `L2_FAULT=1`: 960 fail. A function's verdict goes to its module's
-report (generated/report/<module>/level2.txt). Ambiguity kept: SR2_MSG.dll sits at 0x10000000, inside the
+report (generated/report/<module>/level2.txt).
+✅ Every module over the races (2026-10-26, the same 11 672-line list):
+SALU 2 179 captured, **1 193 pass**, 986 not pure; menus 1 736, 823, 913;
+arcade 2 833, 1 551, 1 282; champ10_1 3 489, 1 947, 1 542 (to the end
+once two hook bugs were fixed: a page freed by another thread during a
+capture faulted the copy, and the exit path then hung on the capture
+locks); **0 fail and 0 broken captures anywhere**; `L2_FAULT=1` on SALU:
+0 pass, 1 193 fail. Distinct functions passing, over all scenarios:
+**1 038 of the exe, 1 211 of 20 DLLs** (Champagn 172, MSelect 160, Record
+114, ReplayGallery 91, Options 81, MainMode 77, Title 64, MGInput 62 …
+SR2_MSG 3).
+Ambiguity kept: SR2_MSG.dll sits at 0x10000000, inside the
 other DLLs' preferred range; a pointer into it from such a DLL would be
 taken for the DLL's own (as in the in-game bridge). Two tool bugs found on the way and fixed: the Unicorn run stopped at
 the first pass through the return address (a virtual method, 0x417bd0,

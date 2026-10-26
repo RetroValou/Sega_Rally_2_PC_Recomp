@@ -1,0 +1,24 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index f420d04..4127ca4 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1795,7 +1795,9 @@ class Lifter:
+ 
+         elif m == 'fdivp':
+             d = self._fpu_popdst(ops)
+-            lines.append(f"{{ double _v = fp_pop(); {d} = _v == 0.0 ? {d} : {d} / _v; }} {comment}")
++            # no guard on a zero divisor: the x87 (exception masked) gives an
++            # infinity (0 / 0: NaN), as plain C division does
++            lines.append(f"{{ double _v = fp_pop(); {d} /= _v; }} {comment}")
+ 
+         elif m == 'fdivr':
+             if ops:
+@@ -1803,7 +1805,7 @@ class Lifter:
+ 
+         elif m == 'fdivrp':
+             d = self._fpu_popdst(ops)
+-            lines.append(f"{{ double _v = fp_pop(); {d} = {d} == 0.0 ? _v : _v / {d}; }} {comment}")
++            lines.append(f"{{ double _v = fp_pop(); {d} = _v / {d}; }} {comment}")
+ 
+         elif m == 'fchs':
+             lines.append(f"_st[0] = -_st[0]; {comment}")

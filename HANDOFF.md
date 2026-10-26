@@ -24,7 +24,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M0, M0b, phase 0 | done: oracle (Wine headless, lockstep, slots in parallel), scenarios, baselines, gate 1, noise map, catalog, levels 0 and 1, progress report |
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
-| **M2b** | **nearly done**: the 31 DLLs catalogued (vtables, exception seeds), level 0 on 32 modules, lifted, substituted with the exe at once (11 672 functions listed): probe, SALU (gate 1 24/24), attract, menus EQUAL. Level 2 built: 1 029 exe and 444 DLL functions pass, 0 fail. Left below |
+| **M2b** | **nearly done**: the 31 DLLs catalogued (vtables, exception seeds), level 0 on 32 modules, lifted, substituted with the exe at once (11 672 functions listed): probe, SALU (gate 1 24/24), attract, menus EQUAL. Level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Left below |
 | M3 … M7 | not started (design.md §7) |
 
 Scenarios with a baseline: probe, replay_salu, attract, menus; recorded
@@ -44,14 +44,12 @@ record-mode hook: not committed, to be replaced by that pass.
 
 ## Next, in order
 
-1. Level 2 with every module's functions on SALU, menus, arcade,
-   champ10_1 (captures running, `traces/l2/full_*`).
-2. Requalification and baselines (above), arcade and champ10_1 included.
-3. The CAR PROFILES demos with the full-unlock save
+1. Requalification and baselines (above), arcade and champ10_1 included.
+2. The CAR PROFILES demos with the full-unlock save
    (`games/Replays/SR2_SAVE_ALL.DAT`, study/test-saves.md): which car is
    where, a scenario per car, baselines, then substituted (replay gate 3's
    CAR half).
-4. M3: the native Linux host (design.md §7). The level-2 host (`tests/emu/l2host.c`) already
+3. M3: the native Linux host (design.md §7). The level-2 host (`tests/emu/l2host.c`) already
    runs the 32 lifted modules natively in one Linux process.
 
 ## Findings of this session (2026-10-26)
@@ -88,6 +86,17 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   and lists documented; mselect.dll's role seen (✅); the record-mode
   wrong-turn traces deleted (listed in the log). The local pre-commit
   hook let SKIP_HANDOFF=0 bypass it: only =1 does now.
+- Level 2 with every module over SALU, menus, arcade, champ10_1: 0 fail,
+  0 broken captures; 1 038 exe and 1 211 DLL functions pass in all.
+- champ10_1's capture stall (step 1623): a region freed by another thread
+  between VirtualQuery and the capture's memcpy faulted the hook; the
+  process exit then spun on a capture lock its own thread held. Pages are
+  read with ReadProcessMemory; sites are claimed under the short locks and
+  captured after; a nested capture on the lock's own thread is skipped.
+- PCR-15: pcrecomp lifted `fdivp`/`fdivrp` with a zero-divisor guard (the
+  dividend came back; the x87 gives ±infinity). Every module relifted.
+- run.py writes `stall.txt` (winedbg `bt all` of the game) when a run
+  stalls, before killing it.
 - Wrong turns: blaming the bridge for subst.py's default `--estimate
   exact`; blaming the pool, the desktop, the pacing, GL for an unmasked
   scenario; a "known SSE" category that hid an injected fault.
@@ -131,6 +140,8 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   is chosen).
 - Hand-written lists of pointer fields to leave out of traces: the noise
   map finds them (`tests/oracle/noise.py`); rerun it for a new region.
+- `wineserver -k` (or any Wine command) in a slot's prefix by hand: a
+  run may hold that slot and its game dies (2026-10-26).
 - Capturing in level 2 without a lock (concurrent captures from other
   threads mix their maps), or arming a DLL site twice for one load.
 - Finding SSE estimate sites from the catalog (3 of MGameGL's 14): the

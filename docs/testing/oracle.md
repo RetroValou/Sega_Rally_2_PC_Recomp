@@ -64,7 +64,10 @@ not a reference: its replay, under the oracle, is.
 A run folder contains `trace.txt` (one line per step), `events.txt` (keys,
 DLL loads, shots, dumps, call logs, errors, by step), `shots/*.png`, `wine.log`, `dump_*.bin`, and `run.json` (versions, hashes, end reason,
 duration, last step, pixel hash of each shot). Exit status 0 = the scenario
-reached `quit` without error.
+reached `quit` without error. A run that stalls (`--stall` seconds, 300 by
+default, with neither a step traced nor an event written) also gets
+`stall.txt`: winedbg's backtrace of every thread of the game, taken before
+it is killed (2026-10-26; the hook's frames show as `dinput`).
 
 Runs need no supervision (2026-10-25):
 

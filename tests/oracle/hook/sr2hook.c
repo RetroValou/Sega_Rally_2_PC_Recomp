@@ -108,18 +108,21 @@ static int cover_hit(uint32_t addr, CONTEXT *ctx)
     while (lo <= hi) {
         int mid = (lo + hi) / 2;
         if (T.covers[mid] == addr) {
+            int mine = 0;
             while (InterlockedCompareExchange(&cover_lock, 1, 0))
                 ;
             if (*(volatile uint8_t *)(uintptr_t)addr == 0xcc) {     /* another thread may have restored it */
                 poke((volatile uint8_t *)(uintptr_t)addr, cover_byte[mid]);
-                if (T.cover_capture) {          /* "capture @<file>": its first entry, for level 2 */
-                    char name[16];
-                    snprintf(name, sizeof name, "f%08x", addr);
-                    capture_at(name, 0, ctx);
-                } else
-                    sr2t_event(&T, "cover 0x%08x", addr);
+                mine = 1;
             }
             InterlockedExchange(&cover_lock, 0);
+            if (mine && T.cover_capture) {      /* "capture @<file>": its first entry, for level 2;
+                                                   after the lock (capture_dll_hit) */
+                char name[16];
+                snprintf(name, sizeof name, "f%08x", addr);
+                capture_at(name, 0, ctx);
+            } else if (mine)
+                sr2t_event(&T, "cover 0x%08x", addr);
             found = 1;
             break;
         }

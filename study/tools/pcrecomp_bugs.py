@@ -42,6 +42,11 @@ BUGS = [
      [("fld dword ptr [esi + 0x40]\nfsincos\nfstp qword ptr [esi + 0x60]\nfstp qword ptr [esi + 0x68]", {})], ()),
     ("PCR-6", "fprem1 lifted as fmod (truncated quotient); it is the IEEE remainder (quotient rounded to nearest)",
      [("fld dword ptr [esi + 0x40]\nfld dword ptr [esi + 0x44]\nfprem1\nfstp qword ptr [esi + 0x60]\nfstp st(0)", {})], ()),
+    ("PCR-15", "fdivp / fdivrp by zero return the dividend; the x87 (exception masked) gives an infinity",
+     # [esi + 0x40] = 3.0, [esi + 0x44] = 0.0: 3 / 0 through each form
+     [("fld dword ptr [esi + 0x40]\nfld dword ptr [esi + 0x44]\nfdivp st(1), st(0)\nfstp qword ptr [esi + 0x60]", {}),
+      ("fld dword ptr [esi + 0x44]\nfld dword ptr [esi + 0x40]\nfdivrp st(1), st(0)\nfstp qword ptr [esi + 0x60]", {})],
+     ()),
 ]
 
 
@@ -68,7 +73,8 @@ def main() -> int:
                 subprocess.run(["i686-w64-mingw32-objcopy", "-O", "binary", "-j", ".text", o, b], check=True)
                 # esi -> 0x90 bytes, edi -> 0x10 bytes (pcrecomp's default esi, edi);
                 # a dword at [esi + 0x40] for the memory form of imul
-                mem = {dt.SCRATCH: bytes([0x90]) * 0x40, dt.SCRATCH + 0x40: {"PCR-5": struct.pack("<f", 0.5), "PCR-6": struct.pack("<ff", 3.0, 8.0)}.get(bug, struct.pack("<I", 3)),
+                mem = {dt.SCRATCH: bytes([0x90]) * 0x40, dt.SCRATCH + 0x40: {"PCR-5": struct.pack("<f", 0.5), "PCR-6": struct.pack("<ff", 3.0, 8.0),
+                                                                    "PCR-15": struct.pack("<ff", 3.0, 0.0)}.get(bug, struct.pack("<I", 3)),
                        dt.SCRATCH + 0x100: bytes([0x10]) * 0x40}
                 cases.append(dt.Case(f"{bug}#{k}", open(b, "rb").read(), regs=regs, mem=mem, undef=undef))
                 owner.append(bug)
