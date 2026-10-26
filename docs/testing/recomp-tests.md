@@ -154,6 +154,10 @@ The central test of M1 and M2.
   whose real callee yields, the hook's slot hand-over (module number 5).
   probe with the exe: equal; with the exe, the screen DLLs and MUSASHI
   (10 452 functions listed): the trace equal.
+  ✅ Jumps out (PCR-14, 2026-10-26): an indirect jump from lifted code to
+  an address with no lifted body keeps esp; the bridge writes its return
+  point into the jumping function's return slot. bridge_test: from a
+  function entered from real code and from lifted code.
   ✅ Every module (M2b, 2026-10-26, `traces/m2b_all3/`): the exe, the 13
   screen DLLs and the 11 MUSASHI DLLs substituted at once: probe (184 s),
   SALU (878 s, gate 1 met) and attract (2 645 s, 1 005 M lifted entries)
@@ -215,10 +219,11 @@ The central test of M1 and M2.
 
 ## Tooling around the levels 🔨 (before M1, see docs/prior-art.md)
 
-- **Progress report** ✅ (2026-10-25, `tests/report/progress.py`): for
-  every function of `analysis/exe/functions.txt`, the highest level it
-  passes, written to `generated/report/progress.json`; the committed base
-  `tests/report/progress_base.json` (addresses and levels only) and a diff
+- **Progress report** ✅ (2026-10-25, `tests/report/progress.py`; per
+  module since 2026-10-26, `--module <name>`, `--all`): for every function
+  of `analysis/<module>/functions.txt`, the highest level it passes,
+  written to `generated/report/[<module>/]progress.json`; the committed base
+  `tests/report/base/<module>.json` (addresses and levels only) and a diff
   against it; exit 1 when a function goes down. Level 0 here = catalogued
   with a proof, lifted, its file compiles; level 1 = every instruction form
   it uses matches the CPU (`forms_difftest.py --reference cpu`), the six

@@ -176,6 +176,18 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   (`tests/report/progress.py`; level 2 not required).
 - Candidate lists moved to `study/candidates/<module>.txt` (exe.txt and one
   per catalogued DLL).
+- PCR-14 (2026-10-26): an indirect jump from lifted code to real code is
+  not a call. sr2-patcher's `.sr2` code in MGameD3D pushes esi and jumps
+  back into the function it patched (`jmp edx`); the bridge ran it as a
+  call, the real code popped the bridge's return address and returned to
+  0xDEAD0000. Each lifted function now records its return slot, the
+  bridge writes its return point there and jumps with esp unchanged
+  (bridge_test covers it). Found when the vtable proof added MGameD3D
+  `0x10004410` and its callee. setup.py's patch check was wrong for
+  overlapping patches (0007, 0009 reported missing): the series is now
+  checked as a whole. With it, the extended catalogs (11 672 functions):
+  probe and SALU EQUAL, gate 1 24/24 (`traces/m2b_ext`); 1 415 DLL
+  functions at level 3.
 - **M2b: every module substituted, every scenario equal** (2026-10-26,
   `traces/m2b_all3`): the exe, the 13 screen DLLs and the 11 MUSASHI DLLs
   (10 452 functions listed): probe 184 s, SALU 878 s (gate 1 24/24),
@@ -350,6 +362,10 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   probe diverges at step 1854; parity is `host` (the default).
 - One set of TLS slots per substitution DLL (25 DLLs × 3 > the TEB's 64),
   or an allocation by the bridge once the game runs.
+- Running an indirect jump to real code as a call (the bridge's return
+  address lands one slot below the real return slot): PCR-14.
+- Checking pcrecomp patches one by one in reverse (a later patch on the
+  same lines makes it fail): setup.py compares the whole series.
 - Trusting an old lift after a lifter patch: relift every module
   (`tools/lifter/lift.py`, `--module`) when patches/pcrecomp changes.
 - Testing an instruction form through its first instance only: the first

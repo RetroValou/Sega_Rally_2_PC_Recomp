@@ -34,6 +34,11 @@
  * Reentrant (rule 2): the real code may call a substituted function again;
  * each entry keeps its FSAVE image on the private stack, and the private
  * stack's top moves below the frames of an entry that went out to real code.
+ * An indirect jump to real code (RECOMP_ITAIL to an address with no lifted
+ * body: sr2-patcher's position-independent code jumping back into the
+ * function it patched) is not a call: esp stays g_esp, and the bridge's
+ * return point is written into the jumping function's return slot (PCR-14),
+ * where the real code's own `ret` comes back.
  *
  * Threads: each has its block (private stack, return chain, call sites);
  * one runs lifted code at a time (the bridge's lock, released around calls
@@ -70,6 +75,7 @@ xmm_t g_xmm[8];
 uint32_t g_mxcsr;
 uint32_t g_fs_base;                     /* fs: is the thread's TEB (SEH chain at fs:[0]) */
 uint32_t g_call_site;                   /* the original return address of the call being made (PCR-10) */
+uint32_t g_jump_slot;                   /* during an indirect jump's lookups, its return slot (PCR-14) */
 uint16_t g_seg_cs, g_seg_ds, g_seg_es, g_seg_fs, g_seg_gs, g_seg_ss;  /* the process's own selectors (init) */
 
 /* ---- the bridge, one block per thread ----
@@ -90,7 +96,7 @@ uint16_t g_seg_cs, g_seg_ds, g_seg_es, g_seg_fs, g_seg_gs, g_seg_ss;  /* the pro
 typedef struct {
     uint32_t eax, ecx, edx, ebx, esi, edi, ebp, esp;   /* 0..28: the game's registers */
     uint32_t idx, ret, target, top, priv;              /* 32..48 */
-    uint32_t mxcsr, pad[2];                            /* 52 */
+    uint32_t mxcsr, slot, pad;                         /* 52, 56: a jump out's return slot, 0 for a call */
     uint8_t xmm[8][16];                                /* 64 */
     int site_depth;                                    /* 192 */
     uint32_t site[MAX_DEPTH];                          /* 196: the calls out in progress, innermost last */
@@ -98,7 +104,8 @@ typedef struct {
 _Static_assert(__builtin_offsetof(block, idx) == 32 && __builtin_offsetof(block, ret) == 36 &&
                __builtin_offsetof(block, target) == 40 && __builtin_offsetof(block, top) == 44 &&
                __builtin_offsetof(block, priv) == 48 && __builtin_offsetof(block, mxcsr) == 52 &&
-               __builtin_offsetof(block, xmm) == 64, "block layout used by the asm");
+               __builtin_offsetof(block, slot) == 56 && __builtin_offsetof(block, xmm) == 64,
+               "block layout used by the asm");
 #define MAGIC_TAB 0x7e7e7e01u           /* fs: offset of the slot of the thread's table of blocks */
 #define MAGIC_SCR 0x7e7e7e02u           /* a scratch slot (eax, the return target, a call target) */
 #define MAGIC_IDX 0x7e7e7e03u           /* the entry index the stub stores */
@@ -173,9 +180,13 @@ block *sr2sub_new_block(void)
 void sr2sub_common(void);
 void sr2sub_run(block *b, uint8_t *img);
 /* lifted -> real: sr2sub_real_asm(b, img), target in b->target; img holds the
- * FPU image to load, and gets the one the real code left */
+ * FPU image to load, and gets the one the real code left. A call (b->slot 0)
+ * runs the target with esp = g_esp + 4, so its return address goes over the
+ * dummy one; a jump (b->slot the jumping function's return slot, PCR-14)
+ * keeps esp = g_esp and finds sr2sub_out_ret in that slot, where the real
+ * code's own `ret` comes back. */
 void sr2sub_real_asm(block *b, uint8_t *img);
-extern char sr2sub_asm_begin[], sr2sub_asm_end[];
+extern char sr2sub_asm_begin[], sr2sub_asm_end[], sr2sub_out_ret[];
 __asm__(
     ".text\n"
     ".globl _sr2sub_asm_begin\n"
@@ -240,10 +251,14 @@ __asm__(
     "    movl 40(%eax), %ecx\n"             /* the target, through the scratch slot */
     "    movl %ecx, %fs:0x7e7e7e02\n"
     "    movl 28(%eax), %esp\n"
+    "    cmpl $0, 56(%eax)\n"
+    "    jne 5f\n"
     "    addl $4, %esp\n"                   /* the call's return address goes over the dummy one */
     BLK_TO_REGS_BUT_EAX_ESP
     "    movl 0(%eax), %eax\n"
     "    call *%fs:0x7e7e7e02\n"
+    ".globl _sr2sub_out_ret\n"
+    "_sr2sub_out_ret:\n"                   /* a call's return, or a jump's `ret` through its slot */
     "    movl %eax, %fs:0x7e7e7e02\n"
     LOAD_BLK
     REGS_BUT_EAX_TO_BLK
@@ -260,6 +275,10 @@ __asm__(
     "    popl %ebx\n"
     "    popl %ebp\n"
     "    ret\n"
+    "5:\n"                                 /* a jump: esp as it is, the slot holds _sr2sub_out_ret */
+    BLK_TO_REGS_BUT_EAX_ESP
+    "    movl 0(%eax), %eax\n"
+    "    jmp *%fs:0x7e7e7e02\n"
     ".globl _sr2sub_asm_end\n"
     "_sr2sub_asm_end:\n");
 
@@ -437,7 +456,7 @@ void sr2sub_run(block *b, uint8_t *img)
 /* lifted -> real: the target runs as the machine code it is; the lock is
  * released meanwhile (another thread may run lifted code, or this one again
  * through a nested entry) */
-void sr2sub_call_real(uint32_t target)
+static void out_real(uint32_t target, uint32_t slot)
 {
     uint8_t img[108] __attribute__((aligned(16)));
     block *b = cur_block();
@@ -452,9 +471,13 @@ void sr2sub_call_real(uint32_t target)
     g_call_site = 0;                    /* set again by the next call: a jump leaves it 0 */
     g_to_regs(b);
     b->target = target;
+    b->slot = slot;
+    if (slot)                           /* a jump: the real code's `ret` comes back to the bridge */
+        *(volatile uint32_t *)(uintptr_t)slot = (uint32_t)(uintptr_t)sr2sub_out_ret;
     LeaveCriticalSection(&lock);
     sr2sub_real_asm(b, img);
     EnterCriticalSection(&lock);
+    b->slot = 0;
     regs_to_g(b);
     b->site_depth--;
     fpu_in(img);
@@ -462,12 +485,19 @@ void sr2sub_call_real(uint32_t target)
     diag_fpu("back", target);
 }
 
-/* calls through a pointer: a function of this DLL, else the real code */
-static uint32_t icall_va;
+void sr2sub_call_real(uint32_t target)
+{
+    out_real(target, 0);
+}
 
+/* calls through a pointer: a function of this DLL, else the real code */
+static uint32_t icall_va, icall_slot;
+
+/* an indirect call (slot 0), or a jump out of the lifted function whose
+ * return slot is icall_slot (PCR-14) */
 static void real_icall(void)
 {
-    sr2sub_call_real(icall_va);
+    out_real(icall_va, icall_slot);
 }
 
 recomp_func_t recomp_lookup_manual(uint32_t va)
@@ -512,6 +542,7 @@ recomp_func_t recomp_lookup_import(uint32_t va)
         va = SR2SUB_AT(va);
     diag_unlifted(va);
     icall_va = va;                      /* read at once by real_icall, the lock still held */
+    icall_slot = g_jump_slot;
     return real_icall;
 }
 

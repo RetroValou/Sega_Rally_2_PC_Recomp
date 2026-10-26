@@ -50,6 +50,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.request
 import zipfile
 from pathlib import Path
@@ -489,10 +490,27 @@ def pcrecomp_patches() -> list[Path]:
     return sorted(PCRECOMP_PATCHES.glob("*.patch"))
 
 
-def patch_applied(repo: Path, patch: Path) -> bool:
-    """the patch is in the working tree: it would apply in reverse"""
-    return subprocess.run(["git", "-C", str(repo), "apply", "--check", "--reverse", str(patch)],
-                          capture_output=True).returncode == 0
+def patch_series_state(repo: Path) -> str:
+    """"applied" when the working tree is the pinned commit plus the whole
+    series of patches/pcrecomp/, "clean" when it is the commit alone, else
+    "other". The series is applied in a temporary copy of the commit and the
+    trees compared: a patch alone cannot be checked in reverse once a later
+    one changed the same lines."""
+    changed = subprocess.run(["git", "-C", str(repo), "diff", "--name-only", "HEAD"],
+                             capture_output=True, text=True).stdout.split()
+    if not changed:
+        return "clean"
+    with tempfile.TemporaryDirectory() as tmp:
+        subprocess.run(f"git -C {shlex.quote(str(repo))} archive HEAD | tar -x -C {shlex.quote(tmp)}",
+                       shell=True, check=True)
+        for p in pcrecomp_patches():
+            if subprocess.run(["git", "apply", str(p)], cwd=tmp, capture_output=True).returncode:
+                return "other"
+        files = set(changed) | {f for p in pcrecomp_patches() for f in re.findall(r"^\+\+\+ b/(\S+)", p.read_text(), re.M)}
+        same = all((repo / f).exists() == (Path(tmp) / f).exists() and
+                   (not (repo / f).exists() or (repo / f).read_bytes() == (Path(tmp) / f).read_bytes())
+                   for f in files)
+        return "applied" if same else "other"
 
 
 def step_pcrecomp() -> None:
@@ -506,11 +524,14 @@ def step_pcrecomp() -> None:
             shutil.rmtree(dest)
         run(["git", "clone", "--quiet", PCRECOMP_URL, str(dest)])
         run(["git", "-C", str(dest), "checkout", "--quiet", PCRECOMP_COMMIT])
-    for p in pcrecomp_patches():
-        if ARGS.dry_run or patch_applied(dest, p):
-            continue
-        run(["git", "-C", str(dest), "apply", str(p)])
-        log(f"pcrecomp: applied {p.name}")
+    state = "applied" if ARGS.dry_run else patch_series_state(dest)
+    if state == "other":
+        raise SystemExit(f"{dest}: changes that are not the series of {PCRECOMP_PATCHES} (rules.md #16): "
+                         "--force --only pcrecomp clones it again")
+    if state == "clean":
+        for p in pcrecomp_patches():
+            run(["git", "-C", str(dest), "apply", str(p)])
+            log(f"pcrecomp: applied {p.name}")
     ensure_git_ignored(dest)
     record("pcrecomp", url=PCRECOMP_URL, commit=git_head(dest), license="MIT", path=str(dest),
            patches=[p.name for p in pcrecomp_patches()])
@@ -646,8 +667,9 @@ def check() -> int:
     pc = EXTERN / "pcrecomp"
     report((pc / ".git").exists() and git_head(pc) == PCRECOMP_COMMIT, "pcrecomp (pinned commit)")
     if (pc / ".git").exists():
-        missing = [p.name for p in pcrecomp_patches() if not patch_applied(pc, p)]
-        report(not missing, f"pcrecomp patches applied ({len(pcrecomp_patches())})", ", ".join(missing))
+        state = patch_series_state(pc)
+        report(state == "applied", f"pcrecomp patches applied ({len(pcrecomp_patches())})",
+               "" if state == "applied" else f"(working tree: {state})")
     report(wine_bin().exists(), f"wine {WINE_VERSION}", f"({wine_version()})" if wine_bin().exists() else "")
     report((WINE_PREFIX / "system.reg").exists(), "wine-prefix")
     print("games/:")

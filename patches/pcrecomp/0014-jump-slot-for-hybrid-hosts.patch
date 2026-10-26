@@ -1,0 +1,53 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index 48683fd..2f034b1 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1157,6 +1157,21 @@ extern uint32_t g_call_site;
+ #define RECOMP_RETADDR 0xDEAD0000u
+ #endif
+ 
++/* An indirect jump (RECOMP_ITAIL) that leaves for code that is not lifted
++ * must keep esp as it is: the code it reaches returns, with its own `ret`,
++ * through the jumping function's return slot (the dummy RECOMP_RETADDR when
++ * the function was called by lifted code). A hybrid host running that code
++ * natively needs the slot's address to get control back there:
++ * RECOMP_TRACK_CALL_SITES gives it in g_jump_slot during the lookups of the
++ * jump (0 for a call), from the `_ret_slot` each lifted function records at
++ * entry. */
++#ifdef RECOMP_TRACK_CALL_SITES
++extern uint32_t g_jump_slot;
++#define RECOMP_JUMP_SLOT(slot) (g_jump_slot = (slot))
++#else
++#define RECOMP_JUMP_SLOT(slot) ((void)0)
++#endif
++
+ /* Flags cross every transfer, as on the CPU: each call and tail hands the
+  * caller's flags over (RECOMP_FLAGS_OUT), every function starts from them
+  * (RECOMP_ENTER), and `ret` hands the callee's back. Without the first two, a
+@@ -1212,9 +1227,11 @@ extern uint32_t g_call_site;
+     g_icall_from[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = g_cur_func; \
+     g_icall_trace_idx++; \
+     g_icall_count++; \
++    RECOMP_JUMP_SLOT(_ret_slot); \
+     recomp_func_t _fn = recomp_lookup_manual(_va); \
+     if (!_fn) _fn = recomp_lookup(_va); \
+     if (!_fn) _fn = recomp_lookup_import(_va); \
++    RECOMP_JUMP_SLOT(0); \
+     if (_fn) { RECOMP_FLAGS_OUT(); RECOMP_REGS_OUT(); _fn(); RECOMP_REGS_IN(); } \
+     else if (_va == RECOMP_RETADDR) { /* setjmp and friends return by jumping \
+         to the saved return address; that is a return, not a missing target. */ } \
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 3f93968..f420d04 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -2404,6 +2404,10 @@ class Lifter:
+         # Records the VA of the function currently running, so a crash names it.
+         # A plain global store; the ring-buffer half only exists under -DRECOMP_TRACE.
+         lines.append(f"    RECOMP_ENTER(0x{func.address:08X}u);")
++        # Where this function's return address is: a hybrid host needs it
++        # when an indirect jump leaves for code that is not lifted
++        # (RECOMP_JUMP_SLOT, recomp_types.h); unused otherwise.
++        lines.append(f"    uint32_t _ret_slot = esp; (void)_ret_slot;")
+         lines.append(f"")
+         self._func_va = func.address
+ 

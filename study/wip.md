@@ -97,7 +97,10 @@ second thread" error, now an information line. **probe, SALU (gate 1
 24/24) and attract with all of them: EQUAL** (traces/m2b_all3, 184 s,
 878 s and 2 645 s on this PC; 18 modules ran lifted). Next: the same with
 the catalogs extended by vtables and seeds (traces/m2b_all2.list, 11 672
-functions, SR2_MSG.dll included), then the 19 CAR demos.
+functions, SR2_MSG.dll included), then the 19 CAR demos. Done for probe
+and SALU (2026-10-26, `traces/m2b_ext`, after PCR-14: 173 s and 956 s,
+EQUAL, gate 1 24/24; MGameD3D's vtable methods now run lifted, 405 590
+entries in probe); attract running.
 
 Found on the way (study/log/2026-10-26.md): the return target of a
 nested entry was overwritten; MUSASHI's lift predated PCR-13's get-EIP

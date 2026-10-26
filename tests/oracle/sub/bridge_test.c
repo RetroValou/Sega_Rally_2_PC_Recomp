@@ -131,11 +131,46 @@ void sub_00030000(void)
     RECOMP_FLAGS_OUT(); esp += 4; return;
 }
 
+/* a jump out (PCR-14), the form of sr2-patcher's position-independent
+ * code in MGameD3D: the lifted function pushes esi, then jumps to real code
+ * that pops it and returns with `ret 4`. j(x) = x + 100, stdcall; k(x) =
+ * j(x) * 2 calls j from lifted code (the dummy return address in j's slot) */
+int __stdcall tail_real(int x);
+__asm__(".text\n"
+        "_tail_real@4:\n"
+        "    popl %esi\n"
+        "    movl 4(%esp), %eax\n"
+        "    addl $100, %eax\n"
+        "    ret $4\n");
+void sub_00040000(void)
+{
+    uint32_t _cf = 0, _flag_a = 0, _flag_b = 0, _flag_k = FK_NONE;
+    RECOMP_ENTER(0x00040000u);
+    uint32_t _ret_slot = esp; (void)_ret_slot;
+    PUSH32(esp, esi);
+    esi = 0x5151u;                      /* clobbered here, restored by the real pop */
+    RECOMP_FLAGS_OUT();
+    RECOMP_ITAIL((uint32_t)(uintptr_t)tail_real); return;
+}
+void sub_00050000(void)
+{
+    uint32_t _cf = 0, _flag_a = 0, _flag_b = 0, _flag_k = FK_NONE;
+    RECOMP_ENTER(0x00050000u);
+    eax = MEM32(esp + 4);
+    PUSH32(esp, eax);
+    RECOMP_CALL_SITE(0x00050005u);
+    RECOMP_CALL(sub_00040000);
+    RECOMP_FLAGS_IN();
+    eax = eax * 2;
+    RECOMP_FLAGS_OUT(); esp += 8; return;     /* ret 4 */
+}
+
 const sr2sub_root SR2SUB_ROOTS[] = {{0x00010000u, sub_00010000, 0}, {0x00020000u, sub_00020000, 0},
-                                    {0x00030000u, sub_00030000, 0}};
-const int SR2SUB_NROOTS = 3;
-unsigned char sr2sub_on[3];
-unsigned char sr2sub_hit[3];
+                                    {0x00030000u, sub_00030000, 0}, {0x00040000u, sub_00040000, 0},
+                                    {0x00050000u, sub_00050000, 0}};
+const int SR2SUB_NROOTS = 5;
+unsigned char sr2sub_on[5];
+unsigned char sr2sub_hit[5];
 const char SR2SUB_MODULE[] = "";
 const uint32_t SR2SUB_PREFERRED = 0x00400000u, SR2SUB_SIZE = 0x00100000u;
 uint32_t BASE_exe = 0x00400000u;
@@ -184,6 +219,19 @@ int main(void)
         int r = h(5);
         printf("nested entry from another return address: h(5) = %d\n", r);
         CHECK(r == 26);
+    }
+    {
+        int (__stdcall *j)(int) = (int (__stdcall *)(int))sr2sub_entry(3);
+        int (__stdcall *k)(int) = (int (__stdcall *)(int))sr2sub_entry(4);
+        int rj, rk;
+        uint32_t esi_before, esi_after;
+        __asm__ volatile("movl %%esi, %0" : "=r"(esi_before));
+        rj = j(5);
+        rk = k(5);
+        __asm__ volatile("movl %%esi, %0" : "=r"(esi_after));
+        printf("jump out to real code: j(5) = %d (from real), k(5) = %d (from lifted), esi %s\n",
+               rj, rk, esi_before == esi_after ? "kept" : "LOST");
+        CHECK(rj == 105 && rk == 210 && esi_before == esi_after);
     }
     /* four threads through the same lifted function at once */
     {
