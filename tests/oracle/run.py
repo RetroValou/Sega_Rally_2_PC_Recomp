@@ -366,6 +366,11 @@ def last_frame(trace: Path) -> int | None:
     return int(last.split()[0]) if last else None
 
 
+def env_without_slot(value: str, slot: int) -> str:
+    """An environment value with this run's slot number replaced by '#'"""
+    return value.replace(f"slot{slot}", "slot#").replace(f":9{slot}", ":9#")
+
+
 def record_scenario(base: Path, out: Path, name: str, frames: int | None) -> None:
     """The recorded scenario: its base's lines, the keys, the end. Written to
     out/<name>.txt; it replays from tests/oracle/scenarios/ (its includes are
@@ -411,8 +416,8 @@ def main() -> int:
     ap.add_argument("--ddrec", metavar="FROM:TO", help="record the DirectDraw / Direct3D calls of these steps "
                     "to ddraw.txt (tests/oracle/ddrec, docs/testing/ddraw-record.md); 0:999999 for all")
     args = ap.parse_args()
-    if not args.stop and args.scenario is None:
-        ap.error("a scenario is needed (or --stop)")
+    if not args.stop and not args.record and args.scenario is None:
+        ap.error("a scenario is needed (or --stop, or --record)")
 
     if args.stop:
         return stop_run()
@@ -615,7 +620,10 @@ def main() -> int:
             "env_extra": [item.partition("=")[0] for item in args.env],
             # the whole environment the game got: equal hashes, equal heap layouts;
             # its names and value lengths, so a comparison can say what differs
-            "env_sha256": hashlib.sha256("".join(f"{k}={v}\n" for k, v in sorted(env.items())).encode()).hexdigest(),
+            # the slot's number (paths, the display :9k) is left out: the slots are
+            # made with values of the same lengths, so it does not move the heap
+            "env_sha256": hashlib.sha256("".join(f"{k}={env_without_slot(v, slot)}\n"
+                                                 for k, v in sorted(env.items())).encode()).hexdigest(),
             "env_layout": [f"{k} {len(v)}" for k, v in sorted(env.items())],
             "masked": masked,
         }

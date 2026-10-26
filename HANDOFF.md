@@ -205,6 +205,15 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   on a scripted race: same keys, replay identical). The owner will record
   an arcade race and a 10-year championship. Keys (owner): arrows steer,
   X accelerate (measured), C brake, UP/DOWN gears, V view.
+- First recording (2026-10-26): `scenarios/arcade.txt`, the owner's arcade
+  race (16 417 steps, 854 key changes, menus → race → EXIT; PASSWORD.dll
+  loads at EXIT). Two headless replays identical (trace, 875 events). The
+  recorded run itself: car0 equal to the replay; car1..3 and cartab
+  differ from the race start (its environment differs: pointers or not,
+  not measured yet). The env hash now leaves out the slot number (two
+  equal replays in slots 0 and 1 were flagged "environment differs").
+  Baselines to rewrite: the hook changed (record mode), requalification
+  running.
 - Saves: `games/Replays/SR2_SAVE_ALL.DAT`, full unlock from the owner
   (study/test-saves.md); with the install's save the CAR PROFILES
   carousel has 7 cars.

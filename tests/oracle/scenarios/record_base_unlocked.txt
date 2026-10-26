@@ -1,0 +1,8 @@
+# Base of a recorded scenario with every car unlocked (run.py --record NAME
+# tests/oracle/scenarios/record_base_unlocked.txt): the full-unlock save
+# (study/test-saves.md) put in the game folder before the run.
+#!put games/Replays/SR2_SAVE_ALL.DAT SR2_SAVE.DAT
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../noise/car.txt
+include ../noise/exe_data.txt
