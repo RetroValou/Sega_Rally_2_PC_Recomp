@@ -481,7 +481,12 @@ def check_chunk(args: tuple[Path, int, int]) -> list[tuple[str, int, int, int, s
             continue
         cap = Capture(folder, name, k, pages, m)
         entry = cap.regs["eip"]
-        a, b = run_original(cap, entry, game), run_lifted(cap, folder, name, k, entry, tmp)
+        try:
+            a = run_original(cap, entry, game)
+        except UcError as e:                # the capture itself is unusable: said, not hidden
+            out.append((name, k, entry, cap.step, "capture broken", [f"Unicorn: {e}"], 0))
+            continue
+        b = run_lifted(cap, folder, name, k, entry, tmp)
         limit = struct.unpack("<I", bytes(uc_orig(cap, cap.teb + 8 + j) for j in range(4)))[0]  # TEB StackLimit
         final_esp = int(a["regs"]["esp"], 16) if a.get("regs") else cap.regs["esp"]
         diff = differences(a, b, (limit, final_esp))
@@ -505,25 +510,35 @@ def check(folder: Path, jobs: int) -> int:
     with concurrent.futures.ProcessPoolExecutor(max_workers=jobs) as pool:
         for part in pool.map(check_chunk, chunks):
             rows += part
-    by_entry: dict[int, list[str]] = {}
+    # a function: the exe's by its address; a DLL's ("<Module.dll>_<preferred>",
+    # capture @list) by its module and preferred address
+    by_entry: dict[tuple[str, int], list[str]] = {}
     for name, k, entry, stepno, verdict, diff, count in rows:
-        by_entry.setdefault(entry, []).append(verdict)
+        m = re.fullmatch(r"(.+)\.dll_([0-9a-f]{8})", name, re.I)
+        key = (Path(m.group(1)).stem, int(m.group(2), 16)) if m else ("exe", entry)
+        by_entry.setdefault(key, []).append(verdict)
         if not verdict.startswith("pass") or n <= 30:
             print(f"[l2] {name} #{k} (0x{entry:08x}, step {stepno}, {count} instructions): {verdict}")
             for d in diff[:6]:
                 print(f"       {d}")
-    passed = {f"0x{e:08x}" for e, v in by_entry.items() if all(x.startswith("pass") for x in v)}
+    passed = {e for e, v in by_entry.items() if all(x.startswith("pass") for x in v)}
     known = {e for e, v in by_entry.items() if any(x.startswith("pass (known") for x in v)}
     failed = {e for e, v in by_entry.items() if "FAIL" in v}
     impure = {e for e, v in by_entry.items() if "not pure" in v and e not in failed}
-    if passed:
-        have = set(LEVEL2.read_text().split()) if LEVEL2.exists() else set()
-        LEVEL2.parent.mkdir(parents=True, exist_ok=True)
-        LEVEL2.write_text("".join(f"{a}\n" for a in sorted(have | passed, key=lambda a: int(a, 16))))
+    broken = {e for e, v in by_entry.items() if "capture broken" in v}
+    for module in sorted({mod for mod, _ in passed}):
+        # generated/report/level2.txt for the exe, <module>/level2.txt for a DLL
+        # (tests/report/progress.py reads them; a DLL's folder as its catalog's)
+        folder = next((d.name for d in (ROOT / "analysis").iterdir() if d.name.lower() == module.lower()), module)
+        path = LEVEL2 if module == "exe" else LEVEL2.parent / folder / "level2.txt"
+        have = set(path.read_text().split()) if path.exists() else set()
+        new = {f"0x{a:08x}" for mod, a in passed if mod == module}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("".join(f"{a}\n" for a in sorted(have | new, key=lambda a: int(a, 16))))
     print(f"[l2] {len(rows)} captures, {len(by_entry)} functions: {len(passed)} pass "
           f"({len(known)} of them with the known fnstsw difference), {len(failed)} fail, "
-          f"{len(impure)} not pure")
-    return 1 if failed else 0
+          f"{len(impure)} not pure, {len(broken)} with a broken capture")
+    return 1 if failed or broken else 0
 
 
 def main() -> int:

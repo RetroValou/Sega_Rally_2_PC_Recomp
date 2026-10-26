@@ -205,6 +205,12 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   on a scripted race: same keys, replay identical). The owner will record
   an arcade race and a 10-year championship. Keys (owner): arrows steer,
   X accelerate (measured), C brake, UP/DOWN gears, V view.
+- **Level 2 for DLL functions** (2026-10-26): `capture @` lists take
+  `<Module.dll> 0x<addr>` lines, armed at each load. probe, every
+  module: 1 803 captured, 960 pass, 0 fail, 843 not pure (fault: 960
+  fail). Two hook bugs found by it: a module announced twice was armed
+  twice (its byte became the int3: the game hung); concurrent captures
+  from other threads mixed their maps (now one at a time).
 - **Level 2 on the races** (2026-10-26): captures of every verified exe
   function on SALU, menus, arcade, champ10_1: 0 fail; 1029 distinct exe
   functions pass (SALU 645, arcade 888, champ10_1 910 per run).

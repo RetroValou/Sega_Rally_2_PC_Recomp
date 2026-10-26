@@ -58,5 +58,8 @@ void fp_report(void);                   /* at quit: modules seen on stacks, coun
 
 /* sr2hook_capture.c */
 void capture_at(const char *name, uint32_t k, CONTEXT *ctx);  /* "capture": registers and memory at an entry */
+void capture_module_loaded(const char *name, HMODULE h);       /* arm the list's DLL functions there */
+void capture_module_unloaded(HMODULE h, uint32_t size);
+int capture_dll_hit(uint32_t addr, CONTEXT *ctx);              /* a DLL function's first entry: captured */
 extern uint8_t cover_byte[];            /* sr2hook.c: what each cover site displaces */
 #endif

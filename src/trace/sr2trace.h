@@ -31,6 +31,7 @@ extern "C" {
 #define SR2T_MAX_REGION 0x4000     /* bytes of one traced region */
 #define SR2T_MAX_COVER 4096        /* cover sites */
 #define SR2T_MAX_SUBST 64          /* substituted functions */
+#define SR2T_MAX_DLLCAP 16384      /* "capture @<file>" DLL functions */
 
 /* Reads len bytes of guest memory at addr; returns 0 on success, -1 if any
  * byte is unmapped. The original side reads the process, the recompiled side
@@ -117,6 +118,14 @@ typedef struct {
     uint32_t n;                 /* executions */
 } sr2t_fpsite;
 
+/* A DLL function of a "capture @<file>" list (v8): "<Module.dll> 0x<addr>",
+ * the address at the module's preferred base; the caller arms it where the
+ * module is loaded. */
+typedef struct {
+    char module[SR2T_NAME];
+    uint32_t pref;
+} sr2t_dllcap;
+
 typedef struct {
     sr2t_cmd cmds[SR2T_MAX_CMDS];
     int ncmds, next;
@@ -135,6 +144,8 @@ typedef struct {
     int subst_list;                     /* "substitute @<file>" (v7): every function the DLL was told to take */
     int cover_capture;                  /* "capture @<file>" (v8): the cover sites, read from the file, also
                                            capture their first entry (the caller, tests/emu/l2.py) */
+    sr2t_dllcap dllcaps[SR2T_MAX_DLLCAP];   /* the file's "<Module.dll> 0x<addr>" lines */
+    int ndllcaps;
     int fpu;                    /* "fpu": print fpcw/mxcsr (set by the caller each step) in every line */
     uint32_t fpcw, mxcsr;       /* the main thread's x87 control word and MXCSR at this step */
     int force_cw;               /* "fpcw <v>": the caller loads cw_value at the start of every step */

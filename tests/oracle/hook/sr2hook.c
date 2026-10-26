@@ -369,11 +369,13 @@ static VOID CALLBACK on_dll_notification(ULONG reason, const dll_notification *d
     (void)ctx;
     if (reason == 2) {
         subst_module_unloaded((HMODULE)d->base);
+        capture_module_unloaded((HMODULE)d->base, d->size);
         return;
     }
     n = WideCharToMultiByte(CP_ACP, 0, d->base_name->Buffer, d->base_name->Length / 2, name, sizeof name - 1, NULL, NULL);
     name[n > 0 ? n : 0] = 0;
     subst_module_loaded(name, (HMODULE)d->base);
+    capture_module_loaded(name, (HMODULE)d->base);
 }
 
 static int dll_notifications;           /* 1 when registered: the exe's LoadLibraryA path is then not needed */
@@ -386,14 +388,15 @@ static void subst_watch_modules(void)
     HANDLE snap;
     MODULEENTRY32 me;
     void *cookie;
-    if (!T.subst_list)
+    if (!T.subst_list && !T.ndllcaps)
         return;
     if ((snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0)) != INVALID_HANDLE_VALUE) {
         me.dwSize = sizeof me;
         if (Module32First(snap, &me))
-            do
+            do {
                 subst_module_loaded(me.szModule, me.hModule);
-            while (Module32Next(snap, &me));
+                capture_module_loaded(me.szModule, me.hModule);
+            } while (Module32Next(snap, &me));
         CloseHandle(snap);
     }
     if (reg && reg(0, (void *)on_dll_notification, NULL, &cookie) == 0)
@@ -604,7 +607,8 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
             }
         }
         if (!first) {
-            if (cover_hit((uint32_t)(uintptr_t)e->ExceptionRecord->ExceptionAddress, ctx)) {
+            if (cover_hit((uint32_t)(uintptr_t)e->ExceptionRecord->ExceptionAddress, ctx) ||
+                capture_dll_hit((uint32_t)(uintptr_t)e->ExceptionRecord->ExceptionAddress, ctx)) {
                 ctx->Eip = (DWORD)(uintptr_t)e->ExceptionRecord->ExceptionAddress;
                 return EXCEPTION_CONTINUE_EXECUTION;
             }

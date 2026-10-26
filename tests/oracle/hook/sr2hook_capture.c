@@ -31,6 +31,17 @@
 #define NPAGES 0x80000u                 /* pages below 0x80000000 */
 
 static uint64_t *table;                 /* hash of every stored page, 0 = empty */
+
+/* DLL functions of the list (T.dllcaps): one-shot sites armed where their
+ * module is loaded, at every load until captured (a screen DLL comes and
+ * goes); forgotten, not restored, when the module is freed */
+typedef struct {
+    uint32_t at;                        /* 0: not armed */
+    uint8_t byte;
+    uint8_t done;                       /* captured: never armed again */
+} dllsite;
+static dllsite dsites[SR2T_MAX_DLLCAP];
+static volatile LONG dlock;
 static uint64_t *last;                  /* the previous capture's hash of each page, 0 = not mapped */
 static HANDLE order;
 static HANDLE pack, idx;
@@ -130,9 +141,99 @@ static void page_copy(uint32_t base)
     for (i = lo; i < T.ncovers && T.covers[i] - base < PAGE; i++)
         if (page_buf[T.covers[i] - base] == 0xcc)
             page_buf[T.covers[i] - base] = cover_byte[i];
+    for (i = 0; i < T.ndllcaps; i++)
+        if (dsites[i].at && dsites[i].at - base < PAGE && page_buf[dsites[i].at - base] == 0xcc)
+            page_buf[dsites[i].at - base] = dsites[i].byte;
 }
 
+/* the module's preferred base, from its file (the header in memory may
+ * hold the base it was loaded at) */
+static uint32_t preferred_base(HMODULE h)
+{
+    char path[MAX_PATH];
+    uint8_t head[1024];
+    DWORD got = 0;
+    HANDLE f;
+    uint32_t pe;
+    if (!GetModuleFileNameA(h, path, sizeof path))
+        return 0;
+    f = CreateFileA(path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    if (f == INVALID_HANDLE_VALUE)
+        return 0;
+    ReadFile(f, head, sizeof head, &got, NULL);
+    CloseHandle(f);
+    if (got < 0x40 || (pe = *(uint32_t *)(head + 0x3c)) + 0x38 > got)
+        return 0;
+    return *(uint32_t *)(head + pe + 0x34);     /* OptionalHeader.ImageBase */
+}
+
+void capture_module_loaded(const char *name, HMODULE h)
+{
+    const char *file = strrchr(name, '\\');
+    uint32_t pref = 0, base = (uint32_t)(uintptr_t)h;
+    int i, armed = 0;
+    file = file ? file + 1 : name;
+    for (i = 0; i < T.ndllcaps; i++) {
+        if (dsites[i].done || lstrcmpiA(T.dllcaps[i].module, file))
+            continue;
+        if (!pref && !(pref = preferred_base(h)))
+            return;
+        if (dsites[i].at == T.dllcaps[i].pref - pref + base)
+            continue;                   /* told twice about one load (the module list, then the
+                                           notification): its byte is already our int3 */
+        dsites[i].at = T.dllcaps[i].pref - pref + base;
+        dsites[i].byte = *(volatile uint8_t *)(uintptr_t)dsites[i].at;
+        poke((volatile uint8_t *)(uintptr_t)dsites[i].at, 0xcc);
+        armed++;
+    }
+    if (armed)
+        sr2t_event(&T, "capture module %s at %p: %d sites armed", file, (void *)h, armed);
+}
+
+void capture_module_unloaded(HMODULE h, uint32_t size)
+{
+    uint32_t base = (uint32_t)(uintptr_t)h;
+    int i;
+    for (i = 0; i < T.ndllcaps; i++)
+        if (dsites[i].at && dsites[i].at - base < size)
+            dsites[i].at = 0;
+}
+
+int capture_dll_hit(uint32_t addr, CONTEXT *ctx)
+{
+    int i, found = 0;
+    for (i = 0; i < T.ndllcaps && !found; i++)
+        if (dsites[i].at == addr) {
+            char name[SR2T_NAME + 16];
+            while (InterlockedCompareExchange(&dlock, 1, 0))
+                ;
+            if (dsites[i].at == addr && *(volatile uint8_t *)(uintptr_t)addr == 0xcc) {
+                poke((volatile uint8_t *)(uintptr_t)addr, dsites[i].byte);
+                dsites[i].at = 0;
+                dsites[i].done = 1;
+                snprintf(name, sizeof name, "%s_%08x", T.dllcaps[i].module, T.dllcaps[i].pref);
+                capture_at(name, 0, ctx);
+            }
+            InterlockedExchange(&dlock, 0);
+            found = 1;
+        }
+    return found;
+}
+
+static volatile LONG capture_lock;      /* one capture at a time: they share the page buffer and the
+                                           previous map, and DLL functions run on other threads too */
+
+static void capture_locked(const char *name, uint32_t k, CONTEXT *ctx);
+
 void capture_at(const char *name, uint32_t k, CONTEXT *ctx)
+{
+    while (InterlockedCompareExchange(&capture_lock, 1, 0))
+        Sleep(0);
+    capture_locked(name, k, ctx);
+    InterlockedExchange(&capture_lock, 0);
+}
+
+static void capture_locked(const char *name, uint32_t k, CONTEXT *ctx)
 {
     char file[SR2T_NAME + 16];
     uint32_t addr = 0x10000, pages = 0, fresh = 0, delta = 0, teb, p;

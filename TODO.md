@@ -131,8 +131,10 @@ the ddraw recorder deterministic (two records identical).
       pass, 0 fail, 200 not pure.
 - [x] Level 2 over SALU, menus, arcade, champ10_1 (the race code): 0
       fail; 1029 distinct exe functions pass.
-- [ ] Level 2 for DLL functions as capture targets (sites at the
-      module's actual base).
+- [x] Level 2 for DLL functions as capture targets (2026-10-26): probe,
+      1 803 functions (exe and DLLs), 960 pass, 0 fail.
+- [ ] Level 2 with every module's functions over SALU, menus, arcade,
+      champ10_1.
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
       before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
       MEvent are never loaded; MStream needs audio (question #19, M5).

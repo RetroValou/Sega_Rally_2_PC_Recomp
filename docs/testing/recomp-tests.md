@@ -136,7 +136,18 @@ functions). The race code (2026-10-26, every verified exe function
 captured at its first entry): SALU 897 captured, 645 pass, 252 not pure;
 menus 205, 109, 96; arcade (recorded) 1 269, 888, 381; champ10_1
 (recorded) 1 327, 910, 417; **0 fail anywhere**; checks 12 to 182 s.
-1029 distinct exe functions pass level 2. Ambiguity kept: SR2_MSG.dll sits at 0x10000000, inside the
+1029 distinct exe functions pass level 2.
+✅ DLL functions as targets (2026-10-26): a `capture @` list may hold
+`<Module.dll> 0x<preferred address>` lines (the substitution lists'
+format); the hook arms them where the module is loaded (preferred base
+read from the file), at every load until captured, and forgets them
+when the module is freed. One capture at a time (a lock: DLL functions
+run on other threads too, and two concurrent captures mixed their maps:
+15 false failures and 4 unreadable captures before the lock). probe
+with every verified function of every module (11 672 listed): 716 exe
+and 1 087 DLL functions captured; **960 pass, 0 fail, 843 not pure**;
+`L2_FAULT=1`: 960 fail. A function's verdict goes to its module's
+report (generated/report/<module>/level2.txt). Ambiguity kept: SR2_MSG.dll sits at 0x10000000, inside the
 other DLLs' preferred range; a pointer into it from such a DLL would be
 taken for the DLL's own (as in the in-game bridge). Two tool bugs found on the way and fixed: the Unicorn run stopped at
 the first pass through the return address (a virtual method, 0x417bd0,

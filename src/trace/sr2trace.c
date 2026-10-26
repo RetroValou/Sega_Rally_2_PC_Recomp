@@ -179,11 +179,21 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
             if (!(lf = fopen(sub, "r")))
                 BAD("capture @<file>: cannot open the list");
             while (fgets(line, sizeof line, lf)) {
-                char *hash = strchr(line, '#');
-                uint32_t a;
+                char *hash = strchr(line, '#'), mod[SR2T_NAME];
+                unsigned a;
                 if (hash)
                     *hash = 0;
-                if (!(a = (uint32_t)strtoul(line, NULL, 0)))
+                if (sscanf(line, "%31s %x", mod, &a) == 2 && !(mod[0] == '0' && (mod[1] | 0x20) == 'x')) {
+                    /* "<Module.dll> 0x<addr>": a DLL function, armed at its load */
+                    if (t->ndllcaps >= SR2T_MAX_DLLCAP) {
+                        fclose(lf);
+                        BAD("capture @<file>: more than SR2T_MAX_DLLCAP DLL functions");
+                    }
+                    snprintf(t->dllcaps[t->ndllcaps].module, SR2T_NAME, "%s", mod);
+                    t->dllcaps[t->ndllcaps++].pref = a;
+                    continue;
+                }
+                if (!(a = (unsigned)strtoul(line, NULL, 0)))
                     continue;
                 if (t->ncovers >= SR2T_MAX_COVER) {
                     fclose(lf);
@@ -345,7 +355,7 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
 {
     size_t i;
 
-    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = t->nsubsts = t->subst_list = t->cover_capture = 0;
+    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = t->nsubsts = t->subst_list = t->cover_capture = t->ndllcaps = 0;
     t->fpu = t->force_cw = 0;
     t->frame = 0;
     t->quit = 0;
