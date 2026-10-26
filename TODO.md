@@ -121,9 +121,9 @@ the ddraw recorder deterministic (two records identical).
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
 - [ ] Screen DLLs shortest first, then the MUSASHI servers; same gates.
-      probe with all of them: the trace equal (2026-10-26); SALU and
-      attract to pass; the hook to re-qualify (module notifications,
-      shared TLS slots).
+      probe, SALU (gate 1) and attract with all of them: equal
+      (2026-10-26). To redo with the catalogs extended by vtables and
+      seeds (11 672 functions, SR2_MSG.dll included).
 - [ ] The 19 `BINDATA/CAR` demos: who plays them (question #17), then as
       scenarios.
 

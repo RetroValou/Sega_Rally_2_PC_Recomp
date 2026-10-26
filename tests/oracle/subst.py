@@ -46,20 +46,23 @@ def scenario_copy(stem: str, addrs: list[str], out: Path, listed: Path | None) -
     return dest
 
 
-LEVEL3 = ROOT / "generated" / "report" / "level3.txt"
+REPORT = ROOT / "generated" / "report"
 
 
-def add_level3(hits: Path) -> None:
+def add_level3(run: Path) -> None:
     """The functions that ran lifted in a run equal to its baseline: level 3
-    of tests/report/progress.py (generated/report/level3.txt, a union)."""
-    if not hits.exists():
-        return
-    have = set(LEVEL3.read_text().split()) if LEVEL3.exists() else set()
-    new = set(hits.read_text().split()) - have
-    if new:
-        LEVEL3.parent.mkdir(parents=True, exist_ok=True)
-        LEVEL3.write_text("".join(f"{a}\n" for a in sorted(have | new, key=lambda a: int(a, 16))))
-    print(f"[subst] level 3: {len(new)} new, {len(have | new)} in all ({LEVEL3.relative_to(ROOT)})")
+    of tests/report/progress.py, a union per module: generated/report/
+    level3.txt for the exe (lifted_hits.txt), generated/report/<module>/
+    level3.txt for a DLL (lifted_hits_<module>.txt)."""
+    for hits in sorted(run.glob("lifted_hits*.txt")):
+        stem = hits.stem[len("lifted_hits_"):] if hits.stem != "lifted_hits" else ""
+        level3 = (REPORT / stem if stem else REPORT) / "level3.txt"
+        have = set(level3.read_text().split()) if level3.exists() else set()
+        new = set(hits.read_text().split()) - have
+        if new:
+            level3.parent.mkdir(parents=True, exist_ok=True)
+            level3.write_text("".join(f"{a}\n" for a in sorted(have | new, key=lambda a: int(a, 16))))
+        print(f"[subst] level 3 {stem or 'exe'}: {len(new)} new, {len(have | new)} in all ({level3.relative_to(ROOT)})")
 
 
 def main() -> int:
@@ -134,12 +137,13 @@ def main() -> int:
               f"{'EQUAL to the baseline' if not behaviour else 'differs: ' + ', '.join(behaviour)}"
               f" -> {'PASS' if ok else 'FAIL'}")
         failed += not ok
-        mods = re.findall(r"substitute module (\S+) at \S+: (\d+) installed.*\n(?:.*\n)*?.*substitute totals \1: "
-                          r"\d+ on, (\d+) entered from real code, (\d+) entries", events)
-        for name, inst, ran, entries in mods:
-            print(f"[subst] {stem}: module {name}: {inst} installed, {ran} entered from real code, {entries} entries")
+        # one totals line per substitution DLL that a module loaded (the hook's report at exit)
+        for name, on, ran, entries in re.findall(r"substitute totals (\S+): (\d+) on, (\d+) entered from real "
+                                                 r"code, (\d+) entries", events):
+            print(f"[subst] {stem}: module {name.rstrip(':')}: {on} installed, {ran} entered from real code, "
+                  f"{entries} entries")
         if ok and not args.fault:
-            add_level3(run / "lifted_hits.txt")          # the exe's; a DLL's go to lifted_hits_<module>.txt
+            add_level3(run)
     if args.fault:
         print(f"[subst] deliberate fault: {'caught' if failed == len(procs) else 'NOT caught by every scenario'}")
         return 0 if failed == len(procs) else 1

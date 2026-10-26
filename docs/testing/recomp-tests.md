@@ -154,6 +154,11 @@ The central test of M1 and M2.
   whose real callee yields, the hook's slot hand-over (module number 5).
   probe with the exe: equal; with the exe, the screen DLLs and MUSASHI
   (10 452 functions listed): the trace equal.
+  ✅ Every module (M2b, 2026-10-26, `traces/m2b_all3/`): the exe, the 13
+  screen DLLs and the 11 MUSASHI DLLs substituted at once: probe (184 s),
+  SALU (878 s, gate 1 met) and attract (2 645 s, 1 005 M lifted entries)
+  equal their baselines; 18 modules ran lifted. Level 3 per module:
+  1 282 DLL functions (`progress.py --all`).
 - **Early stop** ✅ (2026-10-25): `baseline.py write` also writes
   `expected/<scenario>.steps`, 32 bits of the hash of every step's masked
   trace line; `run.py --early-stop` follows `trace.txt` while the game runs

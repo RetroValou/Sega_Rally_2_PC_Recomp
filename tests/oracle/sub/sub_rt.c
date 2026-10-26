@@ -81,9 +81,10 @@ uint16_t g_seg_cs, g_seg_ds, g_seg_es, g_seg_fs, g_seg_gs, g_seg_ss;  /* the pro
  * thread may enter. What each thread needs of its own (its private stack,
  * the chain of private stack pointers across calls out, the call sites, its
  * registers between the stub and the lock) is in its block, found through
- * this DLL's TLS slots, read and written as fs:[0xE10 + 4 * index] by
- * instructions that use no register (a stub has none to spare). The asm
- * below holds magic offsets init() replaces by those slots. */
+ * the TLS slots every substitution DLL shares (the hook's, see the header),
+ * read and written as fs:[0xE10 + 4 * index] by instructions that use no
+ * register (a stub has none to spare). The asm below holds magic offsets
+ * init() replaces by those slots and by this DLL's entry in the table. */
 #define STACK_BYTES (1u << 20)
 #define MAX_DEPTH 256
 typedef struct {
@@ -94,7 +95,8 @@ typedef struct {
     int site_depth;                                    /* 192 */
     uint32_t site[MAX_DEPTH];                          /* 196: the calls out in progress, innermost last */
 } block;
-_Static_assert(__builtin_offsetof(block, idx) == 32 && __builtin_offsetof(block, top) == 44 &&
+_Static_assert(__builtin_offsetof(block, idx) == 32 && __builtin_offsetof(block, ret) == 36 &&
+               __builtin_offsetof(block, target) == 40 && __builtin_offsetof(block, top) == 44 &&
                __builtin_offsetof(block, priv) == 48 && __builtin_offsetof(block, mxcsr) == 52 &&
                __builtin_offsetof(block, xmm) == 64, "block layout used by the asm");
 #define MAGIC_TAB 0x7e7e7e01u           /* fs: offset of the slot of the thread's table of blocks */
@@ -509,7 +511,7 @@ recomp_func_t recomp_lookup_import(uint32_t va)
     if (*SR2SUB_BASE != SR2SUB_PREFERRED && va - SR2SUB_PREFERRED < SR2SUB_SIZE)
         va = SR2SUB_AT(va);
     diag_unlifted(va);
-    icall_va = va;                      /* read at once by real_icall: one thread */
+    icall_va = va;                      /* read at once by real_icall, the lock still held */
     return real_icall;
 }
 
