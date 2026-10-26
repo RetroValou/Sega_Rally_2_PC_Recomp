@@ -290,7 +290,7 @@
 0x1000cb40 0x1000cbf2 pcrecomp+ghidra
 0x1000cbf3 0x1000cc8c pcrecomp+ghidra
 0x1000cc8d 0x1000cca1 pcrecomp+ghidra
-0x1000cca2 0x1000ccbd pcrecomp+ghidra
+0x1000cca2 0x1000ccbd pcrecomp+ghidra,vtable
 0x1000ccbe 0x1000ccf7 pcrecomp+ghidra       __CxxThrowException@8
 0x1000ccf8 0x1000cd49 pcrecomp+ghidra
 0x1000ceae 0x1000cef0 pcrecomp+ghidra

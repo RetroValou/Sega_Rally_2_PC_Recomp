@@ -22,7 +22,7 @@ Sources (run study/tools/pcrecomp_eval.py first; it writes the first two):
 - coverage: analysis/exe/executed.txt (study/tools/cover.py), candidate
   starts whose one-shot breakpoint fired in a run that still matched its
   baseline: proof "ran" as well;
-- vtables: analysis/exe/vtables.txt (study/tools/vtables_exe.py), the entries
+- vtables: analysis/<module>/vtables.txt (study/tools/vtables.py), the entries
   of a table a constructor stores as an object's vptr: proof "vtable";
 - direct calls: a start that a verified function calls (`call rel32`, from
   pcrecomp's calls_to) is a function too; applied until nothing changes;

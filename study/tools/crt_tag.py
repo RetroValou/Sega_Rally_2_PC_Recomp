@@ -90,7 +90,8 @@ def modules() -> list[Module]:
     mods = tomllib.load(open(os.path.join(ROOT, "analysis", "modules.toml"), "rb"))["module"]
     out = []
     for name, m in mods.items():
-        for cand in (os.path.join(GAME, m["file"]), os.path.join(GAME, "MUSASHI", m["file"])):
+        rel = m["file"].replace("\\", "/")      # modules.toml writes MUSASHI\X.dll, Windows-style
+        for cand in (os.path.join(GAME, rel), os.path.join(GAME, "MUSASHI", rel)):
             if os.path.exists(cand):
                 out.append(Module(name, cand))
                 break

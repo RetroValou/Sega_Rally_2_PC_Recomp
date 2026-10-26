@@ -1,0 +1,33 @@
+# Entry points of MGSound.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10007600)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x1000dc80
+0x1000dc8b
+0x1000dca0
+0x1000dcab
+0x1000dcc0
+0x1000dccb
+0x1000dce0
+0x1000dceb
+0x1000dd00
+0x1000dd0b
+0x1000dd20
+0x1000dd2b
+0x1000dd40
+0x1000dd4e
+0x1000dd60
+0x1000dd6e
+0x1000dd80
+0x1000dd8e
+0x1000dda0
+0x1000ddae
+0x1000ddc0
+0x1000ddcb
+0x1000dde0
+0x1000ddee
+0x1000de00
+0x1000de0b
+0x1000de16
+0x1000de20
+0x1000de2e

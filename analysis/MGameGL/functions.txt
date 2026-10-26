@@ -11,7 +11,9 @@
 #        export = in the module's export table.
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
-0x10001000 0x1000112d pcrecomp+ghidra,export DllGetClassObject
+0x10001000 0x100010f8 pcrecomp+ghidra,export DllGetClassObject
+0x100010f9 0x10001109 eh-table
+0x10001130 0x1000113f eh-table
 0x10001140 0x1000180e pcrecomp+ghidra,export DllRegisterServer
 0x10001810 0x10001a97 pcrecomp+ghidra,export DllUnregisterServer
 0x10001b10 0x10001b22 pcrecomp+ghidra,export DllCanUnloadNow
@@ -22,19 +24,33 @@
 0x10001c80 0x10001c96 pcrecomp+ghidra
 0x10001ca0 0x10001cc4 pcrecomp+ghidra
 0x10001cd0 0x10001cfc pcrecomp+ghidra
-0x10001d00 0x10001ee0 pcrecomp+ghidra
+0x10001d00 0x10001e9f pcrecomp+ghidra
+0x10001ea0 0x10001eb0 eh-table
+0x10001ef0 0x10001eff eh-table
 0x10001f00 0x10001fda pcrecomp+ghidra
 0x10002030 0x10002097 pcrecomp+ghidra
+0x10002098 0x100020a0 eh-table
+0x100020b0 0x100020bf eh-table
 0x100020c0 0x1000211a pcrecomp+ghidra
+0x1000211b 0x10002123 eh-table
+0x10002130 0x1000213f eh-table
 0x10002140 0x100021a7 pcrecomp+ghidra
+0x100021a8 0x100021b0 eh-table
+0x100021c0 0x100021cf eh-table
 0x100021e0 0x10002247 pcrecomp+ghidra
+0x10002248 0x10002248 eh-table
+0x10002250 0x1000225f eh-table
 0x10002260 0x100022de pcrecomp+ghidra
+0x100022df 0x100022df eh-table
+0x100022e0 0x100022ef eh-table
 0x100022f0 0x100022fd pcrecomp+ghidra
 0x10002300 0x10002317 pcrecomp+ghidra
 0x10002320 0x10002340 pcrecomp+ghidra
 0x10002350 0x10002381 pcrecomp+ghidra
 0x10002390 0x100023c1 pcrecomp+ghidra
 0x100023d0 0x10002433 pcrecomp+ghidra
+0x10002434 0x1000243c eh-table
+0x10002440 0x1000244f eh-table
 0x10002450 0x1000246e pcrecomp+ghidra
 0x10002470 0x10002615 pcrecomp+ghidra
 0x10002620 0x100026ec pcrecomp+ghidra
@@ -50,8 +66,12 @@
 0x10003bf0 0x10003cee pcrecomp+ghidra
 0x10003cf0 0x10003d95 pcrecomp+ghidra
 0x10004120 0x100041a9 pcrecomp+ghidra
+0x100041aa 0x100041aa eh-table
+0x100041b0 0x100041bf eh-table
 0x100041c0 0x100041f1 pcrecomp+ghidra
 0x10004200 0x1000425b pcrecomp+ghidra
+0x1000425c 0x1000425c eh-table
+0x10004260 0x1000426f eh-table
 0x10004270 0x10004280 pcrecomp+ghidra
 0x10004290 0x100042a9 pcrecomp+ghidra
 0x100042b0 0x100042cb pcrecomp+ghidra

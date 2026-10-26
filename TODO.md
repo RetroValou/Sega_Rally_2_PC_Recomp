@@ -112,11 +112,12 @@ the ddraw recorder deterministic (two records identical).
       (PCR-13, with get-EIP).
 - [x] The bridge thread-safe (MUSASHI is entered from COM's and Wine's
       threads), 2026-10-26.
-- [ ] **Catalog, vtables and level 0 for the 31 DLLs**, their seeds.
-      Catalog done for the 13 screen DLLs and the 11 MUSASHI DLLs
-      (`catalog.py --module`, proofs: both tools, exception tables,
-      exports, direct calls; get-EIP targets left out); vtables and
-      level 0 for them still to do; the MSG DLLs to do.
+- [x] **Catalog, vtables and level 0 for the 31 DLLs** (2026-10-26):
+      `catalog.py --module` (proofs: both tools, exception tables,
+      exports, direct calls, vtables; get-EIP targets left out),
+      `vtables.py --module`, `level0.py --all-modules` (32 pass).
+      Seeds from the DLLs' exception tables: only where crt_tag.py made
+      them (ReplayGallery's 45).
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
 - [ ] Screen DLLs shortest first, then the MUSASHI servers; same gates.

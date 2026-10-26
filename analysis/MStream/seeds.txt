@@ -1,0 +1,6 @@
+# Entry points of MStream.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10001aba)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x100068b0
+0x100068bb

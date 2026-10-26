@@ -327,7 +327,7 @@
 0x1000efd1 0x1000f083 pcrecomp+ghidra
 0x1000f084 0x1000f11d pcrecomp+ghidra
 0x1000f11e 0x1000f132 pcrecomp+ghidra
-0x1000f133 0x1000f14e pcrecomp+ghidra
+0x1000f133 0x1000f14e pcrecomp+ghidra,vtable
 0x1000f14f 0x1000f188 pcrecomp+ghidra       __CxxThrowException@8
 0x1000f189 0x1000f1da pcrecomp+ghidra
 0x1000f1db 0x1000f320 pcrecomp+ghidra

@@ -17,19 +17,27 @@
 0x10001060 0x10001084 pcrecomp+ghidra,export DllRegisterServer
 0x10001090 0x100010a7 pcrecomp+ghidra,export DllUnregisterServer
 0x100010b0 0x10001114 pcrecomp+ghidra
-0x10001120 0x10001170 pcrecomp+ghidra
-0x100011a0 0x100011ce pcrecomp+ghidra
+0x10001120 0x10001170 pcrecomp+ghidra,vtable
+0x10001180 0x10001190 vtable
+0x100011a0 0x100011ce pcrecomp+ghidra,vtable
+0x100011d0 0x1000122c vtable
+0x10001230 0x10001252 vtable
+0x10001260 0x1000127f vtable
 0x10001280 0x100012f3 pcrecomp+ghidra
 0x10001300 0x1000134f pcrecomp+ghidra
-0x10001350 0x1000136d pcrecomp+ghidra
+0x10001350 0x1000136d pcrecomp+ghidra,vtable
 0x10001370 0x100013b1 pcrecomp+ghidra
-0x10001440 0x1000146e pcrecomp+ghidra
-0x100015b0 0x10001622 pcrecomp+ghidra
-0x10001630 0x10001662 pcrecomp+ghidra
-0x10001670 0x100016a2 pcrecomp+ghidra
+0x100013c0 0x10001410 vtable
+0x10001420 0x10001430 vtable
+0x10001440 0x1000146e pcrecomp+ghidra,vtable
+0x10001470 0x10001590 vtable
+0x100015a0 0x100015ae vtable
+0x100015b0 0x10001622 pcrecomp+ghidra,vtable
+0x10001630 0x10001662 pcrecomp+ghidra,vtable
+0x10001670 0x100016a2 pcrecomp+ghidra,vtable
 0x100016b0 0x10001914 pcrecomp+ghidra
-0x10001920 0x100019a8 pcrecomp+ghidra
-0x100019b0 0x10001a04 pcrecomp+ghidra
+0x10001920 0x100019a8 pcrecomp+ghidra,vtable
+0x100019b0 0x10001a04 pcrecomp+ghidra,vtable
 0x10001a10 0x10001a1d pcrecomp+ghidra       operator_new
 0x10001a1e 0x10001a28 pcrecomp+ghidra
 0x10001a29 0x10001a55 pcrecomp+ghidra
@@ -158,3 +166,5 @@
 0x100066b0 0x10006848 pcrecomp+ghidra
 0x1000685e 0x1000688c pcrecomp+ghidra
 0x1000688d 0x100068a9 pcrecomp+ghidra
+0x100068b0 0x100068ba eh-table
+0x100068bb 0x100068c4 eh-table

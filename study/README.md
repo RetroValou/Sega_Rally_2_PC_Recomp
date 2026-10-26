@@ -29,7 +29,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `tools/jumptables.py` | the exe's jump tables from the lift, every entry checked against the exe's bytes → `analysis/exe/jumptables.txt` |
 | `tools/byteclass.py` | every byte of the exe's .text classed (verified / candidate code, jump table, padding, unknown) → `analysis/exe/byteclass.txt` |
 | `tools/icall_targets.py` | exe addresses called through a pointer at run time (sr2sub.dll's `fallbacks.txt`, runs equal to their baseline) → `analysis/exe/icall_targets.txt` (proof `icall`) |
-| `tools/vtables_exe.py` | the vtables a constructor stores in the exe → `analysis/exe/vtables.txt` (proof `vtable`) |
+| `tools/vtables.py` | the vtables a constructor stores in the exe or a DLL (`--module`) → `analysis/<module>/vtables.txt` (proof `vtable`) |
 | `tools/forms_difftest.py`, `cpu_runner.py`, `pcrecomp_bugs.py`, `pcrecomp_eval.py`, `pcrecomp_cc.sh` | level 1 against Unicorn and the real CPU; the pcrecomp bug record's checks; the pcrecomp evaluation (it runs the lift through `tools/lifter/lift.py`) |
 | `tools/x87_inventory.py` | FP instructions of every patched module → `x87_sites.toml` (docs/game/x87.md) |
 | `tools/x87_scenarios.py`, `x87_compare.py`, `x87_effect.py` | the x87 study: scenarios with FP sites, C vs x87 per site, effect on the game |

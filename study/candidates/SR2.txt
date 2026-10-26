@@ -3,26 +3,10 @@
 # get-eip: the target of a call to the next instruction, a pop: not an entry.
 # start      end (last byte) found by
 0x1000100f 0x10001013 pcrecomp-only
-0x10001023 0x10001027 pcrecomp-only
-0x10001028 0x1000102c pcrecomp-only
-0x10001032 0x10001036 pcrecomp-only
-0x1000104b 0x1000104f pcrecomp-only
-0x10001050 0x10001054 pcrecomp-only
-0x10001055 0x10001059 pcrecomp-only
 0x1000105f 0x10001063 pcrecomp-only
 0x10001087 0x1000108b pcrecomp-only
-0x1000108c 0x10001090 pcrecomp-only
-0x10001091 0x10001095 pcrecomp-only
 0x10001096 0x1000109a pcrecomp-only
-0x1000109b 0x1000109f pcrecomp-only
-0x100010a0 0x100010a4 pcrecomp-only
-0x100010aa 0x100010ae pcrecomp-only
 0x100010af 0x100010b3 pcrecomp-only
-0x100010b4 0x100010b8 pcrecomp-only
-0x100010be 0x100010c2 pcrecomp-only
-0x100010c8 0x100010cc pcrecomp-only
-0x100010cd 0x100010d1 pcrecomp-only
-0x100010d2 0x100010d6 pcrecomp-only
 0x1000214d 0x1000215c pcrecomp-only
 0x1000216d 0x100021bc pcrecomp-only
 0x10002620 0x10002629 pcrecomp-only

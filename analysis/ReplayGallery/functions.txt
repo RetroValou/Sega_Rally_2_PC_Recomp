@@ -420,7 +420,7 @@
 0x10017fa7 0x1001825f pcrecomp+ghidra
 0x10018260 0x10018455 pcrecomp+ghidra
 0x10018456 0x1001846a pcrecomp+ghidra
-0x1001846b 0x10018486 pcrecomp+ghidra
+0x1001846b 0x10018486 pcrecomp+ghidra,vtable
 0x10018487 0x100184c0 pcrecomp+ghidra       __CxxThrowException@8
 0x100184c1 0x10018606 pcrecomp+ghidra
 0x10018607 0x1001867c pcrecomp+ghidra

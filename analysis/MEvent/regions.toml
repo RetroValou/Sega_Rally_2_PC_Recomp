@@ -1,0 +1,9 @@
+# Code regions of MEvent.dll (patched target). Written by study/tools/crt_tag.py.
+# Only verified entries (rules.md #13).
+
+[[region]]
+start = 0x10006370
+end = 0x10006385
+kind = "eh_funclets"
+what = "C++ exception funclets of the game (.text$x): unwind actions, catch blocks, handler stubs; reached only through the FuncInfo tables"
+proof = "crt_tag.py: 1 stubs mov eax, FuncInfo; jmp 0x100015da with FuncInfo magic 0x19930520"

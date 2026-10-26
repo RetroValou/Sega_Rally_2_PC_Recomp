@@ -372,7 +372,7 @@
 0x10013267 0x1001351f pcrecomp+ghidra
 0x10013520 0x10013715 pcrecomp+ghidra
 0x10013716 0x1001372a pcrecomp+ghidra
-0x1001372b 0x10013746 pcrecomp+ghidra
+0x1001372b 0x10013746 pcrecomp+ghidra,vtable
 0x10013747 0x10013780 pcrecomp+ghidra       __CxxThrowException@8
 0x10013781 0x100138c6 pcrecomp+ghidra
 0x100138c7 0x1001393c pcrecomp+ghidra

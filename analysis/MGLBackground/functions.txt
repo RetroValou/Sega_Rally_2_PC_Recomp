@@ -11,7 +11,9 @@
 #        export = in the module's export table.
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
-0x10001000 0x1000116e pcrecomp+ghidra,export DllGetClassObject
+0x10001000 0x10001139 pcrecomp+ghidra,export DllGetClassObject
+0x1000113a 0x1000114a eh-table
+0x10001170 0x1000117f eh-table
 0x10001180 0x1000184e pcrecomp+ghidra,export DllRegisterServer
 0x10001850 0x10001ad7 pcrecomp+ghidra,export DllUnregisterServer
 0x10001b50 0x10001b62 pcrecomp+ghidra,export DllCanUnloadNow
@@ -22,15 +24,32 @@
 0x10001cc0 0x10001cd6 pcrecomp+ghidra
 0x10001ce0 0x10001d04 pcrecomp+ghidra
 0x10001d10 0x10001d3c pcrecomp+ghidra
-0x10001d40 0x100020f3 pcrecomp+ghidra
+0x10001d40 0x1000206a pcrecomp+ghidra
+0x1000206b 0x1000207b eh-table
+0x10002083 0x10002093 eh-table
+0x1000209b 0x100020ab eh-table
+0x100020b3 0x100020c3 eh-table
+0x10002100 0x1000210f eh-table
 0x10002110 0x1000226a pcrecomp+ghidra
 0x100022e0 0x100022ed pcrecomp+ghidra
 0x100022f0 0x10002357 pcrecomp+ghidra
+0x10002358 0x10002360 eh-table
+0x10002370 0x1000237f eh-table
 0x10002380 0x100023e7 pcrecomp+ghidra
+0x100023e8 0x100023f0 eh-table
+0x10002400 0x1000240f eh-table
 0x10002410 0x10002477 pcrecomp+ghidra
+0x10002478 0x10002480 eh-table
+0x10002490 0x1000249f eh-table
 0x100024a0 0x10002507 pcrecomp+ghidra
+0x10002508 0x10002510 eh-table
+0x10002520 0x1000252f eh-table
 0x10002530 0x1000258b pcrecomp+ghidra
+0x1000258c 0x1000258c eh-table
+0x10002590 0x1000259f eh-table
 0x100025a0 0x10002618 pcrecomp+ghidra
+0x10002619 0x10002619 eh-table
+0x10002620 0x1000262f eh-table
 0x10002630 0x1000263d pcrecomp+ghidra
 0x10002640 0x10002657 pcrecomp+ghidra
 0x10002660 0x10002680 pcrecomp+ghidra

@@ -65,8 +65,8 @@
 0x10005611 0x10005659 pcrecomp+ghidra
 0x1000565a 0x10005677 pcrecomp+ghidra
 0x1000578c 0x1000584c pcrecomp+ghidra
-0x10005850 0x1000585a pcrecomp+ghidra
-0x10005860 0x1000588d pcrecomp+ghidra
+0x10005850 0x1000585a pcrecomp+ghidra,vtable
+0x10005860 0x1000588d pcrecomp+ghidra,vtable
 0x10005890 0x100058a2 pcrecomp+ghidra
 0x100058b0 0x100058c2 pcrecomp+ghidra
 0x100058e0 0x100058ef pcrecomp+ghidra
@@ -119,7 +119,7 @@
 0x10007880 0x100078ef pcrecomp+ghidra
 0x100078f0 0x10007957 pcrecomp+ghidra
 0x10007960 0x10007973 pcrecomp+ghidra
-0x10007980 0x1000799f pcrecomp+ghidra
+0x10007980 0x1000799f pcrecomp+ghidra,vtable
 0x100079a0 0x100079af pcrecomp+ghidra
 0x10007d00 0x10007d0d pcrecomp+ghidra       operator_new
 0x10007d0e 0x10007d18 pcrecomp+ghidra
@@ -313,7 +313,7 @@
 0x100100c0 0x10010172 pcrecomp+ghidra
 0x10010173 0x1001020c pcrecomp+ghidra
 0x1001020d 0x10010221 pcrecomp+ghidra
-0x10010222 0x1001023d pcrecomp+ghidra
+0x10010222 0x1001023d pcrecomp+ghidra,vtable
 0x1001023e 0x10010277 pcrecomp+ghidra       __CxxThrowException@8
 0x10010278 0x100102c9 pcrecomp+ghidra
 0x100102ca 0x1001040f pcrecomp+ghidra

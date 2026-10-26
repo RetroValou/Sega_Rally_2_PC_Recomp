@@ -35,11 +35,24 @@
 0x10001c00 0x100022b3 pcrecomp+ghidra,export Init
 0x100022e0 0x100023e4 pcrecomp+ghidra,export Quit
 0x100023f0 0x100023f6 pcrecomp+ghidra
+0x10002400 0x10002402 vtable
+0x10002410 0x10002412 vtable
+0x10002420 0x10002420 vtable
+0x10002430 0x10002433 vtable
+0x10002440 0x10002443 vtable
+0x10002450 0x10002453 vtable
+0x10002460 0x10002463 vtable
+0x10002470 0x10002477 vtable
+0x10002480 0x100024a3 vtable
+0x100024b0 0x100024b3 vtable
 0x100024c0 0x100027be pcrecomp+ghidra,export Exec
 0x100027e0 0x10002910 pcrecomp+ghidra
 0x10002a80 0x10002ae0 pcrecomp+ghidra,export Draw
 0x10002af0 0x10002bbf pcrecomp+ghidra
 0x10002bc0 0x10002bf0 pcrecomp+ghidra,export CreateCamera
+0x10002c00 0x10002c16 vtable
+0x10002c20 0x10002e51 vtable
+0x10002e60 0x10002e80 vtable
 0x10002e90 0x10002ebd pcrecomp+ghidra
 0x10002ec0 0x10002f0c pcrecomp+ghidra
 0x10002f10 0x10002f55 pcrecomp+ghidra
@@ -52,7 +65,7 @@
 0x10003410 0x1000343f pcrecomp+ghidra
 0x10003440 0x1000348e pcrecomp+ghidra
 0x10003490 0x10003541 pcrecomp+ghidra
-0x10003550 0x1000358c pcrecomp+ghidra
+0x10003550 0x1000358c pcrecomp+ghidra,vtable
 0x10003590 0x100035b2 pcrecomp+ghidra
 0x100035c0 0x100035d3 pcrecomp+ghidra
 0x100035e0 0x100036da pcrecomp+ghidra
@@ -94,7 +107,7 @@
 0x10004e20 0x10004f66 pcrecomp+ghidra
 0x10004f70 0x10004f80 pcrecomp+ghidra
 0x10004fc0 0x10004fd6 pcrecomp+ghidra
-0x10004fe0 0x10004ffd pcrecomp+ghidra
+0x10004fe0 0x10004ffd pcrecomp+ghidra,vtable
 0x10005000 0x10005092 pcrecomp+ghidra
 0x100050a0 0x100050c5 pcrecomp+ghidra
 0x100050d0 0x100050f8 pcrecomp+ghidra
@@ -235,7 +248,10 @@
 0x1000dce0 0x1000dea3 pcrecomp+ghidra
 0x1000deb0 0x1000ded8 pcrecomp+ghidra
 0x1000dee0 0x1000df31 pcrecomp+ghidra
-0x1000df40 0x1000e0d8 pcrecomp+ghidra
+0x1000df40 0x1000e0d8 pcrecomp+ghidra,vtable
+0x1000e0e0 0x1000e12f vtable
+0x1000e130 0x1000e161 vtable
+0x1000e170 0x1000e179 vtable
 0x1000e180 0x1000e1fa pcrecomp+ghidra
 0x1000e200 0x1000e246 pcrecomp+ghidra
 0x1000e250 0x1000e335 pcrecomp+ghidra
@@ -527,7 +543,7 @@
 0x1001acc7 0x1001af7f pcrecomp+ghidra
 0x1001af80 0x1001b175 pcrecomp+ghidra
 0x1001b176 0x1001b18a pcrecomp+ghidra
-0x1001b18b 0x1001b1a6 pcrecomp+ghidra
+0x1001b18b 0x1001b1a6 pcrecomp+ghidra,vtable
 0x1001b1a7 0x1001b1e0 pcrecomp+ghidra       __CxxThrowException@8
 0x1001b1e1 0x1001b326 pcrecomp+ghidra
 0x1001b327 0x1001b39c pcrecomp+ghidra

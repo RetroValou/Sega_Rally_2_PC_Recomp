@@ -44,9 +44,11 @@
 0x10003e40 0x10003e54 pcrecomp+ghidra,export _RecordModeDraw@4
 0x10003e60 0x10003f31 pcrecomp+ghidra,export _RecordModeEnd@4
 0x10003f40 0x10003f4f pcrecomp+ghidra
-0x10004100 0x1000429d pcrecomp+ghidra
-0x100042c0 0x10004457 pcrecomp+ghidra
-0x10004650 0x10004771 pcrecomp+ghidra
+0x10003f50 0x10003fe3 vtable
+0x10004100 0x1000429d pcrecomp+ghidra,vtable
+0x100042c0 0x10004457 pcrecomp+ghidra,vtable
+0x10004470 0x10004631 vtable
+0x10004650 0x10004771 pcrecomp+ghidra,vtable
 0x10004780 0x10004955 pcrecomp+ghidra
 0x10004960 0x10004a6a pcrecomp+ghidra
 0x10004a70 0x10004cbe pcrecomp+ghidra
@@ -434,7 +436,7 @@
 0x1001b447 0x1001b6ff pcrecomp+ghidra
 0x1001b700 0x1001b8f5 pcrecomp+ghidra
 0x1001b8f6 0x1001b90a pcrecomp+ghidra
-0x1001b90b 0x1001b926 pcrecomp+ghidra
+0x1001b90b 0x1001b926 pcrecomp+ghidra,vtable
 0x1001b927 0x1001b960 pcrecomp+ghidra       __CxxThrowException@8
 0x1001b961 0x1001baa6 pcrecomp+ghidra
 0x1001baa7 0x1001bb1c pcrecomp+ghidra

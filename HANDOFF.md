@@ -22,7 +22,7 @@ first. design D1, D7, D8.
 | **Phase 0** (close M0b) | **done** 2026-10-25: runs in parallel (slots, 4 by default), `qualify.py` (passed), hook v5 re-qualified and baselines rewritten, ddraw recorder deterministic, attract scenario (the 12 ADV demos) with a baseline, coverage of the candidates (67 run) |
 | **M1** | **done** 2026-10-25: `substitute` works (hook v6, sr2sub.dll, subst.py). The 7 M1 functions lifted by pcrecomp equal the probe baseline, alone and together; question #15 answered (the CPU's `rsqrtps` estimate is needed: PCR-8). SALU with all seven: equal, gate 1 met (341 525 substituted calls). Per-step checkpoints (`expected/*.steps`), `run.py --early-stop`, `tests/oracle/bisect.py` done. Hook v6 qualified. Lifted → real calls work (four functions with real callees equal on probe). **Exit criterion met; D9 decided by the owner: pcrecomp stays the lifter.** Next: M2a |
 | **M2a** | **exe parity on all scenarios** (2026-10-26): every verified exe function substituted at once (2 930 installed): probe, SALU (gate 1 met) and attract (the 12 demos, 1 005 M lifted entries) equal their baselines, in run.py's fixed environment. 1 060 functions at level 3. Left: start-up code (before the hook), candidates, censuses to finish (TODO) |
-| **M2b** | **in progress** (2026-10-26): the 13 screen DLLs and the 11 MUSASHI DLLs catalogued and lifted (D12); the bridge thread-safe. probe with the exe, the screen DLLs and MUSASHI substituted (10 452 functions listed, 14 modules loaded in probe): the trace equal to the baseline. SALU and attract with all of them: running. Left: SALU/attract verdicts, hook re-qualification, MSG_*.dll, vtables and level 0 for the DLLs, per-module progress (study/wip.md) |
+| **M2b** | **in progress** (2026-10-26): all 31 DLLs catalogued (with vtables and exception-table seeds), level 0 passed, lifted (D12); the bridge thread-safe. probe with the exe, the screen DLLs and MUSASHI substituted (10 452 functions listed, 14 modules loaded in probe): the trace equal to the baseline. SALU and attract with all of them: running. Left: SALU/attract verdicts, the extended catalogs on probe, hook re-qualification, per-module progress (study/wip.md) |
 | M3 … M7 | plan re-validated 2026-10-25 (design.md §7: M2a exe in-process, M2b DLLs with D12, M3 native) |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
@@ -169,6 +169,12 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   (`tests/report/progress.py`; level 2 not required).
 - Candidate lists moved to `study/candidates/<module>.txt` (exe.txt and one
   per catalogued DLL).
+- M2b static checks for the DLLs (2026-10-26): `level0.py --all-modules`
+  (32 modules pass), `vtables.py --module` (the COM servers' interfaces:
+  MGameD3D 272 → 403 verified), the 7 message DLLs catalogued (one code,
+  only SR2_MSG loaded, at start-up). crt_tag.py had never read MUSASHI
+  (modules.toml's `MUSASHI\X.dll` missed on Linux): 173 exception-table
+  seeds now. 11 735 verified functions in the 32 modules.
 - M2b thread-safe bridge (2026-10-26, study/log/2026-10-26.md): a block
   per thread found through TLS read with fs:, one lock released around
   calls out, three TLS slots shared by every substitution DLL (allocated

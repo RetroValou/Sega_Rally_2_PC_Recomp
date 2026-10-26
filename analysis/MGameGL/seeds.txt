@@ -1,0 +1,24 @@
+# Entry points of MGameGL.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10004498)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x100010f9
+0x10001130
+0x10001ea0
+0x10001ef0
+0x10002098
+0x100020b0
+0x1000211b
+0x10002130
+0x100021a8
+0x100021c0
+0x10002248
+0x10002250
+0x100022df
+0x100022e0
+0x10002434
+0x10002440
+0x100041aa
+0x100041b0
+0x1000425c
+0x10004260

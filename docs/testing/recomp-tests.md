@@ -35,6 +35,15 @@ data, padding), jump-table bounds, the DLLs, warnings of the generated C
 pcrecomp's exclusive function ends with Ghidra's inclusive ones (743
 "overlaps"); ends are now last bytes.
 
+✅ On the DLLs (2026-10-26, `level0.py --module <dll>`, `--all-modules`
+for the exe and the 31 catalogued DLLs, ~25 min with the Ghidra decodes
+made once): 32 modules pass. Checks 2 to 4 per module; a get-EIP (`call`
+to the next instruction, a `pop`, sr2-patcher's `.sr2` code) is not
+counted as a call (ReplayGallery: 2). No length difference with Ghidra
+or objdump in any DLL; `pushal`/`pushad` added to the aliases. Found on
+the way: objdump prints a DLL's 8-digit addresses unindented, which the
+parser skipped (0 common addresses with objdump on MGAudio).
+
 - **Importer**: hashes, sections, relocations and imports of every module
   equal `manifest/builds.toml` and `analysis/modules.toml`.
 - **Coverage of the disassembly**: every byte of every executable section

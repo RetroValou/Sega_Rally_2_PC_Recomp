@@ -132,6 +132,17 @@ BMPs). 31 `.REP` demos: 19 in `BINDATA/CAR`, 12 in `BINDATA/ADV` ✅.
 | `MSG_*`, `SR2_MSG` | — (resources only) | KERNEL32 |
 | `MUSASHI\*` | `DllGetClassObject`, `DllCanUnloadNow`, `DllMain`, `DllRegisterServer`, `DllUnregisterServer` (+ `_CreateGameNetwork@4` in MGNetWk) | MGameD3D: DDRAW; MGInput: DINPUT; MGSound: DSOUND; MGAudio: WINMM; MGNetWk: DPLAYX |
 
+The message DLLs ✅ (read 2026-10-26, patched build): the seven have the
+same `.text` (one SHA-256), a statically linked multithreaded C runtime
+and no export; their strings are resources. The exe names only
+`SR2_MSG.DLL` (`0x427340`, at start-up, before the hook is installed:
+LoadLibraryA through `0x46cd80`, handle at `0x4d691c`); no module names
+`MSG_E` … `MSG_S`, and SR2_MSG.dll is byte-equal to none of them (🔶 the
+installer copies the chosen language over it). Its DllMain does not call
+`DisableThreadLibraryCalls`: it runs at every thread start and end. The
+seven are catalogued and lifted like every module (93 functions each);
+only SR2_MSG's code can run.
+
 Note the export names: `MainMode.dll` exports `_MainModeInit@4` but is the
 mode-select screen, while `MSelect.dll` exports `_ModeSelectInit@4` and is
 the car/course selection 🔶 (by name and the patcher notes; not yet seen

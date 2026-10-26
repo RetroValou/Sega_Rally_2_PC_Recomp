@@ -1,0 +1,9 @@
+# Code regions of MGNetWk.dll (patched target). Written by study/tools/crt_tag.py.
+# Only verified entries (rules.md #13).
+
+[[region]]
+start = 0x10013f60
+end = 0x10014118
+kind = "eh_funclets"
+what = "C++ exception funclets of the game (.text$x): unwind actions, catch blocks, handler stubs; reached only through the FuncInfo tables"
+proof = "crt_tag.py: 14 stubs mov eax, FuncInfo; jmp 0x100076b0 with FuncInfo magic 0x19930520"
