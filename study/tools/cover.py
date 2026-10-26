@@ -7,7 +7,7 @@ trace format v5), scenarios played under the oracle, hits collected.
     extern/venv/bin/python study/tools/cover.py collect      -> analysis/exe/executed.txt
 
 `run` writes traces/cover/sites.txt (the starts of
-study/exe_function_candidates.txt) and, per scenario, a copy that includes
+study/candidates/exe.txt) and, per scenario, a copy that includes
 it, then runs it (tests/oracle/run.py, out traces/cover/<scenario>). A site
 that is not code would change what the game reads: each run's trace is
 compared with the plain scenario's baseline (tests/oracle/baseline.py), and
@@ -30,7 +30,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "traces" / "cover"
-CANDIDATES = ROOT / "study" / "exe_function_candidates.txt"
+CANDIDATES = ROOT / "study" / "candidates" / "exe.txt"
 EXECUTED = ROOT / "analysis" / "exe" / "executed.txt"
 PY = sys.executable
 

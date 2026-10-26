@@ -127,7 +127,7 @@ def check_catalog(ins: dict) -> list[tuple[int, int]]:
 
 
 def check_calls(ins: dict, funcs: list[tuple[int, int]], show: int) -> None:
-    cand = ROOT / "study" / "exe_function_candidates.txt"    # 🔶 starts: known, not yet proven
+    cand = ROOT / "study" / "candidates" / "exe.txt"    # 🔶 starts: known, not yet proven
     known = {a for a, _ in funcs} | {int(l.split()[0], 16) for l in cand.read_text().splitlines()
                                     if l and not l.startswith("#")}
     st = [a for a, _ in funcs]

@@ -166,6 +166,8 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - Level 3 counted (2026-10-25): 930 of the 2 959 verified functions ran
   lifted in probe or SALU with every function substituted, baselines met
   (`tests/report/progress.py`; level 2 not required).
+- Candidate lists moved to `study/candidates/<module>.txt` (exe.txt and one
+  per catalogued DLL).
 - M2b screen DLLs (2026-10-26): the 13 screen DLLs catalogued
   (`catalog.py --module`) and lifted; probe with the exe and all of them
   substituted (8 072 functions listed by `tests/oracle/make_list.py

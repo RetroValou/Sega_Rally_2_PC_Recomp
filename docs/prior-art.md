@@ -219,7 +219,7 @@ verified, 454 candidates — **wrong**: running proves code, not an entry
 | 2 989 | **verified** catalog now = 2 922 + 67 candidates seen running (`analysis/exe/executed.txt`: 23 in probe, 56 in SALU, 36 in attract); every line of `analysis/exe/functions.txt` | catalog, current |
 | 2 921 | **verified** catalog now: 2 989 minus the 68 whose only proof was `ran`. Execution (a return address inside, or the first byte run) shows the code runs, not that the start is an entry: `0x444468`, entered by a jump inside its function, was "verified" that way and crashed the game when substituted (M2a, 2026-10-25). `ran` is now information only | catalog, 2026-10-25 evening |
 | 2 932 | **verified** catalog now: 2 921 + 11 entries proven by an indirect call seen at run time (proof `icall`, `analysis/exe/icall_targets.txt`, from sr2sub.dll's fallback hits on probe: 19 call targets, 10 of them among the demoted `ran`-only functions) | catalog, current |
-| 934 → 521 → 454 → 522 → 511 | **candidates** (🔶): 453 pcrecomp only, 1 Ghidra only, the rest seen running only | `study/exe_function_candidates.txt` |
+| 934 → 521 → 454 → 522 → 511 | **candidates** (🔶): 453 pcrecomp only, 1 Ghidra only, the rest seen running only | `study/candidates/exe.txt` |
 
 Verified + candidates = 3 443 = pcrecomp's 3 442 seeded starts + the one
 Ghidra-only start (2 932 + 511). A "function" in level 0, level 1 and the progress

@@ -9,7 +9,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 |---|---|
 | `reference/` | the notes this knowledge started from, kept as received (French digest of the sr2-patcher docs, research notes of 2026-10-22, tree proposal). Second-hand: 🔶 until checked |
 | `x87_sites.toml` | the FP-site inventory (addresses, mnemonics) |
-| `exe_function_candidates.txt` | function starts found by one recovery only (🔶), to confirm |
+| `candidates/<module>.txt` | function starts found by one recovery only (🔶), to confirm (exe.txt, and one per DLL catalogued) |
 | `archive.md` | what was removed from the tree, why, and the commit that still holds it |
 | `wip.md` | **work in progress**: each started, unfinished task, where it stopped, how to resume |
 | `tools/` | analysis scripts (Python, run with `extern/venv/bin/python`) |
@@ -24,7 +24,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `tools/verify_facts.py` | re-checks every fact marked "proof: verify_facts" (39 checks) on the `.bak` originals, or with `--patched` on the target |
 | `tools/card.py` (+ `ghidra/FuncCard.py`) | the card of one function before working on it: callers, callees, references, FP sites, patched or not |
 | `tools/crt_tag.py` | the MSVC library, exception funclets and seeds of every module → `analysis/*/library.txt`, `regions.toml`, `seeds.txt` (docs/game/code-layout.md) |
-| `tools/catalog.py` | the function catalog: both recoveries, exception tables, vtables, direct calls → `analysis/exe/functions.txt` (✅) and `exe_function_candidates.txt` (🔶); execution is recorded, never a proof alone |
+| `tools/catalog.py` | the function catalog: both recoveries, exception tables, vtables, direct calls → `analysis/exe/functions.txt` (✅) and `candidates/exe.txt` (🔶); `--module` for a DLL; execution is recorded, never a proof alone |
 | `tools/cover.py` | which candidate starts run (one-shot `cover` breakpoints) → `analysis/exe/executed.txt` |
 | `tools/jumptables.py` | the exe's jump tables from the lift, every entry checked against the exe's bytes → `analysis/exe/jumptables.txt` |
 | `tools/byteclass.py` | every byte of the exe's .text classed (verified / candidate code, jump table, padding, unknown) → `analysis/exe/byteclass.txt` |

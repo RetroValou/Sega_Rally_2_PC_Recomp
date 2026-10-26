@@ -6,7 +6,7 @@ targets): analysis/exe/vtables.txt.
     extern/venv/bin/python study/tools/vtables_exe.py
 
 A vtable here is a run of consecutive .rdata dwords that are function starts
-(analysis/exe/functions.txt or study/exe_function_candidates.txt), beginning
+(analysis/exe/functions.txt or study/candidates/exe.txt), beginning
 at an address some instruction stores into memory (`mov dword ptr [..],
 <table>`: the constructor setting the object's vptr; pcrecomp's decode,
 generated/level0/functions_full.json from tests/lifter/static/level0.py).
@@ -40,7 +40,7 @@ def starts(path: Path) -> set[int]:
 def main() -> int:
     if not FULL.exists():
         sys.exit(f"{FULL.relative_to(ROOT)} missing: run tests/lifter/static/level0.py first")
-    funcs = starts(ROOT / "analysis" / "exe" / "functions.txt") | starts(ROOT / "study" / "exe_function_candidates.txt")
+    funcs = starts(ROOT / "analysis" / "exe" / "functions.txt") | starts(ROOT / "study" / "candidates" / "exe.txt")
     pe = pefile.PE(str(EXE), fast_load=True)
     base, img = pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image()
     stores: dict[int, int] = {}                       # table address -> first instruction storing it
