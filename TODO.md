@@ -87,8 +87,10 @@ its context.
 - [ ] A build system for the lifted C and the runtime.
 - [ ] Title and menus natively, traces equal (traces done in the spike;
       the picture and the controls remain).
-- [ ] Keyboard **and gamepad** from SDL into the DirectInput facade (the
-      game takes both, owner 2026-10-26): a joystick device, DIJOYSTATE.
+- [x] Keyboard **and gamepad** from SDL into the DirectInput facade (the
+      game takes both, owner 2026-10-26): 2026-10-26, the virtual pad seen
+      and polled by MGInput. Left: a real pad's mapping checked in a race,
+      the exe's text screens' WM_KEYDOWN.
 - [ ] The noise map for cars 1–3 and the car table (heap pointers; arcade
       and championship natively differ only there), then new baselines.
 

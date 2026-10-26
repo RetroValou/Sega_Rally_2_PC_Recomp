@@ -122,6 +122,13 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   and MGameD3D's `.sr2` jump back `0x1000443a` seeded (the only one: a
   static sweep of every `.sr2` section). Natively the game reaches Title
   and the attract mode.
+- Input natively (`src/hal/hal.h`, `platform/linux/hal_sdl3.c`,
+  `src/dx6/dinput.c`): keyboard from SDL3 as DIK codes; each SDL gamepad a
+  DirectInput 5 joystick (axes, 16 buttons, hat, DIPROP_RANGE,
+  EnumObjects); in a test run the scenario's keys and no pad, as the
+  oracle. Checked: SALU natively still identical (but 34 s instead of
+  10 s with a real window under Xvfb); with `SR2_FAKE_PAD=1` (an SDL
+  virtual pad) MGInput creates the joystick and polls it each step.
 - SDL2 out of the native build (D9's "isolate win32hle's SDL2"): SDL3
   built from `extern/sdl3` into `build/sdl3` (static); win32hle's
   screen.c, present.c, ddraw.c, dsound.c, bink.c left out

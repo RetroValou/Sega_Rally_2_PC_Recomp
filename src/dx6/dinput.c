@@ -1,15 +1,23 @@
-/* dinput.c — DirectInput 5 for the native host (M3 spike): the interfaces
- * MGInput uses (DirectInputCreateA, IDirectInputA, IDirectInputDevice(2)A
- * for the keyboard and the mouse), every method logged once, devices that
- * report nothing pressed. This is where a scenario's keys will be fed in,
- * as the test hook's proxy dinput.dll does under Wine. COM objects in guest
- * memory with shim vtables (win32hle's hle_com_*). */
+/* dinput.c — DirectInput 5 as the game uses it (MGInput: DirectInputCreateA
+ * version 0x500, IDirectInput2A, IDirectInputDevice2A; docs/game/musashi.md
+ * § Input): the keyboard and the mouse, and one joystick per game pad the
+ * platform has (the game takes the keyboard and pads, owner 2026-10-26).
+ * Keys and pads come from src/hal: in a test run the platform gives the
+ * scenario's keys and no pad, as the oracle has none. COM objects in guest
+ * memory with shim vtables (win32hle's hle_com_*).
+ *
+ * Device object: +0 vtable, +4 references, +8 device index (0 mouse,
+ * 1 keyboard, 2 + k pad k), +12 / +16 the axis range DIPROP_RANGE set
+ * (default 0..65535, DirectInput's). */
 #include <stdio.h>
 #include <string.h>
 #include "win32hle.h"
+#include "hal.h"
 
 #define DI_OK 0u
 #define DIERR_INVALIDPARAM 0x80070057u
+#define DEV_SIZE 24u
+#define JOY_FIRST 2
 
 static void seen(const char *what)
 {
@@ -25,33 +33,53 @@ static void seen(const char *what)
     }
 }
 
-/* ---- IDirectInputDevice2A ---- */
 static const uint8_t GUID_SysMouse[16] = { 0x60, 0x2b, 0x1d, 0x6f, 0xa0, 0xd5, 0xcf, 0x11,
                                            0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 };
 static const uint8_t GUID_SysKeyboard[16] = { 0x61, 0x2b, 0x1d, 0x6f, 0xa0, 0xd5, 0xcf, 0x11,
                                               0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 };
-static const struct { const uint8_t *guid; uint32_t type; const char *name; } dev[] = {
-    { GUID_SysMouse, 0x0202, "Mouse" },                 /* DIDEVTYPE_MOUSE, TRADITIONAL */
-    { GUID_SysKeyboard, 0x0403, "Keyboard" },           /* DIDEVTYPE_KEYBOARD, PCENH */
-};
-static uint32_t device_vtbl;
+/* a pad's instance GUID: the keyboard's with 0x70 + k as its first byte */
+static void pad_guid(uint8_t *g, int k)
+{
+    memcpy(g, GUID_SysKeyboard, 16);
+    g[0] = (uint8_t)(0x70 + k);
+}
 
+static int ndevices(void)
+{
+    return JOY_FIRST + hal_pad_count();
+}
+
+static uint32_t dev_type(int i)
+{
+    return i == 0 ? 0x0202u                     /* DIDEVTYPE_MOUSE, TRADITIONAL */
+         : i == 1 ? 0x0403u                     /* DIDEVTYPE_KEYBOARD, PCENH */
+         : 0x0504u;                             /* DIDEVTYPE_JOYSTICK, GAMEPAD */
+}
+
+/* DIDEVICEINSTANCEA: size, guidInstance, guidProduct, devType, two names of
+ * 260, guidFFDriver, usage page and usage: 0x244 bytes */
 static void fill_instance(uint32_t di, int i)
 {
     uint8_t *p = (uint8_t *)hle_ptr(di);
+    const char *name = i == 0 ? "Mouse" : i == 1 ? "Keyboard" : hal_pad_name(i - JOY_FIRST);
     memset(p, 0, 0x244);
     MEM32(di) = 0x244;
-    memcpy(p + 4, dev[i].guid, 16);
-    memcpy(p + 20, dev[i].guid, 16);
-    MEM32(di + 36) = dev[i].type;
-    strcpy((char *)p + 40, dev[i].name);
-    strcpy((char *)p + 300, dev[i].name);
+    if (i < JOY_FIRST)
+        memcpy(p + 4, i ? GUID_SysKeyboard : GUID_SysMouse, 16);
+    else
+        pad_guid(p + 4, i - JOY_FIRST);
+    memcpy(p + 20, p + 4, 16);
+    MEM32(di + 36) = dev_type(i);
+    snprintf((char *)p + 40, 260, "%s", name ? name : "Gamepad");
+    snprintf((char *)p + 300, 260, "%s", name ? name : "Gamepad");
 }
 
+/* ---- IDirectInputDevice2A ---- */
+static uint32_t device_vtbl;
 
 static void d_QueryInterface(void)                       /* any IDirectInputDevice*A: this object */
 {
-    fprintf(stderr, "[dinput] Device::QueryInterface {%08x} -> this\n", A32(1) ? (unsigned)MEM32(A32(1)) : 0u);
+    seen("Device::QueryInterface");
     if (A32(2))
         MEM32(A32(2)) = A32(0);
     MEM32(A32(0) + 4)++;
@@ -63,33 +91,100 @@ static void d_Release(void) { RET(--MEM32(A32(0) + 4), 1); }
  * POVs; MGInput reads the type byte to tell the keyboard (3) from the rest */
 static void d_GetCapabilities(void)
 {
-    static const uint32_t axes[] = { 3, 0 }, buttons[] = { 3, 256 };
     int i = (int)MEM32(A32(0) + 8);
     seen("Device::GetCapabilities");
     if (!A32(1))
         RET(DIERR_INVALIDPARAM, 2);
     MEM32(A32(1) + 4) = 1;
-    MEM32(A32(1) + 8) = dev[i].type;
-    MEM32(A32(1) + 12) = axes[i];
-    MEM32(A32(1) + 16) = buttons[i];
-    MEM32(A32(1) + 20) = 0;
+    MEM32(A32(1) + 8) = dev_type(i);
+    MEM32(A32(1) + 12) = i == 0 ? 3 : i == 1 ? 0 : HAL_PAD_AXES;
+    MEM32(A32(1) + 16) = i == 0 ? 3 : i == 1 ? 256 : HAL_PAD_BUTTONS;
+    MEM32(A32(1) + 20) = i >= JOY_FIRST;
     RET(DI_OK, 2);
 }
-static void d_EnumObjects(void) { seen("Device::EnumObjects"); RET(DI_OK, 4); }
+
+/* a pad's objects, for EnumObjects: guidType's first dword (the rest is
+ * {..-C9F3-11CF-BFC7-444553540000}), offset in DIJOYSTATE, type */
+static const struct { uint32_t guid0, ofs, type; const char *name; } JOY_OBJ[] = {
+    { 0xA36D02E0, 0, 2 | 0 << 8, "X Axis" }, { 0xA36D02E1, 4, 2 | 1 << 8, "Y Axis" },
+    { 0xA36D02E2, 8, 2 | 2 << 8, "Z Axis" }, { 0xA36D02F4, 12, 2 | 3 << 8, "X Rotation" },
+    { 0xA36D02F5, 16, 2 | 4 << 8, "Y Rotation" }, { 0xA36D02E3, 20, 2 | 5 << 8, "Z Rotation" },
+    { 0xA36D02F2, 32, 0x10 | 0 << 8, "Hat" },
+};
+static void d_EnumObjects(void)                          /* (this, cb(DIDEVICEOBJECTINSTANCEA*, ref), ref, flags) */
+{
+    int i = (int)MEM32(A32(0) + 8);
+    uint32_t cb = A32(1), ref = A32(2), flags = A32(3) & 0xff;
+    seen("Device::EnumObjects");
+    if (i < JOY_FIRST)
+        RET(DI_OK, 4);
+    int n = (int)(sizeof JOY_OBJ / sizeof *JOY_OBJ) + HAL_PAD_BUTTONS;
+    for (int k = 0; k < n; k++) {
+        uint32_t g0, ofs, type;
+        char name[32];
+        if (k < (int)(sizeof JOY_OBJ / sizeof *JOY_OBJ)) {
+            g0 = JOY_OBJ[k].guid0, ofs = JOY_OBJ[k].ofs, type = JOY_OBJ[k].type;
+            snprintf(name, sizeof name, "%s", JOY_OBJ[k].name);
+        } else {
+            int b = k - (int)(sizeof JOY_OBJ / sizeof *JOY_OBJ);
+            g0 = 0xA36D02F0, ofs = 48u + (uint32_t)b, type = 4u | (uint32_t)b << 8;   /* GUID_Button, PSHBUTTON */
+            snprintf(name, sizeof name, "Button %d", b);
+        }
+        if (flags && !(type & flags))
+            continue;
+        uint32_t mark = hle_scratch_mark(), o = hle_scratch(0x13c);   /* DIDEVICEOBJECTINSTANCEA, DirectX 5 */
+        uint8_t *p = (uint8_t *)hle_ptr(o);
+        MEM32(o) = 0x13c;
+        MEM32(o + 4) = g0;
+        memcpy(p + 8, GUID_SysKeyboard + 4, 12);        /* the shared tail of the axis GUIDs */
+        p[8] = 0xf3, p[9] = 0xc9;
+        MEM32(o + 20) = ofs;
+        MEM32(o + 24) = type;
+        snprintf((char *)p + 32, 260, "%s", name);
+        uint32_t a[2] = { o, ref };
+        uint32_t go = hle_call_guest(cb, 2, a);
+        hle_scratch_release(mark);
+        if (!go)
+            break;
+    }
+    RET(DI_OK, 4);
+}
 static void d_GetProperty(void) { seen("Device::GetProperty"); RET(DI_OK, 3); }
-static void d_SetProperty(void) { seen("Device::SetProperty"); RET(DI_OK, 3); }
+static void d_SetProperty(void)                          /* (this, property, DIPROPHEADER*) */
+{
+    seen("Device::SetProperty");
+    if (A32(1) == 4 && A32(2)) {                         /* DIPROP_RANGE: lMin, lMax after the 16-byte header */
+        MEM32(A32(0) + 12) = MEM32(A32(2) + 16);
+        MEM32(A32(0) + 16) = MEM32(A32(2) + 20);
+    }
+    RET(DI_OK, 3);
+}
 static void d_Acquire(void) { seen("Device::Acquire"); RET(DI_OK, 1); }
 static void d_Unacquire(void) { seen("Device::Unacquire"); RET(DI_OK, 1); }
-const uint8_t *sr2_harness_keys(void);                  /* harness.c: the scenario's keys, or NULL */
 
-static void d_GetDeviceState(void)                       /* (this, size, data): the scenario's keys, else nothing */
+static void d_GetDeviceState(void)                       /* (this, size, data) */
 {
-    const uint8_t *keys = sr2_harness_keys();
+    uint32_t dev = A32(0), size = A32(1), data = A32(2);
+    int i = (int)MEM32(dev + 8);
     seen("Device::GetDeviceState");
-    if (A32(2) && A32(1) < 0x10000u)
-        memset(APTR(2), 0, A32(1));
-    if (keys && MEM32(A32(0) + 8) == 1 && A32(2) && A32(1) >= 256)   /* the keyboard */
-        memcpy(APTR(2), keys, 256);
+    if (!data || size >= 0x10000u)
+        RET(DIERR_INVALIDPARAM, 3);
+    hal_pump();
+    memset(hle_ptr(data), 0, size);
+    if (i == 1 && size >= 256)                           /* the keyboard */
+        memcpy(hle_ptr(data), hal_keyboard(), 256);
+    if (i >= JOY_FIRST && size >= 80) {                  /* DIJOYSTATE (or the start of DIJOYSTATE2) */
+        hal_pad p;
+        int32_t lo = (int32_t)MEM32(dev + 12), hi = (int32_t)MEM32(dev + 16);
+        if (hal_pad_state(i - JOY_FIRST, &p)) {
+            for (int a = 0; a < HAL_PAD_AXES; a++)
+                MEM32(data + 4u * (uint32_t)a) = (uint32_t)(lo + (int32_t)(((int64_t)p.axis[a] + 32768) * (hi - lo) / 65535));
+            MEM32(data + 32) = p.hat < 0 ? 0xffffffffu : (uint32_t)p.hat;
+            MEM32(data + 36) = MEM32(data + 40) = MEM32(data + 44) = 0xffffffffu;
+            for (int b = 0; b < HAL_PAD_BUTTONS; b++)
+                MEM8(data + 48u + (uint32_t)b) = p.button[b] ? 0x80 : 0;
+        }
+    }
     RET(DI_OK, 3);
 }
 static void d_GetDeviceData(void)                        /* (this, size, data, &count, flags): no event */
@@ -103,7 +198,7 @@ static void d_SetDataFormat(void) { seen("Device::SetDataFormat"); RET(DI_OK, 2)
 static void d_SetEventNotification(void) { seen("Device::SetEventNotification"); RET(DI_OK, 2); }
 static void d_SetCooperativeLevel(void) { seen("Device::SetCooperativeLevel"); RET(DI_OK, 3); }
 static void d_GetObjectInfo(void) { seen("Device::GetObjectInfo"); RET(DIERR_INVALIDPARAM, 4); }
-static void d_GetDeviceInfo(void)                        /* (this, &instance): the device it was created for (+8) */
+static void d_GetDeviceInfo(void)                        /* (this, &instance): the device it was created for */
 {
     seen("Device::GetDeviceInfo");
     if (!A32(1))
@@ -113,7 +208,7 @@ static void d_GetDeviceInfo(void)                        /* (this, &instance): t
 }
 static void d_RunControlPanel(void) { seen("Device::RunControlPanel"); RET(DI_OK, 3); }
 static void d_Initialize(void) { seen("Device::Initialize"); RET(DI_OK, 4); }
-/* IDirectInputDevice2A */
+/* IDirectInputDevice2A: no force feedback */
 static void d_CreateEffect(void) { seen("Device::CreateEffect"); RET(DIERR_INVALIDPARAM, 5); }
 static void d_EnumEffects(void) { seen("Device::EnumEffects"); RET(DI_OK, 4); }
 static void d_GetEffectInfo(void) { seen("Device::GetEffectInfo"); RET(DIERR_INVALIDPARAM, 3); }
@@ -155,10 +250,10 @@ static const win32hle_shim device_methods[] = {
     { NULL, NULL },
 };
 
-/* ---- IDirectInputA ---- */
+/* ---- IDirectInputA / IDirectInput2A ---- */
 static void i_QueryInterface(void)                       /* any IDirectInput*A: this object (IDirectInput2A's one method more is last) */
 {
-    fprintf(stderr, "[dinput] IDirectInputA::QueryInterface {%08x}\n", A32(1) ? (unsigned)MEM32(A32(1)) : 0u);
+    seen("IDirectInputA::QueryInterface");
     if (A32(2))
         MEM32(A32(2)) = A32(0);
     MEM32(A32(0) + 4)++;
@@ -169,26 +264,37 @@ static void i_Release(void) { RET(--MEM32(A32(0) + 4), 1); }
 static void i_CreateDevice(void)                         /* (this, guid, &device, outer) */
 {
     const uint8_t *g = (const uint8_t *)APTR(1);
-    fprintf(stderr, "[dinput] CreateDevice {%08x}\n", g ? (unsigned)MEM32(A32(1)) : 0u);
+    int which = -1;
+    uint8_t pg[16];
     if (!device_vtbl)
         device_vtbl = hle_com_vtable(device_methods);
-    int which = g && !memcmp(g, GUID_SysKeyboard, 16);
+    if (g && !memcmp(g, GUID_SysMouse, 16))
+        which = 0;
+    else if (g && !memcmp(g, GUID_SysKeyboard, 16))
+        which = 1;
+    for (int k = 0; g && which < 0 && k < hal_pad_count(); k++) {
+        pad_guid(pg, k);
+        if (!memcmp(g, pg, 16))
+            which = JOY_FIRST + k;
+    }
+    fprintf(stderr, "[dinput] CreateDevice {%08x} -> device %d\n", g ? (unsigned)MEM32(A32(1)) : 0u, which);
+    if (which < 0)
+        RET(DIERR_INVALIDPARAM, 4);
     if (A32(2)) {
-        uint32_t obj = hle_com_new(device_vtbl, 16);
+        uint32_t obj = hle_com_new(device_vtbl, DEV_SIZE);
         MEM32(obj + 8) = (uint32_t)which;
+        MEM32(obj + 12) = 0;
+        MEM32(obj + 16) = 65535;
         MEM32(A32(2)) = obj;
     }
     RET(DI_OK, 4);
 }
-/* (this, type, callback, ref, flags): the keyboard and the mouse, no joystick.
- * DIDEVICEINSTANCEA: size, guidInstance, guidProduct, devType, two names of
- * 260, guidFFDriver, usage page and usage: 0x244 bytes. */
-static void i_EnumDevices(void)
+static void i_EnumDevices(void)                          /* (this, type, callback, ref, flags) */
 {
     uint32_t type = A32(1), cb = A32(2), ref = A32(3);
-    fprintf(stderr, "[dinput] EnumDevices(type %u)\n", type);
-    for (int i = 0; i < 2; i++) {
-        if (type && type != (dev[i].type & 0xff))
+    fprintf(stderr, "[dinput] EnumDevices(type %u): %d pad(s)\n", type, hal_pad_count());
+    for (int i = 0; i < ndevices(); i++) {
+        if (type && type != (dev_type(i) & 0xff))
             continue;
         uint32_t mark = hle_scratch_mark(), di = hle_scratch(0x244);
         fill_instance(di, i);
@@ -234,7 +340,7 @@ static const win32hle_shim dinput_exports[] = {
     { NULL, NULL },
 };
 
-void sr2_dinput_register(void)
+void dinput_register(void)
 {
     win32hle_register(dinput_exports);
 }

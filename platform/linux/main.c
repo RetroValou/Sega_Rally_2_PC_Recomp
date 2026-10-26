@@ -7,9 +7,10 @@
 #include <stdlib.h>
 #include "host.h"
 #include "win32hle.h"
+#include "hal.h"
 
 void sr2_shims_register(void);           /* shims.c */
-void sr2_dinput_register(void);          /* dinput.c */
+void dinput_register(void);              /* src/dx6/dinput.c */
 void dx6_register(void);                 /* src/dx6/dx6.c */
 void sr2_harness_register(void);         /* harness.c */
 void sr2_harness_start(void);
@@ -23,9 +24,10 @@ int main(void)
      * DirectSound answered as the oracle answers them) */
     dx6_register();
     sr2_shims_register();
-    sr2_dinput_register();
+    dinput_register();
     sr2_harness_register();
     recomp_host_init();
+    hal_init("SEGA Rally Championship 2");
     if (recomp_host_boot_permissive(EXE)) {
         fprintf(stderr, "[sr2] cannot map %s (run in the game's folder)\n", EXE);
         return 1;
