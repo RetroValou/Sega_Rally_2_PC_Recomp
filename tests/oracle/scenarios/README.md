@@ -32,6 +32,9 @@ logcalls <name> <addr> <from> <to>     count, and log each call between two step
 capture <name> <addr> <N>              count, and capture the first N entries (registers, every readable
                                        page, the modules) into capture/ for the level-2 test
                                        (tests/emu/l2.py) (v8)
+capture @<file>                        the first entry of each function listed (relative to the scenario;
+                                       `0x<addr>` for the exe, `<Module.dll> 0x<preferred addr>` for a
+                                       DLL, armed where it is loaded) (v8)
 fpu                                    x87 control word and MXCSR in every trace line (v2)
 fpcw <word>                            load this x87 control word at the start of every step (v2)
 fpsite <name> <module> <addr> <mode> [<arg>] [st0|st1|st01]

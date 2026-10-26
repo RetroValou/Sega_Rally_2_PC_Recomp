@@ -53,7 +53,8 @@ Default regions when a scenario declares none: `rng` (`0x4cdc20`, 4),
 | `shot <name>` | screenshot taken (`TIMEOUT` if the runner did not answer) |
 | `dump <name> <addr> <len>` | memory written to `dump_<name>_<step>.bin` |
 | `call <name> from <ret>` | a `logcalls` function was entered, with its return address |
-| `capture <name> <k>: <pages> pages, <new> new` | version 8: `capture <name> <addr> <N>` took its k-th entry (files in `capture/`, tests/emu/l2.py) |
+| `capture <name> <k>: <pages> pages, <changed> changed, <new> new` | version 8: an entry captured (files in `capture/`, tests/emu/l2.py): `capture <name> <addr> <N>`'s k-th, or `capture @<list>`'s (k 0; name `f<addr>` for the exe, `<Module.dll>_<preferred addr>` for a DLL); the pages mapped, those changed since the previous capture, those whose content was new |
+| `capture module <Module.dll> at <base>: <n> sites armed` | version 8: a `capture @<list>`'s DLL functions armed where the module was loaded (at every load until captured) |
 | `alloc` / `palloc` / `valloc <bytes> at <addr> (step <n>)` | the hook allocated a block (the exe's malloc, the process heap, VirtualAlloc; version 4); the line is stamped one step later |
 | `cover 0x<addr>` | the first execution of a `cover` site (version 5); the byte is put back, the site never fires again |
 | `substitute 0x<addr> -> <entry>` / `substitute 0x<addr> calls <n>` | a `substitute` line installed (a jmp to sr2sub.dll), and at quit how many calls went through it (version 6); `ERROR substitute …` when it could not be installed. Instrumentation: left out of the comparison like `cover` |

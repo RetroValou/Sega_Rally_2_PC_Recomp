@@ -39,7 +39,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `tools/analysis/pe.py` | minimal PE reader shared by the scripts below |
 | `tools/analysis/missing_entries.py` | code pointers in data that Ghidra does not know as functions (seed candidates) |
 | `tools/analysis/vtables.py`, `com_calls.py`, `dx_guid_refs.py` (+ `dx_iids.txt`, the IIDs it looks for) | vtables, COM calls by object, DirectX GUIDs referenced |
-| `ghidra/run.sh` + `ListFunctions.py`, `DumpAll.py`, `Stats.py`, `HashFuncs.py`, `FindRefs.py`, `Dec.py`, `Range.py`, `Fails.py`, `FpCallers.py` | headless Ghidra: function list (with seeds), decompile all, statistics, function hashes, references, callers of FP sites; outputs go to `generated/` |
+| `ghidra/run.sh` + `ListFunctions.py`, `DumpAll.py`, `Stats.py`, `HashFuncs.py`, `FindRefs.py`, `Dec.py`, `Range.py`, `Fails.py`, `FpCallers.py`, `InstrList.py` | headless Ghidra: function list (with seeds), decompile all, statistics, function hashes, references, decompile given functions (or the one holding an address), callers of FP sites, every decoded instruction (level 0's decoder consensus); outputs go to `generated/` |
 | `tests/oracle/` (shared) | run the original under Wine with counters, call logs, dumps: the main way to observe behaviour |
 
 The Ghidra scripts are Jython (`# @runtime Jython`) and were written for

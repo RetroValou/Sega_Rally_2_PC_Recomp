@@ -157,5 +157,7 @@ only SR2_MSG's code can run.
 
 Note the export names: `MainMode.dll` exports `_MainModeInit@4` but is the
 mode-select screen, while `MSelect.dll` exports `_ModeSelectInit@4` and is
-the car/course selection 🔶 (by name and the patcher notes; not yet seen
-running).
+the car selection ✅ (seen running 2026-10-26: ARCADE, TIME ATTACK,
+10YEAR CHAMPIONSHIP, 2PLAYER BATTLE, CAR SETTINGS and CAR PROFILES load
+it, `traces/menus/`; its screens SELECT CAR, then SELECT TRANSMISSION,
+`traces/menus/ta/shots/`).
