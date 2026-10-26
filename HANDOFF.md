@@ -173,7 +173,8 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   COM and Wine call them from other threads, and the bridge is
   single-threaded (one private stack, global registers). Next: a
   thread-safe bridge (study/wip.md). SALU with the screen DLLs crashed
-  at step 1324 (being isolated).
+  at step 1324: sr2-patcher's position-independent code in ReplayGallery
+  (get-EIP) was lifted as an ordinary call; fixed in PCR-13, equal now.
 - M2b screen DLLs (2026-10-26): the 13 screen DLLs catalogued
   (`catalog.py --module`) and lifted; probe with the exe and all of them
   substituted (8 072 functions listed by `tests/oracle/make_list.py

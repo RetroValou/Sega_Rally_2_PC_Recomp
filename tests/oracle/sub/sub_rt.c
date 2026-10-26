@@ -341,6 +341,10 @@ recomp_func_t recomp_lookup(uint32_t va)
  * DLL code, exe code not lifted: the last two logged by sub_diag.c) */
 recomp_func_t recomp_lookup_import(uint32_t va)
 {
+    /* a constant target of the lift (a tail jump, get-EIP's) is a preferred
+     * address: where the module is now */
+    if (*SR2SUB_BASE != SR2SUB_PREFERRED && va - SR2SUB_PREFERRED < SR2SUB_SIZE)
+        va = SR2SUB_AT(va);
     diag_unlifted(va);
     icall_va = va;                      /* read at once by real_icall: one thread */
     return real_icall;

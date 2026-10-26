@@ -86,9 +86,13 @@ free register in the stubs), one recursive lock held while lifted code
 runs and released around every call out to real code (the g_* registers
 are only touched under it).
 
-**Screen DLLs on SALU**: crashed at step 1324, at an address in no module,
-after MainMode was freed and ReplayGallery loaded at the same base;
-being isolated (one module at a time).
+**Screen DLLs on SALU**: crashed at step 1324. MainMode alone: equal.
+ReplayGallery alone crashed in sr2-patcher's `.sr2` code, which finds its
+module's base by get-EIP (`call next; pop ecx`): pcrecomp lifted the call
+as an ordinary call (dummy return address), and a jump to its target ran
+real code, whose `pop` read the bridge's return address. PCR-13 now: the
+translator detects `call next` + `pop`, the lifter pushes BASE + offset
+and goes on. ReplayGallery alone on SALU: equal (459 functions).
 
 **Pass criterion.** probe (VendorLogo and SegaLogo load at its start)
 equal to its baseline with the module's functions substituted; a fault
