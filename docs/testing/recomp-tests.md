@@ -264,10 +264,11 @@ The central test of M1 and M2.
 - **No unknown indirect target** over the whole suite: every fallback hit
   is listed and becomes a seed (rules.md, indirect calls).
 - The recompiled build is deterministic: two runs identical.
-- **Portable mode** (docs/game/x87.md, owner's direction 2026-10-24) is
-  judged by its own criteria: the demos complete, times and car position
-  stay within the tolerances Test 4 of x87.md measures. Parity mode is
-  judged bit for bit.
+- **Portable mode** (design D10, 2026-10-26) is judged by its own
+  criteria, measured by `tests/oracle/replay_metrics.py`: first diverging
+  step, position and speed gaps over time, replay completed or not,
+  sector and lap time gaps against the header ("close", not bit-exact).
+  Parity mode is judged bit for bit, on the reference machine.
 
 ## Rules common to all levels
 

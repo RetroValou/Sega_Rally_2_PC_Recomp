@@ -206,11 +206,11 @@ its context.
       the recompiled build on an AMD CPU, on ARM, on another Intel
       generation; compare traces and the SALU gate with this PC's
       baselines (docs/issues.md § State depends on the CPU).
-- [ ] (M6, only if those differ) Intel's `rcpss`/`rsqrtss` estimates
-      emulated bit for bit: a table built on this CPU, checked on all 2³²
-      inputs. Lead: R. O'Callahan, "Emulating AMD approximate arithmetic
-      instructions on Intel" (2021): the result depends on the upper input
-      bits only.
+- [ ] (M6) The portable mode (D10, 2026-10-26): our own reproducible
+      `rcpss`/`rsqrtss` estimates and transcendentals; its gap to the
+      oracle measured (`replay_metrics.py`), not closed. Lead for the
+      estimates: R. O'Callahan, "Emulating AMD approximate arithmetic
+      instructions on Intel" (2021).
 
 ## Open questions (study/questions.md)
 
@@ -223,4 +223,6 @@ registers under Wine), #16.
 
 - (decided 2026-10-25) D9: pcrecomp stays the lifter, with our patches.
 - (decided 2026-10-25) The SSE estimates' half of D10: the recording
-  CPU's estimates bit for bit (docs/game/x87.md).
+  CPU's estimates bit for bit (docs/game/x87.md), now the parity mode.
+- (decided 2026-10-26) D10's two modes, parity and portable; the libm
+  risk; D12's limit on constrained 32-bit address spaces.

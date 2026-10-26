@@ -115,8 +115,10 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
 - Counting every call of `0x470fd0` as a step.
 - Diagnostic patches in the target (rules.md #18).
 - The HUD lap timer `0x5b227c` as a lap time.
-- 24-bit (`float`-only) arithmetic in the recompiled game, or a
-  tolerance-based portable mode for replays (D10).
+- 24-bit (`float`-only) arithmetic in the recompiled game (D10).
+- Holding the portable mode to bit-exactness, or a tolerance in the
+  parity mode (D10, 2026-10-26: parity bit-exact on the reference
+  machine, portable "close", measured).
 - Writing our own lifter (D9: pcrecomp kept, owner 2026-10-25).
 - Setting XMM registers from the hook's exception handler under Wine.
 - Exact `1/x`, `1/sqrtf` for the SSE estimates in a parity build (D10).

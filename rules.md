@@ -212,10 +212,12 @@ what is known about the game, with its proof, is in `docs/game/`.
   speed work come after the unoptimised output matches the oracle, never
   before. Flags are computed only where they are read, once parity holds.
 - **Floating point:** the game stores only `float`; differences come from x87
-  intermediates and a handful of transcendental instructions. The lifter has
-  two selectable modes — `float` (24-bit, what Windows gives with
-  `DDSCL_FPUSETUP`) and `double` rounded at every store (53-bit, what Wine
-  gives). **Parity runs use the mode that matches the oracle's** (53-bit).
+  intermediates, a handful of transcendental instructions and the SSE
+  estimates. x87 code is `double` rounded at every store (53-bit, what Wine
+  gives), never 24-bit. Two build modes (`docs/design.md` D10): **parity**
+  (the reference CPU's estimates and libm, bit-exact, the gates apply) and
+  **portable** (our own reproducible estimates and transcendentals,
+  measured as "close").
   No `-ffast-math`, `-ffp-contract=off` everywhere, `sin`/`cos`/`atan2`
   computed in `double` then rounded to `float`.
 - **The random generator is part of the state.** One linear congruential
@@ -312,7 +314,10 @@ Development is Linux-only. No step may require Windows.
 24. **A divergence is a bug in the lifter or in `analysis/` until the oracle's
     determinism has been re-checked** (rule 20). Report the first diverging
     step, not the last.
-25. **Replay gates, in this order:**
+25. **Replay gates, in this order** (in the **parity** build, on the
+    reference machine, bit-exact; the **portable** build is measured
+    instead: "close", by `tests/oracle/replay_metrics.py`, `docs/design.md`
+    D10):
     1. `SALU.SR2` (Muddy SS1, car 28, 3 laps, 10 335 frames, recorded under
        Proton at 53-bit): all 24 times equal the header, exactly
        (`tests/oracle/gate_salu.py`; the times are measured by the
