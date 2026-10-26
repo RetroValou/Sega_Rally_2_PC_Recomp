@@ -87,9 +87,16 @@ the ddraw recorder deterministic (two records identical).
       Started 2026-10-26 (`subst.py --cflags`): probe with every function
       at `-O0` equal; UBSan (`-fsanitize=undefined`, alignment and null
       left out: unaligned and low-address guest accesses are the guest's)
-      found one UB, the `idiv` dividend (PCR-11), then none. SALU,
-      attract and clang still to run.
+      found one UB, the `idiv` dividend (PCR-11), then none. SALU at
+      `-O0` and under UBSan: equal, no trap. Attract and clang still to
+      run.
 - [ ] Confirm or drop the candidates the coverage runs did not reach.
+- [ ] **Start-up code**: the hook installs at the first DirectInput call,
+      so what runs before (WinMain's start, the first initialisation) is
+      neither substituted nor measured. A proxy loaded at process start
+      (`winmm.dll`: the exe imports it, not a KnownDLL) could install it
+      earlier, but must forward every winmm export the MUSASHI DLLs use
+      (audio). Measure first how much exe code runs before the hook.
 - [ ] probe, SALU and the 12 ADV demos equal the oracle.
 
 ## M2b — the DLLs lifted, inside the original process (3–6 weeks)
