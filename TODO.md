@@ -110,6 +110,9 @@ the ddraw recorder deterministic (two records identical).
 - [ ] **D12**: a pcrecomp patch writing relocated addresses as
       `BASE_<module> + offset`; the hook fills `BASE_<module>` at load.
 - [ ] **Catalog, vtables and level 0 for the 31 DLLs**, their seeds.
+      Catalog done for the 13 screen DLLs (`catalog.py --module`, proofs:
+      both tools, exception tables, exports, direct calls); vtables and
+      level 0 for them still to do; MUSASHI and the MSG DLLs to do.
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
 - [ ] Screen DLLs shortest first, then the MUSASHI servers; same gates.

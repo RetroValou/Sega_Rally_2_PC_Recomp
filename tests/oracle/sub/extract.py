@@ -122,8 +122,12 @@ def main() -> int:
     else:
         roots = list(dict.fromkeys(f"sub_{int(a, 16):08X}" for a in args.addr))
         missing = [r for r in roots if r not in code]
-        if missing:
+        if missing and not args.module:
             raise SystemExit(f"not functions of the lift: {' '.join(missing)}")
+        # a module's list comes from its catalog, whose recoveries are not the
+        # translator's own: a function it did not lift stays real, counted
+        skipped["not lifted"] = len(missing)
+        roots = [r for r in roots if r in code]
         if args.closure:
             todo, seen = list(roots), set(roots)
             while todo:

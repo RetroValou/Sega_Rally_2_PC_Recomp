@@ -61,8 +61,18 @@ the list. probe with VendorLogo's 4 exports substituted (the game loaded
 it at 0x03090000): equal, 438 entries; SR2SUB_FAULT: diverges at step
 1451, caught.
 
-**Next.** VendorLogo's catalog (both recoveries per DLL, exports, seeds),
-then every one of its functions; SegaLogo; the other screen DLLs. MUSASHI
+**Screen DLLs (2026-10-26).** `catalog.py --module` (pcrecomp and Ghidra
+run on the DLL, its seeds, proof `export`): VendorLogo 348 verified,
+SegaLogo 356, Title 385, MainMode 400, ReplayGallery 461, AdvTelop 367,
+Options 413, MSelect 832, Record 492, Champagn 538, spcArcdll 306,
+PASSWORD 151, miscdll 103. All lifted (PCR-13) and compiling.
+`tests/oracle/make_list.py --screen`: 8 072 functions (exe + screen
+DLLs). probe with all of them: equal; SegaLogo (355), VendorLogo (347,
+loaded at the base SegaLogo had), Title (384), AdvTelop (366) ran lifted.
+A catalog function the translator did not lift stays real (counted).
+SALU and attract: running.
+
+**Next.** MUSASHI
 DLLs are loaded through COM (ole32), not the exe's LoadLibraryA: the hook
 will need another way to see them.
 
