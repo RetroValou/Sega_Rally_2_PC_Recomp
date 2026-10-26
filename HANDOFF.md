@@ -42,8 +42,10 @@ and SALU ×3 identical, gate 1 24/24 ×3, only `hook_md5` differs from the
 previous baselines, probe and SALU baselines rewritten): v7 plus every
 module load seen (LdrRegisterDllNotification, toolhelp), one
 substitution DLL per module, shared TLS slots for the bridges, threads
-reported as information. The attract baseline is still `efdfbf5a`'s
-(two runs with the new hook in progress, traces/attract_h73a).
+reported as information. The attract baseline rewritten with it from
+two identical runs (`traces/attract_h73a/1` and `2`, 31 700 steps,
+~3 100 s each beside other runs; only `hook_md5` differed from the old
+baseline).
 Before: hook `efdfbf5a…` (**v7**) qualified 2026-10-25 (`tests/oracle/hook/`:
 `sr2hook.c` core, `sr2hook_fp.c` FP study), trace format v7: v5's `cover`,
 `sr2h_now` for the ddraw recorder, 64 pending slots, a site disarmed
