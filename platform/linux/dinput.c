@@ -80,11 +80,16 @@ static void d_GetProperty(void) { seen("Device::GetProperty"); RET(DI_OK, 3); }
 static void d_SetProperty(void) { seen("Device::SetProperty"); RET(DI_OK, 3); }
 static void d_Acquire(void) { seen("Device::Acquire"); RET(DI_OK, 1); }
 static void d_Unacquire(void) { seen("Device::Unacquire"); RET(DI_OK, 1); }
-static void d_GetDeviceState(void)                       /* (this, size, data): nothing pressed */
+const uint8_t *sr2_harness_keys(void);                  /* harness.c: the scenario's keys, or NULL */
+
+static void d_GetDeviceState(void)                       /* (this, size, data): the scenario's keys, else nothing */
 {
+    const uint8_t *keys = sr2_harness_keys();
     seen("Device::GetDeviceState");
     if (A32(2) && A32(1) < 0x10000u)
         memset(APTR(2), 0, A32(1));
+    if (keys && MEM32(A32(0) + 8) == 1 && A32(2) && A32(1) >= 256)   /* the keyboard */
+        memcpy(APTR(2), keys, 256);
     RET(DI_OK, 3);
 }
 static void d_GetDeviceData(void)                        /* (this, size, data, &count, flags): no event */

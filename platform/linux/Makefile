@@ -11,6 +11,8 @@ LIFT  := $(GEN)/lift
 OUT   := $(ROOT)/build/linux
 OBJ   := $(OUT)/obj
 RT_H  := $(PCR)/recomp32/recomp_types.h
+# the exe's lift probes the entries harness.c watches (pcrecomp PCR-17)
+WATCH := -DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u
 CC    := gcc
 # parity build (design D10): the CPU's SSE estimates; no fast-math, no contraction
 FP    := -g -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
@@ -19,7 +21,7 @@ LIBS  := $(shell pkg-config --libs sdl2 SDL2_ttf) -lpthread -lm
 
 LIFT_C := $(wildcard $(LIFT)/recomp_*.c)
 HLE_C  := $(filter-out %_selftest.c,$(wildcard $(HLE)/*.c))
-OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/dx6.o
+OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/dx6.o $(OBJ)/harness.o $(OBJ)/sr2trace.o
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -44,7 +46,7 @@ $(foreach m,$(DLLS),$(eval $(call MODULE,$(m))))
 
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -w $(FP) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 -O1 -w $(FP) $(WATCH) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
@@ -54,9 +56,13 @@ $(OBJ)/dx6.o: $(ROOT)/src/dx6/dx6.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
+$(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Makefile
+	@mkdir -p $(dir $@)
+	$(CC) -O1 -Wall -Wextra -I$(ROOT)/src/trace -c $< -o $@
+
 $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -c $< -o $@
 
 clean:
 	rm -rf $(OBJ) $(OUT)/sr2 $(OUT)/mods
