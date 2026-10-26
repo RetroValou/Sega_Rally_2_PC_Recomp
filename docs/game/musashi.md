@@ -25,6 +25,21 @@ CLSIDs 🔶 (patcher manifest); imports ✅ (pefile). `MUSASHI\SR2.dll` is the
 launcher's settings page, unused by the game. Only MGameD3D, MGInput,
 MGSound and MGNetWk touch DirectX ✅.
 
+Which servers the game creates ✅ (read 2026-10-26, patched files: the
+CLSID bytes and the code that refers to their address):
+- **MEvent**: its CLSID is in six MUSASHI modules (a CLSID table they
+  share) but no code of the exe or of any module refers to it, MStream
+  included: nothing creates it. Never loaded in any scenario.
+- **MStream** (`MUSASHI.MStreamingFile`): created only by MGSound, in the
+  vtable method `0x10006d90` (CLSID referred to at `0x10006dae`). That
+  method never ran in our scenarios (no lifted hit in any run): the
+  oracle's prefix has no audio (rules.md #17), so MGSound opens no
+  stream. Question #19.
+- **SR2.dll**: no module names it but itself; the game never loads it
+  (the external launcher's page).
+These three are catalogued, lifted and compiled like the others, and
+untested by the scenarios as they stand.
+
 Interface pointers in the exe 🔶: MGameD3D `0x50b118`, MGameGL `0x50b114`,
 renderer `0x50b110`, sound object `0x50b12c`, MGNetWk `0x4eac0c`, input
 manager `0x50b120`, unidentified `0x50b11c`, `0x50b124` (the latter is called

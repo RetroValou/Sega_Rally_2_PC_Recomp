@@ -122,8 +122,12 @@ the ddraw recorder deterministic (two records identical).
       their module.
 - [ ] Screen DLLs shortest first, then the MUSASHI servers; same gates.
       probe, SALU (gate 1) and attract with all of them: equal
-      (2026-10-26). To redo with the catalogs extended by vtables and
-      seeds (11 672 functions, SR2_MSG.dll included).
+      (2026-10-26), also with the extended catalogs (11 672 functions);
+      menus equal too. Recorded by the owner: arcade, champ10_1
+      (baselines after the requalification).
+- [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
+      before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
+      MEvent are never loaded; MStream needs audio (question #19, M5).
 - [ ] The 19 `BINDATA/CAR` demos: who plays them (question #17), then as
       scenarios.
 

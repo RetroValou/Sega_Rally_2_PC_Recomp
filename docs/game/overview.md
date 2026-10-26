@@ -132,6 +132,18 @@ BMPs). 31 `.REP` demos: 19 in `BINDATA/CAR`, 12 in `BINDATA/ADV` ✅.
 | `MSG_*`, `SR2_MSG` | — (resources only) | KERNEL32 |
 | `MUSASHI\*` | `DllGetClassObject`, `DllCanUnloadNow`, `DllMain`, `DllRegisterServer`, `DllUnregisterServer` (+ `_CreateGameNetwork@4` in MGNetWk) | MGameD3D: DDRAW; MGInput: DINPUT; MGSound: DSOUND; MGAudio: WINMM; MGNetWk: DPLAYX |
 
+Modules no game scenario executes ✅ (read 2026-10-26, patched build;
+none of them was ever loaded during a substituted run):
+- `miscdll.dll`: loaded by the exe's CPU check `0x444be0` at start-up
+  (`CheckKatmai`), before the test hook exists (it is installed at the
+  first DirectInput call): its code runs, but before any substitution can
+  be installed. Its test is level 2 (Unicorn, recomp-tests.md).
+- `spcArcdll.dll`: a Debug build (`E:\RallyRH\spcArcdll\Debug`); no other
+  module names it: the game never loads it.
+- `MUSASHI\SR2.dll`, `MEvent.dll`, `MStream.dll`: docs/game/musashi.md
+  (the launcher's page; created by no code; streamed sound only).
+All are catalogued, lifted and compiled like the others.
+
 The message DLLs ✅ (read 2026-10-26, patched build): the seven have the
 same `.text` (one SHA-256), a statically linked multithreaded C runtime
 and no export; their strings are resources. The exe names only

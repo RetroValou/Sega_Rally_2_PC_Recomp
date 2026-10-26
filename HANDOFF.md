@@ -205,6 +205,13 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   on a scripted race: same keys, replay identical). The owner will record
   an arcade race and a 10-year championship. Keys (owner): arrows steer,
   X accelerate (measured), C brake, UP/DOWN gears, V view.
+- Second recording (2026-10-26): `scenarios/champ10_1.txt`, the owner's
+  10-year championship (24 374 steps, 1 601 key changes): 4 races,
+  CHAMPAGN.DLL (podium), record.dll, ReplayGallery, EXIT. Replays running.
+- Modules no scenario executes (2026-10-26, read): miscdll (start-up CPU
+  check, before the hook: level 2 instead), spcArcdll (Debug build,
+  never loaded), SR2.dll (launcher page), MEvent (created by no code),
+  MStream (MGSound's streamed sound only, no audio in the oracle: #19).
 - First recording (2026-10-26): `scenarios/arcade.txt`, the owner's arcade
   race (16 417 steps, 854 key changes, menus → race → EXIT; PASSWORD.dll
   loads at EXIT). Two headless replays identical (trace, 875 events). The
