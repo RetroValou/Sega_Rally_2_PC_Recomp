@@ -1,7 +1,9 @@
 /* Unit test of src/trace/sr2trace.c: scenario parsing, key timing, trace and
  * dump output, counters. No game needed (fake guest memory). */
+#define _DEFAULT_SOURCE                 /* realpath, PATH_MAX */
 #include "sr2trace.h"
 
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -225,6 +227,26 @@ int main(int argc, char **argv)
         fputs("capture cap 0x2000\n", f);       /* N missing */
         fclose(f);
         CHECK(sr2t_load(&t2, path, err, sizeof err) != 0);
+        /* capture @<file>: one-shot sites from a list relative to the scenario */
+        snprintf(path, sizeof path, "%s/capture.list", dir);
+        f = fopen(path, "w");
+        fputs("# functions\n0x3000\n\n0x1000  # first\n", f);
+        fclose(f);
+        snprintf(path, sizeof path, "%s/capture.txt", dir);
+        f = fopen(path, "w");
+        fputs("capture @capture.list\n1 quit\n", f);
+        fclose(f);
+        CHECK(sr2t_load(&t2, path, err, sizeof err) == 0);
+        CHECK(t2.cover_capture == 1 && t2.ncovers == 2 && t2.covers[0] == 0x1000 && t2.covers[1] == 0x3000);
+        {                                       /* an absolute list path, as run.py writes it in a slot */
+            char list[PATH_MAX + 32], abs[PATH_MAX];
+            CHECK(realpath(dir, abs) != NULL);
+            snprintf(list, sizeof list, "%s/capture.list", abs);
+            f = fopen(path, "w");
+            fprintf(f, "capture @%s\n1 quit\n", list);
+            fclose(f);
+            CHECK(sr2t_load(&t2, path, err, sizeof err) == 0 && t2.ncovers == 2);
+        }
     }
 
 

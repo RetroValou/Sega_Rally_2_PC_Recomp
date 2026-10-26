@@ -156,12 +156,15 @@ def start_xvfb(slot: int) -> tuple[subprocess.Popen, str]:
 
 def slot_scenario(scenario: Path, slot: int) -> Path:
     """The scenario at a fixed path in the slot (SR2H_SCENARIO has the same
-    length in every run), its relative includes made absolute."""
+    length in every run), its relative includes and capture lists made
+    absolute."""
     lines = []
     for line in scenario.read_text().splitlines():
         words = line.split("#", 1)[0].split()
         if len(words) == 2 and words[0] == "include" and not words[1].startswith("/"):
             line = f"include {(scenario.parent / words[1]).resolve()}"
+        elif len(words) == 2 and words[0] == "capture" and words[1].startswith("@") and not words[1][1:].startswith("/"):
+            line = f"capture @{(scenario.parent / words[1][1:]).resolve()}"
         lines.append(line)
     dest = slot_dir(slot) / "scenario.txt"
     dest.write_text("\n".join(lines) + "\n")

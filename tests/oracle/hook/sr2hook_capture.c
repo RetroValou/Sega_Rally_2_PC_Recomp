@@ -7,7 +7,12 @@
  * those of the function's first instruction and [esp] its return address):
  *   <outdir>/capture/<name>_<k>.ctx   the CONTEXT, the thread's TEB address,
  *                                     the step;
- *   <outdir>/capture/<name>_<k>.map   one line per page: address, hash;
+ *   <outdir>/capture/<name>_<k>.map   the pages that changed since the
+ *                                     previous capture: address, hash,
+ *                                     protection (hash 0: no longer mapped);
+ *   <outdir>/capture/order.txt        "<name> <k>" per capture, in order:
+ *                                     a capture's whole map is the deltas
+ *                                     before it applied in that order;
  *   <outdir>/capture/<name>_<k>.mods  the loaded modules: base, size, name;
  *   <outdir>/capture/pages.pack       the pages' bytes, each content once,
  *   <outdir>/capture/pages.idx        and where: hash, offset.
@@ -23,8 +28,11 @@
 
 #define PAGE 4096u
 #define TABLE (1u << 21)                /* stored hashes: open addressing */
+#define NPAGES 0x80000u                 /* pages below 0x80000000 */
 
 static uint64_t *table;                 /* hash of every stored page, 0 = empty */
+static uint64_t *last;                  /* the previous capture's hash of each page, 0 = not mapped */
+static HANDLE order;
 static HANDLE pack, idx;
 static uint64_t pack_off;
 static uint8_t *page_buf;
@@ -87,10 +95,13 @@ static int init(void)
     snprintf(dir, sizeof dir, "%s\\capture", outdir);
     CreateDirectoryA(dir, NULL);
     table = VirtualAlloc(NULL, TABLE * sizeof *table, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    last = VirtualAlloc(NULL, NPAGES * sizeof *last, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    order = open_out("order.txt", CREATE_ALWAYS);
     page_buf = VirtualAlloc(NULL, PAGE, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
     pack = open_out("pages.pack", CREATE_ALWAYS);
     idx = open_out("pages.idx", CREATE_ALWAYS);
-    if (!table || !page_buf || pack == INVALID_HANDLE_VALUE || idx == INVALID_HANDLE_VALUE) {
+    if (!table || !last || !page_buf || pack == INVALID_HANDLE_VALUE || idx == INVALID_HANDLE_VALUE ||
+        order == INVALID_HANDLE_VALUE) {
         table = NULL;
         sr2t_event(&T, "ERROR capture: cannot set up %s", dir);
         return 0;
@@ -98,22 +109,33 @@ static int init(void)
     return 1;
 }
 
-/* the page's bytes as the game has them: the hook's breakpoints undone */
+/* the page's bytes as the game has them: the hook's breakpoints undone
+ * (its int3 sites, and the one-shot cover/capture sites still armed) */
 static void page_copy(uint32_t base)
 {
-    int i;
+    int i, lo = 0, hi = T.ncovers;
     memcpy(page_buf, (const void *)(uintptr_t)base, PAGE);
     for (i = 0; i < nsites; i++) {
         uint32_t at = (uint32_t)(uintptr_t)sites[i].at;
         if (sites[i].armed && at - base < PAGE && page_buf[at - base] == 0xcc)
             page_buf[at - base] = sites[i].byte;
     }
+    while (lo < hi) {                   /* T.covers is sorted: the first one in the page */
+        int mid = (lo + hi) / 2;
+        if (T.covers[mid] < base)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    for (i = lo; i < T.ncovers && T.covers[i] - base < PAGE; i++)
+        if (page_buf[T.covers[i] - base] == 0xcc)
+            page_buf[T.covers[i] - base] = cover_byte[i];
 }
 
-void capture_entry(sr2t_counter *c, CONTEXT *ctx)
+void capture_at(const char *name, uint32_t k, CONTEXT *ctx)
 {
     char file[SR2T_NAME + 16];
-    uint32_t k = c->n - 1, addr = 0x10000, pages = 0, fresh = 0, teb;
+    uint32_t addr = 0x10000, pages = 0, fresh = 0, delta = 0, teb, p;
     MEMORY_BASIC_INFORMATION mi;
     HANDLE map, ctxf, mods, snap;
     MODULEENTRY32 me;
@@ -121,39 +143,61 @@ void capture_entry(sr2t_counter *c, CONTEXT *ctx)
     if (!init())
         return;
     __asm__ volatile("movl %%fs:0x18, %0" : "=r"(teb));
-    snprintf(file, sizeof file, "%s_%u.ctx", c->name, k);
+    snprintf(file, sizeof file, "%s_%u.ctx", name, k);
     ctxf = open_out(file, CREATE_ALWAYS);
     put(ctxf, ctx, sizeof *ctx);
     put(ctxf, &teb, 4);
     put(ctxf, &T.frame, 4);
     CloseHandle(ctxf);
 
-    snprintf(file, sizeof file, "%s_%u.map", c->name, k);
+    snprintf(file, sizeof file, "%s_%u.map", name, k);
     map = open_out(file, CREATE_ALWAYS);
-    while (addr < 0x7fff0000u && VirtualQuery((void *)(uintptr_t)addr, &mi, sizeof mi)) {
-        uint32_t base = (uint32_t)(uintptr_t)mi.BaseAddress, end = base + (uint32_t)mi.RegionSize, p;
-        int readable = mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) && mi.Protect;
-        if (readable && !(table && (uint32_t)(uintptr_t)table - base < end - base))
-            for (p = base; p < end; p += PAGE) {
-                uint64_t h;
-                page_copy(p);
-                h = page_hash(page_buf);
-                if (!stored(h)) {
-                    put(pack, page_buf, PAGE);
-                    putf(idx, "%016llx %llu\n", (unsigned long long)h, (unsigned long long)pack_off);
-                    pack_off += PAGE;
-                    fresh++;
+    /* `seen`: one bit per page mapped now (VirtualAlloc'd once), to find the
+     * pages gone since the previous capture */
+    {
+        static uint8_t *seen;
+        if (!seen)
+            seen = VirtualAlloc(NULL, NPAGES / 8, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+        memset(seen, 0, NPAGES / 8);
+        while (addr < 0x7fff0000u && VirtualQuery((void *)(uintptr_t)addr, &mi, sizeof mi)) {
+            uint32_t base = (uint32_t)(uintptr_t)mi.BaseAddress, end = base + (uint32_t)mi.RegionSize;
+            int readable = mi.State == MEM_COMMIT && !(mi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) && mi.Protect;
+            /* the hook's own tables are left out: they are not the game's */
+            int ours = (uint32_t)(uintptr_t)table - base < end - base || (uint32_t)(uintptr_t)last - base < end - base ||
+                       (uint32_t)(uintptr_t)seen - base < end - base;
+            if (readable && !ours)
+                for (p = base; p < end; p += PAGE) {
+                    uint64_t h;
+                    page_copy(p);
+                    h = page_hash(page_buf);
+                    if (!stored(h)) {
+                        put(pack, page_buf, PAGE);
+                        putf(idx, "%016llx %llu\n", (unsigned long long)h, (unsigned long long)pack_off);
+                        pack_off += PAGE;
+                        fresh++;
+                    }
+                    seen[p >> 15] |= (uint8_t)(1u << (p >> 12 & 7));
+                    if (last[p >> 12] != h) {
+                        putf(map, "%08x %016llx %x\n", p, (unsigned long long)h, (unsigned)mi.Protect);
+                        last[p >> 12] = h;
+                        delta++;
+                    }
+                    pages++;
                 }
-                putf(map, "%08x %016llx %x\n", p, (unsigned long long)h, (unsigned)mi.Protect);
-                pages++;
+            if (end <= addr)
+                break;
+            addr = end;
+        }
+        for (p = 0; p < NPAGES; p++)                    /* pages gone since the previous capture */
+            if (last[p] && !(seen[p >> 3] & (1u << (p & 7)))) {
+                putf(map, "%08x 0 0\n", p << 12);
+                last[p] = 0;
+                delta++;
             }
-        if (end <= addr)
-            break;
-        addr = end;
     }
     CloseHandle(map);
 
-    snprintf(file, sizeof file, "%s_%u.mods", c->name, k);
+    snprintf(file, sizeof file, "%s_%u.mods", name, k);
     mods = open_out(file, CREATE_ALWAYS);
     snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
     me.dwSize = sizeof me;
@@ -164,5 +208,6 @@ void capture_entry(sr2t_counter *c, CONTEXT *ctx)
     if (snap != INVALID_HANDLE_VALUE)
         CloseHandle(snap);
     CloseHandle(mods);
-    sr2t_event(&T, "capture %s %u: %u pages, %u new", c->name, k, pages, fresh);
+    putf(order, "%s %u\n", name, k);
+    sr2t_event(&T, "capture %s %u: %u pages, %u changed, %u new", name, k, pages, delta, fresh);
 }

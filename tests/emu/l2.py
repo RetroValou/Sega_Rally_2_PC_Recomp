@@ -24,6 +24,8 @@ from __future__ import annotations
 import argparse
 import ctypes
 import json
+import os
+import re
 import struct
 import subprocess
 import sys
@@ -42,10 +44,47 @@ UC_GPR = {"eax": X.UC_X86_REG_EAX, "ecx": X.UC_X86_REG_ECX, "edx": X.UC_X86_REG_
           "esp": X.UC_X86_REG_ESP, "ebp": X.UC_X86_REG_EBP, "esi": X.UC_X86_REG_ESI, "edi": X.UC_X86_REG_EDI}
 
 
+class Pages:
+    """A capture folder's pages: where each content is in the pack, and the
+    captures in order (order.txt), each map a delta on the previous one"""
+
+    def __init__(self, folder: Path):
+        self.folder, self.pack = folder, folder / "pages.pack"
+        self.offsets = {}
+        for line in (folder / "pages.idx").read_text().splitlines():
+            h, off = line.split()
+            self.offsets[h] = int(off)
+        order = folder / "order.txt"
+        self.order = [(n, int(k)) for n, k in (l.split() for l in order.read_text().splitlines())] if order.exists() \
+            else sorted((c.stem.rsplit("_", 1)[0], int(c.stem.rsplit("_", 1)[1])) for c in folder.glob("*.ctx"))
+
+    def maps(self, upto: int | None = None):
+        """(name, k, {address: (hash, protection)}) for each capture in order;
+        the dict is updated in place from one capture to the next"""
+        m: dict[int, tuple[str, int]] = {}
+        for i, (name, k) in enumerate(self.order):
+            if upto is not None and i > upto:
+                return
+            for line in (self.folder / f"{name}_{k}.map").read_text().splitlines():
+                a, h, prot = line.split()
+                if h == "0":
+                    m.pop(int(a, 16), None)
+                else:
+                    m[int(a, 16)] = (h, int(prot, 16))
+            yield name, k, m
+
+    def map_of(self, name: str, k: int) -> dict[int, tuple[str, int]]:
+        for n, kk, m in self.maps():
+            if (n, kk) == (name, k):
+                return dict(m)
+        raise SystemExit(f"{name} {k}: not a capture of {self.folder}")
+
+
 class Capture:
     """One captured entry: registers, pages, modules"""
 
-    def __init__(self, folder: Path, name: str, k: int):
+    def __init__(self, folder: Path, name: str, k: int, pages: Pages | None = None,
+                 pagemap: dict[int, tuple[str, int]] | None = None):
         raw = (folder / f"{name}_{k}.ctx").read_bytes()
         self.ctx = raw[:CTX_SIZE]
         self.teb, self.step = struct.unpack_from("<II", raw, CTX_SIZE)
@@ -53,15 +92,12 @@ class Capture:
         self.regs = dict(zip(GPR, vals))
         self.floatsave = self.ctx[CTX_FLOATSAVE:CTX_FLOATSAVE + 112]
         self.fxsave = self.ctx[CTX_EXT:CTX_EXT + 512]
-        offsets = {}
-        for line in (folder / "pages.idx").read_text().splitlines():
-            h, off = line.split()
-            offsets[h] = int(off)
-        self.pack = folder / "pages.pack"
-        self.pages = []                                   # (address, offset in the pack, protection)
-        for line in (folder / f"{name}_{k}.map").read_text().splitlines():
-            a, h, prot = line.split()
-            self.pages.append((int(a, 16), offsets[h], int(prot, 16)))
+        pages = pages or Pages(folder)
+        pagemap = pagemap if pagemap is not None else pages.map_of(name, k)
+        self.pack = pages.pack
+        self.hashes = pagemap
+        # (address, offset in the pack, protection)
+        self.pages = [(a, pages.offsets[h], prot) for a, (h, prot) in sorted(pagemap.items())]
         self.modules = []
         for line in (folder / f"{name}_{k}.mods").read_text().splitlines():
             base, size, mod = line.split(None, 2)
@@ -242,12 +278,24 @@ def run_original(cap: Capture, entry: int, game: set[str], limit: int = 50_000_0
     uc.hook_add(UC_HOOK_CODE, on_code)
     uc.hook_add(UC_HOOK_MEM_WRITE, on_write)
     uc.hook_add(UC_HOOK_MEM_UNMAPPED, on_unmapped)
+    # the return: the return address with the entry's stack popped. The
+    # address alone is not enough: a callback can come back through the same
+    # call site from deeper in the stack (0x417bd0, a virtual method)
+    done_esp = cap.regs["esp"] + 4
+    state["returned"] = False
+
+    def on_return(uc, addr, size, _):
+        if uc.reg_read(X.UC_X86_REG_ESP) >= done_esp:
+            state["returned"] = True
+            uc.emu_stop()
+
+    uc.hook_add(UC_HOOK_CODE, on_return, begin=ret, end=ret)
     try:
-        uc.emu_start(entry, ret, count=limit)
+        uc.emu_start(entry, 0, count=limit)
     except UcError as e:
         state["stop"] = state["stop"] or f"unicorn: {e}"
     pc = uc.reg_read(X.UC_X86_REG_EIP)
-    if state["stop"] is None and pc != ret:
+    if state["stop"] is None and not state["returned"]:
         state["stop"] = f"instruction limit ({limit}) at 0x{pc:08x}"
     out = {"entry": f"0x{entry:08x}", "return_to": f"0x{ret:08x}", "step": cap.step,
            "instructions": state["count"], "stop": state["stop"],
@@ -297,14 +345,64 @@ HOST = ROOT / "build" / "emu" / "exe" / "l2host"
 LEVEL2 = ROOT / "generated" / "report" / "level2.txt"
 
 
-def run_lifted(folder: Path, name: str, k: int, entry: int) -> dict:
-    """the lifted function under tests/emu/l2host (make -C tests/emu builds it)"""
+def run_lifted(cap: "Capture", folder: Path, name: str, k: int, entry: int, mapfile: Path) -> dict:
+    """the lifted function under tests/emu/l2host (make -C tests/emu builds
+    it), given the capture's whole map in mapfile"""
     if not HOST.exists():
         subprocess.run(["make", "-s", "-j8", "-C", str(ROOT / "tests" / "emu")], check=True)
-    r = subprocess.run([str(HOST), str(folder), name, str(k), f"0x{entry:08x}"], capture_output=True, text=True)
+    mapfile.write_text("".join(f"{a:08x} {h} {p:x}\n" for a, (h, p) in sorted(cap.hashes.items())))
+    r = subprocess.run([str(HOST), str(folder), name, str(k), f"0x{entry:08x}", str(mapfile)],
+                       capture_output=True, text=True)
     if r.returncode:
         return {"stop": f"l2host failed: {r.stderr.strip()[-200:]}"}
     return json.loads(r.stdout)
+
+
+_lift_graph: dict[int, tuple[set[int], bool]] | None = None
+
+
+def lift_graph() -> dict[int, tuple[set[int], bool]]:
+    """the exe's lift: each function's direct callees, and whether its body
+    stores the x87 status word in ax (fnstsw/fstsw ax)"""
+    global _lift_graph
+    if _lift_graph is None:
+        import re
+        head = re.compile(r"^void sub_([0-9A-F]{8})\(void\) \{$", re.M)
+        _lift_graph = {}
+        for f in (ROOT / "generated" / "pcrecomp" / "lift").glob("recomp_[0-9]*.c"):
+            text = f.read_text()
+            for m in head.finditer(text):
+                body = text[m.end():text.find("\n}\n", m.end())]
+                callees = {int(x, 16) for x in re.findall(r"\bsub_([0-9A-F]{8})\b", body)}
+                _lift_graph[int(m.group(1), 16)] = (callees, bool(re.search(r"f(n)?stsw ax", body)))
+    return _lift_graph
+
+
+def stores_status_word(entry: int) -> bool:
+    """fnstsw ax in the function or in a function it calls, transitively"""
+    graph, seen, todo = lift_graph(), set(), [entry]
+    while todo:
+        f = todo.pop()
+        if f in seen or f not in graph:
+            continue
+        seen.add(f)
+        callees, fnstsw = graph[f]
+        if fnstsw:
+            return True
+        todo += callees
+    return False
+
+
+def known_difference(diff: list[str], entry: int) -> str | None:
+    """A difference documented as harmless (patches/modification_pc_recomp.md):
+    only eax, only its low 16 bits, after an `fnstsw ax` (the lifted status
+    word has no TOP field; the game tests C0/C2/C3 only, which match).
+    Anything else is not explained here."""
+    if len(diff) == 1 and diff[0].startswith("eax: "):
+        a, b = (int(x, 16) for x in re.findall(r"0x([0-9a-f]+)", diff[0]))
+        if (a ^ b) >> 16 == 0 and stores_status_word(entry):
+            return "pass (known: fnstsw)"
+    return None
 
 
 def bytes_of(changed: list) -> dict[int, int]:
@@ -340,42 +438,61 @@ def differences(a: dict, b: dict, dead: tuple[int, int]) -> list[str]:
     return out
 
 
-def check(folder: Path) -> int:
-    """every capture of the folder, both sides; level2.txt gets the functions
-    whose every capture agrees"""
+def check_chunk(args: tuple[Path, int, int]) -> list[tuple[str, int, int, int, str, list[str], int]]:
+    """captures lo..hi-1 of the folder's order: (name, k, entry, step,
+    verdict, differences, instructions) each"""
+    folder, lo, hi = args
     game = game_module_names(ROOT)
-    entries = {}                                          # name -> entry address
-    for ctx in sorted(folder.glob("*.ctx")):
-        name, k = ctx.stem.rsplit("_", 1)
-        entries.setdefault(name, []).append(int(k))
-    passed, results = set(), {}
-    for name, ks in sorted(entries.items()):
-        verdicts = []
-        for k in sorted(ks):
-            cap = Capture(folder, name, k)
-            entry = cap.regs["eip"]
-            a, b = run_original(cap, entry, game), run_lifted(folder, name, k, entry)
-            limit = struct.unpack("<I", bytes(uc_orig(cap, cap.teb + 8 + i) for i in range(4)))[0]  # TEB StackLimit
-            final_esp = int(a["regs"]["esp"], 16) if a.get("regs") else cap.regs["esp"]
-            diff = differences(a, b, (limit, final_esp))
-            pure = not (a.get("stop") or "").startswith("not pure")
-            verdict = "pass" if not diff else "not pure" if not pure else "FAIL"
-            verdicts.append(verdict)
-            print(f"[l2] {name} #{k} (0x{entry:08x}, step {cap.step}, {a.get('instructions')} instructions): {verdict}")
+    pages = Pages(folder)
+    tmp = ROOT / "build" / "emu" / f"map_{lo}.txt"
+    out = []
+    for i, (name, k, m) in enumerate(pages.maps(upto=hi - 1)):
+        if i < lo:
+            continue
+        cap = Capture(folder, name, k, pages, m)
+        entry = cap.regs["eip"]
+        a, b = run_original(cap, entry, game), run_lifted(cap, folder, name, k, entry, tmp)
+        limit = struct.unpack("<I", bytes(uc_orig(cap, cap.teb + 8 + j) for j in range(4)))[0]  # TEB StackLimit
+        final_esp = int(a["regs"]["esp"], 16) if a.get("regs") else cap.regs["esp"]
+        diff = differences(a, b, (limit, final_esp))
+        pure = not (a.get("stop") or "").startswith("not pure")
+        verdict = ("pass" if not diff else "not pure" if not pure
+                   else known_difference(diff, entry) or "FAIL")
+        out.append((name, k, entry, cap.step, verdict, diff, a.get("instructions")))
+    tmp.unlink(missing_ok=True)
+    return out
+
+
+def check(folder: Path, jobs: int) -> int:
+    """every capture of the folder, both sides, in parallel; level2.txt gets
+    the functions whose every capture agrees"""
+    import concurrent.futures
+    n = len(Pages(folder).order)
+    step = max(1, -(-n // (jobs * 4)))
+    chunks = [(folder, lo, min(n, lo + step)) for lo in range(0, n, step)]
+    rows = []
+    with concurrent.futures.ProcessPoolExecutor(max_workers=jobs) as pool:
+        for part in pool.map(check_chunk, chunks):
+            rows += part
+    by_entry: dict[int, list[str]] = {}
+    for name, k, entry, stepno, verdict, diff, count in rows:
+        by_entry.setdefault(entry, []).append(verdict)
+        if not verdict.startswith("pass") or n <= 30:
+            print(f"[l2] {name} #{k} (0x{entry:08x}, step {stepno}, {count} instructions): {verdict}")
             for d in diff[:6]:
                 print(f"       {d}")
-        results[name] = verdicts
-        if verdicts and all(v == "pass" for v in verdicts):
-            passed.add(f"0x{Capture(folder, name, min(ks)).regs['eip']:08x}")
+    passed = {f"0x{e:08x}" for e, v in by_entry.items() if all(x.startswith("pass") for x in v)}
+    known = {e for e, v in by_entry.items() if any(x.startswith("pass (known") for x in v)}
+    failed = {e for e, v in by_entry.items() if "FAIL" in v}
+    impure = {e for e, v in by_entry.items() if "not pure" in v and e not in failed}
     if passed:
         have = set(LEVEL2.read_text().split()) if LEVEL2.exists() else set()
         LEVEL2.parent.mkdir(parents=True, exist_ok=True)
         LEVEL2.write_text("".join(f"{a}\n" for a in sorted(have | passed, key=lambda a: int(a, 16))))
-    fails = sum(v.count("FAIL") for v in results.values())
-    print(f"[l2] {len(results)} functions: {len(passed)} pass, "
-          f"{sum(1 for v in results.values() if 'FAIL' in v)} fail, "
-          f"{sum(1 for v in results.values() if 'not pure' in v and 'FAIL' not in v)} not pure")
-    return 1 if fails else 0
+    print(f"[l2] {len(rows)} captures, {len(by_entry)} functions: {len(passed)} pass "
+          f"({len(known)} of them with the known fnstsw difference), {len(failed)} fail, "
+          f"{len(impure)} not pure")
+    return 1 if failed else 0
 
 
 def main() -> int:
@@ -393,13 +510,14 @@ def main() -> int:
     li.add_argument("--entry", type=lambda s: int(s, 0))
     c = sub.add_parser("check", help="both sides on every capture of a folder")
     c.add_argument("capture", type=Path)
+    c.add_argument("--jobs", type=int, default=os.cpu_count() or 4)
     args = ap.parse_args()
     if args.cmd == "check":
-        return check(args.capture)
+        return check(args.capture, args.jobs)
     cap = Capture(args.capture, args.name, args.k)
     entry = args.entry if args.entry is not None else cap.regs["eip"]
     res = (run_original(cap, entry, game_module_names(ROOT)) if args.cmd == "original"
-           else run_lifted(args.capture, args.name, args.k, entry))
+           else run_lifted(cap, args.capture, args.name, args.k, entry, ROOT / "build" / "emu" / "map_one.txt"))
     json.dump(res, sys.stdout, indent=1)
     print()
     return 0

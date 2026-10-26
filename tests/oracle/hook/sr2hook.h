@@ -57,5 +57,6 @@ void fp_disarm_module(HMODULE h);       /* before the exe frees a DLL */
 void fp_report(void);                   /* at quit: modules seen on stacks, counts per site */
 
 /* sr2hook_capture.c */
-void capture_entry(sr2t_counter *c, CONTEXT *ctx);  /* "capture": registers and memory at an entry */
+void capture_at(const char *name, uint32_t k, CONTEXT *ctx);  /* "capture": registers and memory at an entry */
+extern uint8_t cover_byte[];            /* sr2hook.c: what each cover site displaces */
 #endif

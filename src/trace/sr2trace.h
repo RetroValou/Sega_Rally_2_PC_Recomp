@@ -133,6 +133,8 @@ typedef struct {
     uint32_t substs[SR2T_MAX_SUBST];    /* "substitute <addr>" (v6): run the lifted function instead (the hook) */
     int nsubsts;
     int subst_list;                     /* "substitute @<file>" (v7): every function the DLL was told to take */
+    int cover_capture;                  /* "capture @<file>" (v8): the cover sites, read from the file, also
+                                           capture their first entry (the caller, tests/emu/l2.py) */
     int fpu;                    /* "fpu": print fpcw/mxcsr (set by the caller each step) in every line */
     uint32_t fpcw, mxcsr;       /* the main thread's x87 control word and MXCSR at this step */
     int force_cw;               /* "fpcw <v>": the caller loads cw_value at the start of every step */

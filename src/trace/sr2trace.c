@@ -161,6 +161,38 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
                 fclose(f);
                 return -1;
             }
+        } else if (!strcmp(tok[0], "capture") && n == 2 && tok[1][0] == '@') {
+            /* capture @<file>: one function address per line (# comments),
+             * relative to this file; each a one-shot site (like cover) whose
+             * first entry is captured (v8, level 2) */
+            char sub[1024], line[256];
+            const char *slash = strrchr(path, '/'), *bslash = strrchr(path, '\\');
+            int dirlen;
+            FILE *lf;
+            if (bslash && (!slash || bslash > slash))
+                slash = bslash;
+            dirlen = slash ? (int)(slash - path) + 1 : 0;
+            if (tok[1][1] == '/' || tok[1][1] == '\\' || (tok[1][1] && tok[1][2] == ':'))
+                snprintf(sub, sizeof sub, "%s", tok[1] + 1);          /* absolute */
+            else
+                snprintf(sub, sizeof sub, "%.*s%s", dirlen, path, tok[1] + 1);
+            if (!(lf = fopen(sub, "r")))
+                BAD("capture @<file>: cannot open the list");
+            while (fgets(line, sizeof line, lf)) {
+                char *hash = strchr(line, '#');
+                uint32_t a;
+                if (hash)
+                    *hash = 0;
+                if (!(a = (uint32_t)strtoul(line, NULL, 0)))
+                    continue;
+                if (t->ncovers >= SR2T_MAX_COVER) {
+                    fclose(lf);
+                    BAD("capture @<file>: more than SR2T_MAX_COVER functions");
+                }
+                t->covers[t->ncovers++] = a;
+            }
+            fclose(lf);
+            t->cover_capture = 1;
         } else if (!strcmp(tok[0], "count") || !strcmp(tok[0], "logcalls") || !strcmp(tok[0], "capture")) {
             /* count <name> <addr>: calls of a guest function, in every trace line;
              * logcalls <name> <addr> <from> <to>: same, and each call between
@@ -313,7 +345,7 @@ int sr2t_load(sr2t *t, const char *path, char *err, int errlen)
 {
     size_t i;
 
-    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = t->nsubsts = t->subst_list = 0;
+    t->ncmds = t->next = t->nregions = t->nmasks = t->ncounters = t->nfpsites = t->ncovers = t->nsubsts = t->subst_list = t->cover_capture = 0;
     t->fpu = t->force_cw = 0;
     t->frame = 0;
     t->quit = 0;

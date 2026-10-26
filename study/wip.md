@@ -160,7 +160,8 @@ Plan (docs/testing/recomp-tests.md level 2):
    tests/report/progress.py.
 Status (2026-10-26): built, steps 1 to 4. probe captures of the RNG, the
 rsqrt helper and 0x449db0: 9/9 equal, the deliberate fault caught.
-Next: captures of many functions (a capture list from the catalog, a
-scenario per run: probe, SALU, menus), DLL functions (a host per module's
-lift), not-pure functions (stub the system calls with the captured
-results?).
+At scale: probe with every verified exe function: 711 captured, 484
+pass, 200 not pure, 27 stop at DLL code (host = exe only). Next: the host
+with every module's lift (each a .so, hidden symbols, BASE_<module> set
+from the capture's modules, cross-module calls through the main
+program), then SALU/menus/attract captures, then DLL function captures.

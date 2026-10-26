@@ -205,6 +205,14 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   on a scripted race: same keys, replay identical). The owner will record
   an arcade race and a 10-year championship. Keys (owner): arrows steer,
   X accelerate (measured), C brake, UP/DOWN gears, V view.
+- **Level 2 at scale** (2026-10-26): `capture @<list>` + delta maps;
+  probe with every verified exe function: 711 captured (29 s, 112 MB),
+  checked in 47 s: 484 pass (11 with the documented fnstsw residue), 200
+  not pure, 27 reach game DLL code (the host is exe-only: next). Wrong
+  turns, all in the tool: per-page Unicorn mappings (5 min), FS_BASE and
+  x87 register writes ignored by Unicorn, a page cache keyed by address
+  across captures, a "known SSE" category that hid an injected fault, a
+  stop at the first pass through the return address (0x417bd0).
 - **Level 2 built** (2026-10-26, owner: missing tools are built, after a
   search for existing ones; none per function found, pcrecomp's difftest
   is per instruction): `capture` directive (trace format v8), the

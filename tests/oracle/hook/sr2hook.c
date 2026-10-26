@@ -98,11 +98,11 @@ static LARGE_INTEGER rec_next, rec_freq;
 char outdir[MAX_PATH];
 static unsigned speed = 1;
 static unsigned long n_getstate, n_getdata;
-static uint8_t cover_byte[SR2T_MAX_COVER];
+uint8_t cover_byte[SR2T_MAX_COVER];      /* what each cover site displaces (sr2hook_capture.c reads it) */
 static volatile LONG cover_lock;
 
 /* a cover site at addr: put its byte back, log the first hit; 0 if none */
-static int cover_hit(uint32_t addr)
+static int cover_hit(uint32_t addr, CONTEXT *ctx)
 {
     int lo = 0, hi = T.ncovers - 1, found = 0;
     while (lo <= hi) {
@@ -112,7 +112,12 @@ static int cover_hit(uint32_t addr)
                 ;
             if (*(volatile uint8_t *)(uintptr_t)addr == 0xcc) {     /* another thread may have restored it */
                 poke((volatile uint8_t *)(uintptr_t)addr, cover_byte[mid]);
-                sr2t_event(&T, "cover 0x%08x", addr);
+                if (T.cover_capture) {          /* "capture @<file>": its first entry, for level 2 */
+                    char name[16];
+                    snprintf(name, sizeof name, "f%08x", addr);
+                    capture_at(name, 0, ctx);
+                } else
+                    sr2t_event(&T, "cover 0x%08x", addr);
             }
             InterlockedExchange(&cover_lock, 0);
             found = 1;
@@ -593,13 +598,13 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
                 sr2t_counter *c = sites[i].counter;
                 c->n++;
                 if (c->n <= c->capture)
-                    capture_entry(c, ctx);
+                    capture_at(c->name, c->n - 1, ctx);
                 if (T.frame >= c->log_from && T.frame <= c->log_to)
                     sr2t_event(&T, "call %s from 0x%08x", c->name, ret);
             }
         }
         if (!first) {
-            if (cover_hit((uint32_t)(uintptr_t)e->ExceptionRecord->ExceptionAddress)) {
+            if (cover_hit((uint32_t)(uintptr_t)e->ExceptionRecord->ExceptionAddress, ctx)) {
                 ctx->Eip = (DWORD)(uintptr_t)e->ExceptionRecord->ExceptionAddress;
                 return EXCEPTION_CONTINUE_EXECUTION;
             }

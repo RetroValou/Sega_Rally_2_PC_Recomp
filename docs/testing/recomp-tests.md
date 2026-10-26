@@ -116,6 +116,18 @@ rsqrt helper `0x46b770` and `0x449db0` (1 639 instructions, 12 callees),
 Not covered: functions that call the system (stopped "not pure"), DLL
 functions (the host links the exe's lift), captures before the hook
 (miscdll).
+✅ At scale (2026-10-26): `capture @<file>` makes each listed function a
+one-shot site whose first entry is captured; maps are deltas on the
+previous capture (`order.txt`). probe with the 2 965 verified exe
+functions: 711 captured in 29 s (112 MB); `l2.py check` in parallel, 47 s:
+484 pass (11 with the known `fnstsw ax` residue: eax's low 16 bits only,
+after an fnstsw in the call tree, patches/modification_pc_recomp.md),
+200 not pure (they call DirectDraw, kernel32, user32…), 27 stop in the
+lifted host at a game DLL's code (the host links only the exe's lift: to
+do). Two tool bugs found on the way and fixed: the Unicorn run stopped at
+the first pass through the return address (a virtual method, 0x417bd0,
+comes back through the same call site from deeper: the stop now needs
+esp popped too); the page cache was keyed by address across captures.
 
 Design notes kept from the plan:
 

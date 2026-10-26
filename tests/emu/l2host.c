@@ -3,7 +3,10 @@
  * original's entry, its result printed as the JSON tests/emu/l2.py prints
  * for the original under Unicorn.
  *
- *     l2host <capture folder> <name> <k> <entry>
+ *     l2host <capture folder> <name> <k> <entry> <map>
+
+ * <map>: the capture's whole map (tests/emu/l2.py rebuilds it from the
+ * per-capture deltas): one line per page, address, content hash, protection.
  *
  * The guest's 4 GB address space is one reservation; the captured pages are
  * placed at their addresses in it and g_mem_base points at its start
@@ -118,7 +121,7 @@ static uint8_t *orig;                   /* the captured content of each mapped p
 static uint32_t *mapped;                /* their addresses */
 static size_t nmapped;
 
-static void load_pages(const char *dir, const char *name, int k)
+static void load_pages(const char *dir, const char *mapfile)
 {
     char path[1024], *line, *save;
     size_t n, ni = 0, cap = 1024, npack;
@@ -134,9 +137,8 @@ static void load_pages(const char *dir, const char *name, int k)
         ni++;
     }
     qsort(idx, ni, sizeof *idx, by_hash);
-    snprintf(path, sizeof path, "%s/%s_%d.map", dir, name, k);
     {
-        char *text = (char *)slurp(path, &n);
+        char *text = (char *)slurp(mapfile, &n);
         size_t lines = 0, i;
         for (i = 0; i < n; i++)
             lines += text[i] == '\n';
@@ -193,14 +195,14 @@ int main(int argc, char **argv)
     recomp_func_t fn;
     size_t i;
     int b, first = 1;
-    if (argc != 5)
-        die("usage: l2host <capture folder> <name> <k> <entry>");
+    if (argc != 6)
+        die("usage: l2host <capture folder> <name> <k> <entry> <map>");
     entry = (uint32_t)strtoul(argv[4], NULL, 0);
     guest = mmap(NULL, 1ull << 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     if (guest == MAP_FAILED)
         die("cannot reserve the guest's 4 GB");
     g_mem_base = (ptrdiff_t)(uintptr_t)guest;
-    load_pages(argv[1], argv[2], atoi(argv[3]));
+    load_pages(argv[1], argv[5]);
     load_context(argv[1], argv[2], atoi(argv[3]), &teb);
     g_fs_base = teb;
     ret = MEM32(g_esp);
