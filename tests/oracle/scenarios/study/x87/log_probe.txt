@@ -72,3 +72,6 @@ fpsite fscale_exe_48cc5b exe 0x48cc5b log st0
 fpsite fpatan_exe_4909d5 exe 0x4909d5 log st0
 fpsite fptan_exe_4909d8 exe 0x4909d8 log st1
 2400 quit
+
+include ../../../noise/car.txt
+include ../../../noise/exe_data.txt

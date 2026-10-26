@@ -99,3 +99,7 @@ count repread 0x483790
 136700 tap ESCAPE
 137100 tap RIGHT
 137400 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

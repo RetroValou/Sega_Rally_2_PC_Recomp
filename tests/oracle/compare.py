@@ -55,6 +55,24 @@ def rmse(a: Path, b: Path) -> str:
     return out.stderr.strip()
 
 
+def conditions(ra: dict, rb: dict) -> list[str]:
+    """What makes two runs not comparable for the heap-dependent bytes: a
+    different environment (the game's CRT copies it to the heap first, so
+    pointers, and the attract's demo 4, follow it) or a run without the noise
+    masks. Each is a line to print before the comparison."""
+    out = []
+    if ra.get("env_sha256") and rb.get("env_sha256") and ra["env_sha256"] != rb["env_sha256"]:
+        la, lb = ra.get("env_layout"), rb.get("env_layout")
+        what = ("variables not recorded: a run older than env_layout" if la is None or lb is None else
+                ", ".join(sorted({x.split()[0] for x in set(la) ^ set(lb)})) or "values of the same lengths")
+        out.append(f"ENVIRONMENT DIFFERS ({what}): the heap differs, so do heap pointers and the "
+                   "heap-dependent bytes (docs/issues.md); a difference below may be that, not behaviour")
+    for name, r in (("A", ra), ("B", rb)):
+        if r.get("masked") is False:
+            out.append(f"{name} RAN WITHOUT NOISE MASKS: heap pointers in the car regions are compared")
+    return out
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Compare two run folders.")
     ap.add_argument("a", type=Path)
@@ -64,6 +82,11 @@ def main() -> int:
     args = ap.parse_args()
 
     report: dict = {"a": str(args.a), "b": str(args.b)}
+    ra = json.loads((args.a / "run.json").read_text()) if (args.a / "run.json").exists() else {}
+    rb = json.loads((args.b / "run.json").read_text()) if (args.b / "run.json").exists() else {}
+    report["conditions"] = conditions(ra, rb)
+    for line in report["conditions"]:
+        print(f"WARNING: {line}")
     ha, ta = read_trace(args.a / "trace.txt")
     hb, tb = read_trace(args.b / "trace.txt")
     if ha.split("target=")[1:2] and ha.split("regions=")[-1] != hb.split("regions=")[-1]:
@@ -103,8 +126,6 @@ def main() -> int:
         print(f"events: differ at #{i}: A '{ea[i] if i < len(ea) else '-'}'  B '{eb[i] if i < len(eb) else '-'}'")
         report["events"] = {"index": i, "a": ea[i] if i < len(ea) else None, "b": eb[i] if i < len(eb) else None}
 
-    ra = json.loads((args.a / "run.json").read_text()) if (args.a / "run.json").exists() else {}
-    rb = json.loads((args.b / "run.json").read_text()) if (args.b / "run.json").exists() else {}
     shots = {}
     for name in sorted(set(ra.get("shots", {})) | set(rb.get("shots", {}))):
         sa, sb = ra.get("shots", {}).get(name), rb.get("shots", {}).get(name)

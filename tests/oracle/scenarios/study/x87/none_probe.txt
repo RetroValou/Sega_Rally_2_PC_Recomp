@@ -10,3 +10,6 @@ trace pos *0x4d64bc+0x24 12
 trace vel *0x4d64bc+0x2c4 12
 trace pos1 *0x4d64c0+0x24 12
 2400 quit
+
+include ../../../noise/car.txt
+include ../../../noise/exe_data.txt

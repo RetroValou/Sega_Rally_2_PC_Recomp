@@ -46,6 +46,21 @@ tests/oracle/run.py <scenario> --winedebug +ddraw,+dsound     # Wine channels in
 tests/oracle/compare.py traces/probe/<run A> traces/probe/<run B>
 ```
 
+**Recording a player** (`--record NAME`, 2026-10-26): the game opens in a
+640x480 Wine virtual desktop on the current `DISPLAY`; a person plays;
+the hook samples the real keyboard once per step, the game sees that
+sample for the whole step, and every change is written as `<step>
+down|up 0x<scancode>`; the steps are paced at 60 per second of real time
+(the game still sees the virtual clock). At the end
+`traces/record/NAME/NAME.txt` is a scenario: the base's settings and
+includes (default `scenarios/record_base.txt`, with the noise masks), the
+keys, `quit`. Copied to `tests/oracle/scenarios/`, it replays the run
+headless. Checked: a scripted TIME ATTACK race "played" through record
+mode gives back its 20 key changes at the same steps; the replay of the
+recording equals a plain run of the script (trace, events, 3/3 shots),
+and the recorded run itself equals it with the masks. The recorded run is
+not a reference: its replay, under the oracle, is.
+
 A run folder contains `trace.txt` (one line per step), `events.txt` (keys,
 DLL loads, shots, dumps, call logs, errors, by step), `shots/*.png`, `wine.log`, `dump_*.bin`, and `run.json` (versions, hashes, end reason,
 duration, last step, pixel hash of each shot). Exit status 0 = the scenario
@@ -174,6 +189,33 @@ steps); unmasked, the heap variants diverge at the first traced pointer
 (probe step 1669, SALU 1335). Seven SALU variants take ~6 min each under
 Wine on this PC (330–360 s, lockstep). A run ending on `timeout` instead
 of `quit` (`run.json` `"end"`) is incomplete and must not be analysed.
+
+### Guards: never compare heap noise (2026-10-26)
+
+A trace without the masks, or two runs whose game environment differs,
+shows heap pointers as differences: a race "diverged at step 2755" twice
+on 2026-10-26 for that alone (a test scenario without the includes; the
+car's 6 differing dwords were all heap pointers, the physics bit for bit
+equal). So the tools refuse or say it first:
+
+- `run.py` refuses a scenario that compares heap-dependent memory without
+  masks (no `mask` line in it or its includes, and the hook's default
+  regions or more than 4 bytes traced through a pointer); `--no-masks`
+  accepts it on purpose (`noise.py`, which measures the noise). Every
+  committed scenario has them, study ones included.
+- `run.json` records `env_sha256`, `env_layout` (names and value lengths)
+  and `masked`. `compare.py` prints `WARNING: ENVIRONMENT DIFFERS (names)`
+  or `RAN WITHOUT NOISE MASKS` before anything else; `baseline.py` keeps
+  `env_sha256` in a baseline's `made_with` and warns when a run's differs;
+  `subst.py` fails such a run as "not comparable".
+
+Why the environment: the game's C runtime copies the environment to the
+heap at start-up, before the hook exists, so its size moves every later
+allocation (docs/issues.md). Patching the game to fix the heap was
+considered and set aside (owner and agent, 2026-10-26): the patch would
+become part of the recompilation target (rules.md #18), and in a race
+only pointers move; the one known case where the content moves (the
+attract's demo 4) is a behaviour of the game the recompilation keeps.
 
 ## Replay gates
 

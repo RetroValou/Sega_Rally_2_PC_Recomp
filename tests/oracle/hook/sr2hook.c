@@ -46,7 +46,13 @@
  *     sr2hook.h holds what the two files share.
  *
  * Environment: SR2H_OUT (Windows path of the output folder), SR2H_SCENARIO
- * (Windows path), SR2H_WMKEYS=0 to stop posting window messages.
+ * (Windows path), SR2H_WMKEYS=0 to stop posting window messages,
+ * SR2H_RECORD (Windows path) to record a player's keys (run.py --record):
+ * at each step the real keyboard is sampled once and the game sees that
+ * sample for the whole step, so the changes written as "<step> down|up
+ * 0x<scancode>" make a scenario that replays the run exactly; the steps are
+ * paced at 60 per second of real time (the game still sees the virtual
+ * clock).
  */
 #include "sr2hook.h"
 #include <tlhelp32.h>
@@ -84,6 +90,11 @@ static uint32_t n_substeps, n_frames;
 static LONGLONG vclock, qpf;            /* lockstep: virtual QPC value, its frequency */
 static void on_frame(void);
 static uint8_t prev_keys[256];
+/* recording (SR2H_RECORD): the last real keyboard read, the sample the game
+ * sees during this step */
+static HANDLE rec_file;                 /* CreateFile/WriteFile: no C heap (a FILE's buffer moved the cars) */
+static uint8_t rec_real[256], rec_cur[256];
+static LARGE_INTEGER rec_next, rec_freq;
 char outdir[MAX_PATH];
 static unsigned speed = 1;
 static unsigned long n_getstate, n_getdata;
@@ -469,12 +480,42 @@ static void take_shot(const char *name)
     sr2t_event(&T, "shot %s%s", name, i == 12000 ? " TIMEOUT" : "");
 }
 
+/* recording: this step's keyboard sample, its changes written; then wait
+ * for the step's 1/60 s of real time */
+static void record_step(void)
+{
+    LARGE_INTEGER now;
+    int k;
+    for (k = 0; k < 256; k++) {
+        uint8_t v = (rec_real[k] & 0x80) | T.keys[k];
+        v = v ? 0x80 : 0;
+        if (v != rec_cur[k]) {
+            char line[40];
+            DWORD n = (DWORD)snprintf(line, sizeof line, "%u %s 0x%02x\n", T.frame - 1, v ? "down" : "up", k), w;
+            WriteFile(rec_file, line, n, &w, NULL);
+        }
+        rec_cur[k] = v;
+    }
+    if (!rec_freq.QuadPart)
+        return;
+    QueryPerformanceCounter(&now);
+    if (!rec_next.QuadPart || now.QuadPart > rec_next.QuadPart + rec_freq.QuadPart)
+        rec_next = now;                         /* first step, or after a pause: no catching up */
+    rec_next.QuadPart += rec_freq.QuadPart / 60;
+    while (now.QuadPart < rec_next.QuadPart) {
+        Sleep(1);
+        QueryPerformanceCounter(&now);
+    }
+}
+
 static void on_step(void)
 {
     char shot[SR2T_NAME];
     int act = sr2t_step(&T, shot, sizeof shot);
     if (act & SR2T_ACT_KEYS)
         post_keys();
+    if (rec_file)
+        record_step();
     if (act & SR2T_ACT_SHOT)
         take_shot(shot);
     if (act & SR2T_ACT_ALLOC) {
@@ -769,8 +810,12 @@ static HRESULT WINAPI dev_getstate(void *self, DWORD cb, void *data)
     if (SUCCEEDED(r) && cb == 256 && active) {
         uint8_t *k = (uint8_t *)data;
         int i;
-        for (i = 0; i < 256; i++)
-            k[i] |= T.keys[i];
+        if (rec_file) {                         /* the game sees the step's sample */
+            memcpy(rec_real, k, 256);
+            memcpy(k, rec_cur, 256);
+        } else
+            for (i = 0; i < 256; i++)
+                k[i] |= T.keys[i];
     }
     return r;
 }
@@ -832,6 +877,16 @@ static void install(void)
         return;
     if (GetEnvironmentVariableA("SR2H_WMKEYS", buf, sizeof buf) && buf[0] == '0')
         wmkeys = 0;
+    {
+        char rec[MAX_PATH];
+        if (GetEnvironmentVariableA("SR2H_RECORD", rec, sizeof rec) &&
+            (rec_file = CreateFileA(rec, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL,
+                                    NULL)) == INVALID_HANDLE_VALUE)
+            rec_file = NULL;
+        if (rec_file &&
+            !GetEnvironmentVariableA("SR2H_RECORD_FAST", buf, sizeof buf))
+            QueryPerformanceFrequency(&rec_freq);       /* 0: no pacing */
+    }
     if (!GetEnvironmentVariableA("SR2H_SCENARIO", scen, sizeof scen) ||
         sr2t_load(&T, scen, err, sizeof err)) {
         /* no message box: it would hang a headless run; run.py prints the file */

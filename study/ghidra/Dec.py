@@ -18,5 +18,6 @@ for s in a[1:]:
             for ref in rm.getReferencesTo(ad.add(i)):
                 dec(fm.getFunctionContaining(ref.getFromAddress()), 'refs ' + s[1:])
     else:
-        dec(fm.getFunctionAt(toAddr(s)), 'asked')
+        # an address inside a function: the function that holds it
+        dec(fm.getFunctionAt(toAddr(s)) or fm.getFunctionContaining(toAddr(s)), 'asked')
 out.close(); print('DEC_DONE')

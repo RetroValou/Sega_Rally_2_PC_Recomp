@@ -116,6 +116,9 @@ def main() -> int:
                                capture_output=True, text=True).stdout
         diff = re.search(r"differs from its baseline: (.*)", check)
         behaviour = [k for k in (diff.group(1).split(", ") if diff else []) if not k.startswith("made_with.")]
+        if diff and "made_with.env_sha256" in diff.group(1):
+            # not the baseline's environment: heap pointers and heap-dependent bytes move (docs/issues.md)
+            behaviour.append("ENVIRONMENT (not the baseline's: not comparable)")
         end = str(meta.get("end"))
         if end.startswith("diverged"):          # stopped early: no call counts, the step says it all
             print(f"[subst] {stem}: {end} ({meta.get('seconds')} s) -> FAIL")

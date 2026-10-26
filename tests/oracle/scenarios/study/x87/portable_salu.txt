@@ -52,3 +52,6 @@ fpsite fscale_exe_48cc5b exe 0x48cc5b round53 st0
 1300 tap RETURN
 12100 dump data 0x4a8000 0x110000
 12110 quit
+
+include ../../../noise/car.txt
+include ../../../noise/exe_data.txt

@@ -87,6 +87,13 @@ screen, championship, network, force feedback.
   accelerator, 1 brake, 2–5 up/down/left/right, 6 gear up, 7 gear down, 8
   handbrake, 9 view, 10 enter, 11 escape, 12 start. Sources: `1–0xff`
   keyboard scancodes, `0x101–0x168` joystick, `0x201–0x20b` mouse.
+- Default keyboard bindings of the test install (the owner, 2026-10-26):
+  LEFT / RIGHT steer, X accelerator, C brake, UP gear down, DOWN gear up,
+  V view. ✅ X measured: a TIME ATTACK race with X held from the start is
+  at 34 km/h after 11 s, 7 km/h with UP held (`traces/menus/key_X`,
+  `key_*`). In menus RETURN selects and ESCAPE goes back; RETURN in a race
+  pauses it, and a paused game makes no simulation step: a scenario's
+  clock stops with it (a run then ends "stalled").
 - Exe input wrapper `0x47f2d0` (vtbl `0x4a158c` slot +8) builds the menu
   button mask (thresholds ±5000).
 - **Pad update `0x444340`** (virtual, pointer at `0x49b9d4` ✅): once per race

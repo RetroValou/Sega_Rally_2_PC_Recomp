@@ -189,6 +189,25 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   overlapping patches (0007, 0009 reported missing): the series is now
   checked as a whole. With it, the extended catalogs (11 672 functions):
   probe, SALU (gate 1 24/24) and attract EQUAL (`traces/m2b_ext`).
+- **Guards against heap noise** (2026-10-26, owner's priority: tests
+  must stay reliable): run.py refuses a scenario comparing heap-dependent
+  memory without the noise masks (`--no-masks` on purpose, noise.py);
+  run.json records `env_layout` and `masked`; compare.py warns first
+  when environments differ or masks are missing; baselines keep
+  `env_sha256`; subst.py fails a run whose environment is not the
+  baseline's. All scenarios have the masks (study and x87 included). Cause
+  of two false divergences at step 2755: a test scenario without masks
+  (6 heap pointers in the car; physics bit for bit equal). Patching the
+  game to fix the heap: set aside (oracle.md § Guards).
+- **Recording a player** (2026-10-26): `run.py --record NAME` shows the
+  game in a 640x480 Wine desktop, samples the keyboard once per step,
+  paces at 60 steps/s and writes a scenario that replays the run (checked
+  on a scripted race: same keys, replay identical). The owner will record
+  an arcade race and a 10-year championship. Keys (owner): arrows steer,
+  X accelerate (measured), C brake, UP/DOWN gears, V view.
+- Saves: `games/Replays/SR2_SAVE_ALL.DAT`, full unlock from the owner
+  (study/test-saves.md); with the install's save the CAR PROFILES
+  carousel has 7 cars.
 - New scenario `menus` (2026-10-26): RECORDS, OPTIONS, CAR SETTINGS and
   back; baseline from two identical runs; with every module substituted
   EQUAL (record.dll, Options.dll, mselect.dll lifted for the first time).

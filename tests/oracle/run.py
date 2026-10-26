@@ -196,6 +196,24 @@ def scenario_includes(scenario: Path, depth: int = 0) -> list[Path]:
     return found
 
 
+def scenario_masked(scenario: Path) -> bool:
+    """Nothing heap-dependent is compared unmasked: the scenario, or a file it
+    includes, has 'mask' lines, or it traces only values (at most 4 bytes
+    through a pointer). The masks (the noise map,
+    tests/oracle/noise/): without them the traced car regions hold heap
+    pointers, which differ whenever anything moves the heap (the
+    environment, a DLL loaded or not), and two runs that behave the same
+    look different."""
+    lines = [line.split("#", 1)[0].split() for f in [scenario, *scenario_includes(scenario)]
+             for line in f.read_text().splitlines()]
+    if any(w[:1] == ["mask"] for w in lines):
+        return True
+    traces = [w for w in lines if w[:1] == ["trace"] and len(w) == 4]
+    # no 'trace' line: the hook's default regions, the whole cars; a value of
+    # at most 4 bytes read through a pointer (a position, a time) holds none
+    return bool(traces) and not any(w[2].startswith("*") and int(w[3], 0) > 4 for w in traces)
+
+
 def scenario_substs(scenario: Path) -> list[str]:
     """The 'substitute <addr>' and 'substitute @<file>' arguments of the
     scenario and its includes (v6); a file is resolved against the file
@@ -348,6 +366,23 @@ def last_frame(trace: Path) -> int | None:
     return int(last.split()[0]) if last else None
 
 
+def record_scenario(base: Path, out: Path, name: str, frames: int | None) -> None:
+    """The recorded scenario: its base's lines, the keys, the end. Written to
+    out/<name>.txt; it replays from tests/oracle/scenarios/ (its includes are
+    relative to that folder)."""
+    keys = (out / "recorded_keys.txt").read_text().splitlines() if (out / "recorded_keys.txt").exists() else []
+    end = (frames or 0) + 1
+    head = [f"# Recorded with run.py --record {name} ({datetime.date.today()}): a player's keys,",
+            "# sampled once per step (scancodes); replays the run in lockstep.", "clock lockstep"]
+    # the base's settings, includes, shots and dumps are kept; its comments,
+    # keys (they are in the recording) and end are left out
+    body = [l for l in base.read_text().splitlines()
+            if not (l.startswith("#") and not l.startswith("#!")) and l.strip() != "clock lockstep"
+            and not (l.split()[:1] and l.split()[0].isdigit() and l.split()[1:2] in (["tap"], ["down"], ["up"], ["quit"]))]
+    (out / f"{name}.txt").write_text("\n".join(head + keys + [f"{end} quit", ""] + body) + "\n")
+    log(f"recorded {len(keys)} key changes over {end} steps -> {(out / f'{name}.txt').relative_to(ROOT)}")
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description="Run a scenario headless and collect traces.")
     ap.add_argument("scenario", type=Path, nargs="?")
@@ -368,6 +403,11 @@ def main() -> int:
     ap.add_argument("--early-stop", nargs="?", const="", metavar="BASELINE",
                     help="stop at the first step that differs from expected/<BASELINE>.steps "
                          "(default: the scenario's name); end reason 'diverged at step N'")
+    ap.add_argument("--no-masks", action="store_true",
+                    help="accept a scenario without the noise masks (tests/oracle/noise.py, which measures the noise)")
+    ap.add_argument("--record", metavar="NAME", help="a player plays in a window on this display; their keys, "
+                    "sampled once per step, become traces/record/NAME/NAME.txt, a scenario that replays the run "
+                    "(the scenario argument is its base, default scenarios/record_base.txt)")
     ap.add_argument("--ddrec", metavar="FROM:TO", help="record the DirectDraw / Direct3D calls of these steps "
                     "to ddraw.txt (tests/oracle/ddrec, docs/testing/ddraw-record.md); 0:999999 for all")
     args = ap.parse_args()
@@ -376,8 +416,20 @@ def main() -> int:
 
     if args.stop:
         return stop_run()
+    if args.record:
+        if not os.environ.get("DISPLAY"):
+            ap.error("--record: no DISPLAY to show the game on")
+        args.scenario = args.scenario or ROOT / "tests" / "oracle" / "scenarios" / "record_base.txt"
+        args.out = args.out or TRACES / "record" / args.record
+        args.stall = args.timeout = 6 * 3600     # the player pauses, menus wait
+        args.target = "original"
     scenario = args.scenario.resolve()
     require(scenario, "scenario file")
+    masked = scenario_masked(scenario)
+    if not masked and not args.no_masks:
+        raise SystemExit(f"{scenario.name}: no noise masks. Add 'include ../noise/car.txt' and "
+                         "'include ../noise/exe_data.txt' (paths relative to the scenario), or run with --no-masks "
+                         "knowing that heap pointers will make comparable runs differ (docs/testing/oracle.md)")
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     out = (args.out or TRACES / scenario.stem / f"{stamp}-{args.target}").resolve()
     require(RAW / EXE, "run ./scripts/setup.py (or scripts/patch_game.py) first")
@@ -439,7 +491,23 @@ def main() -> int:
     reason, shots = "exit", {}
     xvfb = video = game = None
     try:
-        xvfb, display = start_xvfb(slot)
+        if args.record:
+            # the player's display; hardware OpenGL (the recorded run is not a
+            # reference: its replay, headless, is); a Wine virtual desktop of
+            # 640x480 so the game's mode change does not touch the desktop
+            display = os.environ["DISPLAY"]
+            if os.environ.get("SR2_RECORD_HWGL") == "1":
+                env.pop("LIBGL_ALWAYS_SOFTWARE", None)
+            for name in ("XAUTHORITY", "XDG_RUNTIME_DIR"):
+                if os.environ.get(name):
+                    env[name] = os.environ[name]
+            env["SR2H_RECORD"] = winpath(work / "recorded_keys.txt")
+            if os.environ.get("SR2_RECORD_FAST") == "1":     # no 60 Hz pacing (tests)
+                env["SR2H_RECORD_FAST"] = "1"
+            cmd = [str(WINE), *([] if os.environ.get("SR2_RECORD_DESKTOP") == "0" else
+                                ["explorer", "/desktop=SR2,640x480"]), EXE]
+        else:
+            xvfb, display = start_xvfb(slot)
         env["DISPLAY"] = display
         scen_in_slot = slot_scenario(scenario, slot)
         conv = winpath if args.target == "original" else str
@@ -545,11 +613,16 @@ def main() -> int:
             "estimate": os.environ.get("SR2SUB_ESTIMATE", "host") if substs else None,
             "sub_cflags": os.environ.get("SR2SUB_CFLAGS", "-O2") if substs else None,
             "env_extra": [item.partition("=")[0] for item in args.env],
-            # the whole environment the game got: equal hashes, equal heap layouts
+            # the whole environment the game got: equal hashes, equal heap layouts;
+            # its names and value lengths, so a comparison can say what differs
             "env_sha256": hashlib.sha256("".join(f"{k}={v}\n" for k, v in sorted(env.items())).encode()).hexdigest(),
+            "env_layout": [f"{k} {len(v)}" for k, v in sorted(env.items())],
+            "masked": masked,
         }
         (out / "run.json").write_text(json.dumps(summary, indent=1) + "\n")
         lock.close()
+    if args.record:
+        record_scenario(scenario, out, args.record, frames)
     errors = [l for l in events.splitlines() if "ERROR" in l or "TIMEOUT" in l or "FAILED" in l]
     log(f"end={reason} after {elapsed:.0f}s, last frame {frames}, {len(shots)} shot(s)")
     for line in errors:

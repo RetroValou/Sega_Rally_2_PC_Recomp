@@ -86,3 +86,6 @@ fpsite fptan_exe_4909d8 exe 0x4909d8 log st1
 1300 tap RETURN
 12100 dump data 0x4a8000 0x110000
 12110 quit
+
+include ../../../noise/car.txt
+include ../../../noise/exe_data.txt

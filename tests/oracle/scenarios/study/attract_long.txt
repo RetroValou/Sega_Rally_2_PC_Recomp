@@ -8,3 +8,7 @@ count frame 0x4280a0
 count pad 0x444340
 count repread 0x483790
 32000 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

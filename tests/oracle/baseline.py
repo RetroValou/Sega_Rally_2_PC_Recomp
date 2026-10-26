@@ -59,7 +59,7 @@ def summarize(run: Path) -> dict:
             checkpoints[str(step)] = whole.copy().hexdigest()
     events = "\n".join(read_events(run / "events.txt")) + "\n"
     shots = {f"{name}@{info['frame']}": info["pixels"] for name, info in sorted(meta.get("shots", {}).items())}
-    made_with = {k: meta[k] for k in ("exe_md5", "hook_md5", "scenario_sha256", "wine") if k in meta}
+    made_with = {k: meta[k] for k in ("exe_md5", "hook_md5", "scenario_sha256", "wine", "env_sha256") if k in meta}
     if meta.get("includes"):        # files pulled in by 'include' (the noise masks): one hash for all
         made_with["includes_sha256"] = hashlib.sha256("".join(
             f"{Path(k).name} {v}\n" for k, v in sorted(meta["includes"].items())).encode()).hexdigest()
@@ -116,6 +116,9 @@ def main() -> int:
         print(f"{scenario}: matches its baseline ({s['last_step'] + 1} steps)")
         return 0
     print(f"{scenario}: differs from its baseline: {', '.join(bad)}")
+    if "made_with.env_sha256" in bad:
+        print("  WARNING: the game's environment is not the baseline's: the heap differs, so do heap pointers and "
+              "the heap-dependent bytes (docs/issues.md); run it through tests/oracle/run.py as the baseline was")
     want_steps = read_steps(scenario)
     exact = None
     if want_steps is not None and s["steps"] is not None:

@@ -57,3 +57,7 @@ logcalls clr41e86d 0x41e86d 0 13000
 11702 shot at_end
 12100 shot end
 12110 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

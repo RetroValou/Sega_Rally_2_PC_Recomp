@@ -16,6 +16,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `ghidra/` | Ghidra headless scripts and `run.sh`; projects go to `generated/ghidra-projects/` (ignored) |
 | `log/` | one file per session: what was established, how, what failed |
 | `questions.md` | open questions (❓), with how to answer them |
+| `test-saves.md` | the save files the tests use (the install's, the full-unlock one), their hashes and sources |
 
 ## Tools
 
