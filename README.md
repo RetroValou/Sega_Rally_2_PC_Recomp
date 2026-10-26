@@ -63,15 +63,6 @@ and run without it (`docs/design.md` §3).
 
 ## State
 
-M0 (tooling and oracle), M0b (measuring tools), M1 and M2a are done; M2b
-is nearly done. The patched game is built from the discs and runs headless
-and deterministic, driven by scenarios (also recorded from a player:
-`run.py --record`), against committed baselines; the SALU replay
-reproduces its 24 sector times exactly. Every module of the game (the exe
-and its 31 DLLs, about 11 700 verified functions) is lifted by pcrecomp
-(design D9) and, substituted into the game under Wine all at once, gives
-the same game on every scenario. Function by function, the original under
-Unicorn and the lifted code run natively on Linux agree on every function
-whose calls stay in the game (level 2). Next: M3, the native Linux build.
-All of it is measured on one PC (Intel Core i7-1355U, `docs/issues.md`).
-Details: `HANDOFF.md`.
+Where the work stands, what is next and what not to re-propose:
+[HANDOFF.md](HANDOFF.md) (the only place the state is written). What
+remains: [TODO.md](TODO.md); the plan: [docs/design.md](docs/design.md) §7.

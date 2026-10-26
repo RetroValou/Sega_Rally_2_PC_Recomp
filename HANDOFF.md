@@ -28,6 +28,17 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | **M3 spike** | **started 2026-10-26**, 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md) |
 | M3 … M7 | not started (design.md §7) |
 
+Function counts (2026-10-26; each counts something different):
+
+| Count | What it counts | Where from |
+|---|---|---|
+| 11 735 | verified functions in the 32 modules' catalogs | `analysis/*/functions.txt` |
+| 11 672 | those at least 5 bytes long (the hook's `jmp rel32` must fit): the every-module substitution list | `tests/oracle/make_list.py --all` (`traces/m2b_all2.list`) |
+| 2 965 | verified functions of the exe | `analysis/exe/functions.txt` |
+| 2 942 | the exe's at least 5 bytes long | the exe lines of the list above |
+| 2 937 | the exe's installed in the game by the bridge (5 refused: the hook's own instruments) | subst.py, SALU, 2026-10-26 |
+| 2 930 | the exe's installed at M2a (2026-10-26 morning, the catalog before the extended seeds) | historical |
+
 Scenarios with a baseline: probe, replay_salu, attract, menus, and the
 owner's recordings (`run.py --record`) arcade and champ10_1.
 

@@ -1,106 +1,11 @@
 # TODO — what remains, in order
 
-State at 2026-10-26. The plan is design.md §7 (re-planned and validated by
-the owner 2026-10-25: M0b closed as "enough for M1", M2 split into M2a/M2b,
-D12 for module bases); the context of each item is in HANDOFF.md, the task
-in progress in study/wip.md. Tick an item in the commit that finishes it.
-Each phase ends on the replay gates; the hook and run.py are frozen during
-a phase and re-qualified (`tests/oracle/qualify.py`) after a change.
-
-## Phase 0 — close M0b (done 2026-10-25)
-
-Done in M0b: function card; x87 study; pcrecomp evaluation, level 1 against
-Unicorn and the CPU (7 pcrecomp patches); function catalog with proofs
-(exception tables, vtables, direct calls, execution); CRT tagging; noise
-map; progress report; level 0 on the exe; run.py and the hook hardened
-(lock, `--stop`, stall detection, clean starts); runs in parallel slots;
-the ddraw recorder deterministic (two records identical).
-
-- [x] Collect the running results: `study/tools/cover.py` (67 of the 521
-      candidates run: 23 in probe, 56 in SALU, 36 in attract → catalog
-      2 989 verified, 454 candidates; then 2 921 / 522 once `ran` stopped
-      counting as a proof alone), the attract-mode reference run.
-- [x] The 12 ADV demos as one scenario with a baseline
-      (`tests/oracle/scenarios/attract.txt`, two runs identical).
-- [x] `tests/oracle/qualify.py`: the whole re-qualification (3× probe,
-      3× SALU, gate 1, identical traces) and the baseline rewrite in one
-      command; its runs in parallel.
-- [x] Freeze the hook (format v5), re-qualify (passed 2026-10-25,
-      baselines rewritten).
-- [x] Commit, with the attract baseline.
-
-## M1 — one lifted function inside the running game (done 2026-10-25)
-
-- [x] Hook directive `substitute <addr>` (trace format v6): sr2sub.dll
-      (`tests/oracle/sub`), registers, private stack, x87 stack and XMM
-      handed over; `tests/oracle/subst.py` runs and checks it.
-- [x] A checkpoint per step in the baselines (`expected/*.steps`) and an
-      early stop at the first difference (`run.py --early-stop`).
-- [x] First function: the RNG `0x46b5f0`; then the helpers `0x46b560`
-      (atan2), `0x46b5a0` (rcp), `0x46b770` (rsqrt normalisation: question
-      #15 answered, the CPU's estimate is needed: PCR-8), the rotations
-      `0x4797b0`/`0x479850`/`0x4798f0`: each equal on probe, all seven
-      together on probe and on SALU (gate 1 met, 341 525 calls).
-- [x] Re-qualify the oracle with hook v6 (passed 2026-10-25, baselines
-      rewritten).
-- [x] Calls from lifted code into real code (our GCC bridge, pcrecomp's
-      hybrid rules): unlifted callees, imports, calls through pointers;
-      reentrant.
-- [x] Automatic bisection over sets of substituted functions
-      (`tests/oracle/bisect.py`).
-- [x] D9 decided by the owner (2026-10-25): pcrecomp stays the lifter.
-
-## M2a — the whole exe lifted, inside the original process (done 2026-10-26; open items moved to « Plus tard »)
-
-- [x] Substitute every function of the exe (the exe stays at `0x400000`);
-      level 3 of the progress report written by the runs. 2026-10-26:
-      probe, SALU and attract equal with all 2 930 installed; 1 060
-      functions at level 3.
-- [x] **Jump tables with bounds** exported from pcrecomp →
-      `analysis/exe/jumptables.txt`, with a level 0 check; **byte
-      classification** of the code sections. Jump tables done 2026-10-26
-      (`study/tools/jumptables.py`): 135 tables (258 lifted switches, the
-      rest duplicates), every entry read from the exe is a case of the
-      lifted switch (no gap); 34 sizes overestimated by the bound
-      heuristic. Byte classification done (`study/tools/byteclass.py`,
-      `analysis/exe/byteclass.txt`): .text is 75.1 % verified functions,
-      20.7 % candidate functions (not substituted: the next thing to prove
-      or drop; the largest, 0x407c20, 36 KB, pcrecomp only), 0.4 % jump
-      tables, 3.4 % padding, 0.4 % unknown (43 ranges of 16+ bytes).
-- [x] probe, SALU and the 12 ADV demos equal the oracle (2026-10-26,
-      every verified exe function substituted).
-
-## M2b — the DLLs lifted, inside the original process (closed 2026-10-26, the rest in « Plus tard »)
-
-- [x] **D12**: a pcrecomp patch writing relocated addresses as
-      `BASE_<module> + offset`; the hook fills `BASE_<module>` at load
-      (PCR-13, with get-EIP).
-- [x] The bridge thread-safe (MUSASHI is entered from COM's and Wine's
-      threads), 2026-10-26.
-- [x] **Catalog, vtables and level 0 for the 31 DLLs** (2026-10-26):
-      `catalog.py --module` (proofs: both tools, exception tables,
-      exports, direct calls, vtables; get-EIP targets left out),
-      `vtables.py --module`, `level0.py --all-modules` (32 pass).
-      Seeds from the DLLs' exception tables: only where crt_tag.py made
-      them (ReplayGallery's 45).
-- [x] Screen DLLs shortest first, then the MUSASHI servers; same gates.
-      probe, SALU (gate 1) and attract with all of them: equal
-      (2026-10-26), also with the extended catalogs (11 672 functions);
-      menus equal too. Recorded by the owner: arcade, champ10_1
-      (baselines written 2026-10-26).
-- [x] Level 2 tool (2026-10-26, tests/emu/): `capture` / `capture @list`
-      in the hook, the original under Unicorn, every module's lift
-      natively on Linux x86-64, compared. probe: 511 of 711 exe functions
-      pass, 0 fail, 200 not pure.
-- [x] Level 2 over SALU, menus, arcade, champ10_1 (the race code): 0
-      fail; 1029 distinct exe functions pass.
-- [x] Level 2 for DLL functions as capture targets (2026-10-26): probe,
-      1 803 functions (exe and DLLs), 960 pass, 0 fail.
-- [x] Level 2 with every module's functions over SALU, menus, arcade,
-      champ10_1 (2026-10-26): 0 fail; 1 038 exe and 1 211 DLL functions
-      pass (champ10_1's capture stall was two hook bugs, fixed).
-- [x] Requalification after the hook changes (2026-10-26, hook
-      `db6ec895…`; arcade and champ10_1 baselines written).
+The state of the work is in [HANDOFF.md](HANDOFF.md) only; the plan is
+[docs/design.md](docs/design.md) §7. Tick an item in the commit that
+finishes it, then move it out (finished items of earlier milestones:
+study/findings.md § Finished TODO items). Each phase ends on the replay
+gates; the hook and run.py are frozen during a phase and re-qualified
+(`tests/oracle/qualify.py`) after a change.
 
 ## Plus tard (après le spike M3)
 
@@ -212,12 +117,9 @@ its context.
       estimates: R. O'Callahan, "Emulating AMD approximate arithmetic
       instructions on Intel" (2021).
 
-## Open questions (study/questions.md)
+## Open questions
 
-Medium: #4 RNG users in the race,
-#12 car fields that follow pacing, #17 the CAR demos. Low: #8, #9, #10
-(oracle speed), #13 `car+0x6f8`'s writer, #14 (the hook cannot set XMM
-registers under Wine), #16.
+[study/questions.md](study/questions.md).
 
 ## Not decided yet
 

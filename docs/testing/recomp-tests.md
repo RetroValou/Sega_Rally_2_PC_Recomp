@@ -144,7 +144,7 @@ read from the file), at every load until captured, and forgets them
 when the module is freed. One capture at a time (a lock: DLL functions
 run on other threads too, and two concurrent captures mixed their maps:
 15 false failures and 4 unreadable captures before the lock). probe
-with every verified function of every module (11 672 listed): 716 exe
+with every verified function of every module at least 5 bytes long (11 672 listed; the counts: HANDOFF.md): 716 exe
 and 1 087 DLL functions captured; **960 pass, 0 fail, 843 not pure**;
 `L2_FAULT=1`: 960 fail. A function's verdict goes to its module's
 report (generated/report/<module>/level2.txt).
