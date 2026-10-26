@@ -1,7 +1,9 @@
-# The M3 spike's native host (docs/design.md §7): the lifted exe
-# (generated/pcrecomp/lift, game-derived, never committed), pcrecomp's
-# win32hle (extern/, MIT) and main.c, for Linux x86-64 with the guest's
-# 4 GB based at g_mem_base. Output build/linux/sr2 (git-ignored).
+# The native Linux host (README.md, docs/m3-spike.md): the lifted exe
+# (generated/pcrecomp/lift) linked with pcrecomp's win32hle (extern/, MIT,
+# its SDL2 files left out), src/dx6, src/trace, this folder and SDL3
+# (built into build/sdl3); each DLL's lift a .so in build/linux/mods. Linux
+# x86-64, the guest's 4 GB based at g_mem_base; -g kept for backtraces.
+# Everything built is game-derived or a build product: build/ (git-ignored).
 #   make -C platform/linux
 ROOT  := ../..
 PCR   := $(ROOT)/extern/pcrecomp/runtime
@@ -29,7 +31,14 @@ OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
-all: $(OUT)/sr2 $(DLLS:%=$(OUT)/mods/%.so)
+all: $(SDL3)/sdl3.pc $(OUT)/sr2 $(DLLS:%=$(OUT)/mods/%.so)
+
+# SDL3 from the pinned sources (scripts/setup.py fetches them), static
+$(SDL3)/sdl3.pc:
+	cmake -S $(ROOT)/extern/sdl3 -B $(ROOT)/build/sdl3 -G Ninja -DCMAKE_BUILD_TYPE=Release -DSDL_SHARED=OFF \
+	      -DSDL_STATIC=ON -DSDL_TEST_LIBRARY=OFF -DSDL_EXAMPLES=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+	      -DCMAKE_INSTALL_PREFIX=$(abspath $(ROOT))/build/sdl3/install
+	cmake --build $(ROOT)/build/sdl3 && cmake --install $(ROOT)/build/sdl3
 
 $(OUT)/sr2: $(OBJS)
 	$(CC) -rdynamic -o $@ $^ $(LIBS) -ldl

@@ -5,9 +5,9 @@ No platform call in here (rules.md): only `src/hal/` interfaces.
 | Folder | Role | State |
 |---|---|---|
 | `trace/` | scenario player + state trace, shared with the oracle hook | **done**, tested (`tests/unit/test_sr2trace.c`) |
-| `runtime/` | guest memory bus, registers and flags, x87/SSE helpers, original-address → function table, module loader | M3. Until then the lifted code uses pcrecomp's `recomp32` runtime headers; the first native host is the level-2 test's (`tests/emu/l2host.c`: 4 GB guest space, every module's lift loaded, calls routed between modules) |
-| `win32/` | the Win32 functions the modules import (`analysis/modules.toml`, imports) | M3 |
-| `dx6/` | DirectDraw 4, Direct3D 3, DirectInput 2A, DirectSound, DirectPlay: the ~90 methods called (`docs/game/musashi.md`), emitting neutral commands | M3 |
-| `hal/` | interfaces implemented by `platform/<name>/`: video, audio, input, files, time, log | M3 |
+| `runtime/` | guest memory bus, registers and flags, x87/SSE helpers, original-address → function table, module loader | empty: pcrecomp's `recomp32` headers and win32hle provide them (design D9, docs/m3-spike.md); the module loading of the DLL lifts is `platform/linux/modules.c` |
+| `win32/` | the Win32 functions the modules import | empty: pcrecomp's win32hle answers them (D9, decided 2026-10-26); the few it lacks are `platform/linux/shims.c` |
+| `dx6/` | DirectDraw 4, Direct3D 3, DirectInput 2A: the methods called (`docs/game/musashi.md`) | M3: DirectInput done, DirectDraw/Direct3D a facade drawing nothing (`src/dx6/README.md`) |
+| `hal/` | interfaces implemented by `platform/<name>/`: video, audio, input, files, time, log | M3: window and input (`hal.h`) |
 | `game/` | native game-specific code: file loader paths, config, original bugs as toggles | M3+ |
-| `app/` | main loop: fixed 60 Hz, lockstep test mode driving `trace/` | M3 |
+| `app/` | main loop: fixed 60 Hz, lockstep test mode driving `trace/` | the game's own loop runs; lockstep and the trace are `platform/linux/harness.c` |

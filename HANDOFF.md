@@ -50,11 +50,15 @@ baselines. 12 runs on 8 slots, 53 min. Docs: oracle.md.
 
 ## Next, in order
 
-1. The owner's decision on D9 (keep win32hle for the Win32 base or not;
-   docs/m3-spike.md recommends keeping it).
-2. M3 (5–8 weeks): `src/dx6` on OpenGL (the facade draws nothing),
-   keyboard and gamepad input, the noise map for every car, the window.
-3. TODO.md « Plus tard »: the CAR demos, the censuses, the rest of M2.
+1. Finish the noise sweep (study/wip.md: analyse, requalify, the six
+   scenarios natively; goal 6/6 natively identical to the oracle).
+2. With the owner's approval only: the picture (`src/dx6` on OpenGL,
+   4–6 weeks; owner 2026-10-26: no rendering work without approval).
+   Without it: GDI text on SDL3_ttf (PCR-18 is a stand-in), the native
+   speed measured on an idle PC (SALU: 10 s without SDL, 23–34 s with the
+   window while Wine runs used the CPU), a real gamepad tried in a race.
+3. TODO.md « Plus tard »: the CAR demos (now cheap natively: seconds per
+   demo), the censuses, the rest of M2.
 
 ## Findings of this session (2026-10-26)
 

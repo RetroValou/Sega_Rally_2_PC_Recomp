@@ -5,9 +5,9 @@
  * live in one process). win32hle maps the DLL when the game loads it
  * (LoadLibraryA, relocated where there is room); hle_module_loaded below
  * loads its lift, binds its imports and runs its DllMain. CoCreateInstance
- * of a class win32hle does not serve asks each MUSASHI DLL's
- * DllGetClassObject, which is what the registry's InprocServer32 would
- * name on Windows. */
+ * of a class win32hle does not serve finds its DLL in the patcher's COM
+ * manifest (what Wine reads; probing every DLL handed MGInput's object to
+ * 16 classes) and asks that DLL's DllGetClassObject. */
 #define _GNU_SOURCE
 #include <dirent.h>
 #include <dlfcn.h>
