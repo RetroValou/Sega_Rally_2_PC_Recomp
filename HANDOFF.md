@@ -122,6 +122,17 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   and MGameD3D's `.sr2` jump back `0x1000443a` seeded (the only one: a
   static sweep of every `.sr2` section). Natively the game reaches Title
   and the attract mode.
+- Noise map with races (arcade, champ10_1, attract added to probe and
+  SALU; car.txt 168 → 272 masks, exe_data.txt 992 → 1 430) and the
+  oracle requalified with it (`traces/requal_masks`, `traces/qual`): every
+  pair identical, gate 1 3/3; against the previous runs the RNG, events
+  and shots are identical on all six scenarios, so the references were
+  rewritten by hand (qualify.py refuses when a trace hash changes; here
+  the masks changed it). Natively now **probe, SALU, menus match their
+  baselines** (`baseline.py check` has a native mode: state only);
+  attract, arcade, champ10_1 diverge later (17374, 5973, 11550, cars
+  only, RNG identical): pointer fields that appear later in a race; a
+  noise sweep over whole runs is next.
 - Input natively (`src/hal/hal.h`, `platform/linux/hal_sdl3.c`,
   `src/dx6/dinput.c`): keyboard from SDL3 as DIK codes; each SDL gamepad a
   DirectInput 5 joystick (axes, 16 buttons, hat, DIPROP_RANGE,

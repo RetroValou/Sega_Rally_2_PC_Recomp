@@ -106,10 +106,19 @@ def main() -> int:
             print(f"wrote {steps_path.name} ({len(s['steps'])} steps)")
         return 0
     want = tomllib.loads(path.read_text())
+    # a native run (--target recomp) is judged on the state: its events are worded by
+    # platform/linux/harness.c, it has no picture yet, no hook, no Wine, no Wine environment
+    native = json.loads((args.run / "run.json").read_text()).get("target") == "recomp"
+    skip = {"events_sha256", "made_with.hook_md5", "made_with.wine", "made_with.env_sha256"} if native else set()
     bad = [k for k in ("last_step", "trace_sha256", "events_sha256") if want[k] != s[k]]
     bad += [f"made_with.{k}" for k, v in want["made_with"].items() if s["made_with"].get(k) != v]
     bad += [f"region {k}" for k, v in want["regions"].items() if s["regions"].get(k) != v]
     bad += [f"shot {k}" for k, v in want["shots"].items() if s["shots"].get(k) != v]
+    if native:
+        ignored = [k for k in bad if k in skip or k.startswith("shot ")]
+        bad = [k for k in bad if k not in ignored]
+        if ignored:
+            print(f"{scenario}: native run, not compared: events, screenshots, hook, Wine, environment")
     first = next((int(k) for k, v in sorted(want["checkpoints"].items(), key=lambda kv: int(kv[0]))
                   if s["checkpoints"].get(k) != v), None)
     if not bad:
