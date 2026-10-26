@@ -122,6 +122,11 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   and MGameD3D's `.sr2` jump back `0x1000443a` seeded (the only one: a
   static sweep of every `.sr2` section). Natively the game reaches Title
   and the attract mode.
+- Natively, arcade, championship and attract differ from the oracle only
+  by heap pointers (dumps at 3000 and 12140; RNG identical every step):
+  the noise map masks pointer fields for car 0 as probe and SALU use it,
+  not cars 1–3, the table or the attract's demos. Question #18 likely the
+  same (🔶).
 - Owner's re-plan (2026-10-26): M2b closed, the M3 spike next; the first
   CAR batch was stopped and its partial runs deleted.
 - CI (`.github/workflows/ci.yml`, rules.md #27 reworded): CMake + CTest

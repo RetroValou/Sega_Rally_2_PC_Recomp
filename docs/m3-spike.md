@@ -28,9 +28,17 @@ Build: `make -C platform/linux` → `build/linux/sr2` and `build/linux/mods/`
 | probe | 2 401 | 1 s | ~3 min | identical |
 | SALU (gate 1, 2) | 12 111 | 10 s | ~8 min (alone) | identical; **24/24 sector times, gate 1 met** |
 | menus | 4 901 | 1 s | ~7 min | identical |
-| attract | 31 701 | 39 s | ~60 min | RNG identical every step; cars differ from 12139 (below) |
+| attract | 31 701 | 39 s | ~60 min | RNG identical every step; cars 0 and 1 differ from 12139: **heap pointers only** (dumps at 12140) |
 | arcade (owner's) | 16 418 | 17 s | ~40 min | RNG identical every step; cars 1–3 and the car table differ from 1418: **heap pointers only** |
 | champ10_1 (owner's) | 24 374 | 33 s | ~52 min | the same, from 1429 |
+
+Attract at step 12140 (`traces/spike/att12140_*`): cars 0 and 1 equal
+but 25 and 26 pointer dwords. Car 0's noise masks come from probe and
+SALU; the attract's third demo uses pointer fields they do not list.
+This also suggests 🔶 that question #18 (the attract "depends on the
+environment" under Wine) is the same thing: unmasked pointers that follow
+the heap layout, not a read that changes behaviour; not re-measured under
+Wine with two environments.
 
 Proofs: `traces/spike/*_native` against `traces/qual/` and `traces/requal/`
 (`replay_metrics.py`, `baseline.py check`, `gate_salu.py`). Arcade and
