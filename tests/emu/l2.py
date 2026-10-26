@@ -31,6 +31,7 @@ from __future__ import annotations
 
 import argparse
 import ctypes
+import tempfile
 import json
 import os
 import re
@@ -161,29 +162,33 @@ _est_lib = None
 
 
 def estimate_sites(module: str) -> list[tuple[int, int, str]]:
-    """(address at the preferred base, size, mnemonic) of every SSE estimate in
-    the module's catalogued functions (analysis/<module>/functions.txt),
-    decoded by capstone; cached in build/emu/"""
+    """(address at the preferred base, size, mnemonic) of every SSE estimate
+    the module's lift translates (its comments name each instruction):
+    exactly the sites the lifted side computes with the host CPU. Read from
+    the lift, not the catalog: an estimate in a candidate function (MGameGL
+    0x10003aec) is lifted too, and the catalog found 3 of MGameGL's 14.
+    Cached in build/emu/."""
     import capstone
     import pefile
     stem = "exe" if module.lower().endswith(".exe") else Path(module).stem
-    catalog = ROOT / "analysis" / stem / "functions.txt"
+    lift = ROOT / "generated" / "pcrecomp" / ("lift" if stem == "exe" else f"{stem}/lift")
     cache = ROOT / "build" / "emu" / f"estimates_{stem}.json"
-    if not catalog.exists():
+    files = sorted(lift.glob("recomp_[0-9]*.c"))
+    if not files:
         return []
-    if cache.exists() and cache.stat().st_mtime >= catalog.stat().st_mtime:
+    if cache.exists() and cache.stat().st_mtime >= max(f.stat().st_mtime for f in files):
         return [tuple(x) for x in json.loads(cache.read_text())]
+    pat = re.compile(r"/\* 0x([0-9A-F]{8}): (" + "|".join(ESTIMATES) + r") ")
+    addrs = sorted({int(m.group(1), 16) for f in files for m in pat.finditer(f.read_text())})
     path = next(p for p in [ROOT / "games" / "Raw_Comparison" / module, ROOT / "games" / "Raw_Comparison" / "MUSASHI" / module]
                 if p.exists())
     pe = pefile.PE(str(path), fast_load=True)
     base, img = pe.OPTIONAL_HEADER.ImageBase, pe.get_memory_mapped_image()
     md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
     sites = []
-    for line in catalog.read_text().splitlines():
-        if line.startswith("0x"):
-            lo, hi = (int(x, 16) for x in line.split()[:2])
-            sites += [(i.address, i.size, i.mnemonic) for i in md.disasm(img[lo - base:hi - base + 1], lo)
-                      if i.mnemonic in ESTIMATES]
+    for a in addrs:
+        i = next(md.disasm(img[a - base:a - base + 16], a))
+        sites.append((i.address, i.size, i.mnemonic))
     cache.parent.mkdir(parents=True, exist_ok=True)
     cache.write_text(json.dumps(sites))
     return sites
@@ -389,29 +394,43 @@ def run_lifted(cap: "Capture", folder: Path, name: str, k: int, entry: int, mapf
     return json.loads(r.stdout)
 
 
-_lift_graph: dict[int, tuple[set[int], bool]] | None = None
+_lift_graphs: dict[str, dict[int, tuple[set[int], bool]]] = {}
 
 
-def lift_graph() -> dict[int, tuple[set[int], bool]]:
-    """the exe's lift: each function's direct callees, and whether its body
-    stores the x87 status word in ax (fnstsw/fstsw ax)"""
-    global _lift_graph
-    if _lift_graph is None:
-        import re
+def lift_graph(stem: str) -> dict[int, tuple[set[int], bool]]:
+    """a module's lift ("exe" or a DLL's name): each function's direct
+    callees (preferred addresses), and whether its body stores the x87
+    status word in ax (fnstsw/fstsw ax)"""
+    if stem not in _lift_graphs:
         head = re.compile(r"^void sub_([0-9A-F]{8})\(void\) \{$", re.M)
-        _lift_graph = {}
-        for f in (ROOT / "generated" / "pcrecomp" / "lift").glob("recomp_[0-9]*.c"):
+        graph = {}
+        lift = ROOT / "generated" / "pcrecomp" / ("lift" if stem == "exe" else f"{stem}/lift")
+        for f in lift.glob("recomp_[0-9]*.c"):
             text = f.read_text()
             for m in head.finditer(text):
                 body = text[m.end():text.find("\n}\n", m.end())]
                 callees = {int(x, 16) for x in re.findall(r"\bsub_([0-9A-F]{8})\b", body)}
-                _lift_graph[int(m.group(1), 16)] = (callees, bool(re.search(r"f(n)?stsw ax", body)))
-    return _lift_graph
+                graph[int(m.group(1), 16)] = (callees, bool(re.search(r"f(n)?stsw ax", body)))
+        _lift_graphs[stem] = graph
+    return _lift_graphs[stem]
 
 
-def stores_status_word(entry: int) -> bool:
-    """fnstsw ax in the function or in a function it calls, transitively"""
-    graph, seen, todo = lift_graph(), set(), [entry]
+def module_of(cap: "Capture", entry: int) -> tuple[str, int]:
+    """the lift ("exe" or a DLL's folder name under generated/pcrecomp/) and
+    the preferred address of an actual address of the capture"""
+    for base, size, name in cap.modules:
+        if base <= entry < base + size and not name.lower().endswith(".exe"):
+            folder = next((d.name for d in (ROOT / "generated" / "pcrecomp").iterdir()
+                           if d.name.lower() == Path(name).stem.lower()), Path(name).stem)
+            module_lines(cap)                     # fills _preferred
+            return folder, entry - base + _preferred.get(name, base)
+    return "exe", entry
+
+
+def stores_status_word(stem: str, entry: int) -> bool:
+    """fnstsw ax in the function or in a function it calls directly in its
+    module, transitively"""
+    graph, seen, todo = lift_graph(stem), set(), [entry]
     while todo:
         f = todo.pop()
         if f in seen or f not in graph:
@@ -424,7 +443,7 @@ def stores_status_word(entry: int) -> bool:
     return False
 
 
-def known_difference(diff: list[str], entry: int) -> str | None:
+def known_difference(diff: list[str], stem: str, entry: int) -> str | None:
     """A difference documented as harmless (patches/modification_pc_recomp.md):
     only eax, after an `fnstsw ax` in the call tree, where the lifted status
     word holds nothing but C0/C2/C3 (pcrecomp models no TOP, no exception
@@ -435,7 +454,7 @@ def known_difference(diff: list[str], entry: int) -> str | None:
     if len(diff) == 1 and diff[0].startswith("eax: "):
         a, b = (int(x, 16) for x in re.findall(r"0x([0-9a-f]+)", diff[0]))
         if ((a ^ b) >> 16 == 0 and b & 0xffff & ~COND == 0 and (a ^ b) & COND == 0
-                and stores_status_word(entry)):
+                and stores_status_word(stem, entry)):
             return "pass (known: fnstsw)"
     return None
 
@@ -476,10 +495,14 @@ def differences(a: dict, b: dict, dead: tuple[int, int]) -> list[str]:
 def check_chunk(args: tuple[Path, int, int]) -> list[tuple[str, int, int, int, str, list[str], int]]:
     """captures lo..hi-1 of the folder's order: (name, k, entry, step,
     verdict, differences, instructions) each"""
+    import tempfile
     folder, lo, hi = args
     game = game_module_names(ROOT)
     pages = Pages(folder)
-    tmp = ROOT / "build" / "emu" / f"map_{lo}.txt"
+    # a folder of this process's own for the files handed to l2host: shared
+    # names (map_<lo>) let two checks read each other's map (2026-10-26)
+    tmpdir = tempfile.TemporaryDirectory(prefix="l2_")
+    tmp = Path(tmpdir.name) / "map.txt"
     out = []
     for i, (name, k, m) in enumerate(pages.maps(upto=hi - 1)):
         if i < lo:
@@ -497,10 +520,9 @@ def check_chunk(args: tuple[Path, int, int]) -> list[tuple[str, int, int, int, s
         diff = differences(a, b, (limit, final_esp))
         pure = not (a.get("stop") or "").startswith("not pure")
         verdict = ("pass" if not diff else "not pure" if not pure
-                   else known_difference(diff, entry) or "FAIL")
+                   else known_difference(diff, *module_of(cap, entry)) or "FAIL")
         out.append((name, k, entry, cap.step, verdict, diff, a.get("instructions")))
-    tmp.unlink(missing_ok=True)
-    tmp.with_suffix(".mods").unlink(missing_ok=True)
+    tmpdir.cleanup()
     return out
 
 
@@ -568,7 +590,8 @@ def main() -> int:
     cap = Capture(args.capture, args.name, args.k)
     entry = args.entry if args.entry is not None else cap.regs["eip"]
     res = (run_original(cap, entry, game_module_names(ROOT)) if args.cmd == "original"
-           else run_lifted(cap, args.capture, args.name, args.k, entry, ROOT / "build" / "emu" / "map_one.txt"))
+           else run_lifted(cap, args.capture, args.name, args.k, entry,
+                           Path(tempfile.mkdtemp(prefix="l2_")) / "map.txt"))
     json.dump(res, sys.stdout, indent=1)
     print()
     return 0

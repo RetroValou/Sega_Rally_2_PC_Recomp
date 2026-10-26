@@ -133,6 +133,8 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   map finds them (`tests/oracle/noise.py`); rerun it for a new region.
 - Capturing in level 2 without a lock (concurrent captures from other
   threads mix their maps), or arming a DLL site twice for one load.
+- Finding SSE estimate sites from the catalog (3 of MGameGL's 14): the
+  lift names every one; or temporary files shared between level-2 checks.
 - Calling anything that takes the loader lock inside a capture
   (CreateToolhelp32Snapshot): a capture on another thread waited for it
   while the loader's thread waited for the capture lock (champ10_1 hung
