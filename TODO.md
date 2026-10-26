@@ -98,8 +98,11 @@ the ddraw recorder deterministic (two records identical).
       so what runs before (WinMain's start, the first initialisation) is
       neither substituted nor measured. A proxy loaded at process start
       (`winmm.dll`: the exe imports it, not a KnownDLL) could install it
-      earlier, but must forward every winmm export the MUSASHI DLLs use
-      (audio). Measure first how much exe code runs before the hook.
+      earlier, but must forward every winmm export (the exe and MGAudio
+      import 10, but Wine's own dsound imports winmm too and would load the
+      proxy). Cleaner: a launcher that starts the game suspended and loads
+      the hook before WinMain (changes the oracle: re-qualify). Deferred
+      (2026-10-26): M3 runs the start-up code lifted anyway.
 - [ ] probe, SALU and the 12 ADV demos equal the oracle.
 
 ## M2b — the DLLs lifted, inside the original process (3–6 weeks)
