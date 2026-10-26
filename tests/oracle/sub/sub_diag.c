@@ -14,7 +14,8 @@
  *                    the import census)
  *   lifted_hits.txt  the first run of each lifted body (progress level 3)
  *
- * The game ends by TerminateProcess, so lines are appended as they happen.
+ * A DLL's substitution writes <name>_<module stem>.txt instead. The game ends
+ * by TerminateProcess, so lines are appended as they happen.
  * No C heap (sub_diag.h). */
 #include <windows.h>
 #include <stdarg.h>
@@ -43,7 +44,16 @@ void diag_append(const char *file, int truncate, const char *fmt, ...)
         return;
     if (n >= (int)sizeof line)
         n = sizeof line - 1;
-    snprintf(path, sizeof path, "%s\\%s", outdir, file);
+    if (SR2SUB_MODULE[0]) {             /* a DLL's substitution: its own files, <file>_<module stem>.txt */
+        char stem[64], *dot;
+        const char *ext = strrchr(file, '.');
+        lstrcpynA(stem, SR2SUB_MODULE, sizeof stem);
+        if ((dot = strrchr(stem, '.')))
+            *dot = 0;
+        snprintf(path, sizeof path, "%s\\%.*s_%s%s", outdir, (int)(ext ? ext - file : (long)strlen(file)), file, stem,
+                 ext ? ext : "");
+    } else
+        snprintf(path, sizeof path, "%s\\%s", outdir, file);
     h = CreateFileA(path, truncate ? GENERIC_WRITE : FILE_APPEND_DATA, FILE_SHARE_READ, NULL,
                     truncate ? CREATE_ALWAYS : OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (h == INVALID_HANDLE_VALUE)
@@ -141,8 +151,6 @@ void diag_fpu(const char *what, uint32_t at)
 }
 
 /* ---- calls through a pointer with no lifted body ---- */
-#define EXE_LO 0x401000u
-#define EXE_HI 0x63c000u
 #define MAX_HITS 4096
 static uint32_t *hit_set;
 static unsigned hit_n;
@@ -159,14 +167,15 @@ static void fallback_hit(uint32_t va)
     diag_append("fallbacks.txt", 0, "0x%08x %s from 0x%08x\n", va, g_call_site ? "call" : "jump", g_cur_func);
 }
 
-/* the exe's import table, read at init (the exe is mapped at 0x400000) */
+/* the module's import table, read where the module is (at init for the exe,
+ * at diag_set_base for a DLL) */
 #define MAX_IMPORTS 512
 static struct { uint32_t fn; char name[64]; int seen; } imports[MAX_IMPORTS];
 static int nimports;
 
 static void read_imports(void)
 {
-    uint8_t *base = (uint8_t *)(uintptr_t)0x400000u;
+    uint8_t *base = (uint8_t *)(uintptr_t)*SR2SUB_BASE;
     IMAGE_NT_HEADERS *nt = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
     IMAGE_DATA_DIRECTORY *dir = &nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
     IMAGE_IMPORT_DESCRIPTOR *d;
@@ -191,8 +200,8 @@ static void read_imports(void)
 void diag_unlifted(uint32_t va)
 {
     int i;
-    if (va >= EXE_LO && va < EXE_HI) {
-        fallback_hit(va);
+    if (va - *SR2SUB_BASE < SR2SUB_SIZE) {               /* the module's own code, recorded preferred */
+        fallback_hit(va - *SR2SUB_BASE + SR2SUB_PREFERRED);
         return;
     }
     for (i = 0; i < nimports; i++)
@@ -210,6 +219,13 @@ void sr2sub_first_hit(int i)
     diag_append("lifted_hits.txt", 0, "0x%08x\n", SR2SUB_ROOTS[i].addr);
 }
 
+void diag_set_base(uint32_t base)
+{
+    (void)base;
+    nimports = 0;
+    read_imports();
+}
+
 void diag_init(const uint8_t *stubs, int stub_bytes)
 {
     char buf[32];
@@ -220,6 +236,7 @@ void diag_init(const uint8_t *stubs, int stub_bytes)
     if (GetEnvironmentVariableA("SR2SUB_FPUTRACE", buf, sizeof buf))
         fputrace = atol(buf);
     hit_set = diag_zalloc(MAX_HITS * sizeof *hit_set);
-    read_imports();
+    if (!SR2SUB_MODULE[0])
+        read_imports();                 /* the exe is where it prefers; a DLL waits for its base */
     AddVectoredExceptionHandler(0, crash_veh);
 }

@@ -166,6 +166,10 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - Level 3 counted (2026-10-25): 930 of the 2 959 verified functions ran
   lifted in probe or SALU with every function substituted, baselines met
   (`tests/report/progress.py`; level 2 not required).
+- M2b: the first DLL functions run lifted (2026-10-26): VendorLogo's 4
+  exports, the module loaded at 0x03090000 by the game, probe equal, the
+  deliberate fault caught. One substitution DLL per module, the hook
+  hands it the base at the game's LoadLibraryA (study/wip.md).
 - M2b started (2026-10-26, study/wip.md): PCR-13 lifts a DLL with its
   relocated addresses relative to `BASE_<module>` (VendorLogo: 2 823 of
   them, no literal left). pcrecomp's translator swallows per-function

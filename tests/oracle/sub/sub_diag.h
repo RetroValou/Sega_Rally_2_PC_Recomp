@@ -14,6 +14,8 @@ void diag_enter(int i, uint32_t ret, uint32_t esp);
 void diag_out(uint32_t target);
 /* the x87 stack at a point of the hand-over (SR2SUB_FPUTRACE) */
 void diag_fpu(const char *what, uint32_t at);
+/* the module's base is known (a DLL loaded by the game): its imports re-read */
+void diag_set_base(uint32_t base);
 /* a call through a pointer with no lifted body: a fallback hit or an import */
 void diag_unlifted(uint32_t va);
 

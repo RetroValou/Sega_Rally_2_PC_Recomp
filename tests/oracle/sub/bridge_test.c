@@ -90,6 +90,10 @@ const sr2sub_root SR2SUB_ROOTS[] = {{0x00010000u, sub_00010000, 0}};
 const int SR2SUB_NROOTS = 1;
 unsigned char sr2sub_on[1];
 unsigned char sr2sub_hit[1];
+const char SR2SUB_MODULE[] = "";
+const uint32_t SR2SUB_PREFERRED = 0x00400000u, SR2SUB_SIZE = 0x00100000u;
+uint32_t BASE_exe = 0x00400000u;
+uint32_t *const SR2SUB_BASE = &BASE_exe;
 
 void *sr2sub_entry(int i);
 int sr2sub_count(void);

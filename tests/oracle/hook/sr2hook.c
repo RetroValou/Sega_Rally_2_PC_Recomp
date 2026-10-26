@@ -139,23 +139,32 @@ void poke(volatile uint8_t *at, uint8_t v)
 }
 
 /* ------------------------------------------------------------ substitute */
-/* "substitute <addr>" (v6, recomp-tests.md level 3): the function runs lifted
- * by pcrecomp. sr2sub.dll (tests/oracle/sub, built by run.py for the
- * scenario's lines, next to this DLL in MUSASHI\\) gives an entry per
- * address; a jmp rel32 over the first 5 bytes of the original sends every
- * call there. At quit, one event per address with its number of calls. */
-static HMODULE subdll;
-static int (*sub_count)(void);
-static uint32_t (*sub_addr)(int);
-static void *(*sub_entry)(int);
-static unsigned long (*sub_calls)(int);
-static int (*sub_fault)(void);
-static unsigned long (*sub_other_thread)(void);
-static int (*sub_wanted)(int);
-static void (*sub_enable)(int);
-static unsigned long (*sub_total)(int *);
-static unsigned long (*sub_real)(void);
-static uint32_t (*sub_logical_ret)(uint32_t);
+/* "substitute <addr>" / "substitute @<file>" (v6, v7; recomp-tests.md level
+ * 3): functions run lifted by pcrecomp. A substitution DLL per module, built
+ * by run.py next to this DLL in MUSASHI\\: sr2sub.dll for the exe (loaded at
+ * install), sr2sub_<name>.dll for a DLL of the game (loaded when the game
+ * loads that module, told its base, D12). Each gives an entry per function;
+ * a jmp rel32 over the first 5 bytes of the original sends every call there.
+ * At quit, the totals of each. */
+typedef struct {
+    HMODULE h;
+    char name[64];                      /* the module it substitutes, "" = the exe */
+    int (*count)(void);
+    uint32_t (*addr)(int);
+    void *(*entry)(int);
+    unsigned long (*calls)(int);
+    int (*fault)(void);
+    unsigned long (*other_thread)(void);
+    int (*wanted)(int);
+    void (*enable)(int);
+    unsigned long (*total)(int *);
+    unsigned long (*real)(void);
+    uint32_t (*logical_ret)(uint32_t);
+    void (*set_base)(uint32_t);
+} subdll;
+#define MAX_SUBDLL 40
+static subdll subs[MAX_SUBDLL];
+static int nsubs;
 
 static int near_site(uint32_t a);
 
@@ -178,83 +187,157 @@ static int subst_patch(uint32_t a, void *entry)
     return 1;
 }
 
-static void subst_install(void)
+/* loads MUSASHI\<file> (the folder of this DLL) as the substitution DLL of
+ * module `name` ("" = the exe); NULL if there is none or it is incomplete */
+static subdll *sub_load(const char *file, const char *name)
 {
     char path[MAX_PATH], *slash;
-    int i, k, n, done = 0, blocked = 0;
-    if (!T.nsubsts && !T.subst_list)
-        return;
+    subdll *s;
+    int i;
+    for (i = 0; i < nsubs; i++)
+        if (!lstrcmpiA(subs[i].name, name))
+            return &subs[i];
+    if (nsubs == MAX_SUBDLL)
+        return NULL;
     GetModuleFileNameA(self_module, path, sizeof path);
     slash = strrchr(path, '\\');
-    lstrcpyA(slash ? slash + 1 : path, "sr2sub.dll");
-    if (!(subdll = LoadLibraryA(path))) {
+    lstrcpyA(slash ? slash + 1 : path, file);
+    if (GetFileAttributesA(path) == INVALID_FILE_ATTRIBUTES)
+        return NULL;
+    s = &subs[nsubs];
+    memset(s, 0, sizeof *s);
+    if (!(s->h = LoadLibraryA(path))) {
         sr2t_event(&T, "ERROR substitute: %s not loaded (%lu)", path, GetLastError());
-        return;
+        return NULL;
     }
-    sub_count = (int (*)(void))(void *)GetProcAddress(subdll, "sr2sub_count");
-    sub_addr = (uint32_t (*)(int))(void *)GetProcAddress(subdll, "sr2sub_addr");
-    sub_entry = (void *(*)(int))(void *)GetProcAddress(subdll, "sr2sub_entry");
-    sub_calls = (unsigned long (*)(int))(void *)GetProcAddress(subdll, "sr2sub_calls");
-    sub_fault = (int (*)(void))(void *)GetProcAddress(subdll, "sr2sub_fault");
-    sub_other_thread = (unsigned long (*)(void))(void *)GetProcAddress(subdll, "sr2sub_other_thread");
-    sub_wanted = (int (*)(int))(void *)GetProcAddress(subdll, "sr2sub_wanted");
-    sub_enable = (void (*)(int))(void *)GetProcAddress(subdll, "sr2sub_enable");
-    sub_total = (unsigned long (*)(int *))(void *)GetProcAddress(subdll, "sr2sub_total_calls");
-    sub_real = (unsigned long (*)(void))(void *)GetProcAddress(subdll, "sr2sub_real_calls");
-    sub_logical_ret = (uint32_t (*)(uint32_t))(void *)GetProcAddress(subdll, "sr2sub_logical_ret");
-    if (!sub_count || !sub_addr || !sub_entry || !sub_calls || !sub_fault || !sub_other_thread ||
-        !sub_wanted || !sub_enable || !sub_total || !sub_real || !sub_logical_ret) {
-        sr2t_event(&T, "ERROR substitute: sr2sub.dll lacks its exports");
-        return;
+    lstrcpynA(s->name, name, sizeof s->name);
+#define SUB_FN(field, sym) (*(void **)&s->field = (void *)GetProcAddress(s->h, sym))
+    SUB_FN(count, "sr2sub_count");
+    SUB_FN(addr, "sr2sub_addr");
+    SUB_FN(entry, "sr2sub_entry");
+    SUB_FN(calls, "sr2sub_calls");
+    SUB_FN(fault, "sr2sub_fault");
+    SUB_FN(other_thread, "sr2sub_other_thread");
+    SUB_FN(wanted, "sr2sub_wanted");
+    SUB_FN(enable, "sr2sub_enable");
+    SUB_FN(total, "sr2sub_total_calls");
+    SUB_FN(real, "sr2sub_real_calls");
+    SUB_FN(logical_ret, "sr2sub_logical_ret");
+    SUB_FN(set_base, "sr2sub_set_base");
+#undef SUB_FN
+    if (!s->count || !s->addr || !s->entry || !s->calls || !s->fault || !s->other_thread || !s->wanted ||
+        !s->enable || !s->total || !s->real || !s->logical_ret || !s->set_base) {
+        sr2t_event(&T, "ERROR substitute: %s lacks its exports", path);
+        return NULL;
     }
-    n = sub_count();
+    nsubs++;
+    return s;
+}
+
+/* every wanted entry of s at the addresses the module now has */
+static void sub_install_wanted(subdll *s, int *done, int *blocked)
+{
+    int k, n = s->count();
+    *done = *blocked = 0;
+    for (k = 0; k < n; k++)
+        if (s->wanted(k)) {
+            if (subst_patch(s->addr(k), s->entry(k))) {
+                s->enable(k);
+                ++*done;
+            } else
+                ++*blocked;
+        }
+}
+
+/* the exe's substitution DLL, at install */
+static void subst_install(void)
+{
+    subdll *s;
+    int i, k, n, done, blocked;
+    if (!T.nsubsts && !T.subst_list)
+        return;
+    if (!(s = sub_load("sr2sub.dll", ""))) {
+        if (T.nsubsts)
+            sr2t_event(&T, "ERROR substitute: no sr2sub.dll");
+        return;                         /* a list may substitute DLLs only */
+    }
+    n = s->count();
     if (T.subst_list) {
         /* every entry SR2SUB_LIST asks for; one under a breakpoint site stays real */
-        for (k = 0; k < n; k++)
-            if (sub_wanted(k)) {
-                if (subst_patch(sub_addr(k), sub_entry(k))) {
-                    sub_enable(k);
-                    done++;
-                } else
-                    blocked++;
-            }
+        sub_install_wanted(s, &done, &blocked);
         sr2t_event(&T, "substitute list: %d installed, %d left real (the hook's instruments: breakpoint sites, the frame gate), "
-                   "%d in sr2sub.dll%s", done, blocked, n, sub_fault() ? " (deliberate fault)" : "");
+                   "%d in sr2sub.dll%s", done, blocked, n, s->fault() ? " (deliberate fault)" : "");
     }
     for (i = 0; i < T.nsubsts; i++) {
         uint32_t a = T.substs[i];
-        for (k = 0; k < n && sub_addr(k) != a; k++)
+        for (k = 0; k < n && s->addr(k) != a; k++)
             ;
         if (k == n) {
             sr2t_event(&T, "ERROR substitute 0x%08x: not in sr2sub.dll", a);
             continue;
         }
-        if (!subst_patch(a, sub_entry(k))) {
+        if (!subst_patch(a, s->entry(k))) {
             sr2t_event(&T, "ERROR substitute 0x%08x: the hook's instruments need the original (a breakpoint site, the frame gate)", a);
             continue;
         }
-        sub_enable(k);
-        sr2t_event(&T, "substitute 0x%08x -> %p%s", a, sub_entry(k), sub_fault() ? " (deliberate fault)" : "");
+        s->enable(k);
+        sr2t_event(&T, "substitute 0x%08x -> %p%s", a, s->entry(k), s->fault() ? " (deliberate fault)" : "");
     }
+}
+
+/* the game loaded module `name` at h: its substitution DLL, if run.py built
+ * one (sr2sub_<stem>.dll), gets the base and its wanted entries are patched
+ * (again at every load: the base may change, the code is fresh) */
+static void subst_module_loaded(const char *name, HMODULE h)
+{
+    char file[96], stem[64], *dot;
+    const char *base = strrchr(name, '\\');
+    subdll *s;
+    int done, blocked;
+    if (!T.subst_list || !h)
+        return;
+    base = base ? base + 1 : name;
+    lstrcpynA(stem, base, sizeof stem);
+    if ((dot = strrchr(stem, '.')))
+        *dot = 0;
+    snprintf(file, sizeof file, "sr2sub_%s.dll", stem);
+    if (!(s = sub_load(file, base)))
+        return;
+    s->set_base((uint32_t)(uintptr_t)h);
+    sub_install_wanted(s, &done, &blocked);
+    sr2t_event(&T, "substitute module %s at %p: %d installed, %d left real, %d in %s", base, (void *)h, done, blocked,
+               s->count(), file);
+}
+
+/* a return address the hook read: the original one if a substitution DLL's */
+static uint32_t subst_logical_ret(uint32_t ret)
+{
+    int i;
+    for (i = 0; i < nsubs; i++)
+        ret = subs[i].logical_ret(ret);
+    return ret;
 }
 
 static void subst_report(void)
 {
-    int i, k, on = 0, n = sub_count ? sub_count() : 0;
-    for (i = 0; i < T.nsubsts; i++)
+    int i, k, j;
+    for (j = 0; j < nsubs; j++) {
+        subdll *s = &subs[j];
+        int on = 0, ran = 0, n = s->count();
+        unsigned long total = s->total(&on);
+        if (!s->name[0])
+            for (i = 0; i < T.nsubsts; i++)
+                for (k = 0; k < n; k++)
+                    if (s->addr(k) == T.substs[i])
+                        sr2t_event(&T, "substitute 0x%08x calls %lu", T.substs[i], s->calls(k));
         for (k = 0; k < n; k++)
-            if (sub_addr(k) == T.substs[i])
-                sr2t_event(&T, "substitute 0x%08x calls %lu", T.substs[i], sub_calls(k));
-    if (sub_total) {
-        unsigned long total = sub_total(&on);
-        int ran = 0;
-        for (k = 0; k < n; k++)
-            ran += sub_calls(k) != 0;
-        sr2t_event(&T, "substitute totals: %d on, %d entered from real code, %lu entries, %lu calls out to real code",
-                   on, ran, total, sub_real());
+            ran += s->calls(k) != 0;
+        sr2t_event(&T, "substitute totals%s%s: %d on, %d entered from real code, %lu entries, %lu calls out to real code",
+                   s->name[0] ? " " : "", s->name, on, ran, total, s->real());
+        if (s->other_thread())
+            sr2t_event(&T, "ERROR substitute%s%s: %lu calls from a second thread (one private stack)",
+                       s->name[0] ? " " : "", s->name, s->other_thread());
     }
-    if (sub_other_thread && sub_other_thread())
-        sr2t_event(&T, "ERROR substitute: %lu calls from a second thread (one private stack)", sub_other_thread());
 }
 
 /* ------------------------------------------------------------ keys */
@@ -365,8 +448,7 @@ static LONG CALLBACK veh(EXCEPTION_POINTERS *e)
         uint32_t ret = *(uint32_t *)(uintptr_t)ctx->Esp;
         /* real code called by lifted code returns into sr2sub.dll: report the
          * original call's return address, as the game's own code would show */
-        if (sub_logical_ret)
-            ret = sub_logical_ret(ret);
+        ret = subst_logical_ret(ret);
         /* several sites may share an address (a counter on the frame start):
          * all of them act, the first holds the displaced byte */
         for (i = 0; i < nsites; i++) {
@@ -539,6 +621,8 @@ static HMODULE WINAPI my_loadlib(LPCSTR name)
 {
     HMODULE h = real_loadlib(name);
     sr2t_event(&T, "load %s %p", name ? name : "(null)", (void *)h);
+    if (name)
+        subst_module_loaded(name, h);   /* the module's substitution DLL, if any */
     return h;
 }
 

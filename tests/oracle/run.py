@@ -81,7 +81,7 @@ class Stopped(Exception):
 # what a run writes into its folder: removed first, so a reused --out never
 # mixes an old run's dumps or screenshots with the new one's
 OUTPUTS = ("trace.txt", "events.txt", "run.json", "wine.log", "hook_error.txt", "shot.req", "ddraw.txt", "video.mp4", "sub_crash.txt", "fallbacks.txt", "imports.txt", "sub_fpu.txt", "lifted_hits.txt")
-OUTPUT_GLOBS = ("dump_*.bin", "fp_*.bin", "shots/*.png")
+OUTPUT_GLOBS = ("dump_*.bin", "fp_*.bin", "shots/*.png", "*_*.txt")
 SLOTS_DEFAULT = int(os.environ.get("SR2_SLOTS", "4"))
 
 
@@ -210,11 +210,35 @@ def scenario_substs(scenario: Path) -> list[str]:
     return found
 
 
+def list_entries(path: Path) -> tuple[list[str], dict[str, list[str]]]:
+    """A substitution list: `0x<addr>` lines are the exe's, `<Module.dll>
+    0x<addr>` lines a DLL's (preferred addresses). -> (exe, {module: addrs})"""
+    exe, mods = [], {}
+    for line in path.read_text().splitlines():
+        w = line.split("#", 1)[0].split()
+        if len(w) == 1:
+            exe.append(w[0])
+        elif len(w) == 2:
+            mods.setdefault(w[0], []).append(w[1])
+    return exe, mods
+
+
+def module_path(name: str) -> str:
+    """'VendorLogo.dll' -> its path in the game folder ('MUSASHI/SR2.dll' for those)"""
+    for rel in (name, f"MUSASHI/{name}"):
+        if (RAW / rel).exists():
+            return rel
+    raise SystemExit(f"substitution list: no module {name} in {RAW.relative_to(ROOT)}")
+
+
 def build_sub(substs: list[str], game: Path, env: dict) -> None:
-    """sr2sub.dll (tests/oracle/sub), next to the hook. Addresses only: a DLL
-    of those functions (build/sub/one). A list (@file): the DLL of the whole
-    exe (build/sub/all-<estimate>, extracted again only when the lift, the
-    catalog or extract.py is newer), told the list through SR2SUB_LIST."""
+    """The substitution DLLs (tests/oracle/sub), next to the hook. Addresses
+    only: sr2sub.dll of those exe functions (build/sub/one). A list (@file):
+    for its exe lines the DLL of the whole exe (build/sub/all-<estimate>,
+    extracted again only when the lift, the catalog or extract.py is newer);
+    for each module named in it, sr2sub_<module>.dll of its listed functions
+    (from the module's lift, tools/lifter/lift.py --module). Every DLL reads
+    its lines of the list (SR2SUB_LIST)."""
     sub_dir = ROOT / "tests" / "oracle" / "sub"
     estimate = os.environ.get("SR2SUB_ESTIMATE", "exact")
     cflags = os.environ.get("SR2SUB_CFLAGS", "-O2")             # the lifted code's optimisation, checks
@@ -223,22 +247,10 @@ def build_sub(substs: list[str], game: Path, env: dict) -> None:
     addrs = [s for s in substs if not s.startswith("@")]
     if len(lists) > 1:
         raise SystemExit("one 'substitute @<file>' per scenario")
-    with build_lock():
-        if lists:
-            sset = f"all-{estimate}{tag}"
-            out = ROOT / "build" / "sub" / sset
-            lift = ROOT / "generated" / "pcrecomp" / "lift"
-            stamp = out / "sub_roots.c"
-            newest = max([f.stat().st_mtime for f in lift.glob("recomp_*.c")]          # the lift, the catalog
-                         + [(ROOT / "analysis" / "exe" / "functions.txt").stat().st_mtime])  # and extract.py choose
-            newest = max(newest, (sub_dir / "extract.py").stat().st_mtime)
-            if not stamp.exists() or stamp.stat().st_mtime < newest:
-                args = ["--all"]
-            else:
-                args = None
-        else:
-            sset, args = f"one{tag}", addrs
-            out = ROOT / "build" / "sub" / sset
+    exe_entries, modules = list_entries(Path(lists[0])) if lists else (addrs, {})
+
+    def build(sset: str, args: list[str] | None, dest: str) -> None:
+        out = ROOT / "build" / "sub" / sset
         if args is not None:
             r = subprocess.run([sys.executable, str(sub_dir / "extract.py"), *args, "-o", str(out),
                                 "--estimate", estimate])
@@ -247,7 +259,22 @@ def build_sub(substs: list[str], game: Path, env: dict) -> None:
         if subprocess.run(["make", "-s", "-j", str(os.cpu_count() or 4), "-C", str(sub_dir), f"SET={sset}",
                            f"OPT={cflags}"]).returncode:
             raise SystemExit("sr2sub build failed")
-        install_dll(out / "sr2sub.dll", game / "MUSASHI" / "sr2sub.dll")
+        install_dll(out / "sr2sub.dll", game / "MUSASHI" / dest)
+
+    with build_lock():
+        if lists and exe_entries:
+            sset = f"all-{estimate}{tag}"
+            stamp = ROOT / "build" / "sub" / sset / "sub_roots.c"
+            lift = ROOT / "generated" / "pcrecomp" / "lift"
+            newest = max([f.stat().st_mtime for f in lift.glob("recomp_*.c")]          # the lift, the catalog
+                         + [(ROOT / "analysis" / "exe" / "functions.txt").stat().st_mtime,  # and extract.py choose
+                            (sub_dir / "extract.py").stat().st_mtime])
+            build(sset, ["--all"] if not stamp.exists() or stamp.stat().st_mtime < newest else None, "sr2sub.dll")
+        elif addrs:
+            build(f"one{tag}", addrs, "sr2sub.dll")
+        for name, maddrs in modules.items():
+            stem = Path(name).stem
+            build(f"{stem}-{estimate}{tag}", ["--module", module_path(name), *maddrs], f"sr2sub_{stem}.dll")
     # the list at a fixed path in the slot (SR2SUB_LIST is always set, to it)
     listed = game.parent / "sub.list"
     if lists:
@@ -390,7 +417,7 @@ def main() -> int:
             install_ddrec(game_dir)
         if substs:
             build_sub(substs, game_dir, env)
-            sub_md5 = md5(game_dir / "MUSASHI" / "sr2sub.dll")
+            sub_md5 = {f.name: md5(f) for f in sorted((game_dir / "MUSASHI").glob("sr2sub*.dll"))}
         cmd = [str(WINE), EXE]
     else:
         require(RECOMP_BIN, "no recompiled build yet (scripts/build.py --platform linux)")

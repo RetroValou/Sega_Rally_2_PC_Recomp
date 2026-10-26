@@ -49,9 +49,22 @@ lifts any DLL and fails on the translator's swallowed errors (it writes
 capstone offsets pcrecomp's Instruction lacks, and every function was a
 comment, silently).
 
-**Next.** extract.py and the runtime per module (names prefixed,
-BASE_<module> set by the hook at load, lookup minus the load delta); the
-hook's load / unload handling; VendorLogo's catalog.
+**Done too (2026-10-26).** One substitution DLL per module
+(`extract.py --module`, sr2sub_<stem>.dll; no renaming: each is its own
+link unit): BASE_<module> defined, real callees reached at BASE + offset,
+lookups of pointers into the module brought back to preferred addresses,
+the list's `<Module.dll> 0x<addr>` lines, diagnostics in
+`<file>_<stem>.txt`. The hook keeps a table of substitution DLLs, loads a
+module's when the game loads the module (its LoadLibraryA), sets its base
+and patches its wanted entries there. run.py builds one DLL per module of
+the list. probe with VendorLogo's 4 exports substituted (the game loaded
+it at 0x03090000): equal, 438 entries; SR2SUB_FAULT: diverges at step
+1451, caught.
+
+**Next.** VendorLogo's catalog (both recoveries per DLL, exports, seeds),
+then every one of its functions; SegaLogo; the other screen DLLs. MUSASHI
+DLLs are loaded through COM (ole32), not the exe's LoadLibraryA: the hook
+will need another way to see them.
 
 **Pass criterion.** probe (VendorLogo and SegaLogo load at its start)
 equal to its baseline with the module's functions substituted; a fault

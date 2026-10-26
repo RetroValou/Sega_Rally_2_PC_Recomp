@@ -14,6 +14,13 @@ extern const sr2sub_root SR2SUB_ROOTS[];      /* sorted by address */
 extern const int SR2SUB_NROOTS;
 extern unsigned char sr2sub_on[];
 extern unsigned char sr2sub_hit[];      /* the lifted body ran at least once */
+
+/* the module this DLL substitutes (sub_roots.c, extract.py): "" for the exe;
+ * SR2SUB_ROOTS hold preferred addresses, the module is at *SR2SUB_BASE */
+extern const char SR2SUB_MODULE[];
+extern const uint32_t SR2SUB_PREFERRED, SR2SUB_SIZE;
+extern uint32_t *const SR2SUB_BASE;
+#define SR2SUB_AT(preferred) ((preferred) - SR2SUB_PREFERRED + *SR2SUB_BASE)
 void sr2sub_first_hit(int i);
 
 void sr2sub_call_real(uint32_t target);

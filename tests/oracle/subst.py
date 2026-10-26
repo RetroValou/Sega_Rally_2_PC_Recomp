@@ -78,9 +78,11 @@ def main() -> int:
     args = ap.parse_args()
     out = (args.out or (OUT.with_name("subst_fault") if args.fault else OUT)).resolve()
     out.mkdir(parents=True, exist_ok=True)
+    raw = []                            # list lines as given: `0x<addr>` or `<Module.dll> 0x<addr>`
     if args.list:
-        args.addr += [l.split("#", 1)[0].split()[0] for l in args.list.read_text().splitlines()
-                      if l.split("#", 1)[0].strip()]
+        raw = [" ".join(l.split("#", 1)[0].split()) for l in args.list.read_text().splitlines()
+               if l.split("#", 1)[0].strip()]
+        args.addr += [l.split()[-1] for l in raw]
     if not args.addr:
         ap.error("no address")
     # more than a few: list mode, the DLL of the whole exe told the list (run.py);
@@ -88,7 +90,7 @@ def main() -> int:
     listed = None
     if args.list or len(args.addr) > 16:
         listed = out / "substitute.list"
-        listed.write_text("".join(f"{a}\n" for a in args.addr))
+        listed.write_text("".join(f"{a}\n" for a in (raw or args.addr)))
     env = {**os.environ, "SR2SUB_ESTIMATE": args.estimate, "SR2SUB_CFLAGS": args.cflags, **({"SR2SUB_FAULT": "1"} if args.fault else {})}
     procs = {}
     for stem in args.scenario or ["probe"]:
@@ -129,8 +131,12 @@ def main() -> int:
               f"{'EQUAL to the baseline' if not behaviour else 'differs: ' + ', '.join(behaviour)}"
               f" -> {'PASS' if ok else 'FAIL'}")
         failed += not ok
+        mods = re.findall(r"substitute module (\S+) at \S+: (\d+) installed.*\n(?:.*\n)*?.*substitute totals \1: "
+                          r"\d+ on, (\d+) entered from real code, (\d+) entries", events)
+        for name, inst, ran, entries in mods:
+            print(f"[subst] {stem}: module {name}: {inst} installed, {ran} entered from real code, {entries} entries")
         if ok and not args.fault:
-            add_level3(run / "lifted_hits.txt")
+            add_level3(run / "lifted_hits.txt")          # the exe's; a DLL's go to lifted_hits_<module>.txt
     if args.fault:
         print(f"[subst] deliberate fault: {'caught' if failed == len(procs) else 'NOT caught by every scenario'}")
         return 0 if failed == len(procs) else 1

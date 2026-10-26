@@ -325,10 +325,14 @@ static int root_index(uint32_t va)
     return -1;
 }
 
-/* the switch: lifted when that entry is on, real otherwise */
+/* the switch: lifted when that entry is on, real otherwise. A pointer read
+ * from memory into the module is where the module is: back to preferred */
 recomp_func_t recomp_lookup(uint32_t va)
 {
-    int i = root_index(va);
+    int i;
+    if (va - *SR2SUB_BASE < SR2SUB_SIZE)
+        va = va - *SR2SUB_BASE + SR2SUB_PREFERRED;
+    i = root_index(va);
     return i < 0 ? NULL : SR2SUB_ROOTS[i].fn;
 }
 
@@ -343,9 +347,10 @@ recomp_func_t recomp_lookup_import(uint32_t va)
 
 uint32_t g_icall_trace[ICALL_TRACE_SIZE], g_icall_from[ICALL_TRACE_SIZE], g_icall_trace_idx, g_icall_count;
 
-/* SR2SUB_LIST=<file>: one address per line (# comments), the entries this
- * run substitutes (run.py always sets it; a DLL built for a few addresses
- * gets them listed). Read with ReadFile into VirtualAlloc'd memory. */
+/* SR2SUB_LIST=<file>: one entry per line (# comments), the entries this run
+ * substitutes: `0x<addr>` for the exe, `<Module.dll> 0x<addr>` for a DLL
+ * (preferred address); each substitution DLL takes its module's lines.
+ * run.py always sets it. Read with ReadFile into VirtualAlloc'd memory. */
 static void read_list(void)
 {
     char path[MAX_PATH], *text, *line, *next;
@@ -372,6 +377,14 @@ static void read_list(void)
                 *hash = 0;
             if (strspn(line, " \t\r") == strlen(line))
                 continue;
+            line += strspn(line, " \t");
+            if (line[0] != '0' || (line[1] | 0x20) != 'x') {        /* a module's line */
+                size_t n = strcspn(line, " \t");
+                if (!SR2SUB_MODULE[0] || n != strlen(SR2SUB_MODULE) || _strnicmp(line, SR2SUB_MODULE, n))
+                    continue;
+                line += n;
+            } else if (SR2SUB_MODULE[0])
+                continue;                                         /* an exe line, not ours */
             if ((i = root_index((uint32_t)strtoul(line, NULL, 0))) >= 0)
                 wanted[i] = 1;
         }
@@ -419,9 +432,23 @@ __declspec(dllexport) int sr2sub_count(void)
     return init() ? SR2SUB_NROOTS : 0;
 }
 
+/* entry i where it is now (the module's base applied) */
 __declspec(dllexport) uint32_t sr2sub_addr(int i)
 {
-    return i >= 0 && i < SR2SUB_NROOTS ? SR2SUB_ROOTS[i].addr : 0;
+    return i >= 0 && i < SR2SUB_NROOTS ? SR2SUB_AT(SR2SUB_ROOTS[i].addr) : 0;
+}
+
+/* the module this DLL substitutes ("" = the exe) */
+__declspec(dllexport) const char *sr2sub_module(void)
+{
+    return SR2SUB_MODULE;
+}
+
+/* the game loaded the module at base: its lifted code addresses it there */
+__declspec(dllexport) void sr2sub_set_base(uint32_t base)
+{
+    *SR2SUB_BASE = base;
+    diag_set_base(base);
 }
 
 __declspec(dllexport) void *sr2sub_entry(int i)
@@ -477,7 +504,8 @@ __declspec(dllexport) uint32_t sr2sub_logical_ret(uint32_t ret)
     if (site_depth <= 0 || site_depth > MAX_DEPTH || !VirtualQuery((void *)(uintptr_t)ret, &mi, sizeof mi) ||
         mi.AllocationBase != base)
         return ret;
-    return site_stack[site_depth - 1];
+    ret = site_stack[site_depth - 1];   /* a preferred address of the module: where it is now */
+    return ret - SR2SUB_PREFERRED < SR2SUB_SIZE ? SR2SUB_AT(ret) : ret;
 }
 
 /* calls from lifted code into real code */
