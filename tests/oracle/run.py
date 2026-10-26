@@ -240,7 +240,7 @@ def build_sub(substs: list[str], game: Path, env: dict) -> None:
     (from the module's lift, tools/lifter/lift.py --module). Every DLL reads
     its lines of the list (SR2SUB_LIST)."""
     sub_dir = ROOT / "tests" / "oracle" / "sub"
-    estimate = os.environ.get("SR2SUB_ESTIMATE", "exact")
+    estimate = os.environ.get("SR2SUB_ESTIMATE", "host")
     cflags = os.environ.get("SR2SUB_CFLAGS", "-O2")             # the lifted code's optimisation, checks
     tag = "" if cflags == "-O2" else "-" + hashlib.sha256(cflags.encode()).hexdigest()[:8]
     lists = [s[1:] for s in substs if s.startswith("@")]
@@ -542,7 +542,7 @@ def main() -> int:
             "cpu": cpu_model(),
             "env": {k: env[k] for k in ("WINEDEBUG", "LIBGL_ALWAYS_SOFTWARE", "WINEDLLOVERRIDES", "SR2D_STEPS", "SR2SUB_FAULT",
                                         "SR2SUB_FPUTRACE") if k in env},
-            "estimate": os.environ.get("SR2SUB_ESTIMATE", "exact") if substs else None,
+            "estimate": os.environ.get("SR2SUB_ESTIMATE", "host") if substs else None,
             "sub_cflags": os.environ.get("SR2SUB_CFLAGS", "-O2") if substs else None,
             "env_extra": [item.partition("=")[0] for item in args.env],
             # the whole environment the game got: equal hashes, equal heap layouts

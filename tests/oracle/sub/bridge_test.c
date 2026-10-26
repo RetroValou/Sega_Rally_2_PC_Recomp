@@ -86,10 +86,56 @@ void sub_00010000(void)
     RECOMP_FLAGS_OUT(); esp += 4; return;
 }
 
-const sr2sub_root SR2SUB_ROOTS[] = {{0x00010000u, sub_00010000, 0}};
-const int SR2SUB_NROOTS = 1;
-unsigned char sr2sub_on[1];
-unsigned char sr2sub_hit[1];
+/* threads: f(x) = (x + 1) * 2, the + 1 made by real code that yields
+ * (Sleep(0)) so the threads interleave inside the bridge */
+int __cdecl slow_add1(int x)
+{
+    Sleep(0);
+    return x + 1;
+}
+void sub_REAL2(void) { sr2sub_call_real((uint32_t)(uintptr_t)slow_add1); }
+void sub_00020000(void)
+{
+    uint32_t _cf = 0, _flag_a = 0, _flag_b = 0, _flag_k = FK_NONE;
+    RECOMP_ENTER(0x00020000u);
+    eax = MEM32(esp + 4);
+    PUSH32(esp, eax);
+    RECOMP_CALL_SITE(0x00020005u);
+    RECOMP_CALL(sub_REAL2);
+    RECOMP_FLAGS_IN();
+    esp = esp + 4;
+    eax = eax * 2;
+    RECOMP_FLAGS_OUT(); esp += 4; return;
+}
+
+/* nested entry from another return address: h(x) = (twice(x) + 1) * 2,
+ * the inner twice entered from real code inside h's call out; the outer
+ * entry must still return to its own caller */
+static int (__cdecl *twice)(int);
+int __cdecl nest_add1(int x)
+{
+    return twice(x) + 1;
+}
+void sub_REAL3(void) { sr2sub_call_real((uint32_t)(uintptr_t)nest_add1); }
+void sub_00030000(void)
+{
+    uint32_t _cf = 0, _flag_a = 0, _flag_b = 0, _flag_k = FK_NONE;
+    RECOMP_ENTER(0x00030000u);
+    eax = MEM32(esp + 4);
+    PUSH32(esp, eax);
+    RECOMP_CALL_SITE(0x00030005u);
+    RECOMP_CALL(sub_REAL3);
+    RECOMP_FLAGS_IN();
+    esp = esp + 4;
+    eax = eax * 2;
+    RECOMP_FLAGS_OUT(); esp += 4; return;
+}
+
+const sr2sub_root SR2SUB_ROOTS[] = {{0x00010000u, sub_00010000, 0}, {0x00020000u, sub_00020000, 0},
+                                    {0x00030000u, sub_00030000, 0}};
+const int SR2SUB_NROOTS = 3;
+unsigned char sr2sub_on[3];
+unsigned char sr2sub_hit[3];
 const char SR2SUB_MODULE[] = "";
 const uint32_t SR2SUB_PREFERRED = 0x00400000u, SR2SUB_SIZE = 0x00100000u;
 uint32_t BASE_exe = 0x00400000u;
@@ -97,12 +143,28 @@ uint32_t *const SR2SUB_BASE = &BASE_exe;
 
 void *sr2sub_entry(int i);
 int sr2sub_count(void);
+void sr2sub_set_slots(DWORD tab, DWORD scr, DWORD idx, int k);
+#define MODULE_K 5                      /* as if the hook's sixth substitution DLL */
 
 static int failures;
 #define CHECK(c) do { if (!(c)) { printf("FAIL %s:%d: %s\n", __FILE__, __LINE__, #c); failures++; } } while (0)
 
+static volatile LONG thread_errors;
+
+static DWORD WINAPI worker(void *arg)
+{
+    int base = (int)(uintptr_t)arg * 100000, i;
+    for (i = 0; i < 2000; i++)
+        if (twice(base + i) != (base + i + 1) * 2)
+            InterlockedIncrement(&thread_errors);
+    return 0;
+}
+
 int main(void)
 {
+    /* the slots the hook would share, handed over before init */
+    DWORD tab = TlsAlloc(), scr = TlsAlloc(), idx = TlsAlloc();
+    sr2sub_set_slots(tab, scr, idx, MODULE_K);
     sr2sub_count();                     /* init: stubs, private stack */
     entry_addr = (uint32_t)(uintptr_t)sr2sub_entry(0);
     real_caller();
@@ -116,6 +178,28 @@ int main(void)
     CHECK(seen_depth == 3 && seen[0] == 3.0 && seen[1] == 2.0 && seen[2] == 1.0);
     CHECK(stored == 7.0f);
     CHECK(back_depth == 3 && back[0] == 3.0 && back[1] == 2.0 && back[2] == 1.0);
+    twice = (int (__cdecl *)(int))sr2sub_entry(1);
+    {
+        int (__cdecl *h)(int) = (int (__cdecl *)(int))sr2sub_entry(2);
+        int r = h(5);
+        printf("nested entry from another return address: h(5) = %d\n", r);
+        CHECK(r == 26);
+    }
+    /* four threads through the same lifted function at once */
+    {
+        HANDLE th[4];
+        int k;
+        for (k = 0; k < 4; k++)
+            th[k] = CreateThread(NULL, 0, worker, (void *)(uintptr_t)k, 0, NULL);
+        WaitForMultipleObjects(4, th, TRUE, INFINITE);
+        printf("4 threads x 2000 calls: %ld wrong results\n", (long)thread_errors);
+        CHECK(thread_errors == 0);
+    }
+    {
+        uint32_t *t = TlsGetValue(tab);
+        printf("this thread's table: entry %d %s\n", MODULE_K, t && t[MODULE_K] ? "set" : "missing");
+        CHECK(t && t[MODULE_K] && !t[0]);
+    }
     printf("%s (%d failure(s))\n", failures ? "FAILED" : "ok", failures);
     return failures != 0;
 }

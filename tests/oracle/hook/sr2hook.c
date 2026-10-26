@@ -163,6 +163,7 @@ typedef struct {
     unsigned long (*real)(void);
     uint32_t (*logical_ret)(uint32_t);
     void (*set_base)(uint32_t);
+    void (*set_slots)(DWORD, DWORD, DWORD, int);
     uint32_t installed_base;            /* where its entries are patched now, 0 = nowhere */
 } subdll;
 #define MAX_SUBDLL 40
@@ -192,6 +193,8 @@ static int subst_patch(uint32_t a, void *entry)
 
 /* loads MUSASHI\<file> (the folder of this DLL) as the substitution DLL of
  * module `name` ("" = the exe); NULL if there is none or it is incomplete */
+static DWORD sub_tls[3] = {TLS_OUT_OF_INDEXES, TLS_OUT_OF_INDEXES, TLS_OUT_OF_INDEXES};
+
 static subdll *sub_load(const char *file, const char *name)
 {
     char path[MAX_PATH], *slash;
@@ -227,12 +230,23 @@ static subdll *sub_load(const char *file, const char *name)
     SUB_FN(real, "sr2sub_real_calls");
     SUB_FN(logical_ret, "sr2sub_logical_ret");
     SUB_FN(set_base, "sr2sub_set_base");
+    SUB_FN(set_slots, "sr2sub_set_slots");
 #undef SUB_FN
     if (!s->count || !s->addr || !s->entry || !s->calls || !s->fault || !s->other_thread || !s->wanted ||
-        !s->enable || !s->total || !s->real || !s->logical_ret || !s->set_base) {
+        !s->enable || !s->total || !s->real || !s->logical_ret || !s->set_base || !s->set_slots) {
         sr2t_event(&T, "ERROR substitute: %s lacks its exports", path);
         return NULL;
     }
+    /* the TLS slots of the bridges, shared by every substitution DLL (one
+     * set each would run past the TEB's 64 slots), and its number in them */
+    if (sub_tls[0] == TLS_OUT_OF_INDEXES)
+        for (i = 0; i < 3; i++)
+            sub_tls[i] = TlsAlloc();
+    if (sub_tls[0] >= 64 || sub_tls[1] >= 64 || sub_tls[2] >= 64) {
+        sr2t_event(&T, "ERROR substitute: TLS slots %lu %lu %lu past the TEB's 64", sub_tls[0], sub_tls[1], sub_tls[2]);
+        return NULL;
+    }
+    s->set_slots(sub_tls[0], sub_tls[1], sub_tls[2], nsubs);
     nsubs++;
     return s;
 }
@@ -397,8 +411,8 @@ static void subst_report(void)
             ran += s->calls(k) != 0;
         sr2t_event(&T, "substitute totals%s%s: %d on, %d entered from real code, %lu entries, %lu calls out to real code",
                    s->name[0] ? " " : "", s->name, on, ran, total, s->real());
-        if (s->other_thread())
-            sr2t_event(&T, "ERROR substitute%s%s: %lu calls from a second thread (one private stack)",
+        if (s->other_thread())          /* information: the bridge gives each thread its block */
+            sr2t_event(&T, "substitute threads%s%s: %lu entries from threads other than the first",
                        s->name[0] ? " " : "", s->name, s->other_thread());
     }
 }

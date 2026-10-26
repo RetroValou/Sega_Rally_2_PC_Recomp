@@ -156,6 +156,14 @@ game's main thread but Wine's own (rpcrt4, dinput worker, `wined3d_cs`).
 A thread created before the hook is installed would not be counted: the
 substitution bridge's second-thread counter checks it at run time.
 
+Measured 2026-10-26 (that counter, probe with every module substituted,
+`traces/ts_all/`): the exe, 0 entries from another thread; MUSASHI's DLLs
+are entered from threads other than the first that entered them: MGAudio
+2 446, MGInput 6, MGameReg 5, MGameD3D 5, MGameGL, MGSound, MGNetWk and
+MGLBackground 2 each. The bridge gives each thread its own block
+(docs/testing/recomp-tests.md level 3); a native build (M3) must say on
+which thread each of these runs.
+
 ## Code integrity ✅
 
 The exe writes none of its code at run time (2026-10-25,

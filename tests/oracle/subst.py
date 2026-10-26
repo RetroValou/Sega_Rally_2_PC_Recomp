@@ -68,8 +68,11 @@ def main() -> int:
     ap.add_argument("--list", type=Path, help="addresses from a file (one per line, # comments): list mode")
     ap.add_argument("--scenario", action="append", help="scenario stem with a baseline (default probe)")
     ap.add_argument("--fault", action="store_true", help="deliberate fault: the runs must differ")
-    ap.add_argument("--estimate", choices=("exact", "host"), default="exact",
-                    help="SSE rcp/rsqrt: exact (pcrecomp's portable values) or the host CPU's own instruction")
+    # parity runs use the host's estimate, which the oracle's CPU computes
+    # (docs/game/x87.md): exact values diverge (probe at step 1854)
+    ap.add_argument("--estimate", choices=("exact", "host"), default="host",
+                    help="SSE rcp/rsqrt: the host CPU's own instruction (parity, default) or exact values "
+                         "(pcrecomp's portable ones, not parity)")
     ap.add_argument("--timeout", type=float, default=7200)
     ap.add_argument("--cflags", default="-O2", help="the lifted code's compiler options (lifted-C hygiene: -O0, "
                     "-O2 -fsanitize=undefined -fsanitize-undefined-trap-on-error)")

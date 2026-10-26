@@ -13,7 +13,7 @@ Static recompilation of the **patched** European Pentium III build
 as that game under Wine; portable output, not readable source; Linux
 first. design D1, D7, D8.
 
-## State (2026-10-25)
+## State (2026-10-26)
 
 | Milestone | State |
 |---|---|
@@ -22,7 +22,8 @@ first. design D1, D7, D8.
 | **Phase 0** (close M0b) | **done** 2026-10-25: runs in parallel (slots, 4 by default), `qualify.py` (passed), hook v5 re-qualified and baselines rewritten, ddraw recorder deterministic, attract scenario (the 12 ADV demos) with a baseline, coverage of the candidates (67 run) |
 | **M1** | **done** 2026-10-25: `substitute` works (hook v6, sr2sub.dll, subst.py). The 7 M1 functions lifted by pcrecomp equal the probe baseline, alone and together; question #15 answered (the CPU's `rsqrtps` estimate is needed: PCR-8). SALU with all seven: equal, gate 1 met (341 525 substituted calls). Per-step checkpoints (`expected/*.steps`), `run.py --early-stop`, `tests/oracle/bisect.py` done. Hook v6 qualified. Lifted → real calls work (four functions with real callees equal on probe). **Exit criterion met; D9 decided by the owner: pcrecomp stays the lifter.** Next: M2a |
 | **M2a** | **exe parity on all scenarios** (2026-10-26): every verified exe function substituted at once (2 930 installed): probe, SALU (gate 1 met) and attract (the 12 demos, 1 005 M lifted entries) equal their baselines, in run.py's fixed environment. 1 060 functions at level 3. Left: start-up code (before the hook), candidates, censuses to finish (TODO) |
-| M2b … M7 | M2a in progress; plan re-validated 2026-10-25 (design.md §7: M2a exe in-process, M2b DLLs with D12, M3 native) |
+| **M2b** | **in progress** (2026-10-26): the 13 screen DLLs and the 11 MUSASHI DLLs catalogued and lifted (D12); the bridge thread-safe. probe with the exe, the screen DLLs and MUSASHI substituted (10 452 functions listed, 14 modules loaded in probe): the trace equal to the baseline. SALU and attract with all of them: running. Left: SALU/attract verdicts, hook re-qualification, MSG_*.dll, vtables and level 0 for the DLLs, per-module progress (study/wip.md) |
+| M3 … M7 | plan re-validated 2026-10-25 (design.md §7: M2a exe in-process, M2b DLLs with D12, M3 native) |
 
 pcrecomp patches: `patches/modification_pc_recomp.md` lists each one
 (owner, 2026-10-25: kept local, not sent upstream until the end).
@@ -168,6 +169,23 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   (`tests/report/progress.py`; level 2 not required).
 - Candidate lists moved to `study/candidates/<module>.txt` (exe.txt and one
   per catalogued DLL).
+- M2b thread-safe bridge (2026-10-26, study/log/2026-10-26.md): a block
+  per thread found through TLS read with fs:, one lock released around
+  calls out, three TLS slots shared by every substitution DLL (allocated
+  by the hook: one set per DLL would pass the TEB's 64 with 25 DLLs),
+  blocks from a pool allocated at init. The game found three bugs that
+  bridge_test then got a case for: the return target of a nested entry
+  was overwritten (bridge_test's nested case used one return address);
+  per-thread blocks allocated mid-run; the TLS count. MUSASHI's crash in
+  MGAudio was sr2-patcher's get-EIP (`.sr2` code): MUSASHI had been lifted
+  before PCR-13's get-EIP, every DLL relifted; catalog.py took the
+  get-EIP target for a function (`called`), now a candidate "get-eip".
+  Wrong turn: probe with the exe diverged at step 1854 and I blamed the
+  mid-run allocation; the cause was subst.py's default `--estimate
+  exact` (not parity, known since M1), bisect.py's was host. Both default
+  to host now. probe with the exe: EQUAL; with every module: the trace
+  equal, the events differed only by the hook's obsolete "second thread"
+  error, now information.
 - M2b MUSASHI (2026-10-26): catalogued and lifted; the hook sees every
   module load (LdrRegisterDllNotification). Substituting them crashes:
   COM and Wine call them from other threads, and the bridge is
@@ -309,6 +327,12 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - Execution (`ran`) as proof that an address is a function entry: a jump
   target inside a function runs too.
 - Substituting the hook's own instruments (int3 sites, the frame gate).
+- Exact SSE estimates in a parity run (`subst.py --estimate exact`): the
+  probe diverges at step 1854; parity is `host` (the default).
+- One set of TLS slots per substitution DLL (25 DLLs × 3 > the TEB's 64),
+  or an allocation by the bridge once the game runs.
+- Trusting an old lift after a lifter patch: relift every module
+  (`tools/lifter/lift.py`, `--module`) when patches/pcrecomp changes.
 - Testing an instruction form through its first instance only: the first
   `add r32, i32` of the exe is `add esp, 4`, so the whole form was skipped
   as an esp writer and never tested (fixed 2026-10-25: a non-esp instance

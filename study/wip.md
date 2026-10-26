@@ -79,12 +79,27 @@ modules already there at install (toolhelp); the exe's LoadLibraryA path
 stays as a fallback. The lifted code reads segment selectors (g_seg_*,
 the process's own). probe with every DLL substituted: crashes at once.
 MUSASHI is called from other threads (COM, Wine's threads): MGAudio,
-then MGameD3D / MGameReg / MGInput from a second stack. **The bridge
-must become thread-safe**: per-thread private stack, return chain and
-call-site stack in a block found through a TLS slot read with fs: (no
-free register in the stubs), one recursive lock held while lifted code
-runs and released around every call out to real code (the g_* registers
-are only touched under it).
+then MGameD3D / MGameReg / MGInput from a second stack.
+
+**The bridge is thread-safe (2026-10-26).** Each thread has a block
+(registers, private stack, return chain, call sites, xmm and MXCSR)
+found through TLS read with fs:; one lock held while lifted code runs,
+released around every call out. The hook allocates three TLS slots
+shared by every substitution DLL (`sr2sub_set_slots`: the thread's table
+of blocks, one entry per substitution DLL, and two scratch slots); the
+blocks come from a pool allocated at init. bridge_test: nested entries
+from another return address, four threads × 2 000 calls, module number 5.
+probe with the exe: EQUAL (2 939 installed, 5.8 M entries). probe with
+the exe, the screen DLLs and MUSASHI (`traces/m2b_all.list`, 10 452
+functions; 14 modules loaded and substituted): the trace equal to the
+baseline, the events differed only by the hook's obsolete "calls from a
+second thread" error, now an information line. SALU and attract with
+all of them: running (traces/m2b_all3).
+
+Found on the way (study/log/2026-10-26.md): the return target of a
+nested entry was overwritten; MUSASHI's lift predated PCR-13's get-EIP
+(MGAudio's `.sr2` code), relifted; the catalog took get-EIP targets for
+functions; subst.py defaulted to exact SSE estimates (not parity).
 
 **Screen DLLs on SALU**: crashed at step 1324. MainMode alone: equal.
 ReplayGallery alone crashed in sr2-patcher's `.sr2` code, which finds its

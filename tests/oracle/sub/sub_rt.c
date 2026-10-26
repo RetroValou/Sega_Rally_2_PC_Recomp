@@ -35,9 +35,15 @@
  * each entry keeps its FSAVE image on the private stack, and the private
  * stack's top moves below the frames of an entry that went out to real code.
  *
- * Limits, checked or stated: one thread at a time (one private stack); EFLAGS
- * are not handed back (the game's callers are C and do not read flags after
- * a call).
+ * Threads: each has its block (private stack, return chain, call sites);
+ * one runs lifted code at a time (the bridge's lock, released around calls
+ * out). The block is found through TLS, read with fs: (the stubs have no
+ * free register): one slot holds the thread's table of blocks, one entry
+ * per substitution DLL, two more are scratch slots used for a few
+ * instructions at a time. The three are the same in every substitution
+ * DLL (the hook allocates them, sr2sub_set_slots): one set per DLL would
+ * run past the TEB's 64 slots with the 25 DLLs of the game loaded. EFLAGS are not handed back (the game's callers are C and do not read
+ * flags after a call).
  *
  * SR2SUB_FAULT=1 in the environment adds 1 to eax after every substituted
  * call: the deliberate fault that must make a comparison fail
@@ -66,101 +72,226 @@ uint32_t g_fs_base;                     /* fs: is the thread's TEB (SEH chain at
 uint32_t g_call_site;                   /* the original return address of the call being made (PCR-10) */
 uint16_t g_seg_cs, g_seg_ds, g_seg_es, g_seg_fs, g_seg_gs, g_seg_ss;  /* the process's own selectors (init) */
 
-/* the original return addresses of the calls out to real code in progress,
- * innermost last: the hook reports them instead of the bridge's own */
-#define MAX_DEPTH 256
-static uint32_t site_stack[MAX_DEPTH];
-static int site_depth;
-
-/* ---- the bridge ---- */
+/* ---- the bridge, one block per thread ----
+ *
+ * The game calls substituted functions from several threads (COM and Wine
+ * call the MUSASHI DLLs from theirs). Lifted code works on global registers
+ * (g_*), so one thread at a time runs it: `lock` is held while lifted code
+ * runs and released around every call out to real code, where another
+ * thread may enter. What each thread needs of its own (its private stack,
+ * the chain of private stack pointers across calls out, the call sites, its
+ * registers between the stub and the lock) is in its block, found through
+ * this DLL's TLS slots, read and written as fs:[0xE10 + 4 * index] by
+ * instructions that use no register (a stub has none to spare). The asm
+ * below holds magic offsets init() replaces by those slots. */
 #define STACK_BYTES (1u << 20)
-uint32_t sr2sub_idx, sr2sub_ret, sr2sub_stack_top, sr2sub_target, sr2sub_priv_sp;
+#define MAX_DEPTH 256
+typedef struct {
+    uint32_t eax, ecx, edx, ebx, esi, edi, ebp, esp;   /* 0..28: the game's registers */
+    uint32_t idx, ret, target, top, priv;              /* 32..48 */
+    uint32_t mxcsr, pad[2];                            /* 52 */
+    uint8_t xmm[8][16];                                /* 64 */
+    int site_depth;                                    /* 192 */
+    uint32_t site[MAX_DEPTH];                          /* 196: the calls out in progress, innermost last */
+} block;
+_Static_assert(__builtin_offsetof(block, idx) == 32 && __builtin_offsetof(block, top) == 44 &&
+               __builtin_offsetof(block, priv) == 48 && __builtin_offsetof(block, mxcsr) == 52 &&
+               __builtin_offsetof(block, xmm) == 64, "block layout used by the asm");
+#define MAGIC_TAB 0x7e7e7e01u           /* fs: offset of the slot of the thread's table of blocks */
+#define MAGIC_SCR 0x7e7e7e02u           /* a scratch slot (eax, the return target, a call target) */
+#define MAGIC_IDX 0x7e7e7e03u           /* the entry index the stub stores */
+#define MAGIC_MOD 0x7e7e7e04u           /* this DLL's entry in the table, in bytes */
+#define MODULES 64                      /* entries of a table: substitution DLLs */
+static DWORD tls_tab = TLS_OUT_OF_INDEXES, tls_scr, tls_idx;
+static uint32_t module_k;               /* this DLL's number (the hook's), 0 without the hook */
+static CRITICAL_SECTION lock;
 static unsigned long *calls, other_thread, real_calls;
 static unsigned char *wanted;           /* SR2SUB_LIST: the entries this run substitutes */
 static DWORD first_tid;
 static uint8_t *stubs;                  /* one stub of STUB_BYTES bytes per entry, executable */
-#define STUB_BYTES 15
+#define STUB_BYTES 16
 static int fault;
 
-#define XMM_TO_G \
-    "    movups %xmm0, _g_xmm\n" "    movups %xmm1, _g_xmm+16\n" "    movups %xmm2, _g_xmm+32\n" \
-    "    movups %xmm3, _g_xmm+48\n" "    movups %xmm4, _g_xmm+64\n" "    movups %xmm5, _g_xmm+80\n" \
-    "    movups %xmm6, _g_xmm+96\n" "    movups %xmm7, _g_xmm+112\n" "    stmxcsr _g_mxcsr\n"
-#define G_TO_XMM \
-    "    ldmxcsr _g_mxcsr\n" \
-    "    movups _g_xmm, %xmm0\n" "    movups _g_xmm+16, %xmm1\n" "    movups _g_xmm+32, %xmm2\n" \
-    "    movups _g_xmm+48, %xmm3\n" "    movups _g_xmm+64, %xmm4\n" "    movups _g_xmm+80, %xmm5\n" \
-    "    movups _g_xmm+96, %xmm6\n" "    movups _g_xmm+112, %xmm7\n"
-#define REGS_TO_G \
-    "    movl %eax, _g_eax\n" "    movl %ecx, _g_ecx\n" "    movl %edx, _g_edx\n" "    movl %ebx, _g_ebx\n" \
-    "    movl %esi, _g_esi\n" "    movl %edi, _g_edi\n" "    movl %ebp, _g_ebp\n" "    movl %esp, _g_esp\n"
-#define G_TO_REGS_BUT_ESP \
-    "    movl _g_ecx, %ecx\n" "    movl _g_edx, %edx\n" "    movl _g_ebx, %ebx\n" "    movl _g_esi, %esi\n" \
-    "    movl _g_edi, %edi\n" "    movl _g_ebp, %ebp\n" "    movl _g_eax, %eax\n"
+/* the blocks are allocated once, at init: an allocation in the middle of
+ * the run moves what the game allocates after it, and the attract's demo 4
+ * follows that layout (docs/issues.md). A thread past the pool gets its
+ * own, logged in sub_threads.txt. */
+#define POOL 8
+#define BLOCK_BYTES ((sizeof(block) + STACK_BYTES + 0xfffu) & ~0xfffu)
+#define TABLE_BYTES (MODULES * 4)
+static uint8_t *pool, *tables;
+static volatile LONG pool_used, tables_used;
 
-/* real -> lifted: the stubs jump here, the game's return address at [esp] */
+static void *from_pool(uint8_t *base, volatile LONG *used, uint32_t bytes, const char *what)
+{
+    LONG k = InterlockedIncrement(used) - 1;
+    if (k < POOL)
+        return base + (SIZE_T)k * bytes;
+    diag_append("sub_threads.txt", 0, "thread %lu: %s allocated late (pool of %d used up)\n",
+                GetCurrentThreadId(), what, POOL);
+    return VirtualAlloc(NULL, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+}
+
+/* a thread's first entry into this DLL: its block, and its table when it
+ * is the thread's first entry into any substitution DLL (the asm calls it
+ * on the game's stack, all registers saved) */
+block *sr2sub_new_block(void)
+{
+    uint32_t *tab = TlsGetValue(tls_tab);
+    uint8_t *mem = from_pool(pool, &pool_used, BLOCK_BYTES, "block");
+    block *b = (block *)mem;
+    if (!tab) {
+        tab = from_pool(tables, &tables_used, TABLE_BYTES, "table");
+        TlsSetValue(tls_tab, tab);
+    }
+    b->top = (uint32_t)(uintptr_t)(mem + BLOCK_BYTES - 16) & ~15u;
+    tab[module_k] = (uint32_t)(uintptr_t)b;
+    return b;
+}
+
+#define LOAD_BLK "    movl %fs:0x7e7e7e01, %eax\n" "    movl 0x7e7e7e04(%eax), %eax\n"
+#define BLK_TO_XMM(r) \
+    "    ldmxcsr 52(" r ")\n" \
+    "    movups 64(" r "), %xmm0\n" "    movups 80(" r "), %xmm1\n" "    movups 96(" r "), %xmm2\n" \
+    "    movups 112(" r "), %xmm3\n" "    movups 128(" r "), %xmm4\n" "    movups 144(" r "), %xmm5\n" \
+    "    movups 160(" r "), %xmm6\n" "    movups 176(" r "), %xmm7\n"
+#define XMM_TO_BLK(r) \
+    "    movups %xmm0, 64(" r ")\n" "    movups %xmm1, 80(" r ")\n" "    movups %xmm2, 96(" r ")\n" \
+    "    movups %xmm3, 112(" r ")\n" "    movups %xmm4, 128(" r ")\n" "    movups %xmm5, 144(" r ")\n" \
+    "    movups %xmm6, 160(" r ")\n" "    movups %xmm7, 176(" r ")\n" "    stmxcsr 52(" r ")\n"
+#define REGS_BUT_EAX_TO_BLK \
+    "    movl %ecx, 4(%eax)\n" "    movl %edx, 8(%eax)\n" "    movl %ebx, 12(%eax)\n" "    movl %esi, 16(%eax)\n" \
+    "    movl %edi, 20(%eax)\n" "    movl %ebp, 24(%eax)\n" "    movl %esp, 28(%eax)\n"
+#define BLK_TO_REGS_BUT_EAX_ESP \
+    "    movl 4(%eax), %ecx\n" "    movl 8(%eax), %edx\n" "    movl 12(%eax), %ebx\n" "    movl 16(%eax), %esi\n" \
+    "    movl 20(%eax), %edi\n" "    movl 24(%eax), %ebp\n"
+
+/* real -> lifted: a stub stored its index in fs:[IDX] and jumps here; the
+ * game's return address is at [esp] */
 void sr2sub_common(void);
-uint32_t sr2sub_run(uint8_t *img, uint32_t i);
+void sr2sub_run(block *b, uint8_t *img);
+/* lifted -> real: sr2sub_real_asm(b, img), target in b->target; img holds the
+ * FPU image to load, and gets the one the real code left */
+void sr2sub_real_asm(block *b, uint8_t *img);
+extern char sr2sub_asm_begin[], sr2sub_asm_end[];
 __asm__(
     ".text\n"
+    ".globl _sr2sub_asm_begin\n"
+    "_sr2sub_asm_begin:\n"
     ".globl _sr2sub_common\n"
     "_sr2sub_common:\n"
-    REGS_TO_G
-    "    movl _sr2sub_stack_top, %esp\n"
-    "    subl $112, %esp\n"                  /* this entry's FSAVE image */
+    "    movl %eax, %fs:0x7e7e7e02\n"       /* the game's eax, while eax finds the block */
+    "    movl %fs:0x7e7e7e01, %eax\n"       /* the thread's table */
+    "    testl %eax, %eax\n"
+    "    jz 2f\n"
+    "    movl 0x7e7e7e04(%eax), %eax\n"     /* this DLL's block */
+    "    testl %eax, %eax\n"
+    "    jz 2f\n"
+    "1:\n"
+    REGS_BUT_EAX_TO_BLK
+    "    movl %fs:0x7e7e7e02, %ecx\n"
+    "    movl %ecx, 0(%eax)\n"
+    "    movl %fs:0x7e7e7e03, %ecx\n"
+    "    movl %ecx, 32(%eax)\n"
+    "    movl 44(%eax), %esp\n"             /* this thread's private stack */
+    "    subl $112, %esp\n"                 /* this entry's FSAVE image */
     "    fnsave (%esp)\n"
-    XMM_TO_G
-    "    movl %esp, %eax\n"
-    "    pushl _sr2sub_idx\n"
+    XMM_TO_BLK("%eax")
+    "    movl %esp, %ecx\n"
+    "    pushl %ecx\n"
     "    pushl %eax\n"
-    "    call _sr2sub_run\n"                 /* -> the return address */
+    "    call _sr2sub_run\n"
     "    addl $8, %esp\n"
-    "    movl %eax, _sr2sub_ret\n"
-    G_TO_XMM
+    LOAD_BLK
+    BLK_TO_XMM("%eax")
     "    frstor (%esp)\n"
-    G_TO_REGS_BUT_ESP
-    "    movl _g_esp, %esp\n"
-    "    jmp *_sr2sub_ret\n");
-
-/* lifted -> real: sr2sub_real_asm(target, img); img holds the FPU image to
- * load, and gets the one the real code left */
-void sr2sub_real_asm(uint32_t target, uint8_t *img);
-__asm__(
-    ".text\n"
+    "    movl 36(%eax), %ecx\n"             /* the return target, through the scratch slot */
+    "    movl %ecx, %fs:0x7e7e7e02\n"
+    BLK_TO_REGS_BUT_EAX_ESP
+    "    movl 28(%eax), %esp\n"
+    "    movl 0(%eax), %eax\n"
+    "    jmp *%fs:0x7e7e7e02\n"
+    "2:\n"                                 /* the thread's first entry: its block */
+    "    pushal\n"
+    "    call _sr2sub_new_block\n"
+    "    popal\n"
+    LOAD_BLK
+    "    jmp 1b\n"
+    "\n"
     ".globl _sr2sub_real_asm\n"
     "_sr2sub_real_asm:\n"
     "    pushl %ebp\n"
     "    pushl %ebx\n"
     "    pushl %esi\n"
     "    pushl %edi\n"
-    "    movl 20(%esp), %eax\n"
-    "    movl %eax, _sr2sub_target\n"
-    "    movl 24(%esp), %eax\n"
-    "    pushl %eax\n"                       /* img, for after */
-    "    frstor (%eax)\n"
-    G_TO_XMM
-    "    pushl _sr2sub_stack_top\n"         /* a nested entry starts below these frames */
-    "    leal -256(%esp), %eax\n"
-    "    andl $-16, %eax\n"
-    "    movl %eax, _sr2sub_stack_top\n"
-    "    pushl _sr2sub_priv_sp\n"
-    "    movl %esp, _sr2sub_priv_sp\n"
-    "    movl _g_esp, %esp\n"
-    "    addl $4, %esp\n"                    /* the call's return address goes over the dummy one */
-    G_TO_REGS_BUT_ESP
-    "    call *_sr2sub_target\n"
-    REGS_TO_G
-    "    movl _sr2sub_priv_sp, %esp\n"
-    "    popl _sr2sub_priv_sp\n"
-    "    popl _sr2sub_stack_top\n"
-    XMM_TO_G
-    "    popl %eax\n"
-    "    fnsave (%eax)\n"
+    "    movl 20(%esp), %eax\n"             /* b */
+    "    movl 24(%esp), %edx\n"             /* img */
+    "    pushl %edx\n"
+    "    frstor (%edx)\n"
+    BLK_TO_XMM("%eax")
+    "    pushl 44(%eax)\n"                  /* a nested entry starts below these frames */
+    "    leal -256(%esp), %ecx\n"
+    "    andl $-16, %ecx\n"
+    "    movl %ecx, 44(%eax)\n"
+    "    pushl 48(%eax)\n"
+    "    movl %esp, 48(%eax)\n"
+    "    movl 40(%eax), %ecx\n"             /* the target, through the scratch slot */
+    "    movl %ecx, %fs:0x7e7e7e02\n"
+    "    movl 28(%eax), %esp\n"
+    "    addl $4, %esp\n"                   /* the call's return address goes over the dummy one */
+    BLK_TO_REGS_BUT_EAX_ESP
+    "    movl 0(%eax), %eax\n"
+    "    call *%fs:0x7e7e7e02\n"
+    "    movl %eax, %fs:0x7e7e7e02\n"
+    LOAD_BLK
+    REGS_BUT_EAX_TO_BLK
+    "    movl %fs:0x7e7e7e02, %ecx\n"
+    "    movl %ecx, 0(%eax)\n"
+    "    movl 48(%eax), %esp\n"
+    "    popl 48(%eax)\n"
+    "    popl 44(%eax)\n"
+    XMM_TO_BLK("%eax")
+    "    popl %edx\n"
+    "    fnsave (%edx)\n"
     "    popl %edi\n"
     "    popl %esi\n"
     "    popl %ebx\n"
     "    popl %ebp\n"
-    "    ret\n");
+    "    ret\n"
+    ".globl _sr2sub_asm_end\n"
+    "_sr2sub_asm_end:\n");
+
+/* the asm's magic fs: offsets -> this DLL's TLS slots (once, at init) */
+static int patch_magics(void)
+{
+    uint8_t *p;
+    DWORD old;
+    uint32_t want[4] = {MAGIC_TAB, MAGIC_SCR, MAGIC_IDX, MAGIC_MOD}, slot[4];
+    DWORD idx[3] = {tls_tab, tls_scr, tls_idx};
+    int k, n = 0;
+    for (k = 0; k < 3; k++) {
+        if (idx[k] >= 64)                               /* only the TEB's own 64 slots are at fs:[0xE10] */
+            return 0;
+        slot[k] = 0xE10u + 4 * idx[k];
+    }
+    slot[3] = 4 * module_k;
+    VirtualProtect(sr2sub_asm_begin, (SIZE_T)(sr2sub_asm_end - sr2sub_asm_begin), PAGE_EXECUTE_READWRITE, &old);
+    for (p = (uint8_t *)sr2sub_asm_begin; p + 4 <= (uint8_t *)sr2sub_asm_end; p++)
+        for (k = 0; k < 4; k++)
+            if (!memcmp(p, &want[k], 4)) {
+                memcpy(p, &slot[k], 4);
+                n++;
+            }
+    VirtualProtect(sr2sub_asm_begin, (SIZE_T)(sr2sub_asm_end - sr2sub_asm_begin), old, &old);
+    FlushInstructionCache(GetCurrentProcess(), sr2sub_asm_begin, (SIZE_T)(sr2sub_asm_end - sr2sub_asm_begin));
+    return n;
+}
+
+static block *cur_block(void)
+{
+    uint32_t *tab = TlsGetValue(tls_tab);
+    return tab ? (block *)(uintptr_t)tab[module_k] : NULL;
+}
 
 /* x87 80-bit <-> double, by the bits (no FP instruction: the FPU is the
  * game's state in transit) */
@@ -256,44 +387,76 @@ static void fpu_out(uint8_t *img, int depth_in)
     img[0] = (uint8_t)g_fpu_cw; img[1] = (uint8_t)(g_fpu_cw >> 8);
 }
 
-uint32_t sr2sub_run(uint8_t *img, uint32_t i)
+static void regs_to_g(const block *b)
 {
-    DWORD tid = GetCurrentThreadId();
-    uint32_t ret = *(volatile uint32_t *)(uintptr_t)g_esp;
+    g_eax = b->eax; g_ecx = b->ecx; g_edx = b->edx; g_ebx = b->ebx;
+    g_esi = b->esi; g_edi = b->edi; g_ebp = b->ebp; g_esp = b->esp;
+    memcpy(g_xmm, b->xmm, sizeof g_xmm);
+    g_mxcsr = b->mxcsr;
+}
+
+static void g_to_regs(block *b)
+{
+    b->eax = g_eax; b->ecx = g_ecx; b->edx = g_edx; b->ebx = g_ebx;
+    b->esi = g_esi; b->edi = g_edi; b->ebp = g_ebp; b->esp = g_esp;
+    memcpy(b->xmm, g_xmm, sizeof b->xmm);
+    b->mxcsr = g_mxcsr;
+}
+
+/* an entry from real code (the asm saved the registers in b), under the lock */
+void sr2sub_run(block *b, uint8_t *img)
+{
+    uint32_t i = b->idx, ret;
     int depth;
+    EnterCriticalSection(&lock);
+    regs_to_g(b);
+    /* kept here, not in the block, until the exit: a nested entry on this
+     * thread (lifted -> real -> lifted) writes the block's own */
+    ret = *(volatile uint32_t *)(uintptr_t)g_esp;
     calls[i]++;
     diag_enter((int)i, ret, g_esp);
     if (!first_tid)
-        first_tid = tid;
-    else if (tid != first_tid)
-        other_thread++;                 /* the one-thread limit broken: reported */
+        first_tid = GetCurrentThreadId();
+    else if (GetCurrentThreadId() != first_tid)
+        other_thread++;                 /* information: entries from other threads */
     depth = fpu_in(img);
-    __asm__ volatile("movl %%fs:0x18, %0" : "=r"(g_fs_base));    /* the TEB's own address */
+    __asm__ volatile("movl %%fs:0x18, %0" : "=r"(g_fs_base));    /* this thread's TEB */
     diag_fpu("enter", SR2SUB_ROOTS[i].addr);
     SR2SUB_ROOTS[i].fn();
     if (fault)
         g_eax += 1;
     diag_fpu("exit", SR2SUB_ROOTS[i].addr);
     fpu_out(img, depth);
-    return ret;
+    g_to_regs(b);
+    b->ret = ret;
+    LeaveCriticalSection(&lock);
 }
 
-/* lifted -> real: the target runs as the machine code it is */
+/* lifted -> real: the target runs as the machine code it is; the lock is
+ * released meanwhile (another thread may run lifted code, or this one again
+ * through a nested entry) */
 void sr2sub_call_real(uint32_t target)
 {
     uint8_t img[108] __attribute__((aligned(16)));
+    block *b = cur_block();
     real_calls++;
     diag_out(target);
     __asm__ volatile("fnsave %0" : "=m"(img));  /* an empty FPU of this state: the template */
     diag_fpu("out", target);
     fpu_out(img, 0);
-    if (site_depth < MAX_DEPTH)
-        site_stack[site_depth] = g_call_site;
-    site_depth++;
+    if (b->site_depth < MAX_DEPTH)
+        b->site[b->site_depth] = g_call_site;
+    b->site_depth++;
     g_call_site = 0;                    /* set again by the next call: a jump leaves it 0 */
-    sr2sub_real_asm(target, img);
-    site_depth--;
+    g_to_regs(b);
+    b->target = target;
+    LeaveCriticalSection(&lock);
+    sr2sub_real_asm(b, img);
+    EnterCriticalSection(&lock);
+    regs_to_g(b);
+    b->site_depth--;
     fpu_in(img);
+    __asm__ volatile("movl %%fs:0x18, %0" : "=r"(g_fs_base));
     diag_fpu("back", target);
 }
 
@@ -401,25 +564,34 @@ static void read_list(void)
 static int init(void)
 {
     int i;
-    void *stack;
     if (stubs)
         return 1;
-    stack = VirtualAlloc(NULL, STACK_BYTES, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (tls_tab == TLS_OUT_OF_INDEXES) {        /* no hook (bridge_test): this DLL's own */
+        tls_tab = TlsAlloc();
+        tls_scr = TlsAlloc();
+        tls_idx = TlsAlloc();
+    }
+    InitializeCriticalSection(&lock);
+    if (module_k >= MODULES || !patch_magics())
+        return 0;
+    pool = VirtualAlloc(NULL, POOL * (BLOCK_BYTES + TABLE_BYTES), MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
+    if (!pool)
+        return 0;
+    tables = pool + POOL * BLOCK_BYTES;
     stubs = VirtualAlloc(NULL, (SIZE_T)SR2SUB_NROOTS * STUB_BYTES + 16, MEM_COMMIT | MEM_RESERVE, PAGE_EXECUTE_READWRITE);
     calls = diag_zalloc((uint32_t)(SR2SUB_NROOTS + 1) * sizeof *calls);
     wanted = diag_zalloc((uint32_t)SR2SUB_NROOTS + 1);
-    if (!stack || !stubs || !calls || !wanted)
+    if (!stubs || !calls || !wanted)
         return 0;
-    sr2sub_stack_top = (uint32_t)(uintptr_t)stack + STACK_BYTES - 16;
     for (i = 0; i < SR2SUB_NROOTS; i++) {
         uint8_t *t = stubs + i * STUB_BYTES;
-        uint32_t idx_at = (uint32_t)(uintptr_t)&sr2sub_idx, k = (uint32_t)i;
-        uint32_t rel = (uint32_t)(uintptr_t)sr2sub_common - (uint32_t)(uintptr_t)(t + 15);
-        t[0] = 0xc7; t[1] = 0x05;               /* mov dword [sr2sub_idx], i */
-        memcpy(t + 2, &idx_at, 4);
-        memcpy(t + 6, &k, 4);
-        t[10] = 0xe9;                           /* jmp sr2sub_common */
-        memcpy(t + 11, &rel, 4);
+        uint32_t idx_slot = 0xE10u + 4 * tls_idx, k = (uint32_t)i;
+        uint32_t rel = (uint32_t)(uintptr_t)sr2sub_common - (uint32_t)(uintptr_t)(t + 16);
+        t[0] = 0x64; t[1] = 0xc7; t[2] = 0x05;  /* mov dword fs:[idx slot], i */
+        memcpy(t + 3, &idx_slot, 4);
+        memcpy(t + 7, &k, 4);
+        t[11] = 0xe9;                           /* jmp sr2sub_common */
+        memcpy(t + 12, &rel, 4);
         sr2sub_on[i] = (unsigned char)SR2SUB_ROOTS[i].always_on;
     }
     read_list();
@@ -449,6 +621,18 @@ __declspec(dllexport) uint32_t sr2sub_addr(int i)
 __declspec(dllexport) const char *sr2sub_module(void)
 {
     return SR2SUB_MODULE;
+}
+
+/* the TLS slots every substitution DLL shares and this DLL's number (the
+ * hook, before any other call: the slots are patched into the asm at init) */
+__declspec(dllexport) void sr2sub_set_slots(DWORD tab, DWORD scr, DWORD idx, int k)
+{
+    if (stubs)
+        return;
+    tls_tab = tab;
+    tls_scr = scr;
+    tls_idx = idx;
+    module_k = (uint32_t)k;
 }
 
 /* the game loaded the module at base: its lifted code addresses it there */
@@ -508,10 +692,11 @@ __declspec(dllexport) uint32_t sr2sub_logical_ret(uint32_t ret)
     static void *base;
     if (!base && VirtualQuery((void *)sr2sub_logical_ret, &mi, sizeof mi))
         base = mi.AllocationBase;
-    if (site_depth <= 0 || site_depth > MAX_DEPTH || !VirtualQuery((void *)(uintptr_t)ret, &mi, sizeof mi) ||
+    block *b = tls_tab == TLS_OUT_OF_INDEXES ? NULL : cur_block();     /* this thread's calls out */
+    if (!b || b->site_depth <= 0 || b->site_depth > MAX_DEPTH || !VirtualQuery((void *)(uintptr_t)ret, &mi, sizeof mi) ||
         mi.AllocationBase != base)
         return ret;
-    ret = site_stack[site_depth - 1];   /* a preferred address of the module: where it is now */
+    ret = b->site[b->site_depth - 1];   /* a preferred address of the module: where it is now */
     return ret - SR2SUB_PREFERRED < SR2SUB_SIZE ? SR2SUB_AT(ret) : ret;
 }
 

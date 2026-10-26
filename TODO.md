@@ -107,15 +107,22 @@ the ddraw recorder deterministic (two records identical).
 
 ## M2b — the DLLs lifted, inside the original process (3–6 weeks)
 
-- [ ] **D12**: a pcrecomp patch writing relocated addresses as
-      `BASE_<module> + offset`; the hook fills `BASE_<module>` at load.
+- [x] **D12**: a pcrecomp patch writing relocated addresses as
+      `BASE_<module> + offset`; the hook fills `BASE_<module>` at load
+      (PCR-13, with get-EIP).
+- [x] The bridge thread-safe (MUSASHI is entered from COM's and Wine's
+      threads), 2026-10-26.
 - [ ] **Catalog, vtables and level 0 for the 31 DLLs**, their seeds.
-      Catalog done for the 13 screen DLLs (`catalog.py --module`, proofs:
-      both tools, exception tables, exports, direct calls); vtables and
-      level 0 for them still to do; MUSASHI and the MSG DLLs to do.
+      Catalog done for the 13 screen DLLs and the 11 MUSASHI DLLs
+      (`catalog.py --module`, proofs: both tools, exception tables,
+      exports, direct calls; get-EIP targets left out); vtables and
+      level 0 for them still to do; the MSG DLLs to do.
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
 - [ ] Screen DLLs shortest first, then the MUSASHI servers; same gates.
+      probe with all of them: the trace equal (2026-10-26); SALU and
+      attract to pass; the hook to re-qualify (module notifications,
+      shared TLS slots).
 - [ ] The 19 `BINDATA/CAR` demos: who plays them (question #17), then as
       scenarios.
 

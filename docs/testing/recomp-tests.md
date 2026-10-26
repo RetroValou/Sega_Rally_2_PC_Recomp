@@ -134,6 +134,17 @@ The central test of M1 and M2.
   at once (one DLL, the set given at run time), the hook's instruments
   kept real: probe, SALU (gate 1) and attract (12 demos, 1 005 M lifted
   entries) equal their baselines. 1 060 functions at level 3.
+  ✅ Threads (M2b, 2026-10-26): MUSASHI is entered from other threads
+  (COM, Wine). The bridge keeps one block per thread (registers, private
+  stack, return chain, call sites, xmm and MXCSR) found through TLS read
+  with fs:, and one lock held while lifted code runs, released around
+  every call out; the three TLS slots are shared by every substitution
+  DLL (the hook allocates them, `sr2sub_set_slots`), the blocks come from
+  a pool allocated at init. bridge_test: a nested entry from another
+  return address, four threads × 2 000 calls into one lifted function
+  whose real callee yields, the hook's slot hand-over (module number 5).
+  probe with the exe: equal; with the exe, the screen DLLs and MUSASHI
+  (10 452 functions listed): the trace equal.
 - **Early stop** ✅ (2026-10-25): `baseline.py write` also writes
   `expected/<scenario>.steps`, 32 bits of the hash of every step's masked
   trace line; `run.py --early-stop` follows `trace.txt` while the game runs
