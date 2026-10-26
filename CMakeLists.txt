@@ -23,3 +23,6 @@ enable_testing()
 add_executable(test_sr2trace tests/unit/test_sr2trace.c)
 target_link_libraries(test_sr2trace PRIVATE sr2trace)
 add_test(NAME sr2trace COMMAND test_sr2trace ${CMAKE_CURRENT_BINARY_DIR})
+
+find_package(Python3 COMPONENTS Interpreter REQUIRED)
+add_test(NAME replay_metrics COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/test_replay_metrics.py)

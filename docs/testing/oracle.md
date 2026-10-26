@@ -33,6 +33,7 @@ prefix into `extern/wine-prefix/` (audio disabled).
 | `tests/oracle/run.py` | runs one scenario on `--target original` (default) or `--target recomp` |
 | `tests/oracle/compare.py` | compares two run folders |
 | `tests/oracle/baseline.py` | writes / checks the committed hashes of a run (`tests/oracle/expected/`) |
+| `tests/oracle/replay_metrics.py` | how far a run is from a reference run: first differing step, replay completed or not, position and speed gaps over time (when the scenario traces `pos_*`/`vel_*`), sector and lap gaps against the `.SR2` header; the portable mode's measure (design D10). Unit-tested on synthetic traces (`tests/unit/test_replay_metrics.py`) |
 | `tests/oracle/scenarios/` | committed scenarios ([syntax](../../tests/oracle/scenarios/README.md)) |
 | `traces/` | run output, ignored |
 

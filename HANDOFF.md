@@ -108,6 +108,10 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   written (`tests/oracle/scenarios/car/`), not yet run to a baseline.
 - Owner's re-plan (2026-10-26): M2b closed, the M3 spike next; the first
   CAR batch was stopped and its partial runs deleted.
+- `tests/oracle/replay_metrics.py` (owner's step D): divergence,
+  completion, position/speed gaps, time gaps against the header; on two
+  qualification SALU runs: equal, completed, 24/24. Positions need
+  `pos_*`/`vel_*` value regions no committed scenario traces yet.
 - run.py writes `stall.txt` (winedbg `bt all` of the game) when a run
   stalls, before killing it.
 - Wrong turns: blaming the bridge for subst.py's default `--estimate
