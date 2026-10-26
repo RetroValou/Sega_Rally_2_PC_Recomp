@@ -31,8 +31,8 @@ static const uint8_t GUID_SysMouse[16] = { 0x60, 0x2b, 0x1d, 0x6f, 0xa0, 0xd5, 0
 static const uint8_t GUID_SysKeyboard[16] = { 0x61, 0x2b, 0x1d, 0x6f, 0xa0, 0xd5, 0xcf, 0x11,
                                               0xbf, 0xc7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00 };
 static const struct { const uint8_t *guid; uint32_t type; const char *name; } dev[] = {
-    { GUID_SysMouse, 0x0112, "Mouse" },                 /* DIDEVTYPE_MOUSE, HID */
-    { GUID_SysKeyboard, 0x0413, "Keyboard" },           /* DIDEVTYPE_KEYBOARD, PCENH */
+    { GUID_SysMouse, 0x0202, "Mouse" },                 /* DIDEVTYPE_MOUSE, TRADITIONAL */
+    { GUID_SysKeyboard, 0x0403, "Keyboard" },           /* DIDEVTYPE_KEYBOARD, PCENH */
 };
 static uint32_t device_vtbl;
 
@@ -49,10 +49,32 @@ static void fill_instance(uint32_t di, int i)
 }
 
 
-static void d_QueryInterface(void) { seen("Device::QueryInterface"); if (A32(2)) MEM32(A32(2)) = A32(0); MEM32(A32(0) + 4)++; RET(DI_OK, 3); }
+static void d_QueryInterface(void)                       /* any IDirectInputDevice*A: this object */
+{
+    fprintf(stderr, "[dinput] Device::QueryInterface {%08x} -> this\n", A32(1) ? (unsigned)MEM32(A32(1)) : 0u);
+    if (A32(2))
+        MEM32(A32(2)) = A32(0);
+    MEM32(A32(0) + 4)++;
+    RET(DI_OK, 3);
+}
 static void d_AddRef(void) { RET(++MEM32(A32(0) + 4), 1); }
 static void d_Release(void) { RET(--MEM32(A32(0) + 4), 1); }
-static void d_GetCapabilities(void) { seen("Device::GetCapabilities"); RET(DI_OK, 2); }
+/* (this, &DIDEVCAPS): size, flags (DIDC_ATTACHED), devType, axes, buttons,
+ * POVs; MGInput reads the type byte to tell the keyboard (3) from the rest */
+static void d_GetCapabilities(void)
+{
+    static const uint32_t axes[] = { 3, 0 }, buttons[] = { 3, 256 };
+    int i = (int)MEM32(A32(0) + 8);
+    seen("Device::GetCapabilities");
+    if (!A32(1))
+        RET(DIERR_INVALIDPARAM, 2);
+    MEM32(A32(1) + 4) = 1;
+    MEM32(A32(1) + 8) = dev[i].type;
+    MEM32(A32(1) + 12) = axes[i];
+    MEM32(A32(1) + 16) = buttons[i];
+    MEM32(A32(1) + 20) = 0;
+    RET(DI_OK, 2);
+}
 static void d_EnumObjects(void) { seen("Device::EnumObjects"); RET(DI_OK, 4); }
 static void d_GetProperty(void) { seen("Device::GetProperty"); RET(DI_OK, 3); }
 static void d_SetProperty(void) { seen("Device::SetProperty"); RET(DI_OK, 3); }

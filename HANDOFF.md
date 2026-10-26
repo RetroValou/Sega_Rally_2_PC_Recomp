@@ -25,7 +25,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
 | M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Not met, in TODO.md « Plus tard »: gate 3's CAR half, the censuses, modules never loaded |
-| **M3 spike** | **started 2026-10-26**, 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder): the exe's CRT and WinMain run, the 31 DLL lifts load as `.so`, DllMains run, COM classes served by the lifted MUSASHI DLLs (MGAudio, MGInput); stopped in MGInput's device set-up (our DirectInput facade, `platform/linux/dinput.c`) |
+| **M3 spike** | **started 2026-10-26**, 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. Next: a trace comparable to the oracle's (the lockstep clock, the step counter, the scenario's keys) |
 | M3 … M7 | not started (design.md §7) |
 
 Function counts (2026-10-26; each counts something different):
@@ -114,7 +114,16 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   PCR-16), a thread start the catalog missed (MGAudio's `.sr2` music
   thread `0x1000f21d`: seed + icall proof, catalog 224 → 240), winmm's
   mixer, DirectInput (a facade of ours). Now: MGInput's device
-  Initialize fails with E_NOINTERFACE.
+  Initialize failed with E_NOINTERFACE (the device type was missing
+  from GetCapabilities). Then: COM classes from the patcher's manifest
+  (`MUSASHI\MUSASHI.manifest`; probing every DLL had given 16 wrong
+  objects from MGInput), the `src/dx6` facade (DirectDraw 4 / Direct3D 3,
+  every method with its argument count, surfaces with guest memory),
+  DirectSound answered as the oracle answers it (no device: measured with
+  `+dsound`), VirtualLock, DisableThreadLibraryCalls, TerminateThread,
+  and MGameD3D's `.sr2` jump back `0x1000443a` seeded (the only one: a
+  static sweep of every `.sr2` section). Natively the game reaches Title
+  and the attract mode.
 - Owner's re-plan (2026-10-26): M2b closed, the M3 spike next; the first
   CAR batch was stopped and its partial runs deleted.
 - CI (`.github/workflows/ci.yml`, rules.md #27 reworded): CMake + CTest

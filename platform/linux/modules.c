@@ -134,35 +134,60 @@ static uint32_t load_library(const char *name)
     return h;
 }
 
+/* The classes and their files, from the patcher's COM manifest
+ * (MUSASHI\MUSASHI.manifest: <file name="X.dll"> then its <comClass
+ * clsid="{...}">), which is what lets Wine find them; read once. */
+static struct { char clsid[40], file[64]; } classes[32];
+static int nclasses = -1;
+
+static void read_manifest(void)
+{
+    FILE *f = fopen("MUSASHI/MUSASHI.manifest", "r");
+    char line[512], file[64] = "";
+    nclasses = 0;
+    while (f && fgets(line, sizeof line, f)) {
+        char *p;
+        if ((p = strstr(line, "<file name=\"")))
+            sscanf(p + 12, "%63[^\"]", file);
+        if ((p = strstr(line, "clsid=\"")) && file[0] && nclasses < 32) {
+            sscanf(p + 7, "%39[^\"]", classes[nclasses].clsid);
+            snprintf(classes[nclasses].file, sizeof classes[nclasses].file, "%s", file);
+            nclasses++;
+        }
+    }
+    if (f)
+        fclose(f);
+    fprintf(stderr, "[sr2] COM manifest: %d classes\n", nclasses);
+}
+
 uint32_t hle_com_server_create(uint32_t clsid, uint32_t outer, uint32_t iid, uint32_t out)
 {
-    DIR *d = opendir("MUSASHI");
-    struct dirent *e;
-    uint32_t hr = REGDB_E_CLASSNOTREG;
-    while (d && hr == REGDB_E_CLASSNOTREG && (e = readdir(d))) {
-        size_t n = strlen(e->d_name);
-        char path[300];
-        if (n < 4 || strcasecmp(e->d_name + n - 4, ".dll"))
+    char s[40], path[100];
+    if (nclasses < 0)
+        read_manifest();
+    hle_guid_string((const uint8_t *)hle_ptr(clsid), s);
+    for (int i = 0; i < nclasses; i++) {
+        if (strcasecmp(classes[i].clsid, s))
             continue;
-        snprintf(path, sizeof path, "MUSASHI\\%s", e->d_name);
+        snprintf(path, sizeof path, "MUSASHI\\%s", classes[i].file);
         uint32_t h = load_library(path);
         if (!h)
-            continue;
+            return REGDB_E_CLASSNOTREG;
         uint32_t mark = hle_scratch_mark();
         uint32_t fn = hle_module_export(h, hle_scratch_copy("DllGetClassObject", 18));
-        uint32_t cf = hle_scratch(4), iidcf = hle_scratch_copy(IID_IClassFactory, 16);
+        uint32_t cf = hle_scratch(4), iidcf = hle_scratch_copy(IID_IClassFactory, 16), hr = REGDB_E_CLASSNOTREG;
         if (fn) {
             uint32_t a[3] = { clsid, iidcf, cf };
-            if (!hle_call_guest(fn, 3, a)) {
-                uint32_t f = MEM32(cf), ci[3] = { outer, iid, out };
-                hr = vcall(f, 3, 3, ci);                /* IClassFactory::CreateInstance */
-                vcall(f, 2, 0, NULL);                   /* Release */
-                fprintf(stderr, "[sr2] CoCreateInstance: served by %s -> 0x%08X\n", e->d_name, hr);
+            hr = hle_call_guest(fn, 3, a);
+            if (!hr) {
+                uint32_t fac = MEM32(cf), ci[3] = { outer, iid, out };
+                hr = vcall(fac, 3, 3, ci);              /* IClassFactory::CreateInstance */
+                vcall(fac, 2, 0, NULL);                 /* Release */
             }
         }
         hle_scratch_release(mark);
+        fprintf(stderr, "[sr2] CoCreateInstance(%s): %s -> 0x%08X\n", s, classes[i].file, hr);
+        return hr;
     }
-    if (d)
-        closedir(d);
-    return hr;
+    return REGDB_E_CLASSNOTREG;                         /* ole32.c logs it */
 }

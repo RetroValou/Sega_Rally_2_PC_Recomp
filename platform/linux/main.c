@@ -10,15 +10,19 @@
 
 void sr2_shims_register(void);           /* shims.c */
 void sr2_dinput_register(void);          /* dinput.c */
+void dx6_register(void);                 /* src/dx6/dx6.c */
 
 #define EXE "SEGA RALLY 2.exe"
 
 int main(void)
 {
     win32hle_trace = getenv("SR2_HLE_TRACE") != NULL;   /* every import answered, by name */
-    recomp_host_init();
+    /* ours first: a name registered earlier wins over win32hle's (DirectDraw,
+     * DirectSound answered as the oracle answers them) */
+    dx6_register();
     sr2_shims_register();
     sr2_dinput_register();
+    recomp_host_init();
     if (recomp_host_boot_permissive(EXE)) {
         fprintf(stderr, "[sr2] cannot map %s (run in the game's folder)\n", EXE);
         return 1;

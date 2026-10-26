@@ -15,8 +15,54 @@ static void w_mixerGetNumDevs(void)
     RET(0, 0);
 }
 
+/* kernel32: page locking means nothing here; the pages stay where they are */
+static void k_VirtualLock(void)
+{
+    LOG("VirtualLock(0x%08x, %u) -> TRUE\n", A32(0), A32(1));
+    RET(1, 2);
+}
+static void k_VirtualUnlock(void)
+{
+    LOG("VirtualUnlock(0x%08x, %u) -> TRUE\n", A32(0), A32(1));
+    RET(1, 2);
+}
+
+/* dsound: no device, as in the oracle (its Wine prefix has no audio driver:
+ * DirectSoundCreate fails, "invalid parameter: lpcGUID", measured
+ * 2026-10-26 with +dsound), so the game takes its no-sound path. Sound is
+ * M5's; win32hle's DirectSound would play it (the game's sound set-up
+ * crashed on it then: a stack imbalance not yet found). */
+static void s_DirectSoundCreate(void)                  /* (guid, &ds, outer) */
+{
+    LOG("DirectSoundCreate -> DSERR_INVALIDPARAM (no audio, as the oracle)\n");
+    if (A32(1))
+        MEM32(A32(1)) = 0;
+    RET(0x80070057u, 3);
+}
+
+/* kernel32: the host sends no thread notifications to DLLs anyway */
+static void k_DisableThreadLibraryCalls(void)
+{
+    RET(1, 1);
+}
+
+/* kernel32: a host thread cannot be killed safely; the guest's thread is
+ * left to run (MGAudio stops its own this way) and the call reports success.
+ * A thread that matters for the state would show in the trace. */
+static void k_TerminateThread(void)
+{
+    LOG("TerminateThread(0x%x, %u): thread left running\n", A32(0), A32(1));
+    RET(1, 2);
+}
+
 static const win32hle_shim sr2_shims[] = {
+    { "TerminateThread", k_TerminateThread },
+    { "DisableThreadLibraryCalls", k_DisableThreadLibraryCalls },
+    { "dsound.dll#1", s_DirectSoundCreate },
+    { "DirectSoundCreate", s_DirectSoundCreate },
     { "mixerGetNumDevs", w_mixerGetNumDevs },
+    { "VirtualLock", k_VirtualLock },
+    { "VirtualUnlock", k_VirtualUnlock },
     { NULL, NULL },
 };
 

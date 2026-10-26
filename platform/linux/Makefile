@@ -13,13 +13,13 @@ OBJ   := $(OUT)/obj
 RT_H  := $(PCR)/recomp32/recomp_types.h
 CC    := gcc
 # parity build (design D10): the CPU's SSE estimates; no fast-math, no contraction
-FP    := -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
+FP    := -g -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
 SDL   := $(shell pkg-config --cflags sdl2 SDL2_ttf)
 LIBS  := $(shell pkg-config --libs sdl2 SDL2_ttf) -lpthread -lm
 
 LIFT_C := $(wildcard $(LIFT)/recomp_*.c)
 HLE_C  := $(filter-out %_selftest.c,$(wildcard $(HLE)/*.c))
-OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o
+OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/dx6.o
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -49,6 +49,10 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -w $(FP) -I$(PCR)/recomp32 -I$(HLE) $(SDL) -c $< -o $@
+
+$(OBJ)/dx6.o: $(ROOT)/src/dx6/dx6.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
 $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
