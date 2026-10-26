@@ -388,7 +388,12 @@ static void subst_watch_modules(void)
     HANDLE snap;
     MODULEENTRY32 me;
     void *cookie;
-    if (!T.subst_list && !T.ndllcaps)
+    int i, capturing = T.cover_capture || T.ndllcaps;
+    for (i = 0; i < T.ncounters; i++)
+        capturing |= T.counters[i].capture != 0;
+    /* substitution, and every capture (the module list of each capture
+     * comes from these notifications) */
+    if (!T.subst_list && !capturing)
         return;
     if ((snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0)) != INVALID_HANDLE_VALUE) {
         me.dwSize = sizeof me;

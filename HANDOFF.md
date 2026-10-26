@@ -133,5 +133,9 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   map finds them (`tests/oracle/noise.py`); rerun it for a new region.
 - Capturing in level 2 without a lock (concurrent captures from other
   threads mix their maps), or arming a DLL site twice for one load.
+- Calling anything that takes the loader lock inside a capture
+  (CreateToolhelp32Snapshot): a capture on another thread waited for it
+  while the loader's thread waited for the capture lock (champ10_1 hung
+  at step 1615); the module list comes from the load notifications.
 - A "known" category broader than the documented difference: the
   deliberate fault must fail every pure function.

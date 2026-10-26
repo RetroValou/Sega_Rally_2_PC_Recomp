@@ -24,7 +24,6 @@
  * data: they stay in traces/ (rules.md #9). */
 #include "sr2hook.h"
 #include <stdarg.h>
-#include <tlhelp32.h>
 
 #define PAGE 4096u
 #define TABLE (1u << 21)                /* stored hashes: open addressing */
@@ -42,6 +41,21 @@ typedef struct {
 } dllsite;
 static dllsite dsites[SR2T_MAX_DLLCAP];
 static volatile LONG dlock;
+
+/* the loaded modules, kept from the load and unload notifications: a
+ * capture lists them from here, not with CreateToolhelp32Snapshot, which
+ * takes the loader lock (a capture on another thread waited for it while
+ * the thread holding it waited for the capture lock: the game hung) */
+#define MAXMODS 128
+static struct { uint32_t base, size; char name[64]; } mods_now[MAXMODS];
+static int nmods_now;
+
+static uint32_t image_size(HMODULE h)
+{
+    const IMAGE_DOS_HEADER *dos = (const IMAGE_DOS_HEADER *)h;
+    const IMAGE_NT_HEADERS *nt = (const IMAGE_NT_HEADERS *)((const uint8_t *)h + dos->e_lfanew);
+    return nt->OptionalHeader.SizeOfImage;
+}
 static uint64_t *last;                  /* the previous capture's hash of each page, 0 = not mapped */
 static HANDLE order;
 static HANDLE pack, idx;
@@ -173,6 +187,15 @@ void capture_module_loaded(const char *name, HMODULE h)
     uint32_t pref = 0, base = (uint32_t)(uintptr_t)h;
     int i, armed = 0;
     file = file ? file + 1 : name;
+    for (i = 0; i < nmods_now && mods_now[i].base != base; i++)
+        ;
+    if (i == nmods_now && nmods_now < MAXMODS)
+        nmods_now++;
+    if (i < MAXMODS) {
+        mods_now[i].base = base;
+        mods_now[i].size = image_size(h);
+        lstrcpynA(mods_now[i].name, file, sizeof mods_now[i].name);
+    }
     for (i = 0; i < T.ndllcaps; i++) {
         if (dsites[i].done || lstrcmpiA(T.dllcaps[i].module, file))
             continue;
@@ -197,6 +220,9 @@ void capture_module_unloaded(HMODULE h, uint32_t size)
     for (i = 0; i < T.ndllcaps; i++)
         if (dsites[i].at && dsites[i].at - base < size)
             dsites[i].at = 0;
+    for (i = 0; i < nmods_now; i++)
+        if (mods_now[i].base == base)
+            mods_now[i] = mods_now[--nmods_now];
 }
 
 int capture_dll_hit(uint32_t addr, CONTEXT *ctx)
@@ -238,8 +264,7 @@ static void capture_locked(const char *name, uint32_t k, CONTEXT *ctx)
     char file[SR2T_NAME + 16];
     uint32_t addr = 0x10000, pages = 0, fresh = 0, delta = 0, teb, p;
     MEMORY_BASIC_INFORMATION mi;
-    HANDLE map, ctxf, mods, snap;
-    MODULEENTRY32 me;
+    HANDLE map, ctxf, mods;
 
     if (!init())
         return;
@@ -300,14 +325,8 @@ static void capture_locked(const char *name, uint32_t k, CONTEXT *ctx)
 
     snprintf(file, sizeof file, "%s_%u.mods", name, k);
     mods = open_out(file, CREATE_ALWAYS);
-    snap = CreateToolhelp32Snapshot(TH32CS_SNAPMODULE, 0);
-    me.dwSize = sizeof me;
-    if (snap != INVALID_HANDLE_VALUE && Module32First(snap, &me))
-        do
-            putf(mods, "%08x %x %s\n", (unsigned)(uintptr_t)me.modBaseAddr, (unsigned)me.modBaseSize, me.szModule);
-        while (Module32Next(snap, &me));
-    if (snap != INVALID_HANDLE_VALUE)
-        CloseHandle(snap);
+    for (p = 0; p < (uint32_t)nmods_now; p++)
+        putf(mods, "%08x %x %s\n", mods_now[p].base, mods_now[p].size, mods_now[p].name);
     CloseHandle(mods);
     putf(order, "%s %u\n", name, k);
     sr2t_event(&T, "capture %s %u: %u pages, %u changed, %u new", name, k, pages, delta, fresh);
