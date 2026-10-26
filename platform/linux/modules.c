@@ -1,0 +1,168 @@
+/* modules.c — the game's DLLs in the native host (M3 spike, docs/design.md
+ * §7, D12): each DLL's lift is a shared object (build/linux/mods/<stem>.so,
+ * module_glue.c + the lift, every symbol hidden but its init and lookup, so
+ * the 31 lifts, which all name their functions sub_<preferred address>,
+ * live in one process). win32hle maps the DLL when the game loads it
+ * (LoadLibraryA, relocated where there is room); hle_module_loaded below
+ * loads its lift, binds its imports and runs its DllMain. CoCreateInstance
+ * of a class win32hle does not serve asks each MUSASHI DLL's
+ * DllGetClassObject, which is what the registry's InprocServer32 would
+ * name on Windows. */
+#define _GNU_SOURCE
+#include <dirent.h>
+#include <dlfcn.h>
+#include <stdio.h>
+#include <string.h>
+#include <strings.h>
+#include <unistd.h>
+#include "win32hle.h"
+#include "pe_loader.h"
+
+#ifndef REGDB_E_CLASSNOTREG
+#define REGDB_E_CLASSNOTREG 0x80040154u
+#endif
+
+#define MAXMODS 64
+typedef recomp_func_t (*lookup_fn)(uint32_t);
+static struct { char stem[64]; uint32_t base, size, pref; lookup_fn lookup; } mods[MAXMODS];
+static int nmods;
+
+/* any lifted function, by the address where it is now: the exe's table,
+ * the DLLs', then win32hle's import shims (module_glue.c calls it) */
+recomp_func_t sr2_lookup_any(uint32_t va)
+{
+    recomp_func_t f = recomp_lookup(va);
+    return f ? f : recomp_lookup_import(va);
+}
+
+recomp_func_t hle_lookup_more(uint32_t va)
+{
+    for (int i = 0; i < nmods; i++)
+        if (va - mods[i].base < mods[i].size)
+            return mods[i].lookup(va);
+    return NULL;
+}
+
+static const char *stem_of(const char *path, char *out, size_t n)
+{
+    const char *s = strrchr(path, '/');
+    snprintf(out, n, "%s", s ? s + 1 : path);
+    char *dot = strrchr(out, '.');
+    if (dot)
+        *dot = 0;
+    return out;
+}
+
+/* build/linux/mods/<stem>.so, the stem matched without case */
+static int find_lift(const char *stem, char *out, size_t n)
+{
+    char dir[1024];
+    ssize_t len = readlink("/proc/self/exe", dir, sizeof dir - 16);
+    if (len <= 0)
+        return 0;
+    dir[len] = 0;
+    char *slash = strrchr(dir, '/');
+    if (!slash)
+        return 0;
+    strcpy(slash, "/mods");
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    int found = 0;
+    while (d && (e = readdir(d))) {
+        char s[256];
+        stem_of(e->d_name, s, sizeof s);
+        if (!strcasecmp(s, stem) && strstr(e->d_name, ".so")) {
+            snprintf(out, n, "%s/%s", dir, e->d_name);
+            found = 1;
+            break;
+        }
+    }
+    if (d)
+        closedir(d);
+    return found;
+}
+
+int hle_module_loaded(const char *host_path, const pe_image *img)
+{
+    char stem[64], so[1200];
+    void *h;
+    void (*init)(uint32_t, uint32_t, uint32_t);
+    stem_of(host_path, stem, sizeof stem);
+    if (nmods == MAXMODS || !find_lift(stem, so, sizeof so))
+        return 0;
+    if (!(h = dlopen(so, RTLD_NOW | RTLD_LOCAL))) {
+        fprintf(stderr, "[sr2] %s: %s\n", so, dlerror());
+        return 0;
+    }
+    *(void **)&init = dlsym(h, "mod_init");
+    *(void **)&mods[nmods].lookup = dlsym(h, "mod_lookup");
+    if (!init || !mods[nmods].lookup) {
+        fprintf(stderr, "[sr2] %s: not a module lift\n", so);
+        return 0;
+    }
+    init(img->base, img->image_base, img->span);
+    snprintf(mods[nmods].stem, sizeof mods[nmods].stem, "%s", stem);
+    mods[nmods].base = img->base;
+    mods[nmods].size = img->span;
+    mods[nmods].pref = img->image_base;
+    nmods++;
+    int unresolved = recomp_pe_bind(img, hle_resolve_or_stub);
+    fprintf(stderr, "[sr2] %s lifted at 0x%08X (%d imports stubbed); DllMain\n", stem, img->base, unresolved);
+    uint32_t args[3] = { img->base, 1 /* DLL_PROCESS_ATTACH */, 0 };
+    uint32_t ok = hle_call_guest(img->entry, 3, args);
+    fprintf(stderr, "[sr2] %s DllMain -> %u\n", stem, ok);
+    return 1;
+}
+
+/* ---- COM: the MUSASHI DLLs' classes ---- */
+static const uint8_t IID_IClassFactory[16] = { 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                                               0xC0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 };
+
+static uint32_t vcall(uint32_t obj, int slot, int nargs, const uint32_t *args)
+{
+    uint32_t a[8] = { obj };
+    for (int i = 0; i < nargs; i++)
+        a[1 + i] = args[i];
+    return hle_call_guest(MEM32(MEM32(obj) + 4u * (uint32_t)slot), nargs + 1, a);
+}
+
+static uint32_t load_library(const char *name)
+{
+    uint32_t mark = hle_scratch_mark(), s = hle_scratch_copy(name, (uint32_t)strlen(name) + 1);
+    uint32_t h = hle_call_guest(hle_resolve("LoadLibraryA"), 1, &s);
+    hle_scratch_release(mark);
+    return h;
+}
+
+uint32_t hle_com_server_create(uint32_t clsid, uint32_t outer, uint32_t iid, uint32_t out)
+{
+    DIR *d = opendir("MUSASHI");
+    struct dirent *e;
+    uint32_t hr = REGDB_E_CLASSNOTREG;
+    while (d && hr == REGDB_E_CLASSNOTREG && (e = readdir(d))) {
+        size_t n = strlen(e->d_name);
+        char path[300];
+        if (n < 4 || strcasecmp(e->d_name + n - 4, ".dll"))
+            continue;
+        snprintf(path, sizeof path, "MUSASHI\\%s", e->d_name);
+        uint32_t h = load_library(path);
+        if (!h)
+            continue;
+        uint32_t mark = hle_scratch_mark();
+        uint32_t fn = hle_module_export(h, hle_scratch_copy("DllGetClassObject", 18));
+        uint32_t cf = hle_scratch(4), iidcf = hle_scratch_copy(IID_IClassFactory, 16);
+        if (fn) {
+            uint32_t a[3] = { clsid, iidcf, cf };
+            if (!hle_call_guest(fn, 3, a)) {
+                uint32_t f = MEM32(cf), ci[3] = { outer, iid, out };
+                hr = vcall(f, 3, 3, ci);                /* IClassFactory::CreateInstance */
+                vcall(f, 2, 0, NULL);                   /* Release */
+                fprintf(stderr, "[sr2] CoCreateInstance: served by %s -> 0x%08X\n", e->d_name, hr);
+            }
+        }
+        hle_scratch_release(mark);
+    }
+    if (d)
+        closedir(d);
+    return hr;
+}

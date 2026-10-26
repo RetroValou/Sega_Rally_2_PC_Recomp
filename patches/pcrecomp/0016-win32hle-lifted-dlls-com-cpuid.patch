@@ -1,0 +1,187 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index 2f034b1..8af6ed7 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1087,6 +1087,9 @@ static inline void fp_st80(uint8_t* p, double v) {
+  * global-register lifter does not implement most of those instructions; a
+  * host that clears the bits gets the x87 paths instead (The Movies: 16,977
+  * unimplemented SIMD sites against a handful of x87 ones). */
++#if !defined(_MSC_VER) && (defined(__i386__) || defined(__x86_64__))
++#include <cpuid.h>
++#endif
+ RECOMP_WEAK uint32_t g_cpuid_edx1 = 0xFFFFFFFFu, g_cpuid_ecx1 = 0xFFFFFFFFu;
+ RECOMP_WEAK uint32_t g_cpuid_edx_ext = 0xFFFFFFFFu;
+ 
+@@ -1098,8 +1101,23 @@ static inline void CPUID_impl(uint32_t eax_val, uint32_t ebx_val, uint32_t ecx_v
+     if (eax_val == 1) { g_edx &= g_cpuid_edx1; g_ecx &= g_cpuid_ecx1; }
+     if (eax_val == 0x80000001u) g_edx &= g_cpuid_edx_ext;
+     (void)ebx_val; (void)edx_val;
++#elif defined(__i386__) || defined(__x86_64__)
++    /* GCC and Clang: the host's answer, as the guest gets it on Windows or
++     * Wine (doing nothing left the registers as they were: a guest checking
++     * for SSE refused to start) */
++    unsigned a, b, c, d;
++    __cpuid_count(eax_val, ecx_val, a, b, c, d);
++    g_eax = a; g_ebx = b; g_ecx = c; g_edx = d;
++    if (eax_val == 1) { g_edx &= g_cpuid_edx1; g_ecx &= g_cpuid_ecx1; }
++    if (eax_val == 0x80000001u) g_edx &= g_cpuid_edx_ext;
++    (void)ebx_val; (void)edx_val;
+ #else
+-    (void)eax_val; (void)ebx_val; (void)ecx_val; (void)edx_val;
++    /* not an x86 host: a Pentium III's leaves 0 and 1 (FPU, TSC, CX8, CMOV,
++     * MMX, FXSR, SSE), nothing else */
++    (void)ebx_val; (void)ecx_val; (void)edx_val;
++    if (eax_val == 0) { g_eax = 2; g_ebx = 0x756E6547u; g_edx = 0x49656E69u; g_ecx = 0x6C65746Eu; }
++    else if (eax_val == 1) { g_eax = 0x00000673u; g_ebx = 0; g_ecx = 0; g_edx = 0x0383F9FFu & g_cpuid_edx1; }
++    else { g_eax = g_ebx = g_ecx = g_edx = 0; }
+ #endif
+ }
+ 
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index 3ca7c1a..be2a10c 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -178,8 +178,11 @@ recomp_func_t recomp_lookup(uint32_t va) {
+         if (m == va) return recomp_dispatch_table[mid].func;
+         if (m < va) lo = mid + 1; else hi = mid;
+     }
+-    return NULL;
++    return hle_lookup_more(va);
+ }
++/* A host whose program has more lifted images than the main one (its DLLs,
++ * each with its own dispatch table) answers the addresses outside it. */
++__attribute__((weak)) recomp_func_t hle_lookup_more(uint32_t va) { (void)va; return NULL; }
+ recomp_func_t recomp_lookup_manual(uint32_t va) { (void)va; return NULL; }
+ 
+ /* --------------------------------------------------------- shim registry
+diff --git a/runtime/win32hle/module.c b/runtime/win32hle/module.c
+index 8baf43e..e9a8196 100644
+--- a/runtime/win32hle/module.c
++++ b/runtime/win32hle/module.c
+@@ -124,9 +124,22 @@ static void k_GetModuleFileNameA(void) {                 /* (hModule, buf, size)
+     RET(n, 3);
+ }
+ 
++/* A host that lifted a DLL's code takes the mapped image here (binds its
++ * imports, runs its DllMain); 0 = not one of them, the image stays data. */
++__attribute__((weak)) int hle_module_loaded(const char *host_path, const pe_image *img) {
++    (void)host_path, (void)img;
++    return 0;
++}
++
+ static void k_LoadLibraryA(void) {
+-    const char *name = ASTR(0);
+-    if (!name) { hle_set_last_error(ERROR_MOD_NOT_FOUND); RET(0, 1); }
++    const char *arg = ASTR(0);
++    if (!arg) { hle_set_last_error(ERROR_MOD_NOT_FOUND); RET(0, 1); }
++    char named[600];                                    /* no extension: Windows appends ".dll" */
++    const char *slash = strrchr(arg, '\\'), *fs = strrchr(arg, '/');
++    const char *file = slash > fs ? slash + 1 : fs ? fs + 1 : arg;
++    if (!strchr(file, '.') && strlen(arg) + 5 < sizeof named) snprintf(named, sizeof named, "%s.dll", arg);
++    else snprintf(named, sizeof named, "%s", arg);
++    const char *name = named;
+     int i = find_by_name(name);
+     if (i >= 0) { g_mod[i].refs++; RET(g_mod[i].base, 1); }
+     uint32_t s = system_module(name);
+@@ -147,15 +160,39 @@ static void k_LoadLibraryA(void) {
+     }
+     char g[600];
+     hle_guest_path(host, g, sizeof g);
+-    hle_module_add(g, img.base, img.resource_rva, img.resource_size, 0);
+-    fprintf(stderr, "[module] LoadLibraryA(\"%s\") -> 0x%08X (its code is not run)\n", name, img.base);
++    i = hle_module_add(g, img.base, img.resource_rva, img.resource_size, 0);
++    if (hle_module_loaded(host, &img))
++        fprintf(stderr, "[module] LoadLibraryA(\"%s\") -> 0x%08X (lifted)\n", name, img.base);
++    else
++        fprintf(stderr, "[module] LoadLibraryA(\"%s\") -> 0x%08X (its code is not run)\n", name, img.base);
+     RET(img.base, 1);
+ }
+ static void k_FreeLibrary(void) { int i = find_mod(A32(0)); if (i >= 0 && g_mod[i].refs > 1) g_mod[i].refs--; RET(1, 1); }
+ 
++/* A mapped image's export, by name or ordinal: the address in the image (a
++ * forwarder string is not followed). 0 if it has none. */
++uint32_t hle_module_export(uint32_t base, uint32_t name_or_ordinal) {
++    if (!base || MEM16(base) != 0x5A4D) return 0;
++    uint32_t nt = base + MEM32(base + 0x3C);
++    uint32_t dir = MEM32(nt + 0x78), size = MEM32(nt + 0x7C);
++    if (!dir || !size) return 0;
++    uint32_t ed = base + dir, ordbase = MEM32(ed + 16), nfun = MEM32(ed + 20), nnames = MEM32(ed + 24);
++    uint32_t funs = base + MEM32(ed + 28), names = base + MEM32(ed + 32), ords = base + MEM32(ed + 36);
++    uint32_t idx = 0xFFFFFFFFu;
++    if (name_or_ordinal < 0x10000u) idx = name_or_ordinal - ordbase;
++    else {
++        const char *want = (const char *)hle_ptr(name_or_ordinal);
++        for (uint32_t k = 0; k < nnames; k++)
++            if (!strcmp((const char *)hle_ptr(base + MEM32(names + 4 * k)), want)) { idx = MEM16(ords + 2 * k); break; }
++    }
++    if (idx >= nfun || !MEM32(funs + 4 * idx)) return 0;
++    return base + MEM32(funs + 4 * idx);
++}
++
+ static void k_GetProcAddress(void) {                     /* (hModule, name or ordinal) */
+     int i = find_mod(A32(0));
+     uint32_t n = A32(1), va = 0;
++    if (i >= 0 && !g_mod[i].system) va = hle_module_export(g_mod[i].base, n);
+     if (i >= 0 && g_mod[i].system) {
+         if (n < 0x10000u) {
+             char nm[96];
+diff --git a/runtime/win32hle/ole32.c b/runtime/win32hle/ole32.c
+index 93849bb..af74cbc 100644
+--- a/runtime/win32hle/ole32.c
++++ b/runtime/win32hle/ole32.c
+@@ -95,6 +95,14 @@ static uint32_t vcall(uint32_t obj, int slot, int nargs, const uint32_t *args) {
+     return hle_call_guest(MEM32(MEM32(obj) + 4u * (uint32_t)slot), nargs + 1, a);
+ }
+ 
++/* A host whose program serves classes from its own lifted DLLs (what the
++ * registry's InprocServer32 would name on Windows) creates them here; guest
++ * addresses of the clsid, outer, iid and out pointer. */
++__attribute__((weak)) uint32_t hle_com_server_create(uint32_t clsid, uint32_t outer, uint32_t iid, uint32_t out) {
++    (void)clsid, (void)outer, (void)iid, (void)out;
++    return REGDB_E_CLASSNOTREG;
++}
++
+ static void o_CoCreateInstance(void) {                   /* (clsid, outer, ctx, iid, &out) */
+     const uint8_t *clsid = (const uint8_t *)APTR(0);
+     char s[40];
+@@ -114,6 +122,10 @@ static void o_CoCreateInstance(void) {                   /* (clsid, outer, ctx,
+             vcall(f, 2, 0, NULL);                                           /* Release */
+             RET(hr, 5);
+         }
++    if (clsid) {
++        uint32_t hr = hle_com_server_create(A32(0), A32(1), A32(3), A32(4));
++        if (hr != REGDB_E_CLASSNOTREG) RET(hr, 5);
++    }
+     if (clsid) hle_guid_string(clsid, s);
+     fprintf(stderr, "[ole32] CoCreateInstance(%s): no such class on this host\n", clsid ? s : "(null)");
+     RET(REGDB_E_CLASSNOTREG, 5);
+diff --git a/runtime/win32hle/pe_loader.h b/runtime/win32hle/pe_loader.h
+index ddcba40..0397b17 100644
+--- a/runtime/win32hle/pe_loader.h
++++ b/runtime/win32hle/pe_loader.h
+@@ -34,4 +34,8 @@ int recomp_pe_bind(const pe_image *img, uint32_t (*resolve)(const char *name));
+  * and exposed on its own so it can be tested directly. */
+ void recomp_pe_relocate(uint32_t base, uint32_t reloc_rva, uint32_t reloc_size, int32_t delta);
+ 
++/* LoadLibraryA hands a mapped DLL to the host (module.c): nonzero when its code
++ * is lifted and the host bound it and ran its DllMain. Weak default: 0. */
++int hle_module_loaded(const char *host_path, const pe_image *img);
++
+ #endif /* PE_LOADER_H */
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+index 08e5fd0..6c86c62 100644
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -347,6 +347,12 @@ uint32_t hle_com_vtable(const win32hle_shim *methods);
+ uint32_t hle_com_new(uint32_t vtable, uint32_t size);
+ void     hle_com_free(uint32_t obj);                  /* the last Release of an hle_com_new object */
+ void     hle_com_register_class(const uint8_t *clsid, uint32_t (*create)(const uint8_t *iid, uint32_t *out));
++/* Hooks a host with several lifted images defines (weak defaults answer "none"):
++ * lifted code outside the main image's table, and classes its own DLLs serve. */
++recomp_func_t hle_lookup_more(uint32_t va);
++uint32_t hle_com_server_create(uint32_t clsid, uint32_t outer, uint32_t iid, uint32_t out);
++/* A mapped image's export by name (guest string address) or ordinal; 0 if none. */
++uint32_t hle_module_export(uint32_t base, uint32_t name_or_ordinal);
+ void     hle_com_QueryInterface(void);
+ void     hle_com_AddRef(void);
+ void     hle_com_Release(void);

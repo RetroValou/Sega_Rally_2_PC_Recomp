@@ -25,7 +25,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
 | M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Not met, in TODO.md « Plus tard »: gate 3's CAR half, the censuses, modules never loaded |
-| **M3 spike** | **started 2026-10-26**, 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md) |
+| **M3 spike** | **started 2026-10-26**, 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder): the exe's CRT and WinMain run, the 31 DLL lifts load as `.so`, DllMains run, COM classes served by the lifted MUSASHI DLLs (MGAudio, MGInput); stopped in MGInput's device set-up (our DirectInput facade, `platform/linux/dinput.c`) |
 | M3 … M7 | not started (design.md §7) |
 
 Function counts (2026-10-26; each counts something different):
@@ -106,6 +106,15 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
 - CAR PROFILES with the full-unlock save: 19 cars, position k plays one
   `BINDATA/CAR` file each (docs/game/replays.md); a scenario per car
   written (`tests/oracle/scenarios/car/`), not yet run to a baseline.
+- M3 spike, day 1 (2026-10-26): win32hle answers all 156 exe imports;
+  blockers met and passed in order: DLLs mapped as data (PCR-16 hooks,
+  `platform/linux/modules.c`), COM classes (each MUSASHI DLL's
+  DllGetClassObject asked in turn: it also loads DLLs Windows would not,
+  MStream and MEvent), `CPUID` a no-op outside MSVC ("CPU Version error",
+  PCR-16), a thread start the catalog missed (MGAudio's `.sr2` music
+  thread `0x1000f21d`: seed + icall proof, catalog 224 → 240), winmm's
+  mixer, DirectInput (a facade of ours). Now: MGInput's device
+  Initialize fails with E_NOINTERFACE.
 - Owner's re-plan (2026-10-26): M2b closed, the M3 spike next; the first
   CAR batch was stopped and its partial runs deleted.
 - CI (`.github/workflows/ci.yml`, rules.md #27 reworded): CMake + CTest

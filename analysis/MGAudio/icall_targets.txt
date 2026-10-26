@@ -1,0 +1,4 @@
+# MGAudio.dll addresses called through a pointer at run time: function
+# entries (catalog proof icall). Not generated: entered by hand from a run.
+# start      how it was seen
+0x1000f21d   CreateThread start routine (sr2-patcher's .sr2 music thread), native host run 2026-10-26 (win32hle import trace: CreateMutexA, CreateEventA x2, CreateThread, then the host calls 0x1000f21d)

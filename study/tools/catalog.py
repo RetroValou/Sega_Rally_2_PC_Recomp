@@ -144,7 +144,7 @@ def main() -> int:
     first = {}
     for a in starts:
         p, g = pc_by.get(a), gh_by.get(a)
-        first[a] = ((["eh-table"] if a in seeds else ["pcrecomp+ghidra"] if p and g else []) + (["ran"] if a in ran else [])
+        first[a] = ((["eh-table"] if a in seeds and a not in icall else ["pcrecomp+ghidra"] if p and g else []) + (["ran"] if a in ran else [])
                     + (["vtable"] if a in vt else []) + (["icall"] if a in icall else [])
                     + (["export"] if a in exports else []))
     # "ran" shows the code runs, not that the start is an entry: a jump target
@@ -164,7 +164,7 @@ def main() -> int:
         p, g = pc_by.get(a), gh_by.get(a)
         end = p["end"] - 1 if p else g["end"]
         proof = []
-        if a in seeds:
+        if a in seeds and a not in icall:       # a seed with a run-time proof is not from an EH table
             proof.append("eh-table")
         elif p and g:
             proof.append("pcrecomp+ghidra")

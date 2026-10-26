@@ -9,3 +9,7 @@
 0x10008200
 0x1000820b
 0x10008216
+# Not from an exception table: the start routine sr2-patcher's .sr2 code
+# hands to CreateThread (its music thread; the address is computed from a
+# get-EIP base, so neither recovery finds it). Proof in icall_targets.txt.
+0x1000f21d

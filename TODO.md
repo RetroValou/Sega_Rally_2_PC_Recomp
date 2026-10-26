@@ -66,6 +66,9 @@ its context.
 
 - [ ] `tools/importer` minimal: the exe and the DLLs mapped at their fixed
       bases (D12) into the guest space (`mmap` `MAP_FIXED`, Linux x86-64).
+      With win32hle (D9, 2026-10-26) its PE loader maps them at run time
+      (the exe at 0x400000, DLLs relocated where there is room); fixed
+      DLL bases still to choose.
 - [ ] `src/runtime` minimal: guest memory, the address → function table,
       every fallback logged.
 - [ ] `src/win32`: the imports of `analysis/exe/imports_used.txt` and those

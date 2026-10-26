@@ -1,0 +1,60 @@
+# The M3 spike's native host (docs/design.md §7): the lifted exe
+# (generated/pcrecomp/lift, game-derived, never committed), pcrecomp's
+# win32hle (extern/, MIT) and main.c, for Linux x86-64 with the guest's
+# 4 GB based at g_mem_base. Output build/linux/sr2 (git-ignored).
+#   make -C platform/linux
+ROOT  := ../..
+PCR   := $(ROOT)/extern/pcrecomp/runtime
+HLE   := $(PCR)/win32hle
+GEN   := $(ROOT)/generated/pcrecomp
+LIFT  := $(GEN)/lift
+OUT   := $(ROOT)/build/linux
+OBJ   := $(OUT)/obj
+RT_H  := $(PCR)/recomp32/recomp_types.h
+CC    := gcc
+# parity build (design D10): the CPU's SSE estimates; no fast-math, no contraction
+FP    := -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
+SDL   := $(shell pkg-config --cflags sdl2 SDL2_ttf)
+LIBS  := $(shell pkg-config --libs sdl2 SDL2_ttf) -lpthread -lm
+
+LIFT_C := $(wildcard $(LIFT)/recomp_*.c)
+HLE_C  := $(filter-out %_selftest.c,$(wildcard $(HLE)/*.c))
+OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o
+# the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
+DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
+
+all: $(OUT)/sr2 $(DLLS:%=$(OUT)/mods/%.so)
+
+$(OUT)/sr2: $(OBJS)
+	$(CC) -rdynamic -o $@ $^ $(LIBS) -ldl
+
+define MODULE
+$(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) module_base.h
+	@mkdir -p $$(dir $$@)
+	$(CC) -std=gnu11 -O1 -w $(FP) -fPIC -fvisibility=hidden -include module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+$(OBJ)/mods/$(1)/glue.o: module_glue.c Makefile
+	@mkdir -p $$(dir $$@)
+	$(CC) -std=gnu11 -O1 $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+$(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
+	@mkdir -p $$(dir $$@)
+	$(CC) -shared -o $$@ $$^ -lm
+endef
+$(foreach m,$(DLLS),$(eval $(call MODULE,$(m))))
+
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -w $(FP) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+
+$(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -O1 -w $(FP) -I$(PCR)/recomp32 -I$(HLE) $(SDL) -c $< -o $@
+
+$(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+
+clean:
+	rm -rf $(OBJ) $(OUT)/sr2 $(OUT)/mods
+
+.PHONY: all clean
