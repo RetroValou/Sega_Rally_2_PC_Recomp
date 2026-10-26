@@ -180,7 +180,8 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
   the lifted switches (`analysis/exe/jumptables.txt`).
 - Lifted-C hygiene (M2a, 2026-10-26): `-O0` equal on probe; UBSan found
   pcrecomp's `idiv` dividend built by a signed left shift (PCR-11), then
-  nothing; SALU at `-O0` and under UBSan equal too. A sanitizer trap is an illegal instruction: the DLL's crash
+  nothing; SALU at `-O0` and under UBSan equal too. clang refused the lift
+  (calls without prototypes across files, accepted by gcc): PCR-12. A sanitizer trap is an illegal instruction: the DLL's crash
   report covers it (before, the game's SEH unwound it into a later
   access violation elsewhere).
 - Code integrity (M2a): the exe's code is not written at run time on probe

@@ -88,8 +88,9 @@ the ddraw recorder deterministic (two records identical).
       at `-O0` equal; UBSan (`-fsanitize=undefined`, alignment and null
       left out: unaligned and low-address guest accesses are the guest's)
       found one UB, the `idiv` dividend (PCR-11), then none. SALU at
-      `-O0` and under UBSan: equal, no trap. Attract and clang still to
-      run.
+      `-O0` and under UBSan: equal, no trap. clang 18 on the whole lift:
+      undeclared calls across files (PCR-12), then 3 cosmetic warnings.
+      Attract still to run.
 - [ ] Confirm or drop the candidates the coverage runs did not reach.
 - [ ] **Start-up code**: the hook installs at the first DirectInput call,
       so what runs before (WinMain's start, the first initialisation) is
