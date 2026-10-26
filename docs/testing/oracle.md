@@ -74,6 +74,8 @@ Runs need no supervision (2026-10-25):
   absolute), the substitution list (`sub.list`) and the game's output
   folder (`out/`, moved to `--out` at the end) at fixed paths of the slot,
   and gives slot k the display `:9k`. `run.json` records `env_sha256`.
+  A variable added on purpose goes through `run.py --env NAME=VALUE`
+  (`env_extra` in `run.json`): noise.py's `heapE` variant uses it.
 - **Early stop.** `--early-stop [BASELINE]` ends the run at the first step
   whose masked trace line differs from `expected/<BASELINE>.steps`
   (written by `baseline.py write`); `run.json` `"end": "diverged at step N"`.

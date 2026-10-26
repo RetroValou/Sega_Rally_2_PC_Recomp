@@ -110,9 +110,10 @@ def cmd_run(args) -> int:
                                    *VARIANTS[name], *dump_lines(steps)]) + "\n")
         print(f"[noise] {name}", flush=True)
         # all started at once: run.py queues them on its slots
+        # run.py gives the game a fixed environment; a variant's extra variables go through --env
+        extra = [a for k, v in VARIANT_ENV.get(name, {}).items() for a in ("--env", f"{k}={v}")]
         procs[name] = subprocess.Popen([sys.executable, str(ROOT / "tests" / "oracle" / "run.py"), str(scen),
-                                        "--out", str(out / name), "--timeout", str(args.timeout)],
-                                       env={**os.environ, **VARIANT_ENV.get(name, {})})
+                                        "--out", str(out / name), "--timeout", str(args.timeout), *extra])
     failed = [name for name, p in procs.items() if p.wait()]
     if failed:
         print(f"[noise] failed runs: {', '.join(failed)}")

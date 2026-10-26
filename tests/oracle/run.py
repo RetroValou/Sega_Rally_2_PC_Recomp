@@ -335,6 +335,9 @@ def main() -> int:
     ap.add_argument("--winedebug", default="-all", help="WINEDEBUG, e.g. +ddraw,+dsound (large!)")
     ap.add_argument("--video", action="store_true", help="record video.mp4 (ffmpeg x11grab)")
     ap.add_argument("--no-wmkeys", action="store_true", help="inject keys through DirectInput only")
+    ap.add_argument("--env", action="append", default=[], metavar="NAME=VALUE",
+                    help="one more variable in the game's environment (the environment is otherwise fixed: "
+                         "noise.py uses this to move the heap on purpose); repeatable")
     ap.add_argument("--early-stop", nargs="?", const="", metavar="BASELINE",
                     help="stop at the first step that differs from expected/<BASELINE>.steps "
                          "(default: the scenario's name); end reason 'diverged at step N'")
@@ -420,6 +423,9 @@ def main() -> int:
                    SR2SUB_FAULT=os.environ.get("SR2SUB_FAULT", "0")[:1] or "0",
                    SR2SUB_FPUTRACE=os.environ.get("SR2SUB_FPUTRACE", "0"),
                    SR2D_STEPS=args.ddrec or "-")
+        for item in args.env:                # extra variables, asked for on purpose
+            name, _, value = item.partition("=")
+            env[name] = value
         if args.ddrec:
             env["WINEDLLOVERRIDES"] = env["WINEDLLOVERRIDES"].replace("dinput=n,b", "dinput,ddraw=n,b")
         if args.video:
@@ -511,6 +517,7 @@ def main() -> int:
                                         "SR2SUB_FPUTRACE") if k in env},
             "estimate": os.environ.get("SR2SUB_ESTIMATE", "exact") if substs else None,
             "sub_cflags": os.environ.get("SR2SUB_CFLAGS", "-O2") if substs else None,
+            "env_extra": [item.partition("=")[0] for item in args.env],
             # the whole environment the game got: equal hashes, equal heap layouts
             "env_sha256": hashlib.sha256("".join(f"{k}={v}\n" for k, v in sorted(env.items())).encode()).hexdigest(),
         }

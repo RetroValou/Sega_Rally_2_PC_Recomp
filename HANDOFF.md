@@ -166,6 +166,9 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - Level 3 counted (2026-10-25): 930 of the 2 959 verified functions ran
   lifted in probe or SALU with every function substituted, baselines met
   (`tests/report/progress.py`; level 2 not required).
+- The fixed environment broke noise.py's `heapE` variant (it passed its
+  padding through the shell's environment): `run.py --env` now, checked
+  (672 data bytes move, as a heap move should).
 - sr2sub.dll split (2026-10-26): `sub_rt.c` the bridge, `sub_diag.c` the
   diagnostics and censuses, written with CreateFile/WriteFile and
   VirtualAlloc only (no C heap while the game runs).
