@@ -127,11 +127,64 @@ static int read_guest(uint32_t addr, void *dst, uint32_t len, void *user)
     return 0;
 }
 
+/* ---- the keys as window messages (sr2hook.c post_keys): the exe's own
+ * text and lobby screens read WM_KEYDOWN; SR2H_WMKEYS=0 turns it off ---- */
+#define HWND_ADDR 0x5088acu     /* the game window */
+#define WM_KEYDOWN 0x100u
+#define WM_KEYUP 0x101u
+static int wmkeys = 1;
+static uint8_t prev_keys[256];
+
+/* DIK (set 1) -> virtual key, as MapVirtualKeyA(.., MAPVK_VSC_TO_VK) gives
+ * them on a US layout, the extended keys as the hook names them */
+static uint32_t dik_to_vk(int dik, int *ext)
+{
+    static const uint8_t VK[0x59] = {
+        0, 0x1b, '1', '2', '3', '4', '5', '6', '7', '8', '9', '0', 0xbd, 0xbb, 0x08, 0x09,
+        'Q', 'W', 'E', 'R', 'T', 'Y', 'U', 'I', 'O', 'P', 0xdb, 0xdd, 0x0d, 0x11, 'A', 'S',
+        'D', 'F', 'G', 'H', 'J', 'K', 'L', 0xba, 0xde, 0xc0, 0x10, 0xdc, 'Z', 'X', 'C', 'V',
+        'B', 'N', 'M', 0xbc, 0xbe, 0xbf, 0x10, 0x6a, 0x12, 0x20, 0x14, 0x70, 0x71, 0x72, 0x73, 0x74,
+        0x75, 0x76, 0x77, 0x78, 0x79, 0x90, 0x91, 0x24, 0x26, 0x21, 0x6d, 0x25, 0x0c, 0x27, 0x6b, 0x23,
+        0x28, 0x22, 0x2d, 0x2e, 0, 0, 0xe2, 0x7a, 0x7b,
+    };
+    *ext = (dik & 0x80) != 0;
+    switch (dik) {
+    case 0xc8: return 0x26;     /* VK_UP */
+    case 0xd0: return 0x28;     /* VK_DOWN */
+    case 0xcb: return 0x25;     /* VK_LEFT */
+    case 0xcd: return 0x27;     /* VK_RIGHT */
+    case 0x9c: return 0x0d;     /* VK_RETURN */
+    case 0x9d: return 0xa3;     /* VK_RCONTROL */
+    }
+    return (dik & 0x7f) < (int)sizeof VK ? VK[dik & 0x7f] : 0;
+}
+
+static void post_keys(void)
+{
+    uint32_t hwnd = MEM32(HWND_ADDR);
+    for (int k = 0; k < 256; k++) {
+        int ext;
+        uint32_t vk, lp;
+        if (T.keys[k] == prev_keys[k])
+            continue;
+        prev_keys[k] = T.keys[k];
+        if (!wmkeys || !hwnd || !(vk = dik_to_vk(k, &ext)))
+            continue;
+        lp = 1u | (uint32_t)(k & 0x7f) << 16 | (uint32_t)ext << 24;
+        if (T.keys[k])
+            hle_post_message(hwnd, WM_KEYDOWN, vk, lp);
+        else
+            hle_post_message(hwnd, WM_KEYUP, vk, lp | 1u << 30 | 1u << 31);
+    }
+}
+
 /* ---- the probe ---- */
 static void on_step(void)
 {
     char shot[SR2T_NAME];
     int act = sr2t_step(&T, shot, sizeof shot);
+    if (act & SR2T_ACT_KEYS)
+        post_keys();
     if (act & SR2T_ACT_SHOT)
         sr2t_event(&T, "shot %s: no picture (the dx6 facade draws nothing)", shot);
     if (act & SR2T_ACT_QUIT) {
@@ -175,8 +228,10 @@ void sr2_harness_start(void)
 {
     const char *scen = getenv("SR2H_SCENARIO"), *out = getenv("SR2H_OUT");
     char err[256];
+    const char *wm = getenv("SR2H_WMKEYS");
     if (!scen || !out)
         return;
+    wmkeys = !(wm && *wm == '0');
     if (sr2t_load(&T, scen, err, sizeof err)) {
         fprintf(stderr, "[harness] %s: %s\n", scen, err);
         exit(3);

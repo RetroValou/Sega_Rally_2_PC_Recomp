@@ -140,6 +140,8 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   oracle. Checked: SALU natively still identical (but 34 s instead of
   10 s with a real window under Xvfb); with `SR2_FAKE_PAD=1` (an SDL
   virtual pad) MGInput creates the joystick and polls it each step.
+  The harness posts the scenario's keys as WM_KEYDOWN/UP too (the hook's
+  `post_keys`, for the exe's text screens); probe, menus, SALU still match.
 - SDL2 out of the native build (D9's "isolate win32hle's SDL2"): SDL3
   built from `extern/sdl3` into `build/sdl3` (static); win32hle's
   screen.c, present.c, ddraw.c, dsound.c, bink.c left out

@@ -89,8 +89,9 @@ its context.
       the picture and the controls remain).
 - [x] Keyboard **and gamepad** from SDL into the DirectInput facade (the
       game takes both, owner 2026-10-26): 2026-10-26, the virtual pad seen
-      and polled by MGInput. Left: a real pad's mapping checked in a race,
-      the exe's text screens' WM_KEYDOWN.
+      and polled by MGInput; the scenario's keys also posted as WM_KEYDOWN /
+      WM_KEYUP natively, as the hook does. Left: a real pad's mapping
+      checked in a race; the player's keys as messages (play mode).
 - [ ] The noise map for cars 1–3 and the car table (heap pointers; arcade
       and championship natively differ only there), then new baselines.
 
