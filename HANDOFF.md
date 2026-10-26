@@ -50,8 +50,9 @@ baselines. 12 runs on 8 slots, 53 min. Docs: oracle.md.
 
 ## Next, in order
 
-1. Finish the noise sweep (study/wip.md: analyse, requalify, the six
-   scenarios natively; goal 6/6 natively identical to the oracle).
+1. The noise sweep, stopped by the owner, to redo when wanted (study/wip.md:
+   the commands; then analyse, requalify, the six scenarios natively;
+   goal 6/6 natively identical to the oracle).
 2. With the owner's approval only: the picture (`src/dx6` on OpenGL,
    4–6 weeks; owner 2026-10-26: no rendering work without approval).
    Without it: GDI text on SDL3_ttf (PCR-18 is a stand-in), the native
