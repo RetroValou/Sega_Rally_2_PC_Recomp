@@ -208,7 +208,10 @@ fixed bases. The tools left from M0b moved to the phase that needs them.
 - **Level 2 at scale** (2026-10-26): `capture @<list>` + delta maps;
   probe with every verified exe function: 711 captured (29 s, 112 MB),
   checked in 47 s: 484 pass (11 with the documented fnstsw residue), 200
-  not pure, 27 reach game DLL code (the host is exe-only: next). Wrong
+  not pure, 27 reach game DLL code (the host was exe-only). With every
+  module's lift as a .so in the host: **511 pass, 0 fail, 200 not pure**;
+  the deliberate fault fails all 511 (a first fnstsw rule, too wide, let
+  it pass in 118: narrowed to C0/C2/C3). Wrong
   turns, all in the tool: per-page Unicorn mappings (5 min), FS_BASE and
   x87 register writes ignored by Unicorn, a page cache keyed by address
   across captures, a "known SSE" category that hid an injected fault, a

@@ -3,10 +3,13 @@
  * original's entry, its result printed as the JSON tests/emu/l2.py prints
  * for the original under Unicorn.
  *
- *     l2host <capture folder> <name> <k> <entry> <map>
+ *     l2host <capture folder> <name> <k> <entry> <map> <modules>
 
  * <map>: the capture's whole map (tests/emu/l2.py rebuilds it from the
  * per-capture deltas): one line per page, address, content hash, protection.
+ * <modules>: one line per lifted module of the capture: its .so
+ * (build/emu/mods/, l2mod.c and the module's lift), base in the capture,
+ * preferred base, size. Calls between modules go through l2_lookup_global.
  *
  * The guest's 4 GB address space is one reservation; the captured pages are
  * placed at their addresses in it and g_mem_base points at its start
@@ -21,6 +24,7 @@
  * the capture, the x87 stack top. Built by tests/emu/Makefile against a
  * module's lift (generated/, game-derived, never committed). */
 #define _GNU_SOURCE
+#include <dlfcn.h>
 #include <setjmp.h>
 #include <stdarg.h>
 #include <stdio.h>
@@ -61,32 +65,50 @@ static void die(const char *fmt, ...)
     exit(2);
 }
 
-/* ---- calls through a pointer: a lifted body, or the end of the run ---- */
-recomp_func_t recomp_lookup_manual(uint32_t va)
+/* ---- the modules (each a .so: l2mod.c + its lift) ---- */
+typedef recomp_func_t (*lookup_fn)(uint32_t);
+static struct { lookup_fn lookup; uint32_t base, size; } mods[64];
+static int nmods;
+
+/* a function of any lifted module, by the address where it is now */
+recomp_func_t l2_lookup_global(uint32_t va)
 {
-    (void)va;
+    int i;
+    for (i = 0; i < nmods; i++)
+        if (va - mods[i].base < mods[i].size)
+            return mods[i].lookup(va);
     return NULL;
 }
 
-recomp_func_t recomp_lookup(uint32_t va)
-{
-    uint32_t lo = 0, hi = recomp_dispatch_count;
-    while (lo < hi) {
-        uint32_t mid = (lo + hi) / 2;
-        if (recomp_dispatch_table[mid].address == va)
-            return recomp_dispatch_table[mid].func;
-        if (recomp_dispatch_table[mid].address < va)
-            lo = mid + 1;
-        else
-            hi = mid;
-    }
-    return NULL;
-}
-
-recomp_func_t recomp_lookup_import(uint32_t va)
+void l2_stop(uint32_t va)
 {
     snprintf(stop_why, sizeof stop_why, "not pure: no lifted body at 0x%08x (from 0x%08x)", va, g_cur_func);
     longjmp(stop, 1);
+}
+
+static void load_modules(const char *list)
+{
+    FILE *f = fopen(list, "r");
+    char so[1024];
+    unsigned b, p, s;
+    if (!f)
+        die("cannot open %s", list);
+    while (fscanf(f, "%1023s %x %x %x", so, &b, &p, &s) == 4) {
+        void *h = dlopen(so, RTLD_NOW | RTLD_LOCAL);
+        void (*init)(uint32_t, uint32_t, uint32_t);
+        if (!h)
+            die("%s", dlerror());
+        *(void **)&init = dlsym(h, "l2mod_init");
+        *(void **)&mods[nmods].lookup = dlsym(h, "l2mod_lookup");
+        if (!init || !mods[nmods].lookup)
+            die("%s: not a level-2 module", so);
+        init(b, p, s);
+        mods[nmods].base = b;
+        mods[nmods].size = s;
+        if (++nmods == 64)
+            break;
+    }
+    fclose(f);
 }
 
 /* ---- the capture ---- */
@@ -195,8 +217,8 @@ int main(int argc, char **argv)
     recomp_func_t fn;
     size_t i;
     int b, first = 1;
-    if (argc != 6)
-        die("usage: l2host <capture folder> <name> <k> <entry> <map>");
+    if (argc != 7)
+        die("usage: l2host <capture folder> <name> <k> <entry> <map> <modules>");
     entry = (uint32_t)strtoul(argv[4], NULL, 0);
     guest = mmap(NULL, 1ull << 32, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
     if (guest == MAP_FAILED)
@@ -206,8 +228,9 @@ int main(int argc, char **argv)
     load_context(argv[1], argv[2], atoi(argv[3]), &teb);
     g_fs_base = teb;
     ret = MEM32(g_esp);
-    if (!(fn = recomp_lookup(entry)))
-        die("0x%08x: not in the lift's dispatch table", entry);
+    load_modules(argv[6]);
+    if (!(fn = l2_lookup_global(entry)))
+        die("0x%08x: in no lifted module's dispatch table", entry);
     if (!setjmp(stop)) {
         g_cur_func = entry;
         fn();

@@ -16,8 +16,11 @@ docs/testing/recomp-tests.md level 2. Needs the game (local only, rules.md #27).
    failure. `L2_FAULT=1` adds 1 to the lifted side's eax: the check must fail.
 
 Files: `l2.py` (capture loader, Unicorn side, comparison), `l2host.c` (the
-native host: the guest's 4 GB reserved, `g_mem_base`, the lift's dispatch
-table; a call to an address with no lifted body ends the run "not pure"),
+native host: the guest's 4 GB reserved, `g_mem_base`, every module's
+lift loaded as a shared object, calls between them routed; a call to an
+address in no lifted module ends the run "not pure"), `l2mod.c` (the glue
+in each module's .so: base, lookups, preferred <-> actual addresses),
+`l2base.h` (forced into a DLL's lift: its BASE_<module>),
 `sse_est.c` (the host CPU's rcp/rsqrt estimates for the Unicorn side, as
 the game and the lifted code built with RECOMP_SSE_ESTIMATE_HOST compute
 them), `Makefile` (build/emu/: the exe's lift compiled for x86-64).

@@ -123,8 +123,18 @@ functions: 711 captured in 29 s (112 MB); `l2.py check` in parallel, 47 s:
 484 pass (11 with the known `fnstsw ax` residue: eax's low 16 bits only,
 after an fnstsw in the call tree, patches/modification_pc_recomp.md),
 200 not pure (they call DirectDraw, kernel32, user32…), 27 stop in the
-lifted host at a game DLL's code (the host links only the exe's lift: to
-do). Two tool bugs found on the way and fixed: the Unicorn run stopped at
+lifted host at a game DLL's code (the host links only the exe's lift).
+✅ Every module (2026-10-26): each lift is a shared object
+(`build/emu/mods/<module>.so`: the lift and `l2mod.c`, every symbol hidden
+but its init and lookup, BASE_<module> set from the capture's modules);
+the host routes calls between modules. probe, 711 functions: **511 pass
+(11 with the fnstsw residue), 0 fail, 200 not pure**, 47 s; with
+`L2_FAULT=1`: 0 pass, 511 fail. The fnstsw rule is narrow: only eax, the
+lifted low 16 bits hold nothing but C0/C2/C3 and those equal the
+original's (a first, wider rule let an injected eax + 1 pass in 118
+functions). Ambiguity kept: SR2_MSG.dll sits at 0x10000000, inside the
+other DLLs' preferred range; a pointer into it from such a DLL would be
+taken for the DLL's own (as in the in-game bridge). Two tool bugs found on the way and fixed: the Unicorn run stopped at
 the first pass through the return address (a virtual method, 0x417bd0,
 comes back through the same call site from deeper: the stop now needs
 esp popped too); the page cache was keyed by address across captures.

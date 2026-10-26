@@ -161,7 +161,8 @@ Plan (docs/testing/recomp-tests.md level 2):
 Status (2026-10-26): built, steps 1 to 4. probe captures of the RNG, the
 rsqrt helper and 0x449db0: 9/9 equal, the deliberate fault caught.
 At scale: probe with every verified exe function: 711 captured, 484
-pass, 200 not pure, 27 stop at DLL code (host = exe only). Next: the host
-with every module's lift (each a .so, hidden symbols, BASE_<module> set
-from the capture's modules, cross-module calls through the main
-program), then SALU/menus/attract captures, then DLL function captures.
+pass, 200 not pure, 27 stop at DLL code (host = exe only). Then the host
+with every module's lift (.so each): 511 pass, 0 fail, 200 not pure; the
+fault fails all 511. Next: SALU/menus/attract/arcade captures (more
+functions and later entries), DLL functions as capture targets (sites at
+the module's actual address), not-pure functions (level 3 covers them).

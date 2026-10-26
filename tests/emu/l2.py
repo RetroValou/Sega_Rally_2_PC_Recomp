@@ -341,17 +341,43 @@ def ranges_of(written: dict[int, int]) -> list[list]:
 
 
 ROOT = Path(__file__).resolve().parents[2]
-HOST = ROOT / "build" / "emu" / "exe" / "l2host"
+HOST = ROOT / "build" / "emu" / "l2host"
 LEVEL2 = ROOT / "generated" / "report" / "level2.txt"
+
+
+_preferred: dict[str, int] = {}
+
+
+def module_lines(cap: "Capture") -> list[str]:
+    """the capture's lifted modules for l2host: .so, base, preferred base, size"""
+    import pefile
+    mods = {p.stem.lower(): p for p in (ROOT / "build" / "emu" / "mods").glob("*.so")}
+    out = []
+    for base, size, name in cap.modules:
+        stem = "exe" if name.lower().endswith(".exe") else Path(name).stem.lower()
+        so = mods.get(stem)
+        if so is None:
+            continue
+        if name not in _preferred:
+            path = next((p for p in (ROOT / "games" / "Raw_Comparison" / name,
+                                     ROOT / "games" / "Raw_Comparison" / "MUSASHI" / name) if p.exists()), None)
+            if path is None:                         # the case on disk may differ from the loaded name
+                path = next(p for p in (ROOT / "games" / "Raw_Comparison").rglob("*")
+                            if p.name.lower() == name.lower())
+            _preferred[name] = pefile.PE(str(path), fast_load=True).OPTIONAL_HEADER.ImageBase
+        out.append(f"{so} {base:x} {_preferred[name]:x} {size:x}")
+    return out
 
 
 def run_lifted(cap: "Capture", folder: Path, name: str, k: int, entry: int, mapfile: Path) -> dict:
     """the lifted function under tests/emu/l2host (make -C tests/emu builds
-    it), given the capture's whole map in mapfile"""
+    it and every module), given the capture's whole map and its modules"""
     if not HOST.exists():
         subprocess.run(["make", "-s", "-j8", "-C", str(ROOT / "tests" / "emu")], check=True)
     mapfile.write_text("".join(f"{a:08x} {h} {p:x}\n" for a, (h, p) in sorted(cap.hashes.items())))
-    r = subprocess.run([str(HOST), str(folder), name, str(k), f"0x{entry:08x}", str(mapfile)],
+    modfile = mapfile.with_suffix(".mods")
+    modfile.write_text("\n".join(module_lines(cap)) + "\n")
+    r = subprocess.run([str(HOST), str(folder), name, str(k), f"0x{entry:08x}", str(mapfile), str(modfile)],
                        capture_output=True, text=True)
     if r.returncode:
         return {"stop": f"l2host failed: {r.stderr.strip()[-200:]}"}
@@ -395,12 +421,16 @@ def stores_status_word(entry: int) -> bool:
 
 def known_difference(diff: list[str], entry: int) -> str | None:
     """A difference documented as harmless (patches/modification_pc_recomp.md):
-    only eax, only its low 16 bits, after an `fnstsw ax` (the lifted status
-    word has no TOP field; the game tests C0/C2/C3 only, which match).
-    Anything else is not explained here."""
+    only eax, after an `fnstsw ax` in the call tree, where the lifted status
+    word holds nothing but C0/C2/C3 (pcrecomp models no TOP, no exception
+    flags) and those three equal the original's (the game tests nothing
+    else). Anything else in ax, a bit outside C0/C2/C3 on the lifted side
+    (an injected eax + 1 is one), is a failure."""
+    COND = 0x4500                                   # C3, C2, C0
     if len(diff) == 1 and diff[0].startswith("eax: "):
         a, b = (int(x, 16) for x in re.findall(r"0x([0-9a-f]+)", diff[0]))
-        if (a ^ b) >> 16 == 0 and stores_status_word(entry):
+        if ((a ^ b) >> 16 == 0 and b & 0xffff & ~COND == 0 and (a ^ b) & COND == 0
+                and stores_status_word(entry)):
             return "pass (known: fnstsw)"
     return None
 
@@ -460,6 +490,7 @@ def check_chunk(args: tuple[Path, int, int]) -> list[tuple[str, int, int, int, s
                    else known_difference(diff, entry) or "FAIL")
         out.append((name, k, entry, cap.step, verdict, diff, a.get("instructions")))
     tmp.unlink(missing_ok=True)
+    tmp.with_suffix(".mods").unlink(missing_ok=True)
     return out
 
 
