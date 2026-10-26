@@ -1,0 +1,21 @@
+# rules.md #27: what runs without the game. The oracle, emulation and
+# regression suites need the game and stay local.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  unit:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build gcc g++
+      - name: Build
+        run: cmake -S . -B build/linux -G Ninja && cmake --build build/linux
+      - name: Unit tests
+        run: ctest --test-dir build/linux --output-on-failure
+      - name: Paths named by the docs
+        run: python3 tests/docs/check_paths.py

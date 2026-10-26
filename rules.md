@@ -258,7 +258,7 @@ Development is Linux-only. No step may require Windows.
 | Level | Where | Needs the game | In CI |
 |---|---|---|---|
 | Unit (runtime, trace, win32, dx6) | `tests/unit` | no | yes |
-| Lifter, instruction by instruction | `tests/lifter` | no | yes |
+| Lifter, instruction by instruction | `tests/lifter` | its bytes (and `extern/`) | not yet (#27) |
 | Original function under Unicorn vs recompiled | `tests/emu` | yes | no |
 | Full scenario, patched game under Wine vs recompiled | `tests/oracle` | yes | no |
 | Other builds (US, Australian, DigiCube) | `tests/regression-builds` | yes | no |
@@ -334,8 +334,12 @@ Development is Linux-only. No step may require Windows.
     for startup and menus. Their addresses derive from the mapping table in
     `docs/game/address-map.md`; none is trusted before it is checked on that
     build's own bytes.
-27. **CI runs unit and lifter tests only.** Oracle, emulation and regression
-    suites need the game and stay local.
+27. **CI runs what needs neither the game nor `extern/`**
+    (`.github/workflows/ci.yml`): the unit tests (CMake + CTest) and the
+    check of the paths the docs name (`tests/docs/check_paths.py`). The
+    lifter tests join it when they run without the game and `extern/`
+    (today they read the game's bytes and the pinned pcrecomp). Oracle,
+    emulation and regression suites need the game and stay local.
 
 ## Working practice
 

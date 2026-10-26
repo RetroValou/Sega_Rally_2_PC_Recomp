@@ -108,6 +108,9 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   written (`tests/oracle/scenarios/car/`), not yet run to a baseline.
 - Owner's re-plan (2026-10-26): M2b closed, the M3 spike next; the first
   CAR batch was stopped and its partial runs deleted.
+- CI (`.github/workflows/ci.yml`, rules.md #27 reworded): CMake + CTest
+  (sr2trace, replay_metrics) and check_paths.py; checked on a fresh clone,
+  not yet on GitHub (nothing pushed).
 - `tests/oracle/replay_metrics.py` (owner's step D): divergence,
   completion, position/speed gaps, time gaps against the header; on two
   qualification SALU runs: equal, completed, 24/24. Positions need
