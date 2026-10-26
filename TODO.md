@@ -1,13 +1,13 @@
 # TODO — what remains, in order
 
-State at 2026-10-25. The plan is design.md §7 (re-planned and validated by
+State at 2026-10-26. The plan is design.md §7 (re-planned and validated by
 the owner 2026-10-25: M0b closed as "enough for M1", M2 split into M2a/M2b,
 D12 for module bases); the context of each item is in HANDOFF.md, the task
 in progress in study/wip.md. Tick an item in the commit that finishes it.
 Each phase ends on the replay gates; the hook and run.py are frozen during
 a phase and re-qualified (`tests/oracle/qualify.py`) after a change.
 
-## Phase 0 — close M0b (in progress)
+## Phase 0 — close M0b (done 2026-10-25)
 
 Done in M0b: function card; x87 study; pcrecomp evaluation, level 1 against
 Unicorn and the CPU (7 pcrecomp patches); function catalog with proofs
@@ -50,7 +50,7 @@ the ddraw recorder deterministic (two records identical).
       (`tests/oracle/bisect.py`).
 - [x] D9 decided by the owner (2026-10-25): pcrecomp stays the lifter.
 
-## M2a — the whole exe lifted, inside the original process (2–4 weeks)
+## M2a — the whole exe lifted, inside the original process (done 2026-10-26; the censuses below go on)
 
 - [x] Substitute every function of the exe (the exe stays at `0x400000`);
       level 3 of the progress report written by the runs. 2026-10-26:
@@ -74,7 +74,7 @@ the ddraw recorder deterministic (two records identical).
       `tests/oracle/integrity.py`: probe and SALU, `.text` and `.sr2` equal
       to the file but for the hook's int3 sites (2026-10-25); attract and
       the DLLs (M2b) still to check.
-- [ ] **Jump tables with bounds** exported from pcrecomp →
+- [x] **Jump tables with bounds** exported from pcrecomp →
       `analysis/exe/jumptables.txt`, with a level 0 check; **byte
       classification** of the code sections. Jump tables done 2026-10-26
       (`study/tools/jumptables.py`): 135 tables (258 lifted switches, the
@@ -103,9 +103,10 @@ the ddraw recorder deterministic (two records identical).
       proxy). Cleaner: a launcher that starts the game suspended and loads
       the hook before WinMain (changes the oracle: re-qualify). Deferred
       (2026-10-26): M3 runs the start-up code lifted anyway.
-- [ ] probe, SALU and the 12 ADV demos equal the oracle.
+- [x] probe, SALU and the 12 ADV demos equal the oracle (2026-10-26,
+      every verified exe function substituted).
 
-## M2b — the DLLs lifted, inside the original process (3–6 weeks)
+## M2b — the DLLs lifted, inside the original process (nearly done 2026-10-26)
 
 - [x] **D12**: a pcrecomp patch writing relocated addresses as
       `BASE_<module> + offset`; the hook fills `BASE_<module>` at load
@@ -120,7 +121,7 @@ the ddraw recorder deterministic (two records identical).
       them (ReplayGallery's 45).
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
-- [ ] Screen DLLs shortest first, then the MUSASHI servers; same gates.
+- [x] Screen DLLs shortest first, then the MUSASHI servers; same gates.
       probe, SALU (gate 1) and attract with all of them: equal
       (2026-10-26), also with the extended catalogs (11 672 functions);
       menus equal too. Recorded by the owner: arcade, champ10_1
@@ -138,8 +139,10 @@ the ddraw recorder deterministic (two records identical).
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
       before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
       MEvent are never loaded; MStream needs audio (question #19, M5).
-- [ ] The 19 `BINDATA/CAR` demos: who plays them (question #17), then as
-      scenarios.
+- [ ] The 19 `BINDATA/CAR` demos: played by CAR PROFILES (question #17,
+      answered); map the 19 cars with the full-unlock save, one scenario
+      per car, baselines, then substituted (study/wip.md).
+- [ ] Requalification after the hook changes (study/wip.md).
 
 ## M3 — native boot (1–3 months)
 
