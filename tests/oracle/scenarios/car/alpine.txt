@@ -1,0 +1,43 @@
+# CAR PROFILES demo of ALPINE (BINDATA/CAR/ALPINE.REP): carousel position 15 with the
+# full-unlock save (study/test-saves.md; positions measured 2026-10-26,
+# docs/game/replays.md). Replay gate 3, CAR half.
+#!put games/Replays/SR2_SAVE_ALL.DAT SR2_SAVE.DAT
+clock lockstep
+count frame 0x4280a0
+count repread 0x483790
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1020 tap DOWN
+1040 tap DOWN
+1080 tap RETURN
+1300 tap RIGHT
+1380 tap RIGHT
+1460 tap RIGHT
+1540 tap RIGHT
+1620 tap RIGHT
+1700 tap RIGHT
+1780 tap RIGHT
+1860 tap RIGHT
+1940 tap RIGHT
+2020 tap RIGHT
+2100 tap RIGHT
+2180 tap RIGHT
+2260 tap RIGHT
+2340 tap RIGHT
+2420 tap RIGHT
+2540 shot pick
+2550 tap RETURN
+3540 shot d1000
+5540 shot d3000
+7540 shot d5000
+14540 shot end
+14550 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

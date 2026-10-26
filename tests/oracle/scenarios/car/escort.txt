@@ -1,0 +1,31 @@
+# CAR PROFILES demo of ESCORT (BINDATA/CAR/ESCORT.REP): carousel position 3 with the
+# full-unlock save (study/test-saves.md; positions measured 2026-10-26,
+# docs/game/replays.md). Replay gate 3, CAR half.
+#!put games/Replays/SR2_SAVE_ALL.DAT SR2_SAVE.DAT
+clock lockstep
+count frame 0x4280a0
+count repread 0x483790
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1020 tap DOWN
+1040 tap DOWN
+1080 tap RETURN
+1300 tap RIGHT
+1380 tap RIGHT
+1460 tap RIGHT
+1580 shot pick
+1590 tap RETURN
+2580 shot d1000
+4580 shot d3000
+6580 shot d5000
+13580 shot end
+13590 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

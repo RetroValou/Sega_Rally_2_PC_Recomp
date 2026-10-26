@@ -222,15 +222,25 @@ recompiler and its output, from one instruction to the native build:
 | M0b | Tools and methods | what M1 needs: instruction conformance (level 1 against the real CPU), the function catalog with proofs and its level-0 checks, the progress report, the noise map, the oracle hardened (lock, stop, stall), the function card; the oracle re-qualified with the hook frozen. **Closed as "enough for M1"** (owner, 2026-10-25): the other tools moved to the milestone that needs them (TODO.md) | **closed 2026-10-25** |
 | M1 | Prototype (~1 week) | one function lifted by pcrecomp runs inside the game under Wine (hook directive `substitute`): the RNG `0x46b5f0`, then the FP helpers (settles question #15, and measures whether the SSE estimates make the oracle depend on the CPU), the rotations; SALU and probe equal their baselines, with a checkpoint per step, early stop and automatic bisection. Decides D9 on a real run | **done 2026-10-25** (14 functions equal, SALU gate met; D9: pcrecomp) |
 | M2a | Whole exe lifted, under Wine (2–4 weeks) | every function of the exe substituted inside the original process by the hook (the exe never moves, `0x400000`), rather than porting pcrecomp's `native32` host first; with the indirect-target and import censuses and the code-integrity check; probe, SALU and the demos equal the oracle | **done 2026-10-26**: every verified exe function substituted at once, probe, SALU (gate 1) and attract equal; the censuses and code integrity measured on probe and SALU, the rest in TODO.md |
-| M2b | The DLLs lifted, under Wine (3–6 weeks) | D12 (relocated addresses as `BASE_<module> + offset`), screen DLLs shortest first, then the MUSASHI servers; same gates with all the x86 code lifted | **nearly done 2026-10-26**: every module (exe and 31 DLLs, 11 672 functions listed) substituted at once, probe, SALU (gate 1), attract and menus equal; level 2 built (every module's lift run natively on Linux). Left: the CAR demos (gate 3's CAR half), the requalification after the hook's changes |
-| M3 | Boot (1–3 months) | the native host: guest memory at the original addresses, the address → function table, SEH and C++ exceptions, threads, the measured Win32 subset, `src/dx6` on OpenGL checked against the recorder's corpus; modules at fixed bases (D12); title and menus natively on Linux, traces equal | |
+| M2b | The DLLs lifted, under Wine (3–6 weeks) | D12 (relocated addresses as `BASE_<module> + offset`), screen DLLs shortest first, then the MUSASHI servers; same gates with all the x86 code lifted | **closed 2026-10-26, the rest in TODO.md** (owner's re-plan): every module (exe and 31 DLLs) substituted at once, probe, SALU (gate 1), attract, menus equal; level 2 on every module over the races, 0 fail; the oracle requalified. Not met, moved to TODO.md « Plus tard »: gate 3's CAR half (the 19 demos mapped, scenarios written), the censuses, the modules never loaded, the unconfirmed candidates |
+| M3 spike | Native host to the title screen (2 weeks, owner 2026-10-26) | a Linux executable runs the lifted code to the title screen: a minimal importer (modules at their fixed bases, D12, `mmap` `MAP_FIXED`), a minimal runtime (guest memory, address → function table, every fallback logged), `src/win32` (the measured imports and what is needed to go on, the rest logging stubs), `src/dx6` a facade drawing nothing; SEH, C++ exceptions, threads and COM listed with what each needs. **Exit:** the title screen natively with a trace compared to the oracle, **or** a written report of the blockers ranked by cost; either way this table gets a realistic M3 estimate | started 2026-10-26 |
+| M3 | Boot (estimate: after the spike) | the native host: guest memory at the original addresses, the address → function table, SEH and C++ exceptions, threads, the measured Win32 subset, `src/dx6` on OpenGL checked against the recorder's corpus; modules at fixed bases (D12); title and menus natively on Linux, traces equal | |
 | M4 | Race | replays match | |
 | M5 | Linux playable | all screens, input, sound | |
 | M6 | Other platforms | not designed yet; includes rerunning the oracle and the recompiled build on other CPUs (AMD, ARM, another Intel generation) and comparing, since the SSE estimates make the state CPU-dependent (D10, docs/issues.md) | |
 | M7 | Network | LAN and online play (`MUSASHI/MGNetWk.dll`, the exe's Winsock imports, the network and lobby screens), after the port to other platforms (owner, 2026-10-25; rules.md #14). Until then the native layer answers "no network" and nothing tests it | not designed yet |
 
+Why the spike comes first (owner, 2026-10-26): a review found the method
+and the oracle solid, but every "EQUAL" so far runs inside Wine's process;
+the native host (loader, Win32, DirectX 6, SEH and C++ exceptions,
+threads, COM) is not started and carries the risk. So M2b is closed with
+its gate-3 CAR half and censuses deferred, and a bounded spike measures
+the native host before anything else is added. During the spike: no new
+analysis tool, no new rule, no network (M7), no other platform, no
+polishing of the oracle or the hook.
+
 Across phases: a phase ends on the replay gates (rules.md #25), never when
-the work feels done; the hook and run.py are frozen during a phase, and a
+the work feels done (M2b's closing above is the owner's one exception); the hook and run.py are frozen during a phase, and a
 change to them is followed by `tests/oracle/qualify.py`.
 
 Within M3–M5: file loader, system-API layer (`src/win32`, then `src/dx6` checked against the M0b recorder's corpus), exe, screen DLLs shortest

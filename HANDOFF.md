@@ -24,7 +24,8 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M0, M0b, phase 0 | done: oracle (Wine headless, lockstep, slots in parallel), scenarios, baselines, gate 1, noise map, catalog, levels 0 and 1, progress report |
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
-| **M2b** | **nearly done**: the 31 DLLs catalogued (vtables, exception seeds), level 0 on 32 modules, lifted, substituted with the exe at once (11 672 functions listed): probe, SALU (gate 1 24/24), attract, menus EQUAL. Level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Left below |
+| M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Not met, in TODO.md « Plus tard »: gate 3's CAR half, the censuses, modules never loaded |
+| **M3 spike** | **started 2026-10-26**, 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md) |
 | M3 … M7 | not started (design.md §7) |
 
 Scenarios with a baseline: probe, replay_salu, attract, menus, and the
@@ -38,12 +39,13 @@ baselines. 12 runs on 8 slots, 53 min. Docs: oracle.md.
 
 ## Next, in order
 
-1. The CAR PROFILES demos with the full-unlock save
-   (`games/Replays/SR2_SAVE_ALL.DAT`, study/test-saves.md): which car is
-   where, a scenario per car, baselines, then substituted (replay gate 3's
-   CAR half).
-2. M3: the native Linux host (design.md §7). The level-2 host (`tests/emu/l2host.c`) already
-   runs the 32 lifted modules natively in one Linux process.
+1. M3 spike (TODO.md § M3 spike, design.md §7): `tools/importer`,
+   `src/runtime`, `src/win32` stubs, `src/dx6` facade, to the title screen
+   or a costed report. Before it, the owner's steps C (D10 and rule 25:
+   parity and portable modes; libm and 32-bit-space risks, in design.md)
+   and D (HANDOFF the only state; CI; `tests/oracle/replay_metrics.py`).
+2. Afterwards, TODO.md « Plus tard »: the CAR demos (mapped, scenarios
+   written), the censuses, the modules never loaded, the candidates.
 
 ## Findings of this session (2026-10-26)
 
@@ -90,6 +92,11 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   dividend came back; the x87 gives ±infinity). Every module relifted.
 - Requalified with the final hook (above); arcade and champ10_1 have
   baselines.
+- CAR PROFILES with the full-unlock save: 19 cars, position k plays one
+  `BINDATA/CAR` file each (docs/game/replays.md); a scenario per car
+  written (`tests/oracle/scenarios/car/`), not yet run to a baseline.
+- Owner's re-plan (2026-10-26): M2b closed, the M3 spike next; the first
+  CAR batch was stopped and its partial runs deleted.
 - run.py writes `stall.txt` (winedbg `bt all` of the game) when a run
   stalls, before killing it.
 - Wrong turns: blaming the bridge for subst.py's default `--estimate

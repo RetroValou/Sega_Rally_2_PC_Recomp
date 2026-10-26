@@ -157,6 +157,13 @@ what is known about the game, with its proof, is in `docs/game/`.
     module that holds it, untested.
     A milestone is met at its exit criterion, not when the work feels finished.
     **No subsystem is done until the replay gates (rule 25) pass.**
+    **Re-plan of 2026-10-26 (owner):** M2b is closed without gate 3's CAR
+    half; that and M2's other open items wait in `TODO.md` « Plus tard »
+    until after the **M3 spike** (2 weeks: the lifted code natively to the
+    title screen, or a costed report of the blockers), which comes before
+    the rest of M3 (`docs/design.md` §7). During the spike: no new analysis
+    tool, no new rule, no network, no other platform, no polishing of the
+    oracle or the hook.
 
 ## Every commit updates the record
 

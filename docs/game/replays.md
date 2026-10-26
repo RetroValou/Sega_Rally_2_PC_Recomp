@@ -85,7 +85,24 @@ file holds 7 435 frames, `study/tools/sr2replay.py`), and mselect.dll is
 loaded again at step 6805, with or without ESCAPE pressed at 6500. How the
 name is built was not found statically (no `.rep` string in mselect.dll,
 none in the exe's BINDATA name table `0x4cef48`): measured, not read.
-Every carousel position: `tests/oracle/scenarios/study/carprofiles_all.txt` (running).
+Every carousel position ✅ (2026-10-26, `+file`, one short run per
+position, `traces/carpos_all`): with the full-unlock save
+(study/test-saves.md) the carousel holds the 19 cars, and position k
+plays one `BINDATA/CAR` file each, all 19 covered; position 19 is COROLLA
+again (it wraps):
+
+| k | demo | k | demo | k | demo | k | demo |
+|---|---|---|---|---|---|---|---|
+| 0 | COROLLA | 5 | IMP_WRX | 10 | DELTA | 15 | ALPINE |
+| 1 | CELICA | 6 | LANEVO6 | 11 | DELTA16V | 16 | PGT306 |
+| 2 | ST185 | 7 | LANEVO4 | 12 | RALLY0 | 17 | PGT106 |
+| 3 | ESCORT | 8 | LANEVO3 | 13 | FIAT | 18 | PGT2050 |
+| 4 | IMP_99 | 9 | STRATOS0 | 14 | MEGANE | | |
+
+With the install's save the same carousel holds 7 of them (the locked
+cars are left out, the order kept). RIGHT presses 80 steps apart are all
+taken (40 apart lose some while the carousel turns). One scenario per
+car: `tests/oracle/scenarios/car/<car>.txt`.
 
 That scenario is `tests/oracle/scenarios/attract.txt` (31 700 steps, a
 shot 2 000 steps into each demo), with a baseline ✅ (2026-10-25,
