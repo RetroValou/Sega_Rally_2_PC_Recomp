@@ -70,7 +70,7 @@ its context.
       pointers (RNG identical every step).
 - [x] Blockers and costs, SEH / C++ exceptions / threads / COM: docs/m3-spike.md.
 - [x] design.md §7: M3 estimated at 5–8 weeks.
-- [ ] D9: keep win32hle or replace it (owner's decision, docs/m3-spike.md).
+- [x] D9: win32hle kept for the Win32 base (owner, 2026-10-26).
 
 ## M3 — native boot (5–8 weeks, docs/m3-spike.md)
 

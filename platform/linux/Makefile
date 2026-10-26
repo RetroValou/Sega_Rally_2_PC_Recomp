@@ -16,12 +16,16 @@ WATCH := -DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u
 CC    := gcc
 # parity build (design D10): the CPU's SSE estimates; no fast-math, no contraction
 FP    := -g -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
-SDL   := $(shell pkg-config --cflags sdl2 SDL2_ttf)
-LIBS  := $(shell pkg-config --libs sdl2 SDL2_ttf) -lpthread -lm
+# SDL3, built from extern/sdl3 into build/sdl3 (design D11); win32hle's SDL2
+# files are left out (hle_omitted.c) and its GDI text has no TrueType
+SDL3  := $(ROOT)/build/sdl3/install/lib/pkgconfig
+SDL   := $(shell PKG_CONFIG_PATH=$(SDL3) pkg-config --cflags sdl3)
+LIBS  := $(shell PKG_CONFIG_PATH=$(SDL3) pkg-config --static --libs sdl3) -lpthread -lm
 
 LIFT_C := $(wildcard $(LIFT)/recomp_*.c)
-HLE_C  := $(filter-out %_selftest.c,$(wildcard $(HLE)/*.c))
-OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/dx6.o $(OBJ)/harness.o $(OBJ)/sr2trace.o
+HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
+HLE_C  := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
+OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/dx6.o $(OBJ)/harness.o $(OBJ)/sr2trace.o $(OBJ)/hle_omitted.o
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -50,7 +54,7 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -w $(FP) -I$(PCR)/recomp32 -I$(HLE) $(SDL) -c $< -o $@
+	$(CC) -O1 -w $(FP) -DHLE_NO_TTF -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
 $(OBJ)/dx6.o: $(ROOT)/src/dx6/dx6.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)

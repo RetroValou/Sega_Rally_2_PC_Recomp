@@ -122,6 +122,11 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   and MGameD3D's `.sr2` jump back `0x1000443a` seeded (the only one: a
   static sweep of every `.sr2` section). Natively the game reaches Title
   and the attract mode.
+- SDL2 out of the native build (D9's "isolate win32hle's SDL2"): SDL3
+  built from `extern/sdl3` into `build/sdl3` (static); win32hle's
+  screen.c, present.c, ddraw.c, dsound.c, bink.c left out
+  (`platform/linux/hle_omitted.c`); its GDI text without TrueType (PCR-18)
+  until SDL3_ttf. SALU natively still meets gate 1.
 - Natively, arcade, championship and attract differ from the oracle only
   by heap pointers (dumps at 3000 and 12140; RNG identical every step):
   the noise map masks pointer fields for car 0 as probe and SALU use it,
