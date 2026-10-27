@@ -157,7 +157,7 @@ on another build.
 | **Re-qualification with the noise masks** (2026-10-25, exe `450e5481…`, hook `7ee32bf1…`, trace format 4, 1 160 masks) | 3 runs of `probe.txt` (49–51 s) identical; 3 runs of `replay_salu.txt` (459–471 s) identical: trace, 39 events, 5 screenshots; gate 1 met on each. Against the previous baselines only the masked regions' hashes changed (car, cartab); `rng`, events and screenshots equal. Baselines rewritten |
 | Same after the code review (hook `22fb3871…`: an uninitialised error string, regions above 16 KB refused) | 3 probe, 3 SALU identical, gate 1 met; against the previous baselines only `hook_md5` differs. Baselines rewritten |
 | **Re-qualification after the record and capture changes** (2026-10-26, hook `db6ec895…`, trace format 8; 12 runs on 8 slots at once, 53 min) | 3 probe (184–193 s), 3 SALU (1 766–1 913 s, slower with 8 games on the CPU) identical, gate 1 met on each; menus and attract against their baselines: only `hook_md5` differs, rewritten; arcade and champ10_1 (recorded by the owner): two runs each identical, first baselines (16 418 and 24 374 steps) |
-| **Re-qualification with the noise map over whole races** (2026-10-27, hook `340b362e…`, 680 car + 1 834 data masks; 14 runs on 8 slots, ~75 min) | 3 probe, 3 SALU identical, gate 1 met on each; menus, arcade, champ10_1, attract two runs each identical; against the previous runs RNG on every step, events and screenshots identical on all six; the six baselines rewritten (the masks change the trace hashes, so qualify.py refuses on purpose) |
+| **Re-qualification with the noise map over whole races** (2026-10-27, hook `340b362e…`, 688 car + 1 834 data masks; 14 runs on 8 slots, ~75 min, the PC kept awake) | 3 probe, 3 SALU identical, gate 1 met on each; menus, arcade, champ10_1, attract two runs each identical; against the previous runs RNG on every step, events and screenshots identical on all six; the six baselines rewritten (the masks change the trace hashes, so qualify.py refuses on purpose) |
 | Speed | lockstep with llvmpipe: ~25 steps/s in a race (~0.4× real time), faster in menus |
 
 ## Noise map ✅ (2026-10-25)
@@ -187,7 +187,7 @@ dumping `.data`..`MGAMEMAT` (`0x4a8000`–`0x63a000`) and the car objects
 | car object | — | `+0x6f8` (question #13) | 20 ranges, `+0x4` … `+0x7ac` |
 
 Since 2026-10-27 the map also holds dumps late in the race (arcade,
-champ10_1, attract: up to step 31 000; `traces/noise2`): 680 car and
+champ10_1, attract: up to step 31 000; `traces/noise2`): 688 car and
 1 834 data masks. A map must fit `SR2T_MAX_MASKS` (8 192, minus 256 for
 a scenario's own): beyond it the hook writes `out/hook_error.txt` and the
 game runs on with no trace; `noise.py analyse` refuses to write it.

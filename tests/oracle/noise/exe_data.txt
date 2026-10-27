@@ -1,5 +1,5 @@
 # Noise map (exe_data.txt): written by tests/oracle/noise.py analyse --write
-# from the variants of: traces/noise/probe, traces/noise/replay_salu, traces/noise/arcade, traces/noise/champ10_1, traces/noise/attract, traces/noise2/arcade, traces/noise2/champ10_1, traces/noise2/attract. Class = the first comparison that moves the dword:
+# from the variants of: traces/noise/probe, traces/noise/replay_salu, traces/noise/arcade, traces/noise/champ10_1, traces/noise/attract, traces/noise2/arcade, traces/noise2/champ10_1, traces/noise2/attract, traces/noise2/champ10_1_16295. Class = the first comparison that moves the dword:
 # run (two identical runs), hook (busier hook), heap (heap moved).
 mask 0x4d6e18 0xc   # run
 mask 0x4d702c 0x4   # run

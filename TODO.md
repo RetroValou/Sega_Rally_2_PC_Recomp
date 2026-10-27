@@ -92,9 +92,9 @@ its context.
       and polled by MGInput; the scenario's keys also posted as WM_KEYDOWN /
       WM_KEYUP natively, as the hook does. Left: a real pad's mapping
       checked in a race; the player's keys as messages (play mode).
-- [ ] The noise map for cars 1–3 and the car table, then new baselines:
-      2026-10-27 done but for champ10_1's car0 at 16295–16296 (study/wip.md);
-      natively 5 of 6 scenarios match.
+- [x] The noise map for cars 1–3 and the car table, then new baselines:
+      2026-10-27, 688 car + 1 834 data masks; natively all six scenarios
+      match the oracle.
 
 ## M4–M5
 

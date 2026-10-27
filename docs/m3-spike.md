@@ -32,6 +32,13 @@ Build: `make -C platform/linux` → `build/linux/sr2` and `build/linux/mods/`
 | arcade (owner's) | 16 418 | 17 s | ~40 min | RNG identical every step; cars 1–3 and the car table differ from 1418: **heap pointers only** |
 | champ10_1 (owner's) | 24 374 | 33 s | ~52 min | the same, from 1429 |
 
+Since 2026-10-27, with the noise map over whole races (688 car + 1 834
+data masks, `docs/testing/oracle.md` § Noise map), **all six traces
+equal the oracle's baselines natively** (`baseline.py check`, state
+only; `traces/native3`): attract, arcade and champ10_1 included. The
+differences above were heap pointers and one heap-dependent field
+(car `+0x104` at the start of champ10_1's second race).
+
 Attract at step 12140 (`traces/spike/att12140_*`): cars 0 and 1 equal
 but 25 and 26 pointer dwords. Car 0's noise masks come from probe and
 SALU; the attract's third demo uses pointer fields they do not list.
