@@ -73,6 +73,13 @@ VARIANTS = {
 # step 1 (the CRT heap, start-up allocations), which no step directive can
 VARIANT_ENV = {"heapE": {f"SR2_NOISE_PAD{i}": "x" * 120000 for i in range(4)}}
 ORDER = ["run", "hook", "heap"]               # class = first comparison that moves the dword
+MASK_SPARE = 256                              # mask lines left for a scenario's own
+
+
+def max_masks() -> int:
+    """SR2T_MAX_MASKS: the hook and the native harness refuse a scenario with more."""
+    h = (ROOT / "src" / "trace" / "sr2trace.h").read_text()
+    return int(re.search(r"#define SR2T_MAX_MASKS (\d+)", h)[1])
 
 
 def dump_lines(steps: list[int]) -> list[str]:
@@ -239,6 +246,11 @@ def cmd_analyse(args) -> int:
         print(f"\n{fname}: {len(lines)} mask lines")
         for line in lines[: args.show]:
             print("  " + line)
+    total, limit = sum(len(v) for v in files.values()), max_masks()
+    if total + MASK_SPARE > limit:
+        print(f"\n{total} masks: more than the trace library takes ({limit} - {MASK_SPARE} for the "
+              f"scenario's own, SR2T_MAX_MASKS in src/trace/sr2trace.h); nothing written")
+        return 1
     if args.write:
         NOISE_DIR.mkdir(exist_ok=True)
         src = ", ".join(str(r.relative_to(ROOT)) for r in roots)

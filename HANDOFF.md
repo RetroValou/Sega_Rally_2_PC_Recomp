@@ -17,7 +17,7 @@ patches `patches/pcrecomp/`, kept local), D10 (53-bit `double` + libm),
 D12 (relocated addresses as `BASE_<module> + offset`). The network waits
 for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-10-26)
+## State (2026-10-27)
 
 | Milestone | State |
 |---|---|
@@ -25,7 +25,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
 | M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Not met, in TODO.md « Plus tard »: gate 3's CAR half, the censuses, modules never loaded |
-| **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. attract diverges at 12139 (the known heap-dependent demo set-up, question #18), arcade at 1418 and champ10_1 at 1429 (the opponents' cars at the race start): being located |
+| **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. with the noise map (2026-10-27) arcade and attract too; champ10_1 differs on car0 at steps 16295–16296 only |
 | M3 … M7 | not started (design.md §7) |
 
 Function counts (2026-10-26; each counts something different):
@@ -42,17 +42,22 @@ Function counts (2026-10-26; each counts something different):
 Scenarios with a baseline: probe, replay_salu, attract, menus, and the
 owner's recordings (`run.py --record`) arcade and champ10_1.
 
-**Oracle: qualified** (2026-10-26, hook `db6ec895…`, trace format v8,
-`traces/requal/`): 3 probe and 3 SALU identical, gate 1 met on each;
-menus and attract equal to their baselines but for `hook_md5`
-(rewritten); arcade and champ10_1, two runs each identical, first
-baselines. 12 runs on 8 slots, 53 min. Docs: oracle.md.
+**Oracle: qualified** (2026-10-27, hook `340b362e…`, trace format v8,
+noise map 680 car + 1 834 data masks; `traces/qual`,
+`traces/requal_masks2`): 3 probe and 3 SALU identical, gate 1 met on
+each; menus, attract, arcade, champ10_1 two runs each identical; against
+the previous runs RNG, events and screenshots identical on all six, so
+the six baselines were rewritten (the masks change the trace hashes).
+14 runs on 8 slots, ~75 min. Docs: oracle.md.
+
+**Natively** (2026-10-27): probe, SALU (gate 1), menus, arcade and
+attract match their baselines; champ10_1 differs on car0 at steps 16295
+and 16296 only (a fresh car object's first two steps, then equal).
 
 ## Next, in order
 
-1. The noise sweep, stopped by the owner, to redo when wanted (study/wip.md:
-   the commands; then analyse, requalify, the six scenarios natively;
-   goal 6/6 natively identical to the oracle).
+1. champ10_1 natively: the sweep with dumps at 16295 / 16296 is running
+   (study/wip.md); analyse, requalify, check the six natively (goal 6/6).
 2. With the owner's approval only: the picture (`src/dx6` on OpenGL,
    4–6 weeks; owner 2026-10-26: no rendering work without approval).
    Without it: GDI text on SDL3_ttf (PCR-18 is a stand-in), the native
@@ -61,7 +66,20 @@ baselines. 12 runs on 8 slots, 53 min. Docs: oracle.md.
 3. TODO.md « Plus tard »: the CAR demos (now cheap natively: seconds per
    demo), the censuses, the rest of M2.
 
-## Findings of this session (2026-10-26)
+## Findings of this session (2026-10-27)
+
+Detail: `study/log/2026-10-27.md`.
+- The noise sweep over whole races (21 runs) took the map to 680 car and
+  1 834 data masks; natively arcade and attract now match to the end.
+- The trace library held 2 048 masks: the hook and the harness refused
+  the new map (`out/hook_error.txt`) and the game ran on without a
+  trace, so a first requalification was wasted. Limit 8 192; noise.py
+  refuses to write a map that would not fit.
+- platform/linux/Makefile: the generic rule now depends on sr2trace.h and
+  hal.h (harness.o had kept the old struct layout).
+- `run.py` uses 4 slots unless `SR2_SLOTS=8` (or `--slots 8`).
+
+## Findings of the session of 2026-10-26
 
 Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
 `study/findings.md`.
@@ -225,3 +243,5 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   at step 1615); the module list comes from the load notifications.
 - A "known" category broader than the documented difference: the
   deliberate fault must fail every pure function.
+- A map larger than `SR2T_MAX_MASKS`: the hook keeps the game running
+  without a trace (only `out/hook_error.txt` says so); noise.py checks.

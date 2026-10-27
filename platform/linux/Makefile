@@ -77,7 +77,7 @@ $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Mak
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra -I$(ROOT)/src/trace -c $< -o $@
 
-$(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
+$(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 
