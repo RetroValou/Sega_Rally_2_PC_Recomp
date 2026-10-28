@@ -58,9 +58,10 @@ its context.
       CAR PROFILES; the 19 cars are mapped with the full-unlock save
       (docs/game/replays.md § CAR PROFILES, `traces/carpos_all`) and one
       scenario per car is written (`tests/oracle/scenarios/car/`, the save
-      put by `#!put`, 12 000 steps after RETURN, untested). Left: two runs
-      per car → baseline, then every module substituted. The first batch
-      (38 runs) was stopped at the owner's re-plan, 2026-10-26.
+      put by `#!put`). Done 2026-10-28: two oracle runs per car identical
+      → 19 baselines, and **natively all 19 match** (`traces/car_native`,
+      ~4 s each). Left, for M2's record only: the same under Wine with
+      every module substituted (subst.py).
 
 ## M3 spike — native host to the title screen (done 2026-10-26: docs/m3-spike.md)
 

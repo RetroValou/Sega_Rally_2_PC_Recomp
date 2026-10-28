@@ -20,8 +20,8 @@ count repread 0x483790
 2340 shot d1000
 4340 shot d3000
 6340 shot d5000
-13340 shot end
-13350 quit
+8340 shot end
+8350 quit
 
 # noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
 include ../../noise/car.txt

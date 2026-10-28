@@ -104,6 +104,16 @@ cars are left out, the order kept). RIGHT presses 80 steps apart are all
 taken (40 apart lose some while the carousel turns). One scenario per
 car: `tests/oracle/scenarios/car/<car>.txt`.
 
+Baselines ✅ (2026-10-28, `traces/car_oracle/<car>/{1,2}`): each scenario
+ends 1 000 steps after the demo's end screenshot, 8 351–9 791 steps.
+Two runs per car identical (trace, 43–79 events, 5 shots), 726–1 555 s a
+run, 8 in parallel (38 runs, ~1 h 30). In every run the demo ends by
+itself: the replay reader stops (2 790–4 890 reads) and mselect.dll is
+loaded again (steps 4 895–7 675). `tests/oracle/expected/<car>.toml`.
+Natively (`run.py --target recomp`, `traces/car_native`) all 19 match
+their baseline, ~4 s each: replay gate 3's CAR half holds for the native
+build (state only; no picture yet).
+
 That scenario is `tests/oracle/scenarios/attract.txt` (31 700 steps, a
 shot 2 000 steps into each demo), with a baseline ✅ (2026-10-25,
 `tests/oracle/expected/attract.toml`): two runs identical (trace, 56
