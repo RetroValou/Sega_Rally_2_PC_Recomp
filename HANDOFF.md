@@ -24,7 +24,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M0, M0b, phase 0 | done: oracle (Wine headless, lockstep, slots in parallel), scenarios, baselines, gate 1, noise map, catalog, levels 0 and 1, progress report |
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
-| M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Not met, in TODO.md « Plus tard »: gate 3's CAR half under Wine substituted (met natively 2026-10-28), the censuses, modules never loaded |
+| M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Gate 3's CAR half met since (2026-10-28: the 19 demos EQUAL with every module substituted, `traces/m2_car`, and natively). Not met, in TODO.md « Plus tard »: the censuses, modules never loaded |
 | **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. with the noise map (2026-10-27) arcade, champ10_1 and attract too: 6/6 |
 | M3 … M7 | not started (design.md §7) |
 
@@ -61,8 +61,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    Without it: GDI text on SDL3_ttf (PCR-18 is a stand-in), the native
    speed measured on an idle PC (SALU: 10 s without SDL, 23–34 s with the
    window while Wine runs used the CPU), a real gamepad tried in a race.
-2. TODO.md « Plus tard »: the censuses, the rest of M2 (the CAR demos
-   under Wine with every module substituted, for the record).
+2. TODO.md « Plus tard »: the censuses, the rest of M2.
 
 ## Findings of this session (2026-10-28)
 
@@ -71,6 +70,11 @@ Detail: `study/log/2026-10-28.md`.
   identical, 38 runs, ~1 h 30 on 8 slots) and **natively all 19 match**,
   ~4 s each: with the six of 2026-10-27, 25 native regression scenarios.
   Replay gate 3's CAR half holds natively (state; no picture).
+- With every module substituted under Wine (subst.py, 11 672 functions,
+  19 runs on 8 slots, 491–1 895 s each, ~70 min): all 19 EQUAL their
+  baselines, 70–96 M lifted entries a demo; level 3: exe +50 (1 140),
+  mselect +2 (167). subst.py takes `--scenario car/<car>` (the baseline
+  is the file's stem).
 - The scenarios were cut from 14 550 to ≤ 9 790 steps: each demo ends by
   itself 2 790–4 890 reads after RETURN and mselect.dll comes back.
 

@@ -234,6 +234,9 @@ The central test of M1 and M2.
   SALU (878 s, gate 1 met) and attract (2 645 s, 1 005 M lifted entries)
   equal their baselines; 18 modules ran lifted. Level 3 per module:
   1 282 DLL functions (`progress.py --all`).
+  ✅ The 19 CAR demos (2026-10-28, `traces/m2_car/`): every module
+  substituted, all 19 equal their baselines (491–1 895 s each, 8 slots);
+  level 3 of the exe 1 140 functions.
 - **Early stop** ✅ (2026-10-25): `baseline.py write` also writes
   `expected/<scenario>.steps`, 32 bits of the hash of every step's masked
   trace line; `run.py --early-stop` follows `trace.txt` while the game runs

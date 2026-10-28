@@ -237,7 +237,8 @@ Why the spike comes first (owner, 2026-10-26): a review found the method
 and the oracle solid, but every "EQUAL" so far runs inside Wine's process;
 the native host (loader, Win32, DirectX 6, SEH and C++ exceptions,
 threads, COM) is not started and carries the risk. So M2b is closed with
-its gate-3 CAR half and censuses deferred, and a bounded spike measures
+its gate-3 CAR half and censuses deferred (the CAR half met since,
+2026-10-28: substituted under Wine and natively, 19 of 19), and a bounded spike measures
 the native host before anything else is added. During the spike: no new
 analysis tool, no new rule, no network (M7), no other platform, no
 polishing of the oracle or the hook.

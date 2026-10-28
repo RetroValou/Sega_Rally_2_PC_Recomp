@@ -39,7 +39,7 @@ def scenario_copy(stem: str, addrs: list[str], out: Path, listed: Path | None) -
         if len(w) == 2 and w[0] == "include" and not w[1].startswith("/"):
             line = f"include {os.path.relpath(src.parent / w[1], out)}"
         lines.append(line)
-    dest = out / f"{stem}.txt"
+    dest = out / f"{Path(stem).name}.txt"
     subs = [f"substitute @{listed}"] if listed else [f"substitute {a}" for a in addrs]
     dest.write_text("\n".join([f"# subst.py: {src.relative_to(ROOT)} with {len(addrs)} substituted", *lines,
                                *subs]) + "\n")
@@ -69,7 +69,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("addr", nargs="*")
     ap.add_argument("--list", type=Path, help="addresses from a file (one per line, # comments): list mode")
-    ap.add_argument("--scenario", action="append", help="scenario stem with a baseline (default probe)")
+    ap.add_argument("--scenario", action="append", help="scenario stem with a baseline (default probe; car/alpine for scenarios/car/alpine.txt)")
     ap.add_argument("--fault", action="store_true", help="deliberate fault: the runs must differ")
     # parity runs use the host's estimate, which the oracle's CPU computes
     # (docs/game/x87.md): exact values diverge (probe at step 1854)
@@ -99,8 +99,9 @@ def main() -> int:
         listed.write_text("".join(f"{a}\n" for a in (raw or args.addr)))
     env = {**os.environ, "SR2SUB_ESTIMATE": args.estimate, "SR2SUB_CFLAGS": args.cflags, **({"SR2SUB_FAULT": "1"} if args.fault else {})}
     procs = {}
-    for stem in args.scenario or ["probe"]:
-        procs[stem] = subprocess.Popen([PY, str(HERE / "run.py"), str(scenario_copy(stem, args.addr, out, listed)),
+    for path in args.scenario or ["probe"]:
+        stem = Path(path).name          # car/alpine: scenarios/car/alpine.txt, baseline expected/alpine
+        procs[stem] = subprocess.Popen([PY, str(HERE / "run.py"), str(scenario_copy(path, args.addr, out, listed)),
                                         "--out", str(out / stem), "--timeout", str(args.timeout)]
                                        + ([] if args.full else ["--early-stop", stem]),
                                        env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

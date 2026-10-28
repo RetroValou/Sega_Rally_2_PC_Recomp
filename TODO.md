@@ -54,14 +54,14 @@ its context.
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
       before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
       MEvent are never loaded; MStream needs audio (question #19, M5).
-- [ ] The 19 `BINDATA/CAR` demos (replay gate 3, CAR half): played by
+- [x] The 19 `BINDATA/CAR` demos (replay gate 3, CAR half): played by
       CAR PROFILES; the 19 cars are mapped with the full-unlock save
       (docs/game/replays.md § CAR PROFILES, `traces/carpos_all`) and one
       scenario per car is written (`tests/oracle/scenarios/car/`, the save
       put by `#!put`). Done 2026-10-28: two oracle runs per car identical
       → 19 baselines, and **natively all 19 match** (`traces/car_native`,
-      ~4 s each). Left, for M2's record only: the same under Wine with
-      every module substituted (subst.py).
+      ~4 s each). Under Wine with every module substituted (subst.py,
+      11 672 functions, `traces/m2_car`): all 19 EQUAL, 2026-10-28.
 
 ## M3 spike — native host to the title screen (done 2026-10-26: docs/m3-spike.md)
 

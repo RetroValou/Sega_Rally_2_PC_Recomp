@@ -112,7 +112,10 @@ itself: the replay reader stops (2 790–4 890 reads) and mselect.dll is
 loaded again (steps 4 895–7 675). `tests/oracle/expected/<car>.toml`.
 Natively (`run.py --target recomp`, `traces/car_native`) all 19 match
 their baseline, ~4 s each: replay gate 3's CAR half holds for the native
-build (state only; no picture yet).
+build (state only; no picture yet). With every module substituted
+under Wine (`tests/oracle/subst.py --list traces/m2b_all2.list`,
+`traces/m2_car`) all 19 equal their baseline too: the CAR half of gate 3
+is met.
 
 That scenario is `tests/oracle/scenarios/attract.txt` (31 700 steps, a
 shot 2 000 steps into each demo), with a baseline ✅ (2026-10-25,
