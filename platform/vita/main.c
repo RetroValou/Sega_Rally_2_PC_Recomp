@@ -1,0 +1,55 @@
+/* main.c — the PS Vita host (owner's test build, 2026-10-31; design §7
+ * M6): the same lifted game as platform/linux, linked in whole (the DLL
+ * lifts too, Makefile), its guest memory a window of this heap (pcrecomp
+ * PCR-20). The game's files are read from GAME_DIR, which the user fills
+ * from their own install (README.md): nothing of the game is in the
+ * package. stderr goes to GAME_DIR/sr2.log. */
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <psp2/kernel/processmgr.h>
+#include <psp2/power.h>
+#include "host.h"
+#include "win32hle.h"
+#include "hal.h"
+
+#define GAME_DIR "ux0:data/sr2"
+#define EXE "SEGA RALLY 2.exe"
+
+/* newlib's heap: the guest window (RECOMP_GUEST_WINDOW, 128 MB) and the
+ * host's own allocations; vitaGL takes its memory beside it */
+unsigned int _newlib_heap_size_user = 224 * 1024 * 1024;
+/* the lifted code calls as deep as the game does, one C frame a call */
+int sceUserMainThreadStackSize = 8 * 1024 * 1024;
+
+void sr2_shims_register(void);           /* platform/linux/shims.c */
+void dinput_register(void);              /* src/dx6/dinput.c */
+void dx6_register(void);                 /* src/dx6/dx6.c */
+void sr2_harness_register(void);         /* platform/linux/harness.c */
+void sr2_harness_start(void);
+
+int main(void)
+{
+    if (chdir(GAME_DIR) || !freopen(GAME_DIR "/sr2.log", "w", stderr))
+        sceKernelExitProcess(1);
+    setvbuf(stderr, NULL, _IOLBF, 0);
+    scePowerSetArmClockFrequency(444);
+    scePowerSetBusClockFrequency(222);
+    scePowerSetGpuClockFrequency(222);
+    scePowerSetGpuXbarClockFrequency(166);
+    dx6_register();
+    sr2_shims_register();
+    dinput_register();
+    sr2_harness_register();
+    recomp_host_init();
+    hle_set_drive('C', GAME_DIR);            /* the game sees C:\ */
+    hal_init("SEGA Rally Championship 2");
+    if (recomp_host_boot_permissive(EXE)) {
+        fprintf(stderr, "[sr2] cannot map %s/%s (copy the game there)\n", GAME_DIR, EXE);
+        sceKernelExitProcess(1);
+    }
+    sr2_harness_start();
+    int r = (int)recomp_host_run();
+    sceKernelExitProcess(r);
+    return r;
+}

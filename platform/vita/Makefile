@@ -1,0 +1,114 @@
+# The PS Vita host (owner's test build, 2026-10-31; README.md): the lifted
+# exe and the 31 DLL lifts linked into one executable (no dlopen), pcrecomp's
+# win32hle with the guest in a 128 MB window of the heap (PCR-20), src/dx6,
+# platform/gl's renderer on vitaGL. Portable float mode (design D10): no
+# SSE estimate of the host. Needs VitaSDK ($VITASDK, default
+# /usr/local/vitasdk) with its vitaGL packages; the lift in generated/
+# (never committed). Output: build/vita/sr2.vpk: it holds the lifted game
+# code, game-derived like generated/ (rules.md #8): never distributed.
+#   make -C platform/vita [-j8]
+ROOT    := ../..
+VITASDK ?= /usr/local/vitasdk
+PREFIX  := $(VITASDK)/bin/arm-vita-eabi-
+CC      := $(PREFIX)gcc
+LD      := $(PREFIX)ld
+OBJCOPY := $(PREFIX)objcopy
+PCR     := $(ROOT)/extern/pcrecomp/runtime
+HLE     := $(PCR)/win32hle
+GEN     := $(ROOT)/generated/pcrecomp
+LIFT    := $(GEN)/lift
+OUT     := $(ROOT)/build/vita
+OBJ     := $(OUT)/obj
+RT_H    := $(PCR)/recomp32/recomp_types.h
+LINUX   := $(ROOT)/platform/linux
+TITLE_ID ?= SRCH00002
+
+ARCH    := -mcpu=cortex-a9 -mfpu=neon -mthumb
+FP      := -g -ffp-contract=off -fno-fast-math
+GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
+LIFTOPT ?= -O1
+LIBS    := -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub \
+           -lSceKernelDmacMgr_stub -lSceKernelModulemgr_stub -lSceGxm_stub -lSceDisplay_stub \
+           -lSceSysmodule_stub -lSceCommonDialog_stub -lSceCtrl_stub -lSceAppMgr_stub -lSceAppUtil_stub \
+           -lSceIofilemgr_stub -lSceProcessmgr_stub -lScePower_stub -lSceTouch_stub -lSceLibKernel_stub \
+           -lpthread -lm
+
+LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
+HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
+HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
+DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
+INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl
+OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
+            $(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o \
+            $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/hle_omitted.o \
+            $(OBJ)/dinput.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
+            $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
+
+all: $(OUT)/sr2.vpk
+
+$(OUT)/sr2.elf: $(OBJS)
+	$(CC) -Wl,-q -Wl,--gc-sections -o $@ $^ $(LIBS)
+$(OUT)/eboot.bin: $(OUT)/sr2.elf
+	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
+	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
+$(OUT)/sr2.vpk: $(OUT)/eboot.bin
+	$(VITASDK)/bin/vita-mksfoex -s TITLE_ID=$(TITLE_ID) -d ATTRIBUTE2=12 "SEGA Rally 2 (test)" $(OUT)/param.sfo
+	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< $@
+
+# the exe's lift
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(FP) -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+
+# each DLL's lift: one relocatable object, its symbols local but its init and
+# lookup (as platform/linux's `make static`)
+define MODULE
+$(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(LINUX)/module_base.h
+	@mkdir -p $$(dir $$@)
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(FP) -fvisibility=hidden -include $(LINUX)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+$(OBJ)/mods/$(1)/glue.o: $(LINUX)/module_glue.c Makefile
+	@mkdir -p $$(dir $$@)
+	$(CC) -std=gnu11 -O1 $(ARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+$(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
+	$(LD) -r -o $$@.tmp $$^
+	$(OBJCOPY) --localize-hidden --redefine-sym mod_init=mod_init_$(1) --redefine-sym mod_lookup=mod_lookup_$(1) $$@.tmp $$@
+	rm -f $$@.tmp
+endef
+$(foreach m,$(DLLS),$(eval $(call MODULE,$(m))))
+
+$(OBJ)/static_mods.c: Makefile
+	@mkdir -p $(dir $@)
+	{ echo '#include <stdint.h>'; echo 'typedef void *(*lookup_fn)(uint32_t);'; \
+	  for m in $(DLLS); do echo "void mod_init_$$m(uint32_t, uint32_t, uint32_t); void *mod_lookup_$$m(uint32_t);"; done; \
+	  echo 'const struct { const char *stem; void (*init)(uint32_t, uint32_t, uint32_t); lookup_fn lookup; } sr2_static_mods[] = {'; \
+	  for m in $(DLLS); do echo "    { \"$$m\", mod_init_$$m, mod_lookup_$$m },"; done; \
+	  echo '    { 0, 0, 0 } };'; } > $@
+$(OBJ)/static_mods.o: $(OBJ)/static_mods.c
+	$(CC) -O1 $(ARCH) -c $< -o $@
+
+$(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -w $(ARCH) $(FP) $(GUEST) -DHLE_NO_TTF -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
+$(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
+$(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Makefile
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) -I$(ROOT)/src/trace -c $< -o $@
+$(OBJ)/gfx_gl.o: $(ROOT)/platform/gl/gfx_gl.c $(SRC_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+$(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/hle_omitted.o: $(OBJ)/%.o: $(LINUX)/%.c $(SRC_H) $(ROOT)/src/trace/sr2trace.h
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
+$(OBJ)/main.o $(OBJ)/hal_vita.o: $(OBJ)/%.o: %.c $(SRC_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
+
+clean:
+	rm -rf $(OUT)
+
+.PHONY: all clean

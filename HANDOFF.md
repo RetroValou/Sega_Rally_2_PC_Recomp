@@ -80,9 +80,18 @@ Detail: `study/log/2026-10-31.md`.
   lifts into the executable (one relocatable object each, symbols local
   but `mod_init_<stem>` / `mod_lookup_<stem>`); with the window, probe,
   SALU and menus equal their baselines.
+- **PS Vita, licence:** vitaGL and vitaShaRK are LGPL-3.0, SceShaccCgExt
+  (vitaShaRK's dependency) GPL-3.0: rule 11 forbade linking them while D11
+  named vitaGL. Owner's decision: an exception for the Vita binary only
+  (GPL-3.0 when distributed; the repository stays MIT). Recorded in
+  rules.md #11, D11, THIRD_PARTY.md.
+- **PS Vita, step 3 started:** the renderer is shared (`platform/gl/`,
+  hooks in `gl_host.h`; Linux pictures unchanged); the lift, `src/` and
+  win32hle (with PCR-21) compile for ARM; `platform/vita/` written, not yet
+  linked at this commit.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
-  `platform/linux/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,
+  `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,
   `src/hal` in between; design D11 updated). The native game's calls to
   DirectX equal the oracle's, content compared (`src/dx6/dxrec.c` writes
   the record natively, `tests/oracle/ddrec_compare.py`): probe 318 954

@@ -47,7 +47,7 @@ compare with the oracle's screenshots.
    format when `SR2D_STEPS` is set; `tests/oracle/ddrec_compare.py`; ddrec
    records v1 Lock/Unlock too (texture pixel hashes).
 2. `src/hal` picture interface (textures, draw, clear, present);
-   `platform/linux/gfx_gl.c` on the GL 2.1 / ES 2.0 subset (SDL3);
+   `platform/gl/gfx_gl.c` on the GL 2.1 / ES 2.0 subset (SDL3);
    transforms, viewport and fog factor computed once in `src/dx6`.
 3. 2D (logos, title), then 3D (attract, SALU), then menus' text (GDI).
 4. Shots natively (`shot.req` as the hook does) and their comparison.
@@ -115,3 +115,14 @@ links the 31 lifts in (`ld -r`, `objcopy --localize-hidden`, a table
 `static_mods.c`); with the 128 MB window probe, SALU and menus equal their
 baselines (`traces/static_*`), the DLLs packed from `0x01600000`, 0
 fallback miss. The binary: 43.9 MB of text, 28 MB of bss (x86-64 -O1).
+Step 3 started: licence settled (owner: the Vita binary links vitaGL /
+vitaShaRK / SceShaccCgExt, rules.md #11 exception, GPL-3.0 when
+distributed). gfx_gl.c moved to `platform/gl/` behind `gl_host.h` (probe
+natively: trace equal, 7 shots pixel-identical to `traces/gl_native2`).
+The lift and all of `src/` compile for ARM unchanged; win32hle needed
+PCR-21. `platform/vita/` (main, hal_vita, Makefile) written; the first
+full cross build was running at this commit (not yet linked). Next: link
+errors, `vita-elf-create`, a `.vpk` for the owner. Unknown until the
+console runs it: paths (`C:` mapped to `ux0:data/sr2`), thread stacks
+(pthread defaults), memory (224 MB heap + vitaGL + ~50 MB of code),
+vitaGL's GLSL, the per-frame back-buffer read-back's cost, speed.

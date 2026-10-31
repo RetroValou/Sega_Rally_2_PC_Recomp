@@ -102,9 +102,12 @@ $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o: $(OBJ)/%.o: $(ROOT)/sr
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
 
-$(OBJ)/hal_sdl3.o $(OBJ)/gfx_gl.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h
+$(OBJ)/gfx_gl.o: $(ROOT)/platform/gl/gfx_gl.c $(ROOT)/platform/gl/gl_host.h Makefile $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -O1 -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+$(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
+	@mkdir -p $(dir $@)
+	$(CC) -O1 -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 
 $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Makefile
 	@mkdir -p $(dir $@)

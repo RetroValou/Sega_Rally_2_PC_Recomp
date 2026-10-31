@@ -1,0 +1,25 @@
+/* gl_host.h — what platform/gl/gfx_gl.c, the OpenGL renderer shared by the
+ * platforms (design D11), asks of the platform it runs on: a context, its
+ * entry points, the drawable's size and the swap. Linux: hal_sdl3.c on
+ * SDL3; PS Vita: hal_vita.c on vitaGL. */
+#ifndef SR2_GL_HOST_H
+#define SR2_GL_HOST_H
+#ifdef __vita__
+#include <vitaGL.h>
+#else
+#include <SDL3/SDL_opengl.h>
+#endif
+
+/* the context current on the calling thread: 1, or 0 when there is none
+ * (headless, or it could not be made). Called before every use. */
+int gl_host_current(void);
+/* an entry point beyond GL 1.1, by name (NULL if missing) */
+void *gl_host_proc(const char *name);
+/* the GLSL header of every shader: #version and precision */
+const char *gl_host_shader_head(void);
+/* the default framebuffer's size in pixels */
+void gl_host_size(int *w, int *h);
+/* show the default framebuffer */
+void gl_host_swap(void);
+
+#endif

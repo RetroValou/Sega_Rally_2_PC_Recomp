@@ -7,6 +7,7 @@
 #include <string.h>
 #include <SDL3/SDL.h>
 #include "hal.h"
+#include "gl_host.h"
 
 /* harness.c: in a test run (a scenario) the game sees the scenario's keys
  * and no pad, as under the oracle */
@@ -55,9 +56,54 @@ static const struct { SDL_Scancode sdl; uint8_t dik; } KEYMAP[] = {
 
 static void pad_added(SDL_JoystickID id);
 
-SDL_Window *sr2_hal_window(void)             /* gfx_gl.c */
+/* ---- the OpenGL context of platform/gl/gfx_gl.c (gl_host.h) ----
+ * It belongs to the thread that draws; the guest's threads take turns
+ * under win32hle's machine lock, so moving it is safe. */
+static SDL_GLContext ctx;
+static SDL_ThreadID ctx_thread;
+static int ctx_state, ctx_es;           /* 0 not tried, 1 made, -1 none; an OpenGL ES context */
+
+int gl_host_current(void)
 {
-    return headless ? NULL : window;
+    if (ctx_state == 0) {
+        ctx_state = -1;
+        if (headless || !window || !(ctx = SDL_GL_CreateContext(window))) {
+            fprintf(stderr, "[hal] no OpenGL context (%s)\n", headless || !window ? "no window" : SDL_GetError());
+            return 0;
+        }
+        int profile = 0;
+        SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile);
+        ctx_es = profile == SDL_GL_CONTEXT_PROFILE_ES;
+        SDL_GL_SetSwapInterval(0);
+        ctx_thread = SDL_GetCurrentThreadID();
+        ctx_state = 1;
+    }
+    if (ctx_state == 1 && SDL_GetCurrentThreadID() != ctx_thread) {
+        SDL_GL_MakeCurrent(window, ctx);
+        ctx_thread = SDL_GetCurrentThreadID();
+    }
+    return ctx_state == 1;
+}
+
+void *gl_host_proc(const char *name)
+{
+    return (void *)SDL_GL_GetProcAddress(name);
+}
+
+const char *gl_host_shader_head(void)
+{
+    return ctx_es ? "#version 100\nprecision highp float;\n" : "#version 120\n";
+}
+
+void gl_host_size(int *w, int *h)
+{
+    SDL_GetWindowSizeInPixels(window, w, h);
+}
+
+void gl_host_swap(void)
+{
+    SDL_GL_SwapWindow(window);
+    glFinish();
 }
 
 int hal_init(const char *title)

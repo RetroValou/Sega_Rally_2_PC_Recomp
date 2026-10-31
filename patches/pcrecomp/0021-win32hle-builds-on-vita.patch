@@ -1,0 +1,146 @@
+--- a/runtime/win32hle/kernel32.c
++++ b/runtime/win32hle/kernel32.c
+@@ -51,6 +51,9 @@
+     if (!n || _NSGetExecutablePath(raw, &len) != 0 || !realpath(raw, real) || strlen(real) >= n) return 0;
+     memcpy(out, real, strlen(real) + 1);
+     return 1;
++#elif defined(__vita__)                  /* no /proc: unknown */
++    (void)out, (void)n;
++    return 0;
+ #else
+     ssize_t len = n ? readlink("/proc/self/exe", out, n - 1) : -1;
+     if (len <= 0) return 0;
+--- a/runtime/win32hle/kernel32_ext.c
++++ b/runtime/win32hle/kernel32_ext.c
+@@ -19,13 +19,30 @@
+ #include <unistd.h>
+ #include <sys/stat.h>
+ #include <sys/statvfs.h>
++#ifndef RECOMP_GUEST_WINDOW
+ #include <sys/mman.h>
++#endif
+ #include "win32hle.h"
+ 
+ #ifdef __APPLE__                 /* struct stat's times by their BSD names */
+ #define st_mtim st_mtimespec
+ #define st_atim st_atimespec
+ #endif
++#ifdef __vita__                  /* newlib on the PS Vita: whole seconds, no timegm, no tm_gmtoff (local is UTC) */
++#define FT_M(st) (st).st_mtime, 0
++#define FT_A(st) (st).st_atime, 0
++#define TM_GMTOFF(t) 0
++static time_t timegm(struct tm *t) {
++    int64_t y = t->tm_year + 1900 - (t->tm_mon < 2), m = (t->tm_mon + 10) % 12;
++    int64_t era = (y >= 0 ? y : y - 399) / 400, yoe = y - era * 400;
++    int64_t days = era * 146097 + yoe * 365 + yoe / 4 - yoe / 100 + (153 * m + 2) / 5 + t->tm_mday - 1 - 719468;
++    return (time_t)(days * 86400 + t->tm_hour * 3600 + t->tm_min * 60 + t->tm_sec);
++}
++#else
++#define FT_M(st) (st).st_mtim.tv_sec, (st).st_mtim.tv_nsec
++#define FT_A(st) (st).st_atim.tv_sec, (st).st_atim.tv_nsec
++#define TM_GMTOFF(t) (t).tm_gmtoff
++#endif
+ 
+ #define INVALID_HANDLE  0xFFFFFFFFu
+ #define ERROR_FILE_NOT_FOUND    2u
+@@ -266,7 +283,7 @@
+ }
+ static int32_t tz_bias_s(void) {                         /* local - UTC, seconds */
+     time_t now = time(NULL); struct tm t; localtime_r(&now, &t);
+-    return (int32_t)t.tm_gmtoff;
++    return (int32_t)TM_GMTOFF(t);
+ }
+ static void k_FileTimeToLocalFileTime(void) { put_ft(A32(1), get_ft(A32(0)) + (int64_t)tz_bias_s() * 10000000); RET(1, 2); }
+ static void k_LocalFileTimeToFileTime(void) { put_ft(A32(1), get_ft(A32(0)) - (int64_t)tz_bias_s() * 10000000); RET(1, 2); }
+@@ -300,9 +317,9 @@
+     int fd = fd_of(A32(0));
+     struct stat st;
+     if (fd < 0 || fstat(fd, &st) != 0) { hle_set_last_error(ERROR_INVALID_HANDLE); RET(0, 4); }
+-    put_ft(A32(1), unix_to_ft(st.st_mtim.tv_sec, st.st_mtim.tv_nsec));
+-    put_ft(A32(2), unix_to_ft(st.st_atim.tv_sec, st.st_atim.tv_nsec));
+-    put_ft(A32(3), unix_to_ft(st.st_mtim.tv_sec, st.st_mtim.tv_nsec));
++    put_ft(A32(1), unix_to_ft(FT_M(st)));
++    put_ft(A32(2), unix_to_ft(FT_A(st)));
++    put_ft(A32(3), unix_to_ft(FT_M(st)));
+     RET(1, 4);
+ }
+ static void k_SetFileTime(void) {                        /* (h, &create, &access, &write) */
+@@ -329,9 +346,9 @@
+     if (fd < 0 || fstat(fd, &st) != 0) { hle_set_last_error(ERROR_INVALID_HANDLE); RET(0, 2); }
+     memset(hle_ptr(o), 0, 52);
+     MEM32(o) = attrs_of(&st);
+-    put_ft(o + 4, unix_to_ft(st.st_mtim.tv_sec, st.st_mtim.tv_nsec));
+-    put_ft(o + 12, unix_to_ft(st.st_atim.tv_sec, st.st_atim.tv_nsec));
+-    put_ft(o + 20, unix_to_ft(st.st_mtim.tv_sec, st.st_mtim.tv_nsec));
++    put_ft(o + 4, unix_to_ft(FT_M(st)));
++    put_ft(o + 12, unix_to_ft(FT_A(st)));
++    put_ft(o + 20, unix_to_ft(FT_M(st)));
+     MEM32(o + 28) = (uint32_t)st.st_dev;
+     MEM32(o + 32) = (uint32_t)((uint64_t)st.st_size >> 32), MEM32(o + 36) = (uint32_t)st.st_size;
+     MEM32(o + 40) = (uint32_t)st.st_nlink;
+@@ -451,9 +468,9 @@
+     memset(hle_ptr(o), 0, 320);
+     if (stat(full, &st) == 0) {
+         MEM32(o) = attrs_of(&st);
+-        put_ft(o + 4, unix_to_ft(st.st_mtim.tv_sec, st.st_mtim.tv_nsec));
+-        put_ft(o + 12, unix_to_ft(st.st_atim.tv_sec, st.st_atim.tv_nsec));
+-        put_ft(o + 20, unix_to_ft(st.st_mtim.tv_sec, st.st_mtim.tv_nsec));
++        put_ft(o + 4, unix_to_ft(FT_M(st)));
++        put_ft(o + 12, unix_to_ft(FT_A(st)));
++        put_ft(o + 20, unix_to_ft(FT_M(st)));
+         MEM32(o + 28) = (uint32_t)((uint64_t)st.st_size >> 32), MEM32(o + 32) = (uint32_t)st.st_size;
+     }
+     strncpy((char *)hle_ptr(o + 44), name, 259);
+@@ -715,14 +732,32 @@
+     if (!m || off >= m->size) { hle_set_last_error(6); RET(0, 5); }
+     uint64_t len = A32(4) ? A32(4) : m->size - off;
+     int copy = A32(1) == 1;                                /* FILE_MAP_COPY */
++#ifndef RECOMP_GUEST_WINDOW
+     int prot = PROT_READ | (m->writable || copy ? PROT_WRITE : 0);
++#endif
+     /* the view lives in guest memory: reserve it there, then put the file over
+      * it (a pagefile mapping is the reservation's own zeroed pages) */
+     uint32_t va = hle_vm_reserve(0, (uint32_t)len);
+     if (!va) { hle_set_last_error(8); RET(0, 5); }       /* ERROR_NOT_ENOUGH_MEMORY */
++#ifdef RECOMP_GUEST_WINDOW
++    /* no mmap (the guest window, guest_mem.c): the file is read into the
++     * view; a shared writable view is not written back */
++    if (m->fd >= 0) {
++        if (m->writable && !copy) fprintf(stderr, "[win32hle] MapViewOfFile: a writable view is a copy here\n");
++        uint8_t *dst = (uint8_t *)hle_ptr(va);
++        uint64_t done = 0;
++        while (done < len) {
++            ssize_t r = pread(m->fd, dst + done, (size_t)(len - done), (off_t)(off + done));
++            if (r <= 0) break;
++            done += (uint64_t)r;
++        }
++    }
++    (void)copy;
++#else
+     if (m->fd >= 0 && mmap(hle_ptr(va), len, prot, MAP_FIXED | (copy ? MAP_PRIVATE : MAP_SHARED), m->fd, (off_t)off) == MAP_FAILED) {
+         hle_vm_release(va, (uint32_t)len); hle_set_last_error(8); RET(0, 5);
+     }
++#endif
+     for (int i = 0; i < MAX_VIEWS; i++) if (!g_views[i].addr) { g_views[i].addr = va, g_views[i].len = (uint32_t)len; break; }
+     RET(va, 5);
+ }
+--- a/runtime/win32hle/wsock32.c
++++ b/runtime/win32hle/wsock32.c
+@@ -15,6 +15,12 @@
+  * socket that has become readable posts its window message, as Winsock's
+  * window-message notification does.
+  */
++#ifdef __vita__
++/* PS Vita: no network yet (newlib has no BSD sockets of this shape); every
++ * Winsock import is a logging stub */
++#include "win32hle.h"
++const win32hle_shim win32hle_wsock32[] = { { 0, 0 } };
++#else
+ #define _GNU_SOURCE
+ #include <stdint.h>
+ #include <stdio.h>
+@@ -387,3 +393,4 @@
+     SHIM2(116, "WSACleanup", w_WSACleanup),
+     { 0, 0 }
+ };
++#endif

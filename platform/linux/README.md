@@ -19,7 +19,7 @@ committed) and SDL3 built into `build/sdl3` (the Makefile builds it from
 | `shims.c` | the Win32 imports win32hle lacks, each the answer of a machine without the device (DirectSound: none, as the oracle) |
 | `harness.c` | the test hook's work natively: scenario, trace (`src/trace`), lockstep clock on the exe's IAT, steps, counters, keys (DirectInput and window messages) |
 | `hal_sdl3.c` | `src/hal` on SDL3: the window (with an OpenGL 2.1 context), the keyboard as DIK codes, gamepads (`SR2_FAKE_PAD=1`: a virtual one, `SR2_HEADLESS=1`: no window, no picture) |
-| `gfx_gl.c` | `src/hal`'s picture on OpenGL (the GL 2.1 / ES 2.0 subset, design D11): a 640x480 framebuffer object, one shader for the legacy texture blend, colour key, specular and fog; the window shows it scaled |
+| `../gl/gfx_gl.c` (shared with the Vita; this folder's `hal_sdl3.c` gives it its context, `gl_host.h`) | `src/hal`'s picture on OpenGL (the GL 2.1 / ES 2.0 subset, design D11): a 640x480 framebuffer object, one shader for the legacy texture blend, colour key, specular and fog; the window shows it scaled |
 | `hle_omitted.c` | stand-ins for win32hle's SDL2 files left out of the build |
 
 In a test run (run.py, Xvfb) the context is Mesa's llvmpipe, as the

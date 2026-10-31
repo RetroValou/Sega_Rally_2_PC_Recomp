@@ -1,0 +1,117 @@
+/* hal_vita.c — src/hal on the PS Vita: the buttons as keys and vitaGL's
+ * context for platform/gl/gfx_gl.c (gl_host.h).
+ *
+ * The buttons become the keyboard the game reads (DirectInput scancodes),
+ * on the bindings of the test install (docs/game/musashi.md § Input): the
+ * d-pad the arrows (UP gear down, DOWN gear up in a race), cross ENTER,
+ * circle ESCAPE, R the accelerator (X), L the brake (C), triangle the view
+ * (V), START ENTER (pause); the left stick steers as the arrows. No
+ * joystick is offered to the game yet: as under the oracle, the keyboard
+ * is its only device. */
+#include <stdio.h>
+#include <string.h>
+#include <psp2/ctrl.h>
+#include "hal.h"
+#include "gl_host.h"
+
+const uint8_t *sr2_harness_keys(void);   /* platform/linux/harness.c */
+
+static uint8_t keys[256];
+static int gl_ready;
+
+enum { DIK_ESCAPE = 0x01, DIK_RETURN = 0x1c, DIK_X = 0x2d, DIK_C = 0x2e, DIK_V = 0x2f,
+       DIK_UP = 0xc8, DIK_LEFT = 0xcb, DIK_RIGHT = 0xcd, DIK_DOWN = 0xd0 };
+
+int hal_init(const char *title)
+{
+    (void)title;
+    sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+    /* vitaGL with its shader compiler on the console (needs the user's
+     * ur0:data/libshacccg.suprx); buffer sizes as the owner's
+     * daytona-arcade-recomp sets them */
+    vglSetupRuntimeShaderCompiler(SHARK_OPT_UNSAFE, GL_TRUE, GL_TRUE, GL_TRUE);
+    vglSetVDMBufferSize(2048u * 1024u);
+    vglSetVertexBufferSize(8192u * 1024u);
+    vglSetFragmentBufferSize(2048u * 1024u);
+    vglSetUSSEBufferSize(128u * 1024u);
+    vglSetParamBufferSize(16u * 1024u * 1024u);
+    vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    vglWaitVblankStart(GL_FALSE);
+    gl_ready = 1;
+    fprintf(stderr, "[hal] vitaGL: %s\n", (const char *)glGetString(GL_VERSION));
+    return 0;
+}
+
+void hal_pump(void)
+{
+    SceCtrlData pad;
+    memset(&pad, 0, sizeof pad);
+    sceCtrlPeekBufferPositive(0, &pad, 1);
+    memset(keys, 0, sizeof keys);
+    static const struct { unsigned button; uint8_t dik; } MAP[] = {
+        { SCE_CTRL_UP, DIK_UP }, { SCE_CTRL_DOWN, DIK_DOWN }, { SCE_CTRL_LEFT, DIK_LEFT }, { SCE_CTRL_RIGHT, DIK_RIGHT },
+        { SCE_CTRL_CROSS, DIK_RETURN }, { SCE_CTRL_START, DIK_RETURN }, { SCE_CTRL_CIRCLE, DIK_ESCAPE },
+        { SCE_CTRL_RTRIGGER, DIK_X }, { SCE_CTRL_LTRIGGER, DIK_C }, { SCE_CTRL_TRIANGLE, DIK_V },
+    };
+    for (size_t i = 0; i < sizeof MAP / sizeof *MAP; i++)
+        if (pad.buttons & MAP[i].button)
+            keys[MAP[i].dik] = 0x80;
+    if (pad.lx < 128 - 48)
+        keys[DIK_LEFT] = 0x80;
+    if (pad.lx > 128 + 48)
+        keys[DIK_RIGHT] = 0x80;
+}
+
+int hal_quit_requested(void)
+{
+    return 0;
+}
+
+const uint8_t *hal_keyboard(void)
+{
+    const uint8_t *scripted = sr2_harness_keys();
+    return scripted ? scripted : keys;
+}
+
+int hal_pad_count(void)
+{
+    return 0;
+}
+
+int hal_pad_state(int i, hal_pad *out)
+{
+    (void)i, (void)out;
+    return 0;
+}
+
+const char *hal_pad_name(int i)
+{
+    (void)i;
+    return NULL;
+}
+
+/* ---- gl_host.h: one vitaGL context, usable from any thread ---- */
+int gl_host_current(void)
+{
+    return gl_ready;
+}
+
+void *gl_host_proc(const char *name)
+{
+    return vglGetProcAddress(name);
+}
+
+const char *gl_host_shader_head(void)
+{
+    return "#version 140\nprecision lowp int;\nprecision highp float;\n";
+}
+
+void gl_host_size(int *w, int *h)
+{
+    *w = 960, *h = 544;
+}
+
+void gl_host_swap(void)
+{
+    vglSwapBuffers(GL_FALSE);
+}

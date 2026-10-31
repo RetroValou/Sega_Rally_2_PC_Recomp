@@ -100,6 +100,11 @@ what is known about the game, with its proof, is in `docs/game/`.
     GPL/LGPL tools (Unicorn is GPLv2, Wine is LGPL) are allowed as
     development-time tools under `extern/`, `tools/` and `tests/`, never
     linked into or shipped with the runtime.
+    **One exception, the PS Vita build (owner, 2026-10-31):** its binary
+    links vitaGL and vitaShaRK (LGPL-3.0) and SceShaccCgExt (GPL-3.0), so
+    that binary, when distributed, is under GPL-3.0 with its source (this
+    repository) offered. Nothing of them is copied into this tree; the
+    repository stays MIT and every other build keeps this rule.
 
 ## The design document governs
 

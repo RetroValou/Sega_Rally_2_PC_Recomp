@@ -5,14 +5,13 @@
  * the colour key, the specular sum and the fog, as wined3d does for the
  * oracle. The game draws into a 640x480 framebuffer object; present
  * shows it scaled in the window. In a test run under Xvfb the context is
- * Mesa's llvmpipe (LIBGL_ALWAYS_SOFTWARE=1), as the oracle's. */
+ * Mesa's llvmpipe (LIBGL_ALWAYS_SOFTWARE=1), as the oracle's. Shared by the
+ * platforms; the context is theirs (gl_host.h): SDL3 on Linux, vitaGL on
+ * the PS Vita. */
 #include <stdio.h>
 #include <string.h>
-#include <SDL3/SDL.h>
-#include <SDL3/SDL_opengl.h>
+#include "gl_host.h"
 #include "hal.h"
-
-SDL_Window *sr2_hal_window(void);        /* hal_sdl3.c */
 
 /* the GL 2.0 / ES 2.0 entry points beyond GL 1.1, and the framebuffer
  * objects (ES 2.0 core, GL 3.0 or ARB_framebuffer_object) */
@@ -33,11 +32,13 @@ SDL_Window *sr2_hal_window(void);        /* hal_sdl3.c */
     X(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer) X(PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage) \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
     X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate)
+#ifdef __vita__                         /* vitaGL exports them: their own types */
+#define DECLARE(type, name) static __typeof__(&name) p_##name;
+#else
 #define DECLARE(type, name) static type p_##name;
+#endif
 GL_FUNCS(DECLARE)
 
-static SDL_GLContext ctx;
-static SDL_ThreadID ctx_thread;
 static int state;                       /* 0 not tried, 1 ready, -1 none */
 static GLuint fbo, target, depth, prog, blit_prog;
 static GLint u_tex, u_has_tex, u_tex_alpha, u_blend, u_ckey, u_spec, u_fog, u_fog_color, u_fog_range, u_blit_tex;
@@ -89,12 +90,9 @@ static const char *BLIT_FS =
     "uniform sampler2D u_tex; varying vec2 v_uv;\n"
     "void main() { gl_FragColor = texture2D(u_tex, v_uv); }\n";
 
-static int es;                          /* an OpenGL ES context */
-
 static GLuint shader(GLenum kind, const char *body)
 {
-    const char *head = es ? "#version 100\nprecision highp float;\n" : "#version 120\n";
-    const char *src[2] = { head, body };
+    const char *src[2] = { gl_host_shader_head(), body };
     GLuint s = p_glCreateShader(kind);
     GLint ok = 0;
     p_glShaderSource(s, 2, src, NULL);
@@ -129,23 +127,16 @@ static GLuint program(const char *vs, const char *fs)
     return p;
 }
 
-/* the context belongs to the thread that draws; the guest's threads take
- * turns under win32hle's machine lock, so moving it is safe */
 static int current(void)
 {
     if (state == 0) {
-        SDL_Window *w = sr2_hal_window();
         state = -1;
-        if (!w || !(ctx = SDL_GL_CreateContext(w))) {
-            fprintf(stderr, "[gfx] no OpenGL context (%s): nothing drawn\n", w ? SDL_GetError() : "no window");
+        if (!gl_host_current()) {
+            fprintf(stderr, "[gfx] no OpenGL context: nothing drawn\n");
             return 0;
         }
-        int profile = 0;
-        SDL_GL_GetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, &profile);
-        es = profile == SDL_GL_CONTEXT_PROFILE_ES;
-#define LOAD(type, name) if (!(p_##name = (type)SDL_GL_GetProcAddress(#name))) { fprintf(stderr, "[gfx] no %s\n", #name); return 0; }
+#define LOAD(type, name) if (!(*(void **)&p_##name = gl_host_proc(#name))) { fprintf(stderr, "[gfx] no %s\n", #name); return 0; }
         GL_FUNCS(LOAD)
-        SDL_GL_SetSwapInterval(0);
         fprintf(stderr, "[gfx] %s, %s\n", (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER));
         prog = program(VS, FS);
         blit_prog = program(BLIT_VS, BLIT_FS);
@@ -180,14 +171,10 @@ static int current(void)
         glClearColor(0, 0, 0, 1);
         glClearDepth(1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-        ctx_thread = SDL_GetCurrentThreadID();
         state = 1;
+        return 1;
     }
-    if (state == 1 && SDL_GetCurrentThreadID() != ctx_thread) {
-        SDL_GL_MakeCurrent(sr2_hal_window(), ctx);
-        ctx_thread = SDL_GetCurrentThreadID();
-    }
-    return state == 1;
+    return state == 1 && gl_host_current();
 }
 
 int hal_gfx_ready(void)
@@ -373,7 +360,7 @@ void hal_gfx_present(void)
     if (!current())
         return;
     int ww = HAL_GFX_W, wh = HAL_GFX_H;
-    SDL_GetWindowSizeInPixels(sr2_hal_window(), &ww, &wh);
+    gl_host_size(&ww, &wh);
     /* the 4:3 picture as large as the window allows, centred */
     int w = ww, h = ww * HAL_GFX_H / HAL_GFX_W;
     if (h > wh) {
@@ -399,6 +386,5 @@ void hal_gfx_present(void)
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), QUAD);
     p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), QUAD + 4);
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
-    SDL_GL_SwapWindow(sr2_hal_window());
-    glFinish();
+    gl_host_swap();
 }
