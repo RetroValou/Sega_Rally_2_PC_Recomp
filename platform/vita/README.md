@@ -118,5 +118,22 @@ frames hang). The log also gives the clocks the console really runs at
 (arm / bus / gpu / xbar): a measurement at other clocks is another
 measurement.
 
+**The gate line.** The game's frame gate runs one step, presents, then up to
+4 catch-up steps without drawing while it is behind 1/60 s (docs/game/runtime.md
+"Frame loop"), so on a slow scene one presented frame holds several steps and
+`guest` mixes them with the drawing. With `PROF=1` the exe's lift carries the
+entry probe and a fifth line says how many steps a frame held and what one
+catch-up step costs (the gap between two steps with no present between them):
+
+```
+[prof] gate: steps/frame 4.80 | one catch-up step 27.10 ms (460 samples) | steps x cost 130.1 ms of the 148.6 ms frame (the rest: drawing, present, spin)
+```
+
+(an example, not a measurement). `area=0` in `prof.cfg` drops the area
+computation: the `probe` column (6 to 9 ms in a race) is inside the frame
+period, so a run with `area=1` measures slower than the game is.
+A/B builds: `make -C platform/vita -j8 LIFTOPT=-O2 OUT=../../build/vita_O2`,
+then the same scene in both (the attract mode is deterministic).
+
 The unit test of the probe's arithmetic is `tests/unit/test_prof.c`
 (`ctest`, no console needed).

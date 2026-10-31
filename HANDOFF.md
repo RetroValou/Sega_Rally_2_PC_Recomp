@@ -63,7 +63,15 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    is M7's (only the lobby draws any). Then the native speed measured on an idle PC, a real
    gamepad tried in a race.
 2. The PS Vita test build (owner, 2026-10-31): runs on the console, slow;
-   paused at the owner's word (study/wip.md « PS Vita »: what is left).
+   optimisation asked by the owner. Profile (attract race, PROF=1): 6-7
+   fps, the game thread's step 35-40 ms, 5 steps per frame (catch-up), the
+   GPU idle, and no core at 100 %: on the Vita sched_yield sleeps
+   (pthread-embedded), and win32hle hands its machine lock over in
+   sched_yield loops. PROF=1 now counts the game thread's "sleep" and
+   "lock"; the back-buffer conversion (35 ms a frame in menus) is fast now.
+   Next: the owner's new profile, then the lift's speed (`volatile` MEM,
+   global registers: RECOMP_LOCAL_REGS exists in pcrecomp, our lift does
+   not use it; -O2).
 3. TODO.md « Plus tard »: the rest of M2.
 
 ## Findings of this session (2026-10-31)

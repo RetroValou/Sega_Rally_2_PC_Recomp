@@ -21,7 +21,7 @@ PCR     := $(ROOT)/extern/pcrecomp/runtime
 HLE     := $(PCR)/win32hle
 GEN     := $(ROOT)/generated/pcrecomp
 LIFT    := $(GEN)/lift
-OUT     := $(ROOT)/build/vita
+OUT     ?= $(ROOT)/build/vita
 OBJ     := $(OUT)/obj
 RT_H    := $(PCR)/recomp32/recomp_types.h
 COMMON  := $(ROOT)/platform/common
@@ -33,7 +33,14 @@ TITLE    := SEGA Rally 2 (test$(if $(PROF_DEF), prof))
 ARCH    := -mcpu=cortex-a9 -mfpu=neon -mthumb
 FP      := -g -ffp-contract=off -fno-fast-math
 GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
+# the lift only: no errno from sqrt & co (same results, no check-and-call around vsqrt)
+LIFTFP  := $(FP) -fno-math-errno
+# A/B builds side by side, each in its own output folder (the lift is recompiled):
+#   make -C platform/vita -j8 LIFTOPT=-O2 OUT=../../build/vita_O2
 LIFTOPT ?= -O1
+# PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
+# steps, the "[prof] gate:" line); the first PROF build recompiles the exe's files.
+WATCH   := $(if $(PROF_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
 # libgcc's emulated TLS (every __thread of win32hle) is per thread only when
 # __gthread_active_p() sees pthread_cancel, a weak reference that pulls
 # nothing from libpthread.a by itself: without --undefined=pthread_cancel all
@@ -55,12 +62,14 @@ OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
-OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o)
+OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
+WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
+PROFLD   := $(if $(PROF_DEF),$(WRAPS))
 
 all: $(OUT)/sr2.vpk
 
 $(OUT)/sr2.elf: $(OBJS)
-	$(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -o $@ $^ $(LIBS)
+	$(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel $(PROFLD) -o $@ $^ $(LIBS)
 $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
@@ -69,9 +78,9 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< $@
 
 # the exe's lift
-$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/prof.flag
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(FP) -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(WATCH) -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 # each DLL's lift: one relocatable object, its symbols local but its init and
 # lookup (as platform/linux's `make static`)
@@ -79,7 +88,7 @@ define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
 $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(FP) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(ARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
@@ -128,6 +137,9 @@ $(OBJ)/main.o $(OBJ)/hal_vita.o: $(OBJ)/%.o: %.c $(SRC_H)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
 
 $(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+$(OBJ)/prof_wrap.o: prof_wrap.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
 

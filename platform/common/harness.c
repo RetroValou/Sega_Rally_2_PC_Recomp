@@ -222,8 +222,17 @@ static void harness_now(uint32_t *step, uint32_t *frame)
     *frame = n_frames;
 }
 
+#ifdef SR2_PROF
+void sr2_prof_step(void);               /* platform/common/prof.c */
+#endif
+
 void recomp_enter_watch(uint32_t va, uint32_t caller)
 {
+#ifdef SR2_PROF
+    /* the performance probe counts the gate's steps with no scenario running */
+    if (va == STEP_ADDR && caller == GATE_FUNC)
+        sr2_prof_step();
+#endif
     if (!active)
         return;
     if (va == STEP_ADDR && caller == GATE_FUNC)
@@ -257,9 +266,12 @@ void sr2_harness_start(void)
     const char *scen = getenv("SR2H_SCENARIO"), *out = getenv("SR2H_OUT");
     char err[256];
     const char *wm = getenv("SR2H_WMKEYS");
+    wmkeys = !(wm && *wm == '0');
+#ifdef SR2_PROF
+    watch(STEP_ADDR);                   /* sr2_prof_step, even without a scenario */
+#endif
     if (!scen || !out)
         return;
-    wmkeys = !(wm && *wm == '0');
     if (sr2t_load(&T, scen, err, sizeof err)) {
         fprintf(stderr, "[harness] %s: %s\n", scen, err);
         exit(3);

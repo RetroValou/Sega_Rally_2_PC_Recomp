@@ -29,6 +29,8 @@ enum {                                  /* where the CPU's time goes */
     PROF_B_FINISH,                      /* glFinish before the swap (sync=1 only) */
     PROF_B_BLIT,                        /* hal_gfx_present up to the swap: 640x480 -> screen */
     PROF_B_SWAP,                        /* the swap: waits for a free buffer (GPU-bound) */
+    PROF_B_SLEEP,                       /* the game's thread asleep: sched_yield, usleep (win32hle's waits, Sleep) */
+    PROF_B_LOCK,                        /* the game's thread waiting for a mutex (win32hle's machine lock) */
     PROF_B_COUNT
 };
 
@@ -55,10 +57,12 @@ void sr2_prof_add(int bucket, uint64_t t0);                 /* += now - t0 */
 void sr2_prof_init(void);               /* reads prof.cfg (the game folder, the cwd); before hal_init */
 void sr2_prof_frame(void);              /* a frame was presented */
 void sr2_prof_mark(void);               /* report now and start a new window */
+void sr2_prof_step(void);               /* the frame gate ran a simulation step (harness.c: entry probe of 0x470fd0) */
 void sr2_prof_next_mode(int step);      /* the next / previous ablation (0: none) */
 void sr2_prof_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
 void sr2_prof_texture(int w, int h);    /* a texture uploaded */
 int sr2_prof_cfg_int(const char *key, int dflt);
+int sr2_prof_main_thread(void);         /* the caller is the thread that ran sr2_prof_init (the game's) */
 
 #define PROF_BEGIN(t)       uint64_t t = sr2_prof_now()
 #define PROF_END(b, t)      sr2_prof_add((b), (t))

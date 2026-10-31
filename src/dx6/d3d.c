@@ -20,6 +20,7 @@
  * Lit vertices (a normal) are not used by the game: they draw white and
  * say so once. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "win32hle.h"
 #include "hal.h"
@@ -174,10 +175,37 @@ uint32_t fvf_size(uint32_t fvf)
     return n + 8 * ((fvf >> 8) & 0xf);
 }
 
+/* ---- pixel conversions ----
+ * The same values as d3d_channel / d3d_pack (d3d_math.h), per pixel without
+ * their bit counting: a table of the 65 536 values for a 16-bit format
+ * (built once per format with d3d_channel), and XRGB 8888 (the back buffer,
+ * locked every frame) by its bytes: an 8-bit channel is itself both ways. */
+static int xrgb8888(uint32_t rm, uint32_t gm, uint32_t bm)
+{
+    return rm == 0xff0000u && gm == 0xff00u && bm == 0xffu;
+}
+
+static const uint32_t *lut16(uint32_t rm, uint32_t gm, uint32_t bm, uint32_t am)
+{
+    static struct { uint32_t m[4]; uint32_t *rgba; } cache[4];
+    static int next;
+    for (int i = 0; i < 4; i++)
+        if (cache[i].rgba && cache[i].m[0] == rm && cache[i].m[1] == gm && cache[i].m[2] == bm && cache[i].m[3] == am)
+            return cache[i].rgba;
+    int i = next++ & 3;
+    uint32_t *l = cache[i].rgba ? cache[i].rgba : (uint32_t *)malloc(65536 * sizeof *l);
+    if (!l)
+        return NULL;
+    for (uint32_t px = 0; px < 65536; px++)            /* bytes R, G, B, A in memory */
+        l[px] = d3d_channel(px, rm) | d3d_channel(px, gm) << 8 | d3d_channel(px, bm) << 16 | d3d_channel(px, am) << 24;
+    cache[i].m[0] = rm, cache[i].m[1] = gm, cache[i].m[2] = bm, cache[i].m[3] = am, cache[i].rgba = l;
+    return l;
+}
+
 /* ---- textures ---- */
 static int upload(uint32_t s)
 {
-    static uint8_t rgba[2048 * 2048 * 4];
+    static uint8_t rgba[2048 * 2048 * 4] __attribute__((aligned(16)));
     uint32_t w = MEM32(s + S_W), h = MEM32(s + S_H), bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
     uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8), am = MEM32(s + S_RMASK + 12);
     uint32_t ck = MEM32(s + S_CK), lo = MEM32(s + S_CK_LO), hi = MEM32(s + S_CK_HI);
@@ -185,7 +213,16 @@ static int upload(uint32_t s)
     if (!w || !h || w > 2048 || h > 2048 || !mem || (bpp != 2 && bpp != 4))
         return 0;
     PROF_BEGIN(t_conv);
-    for (uint32_t y = 0; y < h; y++)
+    const uint32_t *l = bpp == 2 ? lut16(rm, gm, bm, am) : NULL;
+    for (uint32_t y = 0; l && y < h; y++) {
+        const uint16_t *row = (const uint16_t *)(mem + y * pitch);
+        uint32_t *o = (uint32_t *)rgba + y * w;
+        for (uint32_t x = 0; x < w; x++) {
+            uint32_t px = row[x];
+            o[x] = ck && px >= lo && px <= hi ? 0 : l[px];
+        }
+    }
+    for (uint32_t y = 0; !l && y < h; y++)
         for (uint32_t x = 0; x < w; x++) {
             const uint8_t *p = mem + y * pitch + x * bpp;
             uint32_t px = bpp == 2 ? (uint32_t)(p[0] | p[1] << 8) : (uint32_t)(p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24);
@@ -212,7 +249,7 @@ static int upload(uint32_t s)
  * platform's: a Lock reads it into the surface's memory at the surface's
  * format, an Unlock writes the memory back (the game puts its 2D
  * backgrounds there every frame: Title, MGLBackground) */
-static uint8_t target[HAL_GFX_W * HAL_GFX_H * 4];
+static uint8_t target[HAL_GFX_W * HAL_GFX_H * 4] __attribute__((aligned(16)));
 
 static int is_target(uint32_t s)
 {
@@ -230,12 +267,24 @@ void d3d_surface_locked(uint32_t s)
     hal_gfx_read(target);
     PROF_END(PROF_B_READ, t_read);
     PROF_BEGIN(t_conv);
-    for (uint32_t y = 0; y < HAL_GFX_H; y++)
-        for (uint32_t x = 0; x < HAL_GFX_W; x++) {
-            const uint8_t *c = target + 4 * (y * HAL_GFX_W + x);
-            uint32_t px = d3d_pack(c[0], rm) | d3d_pack(c[1], gm) | d3d_pack(c[2], bm);
-            memcpy(mem + y * pitch + x * bpp, &px, bpp);
+    if (bpp == 4 && xrgb8888(rm, gm, bm))
+        for (uint32_t y = 0; y < HAL_GFX_H; y++) {
+            const uint8_t *c = target + 4 * y * HAL_GFX_W;
+            uint8_t *o = mem + y * pitch;
+            for (uint32_t x = 0; x < HAL_GFX_W; x++, c += 4, o += 4)
+                o[0] = c[2], o[1] = c[1], o[2] = c[0], o[3] = 0;
         }
+    else {
+        uint32_t pr[256], pg[256], pb[256];
+        for (uint32_t v = 0; v < 256; v++)
+            pr[v] = d3d_pack(v, rm), pg[v] = d3d_pack(v, gm), pb[v] = d3d_pack(v, bm);
+        for (uint32_t y = 0; y < HAL_GFX_H; y++)
+            for (uint32_t x = 0; x < HAL_GFX_W; x++) {
+                const uint8_t *c = target + 4 * (y * HAL_GFX_W + x);
+                uint32_t px = pr[c[0]] | pg[c[1]] | pb[c[2]];
+                memcpy(mem + y * pitch + x * bpp, &px, bpp);
+            }
+    }
     PROF_END(PROF_B_CONV, t_conv);
 }
 
@@ -250,7 +299,21 @@ void d3d_surface_written(uint32_t s)
         uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
         const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
         PROF_BEGIN(t_conv);
-        for (uint32_t y = 0; y < HAL_GFX_H; y++)
+        const uint32_t *l = bpp == 2 ? lut16(rm, gm, bm, 0) : NULL;
+        int fast = bpp == 4 && xrgb8888(rm, gm, bm);
+        for (uint32_t y = 0; fast && y < HAL_GFX_H; y++) {
+            const uint8_t *c = mem + y * pitch;
+            uint8_t *o = target + 4 * y * HAL_GFX_W;
+            for (uint32_t x = 0; x < HAL_GFX_W; x++, c += 4, o += 4)
+                o[0] = c[2], o[1] = c[1], o[2] = c[0], o[3] = 255;
+        }
+        for (uint32_t y = 0; l && y < HAL_GFX_H; y++) {
+            const uint16_t *row = (const uint16_t *)(mem + y * pitch);
+            uint32_t *o = (uint32_t *)target + y * HAL_GFX_W;
+            for (uint32_t x = 0; x < HAL_GFX_W; x++)
+                o[x] = l[row[x]] | 0xff000000u;
+        }
+        for (uint32_t y = 0; !fast && !l && y < HAL_GFX_H; y++)
             for (uint32_t x = 0; x < HAL_GFX_W; x++) {
                 uint32_t px = 0;
                 memcpy(&px, mem + y * pitch + x * bpp, bpp);

@@ -21,6 +21,7 @@
  * time (win32hle's machine lock), which is the only caller. */
 #ifdef SR2_PROF
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -35,7 +36,7 @@
 unsigned sr2_prof_ablate_mask;
 
 enum { PX_ALL, PX_BLEND, PX_KEY, PX_FOG, PX_TEX, PX_NOZ, PX_COUNT };
-static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap" };
+static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock" };
 static const char *const ABL_NAME[PROF_ABL_COUNT] = { "nodraw", "tiny", "notex", "noblend", "nofog", "nodiscard", "nearest", "noreadback", "noblit" };
 static const char *const PX_NAME[PX_COUNT] = { "all", "blend", "key", "fog", "tex", "noz" };
 
@@ -44,6 +45,8 @@ typedef struct {
     uint32_t b[PROF_B_COUNT];           /* CPU time per bucket */
     uint32_t prof;                      /* the probe's own work (area computation) */
     uint32_t draws, verts, tris, big, nearclip, texups, texbytes;
+    uint32_t steps;                     /* simulation steps the gate ran (see sr2_prof_step) */
+    uint32_t step_us, step_n;            /* summed gaps between two steps with no present between them, and their count */
     float px[PX_COUNT];                 /* screens of 640x480 submitted, by state */
     uint8_t mode;
 } rec_t;
@@ -62,6 +65,8 @@ static int nwin, cap, settle_left, window_no, mark_no;
 static uint64_t last_us;
 static rec_t *csv_rec;
 static int csv_n, csv_mark;
+static uint64_t last_step_us;
+static int step_clean;                  /* a step was seen since the last present or mark */
 
 uint64_t sr2_prof_now(void)
 {
@@ -92,8 +97,16 @@ static unsigned mask_now(void)
     return cfg.base_mask | (cfg.mode ? 1u << (cfg.mode - 1) : 0);
 }
 
+static pthread_t main_thread;
+
+int sr2_prof_main_thread(void)
+{
+    return cfg.ready && pthread_equal(pthread_self(), main_thread);
+}
+
 void sr2_prof_init(void)
 {
+    main_thread = pthread_self();
     FILE *f = fopen("prof.cfg", "r");
     char line[128];
     while (f && fgets(line, sizeof line, f) && cfg.nkv < 32) {
@@ -127,6 +140,25 @@ void sr2_prof_init(void)
     fprintf(stderr, "[prof] on: interval=%d settle=%d area=%d csv=%d sync=%d ablate=0x%x%s\n", cfg.interval, cfg.settle,
             cfg.area, cfg.csv, cfg.sync, cfg.base_mask, f ? "" : " (no prof.cfg: defaults)");
     fprintf(stderr, "[prof] SELECT alone: report + new window; SELECT+RIGHT/LEFT: next/previous ablation; SELECT+DOWN: none\n");
+}
+
+/* ---- the gate ----
+ * The game's frame gate (docs/game/runtime.md "Frame loop") runs one step,
+ * presents, then up to 4 catch-up steps with no drawing while it is behind
+ * its 1/60 s budget. A slow frame therefore holds several steps: the "guest"
+ * bucket mixes them with the drawing. This counts the steps and times the
+ * catch-up ones: two steps with no present between them are back to back
+ * (an input update in between), so the gap is the first one's cost. */
+void sr2_prof_step(void)
+{
+    uint64_t now = sr2_prof_now();
+    cur.steps++;
+    if (step_clean) {
+        cur.step_us += (uint32_t)(now - last_step_us);
+        cur.step_n++;
+    }
+    last_step_us = now;
+    step_clean = 1;
 }
 
 /* ---- the scene ---- */
@@ -222,7 +254,7 @@ static void report(const char *why)
         return;
     uint32_t *us = (uint32_t *)malloc((size_t)nwin * sizeof *us);
     double sum_us = 0, b[PROF_B_COUNT] = { 0 }, guest = 0, prof = 0, px[PX_COUNT] = { 0 };
-    double draws = 0, verts = 0, tris = 0, big = 0, nearclip = 0, texups = 0, texbytes = 0;
+    double draws = 0, verts = 0, tris = 0, big = 0, nearclip = 0, texups = 0, texbytes = 0, steps = 0, step_us = 0, step_n = 0;
     int over17 = 0, over34 = 0, over50 = 0;
     if (!us)
         return;
@@ -240,6 +272,7 @@ static void report(const char *why)
             px[k] += r->px[k];
         draws += r->draws, verts += r->verts, tris += r->tris, big += r->big, nearclip += r->nearclip;
         texups += r->texups, texbytes += r->texbytes;
+        steps += r->steps, step_us += r->step_us, step_n += r->step_n;
     }
     qsort(us, (size_t)nwin, sizeof *us, cmp_u32);
     if (sum_us < 1)
@@ -261,6 +294,14 @@ static void report(const char *why)
     for (int k = 0; k < PX_COUNT; k++)
         fprintf(stderr, " %s %.2f", PX_NAME[k], px[k] / n);
     fprintf(stderr, "\n");
+    if (steps > 0 && step_n > 0) {
+        double per = step_us / step_n * ms;
+        fprintf(stderr, "[prof] gate: steps/frame %.2f | one catch-up step %.2f ms (%.0f samples) | steps x cost %.2f ms of the %.2f ms frame (the rest: drawing, present, spin)\n",
+                steps / n, per, step_n, steps / n * per, sum_us / n * ms);
+    } else if (steps > 0)
+        fprintf(stderr, "[prof] gate: steps/frame %.2f | no catch-up step in this window (one step per frame: its cost is not separable)\n", steps / n);
+    else
+        fprintf(stderr, "[prof] gate: no step seen (menus, or the entry probe is not built in)\n");
     free(us);
 }
 
@@ -305,6 +346,7 @@ static void new_window(void)
 void sr2_prof_frame(void)
 {
     uint64_t now = sr2_prof_now();
+    step_clean = 0;                     /* the catch-up steps come after the present */
     if (!cfg.ready)
         return;
     if (last_us) {
@@ -335,6 +377,7 @@ void sr2_prof_mark(void)
 {
     if (!cfg.ready)
         return;
+    step_clean = 0;
     fprintf(stderr, "[prof] mark %d\n", ++mark_no);
     report("mark");
     new_window();
