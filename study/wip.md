@@ -67,12 +67,16 @@ Traces of the four still equal their baselines.
 
 **Next:** question #21 (read wined3d's position fixup for offscreen
 rendering in the pinned Wine's source; a 1:1 test tile; OPTIONS' gap is
-its tiled background's lines); CAR SETTINGS: part of #21 (study/questions.md: a 2D sprite scaled with bilinear filtering, one row lower natively; the calls and texture pixels are equal) — CAR SETTINGS: the turning car in the
-centre differs, the rest is the tiles: find what turns it (a clock mselect
-reads itself, outside the lockstep? `logcalls`, the ddraw record's
-transforms on both sides); a deliberate fault in
-`shots_compare.py` (a missing texture must fail); shots of arcade,
-champ10_1 and the CAR demos (their scenarios have none yet).
+its tiled background's lines); CAR SETTINGS: part of #21 (study/questions.md: a 2D sprite scaled with
+bilinear filtering, one row lower natively; the calls and texture pixels
+are equal). The deliberate fault: done (`SR2_GFX_FAULT=notex`, below);
+shots of arcade, champ10_1 and the CAR demos (their scenarios have none
+yet).
+
+**Deliberate fault (2026-10-31):** probe natively with every draw
+untextured (`--env SR2_GFX_FAULT=notex`): all 7 shots FAIL (RMSE 0.05 to
+0.97, tolerance 0.01) while the state trace still equals its baseline: the
+comparison catches a rendering fault the trace cannot see.
 
 **Known:** the facade's answers can change the game's own state (the
 32-bit display; reference counts shared by a surface and its texture, as

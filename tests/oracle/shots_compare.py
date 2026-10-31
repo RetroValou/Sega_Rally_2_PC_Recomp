@@ -12,6 +12,10 @@ captures, never committed (rules.md #9); this prints, per shot, the pixels
 that differ and the RMSE (0..1, ImageMagick's `compare -metric RMSE`), and
 fails a shot whose RMSE is above the tolerance. Exit status 0 when every
 shot is within it.
+
+Checked with a fault on purpose (2026-10-31): a native run with
+`--env SR2_GFX_FAULT=notex` (platform/gl/gfx_gl.c draws nothing textured)
+fails all 7 shots of probe, RMSE 0.05 to 0.97.
 """
 from __future__ import annotations
 

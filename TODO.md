@@ -82,8 +82,9 @@ its context.
       2026-10-31** (study/wip.md): the game draws natively; its calls equal
       the oracle's (probe, menus); shots within 1 % RMSE but for MODE
       SELECT and the screens with 1:1 tiles (question #21), CAR SETTINGS,
-      OPTIONS. Left: those, a deliberate-fault check of the shot
-      comparison, every scenario's shots.
+      OPTIONS. Left: those (#21, CAR SETTINGS part of it), every
+      scenario's shots. The shot comparison's deliberate fault: done
+      (2026-10-31: all 7 probe shots fail with no texture).
 - [ ] `platform/linux`: SDL3 + OpenGL; deterministic pictures with llvmpipe.
       2026-10-31: `gfx_gl.c` (a 640x480 FBO, one shader); win32hle unloads
       DLLs (PCR-19).

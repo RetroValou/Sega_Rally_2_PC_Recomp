@@ -9,6 +9,7 @@
  * platforms; the context is theirs (gl_host.h): SDL3 on Linux, vitaGL on
  * the PS Vita. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "gl_host.h"
 #include "hal.h"
@@ -286,7 +287,14 @@ void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv
         glScissor(s->vp_x, HAL_GFX_H - s->vp_y - s->vp_h, s->vp_w, s->vp_h);
     glDepthRange(s->z_min, s->z_max);
     p_glUseProgram(prog);
-    int t = s->texture > 0 && s->texture < MAX_TEX && textures[s->texture] && !PROF_ABL(PROF_ABL_NOTEX) ? s->texture : 0;
+    /* SR2_GFX_FAULT=notex: every draw untextured, a fault on purpose that the
+     * shot comparison must catch (docs/testing: the deliberate fault) */
+    static int notex = -1;
+    if (notex < 0) {
+        const char *f = getenv("SR2_GFX_FAULT");
+        notex = f && !strcmp(f, "notex");
+    }
+    int t = !notex && s->texture > 0 && s->texture < MAX_TEX && textures[s->texture] && !PROF_ABL(PROF_ABL_NOTEX) ? s->texture : 0;
     p_glUniform1f(u_has_tex, t ? 1.0f : 0.0f);
     if (t) {
         glBindTexture(GL_TEXTURE_2D, textures[t]);
