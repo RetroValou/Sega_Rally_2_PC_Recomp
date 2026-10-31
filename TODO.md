@@ -13,20 +13,15 @@ Deferred by the owner's re-plan (2026-10-26, design.md §7): M2b is closed
 and the native host comes first. Nothing here is dropped; each item keeps
 its context.
 
-- [ ] **Indirect-target census** (static): every function whose address is
-      taken → a file of analysis/exe/ (to write); the function table holds
-      them all. **Indirect-call sampling** (oracle) checks it covers what
-      runs: started 2026-10-25, sr2sub.dll logs every call through a
-      pointer to exe code with no lifted body (`fallbacks.txt`, call vs
-      jump), `study/tools/icall_targets.py` makes them catalog proofs
-      (19 on probe, 10 of them new entries); SALU and attract to collect.
-- [ ] **Import census** (oracle): every Win32 import counted by an IAT
-      thunk, `CreateThread` start routines and system callbacks logged
-      (seeds; the scope of `src/win32`). Started 2026-10-25: sr2sub.dll
-      logs the first call of each import from lifted code
-      (`imports.txt`) → `analysis/exe/imports_used.txt`: 26 of the exe's
-      156 on probe + SALU. Still to see: start-up code (runs before the
-      hook), the screen DLLs' imports (M2b), the attract and menus.
+- [x] **Indirect-target census** and **import census**: done 2026-10-31
+      (study/log/2026-10-31.md). Run time, every module substituted, 25
+      runs (the six scenarios, the 19 CAR demos): `study/tools/census.py`
+      → `analysis/<module>/icall_targets.txt` (proof icall),
+      `imports_used.txt` (the exe: 35 of 156). Static:
+      `study/tools/taken.py` → `study/candidates/taken.txt`, 20 gaps left
+      (🔶, none reached), and every module's CreateThread starts →
+      `thread_starts.txt` (proof thread-start). Not seen: the start-up
+      code (item below).
 - [ ] **Code integrity** (oracle): code sections late in a run equal the file.
       `tests/oracle/integrity.py`: probe and SALU, `.text` and `.sr2` equal
       to the file but for the hook's int3 sites (2026-10-25); attract and

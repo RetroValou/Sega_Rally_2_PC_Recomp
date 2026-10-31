@@ -8,6 +8,7 @@
 #        vtable = an entry of a C++ vtable stored by a constructor (analysis/exe/vtables.txt);
 #        called = the target of a direct call from a verified function;
 #        icall = called through a pointer at run time (icall_targets.txt);
+#        thread-start = a CreateThread start routine (thread_starts.txt);
 #        export = in the module's export table.
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
@@ -26,6 +27,8 @@
 0x1000140f 0x100014e7 pcrecomp+ghidra
 0x100014e8 0x10001584 pcrecomp+ghidra       entry
 0x10001585 0x100015b7 pcrecomp+ghidra       __amsg_exit
+0x100015b8 0x1000165f icall
+0x10001660 0x10001673 icall
 0x10001674 0x100016a2 pcrecomp+ghidra
 0x100016a3 0x100016c5 pcrecomp+ghidra
 0x100016c6 0x100016f4 pcrecomp+ghidra
@@ -38,6 +41,7 @@
 0x100018e1 0x1000190b pcrecomp+ghidra       __freebuf
 0x1000190c 0x10001939 pcrecomp+ghidra
 0x1000193a 0x10001995 pcrecomp+ghidra
+0x10001996 0x1000199e called
 0x1000199f 0x10001a42 pcrecomp+ghidra
 0x10001a43 0x10001bb2 pcrecomp+ghidra
 0x10001bb3 0x10001c7a pcrecomp+ghidra

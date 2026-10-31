@@ -8,6 +8,7 @@
 #        vtable = an entry of a C++ vtable stored by a constructor (analysis/exe/vtables.txt);
 #        called = the target of a direct call from a verified function;
 #        icall = called through a pointer at run time (icall_targets.txt);
+#        thread-start = a CreateThread start routine (thread_starts.txt);
 #        export = in the module's export table.
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
@@ -86,8 +87,8 @@
 0x10004610 0x10004660 vtable
 0x10004670 0x1000469e pcrecomp+ghidra,vtable
 0x100046a0 0x100046ed pcrecomp+ghidra,vtable
-0x100046f0 0x1000477e pcrecomp+ghidra
-0x10004780 0x100047dc pcrecomp+ghidra
+0x100046f0 0x1000477e pcrecomp+ghidra,thread-start
+0x10004780 0x100047dc pcrecomp+ghidra,thread-start
 0x100047e0 0x100047ff vtable
 0x10004840 0x10004898 vtable
 0x100048a0 0x100048e7 pcrecomp+ghidra,vtable
@@ -143,7 +144,7 @@
 0x10007040 0x100070a8 pcrecomp+ghidra,vtable
 0x100070b0 0x1000711f vtable
 0x10007120 0x10007170 pcrecomp+ghidra,vtable
-0x10007180 0x1000719c pcrecomp+ghidra
+0x10007180 0x1000719c pcrecomp+ghidra,thread-start
 0x10007460 0x100074ef vtable
 0x100074f0 0x10007545 pcrecomp+ghidra,vtable
 0x10007550 0x10007555 called
@@ -236,6 +237,8 @@
 0x1000a346 0x1000a3f6 pcrecomp+ghidra
 0x1000a3f7 0x1000a4f1 pcrecomp+ghidra
 0x1000a4f2 0x1000a537 pcrecomp+ghidra
+0x1000a538 0x1000a548 icall
+0x1000a549 0x1000a555 icall
 0x1000a556 0x1000a571 pcrecomp+ghidra
 0x1000a572 0x1000a58d pcrecomp+ghidra
 0x1000a58e 0x1000a5a5 pcrecomp+ghidra
@@ -246,6 +249,8 @@
 0x1000ab06 0x1000acb2 pcrecomp+ghidra
 0x1000acb3 0x1000acf6 pcrecomp+ghidra
 0x1000acf7 0x1000ad1c pcrecomp+ghidra
+0x1000ad1d 0x1000adc1 icall
+0x1000adc2 0x1000addf icall
 0x1000ade0 0x1000ae5a pcrecomp+ghidra       _strlen
 0x1000ae5b 0x1000aec2 pcrecomp+ghidra
 0x1000aed0 0x1000af44 pcrecomp+ghidra       __aullrem
@@ -291,6 +296,7 @@
 0x1000c40e 0x1000c48a pcrecomp+ghidra
 0x1000c4e3 0x1000c51d pcrecomp+ghidra
 0x1000c51e 0x1000c579 pcrecomp+ghidra
+0x1000c57a 0x1000c582 called
 0x1000c583 0x1000c5ef pcrecomp+ghidra       flsall
 0x1000c5f0 0x1000c6e8 pcrecomp+ghidra
 0x1000c739 0x1000c848 pcrecomp+ghidra

@@ -8,6 +8,7 @@
 #        vtable = an entry of a C++ vtable stored by a constructor (analysis/exe/vtables.txt);
 #        called = the target of a direct call from a verified function;
 #        icall = called through a pointer at run time (icall_targets.txt);
+#        thread-start = a CreateThread start routine (thread_starts.txt);
 #        export = in the module's export table.
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
@@ -83,6 +84,7 @@
 0x10006190 0x100061a4 pcrecomp+ghidra
 0x100061b0 0x100061c2 pcrecomp+ghidra
 0x100061d0 0x100061df pcrecomp+ghidra
+0x100061e0 0x100061ef icall
 0x10008950 0x10008b92 pcrecomp+ghidra
 0x10008ba0 0x10008c98 pcrecomp+ghidra
 0x10008ca0 0x10008d14 pcrecomp+ghidra
@@ -118,12 +120,19 @@
 0x1000a5f0 0x1000a617 pcrecomp+ghidra
 0x1000a620 0x1000a641 pcrecomp+ghidra
 0x1000a650 0x1000a667 pcrecomp+ghidra
+0x1000a670 0x1000a67f icall
+0x1000a750 0x1000a75f icall
+0x1000a870 0x1000a87f icall
+0x1000a990 0x1000a99f icall
 0x1000a9a0 0x1000a9aa pcrecomp+ghidra
 0x1000a9b0 0x1000a9bb pcrecomp+ghidra
+0x1000a9c0 0x1000a9c0 icall
 0x1000a9d0 0x1000aa40 pcrecomp+ghidra
 0x1000aa50 0x1000aab7 pcrecomp+ghidra
+0x1000aac0 0x1000aacf icall
 0x1000aad0 0x1000aadf pcrecomp+ghidra
 0x1000aae0 0x1000aaeb pcrecomp+ghidra
+0x1000aaf0 0x1000aaff icall
 0x1000ab00 0x1000ab0c pcrecomp+ghidra
 0x1000ab10 0x1000ab50 pcrecomp+ghidra
 0x1000ab60 0x1000ab89 pcrecomp+ghidra
@@ -168,6 +177,7 @@
 0x1000c640 0x1000c666 pcrecomp+ghidra       _strrchr
 0x1000c667 0x1000c6d3 pcrecomp+ghidra
 0x1000c6d4 0x1000c6e5 pcrecomp+ghidra
+0x1000c6e6 0x1000c714 icall
 0x1000c715 0x1000c743 pcrecomp+ghidra
 0x1000c744 0x1000c755 pcrecomp+ghidra       _malloc
 0x1000c756 0x1000c781 pcrecomp+ghidra       __nh_malloc
@@ -242,6 +252,8 @@
 0x1000f9c2 0x1000fcb7 pcrecomp+ghidra
 0x1000fcb8 0x1000fcd2 pcrecomp+ghidra
 0x1000fcd3 0x1000fd18 pcrecomp+ghidra
+0x1000fd19 0x1000fd29 icall
+0x1000fd2a 0x1000fd36 icall
 0x1000fd37 0x1000fd52 pcrecomp+ghidra
 0x1000fd53 0x1000fd6e pcrecomp+ghidra
 0x1000fd6f 0x1000fd86 pcrecomp+ghidra
@@ -295,6 +307,8 @@
 0x100124fd 0x100126a9 pcrecomp+ghidra
 0x100126aa 0x100126ed pcrecomp+ghidra
 0x100126ee 0x10012713 pcrecomp+ghidra
+0x10012714 0x100127b8 icall
+0x100127b9 0x100127cc icall
 0x100127cd 0x10012834 pcrecomp+ghidra
 0x10012840 0x100128a7 pcrecomp+ghidra       __aulldiv
 0x100128b0 0x10012924 pcrecomp+ghidra       __aullrem
@@ -326,6 +340,7 @@
 0x10013ee7 0x10013f63 pcrecomp+ghidra
 0x10013fbc 0x10013ff6 pcrecomp+ghidra
 0x10013ff7 0x10014052 pcrecomp+ghidra
+0x10014053 0x1001405b called
 0x1001405c 0x100140c8 pcrecomp+ghidra       flsall
 0x100140d0 0x100140fe pcrecomp+ghidra
 0x100140ff 0x1001431e pcrecomp+ghidra

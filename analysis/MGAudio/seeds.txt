@@ -13,3 +13,8 @@
 # hands to CreateThread (its music thread; the address is computed from a
 # get-EIP base, so neither recovery finds it). Proof in icall_targets.txt.
 0x1000f21d
+# CreateThread start routines neither recovery finds (only pushed as an
+# immediate; the threads start only with an audio device). Proof in
+# thread_starts.txt (study/tools/taken.py).
+0x10001b90
+0x10001bb0

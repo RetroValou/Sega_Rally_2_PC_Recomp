@@ -17,14 +17,14 @@ patches `patches/pcrecomp/`, kept local), D10 (53-bit `double` + libm),
 D12 (relocated addresses as `BASE_<module> + offset`). The network waits
 for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-10-28)
+## State (2026-10-31)
 
 | Milestone | State |
 |---|---|
 | M0, M0b, phase 0 | done: oracle (Wine headless, lockstep, slots in parallel), scenarios, baselines, gate 1, noise map, catalog, levels 0 and 1, progress report |
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
-| M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Gate 3's CAR half met since (2026-10-28: the 19 demos EQUAL with every module substituted, `traces/m2_car`, and natively). Not met, in TODO.md « Plus tard »: the censuses, modules never loaded |
+| M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Gate 3's CAR half met since (2026-10-28: the 19 demos EQUAL with every module substituted, `traces/m2_car`, and natively). The censuses done since (2026-10-31: every module, 25 runs). Not met, in TODO.md « Plus tard »: modules never loaded, the start-up code |
 | **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. with the noise map (2026-10-27) arcade, champ10_1 and attract too: 6/6 |
 | M3 … M7 | not started (design.md §7) |
 
@@ -56,12 +56,27 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 
 ## Next, in order
 
-1. With the owner's approval only: the picture (`src/dx6` on OpenGL,
-   4–6 weeks; owner 2026-10-26: no rendering work without approval).
-   Without it: GDI text on SDL3_ttf (PCR-18 is a stand-in), the native
-   speed measured on an idle PC (SALU: 10 s without SDL, 23–34 s with the
-   window while Wine runs used the CPU), a real gamepad tried in a race.
-2. TODO.md « Plus tard »: the censuses, the rest of M2.
+1. The picture (`src/dx6` on OpenGL, M3's largest item, 4–6 weeks):
+   started 2026-10-31 with the owner's go; where it stands and how to
+   resume: `study/wip.md`. Then GDI text on SDL3_ttf (PCR-18 is a
+   stand-in), the native speed measured on an idle PC, a real gamepad
+   tried in a race.
+2. TODO.md « Plus tard »: the rest of M2.
+
+## Findings of this session (2026-10-31)
+
+Detail: `study/log/2026-10-31.md`.
+- The censuses are done: every module substituted under Wine, 25 runs
+  (the six scenarios, the 19 CAR demos; arcade and champ10_1 end on
+  `exit`, the game quitting itself, and count when the whole baseline
+  matches). `study/tools/census.py` → `analysis/<module>/icall_targets.txt`
+  and `imports_used.txt` (the exe: 56 call targets, 35 of 156 imports);
+  catalogs +~260 verified entries.
+- `study/tools/taken.py`: the DLLs' taken code addresses against their
+  lift's dispatch table, 20 gaps left (🔶, none reached), and every
+  module's CreateThread start routines (`thread_starts.txt`, catalog
+  proof `thread-start`): MGAudio's two sound threads (`0x10001b90`,
+  `0x10001bb0`) were missing from both recoveries; seeded, relifted.
 
 ## Findings of this session (2026-10-28)
 

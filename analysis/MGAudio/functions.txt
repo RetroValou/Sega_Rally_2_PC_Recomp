@@ -8,6 +8,7 @@
 #        vtable = an entry of a C++ vtable stored by a constructor (analysis/exe/vtables.txt);
 #        called = the target of a direct call from a verified function;
 #        icall = called through a pointer at run time (icall_targets.txt);
+#        thread-start = a CreateThread start routine (thread_starts.txt);
 #        export = in the module's export table.
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
@@ -41,6 +42,11 @@
 0x10001860 0x100018e8 vtable
 0x100018f0 0x10001911 pcrecomp+ghidra
 0x10001920 0x10001b28 pcrecomp+ghidra
+0x10001b30 0x10001b4c thread-start
+0x10001b50 0x10001b68 thread-start
+0x10001b70 0x10001b84 thread-start
+0x10001b90 0x10001ba8 thread-start
+0x10001bb0 0x10001bc8 thread-start
 0x10001bd0 0x10001c58 vtable
 0x10001c60 0x10001d1c vtable
 0x10001d20 0x10001da1 pcrecomp+ghidra,vtable
@@ -55,6 +61,7 @@
 0x100021f0 0x1000237f pcrecomp+ghidra,vtable
 0x10002380 0x10002500 pcrecomp+ghidra
 0x10002510 0x10002623 pcrecomp+ghidra
+0x10002630 0x1000279f called
 0x100027a0 0x1000294a pcrecomp+ghidra
 0x10002950 0x10002980 vtable
 0x10002990 0x10002b38 pcrecomp+ghidra,vtable
@@ -153,6 +160,7 @@
 0x10005293 0x10005343 pcrecomp+ghidra
 0x10005344 0x1000543e pcrecomp+ghidra
 0x1000543f 0x10005484 pcrecomp+ghidra
+0x10005496 0x100054a2 icall
 0x100054a3 0x100054be pcrecomp+ghidra
 0x100054bf 0x100054da pcrecomp+ghidra
 0x100054db 0x100054f2 pcrecomp+ghidra
@@ -200,6 +208,7 @@
 0x10007905 0x10007ab1 pcrecomp+ghidra
 0x10007ab2 0x10007af5 pcrecomp+ghidra
 0x10007af6 0x10007b1b pcrecomp+ghidra
+0x10007bc1 0x10007bd4 icall
 0x10007bd5 0x10007c3c pcrecomp+ghidra
 0x10007c40 0x10007ca7 pcrecomp+ghidra       __aulldiv
 0x10007cb0 0x10007d24 pcrecomp+ghidra       __aullrem
@@ -209,6 +218,7 @@
 0x10007e43 0x10007ebf pcrecomp+ghidra
 0x10007f18 0x10007f52 pcrecomp+ghidra
 0x10007f53 0x10007fae pcrecomp+ghidra
+0x10007faf 0x10007fb7 called
 0x10007fb8 0x10008024 pcrecomp+ghidra       flsall
 0x10008025 0x1000802d pcrecomp+ghidra       __fptrap
 0x1000802e 0x10008083 pcrecomp+ghidra
@@ -235,7 +245,7 @@
 0x1000f1a8 0x1000f1de pcrecomp+ghidra
 0x1000f1df 0x1000f1ff pcrecomp+ghidra
 0x1000f200 0x1000f21c pcrecomp+ghidra
-0x1000f21d 0x1000f2c8 pcrecomp+ghidra,icall
+0x1000f21d 0x1000f2c8 icall
 0x1000f2c9 0x1000f314 called
 0x1000f315 0x1000f470 called
 0x1000f471 0x1000f495 called

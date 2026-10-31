@@ -8,6 +8,7 @@
 #        vtable = an entry of a C++ vtable stored by a constructor (analysis/exe/vtables.txt);
 #        called = the target of a direct call from a verified function;
 #        icall = called through a pointer at run time (icall_targets.txt);
+#        thread-start = a CreateThread start routine (thread_starts.txt);
 #        export = in the module's export table.
 # Library names are Ghidra FunctionID matches (statically linked MSVC CRT).
 # start      end (last byte) proof            library
@@ -114,6 +115,8 @@
 0x10004582 0x10004632 pcrecomp+ghidra
 0x10004633 0x1000472d pcrecomp+ghidra
 0x1000472e 0x10004773 pcrecomp+ghidra
+0x10004774 0x10004784 icall
+0x10004785 0x10004791 icall
 0x10004792 0x100047ad pcrecomp+ghidra
 0x100047ae 0x100047c9 pcrecomp+ghidra
 0x100047ca 0x100047e1 pcrecomp+ghidra
@@ -124,6 +127,8 @@
 0x10004d46 0x10004ef2 pcrecomp+ghidra
 0x10004ef3 0x10004f36 pcrecomp+ghidra
 0x10004f37 0x10004f5c pcrecomp+ghidra
+0x10004f5d 0x10005001 icall
+0x10005002 0x1000501f icall
 0x10005020 0x1000509a pcrecomp+ghidra       _strlen
 0x1000509b 0x10005102 pcrecomp+ghidra
 0x10005110 0x10005177 pcrecomp+ghidra       __aulldiv
@@ -147,6 +152,7 @@
 0x10005e1e 0x10005e9a pcrecomp+ghidra
 0x10005ef3 0x10005f2d pcrecomp+ghidra
 0x10005f2e 0x10005f89 pcrecomp+ghidra
+0x10005f8a 0x10005f92 called
 0x10005f93 0x10005fff pcrecomp+ghidra       flsall
 0x10006000 0x10006008 pcrecomp+ghidra       __fptrap
 0x10006009 0x10006118 pcrecomp+ghidra
