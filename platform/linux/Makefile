@@ -61,6 +61,35 @@ $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
 endef
 $(foreach m,$(DLLS),$(eval $(call MODULE,$(m))))
 
+# The modules linked into the executable instead (the PS Vita has no
+# dlopen; tested here): one relocatable object per DLL, its symbols made
+# local but its init and lookup, renamed after it; modules.c finds them in
+# static_mods.c's table (SR2_STATIC_MODS).
+#   make static OUT=../../build/linux_static [GUEST=...]
+OBJCOPY ?= objcopy
+define MODULE_O
+$(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
+	$(LD) -r -o $$@.tmp $$^
+	$(OBJCOPY) --localize-hidden --redefine-sym mod_init=mod_init_$(1) --redefine-sym mod_lookup=mod_lookup_$(1) $$@.tmp $$@
+	rm -f $$@.tmp
+endef
+$(foreach m,$(DLLS),$(eval $(call MODULE_O,$(m))))
+$(OBJ)/static_mods.c: Makefile
+	@mkdir -p $(dir $@)
+	{ echo '#include <stdint.h>'; echo 'typedef void *(*lookup_fn)(uint32_t);'; \
+	  for m in $(DLLS); do echo "void mod_init_$$m(uint32_t, uint32_t, uint32_t); void *mod_lookup_$$m(uint32_t);"; done; \
+	  echo 'const struct { const char *stem; void (*init)(uint32_t, uint32_t, uint32_t); lookup_fn lookup; } sr2_static_mods[] = {'; \
+	  for m in $(DLLS); do echo "    { \"$$m\", mod_init_$$m, mod_lookup_$$m },"; done; \
+	  echo '    { 0, 0, 0 } };'; } > $@
+$(OBJ)/static_mods.o: $(OBJ)/static_mods.c
+	$(CC) -O1 -c $< -o $@
+$(OBJ)/modules_static.o: modules.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
+	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -DSR2_STATIC_MODS -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
+STATIC_OBJS := $(filter-out $(OBJ)/modules.o,$(OBJS)) $(OBJ)/modules_static.o $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
+static: $(SDL3)/sdl3.pc $(OUT)/sr2_static
+$(OUT)/sr2_static: $(STATIC_OBJS)
+	$(CC) -o $@ $^ $(LIBS)
+
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -w $(FP) $(WATCH) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
@@ -88,4 +117,4 @@ $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2tra
 clean:
 	rm -rf $(OBJ) $(OUT)/sr2 $(OUT)/mods
 
-.PHONY: all clean
+.PHONY: all clean static

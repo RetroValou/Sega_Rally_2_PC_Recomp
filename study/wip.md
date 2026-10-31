@@ -86,12 +86,12 @@ first differing step.
 
 **For:** learn early what the Vita port costs (design.md §7 M6, the
 owner's exception); renderer vitaGL as in the owner's
-`daytona-arcade-recomp` (`platform/vita/`, its `scripts/setup_vitagl.py`
-pins vitaGL and builds it into its own `extern/vitagl`). VitaSDK is
+daytona-arcade-recomp (its platform/vita folder; its setup_vitagl.py
+pins vitaGL and builds it into its own extern/vitagl). VitaSDK is
 installed at `/usr/local/vitasdk` (gcc 15.2, SDL2 only, no SDL3).
 
 **Before-you-start:**
-1. What: a `platform/vita/` host, the same lifted code, `src/` unchanged.
+1. What: a platform/vita host, the same lifted code, `src/` unchanged.
 2. Blockers seen: memory (D12: the guest at its own addresses; Vita is
    32-bit with no mmap), the DLL lifts as `.so` (no dlopen on Vita), SDL3
    (absent: Vita APIs or SDL2), the SSE estimates (`RECOMP_SSE_ESTIMATE_HOST`
@@ -109,4 +109,9 @@ vitaGL, the portable float mode; a compile check, then a `.vpk`.
 4. The owner tries it on the Vita.
 
 **Where it stands:** step 1 done (`traces/window_probe`,
-`traces/window_replay_salu`: equal to their baselines).
+`traces/window_replay_salu`: equal to their baselines). Step 2 done:
+`make -C platform/linux static OUT=../../build/linux_static GUEST=...`
+links the 31 lifts in (`ld -r`, `objcopy --localize-hidden`, a table
+`static_mods.c`); with the 128 MB window probe, SALU and menus equal their
+baselines (`traces/static_*`), the DLLs packed from `0x01600000`, 0
+fallback miss. The binary: 43.9 MB of text, 28 MB of bss (x86-64 -O1).

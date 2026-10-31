@@ -9,8 +9,10 @@
  * manifest (what Wine reads; probing every DLL handed MGInput's object to
  * 16 classes) and asks that DLL's DllGetClassObject. */
 #define _GNU_SOURCE
+#ifndef SR2_STATIC_MODS
 #include <dirent.h>
 #include <dlfcn.h>
+#endif
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
@@ -53,6 +55,26 @@ static const char *stem_of(const char *path, char *out, size_t n)
     return out;
 }
 
+#ifdef SR2_STATIC_MODS
+/* the lifts linked in (Makefile `static`, the PS Vita): static_mods.c's
+ * table, the stem matched without case */
+extern const struct { const char *stem; void (*init)(uint32_t, uint32_t, uint32_t); lookup_fn lookup; } sr2_static_mods[];
+
+int hle_module_loaded(const char *host_path, const pe_image *img)
+{
+    char stem[64];
+    void (*init)(uint32_t, uint32_t, uint32_t) = NULL;
+    stem_of(host_path, stem, sizeof stem);
+    if (nmods == MAXMODS)
+        return 0;
+    for (int i = 0; sr2_static_mods[i].stem && !init; i++)
+        if (!strcasecmp(sr2_static_mods[i].stem, stem)) {
+            init = sr2_static_mods[i].init;
+            mods[nmods].lookup = sr2_static_mods[i].lookup;
+        }
+    if (!init)
+        return 0;
+#else
 /* build/linux/mods/<stem>.so, the stem matched without case */
 static int find_lift(const char *stem, char *out, size_t n)
 {
@@ -100,6 +122,7 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
         fprintf(stderr, "[sr2] %s: not a module lift\n", so);
         return 0;
     }
+#endif
     init(img->base, img->image_base, img->span);
     snprintf(mods[nmods].stem, sizeof mods[nmods].stem, "%s", stem);
     mods[nmods].base = img->base;

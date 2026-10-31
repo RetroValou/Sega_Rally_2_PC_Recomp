@@ -76,6 +76,10 @@ Detail: `study/log/2026-10-31.md`.
   baselines, gate 1 met. `make GUEST=...` builds it; `SR2_RECOMP_BIN`
   makes run.py launch another native build. gdb cannot attach here
   (ptrace_scope 1): memory was read from `/proc/<pid>/smaps`.
+- **PS Vita, step 2: no dlopen needed.** `make static` links the 31 DLL
+  lifts into the executable (one relocatable object each, symbols local
+  but `mod_init_<stem>` / `mod_lookup_<stem>`); with the window, probe,
+  SALU and menus equal their baselines.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/linux/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,
