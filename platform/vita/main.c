@@ -47,6 +47,11 @@ int main(void)
         sceKernelExitProcess(1);
     }
     fclose(exe);
+    FILE *trace = fopen("trace.on", "rb");      /* every Win32 call answered, by name (big) */
+    if (trace) {
+        win32hle_trace = 1;
+        fclose(trace);
+    }
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
     scePowerSetGpuClockFrequency(222);

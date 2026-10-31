@@ -98,6 +98,11 @@ Detail: `study/log/2026-10-31.md`.
   « Splashscreen » thread inside SceGxm: the process quit (no exe) while
   vitaGL's start-up splash was still drawing. The exe is now checked
   before vitaGL starts. vita-parse-core was not run (an outside clone).
+  With the game copied: the exe boots and loads DLLs on the console, then
+  MGAudio's CoCreateInstance fails and the guest stack slips by a word
+  (0xDEAD0000 leaks), varying between runs: lead under test, the small
+  default pthread stack of the Vita (1 MB now, PCR-21); detail in
+  study/log/2026-10-31.md.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,

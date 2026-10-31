@@ -220,6 +220,8 @@ uint32_t hle_com_server_create(uint32_t clsid, uint32_t outer, uint32_t iid, uin
         if (fn) {
             uint32_t a[3] = { clsid, iidcf, cf };
             hr = hle_call_guest(fn, 3, a);
+            if (hr)
+                fprintf(stderr, "[sr2] %s DllGetClassObject -> 0x%08X\n", classes[i].file, hr);
             if (!hr) {
                 uint32_t fac = MEM32(cf), ci[3] = { outer, iid, out };
                 hr = vcall(fac, 3, 3, ci);              /* IClassFactory::CreateInstance */
@@ -227,7 +229,10 @@ uint32_t hle_com_server_create(uint32_t clsid, uint32_t outer, uint32_t iid, uin
             }
         }
         hle_scratch_release(mark);
-        fprintf(stderr, "[sr2] CoCreateInstance(%s): %s -> 0x%08X\n", s, classes[i].file, hr);
+        char si[40] = "";
+        if (iid)
+            hle_guid_string((const uint8_t *)hle_ptr(iid), si);
+        fprintf(stderr, "[sr2] CoCreateInstance(%s, %s): %s -> 0x%08X\n", s, si, classes[i].file, hr);
         return hr;
     }
     return REGDB_E_CLASSNOTREG;                         /* ole32.c logs it */

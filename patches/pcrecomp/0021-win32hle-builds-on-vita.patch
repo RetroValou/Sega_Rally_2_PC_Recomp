@@ -28,6 +28,22 @@
  #else
      ssize_t len = n ? readlink("/proc/self/exe", out, n - 1) : -1;
      if (len <= 0) return 0;
+--- a/runtime/win32hle/kernel32_crt.c
++++ b/runtime/win32hle/kernel32_crt.c
+@@ -50,7 +50,12 @@
+     a->tid = hle_thread_id_new();
+     uint32_t h = hle_handle_alloc(HLE_H_THREAD, a);
+     pthread_t t;
+-    if (!h || pthread_create(&t, NULL, thread_trampoline, a) != 0) { if (h) hle_handle_close(h); free(a); RET(0, 6); }
++    pthread_attr_t at;                          /* lifted code: one C frame per guest call; the PS Vita's default stack is small */
++    pthread_attr_init(&at);
++    #ifdef __vita__
++    pthread_attr_setstacksize(&at, 1u << 20);
++#endif
++    if (!h || pthread_create(&t, &at, thread_trampoline, a) != 0) { if (h) hle_handle_close(h); free(a); RET(0, 6); }
+     pthread_detach(t);
+     uint32_t ptid = A32(5); if (ptid) MEM32(ptid) = a->tid;
+     RET(h, 6);
 --- a/runtime/win32hle/kernel32_ext.c
 +++ b/runtime/win32hle/kernel32_ext.c
 @@ -19,13 +19,30 @@
@@ -142,6 +158,22 @@
      for (int i = 0; i < MAX_VIEWS; i++) if (!g_views[i].addr) { g_views[i].addr = va, g_views[i].len = (uint32_t)len; break; }
      RET(va, 5);
  }
+--- a/runtime/win32hle/winmm.c
++++ b/runtime/win32hle/winmm.c
+@@ -74,7 +74,12 @@
+         if (!g_mmt[i].used) {
+             g_mmt[i].used = 1, g_mmt[i].killed = 0, g_mmt[i].inflight = 0;
+             g_mmt[i].id = g_mmt_next++, g_mmt[i].delay = A32(0), g_mmt[i].proc = A32(2), g_mmt[i].user = A32(3), g_mmt[i].flags = A32(4);
+-            if (pthread_create(&g_mmt[i].thread, NULL, mmtimer, (void *)(intptr_t)i) != 0) { g_mmt[i].used = 0; RET(0, 5); }
++            pthread_attr_t at;                  /* the callback is lifted code: a stack as kernel32_crt.c's threads */
++            pthread_attr_init(&at);
++            #ifdef __vita__
++    pthread_attr_setstacksize(&at, 1u << 20);
++#endif
++            if (pthread_create(&g_mmt[i].thread, &at, mmtimer, (void *)(intptr_t)i) != 0) { g_mmt[i].used = 0; RET(0, 5); }
+             pthread_detach(g_mmt[i].thread);
+             RET(g_mmt[i].id, 5);
+         }
 --- a/runtime/win32hle/wsock32.c
 +++ b/runtime/win32hle/wsock32.c
 @@ -15,6 +15,13 @@
