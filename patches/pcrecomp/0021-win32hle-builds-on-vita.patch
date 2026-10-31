@@ -1,3 +1,21 @@
+--- a/runtime/win32hle/gdidc.c
++++ b/runtime/win32hle/gdidc.c
+@@ -211,6 +211,7 @@
+     const char *family = "Liberation Sans", *style = bold && italic ? "Bold Italic" : bold ? "Bold" : italic ? "Italic" : "Regular";
+     if (!strncasecmp(face, "Times", 5) || !strcasecmp(face, "MS Serif") || !strcasecmp(face, "Georgia")) family = "Liberation Serif";
+     else if (!strncasecmp(face, "Courier", 7) || !strcasecmp(face, "Fixedsys") || !strcasecmp(face, "Terminal")) family = "Liberation Mono";
++#ifndef __vita__                     /* no processes to ask fontconfig */
+     char cmd[256];
+     snprintf(cmd, sizeof cmd, "fc-match -f '%%{file}' '%s:style=%s' 2>/dev/null", family, style);
+     FILE *p = popen(cmd, "r");
+@@ -220,6 +221,7 @@
+         path[n] = 0;
+         if (n && access(path, R_OK) == 0) return path;
+     }
++#endif
+     static const char *const dirs[] = { "/usr/share/fonts/truetype/liberation/", "/usr/share/fonts/truetype/liberation2/",
+                                         "/usr/share/fonts/liberation/", "/usr/share/fonts/liberation-sans/",
+                                         "/usr/share/fonts/TTF/", "/usr/share/fonts/truetype/dejavu/" };
 --- a/runtime/win32hle/kernel32.c
 +++ b/runtime/win32hle/kernel32.c
 @@ -51,6 +51,9 @@
@@ -126,7 +144,7 @@
  }
 --- a/runtime/win32hle/wsock32.c
 +++ b/runtime/win32hle/wsock32.c
-@@ -15,6 +15,12 @@
+@@ -15,6 +15,13 @@
   * socket that has become readable posts its window message, as Winsock's
   * window-message notification does.
   */
@@ -135,11 +153,12 @@
 + * Winsock import is a logging stub */
 +#include "win32hle.h"
 +const win32hle_shim win32hle_wsock32[] = { { 0, 0 } };
++void hle_ws_poll(void) {}
 +#else
  #define _GNU_SOURCE
  #include <stdint.h>
  #include <stdio.h>
-@@ -387,3 +393,4 @@
+@@ -387,3 +394,4 @@
      SHIM2(116, "WSACleanup", w_WSACleanup),
      { 0, 0 }
  };

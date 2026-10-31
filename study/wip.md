@@ -120,9 +120,13 @@ vitaShaRK / SceShaccCgExt, rules.md #11 exception, GPL-3.0 when
 distributed). gfx_gl.c moved to `platform/gl/` behind `gl_host.h` (probe
 natively: trace equal, 7 shots pixel-identical to `traces/gl_native2`).
 The lift and all of `src/` compile for ARM unchanged; win32hle needed
-PCR-21. `platform/vita/` (main, hal_vita, Makefile) written; the first
-full cross build was running at this commit (not yet linked). Next: link
-errors, `vita-elf-create`, a `.vpk` for the owner. Unknown until the
+PCR-21. `platform/vita/` (main, hal_vita, Makefile) written. The first full
+cross build: 6 min 30 (-j10); links with `-lstdc++` (vitaShaRK is C++)
+and PCR-21 grown by `popen` and `hle_ws_poll`. **`build/vita/sr2.vpk`
+exists (21 MB)**: text 35.4 MB, bss 30.2 MB (a 16 MB static RGBA buffer
+of src/dx6 among it), newlib heap 192 MB. Not run anywhere yet. Next: the
+owner installs it (README.md: `ux0:data/sr2` = the game folder,
+`libshacccg.suprx`) and sends `ux0:data/sr2/sr2.log`. Unknown until the
 console runs it: paths (`C:` mapped to `ux0:data/sr2`), thread stacks
 (pthread defaults), memory (224 MB heap + vitaGL + ~50 MB of code),
 vitaGL's GLSL, the per-frame back-buffer read-back's cost, speed.

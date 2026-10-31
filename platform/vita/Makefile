@@ -31,7 +31,7 @@ LIBS    := -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceSh
            -lSceKernelDmacMgr_stub -lSceKernelModulemgr_stub -lSceGxm_stub -lSceDisplay_stub \
            -lSceSysmodule_stub -lSceCommonDialog_stub -lSceCtrl_stub -lSceAppMgr_stub -lSceAppUtil_stub \
            -lSceIofilemgr_stub -lSceProcessmgr_stub -lScePower_stub -lSceTouch_stub -lSceLibKernel_stub \
-           -lpthread -lm
+           -lstdc++ -lpthread -lm
 
 LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c

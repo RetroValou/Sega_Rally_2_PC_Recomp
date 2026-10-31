@@ -87,8 +87,9 @@ Detail: `study/log/2026-10-31.md`.
   rules.md #11, D11, THIRD_PARTY.md.
 - **PS Vita, step 3 started:** the renderer is shared (`platform/gl/`,
   hooks in `gl_host.h`; Linux pictures unchanged); the lift, `src/` and
-  win32hle (with PCR-21) compile for ARM; `platform/vita/` written, not yet
-  linked at this commit.
+  win32hle (with PCR-21) compile for ARM; `platform/vita/` builds
+  `build/vita/sr2.vpk` (21 MB; text 35 MB, bss 30 MB). Not yet run on a
+  console (no Vita3K here): the owner's test is next.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,

@@ -10,7 +10,7 @@ make -C platform/vita -j8        # build/vita/sr2.vpk (VitaSDK in /usr/local/vit
 
 | File | What |
 |---|---|
-| `main.c` | starts in `ux0:data/sr2` (the game's files, copied there by the user from their own install), stderr to `ux0:data/sr2/sr2.log`, the newlib heap (224 MB) and an 8 MB main stack |
+| `main.c` | starts in `ux0:data/sr2` (the game's files, copied there by the user from their own install), stderr to `ux0:data/sr2/sr2.log`, the newlib heap (192 MB) and an 8 MB main stack |
 | `hal_vita.c` | the buttons as the game's keyboard (bindings of the test install), vitaGL's context for `platform/gl/gfx_gl.c` |
 | `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/linux` (modules, shims, harness), the `.vpk` |
 

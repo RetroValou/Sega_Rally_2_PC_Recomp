@@ -18,7 +18,7 @@
 
 /* newlib's heap: the guest window (RECOMP_GUEST_WINDOW, 128 MB) and the
  * host's own allocations; vitaGL takes its memory beside it */
-unsigned int _newlib_heap_size_user = 224 * 1024 * 1024;
+unsigned int _newlib_heap_size_user = 192 * 1024 * 1024;
 /* the lifted code calls as deep as the game does, one C frame a call */
 int sceUserMainThreadStackSize = 8 * 1024 * 1024;
 
