@@ -14,6 +14,10 @@ make -C platform/vita -j8        # build/vita/sr2.vpk (VitaSDK in /usr/local/vit
 | `hal_vita.c` | the buttons as the game's keyboard (bindings of the test install), vitaGL's context for `platform/gl/gfx_gl.c` |
 | `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/linux` (modules, shims, harness), the `.vpk` |
 
+`--undefined=pthread_cancel` in the link is required: without it
+libgcc's emulated TLS shares every `__thread` between threads (main.c
+checks it at start and refuses to run otherwise).
+
 How it differs from Linux: the guest's memory is a heap window (PCR-20),
 the DLL lifts are linked in, the float mode is portable (design D10: no
 SSE estimate of the host, so replays are "close", not bit-exact), no

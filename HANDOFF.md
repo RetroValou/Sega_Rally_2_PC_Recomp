@@ -100,9 +100,15 @@ Detail: `study/log/2026-10-31.md`.
   before vitaGL starts. vita-parse-core was not run (an outside clone).
   With the game copied: the exe boots and loads DLLs on the console, then
   MGAudio's CoCreateInstance fails and the guest stack slips by a word
-  (0xDEAD0000 leaks), varying between runs: lead under test, the small
-  default pthread stack of the Vita (1 MB now, PCR-21); detail in
-  study/log/2026-10-31.md.
+  (0xDEAD0000 leaks), varying between runs; with 1 MB thread stacks it
+  hung there instead (CPU busy). **Cause: every `__thread` was shared by
+  all threads.** VitaSDK's libgcc emulates TLS and goes per-thread only
+  when `__gthread_active_p()` sees `pthread_cancel`, a weak reference that
+  extracts nothing from libpthread.a; the ELF had `w pthread_cancel` = 0,
+  so win32hle's machine-lock state was one for all threads and MGAudio's
+  threads ran lifted code at the same time as the main one. Fixed:
+  `-Wl,--undefined=pthread_cancel`; main.c checks `__thread` per thread
+  at start. The 1 MB stacks (PCR-21) are kept. Not yet run after the fix.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,
@@ -291,6 +297,10 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   scenario; a "known SSE" category that hid an injected fault.
 
 ## What not to re-propose
+
+- **Vita: blaming thread stack sizes for MGAudio's corruption.** It was
+  the shared emulated TLS (`pthread_cancel` not linked); check `nm` for
+  `w pthread_cancel` first when threads misbehave on the Vita.
 
 - **Colour key: discarding every texel with alpha < 0.5** (the owner's
   "black edges" lead, 2026-10-31). Measured worse: probe f2100 514 →

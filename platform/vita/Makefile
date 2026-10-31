@@ -27,6 +27,11 @@ ARCH    := -mcpu=cortex-a9 -mfpu=neon -mthumb
 FP      := -g -ffp-contract=off -fno-fast-math
 GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
 LIFTOPT ?= -O1
+# libgcc's emulated TLS (every __thread of win32hle) is per thread only when
+# __gthread_active_p() sees pthread_cancel, a weak reference that pulls
+# nothing from libpthread.a by itself: without --undefined=pthread_cancel all
+# threads shared one copy (win32hle's machine lock included: the guest's
+# threads ran at once on one register file; the console, 2026-10-31).
 LIBS    := -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub \
            -lSceKernelDmacMgr_stub -lSceKernelModulemgr_stub -lSceGxm_stub -lSceDisplay_stub \
            -lSceSysmodule_stub -lSceCommonDialog_stub -lSceCtrl_stub -lSceAppMgr_stub -lSceAppUtil_stub \
@@ -47,7 +52,7 @@ OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/
 all: $(OUT)/sr2.vpk
 
 $(OUT)/sr2.elf: $(OBJS)
-	$(CC) -Wl,-q -Wl,--gc-sections -o $@ $^ $(LIBS)
+	$(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -o $@ $^ $(LIBS)
 $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@

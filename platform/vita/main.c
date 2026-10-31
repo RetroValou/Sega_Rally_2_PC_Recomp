@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <pthread.h>
 #include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/power.h>
@@ -22,6 +23,25 @@
 unsigned int _newlib_heap_size_user = 192 * 1024 * 1024;
 /* the lifted code calls as deep as the game does, one C frame a call */
 int sceUserMainThreadStackSize = 8 * 1024 * 1024;
+
+/* __thread must be per thread: win32hle keeps its machine lock's state
+ * there (Makefile: pthread_cancel, emulated TLS). Checked at start. */
+static __thread int tls_probe;
+static void *tls_thread(void *arg)
+{
+    (void)arg;
+    tls_probe = 2;
+    return NULL;
+}
+static int tls_per_thread(void)
+{
+    pthread_t t;
+    tls_probe = 1;
+    if (pthread_create(&t, NULL, tls_thread, NULL))
+        return 0;
+    pthread_join(t, NULL);
+    return tls_probe == 1;
+}
 
 void sr2_shims_register(void);           /* platform/linux/shims.c */
 void dinput_register(void);              /* src/dx6/dinput.c */
@@ -47,6 +67,10 @@ int main(void)
         sceKernelExitProcess(1);
     }
     fclose(exe);
+    if (!tls_per_thread()) {
+        fprintf(stderr, "[sr2] __thread is shared between threads: this build cannot run the game\n");
+        sceKernelExitProcess(1);
+    }
     FILE *trace = fopen("trace.on", "rb");      /* every Win32 call answered, by name (big) */
     if (trace) {
         win32hle_trace = 1;
