@@ -92,6 +92,13 @@ Detail: `study/log/2026-10-31.md`.
   `platform/linux/modules.c`: menus' record then equals the oracle's.
 - `tests/unit/test_dx6.c` (CTest, CI): texel expansion, the TL and
   clip-volume mappings; a deliberate fault fails it.
+- Attract 7080–7090, records version 3: the native calls equal the
+  oracle's, texture pixels included; whole-vertex hashes had differed only
+  by D3DLVERTEX's reserved dword (heap garbage the game leaves).
+- Question #21 (pixel centres) read in wined3d 10.0's source: under the
+  oracle the half pixel is the GL viewport's origin (clip control), fill
+  fix-up 0; reproducing it bit for bit needs a fractional viewport origin
+  (a test-only path outside D11's subset).
 - The censuses are done: every module substituted under Wine, 25 runs
   (the six scenarios, the 19 CAR demos; arcade and champ10_1 end on
   `exit`, the game quitting itself, and count when the whole baseline

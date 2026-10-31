@@ -107,7 +107,10 @@ probe every step, `traces/ddrec_a`; menus, `traces/ddrec_menus_o`; 2026-10-31):
   `menus`); a host that keeps the old image keeps the DLL's data, and
   MODE SELECT's texture slots move by one (pcrecomp PCR-19).
 - The calls the native build makes equal the oracle's, content compared
-  (`tests/oracle/ddrec_compare.py`): probe 318 954 calls, menus 620 446.
+  (`tests/oracle/ddrec_compare.py`): probe 318 954 calls, menus 620 446,
+  attract 7080–7090 with texture pixels. The game leaves D3DLVERTEX's
+  reserved dword as the heap had it: whole-vertex hashes differ between
+  hosts on a few small objects (record version 3 hashes without it).
 
 ## Input ✅ / 🔶
 
