@@ -92,7 +92,12 @@ Detail: `study/log/2026-10-31.md`.
   console (no Vita3K here): the owner's test is next. First try on the
   console: the application returned at once with no log (main quit
   silently when `ux0:data/sr2` was missing); it now creates the folder
-  and writes `sr2.log` first, naming what is missing.
+  and writes `sr2.log` first, naming what is missing. The owner's core
+  dump of that run (read with a reader of ours: the notes MODULE_INFO,
+  THREAD_INFO, THREAD_REG_INFO of the gzip'd ELF) stopped in vitaGL's
+  « Splashscreen » thread inside SceGxm: the process quit (no exe) while
+  vitaGL's start-up splash was still drawing. The exe is now checked
+  before vitaGL starts. vita-parse-core was not run (an outside clone).
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,
