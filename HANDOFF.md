@@ -57,7 +57,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 
 ## Next, in order
 
-1. The picture (`src/dx6` on OpenGL, M3's largest item; #21 closed as measured 2026-10-31, CAR SETTINGS next, study/wip.md): started
+1. The picture (`src/dx6` on OpenGL, M3's largest item; #21 closed as measured 2026-10-31, CAR SETTINGS part of it; next: the deliberate-fault check of the shot comparison, shots for arcade, champ10_1 and the CAR demos; study/wip.md): started
    2026-10-31, the game draws; what is left and how to resume:
    `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots). GDI text
    is M7's (only the lobby draws any). Then the native speed measured on an idle PC, a real

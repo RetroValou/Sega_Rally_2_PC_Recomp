@@ -67,7 +67,7 @@ Traces of the four still equal their baselines.
 
 **Next:** question #21 (read wined3d's position fixup for offscreen
 rendering in the pinned Wine's source; a 1:1 test tile; OPTIONS' gap is
-its tiled background's lines); CAR SETTINGS (2026-10-31 evening: the menus record equals the oracle's, transforms included, so the car is not turned differently; the diff covers the whole centre car and the COROLLA title's edges: a drawing difference, not timing; next: dump that car's draws (states, textures) at the shot's step on both sides) — CAR SETTINGS: the turning car in the
+its tiled background's lines); CAR SETTINGS: part of #21 (study/questions.md: a 2D sprite scaled with bilinear filtering, one row lower natively; the calls and texture pixels are equal) — CAR SETTINGS: the turning car in the
 centre differs, the rest is the tiles: find what turns it (a clock mselect
 reads itself, outside the lockstep? `logcalls`, the ddraw record's
 transforms on both sides); a deliberate fault in
