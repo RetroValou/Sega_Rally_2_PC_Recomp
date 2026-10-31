@@ -25,7 +25,8 @@ EXTERN = ROOT / "extern"
 WINE = EXTERN / "wine" / "bin" / "wine"
 WINESERVER = EXTERN / "wine" / "bin" / "wineserver"
 WINEPREFIX = EXTERN / "wine-prefix"
-RECOMP_BIN = ROOT / "build" / "linux" / "sr2"
+RECOMP_BIN = Path(os.environ["SR2_RECOMP_BIN"]).resolve() if os.environ.get("SR2_RECOMP_BIN") \
+    else ROOT / "build" / "linux" / "sr2"      # another native build (the guest window, PCR-20)
 TRACES = ROOT / "traces"
 SLOTS = ROOT / "build" / "slots"         # one folder per parallel run (run.py)
 

@@ -27,7 +27,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Gate 3's CAR half met since (2026-10-28: the 19 demos EQUAL with every module substituted, `traces/m2_car`, and natively). The censuses done since (2026-10-31: every module, 25 runs). Not met, in TODO.md « Plus tard »: modules never loaded, the start-up code |
 | **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. with the noise map (2026-10-27) arcade, champ10_1 and attract too: 6/6 |
 | **M3** | started: the picture (2026-10-31, `src/dx6` on OpenGL; study/wip.md) |
-| M4 … M7 | not started (design.md §7) |
+| M4 … M7 | not started (design.md §7). Exception: a **PS Vita test build** started 2026-10-31 at the owner's request (design.md §7 M6, D12; study/wip.md) |
 
 Function counts (2026-10-26; each counts something different):
 
@@ -62,11 +62,20 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots, GDI text
    on SDL3_ttf). Then the native speed measured on an idle PC, a real
    gamepad tried in a race.
-2. TODO.md « Plus tard »: the rest of M2.
+2. The PS Vita test build (owner, 2026-10-31): study/wip.md « PS Vita ».
+3. TODO.md « Plus tard »: the rest of M2.
 
 ## Findings of this session (2026-10-31)
 
 Detail: `study/log/2026-10-31.md`.
+- **PS Vita, step 1: the guest's memory fits.** Natively the game reserves
+  55.5 MB of guest memory between `0x400000` and `0x13590000`, 21 MB
+  touched (SALU, smaps); the host process is 167 MB, mostly Mesa. pcrecomp
+  PCR-20 gives win32hle a third memory model, a window of the host's heap
+  (`RECOMP_GUEST_WINDOW`); with 128 MB on Linux probe and SALU equal their
+  baselines, gate 1 met. `make GUEST=...` builds it; `SR2_RECOMP_BIN`
+  makes run.py launch another native build. gdb cannot attach here
+  (ptrace_scope 1): memory was read from `/proc/<pid>/smaps`.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/linux/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,

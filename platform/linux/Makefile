@@ -18,6 +18,10 @@ WATCH := -DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u
 CC    := gcc
 # parity build (design D10): the CPU's SSE estimates; no fast-math, no contraction
 FP    := -g -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
+# the guest's memory as a window of the host's heap instead of 4 GB of
+# address space (pcrecomp PCR-20), as the PS Vita build has it; a test of it
+# here: make OUT=../../build/linux_window GUEST="-DRECOMP_GUEST_WINDOW=0x8000000u"
+GUEST ?=
 # SDL3, built from extern/sdl3 into build/sdl3 (design D11); win32hle's SDL2
 # files are left out (hle_omitted.c) and its GDI text has no TrueType
 SDL3  := $(ROOT)/build/sdl3/install/lib/pkgconfig
@@ -63,11 +67,11 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -w $(FP) -DHLE_NO_TTF -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+	$(CC) -O1 -w $(FP) -DHLE_NO_TTF $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
 
 $(OBJ)/hal_sdl3.o $(OBJ)/gfx_gl.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
@@ -79,7 +83,7 @@ $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Mak
 
 $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FP) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 
 clean:
 	rm -rf $(OBJ) $(OUT)/sr2 $(OUT)/mods

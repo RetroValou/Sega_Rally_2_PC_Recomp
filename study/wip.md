@@ -79,3 +79,34 @@ champ10_1 and the CAR demos (their scenarios have none yet).
 ddraw does); win32hle's FreeLibrary did not unload (PCR-19); MGameD3D's
 texture table is per slot; the record shows any such divergence as a
 first differing step.
+
+---
+
+## PS Vita test build (owner's request, 2026-10-31)
+
+**For:** learn early what the Vita port costs (design.md §7 M6, the
+owner's exception); renderer vitaGL as in the owner's
+`daytona-arcade-recomp` (`platform/vita/`, its `scripts/setup_vitagl.py`
+pins vitaGL and builds it into its own `extern/vitagl`). VitaSDK is
+installed at `/usr/local/vitasdk` (gcc 15.2, SDL2 only, no SDL3).
+
+**Before-you-start:**
+1. What: a `platform/vita/` host, the same lifted code, `src/` unchanged.
+2. Blockers seen: memory (D12: the guest at its own addresses; Vita is
+   32-bit with no mmap), the DLL lifts as `.so` (no dlopen on Vita), SDL3
+   (absent: Vita APIs or SDL2), the SSE estimates (`RECOMP_SSE_ESTIMATE_HOST`
+   is x86: portable mode, D10), the code size (x86-64 -O1: 42 MB of text
+   over the exe and 31 modules; bss 27 MB), speed (Cortex-A9 444 MHz).
+3. Result: a `.vpk` that boots to the title on the owner's Vita; each
+   step checked on Linux first where it can be (the window, static
+   modules).
+
+**Plan:** 1. guest window (done: PCR-20). 2. the modules linked in
+statically (each lift a relocatable object, its symbols local but its
+lookup; a table instead of dlopen), checked on Linux. 3. `platform/vita/`:
+main, hal (sceCtrl, vitaGL, `ux0:data/sr2/`), gfx_gl.c's GL calls through
+vitaGL, the portable float mode; a compile check, then a `.vpk`.
+4. The owner tries it on the Vita.
+
+**Where it stands:** step 1 done (`traces/window_probe`,
+`traces/window_replay_salu`: equal to their baselines).
