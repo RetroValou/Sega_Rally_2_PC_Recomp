@@ -1,6 +1,13 @@
 # Recorded with run.py --record champ10_1 (2026-10-26): a player's keys,
 # sampled once per step (scancodes); replays the run in lockstep.
 clock lockstep
+# screenshots (2026-10-31: native pictures compared in a race, shots_compare.py)
+3000 shot s3000
+7000 shot s7000
+11000 shot s11000
+15000 shot s15000
+19000 shot s19000
+23000 shot s23000
 461 down 0x45
 544 down 0x1c
 552 up 0x1c

@@ -1,6 +1,12 @@
 # Recorded with run.py --record arcade (2026-10-26): a player's keys,
 # sampled once per step (scancodes); replays the run in lockstep.
 clock lockstep
+# screenshots (2026-10-31: native pictures compared in a race, shots_compare.py)
+2000 shot s2000
+5000 shot s5000
+8000 shot s8000
+11000 shot s11000
+14000 shot s14000
 478 down 0x1c
 478 down 0x45
 483 up 0x1c

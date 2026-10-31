@@ -57,7 +57,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 
 ## Next, in order
 
-1. The picture (`src/dx6` on OpenGL, M3's largest item; #21 closed as measured 2026-10-31, CAR SETTINGS part of it; the deliberate-fault check done (no texture: 7/7 probe shots fail); next: shots for arcade, champ10_1 and the CAR demos; study/wip.md): started
+1. The picture (`src/dx6` on OpenGL, M3's largest item; #21 closed as measured 2026-10-31, CAR SETTINGS part of it; the deliberate-fault check done (no texture: 7/7 probe shots fail); arcade and champ10_1 have shots now (4/11 within tolerance: #22, GetTickCount out of lockstep, makes blinking signs differ); next: #22, the CAR demos' shots; study/wip.md): started
    2026-10-31, the game draws; what is left and how to resume:
    `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots). GDI text
    is M7's (only the lobby draws any). Then the native speed measured on an idle PC, a real
@@ -317,6 +317,10 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   scenario; a "known SSE" category that hid an injected fault.
 
 ## What not to re-propose
+
+- **Reading made_with.hook_md5 as a behaviour change.** The hook DLL is
+  not byte-reproducible (the same source gave c975… then c48d…, 2026-10-31);
+  qualify.py is the test (passed then with the current hook).
 
 - **Copying wined3d's draw set-up to close question #21** (2026-10-31).
   Both its paths were reproduced to the expression (matrices, shader,
