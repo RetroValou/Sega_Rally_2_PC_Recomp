@@ -62,7 +62,8 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots, GDI text
    on SDL3_ttf). Then the native speed measured on an idle PC, a real
    gamepad tried in a race.
-2. The PS Vita test build (owner, 2026-10-31): study/wip.md « PS Vita ».
+2. The PS Vita test build (owner, 2026-10-31): runs on the console, slow;
+   paused at the owner's word (study/wip.md « PS Vita »: what is left).
 3. TODO.md « Plus tard »: the rest of M2.
 
 ## Findings of this session (2026-10-31)
@@ -112,7 +113,9 @@ Detail: `study/log/2026-10-31.md`.
   CoCreateInstance succeeds on the console; the next stop was
   `mciSendCommandA` (FATAL): `music/` had not been copied, so the `music`
   patch fell back to the CD. `music/` copied; PCR-22 answers MCI with
-  "no such device".
+  "no such device". **Then the game ran on the console (owner,
+  2026-10-31: « ça marche », slow).** Speed is not the goal now; the Vita
+  build is left there, M3 resumes.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,

@@ -108,7 +108,13 @@ main, hal (sceCtrl, vitaGL, `ux0:data/sr2/`), gfx_gl.c's GL calls through
 vitaGL, the portable float mode; a compile check, then a `.vpk`.
 4. The owner tries it on the Vita.
 
-**Where it stands:** step 1 done (`traces/window_probe`,
+**Paused (owner, 2026-10-31):** the `.vpk` runs on the owner's Vita
+(« ça marche, ça lag »). Left for later: speed (-O2 for the lift, the
+back buffer read every frame, the portable estimates), a joystick for the
+game, sound, a pinned vitaGL build (today VitaSDK's package), its log's
+reach (how far the game went was not read).
+
+**Where it stood:** step 1 done (`traces/window_probe`,
 `traces/window_replay_salu`: equal to their baselines). Step 2 done:
 `make -C platform/linux static OUT=../../build/linux_static GUEST=...`
 links the 31 lifts in (`ld -r`, `objcopy --localize-hidden`, a table
