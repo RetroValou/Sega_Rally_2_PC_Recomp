@@ -165,7 +165,7 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
             /* capture @<file>: one function address per line (# comments),
              * relative to this file; each a one-shot site (like cover) whose
              * first entry is captured (v8, level 2) */
-            char sub[1024], line[256];
+            char sub[1024], entry[256];
             const char *slash = strrchr(path, '/'), *bslash = strrchr(path, '\\');
             int dirlen;
             FILE *lf;
@@ -178,12 +178,12 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
                 snprintf(sub, sizeof sub, "%.*s%s", dirlen, path, tok[1] + 1);
             if (!(lf = fopen(sub, "r")))
                 BAD("capture @<file>: cannot open the list");
-            while (fgets(line, sizeof line, lf)) {
-                char *hash = strchr(line, '#'), mod[SR2T_NAME];
+            while (fgets(entry, sizeof entry, lf)) {
+                char *comment = strchr(entry, '#'), mod[SR2T_NAME];
                 unsigned a;
-                if (hash)
-                    *hash = 0;
-                if (sscanf(line, "%31s %x", mod, &a) == 2 && !(mod[0] == '0' && (mod[1] | 0x20) == 'x')) {
+                if (comment)
+                    *comment = 0;
+                if (sscanf(entry, "%31s %x", mod, &a) == 2 && !(mod[0] == '0' && (mod[1] | 0x20) == 'x')) {
                     /* "<Module.dll> 0x<addr>": a DLL function, armed at its load */
                     if (t->ndllcaps >= SR2T_MAX_DLLCAP) {
                         fclose(lf);
@@ -193,7 +193,7 @@ static int parse_file(sr2t *t, const char *path, int depth, char *err, int errle
                     t->dllcaps[t->ndllcaps++].pref = a;
                     continue;
                 }
-                if (!(a = (unsigned)strtoul(line, NULL, 0)))
+                if (!(a = (unsigned)strtoul(entry, NULL, 0)))
                     continue;
                 if (t->ncovers >= SR2T_MAX_COVER) {
                     fclose(lf);

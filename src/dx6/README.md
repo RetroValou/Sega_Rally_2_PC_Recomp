@@ -12,5 +12,5 @@ win32hle's COM objects in guest memory; talks to the platform through
 | `dx6.h` | the objects' layout and what the three share |
 | `dinput.c` | DirectInput 5 / 2A: keyboard, mouse, one joystick per game pad (`src/hal`); in a test run the scenario's keys and no pad, as the oracle |
 
-DirectSound is answered "no device" (`platform/linux/shims.c`), as in the
+DirectSound is answered "no device" (`platform/common/shims.c`), as in the
 oracle; the real one is M5. DirectPlay (network) is M7.

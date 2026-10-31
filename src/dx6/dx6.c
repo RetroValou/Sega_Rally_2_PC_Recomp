@@ -254,10 +254,15 @@ static void surf_Blt(void)                               /* (this, dst rect, src
         int32_t w = x2 - x1 < sx2 - sx1 ? x2 - x1 : sx2 - sx1, h = y2 - y1 < sy2 - sy1 ? y2 - y1 : sy2 - sy1;
         if ((x2 - x1 != sx2 - sx1) || (y2 - y1 != sy2 - sy1))
             seen("Surface4::Blt with a stretch: copied unstretched");
-        for (int32_t y = 0; y < h; y++)
+        /* within one surface, rows go from the end when the source is above
+         * (each row's memmove handles its own overlap) */
+        int up = s == d && sy1 < y1;
+        for (int32_t k = 0; k < h; k++) {
+            int32_t y = up ? h - 1 - k : k;
             memmove((uint8_t *)hle_ptr(MEM32(d + S_MEM)) + (uint32_t)(y1 + y) * MEM32(d + S_PITCH) + (uint32_t)x1 * bpp,
                     (uint8_t *)hle_ptr(MEM32(s + S_MEM)) + (uint32_t)(sy1 + y) * MEM32(s + S_PITCH) + (uint32_t)sx1 * bpp,
                     (uint32_t)w * bpp);
+        }
         d3d_surface_written(d);
     } else
         seen("Surface4::Blt between formats: not done");
@@ -287,8 +292,8 @@ static void surf_GetAttachedSurface(void)                /* (this, caps, &out) *
     uint32_t s = A32(0), b = MEM32(s + S_BACK);
     seen("Surface4::GetAttachedSurface");
     dxrec_line("#%d.GetAttachedSurface %x -> %08x #%d", ID(s), A32(1) ? MEM32(A32(1)) : 0, b ? DD_OK : DDERR_NOTFOUND, ID(b));
-    if (!b)
-        RET(DDERR_NOTFOUND, 3);
+    if (!b || !A32(2))
+        RET(b ? DDERR_INVALIDPARAMS : DDERR_NOTFOUND, 3);
     MEM32(b + 4)++;
     MEM32(A32(2)) = b;
     RET(DD_OK, 3);
@@ -662,6 +667,8 @@ static void dev_SetCurrentViewport(void)
 static void dev_GetCurrentViewport(void)
 {
     seen("Device3::GetCurrentViewport");
+    if (!A32(1))
+        RET(DDERR_INVALIDPARAMS, 2);
     if (cur_viewport)
         MEM32(cur_viewport + 4)++;
     MEM32(A32(1)) = cur_viewport;
@@ -716,7 +723,16 @@ static void dev_GetTransform(void)
     }
     RET(DD_OK, 3);
 }
-DX_STUB(dev, MultiplyTransform, 3)
+static void dev_MultiplyTransform(void)                  /* (this, type, matrix) */
+{
+    seen("Device3::MultiplyTransform");
+    if (A32(2)) {
+        float f[16];
+        memcpy(f, APTR(2), sizeof f);
+        d3d_multiply_transform(A32(1), f);
+    }
+    RET(DD_OK, 3);
+}
 static void dev_DrawPrimitive(void)                      /* (this, type, fvf, vertices, count, flags) */
 {
     uint32_t fvf = A32(2), v = A32(3), n = A32(4);

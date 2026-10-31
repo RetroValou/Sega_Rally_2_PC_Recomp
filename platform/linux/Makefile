@@ -13,6 +13,8 @@ LIFT  := $(GEN)/lift
 OUT   := $(ROOT)/build/linux
 OBJ   := $(OUT)/obj
 RT_H  := $(PCR)/recomp32/recomp_types.h
+# what every native host shares (the DLL lifts, the harness, the Win32 shims)
+COMMON := $(ROOT)/platform/common
 # the exe's lift probes the entries harness.c watches (pcrecomp PCR-17)
 WATCH := -DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u
 CC    := gcc
@@ -49,10 +51,10 @@ $(OUT)/sr2: $(OBJS)
 
 define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
-$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) module_base.h
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O1 -w $(FP) -fPIC -fvisibility=hidden -include module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OBJ)/mods/$(1)/glue.o: module_glue.c Makefile
+	$(CC) -std=gnu11 -O1 -w $(FP) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+$(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
@@ -83,7 +85,7 @@ $(OBJ)/static_mods.c: Makefile
 	  echo '    { 0, 0, 0 } };'; } > $@
 $(OBJ)/static_mods.o: $(OBJ)/static_mods.c
 	$(CC) -O1 -c $< -o $@
-$(OBJ)/modules_static.o: modules.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
+$(OBJ)/modules_static.o: $(COMMON)/modules.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
 	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -DSR2_STATIC_MODS -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 STATIC_OBJS := $(filter-out $(OBJ)/modules.o,$(OBJS)) $(OBJ)/modules_static.o $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
 static: $(SDL3)/sdl3.pc $(OUT)/sr2_static
@@ -113,6 +115,9 @@ $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Mak
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra -I$(ROOT)/src/trace -c $< -o $@
 
+$(OBJ)/%.o: $(COMMON)/%.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
+	@mkdir -p $(dir $@)
+	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@

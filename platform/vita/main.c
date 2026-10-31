@@ -43,10 +43,10 @@ static int tls_per_thread(void)
     return tls_probe == 1;
 }
 
-void sr2_shims_register(void);           /* platform/linux/shims.c */
+void sr2_shims_register(void);           /* platform/common/shims.c */
 void dinput_register(void);              /* src/dx6/dinput.c */
 void dx6_register(void);                 /* src/dx6/dx6.c */
-void sr2_harness_register(void);         /* platform/linux/harness.c */
+void sr2_harness_register(void);         /* platform/common/harness.c */
 void sr2_harness_start(void);
 
 int main(void)

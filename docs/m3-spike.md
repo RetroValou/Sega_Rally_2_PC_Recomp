@@ -15,7 +15,7 @@ what was measured, what blocks the rest of M3, and the estimate.
 | Host | `platform/linux/` (`main.c`, `modules.c`, `module_glue.c`, `shims.c`) | 364 lines | the 31 DLL lifts as `.so` files loaded with their DLL, DllMain, COM classes from the patcher's manifest, 7 imports win32hle lacked |
 | DirectInput | `src/dx6/dinput.c` (written in platform/linux at the spike, moved since) | 240 lines | DirectInput 5 / 2A, keyboard and mouse, the scenario's keys |
 | DirectX 6 | `src/dx6/dx6.c` | 605 lines | DirectDraw 4 / Direct3D 3 facade: every method with its exact argument count, surfaces in guest memory, the enumerations; draws nothing |
-| Test harness | `platform/linux/harness.c` | 203 lines | the hook's work natively: scenario, trace (`src/trace`, shared), lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, counters |
+| Test harness | `platform/common/harness.c` | 203 lines | the hook's work natively: scenario, trace (`src/trace`, shared), lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, counters |
 
 Build: `make -C platform/linux` → `build/linux/sr2` and `build/linux/mods/`
 (game-derived, never committed). Run: `tests/oracle/run.py <scenario>

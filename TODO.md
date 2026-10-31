@@ -82,7 +82,7 @@ its context.
       2026-10-31** (study/wip.md): the game draws natively; its calls equal
       the oracle's (probe, menus); shots within 1 % RMSE but for MODE
       SELECT and the screens with 1:1 tiles (question #21), CAR SETTINGS,
-      OPTIONS. Left: those, GDI text, a deliberate-fault check of the shot
+      OPTIONS. Left: those, a deliberate-fault check of the shot
       comparison, every scenario's shots.
 - [ ] `platform/linux`: SDL3 + OpenGL; deterministic pictures with llvmpipe.
       2026-10-31: `gfx_gl.c` (a 640x480 FBO, one shader); win32hle unloads
@@ -105,6 +105,11 @@ its context.
 
 ## M7 — network (after M6; owner, 2026-10-25)
 
+- [ ] GDI text (moved from M3, 2026-10-31): only the exe's lobby draws
+      text through GDI (`TextOutA` and `CreateFontIndirectA` callers all in
+      `0x435000`–`0x440400`, the lobby; no DLL imports a text function; no
+      census run called one). win32hle draws it with SDL2_ttf, left out of
+      the SDL3 build (PCR-18): SDL3_ttf then.
 - [ ] LAN and online play: `MUSASHI/MGNetWk.dll`, the exe's Winsock imports
       (`WSOCK32.dll`), the network and lobby screens. Not worked on before
       M6 is done (rules.md #14); until then "no network" natively.

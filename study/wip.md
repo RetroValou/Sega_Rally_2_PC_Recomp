@@ -70,7 +70,7 @@ rendering in the pinned Wine's source; a 1:1 test tile; OPTIONS' gap is
 its tiled background's lines); CAR SETTINGS: the turning car in the
 centre differs, the rest is the tiles: find what turns it (a clock mselect
 reads itself, outside the lockstep? `logcalls`, the ddraw record's
-transforms on both sides); GDI text on SDL3_ttf; a deliberate fault in
+transforms on both sides); a deliberate fault in
 `shots_compare.py` (a missing texture must fail); shots of arcade,
 champ10_1 and the CAR demos (their scenarios have none yet).
 

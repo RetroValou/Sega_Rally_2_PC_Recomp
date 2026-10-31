@@ -49,6 +49,7 @@ void d3d_render_state(uint32_t state, uint32_t value);
 uint32_t d3d_get_render_state(uint32_t state);
 void d3d_transform(uint32_t type, const float *m);
 void d3d_get_transform(uint32_t type, float *m);
+void d3d_multiply_transform(uint32_t type, const float *m);
 void d3d_viewport(uint32_t vp);
 void d3d_texture(uint32_t surface);
 void d3d_texture_handle(uint32_t handle, uint32_t surface);

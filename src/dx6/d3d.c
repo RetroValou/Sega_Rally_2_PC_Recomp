@@ -10,8 +10,9 @@
  *   viewport's clip volume mapped to its rectangle;
  * - pre-transformed vertices (FVF 0x1c4, D3DTLVERTEX): screen pixels;
  * - Direct3D's pixel centres are on integer coordinates, OpenGL's on
- *   halves: every vertex moves half a pixel right and down (wined3d does
- *   the same for the oracle);
+ *   halves: every vertex moves half a pixel (d3d_math.h: 63/128 of a pixel
+ *   for pre-transformed vertices, 1/2 for the others, as measured against
+ *   the oracle, question #21);
  * - table fog (FOGTABLEMODE linear) on the eye-space depth (world x view's
  *   z; 1/rhw for pre-transformed vertices), vertex fog on the specular alpha;
  * - textures from their surface's memory at its pixel format, converted to
@@ -31,6 +32,8 @@ static int wvp_dirty = 1;
 static uint32_t cur_vp, cur_tex;        /* viewport object, texture's surface */
 #define MAX_HANDLES 4096
 static uint32_t handle_surf[MAX_HANDLES];   /* TEXTUREHANDLE -> surface */
+
+static void mul(const float *a, const float *b, float *r);
 
 static void identity(float *m)
 {
@@ -105,6 +108,21 @@ void d3d_transform(uint32_t type, const float *m)
         return;
     }
     memcpy(t, m, 16 * sizeof *t);
+    wvp_dirty = 1;
+}
+
+/* MultiplyTransform: the matrix becomes m x itself (Direct3D: the new one
+ * applied first). Not called by the game in any run measured. */
+void d3d_multiply_transform(uint32_t type, const float *m)
+{
+    defaults();
+    float *t = type == 1 ? world : type == 2 ? view : type == 3 ? proj : NULL, r[16];
+    if (!t) {
+        once("MultiplyTransform of an unknown type");
+        return;
+    }
+    mul(m, t, r);
+    memcpy(t, r, sizeof r);
     wvp_dirty = 1;
 }
 

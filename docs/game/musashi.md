@@ -93,6 +93,8 @@ probe every step, `traces/ddrec_a`; menus, `traces/ddrec_menus_o`; 2026-10-31):
   and end in eye units (100–344). In a race the projection's `_34` is
   0.906, not 1: w is not the eye depth, so fog must be computed on world ×
   view's z (as wined3d does; natively on w the far trees were less fogged).
+  The owner's rule (design D11, 2026-10-31): the fog follows the game's
+  look, not Wine's bit-exact arithmetic.
 - Textures: a system-memory surface (caps `0x1800`) filled by Lock/Unlock
   through `IDirectDrawSurface` (v1), then `IDirect3DTexture2::Load` into
   its video-memory twin (`0x4005000`); 1555 and 4444.

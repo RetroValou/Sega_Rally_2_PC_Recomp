@@ -86,7 +86,7 @@ static void d_QueryInterface(void)                       /* any IDirectInputDevi
     RET(DI_OK, 3);
 }
 static void d_AddRef(void) { RET(++MEM32(A32(0) + 4), 1); }
-static void d_Release(void) { RET(--MEM32(A32(0) + 4), 1); }
+static void d_Release(void) { RET(MEM32(A32(0) + 4) ? --MEM32(A32(0) + 4) : 0, 1); }
 /* (this, &DIDEVCAPS): size, flags (DIDC_ATTACHED), devType, axes, buttons,
  * POVs; MGInput reads the type byte to tell the keyboard (3) from the rest */
 static void d_GetCapabilities(void)
@@ -260,7 +260,7 @@ static void i_QueryInterface(void)                       /* any IDirectInput*A: 
     RET(DI_OK, 3);
 }
 static void i_AddRef(void) { RET(++MEM32(A32(0) + 4), 1); }
-static void i_Release(void) { RET(--MEM32(A32(0) + 4), 1); }
+static void i_Release(void) { RET(MEM32(A32(0) + 4) ? --MEM32(A32(0) + 4) : 0, 1); }
 static void i_CreateDevice(void)                         /* (this, guid, &device, outer) */
 {
     const uint8_t *g = (const uint8_t *)APTR(1);

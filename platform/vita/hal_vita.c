@@ -14,7 +14,7 @@
 #include "hal.h"
 #include "gl_host.h"
 
-const uint8_t *sr2_harness_keys(void);   /* platform/linux/harness.c */
+const uint8_t *sr2_harness_keys(void);   /* platform/common/harness.c */
 
 static uint8_t keys[256];
 static int gl_ready;

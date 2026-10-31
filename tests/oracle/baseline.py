@@ -107,7 +107,7 @@ def main() -> int:
         return 0
     want = tomllib.loads(path.read_text())
     # a native run (--target recomp) is judged on the state: its events are worded by
-    # platform/linux/harness.c, it has no picture yet, no hook, no Wine, no Wine environment
+    # platform/common/harness.c, it has no picture yet, no hook, no Wine, no Wine environment
     native = json.loads((args.run / "run.json").read_text()).get("target") == "recomp"
     skip = {"events_sha256", "made_with.hook_md5", "made_with.wine", "made_with.env_sha256"} if native else set()
     bad = [k for k in ("last_step", "trace_sha256", "events_sha256") if want[k] != s[k]]

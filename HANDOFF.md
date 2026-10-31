@@ -25,7 +25,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M1 | done 2026-10-25: one function substituted in the running game, replay in sync; D9 decided (pcrecomp) |
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
 | M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Gate 3's CAR half met since (2026-10-28: the 19 demos EQUAL with every module substituted, `traces/m2_car`, and natively). The censuses done since (2026-10-31: every module, 25 runs). Not met, in TODO.md « Plus tard »: modules never loaded, the start-up code |
-| **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. with the noise map (2026-10-27) arcade, champ10_1 and attract too: 6/6 |
+| **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/common/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. with the noise map (2026-10-27) arcade, champ10_1 and attract too: 6/6 |
 | **M3** | started: the picture (2026-10-31, `src/dx6` on OpenGL; study/wip.md) |
 | M4 … M7 | not started (design.md §7). Exception: a **PS Vita test build** started 2026-10-31 at the owner's request (design.md §7 M6, D12; study/wip.md) |
 
@@ -59,8 +59,8 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 
 1. The picture (`src/dx6` on OpenGL, M3's largest item): started
    2026-10-31, the game draws; what is left and how to resume:
-   `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots, GDI text
-   on SDL3_ttf). Then the native speed measured on an idle PC, a real
+   `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots). GDI text
+   is M7's (only the lobby draws any). Then the native speed measured on an idle PC, a real
    gamepad tried in a race.
 2. The PS Vita test build (owner, 2026-10-31): runs on the console, slow;
    paused at the owner's word (study/wip.md « PS Vita »: what is left).
@@ -138,7 +138,7 @@ Detail: `study/log/2026-10-31.md`.
   frees each screen DLL and loads it again, so natively MODE SELECT came
   back with its texture slots from the first visit, AdvTelop with stale
   surface pointers. pcrecomp PCR-19 + `hle_module_unloading` in
-  `platform/linux/modules.c`: menus' record then equals the oracle's.
+  `platform/common/modules.c`: menus' record then equals the oracle's.
 - `tests/unit/test_dx6.c` (CTest, CI): texel expansion, the TL and
   clip-volume mappings; a deliberate fault fails it.
 - Attract 7080–7090, records version 3: the native calls equal the
@@ -242,7 +242,7 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   written (`tests/oracle/scenarios/car/`), not yet run to a baseline.
 - M3 spike, day 1 (2026-10-26): win32hle answers all 156 exe imports;
   blockers met and passed in order: DLLs mapped as data (PCR-16 hooks,
-  `platform/linux/modules.c`), COM classes (each MUSASHI DLL's
+  `platform/common/modules.c`), COM classes (each MUSASHI DLL's
   DllGetClassObject asked in turn: it also loads DLLs Windows would not,
   MStream and MEvent), `CPUID` a no-op outside MSVC ("CPU Version error",
   PCR-16), a thread start the catalog missed (MGAudio's `.sr2` music
@@ -281,7 +281,7 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
 - SDL2 out of the native build (D9's "isolate win32hle's SDL2"): SDL3
   built from `extern/sdl3` into `build/sdl3` (static); win32hle's
   screen.c, present.c, ddraw.c, dsound.c, bink.c left out
-  (`platform/linux/hle_omitted.c`); its GDI text without TrueType (PCR-18)
+  (`platform/common/hle_omitted.c`); its GDI text without TrueType (PCR-18)
   until SDL3_ttf. SALU natively still meets gate 1.
 - Natively, arcade, championship and attract differ from the oracle only
   by heap pointers (dumps at 3000 and 12140; RNG identical every step):
@@ -304,6 +304,14 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   scenario; a "known SSE" category that hid an injected fault.
 
 ## What not to re-propose
+
+- **Copying wined3d's draw set-up to close question #21** (2026-10-31).
+  Both its paths were reproduced to the expression (matrices, shader,
+  ddraw's clip-space fold of Viewport2's clip volume, viewport): with clip
+  control 6/27 shots within tolerance (against 13 now), RECORDS and the
+  gallery no longer exact, races doubled; without it the races at 37 193
+  px. The oracle fits 63/128 px in 2D and 1/2 in 3D, which d3d_math.h
+  already does. Numbers: study/questions.md #21.
 
 - **Vita: blaming thread stack sizes for MGAudio's corruption.** It was
   the shared emulated TLS (`pthread_cancel` not linked); check `nm` for

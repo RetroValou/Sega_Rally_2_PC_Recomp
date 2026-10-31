@@ -20,7 +20,7 @@ LIFT    := $(GEN)/lift
 OUT     := $(ROOT)/build/vita
 OBJ     := $(OUT)/obj
 RT_H    := $(PCR)/recomp32/recomp_types.h
-LINUX   := $(ROOT)/platform/linux
+COMMON  := $(ROOT)/platform/common
 TITLE_ID ?= SRCH00002
 
 ARCH    := -mcpu=cortex-a9 -mfpu=neon -mthumb
@@ -69,10 +69,10 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 # lookup (as platform/linux's `make static`)
 define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
-$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(LINUX)/module_base.h
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(FP) -fvisibility=hidden -include $(LINUX)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OBJ)/mods/$(1)/glue.o: $(LINUX)/module_glue.c Makefile
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(FP) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+$(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(ARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
@@ -106,7 +106,7 @@ $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Mak
 $(OBJ)/gfx_gl.o: $(ROOT)/platform/gl/gfx_gl.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
-$(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/hle_omitted.o: $(OBJ)/%.o: $(LINUX)/%.c $(SRC_H) $(ROOT)/src/trace/sr2trace.h
+$(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/hle_omitted.o: $(OBJ)/%.o: $(COMMON)/%.c $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
 $(OBJ)/main.o $(OBJ)/hal_vita.o: $(OBJ)/%.o: %.c $(SRC_H)
