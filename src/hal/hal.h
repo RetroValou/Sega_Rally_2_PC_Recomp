@@ -34,4 +34,53 @@ int hal_pad_count(void);
 int hal_pad_state(int i, hal_pad *out);       /* 0 if pad i is gone */
 const char *hal_pad_name(int i);
 
+/* ---- the picture (design D11): what src/dx6 has decided, drawn as told.
+ * One 640x480 render target with a depth buffer; the platform shows it
+ * scaled in its window at hal_gfx_present. Vertices are in GL clip space
+ * (x, y, z in -w..w, y up), already transformed by src/dx6, which owns the
+ * Direct3D semantics; the platform rasterises, textures, fogs and blends. */
+#define HAL_GFX_W 640
+#define HAL_GFX_H 480
+
+typedef struct {
+    float x, y, z, w;
+    uint32_t diffuse, specular;         /* Direct3D ARGB */
+    float u, v;
+    float fog;                          /* the fog distance (table fog) or factor (vertex fog) */
+} hal_vertex;
+
+enum { HAL_POINTS = 1, HAL_LINES, HAL_LINE_STRIP, HAL_TRIANGLES, HAL_TRIANGLE_STRIP, HAL_TRIANGLE_FAN };
+enum { HAL_FOG_NONE, HAL_FOG_LINEAR, HAL_FOG_VERTEX };
+
+typedef struct {
+    int texture;                        /* 0: none */
+    uint8_t tex_linear_mag, tex_linear_min, tex_wrap;
+    uint8_t tex_blend;                  /* D3DTBLEND_*: 1 decal, 2 modulate, 3 decal alpha, 4 modulate alpha, 7 copy, 8 add */
+    uint8_t colorkey;                   /* discard the texture's keyed texels */
+    uint8_t blend, src_blend, dst_blend;    /* D3DBLEND_* */
+    uint8_t z_test, z_write, z_func;    /* D3DCMP_* */
+    uint8_t cull;                       /* 0 none, 1 clockwise, 2 counter-clockwise, on the screen (y down) */
+    uint8_t specular, flat;
+    uint8_t fog;                        /* HAL_FOG_* */
+    uint32_t fog_color;
+    float fog_start, fog_end;
+    int vp_x, vp_y, vp_w, vp_h;         /* scissor, render-target pixels, y down */
+    float z_min, z_max;
+} hal_draw_state;
+
+/* 0 on success; without a display the hal_gfx_* calls do nothing */
+int hal_gfx_ready(void);
+/* a texture of w x h RGBA8 texels (bytes R, G, B, A); keyed texels are (0, 0, 0, 0) */
+int hal_gfx_texture(int id, int w, int h, const uint8_t *rgba);   /* id 0: a new one; returns the id */
+void hal_gfx_texture_free(int id);
+/* clear a rectangle (y down): flags 1 colour, 2 depth */
+void hal_gfx_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z);
+void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
+/* the render target's colour, 640x480 RGBA rows from the top: read, or replaced
+ * (a Lock of the game's back buffer reads it, its Unlock writes it back) */
+void hal_gfx_read(uint8_t *rgba);
+void hal_gfx_write(const uint8_t *rgba);
+/* show the render target in the window */
+void hal_gfx_present(void);
+
 #endif

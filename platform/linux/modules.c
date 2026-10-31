@@ -24,7 +24,7 @@
 
 #define MAXMODS 64
 typedef recomp_func_t (*lookup_fn)(uint32_t);
-static struct { char stem[64]; uint32_t base, size, pref; lookup_fn lookup; } mods[MAXMODS];
+static struct { char stem[64]; uint32_t base, size, pref, entry; lookup_fn lookup; } mods[MAXMODS];
 static int nmods;
 
 /* any lifted function, by the address where it is now: the exe's table,
@@ -105,6 +105,7 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
     mods[nmods].base = img->base;
     mods[nmods].size = img->span;
     mods[nmods].pref = img->image_base;
+    mods[nmods].entry = img->entry;
     nmods++;
     int unresolved = recomp_pe_bind(img, hle_resolve_or_stub);
     fprintf(stderr, "[sr2] %s lifted at 0x%08X (%d imports stubbed); DllMain\n", stem, img->base, unresolved);
@@ -112,6 +113,23 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
     uint32_t ok = hle_call_guest(img->entry, 3, args);
     fprintf(stderr, "[sr2] %s DllMain -> %u\n", stem, ok);
     return 1;
+}
+
+/* the game's last FreeLibrary of a lifted DLL (pcrecomp PCR-19): its
+ * DllMain detaches, then its lift is forgotten; win32hle releases the image
+ * and a later LoadLibraryA maps it again, as Wine does (MODE SELECT kept
+ * MainMode's data from one visit to the next, 2026-10-31). The .so stays
+ * loaded: its next mod_init gives it the new base. */
+void hle_module_unloading(uint32_t base)
+{
+    for (int i = 0; i < nmods; i++)
+        if (mods[i].base == base) {
+            uint32_t args[3] = { base, 0 /* DLL_PROCESS_DETACH */, 0 };
+            uint32_t ok = hle_call_guest(mods[i].entry, 3, args);
+            fprintf(stderr, "[sr2] %s DllMain(detach) -> %u; unloaded\n", mods[i].stem, ok);
+            mods[i] = mods[--nmods];
+            return;
+        }
 }
 
 /* ---- COM: the MUSASHI DLLs' classes ---- */

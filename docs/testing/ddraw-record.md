@@ -1,4 +1,4 @@
-# DirectDraw / Direct3D record (ddrec, version 1)
+# DirectDraw / Direct3D record (ddrec, version 3)
 
 What the original game asks of DirectX, call by call: the corpus `src/dx6`
 is tested against (recomp-tests.md; design: the platform seam is the ~90
@@ -16,10 +16,23 @@ tests/oracle/run.py tests/oracle/scenarios/replay_salu.txt --ddrec 3000:3010
 `<run>/ddraw.txt`: game-derived, never committed (rules.md #9); its hash
 may be.
 
+The native build writes the same record (`src/dx6/dxrec.c`, from the calls
+`src/dx6` receives) with `--target recomp --ddrec FROM:TO`, and
+`tests/oracle/ddrec_compare.py <oracle run> <native run>` sets the two side
+by side: step by step, the calls that carry content (surfaces made, colour
+keys, loads, render states, transforms, viewports, clears, lights, textures
+set, the draws with their vertex and index hashes), object ids left out
+but null (`#0`) kept, AddRef / Release / QueryInterface left out; Lock /
+Unlock by name, by pixel hash with `--pixels` (both records version 2 or
+later); draws by `vr=` when both records are version 3, else by `v=`.
+It prints the first differing step. ✅ 2026-10-31, probe, every step: the
+318 954 content calls of the oracle (`traces/ddrec_a`) and of the native
+build equal; a vertex hash changed on purpose is reported (step 2082).
+
 ## Lines
 
 ```
-# ddrec 1 steps=<from>:<to>
+# ddrec 3 steps=<from>:<to>
 <step> <frame> <text>
 ```
 
@@ -41,12 +54,12 @@ alone when it has no typed wrapper). Typed wrappers add the arguments:
 | `CreateSurface` | `size flags caps=<caps>,<caps2> <w>x<h> bpp pf=<flags>,<fourcc>,<r>,<g>,<b>,<a> back=<n>` |
 | `SetCooperativeLevel`, `SetDisplayMode` | flags; mode |
 | `Blt`, `BltFast` | destination rectangle, source object and rectangle, flags, fill colour |
-| `Lock` / `Unlock` | whole-surface locks: size and depth; at `Unlock`, a 64-bit FNV-1a of the pixels (row by row, pitch excluded) |
+| `Lock` / `Unlock` | whole-surface locks: size and depth; at `Unlock`, a 64-bit FNV-1a of the pixels (row by row, pitch excluded). Version 2: through `IDirectDrawSurface` (v1) too, the game's way to fill textures (version 1 recorded those without arguments) |
 | `SetColorKey`, `SetClipper`, `AddAttachedSurface`, `GetAttachedSurface`, `Flip` | arguments as objects and values |
 | `CreateDevice`, `CreateViewport`, `CreateLight`, `CreateMaterial` | new object |
 | `SetRenderState`, `SetLightState`, `SetTextureStageState` | state number (decimal) and value (hex) |
 | `SetTransform` | type and the 16 matrix floats, row-major as given |
-| `DrawPrimitive` | primitive type, FVF, vertex count, flags, FNV-1a of the vertices (size from the FVF) |
+| `DrawPrimitive` | primitive type, FVF, vertex count, flags, FNV-1a of the vertices (size from the FVF): `v=` whole, and (version 3) `vr=` without `D3DFVF_RESERVED1`'s dword, which nothing reads and the game leaves as the heap had it |
 | `DrawIndexedPrimitive` | same, index count, FNV-1a of the indices |
 | `SetTexture` | stage, texture object |
 | `SetCurrentViewport`, `AddViewport`, `AddLight`, `Load` | objects |

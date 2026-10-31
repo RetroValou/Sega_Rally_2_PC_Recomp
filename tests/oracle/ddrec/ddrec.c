@@ -581,21 +581,42 @@ static uint32_t fvf_size(DWORD fvf)
     return n + 8 * ((fvf & D3DFVF_TEXCOUNT_MASK) >> D3DFVF_TEXCOUNT_SHIFT);
 }
 
+/* the vertices without D3DFVF_RESERVED1's dword, which nothing reads (the
+ * game leaves it as the heap had it: v= differs between hosts, vr= not) */
+static uint64_t fnv_vertices(const void *v, DWORD n, DWORD fvf)
+{
+    uint32_t size = fvf_size(fvf), res = (fvf & D3DFVF_POSITION_MASK) == D3DFVF_XYZRHW ? 16 : 12;
+    uint64_t h = 0;
+    DWORD i;
+    if (fvf & D3DFVF_NORMAL)
+        res += 12;
+    for (i = 0; i < n; i++) {
+        const uint8_t *p = (const uint8_t *)v + (size_t)i * size;
+        if (fvf & D3DFVF_RESERVED1) {
+            h = fnv(p, res, h);
+            h = fnv(p + res + 4, size - res - 4, h);
+        } else
+            h = fnv(p, size, h);
+    }
+    return h;
+}
+
 static HRESULT WINAPI w_dev_draw(void *self, DWORD pt, DWORD fvf, void *v, DWORD n, DWORD f)
 {
-    uint64_t h = v ? fnv(v, n * fvf_size(fvf), 0) : 0;
+    uint64_t h = v ? fnv(v, n * fvf_size(fvf), 0) : 0, hr = v ? fnv_vertices(v, n, fvf) : 0;
     HRESULT r = CALL5(self, 28, pt, fvf, v, n, f);
-    line("#%d.DrawPrimitive %lu fvf=%lx n=%lu flags=%lx v=%016llx -> %08lx", ID(self), pt, fvf, n, f,
-         (unsigned long long)h, (unsigned long)r);
+    line("#%d.DrawPrimitive %lu fvf=%lx n=%lu flags=%lx v=%016llx vr=%016llx -> %08lx", ID(self), pt, fvf, n, f,
+         (unsigned long long)h, (unsigned long long)hr, (unsigned long)r);
     return r;
 }
 
 static HRESULT WINAPI w_dev_draw_idx(void *self, DWORD pt, DWORD fvf, void *v, DWORD n, WORD *ix, DWORD ni, DWORD f)
 {
     uint64_t hv = v ? fnv(v, n * fvf_size(fvf), 0) : 0, hi = ix ? fnv(ix, ni * 2, 0) : 0;
+    uint64_t hr = v ? fnv_vertices(v, n, fvf) : 0;
     HRESULT r = CALL7(self, 29, pt, fvf, v, n, ix, ni, f);
-    line("#%d.DrawIndexedPrimitive %lu fvf=%lx n=%lu ni=%lu flags=%lx v=%016llx i=%016llx -> %08lx", ID(self), pt,
-         fvf, n, ni, f, (unsigned long long)hv, (unsigned long long)hi, (unsigned long)r);
+    line("#%d.DrawIndexedPrimitive %lu fvf=%lx n=%lu ni=%lu flags=%lx v=%016llx vr=%016llx i=%016llx -> %08lx", ID(self),
+         pt, fvf, n, ni, f, (unsigned long long)hv, (unsigned long long)hr, (unsigned long long)hi, (unsigned long)r);
     return r;
 }
 
@@ -712,10 +733,10 @@ static void *typed_for(int iface, int slot)
         case 7: return (void *)w_surf_bltfast;
         case 11: return (void *)w_surf_flip;
         case 12: return (void *)w_surf_attached;
-        case 25: return iface == I_SURF4 ? (void *)w_surf_lock : NULL;     /* v1 Lock takes a DDSURFACEDESC */
+        case 25: return (void *)w_surf_lock;     /* v1's DDSURFACEDESC has v4's layout up to ddsCaps (0x68) */
         case 28: return (void *)w_surf_clipper;
         case 29: return (void *)w_surf_colorkey;
-        case 32: return iface == I_SURF4 ? (void *)w_surf_unlock : NULL;   /* v1 Unlock takes a pointer */
+        case 32: return (void *)w_surf_unlock;   /* v1 Unlock takes a pointer: one argument either way */
         }
         break;
     case I_D3D3:
@@ -791,7 +812,7 @@ static void install(void)
     if (!thunks || !(out = fopen(path, "w")))
         return;
     setvbuf(out, NULL, _IOFBF, 1 << 20);
-    fprintf(out, "# ddrec 1 steps=%u:%u\n", from_step, to_step);
+    fprintf(out, "# ddrec 3 steps=%u:%u\n", from_step, to_step);
 }
 
 /* signatures as in <ddraw.h> */

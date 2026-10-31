@@ -25,6 +25,9 @@
 #include "win32hle.h"
 #include "sr2trace.h"
 
+extern void (*dx6_now)(uint32_t *step, uint32_t *frame);   /* src/dx6/dxrec.c */
+void dxrec_flush(void);
+
 #define STEP_ADDR 0x470fd0u     /* scene-tree update = one simulation step */
 #define GATE_FUNC 0x4287f0u     /* the frame gate: a step is its call of STEP_ADDR */
 #define FRAME_ADDR 0x4280a0u    /* one drawn frame */
@@ -179,6 +182,23 @@ static void post_keys(void)
 }
 
 /* ---- the probe ---- */
+/* a screenshot as the hook takes one: <out>/shot.req names it, run.py grabs
+ * the display (the last presented frame) and deletes the file */
+static void take_shot(const char *name)
+{
+    char req[600];
+    FILE *f;
+    int i;
+    snprintf(req, sizeof req, "%s/shot.req", T.outdir);
+    if (!(f = fopen(req, "w")))
+        return;
+    fprintf(f, "%s %u\n", name, T.frame - 1);
+    fclose(f);
+    for (i = 0; i < 12000 && access(req, F_OK) == 0; i++)        /* 60 s */
+        usleep(5000);
+    sr2t_event(&T, "shot %s%s", name, i == 12000 ? " TIMEOUT" : "");
+}
+
 static void on_step(void)
 {
     char shot[SR2T_NAME];
@@ -186,12 +206,20 @@ static void on_step(void)
     if (act & SR2T_ACT_KEYS)
         post_keys();
     if (act & SR2T_ACT_SHOT)
-        sr2t_event(&T, "shot %s: no picture (the dx6 facade draws nothing)", shot);
+        take_shot(shot);
     if (act & SR2T_ACT_QUIT) {
         sr2t_close(&T);
+        dxrec_flush();
         fflush(NULL);
         _exit(0);
     }
+}
+
+/* the ddraw record's clock (src/dx6/dxrec.c), as the hook's sr2h_now */
+static void harness_now(uint32_t *step, uint32_t *frame)
+{
+    *step = T.frame;
+    *frame = n_frames;
 }
 
 void recomp_enter_watch(uint32_t va, uint32_t caller)
@@ -254,5 +282,6 @@ void sr2_harness_start(void)
     }
     sr2t_event(&T, "native harness: scenario %s, %d commands, %d regions, %d counters, clock %s",
                scen, T.ncmds, T.nregions, T.ncounters, T.lockstep ? "lockstep" : "real");
+    dx6_now = harness_now;
     active = 1;
 }

@@ -83,6 +83,32 @@ screen, championship, network, force feedback.
   `IDirect3D3` → mode check → cooperative level → surfaces → viewport → Z
   buffer and device → texture table.
 
+Measured on the calls themselves ✅ (ddraw records, docs/testing/ddraw-record.md;
+probe every step, `traces/ddrec_a`; menus, `traces/ddrec_menus_o`; 2026-10-31):
+- 3D is only FVF `0x1e2` (pre-lit, untransformed; `DrawIndexedPrimitive`
+  triangle lists), 2D only `0x1c4` (`DrawPrimitive` strips of 4): the
+  `0x112` above never comes, nothing is lit by the device.
+- Render states used: 1–4, 7–9, 14, 17–23, 26–30, 34–38, 40, 41; no
+  texture stage state. Fog is table fog, linear (`FOGTABLEMODE` 3), start
+  and end in eye units (100–344). In a race the projection's `_34` is
+  0.906, not 1: w is not the eye depth, so fog must be computed on world ×
+  view's z (as wined3d does; natively on w the far trees were less fogged).
+- Textures: a system-memory surface (caps `0x1800`) filled by Lock/Unlock
+  through `IDirectDrawSurface` (v1), then `IDirect3DTexture2::Load` into
+  its video-memory twin (`0x4005000`); 1555 and 4444.
+- The back buffer (640x480, `3DDEVICE`) is locked every frame (1 219 times
+  in probe): the screens' `.bg` backgrounds are written into it before the
+  3D; a renderer must read its picture back at Lock and take it at Unlock.
+- MGameD3D's texture table (`0x10012580`, with `0x10012584`, `0x1001258c`)
+  is indexed by the slot the screen DLL asks for; MainMode's manager
+  (`0x10001c80`) takes the first free slot from 1 of its own array.
+- The game frees each screen DLL when it leaves the screen and loads it
+  again later (oracle events: MainMode at 804, 1823, 3125, 4413 in
+  `menus`); a host that keeps the old image keeps the DLL's data, and
+  MODE SELECT's texture slots move by one (pcrecomp PCR-19).
+- The calls the native build makes equal the oracle's, content compared
+  (`tests/oracle/ddrec_compare.py`): probe 318 954 calls, menus 620 446.
+
 ## Input ✅ / 🔶
 
 - MGInput uses **DirectInput 2A**: `DirectInputCreateA` (version `0x500` ✅,

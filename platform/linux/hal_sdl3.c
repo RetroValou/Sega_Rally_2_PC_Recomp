@@ -55,6 +55,11 @@ static const struct { SDL_Scancode sdl; uint8_t dik; } KEYMAP[] = {
 
 static void pad_added(SDL_JoystickID id);
 
+SDL_Window *sr2_hal_window(void)             /* gfx_gl.c */
+{
+    return headless ? NULL : window;
+}
+
 int hal_init(const char *title)
 {
     const char *h = getenv("SR2_HEADLESS");
@@ -66,7 +71,12 @@ int hal_init(const char *title)
         headless = 1;
         return 0;
     }
-    window = SDL_CreateWindow(title, 640, 480, SDL_WINDOW_RESIZABLE);
+    /* OpenGL 2.1 (gfx_gl.c keeps to its subset shared with ES 2.0) */
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
+    SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    window = SDL_CreateWindow(title, 640, 480, SDL_WINDOW_RESIZABLE | (headless ? 0 : SDL_WINDOW_OPENGL));
     const char *fake = getenv("SR2_FAKE_PAD");
     if (fake && *fake == '1') {                         /* a virtual gamepad, to test the joystick path */
         SDL_VirtualJoystickDesc d;

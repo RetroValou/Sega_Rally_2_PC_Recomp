@@ -1,0 +1,396 @@
+/* d3d.c — Direct3D 3's rendering semantics, once (rules.md "one rendering
+ * semantics"; design D11): the render states, the transforms and the
+ * viewport the game set, turned into the neutral commands of src/hal
+ * (clip-space vertices, a draw state, RGBA textures). The platform only
+ * rasterises.
+ *
+ * What the game uses (the corpus, docs/game/musashi.md § Rendering):
+ * - untransformed pre-lit vertices (FVF 0x1e2, D3DLVERTEX): transformed
+ *   here by world x view x projection (row vectors, as Direct3D), then the
+ *   viewport's clip volume mapped to its rectangle;
+ * - pre-transformed vertices (FVF 0x1c4, D3DTLVERTEX): screen pixels;
+ * - Direct3D's pixel centres are on integer coordinates, OpenGL's on
+ *   halves: every vertex moves half a pixel right and down (wined3d does
+ *   the same for the oracle);
+ * - table fog (FOGTABLEMODE linear) on the eye-space depth (world x view's
+ *   z; 1/rhw for pre-transformed vertices), vertex fog on the specular alpha;
+ * - textures from their surface's memory at its pixel format, converted to
+ *   RGBA once per write (Unlock), the colour key's texels made (0,0,0,0).
+ * Lit vertices (a normal) are not used by the game: they draw white and
+ * say so once. */
+#include <stdio.h>
+#include <string.h>
+#include "win32hle.h"
+#include "hal.h"
+#include "dx6.h"
+#include "d3d_math.h"
+
+static uint32_t rs[256];                /* render states */
+static float world[16], view[16], proj[16], wv[16], wvp[16];
+static int wvp_dirty = 1;
+static uint32_t cur_vp, cur_tex;        /* viewport object, texture's surface */
+#define MAX_HANDLES 4096
+static uint32_t handle_surf[MAX_HANDLES];   /* TEXTUREHANDLE -> surface */
+
+static void identity(float *m)
+{
+    memset(m, 0, 16 * sizeof *m);
+    m[0] = m[5] = m[10] = m[15] = 1.0f;
+}
+
+static void once(const char *what)
+{
+    static const char *said[64];
+    for (int i = 0; i < 64; i++) {
+        if (said[i] == what)
+            return;
+        if (!said[i]) {
+            said[i] = what;
+            fprintf(stderr, "[d3d] %s\n", what);
+            return;
+        }
+    }
+}
+
+/* Direct3D's defaults (DirectX 6 SDK), before the game sets its own */
+static void defaults(void)
+{
+    static int done;
+    if (done)
+        return;
+    done = 1;
+    rs[3] = 1;          /* TEXTUREADDRESS wrap */
+    rs[4] = 1;          /* TEXTUREPERSPECTIVE */
+    rs[7] = 1;          /* ZENABLE (a Z buffer is attached) */
+    rs[8] = 3;          /* FILLMODE solid */
+    rs[9] = 2;          /* SHADEMODE gouraud */
+    rs[14] = 1;         /* ZWRITEENABLE */
+    rs[17] = rs[18] = 1;    /* TEXTUREMAG/MIN nearest */
+    rs[19] = 2;         /* SRCBLEND one */
+    rs[20] = 1;         /* DESTBLEND zero */
+    rs[21] = 2;         /* TEXTUREMAPBLEND modulate */
+    rs[22] = 3;         /* CULLMODE counter-clockwise */
+    rs[23] = 4;         /* ZFUNC less or equal */
+    rs[38] = 0x3f800000u;   /* FOGTABLEDENSITY 1.0 */
+    identity(world);
+    identity(view);
+    identity(proj);
+}
+
+void d3d_render_state(uint32_t state, uint32_t value)
+{
+    defaults();
+    if (state >= 256)
+        return;
+    rs[state] = value;
+    if (state == 1) {                   /* TEXTUREHANDLE: the legacy way to set a texture */
+        cur_tex = value && value < MAX_HANDLES ? handle_surf[value] : 0;
+        if (value && !cur_tex)
+            fprintf(stderr, "[d3d] TEXTUREHANDLE %u is no texture's\n", value);
+    }
+}
+
+uint32_t d3d_get_render_state(uint32_t state)
+{
+    defaults();
+    return state < 256 ? rs[state] : 0;
+}
+
+void d3d_transform(uint32_t type, const float *m)
+{
+    defaults();
+    float *t = type == 1 ? world : type == 2 ? view : type == 3 ? proj : NULL;
+    if (!t) {
+        once("SetTransform of an unknown type");
+        return;
+    }
+    memcpy(t, m, 16 * sizeof *t);
+    wvp_dirty = 1;
+}
+
+void d3d_get_transform(uint32_t type, float *m)
+{
+    defaults();
+    const float *t = type == 1 ? world : type == 2 ? view : type == 3 ? proj : NULL;
+    if (t)
+        memcpy(m, t, 16 * sizeof *m);
+    else
+        identity(m);
+}
+
+void d3d_viewport(uint32_t vp)
+{
+    cur_vp = vp;
+}
+
+void d3d_texture(uint32_t surface)
+{
+    cur_tex = surface;
+}
+
+void d3d_texture_handle(uint32_t handle, uint32_t surface)
+{
+    if (handle < MAX_HANDLES)
+        handle_surf[handle] = surface;
+}
+
+static void mul(const float *a, const float *b, float *r)       /* r = a x b, 4x4 row-major */
+{
+    for (int i = 0; i < 4; i++)
+        for (int j = 0; j < 4; j++)
+            r[4 * i + j] = a[4 * i] * b[j] + a[4 * i + 1] * b[4 + j] + a[4 * i + 2] * b[8 + j] + a[4 * i + 3] * b[12 + j];
+}
+
+uint32_t fvf_size(uint32_t fvf)
+{
+    uint32_t n = 0;
+    switch (fvf & 0xe) {
+    case 0x2: n = 12; break;            /* XYZ */
+    case 0x4: n = 16; break;            /* XYZRHW */
+    }
+    if (fvf & 0x10) n += 12;            /* NORMAL */
+    if (fvf & 0x20) n += 4;             /* RESERVED1 */
+    if (fvf & 0x40) n += 4;             /* DIFFUSE */
+    if (fvf & 0x80) n += 4;             /* SPECULAR */
+    return n + 8 * ((fvf >> 8) & 0xf);
+}
+
+/* ---- textures ---- */
+static int upload(uint32_t s)
+{
+    static uint8_t rgba[2048 * 2048 * 4];
+    uint32_t w = MEM32(s + S_W), h = MEM32(s + S_H), bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
+    uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8), am = MEM32(s + S_RMASK + 12);
+    uint32_t ck = MEM32(s + S_CK), lo = MEM32(s + S_CK_LO), hi = MEM32(s + S_CK_HI);
+    const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
+    if (!w || !h || w > 2048 || h > 2048 || !mem || (bpp != 2 && bpp != 4))
+        return 0;
+    for (uint32_t y = 0; y < h; y++)
+        for (uint32_t x = 0; x < w; x++) {
+            const uint8_t *p = mem + y * pitch + x * bpp;
+            uint32_t px = bpp == 2 ? (uint32_t)(p[0] | p[1] << 8) : (uint32_t)(p[0] | p[1] << 8 | p[2] << 16 | (uint32_t)p[3] << 24);
+            uint8_t *o = rgba + 4 * (y * w + x);
+            if (ck && px >= lo && px <= hi) {
+                o[0] = o[1] = o[2] = o[3] = 0;
+                continue;
+            }
+            o[0] = (uint8_t)d3d_channel(px, rm);
+            o[1] = (uint8_t)d3d_channel(px, gm);
+            o[2] = (uint8_t)d3d_channel(px, bm);
+            o[3] = (uint8_t)d3d_channel(px, am);
+        }
+    MEM32(s + S_HAL) = (uint32_t)hal_gfx_texture((int)MEM32(s + S_HAL), (int)w, (int)h, rgba);
+    MEM32(s + S_DIRTY) = 0;
+    return (int)MEM32(s + S_HAL);
+}
+
+/* the render target (the back buffer the device draws into) is the
+ * platform's: a Lock reads it into the surface's memory at the surface's
+ * format, an Unlock writes the memory back (the game puts its 2D
+ * backgrounds there every frame: Title, MGLBackground) */
+static uint8_t target[HAL_GFX_W * HAL_GFX_H * 4];
+
+static int is_target(uint32_t s)
+{
+    return (MEM32(s + S_CAPS) & DDSCAPS_3DDEVICE) && MEM32(s + S_W) == HAL_GFX_W && MEM32(s + S_H) == HAL_GFX_H;
+}
+
+void d3d_surface_locked(uint32_t s)
+{
+    if (!is_target(s) || hal_gfx_ready())
+        return;
+    uint32_t bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
+    uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
+    uint8_t *mem = (uint8_t *)hle_ptr(MEM32(s + S_MEM));
+    hal_gfx_read(target);
+    for (uint32_t y = 0; y < HAL_GFX_H; y++)
+        for (uint32_t x = 0; x < HAL_GFX_W; x++) {
+            const uint8_t *c = target + 4 * (y * HAL_GFX_W + x);
+            uint32_t px = d3d_pack(c[0], rm) | d3d_pack(c[1], gm) | d3d_pack(c[2], bm);
+            memcpy(mem + y * pitch + x * bpp, &px, bpp);
+        }
+}
+
+void d3d_surface_written(uint32_t s)
+{
+    if (MEM32(s + S_CAPS) & DDSCAPS_TEXTURE)
+        MEM32(s + S_DIRTY) = 1;
+    else if (is_target(s)) {
+        if (hal_gfx_ready())
+            return;
+        uint32_t bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
+        uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
+        const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
+        for (uint32_t y = 0; y < HAL_GFX_H; y++)
+            for (uint32_t x = 0; x < HAL_GFX_W; x++) {
+                uint32_t px = 0;
+                memcpy(&px, mem + y * pitch + x * bpp, bpp);
+                uint8_t *o = target + 4 * (y * HAL_GFX_W + x);
+                o[0] = (uint8_t)d3d_channel(px, rm);
+                o[1] = (uint8_t)d3d_channel(px, gm);
+                o[2] = (uint8_t)d3d_channel(px, bm);
+                o[3] = 255;
+            }
+        hal_gfx_write(target);
+    } else if (!(MEM32(s + S_CAPS) & DDSCAPS_PRIMARYSURFACE))
+        once("a surface written that is neither a texture nor the render target: not drawn");
+}
+
+void d3d_surface_gone(uint32_t s)
+{
+    if (MEM32(s + S_HAL))
+        hal_gfx_texture_free((int)MEM32(s + S_HAL));
+    MEM32(s + S_HAL) = 0;
+    if (cur_tex == s)
+        cur_tex = 0;
+    for (int i = 0; i < MAX_HANDLES; i++)
+        if (handle_surf[i] == s)
+            handle_surf[i] = 0;
+}
+
+/* ---- drawing ---- */
+static float fbits(uint32_t u)
+{
+    float f;
+    memcpy(&f, &u, sizeof f);
+    return f;
+}
+
+static void viewport_of(float *vx, float *vy, float *vw, float *vh, float *clip, float *minz, float *maxz)
+{
+    if (cur_vp) {
+        *vx = (float)MEM32(cur_vp + V_X);
+        *vy = (float)MEM32(cur_vp + V_Y);
+        *vw = (float)MEM32(cur_vp + V_W);
+        *vh = (float)MEM32(cur_vp + V_H);
+        for (int i = 0; i < 4; i++)
+            clip[i] = fbits(MEM32(cur_vp + V_CLIP + 4u * (uint32_t)i));
+        *minz = fbits(MEM32(cur_vp + V_MINZ));
+        *maxz = fbits(MEM32(cur_vp + V_MAXZ));
+    } else {
+        *vx = *vy = 0;
+        *vw = HAL_GFX_W;
+        *vh = HAL_GFX_H;
+        clip[0] = -1, clip[1] = 1, clip[2] = 2, clip[3] = 2;
+        *minz = 0, *maxz = 1;
+    }
+    if (clip[2] == 0)
+        clip[2] = 2;
+    if (clip[3] == 0)
+        clip[3] = 2;
+}
+
+static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy, float vw, float vh, float minz, float maxz)
+{
+    memset(s, 0, sizeof *s);
+    uint32_t t = cur_tex;
+    if (t && (MEM32(t + S_DIRTY) || !MEM32(t + S_HAL)))
+        upload(t);
+    s->texture = t ? (int)MEM32(t + S_HAL) : 0;
+    s->tex_linear_mag = rs[17] >= 2;
+    s->tex_linear_min = rs[18] == 2 || rs[18] == 4 || rs[18] == 6;     /* LINEAR, MIPLINEAR, LINEARMIPLINEAR */
+    s->tex_wrap = rs[3] != 3;
+    if (rs[3] == 2)
+        once("TEXTUREADDRESS mirror drawn as wrap");
+    s->tex_blend = (uint8_t)rs[21];
+    s->colorkey = rs[41] && t && MEM32(t + S_CK);
+    s->blend = rs[27] != 0;
+    s->src_blend = (uint8_t)rs[19];
+    s->dst_blend = (uint8_t)rs[20];
+    s->z_test = rs[7] != 0;
+    s->z_write = rs[14] != 0;
+    s->z_func = (uint8_t)rs[23];
+    s->cull = rs[22] == 2 ? 1 : rs[22] == 3 ? 2 : 0;
+    s->specular = rs[29] != 0;
+    s->flat = rs[9] == 1;
+    if (s->flat)
+        once("SHADEMODE flat drawn as gouraud");
+    if (rs[28]) {
+        s->fog = rs[35] ? HAL_FOG_LINEAR : HAL_FOG_VERTEX;
+        if (rs[35] == 1 || rs[35] == 2)
+            once("exponential table fog drawn as linear");
+        s->fog_color = rs[34];
+        s->fog_start = fbits(rs[36]);
+        s->fog_end = fbits(rs[37]);
+        if (s->fog_end == s->fog_start)
+            s->fog_end = s->fog_start + 1;
+    }
+    s->vp_x = (int)vx;
+    s->vp_y = (int)vy;
+    s->vp_w = (int)vw;
+    s->vp_h = (int)vh;
+    s->z_min = pretransformed ? 0.0f : minz;
+    s->z_max = pretransformed ? 1.0f : maxz;
+}
+
+void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
+{
+    static hal_vertex v[65536];
+    defaults();
+    if (!nv || nv > 65536 || !verts || hal_gfx_ready())
+        return;
+    uint32_t pos = fvf & 0xe, stride = fvf_size(fvf);
+    if (pos != 0x2 && pos != 0x4) {
+        once("a vertex format without XYZ or XYZRHW: not drawn");
+        return;
+    }
+    if (fvf & 0x10)
+        once("lit vertices (a normal): drawn white, no lighting");
+    float vx, vy, vw, vh, clip[4], minz, maxz;
+    viewport_of(&vx, &vy, &vw, &vh, clip, &minz, &maxz);
+    if (pos == 0x2 && wvp_dirty) {
+        mul(world, view, wv);
+        mul(wv, proj, wvp);
+        wvp_dirty = 0;
+    }
+    uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
+    uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
+    for (uint32_t i = 0; i < nv; i++) {
+        const uint8_t *p = (const uint8_t *)hle_ptr(verts + i * stride);
+        float in[4];
+        memcpy(in, p, (pos == 0x2 ? 3 : 4) * sizeof(float));
+        hal_vertex *o = &v[i];
+        if (pos == 0x4) {                               /* screen pixels and 1/w */
+            float g[4];
+            d3d_tl_clip(in, HAL_GFX_W, HAL_GFX_H, g);
+            o->x = g[0], o->y = g[1], o->z = g[2], o->w = g[3];
+            o->fog = o->w;                              /* table fog: the eye distance, 1/rhw */
+        } else {
+            float c[4];
+            for (int j = 0; j < 4; j++)
+                c[j] = in[0] * wvp[j] + in[1] * wvp[4 + j] + in[2] * wvp[8 + j] + wvp[12 + j];
+            float g[4];
+            d3d_viewport_clip(c, vx, vy, vw, vh, clip, HAL_GFX_W, HAL_GFX_H, g);
+            o->x = g[0], o->y = g[1], o->z = g[2], o->w = g[3];
+            /* table fog on the eye-space depth, as wined3d: w is that depth
+             * only when the projection's _34 is 1 (the game's is 0.906 in a race) */
+            o->fog = in[0] * wv[2] + in[1] * wv[6] + in[2] * wv[10] + wv[14];
+        }
+        o->diffuse = fvf & 0x40 ? *(const uint32_t *)(p + off_diff) : 0xffffffffu;
+        o->specular = fvf & 0x80 ? *(const uint32_t *)(p + off_spec) : 0;
+        if ((fvf >> 8) & 0xf) {
+            memcpy(&o->u, p + off_tex, sizeof(float));
+            memcpy(&o->v, p + off_tex + 4, sizeof(float));
+        } else
+            o->u = o->v = 0;
+    }
+    hal_draw_state s;
+    draw_state(&s, pos == 0x4, vx, vy, vw, vh, minz, maxz);
+    hal_gfx_draw(&s, (int)prim, v, (int)nv, idx ? (const uint16_t *)hle_ptr(idx) : NULL, (int)ni);
+}
+
+void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z)
+{
+    (void)vp;
+    if (hal_gfx_ready())
+        return;
+    for (uint32_t i = 0; i < n && rects; i++) {
+        const int32_t *r = (const int32_t *)hle_ptr(rects + 16 * i);
+        hal_gfx_clear(r[0], r[1], r[2], r[3], (int)(flags & 3), color, z);
+    }
+}
+
+void d3d_present(void)
+{
+    hal_gfx_present();
+}

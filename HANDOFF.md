@@ -26,7 +26,8 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M2a | done 2026-10-26: every verified exe function substituted at once, probe/SALU (gate 1)/attract equal |
 | M2b | **closed 2026-10-26** (owner's re-plan, design.md §7): the 31 DLLs catalogued, level 0 on 32 modules, lifted, substituted with the exe at once: probe, SALU (gate 1 24/24), attract, menus EQUAL; level 2 over the races with every module: 1 038 exe and 1 211 DLL functions pass, 0 fail. Gate 3's CAR half met since (2026-10-28: the 19 demos EQUAL with every module substituted, `traces/m2_car`, and natively). The censuses done since (2026-10-31: every module, 25 runs). Not met, in TODO.md « Plus tard »: modules never loaded, the start-up code |
 | **M3 spike** | **done 2026-10-26** (docs/m3-spike.md; owner's D9 decision pending), was 2 weeks: the lifted code natively to the title screen, or a costed report of the blockers (TODO.md). Base: pcrecomp's win32hle (owner's choice, design D9). Day 1: `platform/linux/` (`make -C platform/linux` → `build/linux/sr2`, run in a slot's game folder) runs the lifted game natively **through SegaLogo, VendorLogo and Title into the attract mode** (AdvTelop, MGLBackground), the same module order as under Wine, 2 min without a crash, 0 fallback misses; the `src/dx6` facade draws nothing. With `platform/linux/harness.c` (the hook's work natively: scenario, trace, lockstep clock on the exe's IAT, step at `0x470fd0` from the gate, keys into GetDeviceState) and `run.py --target recomp`: **probe (2 401 steps), SALU (12 111 steps, gate 1 24/24) and menus give the oracle's trace exactly**, natively, SALU in 10 s instead of ~8 min. with the noise map (2026-10-27) arcade, champ10_1 and attract too: 6/6 |
-| M3 … M7 | not started (design.md §7) |
+| **M3** | started: the picture (2026-10-31, `src/dx6` on OpenGL; study/wip.md) |
+| M4 … M7 | not started (design.md §7) |
 
 Function counts (2026-10-26; each counts something different):
 
@@ -56,16 +57,41 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 
 ## Next, in order
 
-1. The picture (`src/dx6` on OpenGL, M3's largest item, 4–6 weeks):
-   started 2026-10-31 with the owner's go; where it stands and how to
-   resume: `study/wip.md`. Then GDI text on SDL3_ttf (PCR-18 is a
-   stand-in), the native speed measured on an idle PC, a real gamepad
-   tried in a race.
+1. The picture (`src/dx6` on OpenGL, M3's largest item): started
+   2026-10-31, the game draws; what is left and how to resume:
+   `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots, GDI text
+   on SDL3_ttf). Then the native speed measured on an idle PC, a real
+   gamepad tried in a race.
 2. TODO.md « Plus tard »: the rest of M2.
 
 ## Findings of this session (2026-10-31)
 
 Detail: `study/log/2026-10-31.md`.
+- **The picture (M3), started with the owner's go.** `src/dx6` draws on
+  OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
+  `platform/linux/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,
+  `src/hal` in between; design D11 updated). The native game's calls to
+  DirectX equal the oracle's, content compared (`src/dx6/dxrec.c` writes
+  the record natively, `tests/oracle/ddrec_compare.py`): probe 318 954
+  calls, menus 620 446. Screenshots natively (the harness's `shot.req`)
+  against the oracle's (`tests/oracle/shots_compare.py`): the title
+  screens, RECORDS and SALU's gallery pixel-identical, races under 1 %
+  RMSE, MODE SELECT 2.4 %, the publisher logo (VendorLogo) 8 % (question #21). Traces of
+  probe, SALU, menus, attract still equal their baselines.
+- Findings on the way, each measured: culling is by the winding seen on
+  the screen (inverting it hid the ground); fog runs on the eye-space z,
+  the race's projection has `_34` = 0.906; textures expand by bit
+  replication like wined3d (198, not 197); the back buffer is locked every
+  frame for the `.bg` backgrounds (read back, written back); a texture
+  shares its surface's reference count (ddraw); QueryInterface stubs that
+  wrote nothing; the display is 32-bit as the oracle's desktop.
+- **win32hle never unloaded a DLL** (FreeLibrary stopped at 1): the game
+  frees each screen DLL and loads it again, so natively MODE SELECT came
+  back with its texture slots from the first visit, AdvTelop with stale
+  surface pointers. pcrecomp PCR-19 + `hle_module_unloading` in
+  `platform/linux/modules.c`: menus' record then equals the oracle's.
+- `tests/unit/test_dx6.c` (CTest, CI): texel expansion, the TL and
+  clip-volume mappings; a deliberate fault fails it.
 - The censuses are done: every module substituted under Wine, 25 runs
   (the six scenarios, the 19 CAR demos; arcade and champ10_1 end on
   `exit`, the game quitting itself, and count when the whole baseline

@@ -7,4 +7,75 @@ finished, its section is removed and the results live in docs/.
 
 ---
 
-(No task in progress.)
+## The picture: src/dx6 on OpenGL (M3; owner's go, 2026-10-31)
+
+**For:** M3's largest item (design §7, D11; docs/m3-spike.md blocker 1):
+the native build draws what the game asks of DirectX 6, and its pictures
+compare with the oracle's screenshots.
+
+**Before-you-start (rules.md #33):**
+1. What: `src/dx6/dx6.c`, the facade of DirectDraw 4 / Direct3D 3 that
+   answers every call and draws nothing. The corpus (`traces/ddrec_a`,
+   probe, every step, 345 111 calls) says what is used: 3D only as
+   pre-lit untransformed vertices (FVF `0x1e2`, `DrawIndexedPrimitive`
+   triangle lists; no `0x112`, so no lighting to emulate), 2D as
+   pre-transformed (`0x1c4`, `DrawPrimitive` strips); render states 1–4,
+   7–9, 14, 17–23, 26–30, 34–38 (linear table fog, start/end in eye
+   units), 40, 41; no texture stage state; textures 1555 and 4444 loaded
+   by Lock/Unlock (through IDirectDrawSurface v1), colour key `{0,0}`
+   (SRCBLT) on some; present = `Blt` of the back buffer to the primary
+   (windowed, the `windowed` patch); `Clear2` of target and Z.
+2. Target's code: the calls come from MGameD3D / MGameGL (patched:
+   `texfmt`, `restoreall`, `zdetach`, `surfmem`), read at run time.
+3. Runs: every drawn frame; outside the simulation step (it can change
+   pictures, not traces). Check: the six native scenarios still match.
+4. What can lie: the oracle's desktop is 24-bit (Xvfb), so its windowed
+   back buffer is 32-bit and the game takes its 32-bit paths (`bgrow`,
+   `anydepth`); the facade said 16-bit. Pixel centres (D3D integer,
+   GL half), wined3d's fog and filtering choices: pictures are compared
+   with a tolerance, not bit for bit.
+5. Result: (a) the native ddraw record equals the oracle's on probe for
+   the calls that carry content (states, transforms, vertex hashes,
+   viewports, clears), ids normalised; (b) native shots against the
+   oracle's shots of the same step, `compare -metric RMSE`, tolerance
+   stated after the first measurements; a deliberate fault (no texture)
+   must fail.
+6. Recorded here, then docs/game/musashi.md § Rendering and src/dx6/README.
+
+**Plan:**
+1. The native record: `src/dx6` writes `<out>/ddraw.txt` in ddrec's
+   format when `SR2D_STEPS` is set; `tests/oracle/ddrec_compare.py`; ddrec
+   records v1 Lock/Unlock too (texture pixel hashes).
+2. `src/hal` picture interface (textures, draw, clear, present);
+   `platform/linux/gfx_gl.c` on the GL 2.1 / ES 2.0 subset (SDL3);
+   transforms, viewport and fog factor computed once in `src/dx6`.
+3. 2D (logos, title), then 3D (attract, SALU), then menus' text (GDI).
+4. Shots natively (`shot.req` as the hook does) and their comparison.
+
+**Where it stands (2026-10-31 evening):** steps 1, 2 and 4 done, step 3
+largely. The native game draws on GL (llvmpipe under Xvfb). Its calls
+equal the oracle's on probe and menus (`ddrec_compare.py`). Shots
+(`shots_compare.py`, tolerance RMSE 0.01) of `traces/gl_native2`:
+- probe: f600–f1800 pixel-identical, the race f2100 514 px (0.7 %), the
+  publisher logo f300 (VendorLogo) 15 453 px (8 %, question #21);
+- SALU: gallery identical, race 0.2 %, lap1 0.2 %, end 1 %, the MODE
+  SELECT shot 2.7 %;
+- attract: 0.7–4 % (the six demos' screens);
+- menus: RECORDS identical, MODE SELECT 2.4 % (15 413 px, ±1 level of 5
+  bits: the 1:1 tiles' sampling, #21), OPTIONS 2.9 %, CAR SETTINGS 6 %.
+Traces of the four still equal their baselines.
+
+**Next:** question #21 (read wined3d's position fixup for offscreen
+rendering in the pinned Wine's source; a 1:1 test tile; OPTIONS' gap is
+its tiled background's lines); CAR SETTINGS: the turning car in the
+centre differs, the rest is the tiles: find what turns it (a clock mselect
+reads itself, outside the lockstep? `logcalls`, the ddraw record's
+transforms on both sides); GDI text on SDL3_ttf; a deliberate fault in
+`shots_compare.py` (a missing texture must fail); shots of arcade,
+champ10_1 and the CAR demos (their scenarios have none yet).
+
+**Known:** the facade's answers can change the game's own state (the
+32-bit display; reference counts shared by a surface and its texture, as
+ddraw does); win32hle's FreeLibrary did not unload (PCR-19); MGameD3D's
+texture table is per slot; the record shows any such divergence as a
+first differing step.
