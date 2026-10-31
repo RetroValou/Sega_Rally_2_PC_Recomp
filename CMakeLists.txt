@@ -29,5 +29,13 @@ target_include_directories(test_dx6 PRIVATE src/dx6)
 target_link_libraries(test_dx6 PRIVATE m)
 add_test(NAME dx6 COMMAND test_dx6)
 
+# the performance probe's arithmetic (src/hal/prof.h; built into the PS Vita
+# binary only with `make -C platform/vita PROF=1`)
+add_executable(test_prof tests/unit/test_prof.c platform/common/prof.c)
+target_compile_definitions(test_prof PRIVATE SR2_PROF)
+target_include_directories(test_prof PRIVATE src/hal)
+target_link_libraries(test_prof PRIVATE m)
+add_test(NAME prof COMMAND test_prof)
+
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME replay_metrics COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/test_replay_metrics.py)

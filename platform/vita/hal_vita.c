@@ -13,6 +13,7 @@
 #include <psp2/ctrl.h>
 #include "hal.h"
 #include "gl_host.h"
+#include "prof.h"
 
 const uint8_t *sr2_harness_keys(void);   /* platform/common/harness.c */
 
@@ -60,6 +61,27 @@ void hal_pump(void)
         keys[DIK_LEFT] = 0x80;
     if (pad.lx > 128 + 48)
         keys[DIK_RIGHT] = 0x80;
+#ifdef SR2_PROF
+    /* the probe (src/hal/prof.h): SELECT alone, released, reports and opens a
+     * new window; SELECT held with RIGHT / LEFT picks the next / previous
+     * ablation, with DOWN none. The game sees those d-pad presses too. */
+    static unsigned prev;
+    static int used;
+    unsigned pressed = pad.buttons & ~prev;
+    if (pad.buttons & SCE_CTRL_SELECT) {
+        if (pressed & SCE_CTRL_RIGHT)
+            sr2_prof_next_mode(1), used = 1;
+        else if (pressed & SCE_CTRL_LEFT)
+            sr2_prof_next_mode(-1), used = 1;
+        else if (pressed & SCE_CTRL_DOWN)
+            sr2_prof_next_mode(0), used = 1;
+    } else if (prev & SCE_CTRL_SELECT) {
+        if (!used)
+            sr2_prof_mark();
+        used = 0;
+    }
+    prev = pad.buttons;
+#endif
 }
 
 int hal_quit_requested(void)

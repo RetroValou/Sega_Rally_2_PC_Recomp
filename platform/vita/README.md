@@ -43,3 +43,80 @@ application writes `ux0:data/sr2/sr2.log` from its first instruction on
 Controls: d-pad arrows (UP gear down, DOWN gear up in a race), cross and
 START enter, circle escape, R accelerate, L brake, triangle view, left
 stick steers.
+
+## Profiling
+
+`make -C platform/vita PROF=1 -j8` builds the same game with a performance
+probe (`src/hal/prof.h`, `platform/common/prof.c`; the title reads "(test
+prof)"). It is off by default: without `PROF=1` no probe code is compiled
+(the code of `src/dx6/d3d.c`, `platform/gl/gfx_gl.c` and `hal_vita.c` was
+compared with and without the patch on the host compiler: identical). Changing `PROF` rebuilds only the few objects
+that see it, not the lifts.
+
+The report goes to `ux0:data/sr2/sr2.log`, three lines per window of 120
+frames (`interval`), each starting with `[prof]`:
+
+```
+[prof] #3 (window) mode=none mask=0x0 frames=120 fps=23.41 | frame ms avg 42.7 p50 41.9 p95 55.2 p99 61.0 max 70.3 | over 16.7: 120, 33.3: 118, 50: 20
+[prof] cpu ms/frame: guest 18.20 xform 3.10 draw 2.20 clear 0.10 conv 1.40 texup 1.00 read 4.50 write 2.00 finish 0.00 blit 0.30 swap 9.10 | probe 0.40
+[prof] cpu waits on the gpu (swap+read+finish): 13.60 ms = 32% of the frame: GPU-bound likely
+[prof] scene/frame: draws 412 verts 5120 tris 1890 (>25% screen 6.0, near-clipped 12) texups 3.0 (0.04 MB) | screens drawn: all 3.41 blend 1.20 key 0.80 fog 2.10 tex 2.90 noz 0.30
+```
+
+(the numbers are an example, not a measurement)
+
+- **Frame**: the period between two presents, in wall-clock microseconds
+  (`sceKernelGetProcessTimeWide`), with percentiles and the count of frames
+  over 16.7, 33.3 and 50 ms. The time spent printing is never in a frame.
+- **cpu ms/frame**: where the CPU's time goes. `guest` is the rest: the lifted
+  game and win32hle (wall-clock, locks included). `xform` is `d3d_draw`'s
+  vertex work, `draw` the GL state and submission, `conv` the CPU pixel
+  conversions (textures, Lock, Unlock), `texup` the texture uploads, `read`
+  `glReadPixels` of the 640x480 target (it waits for the GPU), `write` the
+  Unlock's upload and draw, `blit` the pass to the 960x544 screen, `swap` the
+  swap. `probe` is the probe's own work (the area computation): subtract it.
+- **cpu waits on the gpu**: `swap + read + finish`. The GPU runs behind the
+  CPU; when the CPU has to wait for it (a full display queue, a readback) the
+  frame is GPU-bound. Over 25 % of the frame it says "GPU-bound likely", under
+  10 % "CPU-bound likely". A heuristic, valid with vsync off, as `hal_init`
+  has it. The GPU's own time is not read: that would need a stall per draw.
+- **scene/frame**: what the game asks of the GPU. `screens drawn` is the area
+  of every triangle in screens of 640x480 (3.0 = every pixel drawn three
+  times), clipped to the scissor by the bounding box, near-clipped triangles
+  not counted; split by state: `blend`, `key` (colour-keyed textures: the
+  shader's `discard`), `fog`, `tex`, `noz` (no depth test: the 2D layers).
+
+Buttons: **SELECT** pressed and released alone closes the window with a
+report (`mark`) and opens a new one: press it when the scene is set up.
+**SELECT held + RIGHT / LEFT** picks the next / previous ablation, **+ DOWN**
+none (the game sees those d-pad presses too). Each ablation removes one cost
+from the same scene, live; the first `settle` frames after a change are
+dropped. Compare the `fps` and the buckets of each against `mode=none`:
+
+| mode | removes | a big gain means |
+|---|---|---|
+| `nodraw` | every `hal_gfx_draw` | the GPU (or the submission) is the limit; what is left is the CPU |
+| `tiny` | the fragments (scissor 1x1), keeps vertices and set-up | the fill rate / fragment shader, not the vertex count |
+| `notex` | the texture fetch | texture bandwidth or cache |
+| `noblend` | blending | the blended layers (`blend` screens) |
+| `nofog` | the fog | nothing, usually |
+| `nodiscard` | the colour key's `discard` (the shader is rebuilt) | `discard` costs the GPU its early depth rejection: the shader needs another way |
+| `nearest` | bilinear filtering | the filtering |
+| `noreadback` | the Lock readback and the Unlock write-back | the 2D background path (`read`, `write`, `conv` buckets) |
+| `noblit` | the 640x480 -> 960x544 pass (the swap stays) | the final scale pass |
+
+The picture is wrong in most of them: they measure, they do not play.
+
+`prof.cfg` next to the exe (`key=value`, `#` comments, all optional):
+`interval=120` frames per report, `settle=30`, `area=1` (0 skips the area
+computation), `csv=N` (each mark also records the next N frames, one row per
+frame, to `prof_frames_<mark>.csv`: for a graph of the spikes),
+`ablate=<mask>` (ablation bits of `prof.h` on from the start, kept on while
+cycling), `sync=1` (a `glFinish` before the swap, timed as `finish`:
+experimental, it depends on vitaGL's `glFinish`; leave it off if the first
+frames hang). The log also gives the clocks the console really runs at
+(arm / bus / gpu / xbar): a measurement at other clocks is another
+measurement.
+
+The unit test of the probe's arithmetic is `tests/unit/test_prof.c`
+(`ctest`, no console needed).

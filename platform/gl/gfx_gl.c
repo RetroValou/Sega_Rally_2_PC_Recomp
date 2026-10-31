@@ -12,6 +12,7 @@
 #include <string.h>
 #include "gl_host.h"
 #include "hal.h"
+#include "prof.h"
 
 /* the GL 2.0 / ES 2.0 entry points beyond GL 1.1, and the framebuffer
  * objects (ES 2.0 core, GL 3.0 or ARB_framebuffer_object) */
@@ -127,6 +128,20 @@ static GLuint program(const char *vs, const char *fs)
     return p;
 }
 
+/* the main program's uniforms (looked up again by the probe's "nodiscard" ablation) */
+static void main_uniforms(void)
+{
+    u_tex = p_glGetUniformLocation(prog, "u_tex");
+    u_has_tex = p_glGetUniformLocation(prog, "u_has_tex");
+    u_tex_alpha = p_glGetUniformLocation(prog, "u_tex_alpha");
+    u_blend = p_glGetUniformLocation(prog, "u_blend");
+    u_ckey = p_glGetUniformLocation(prog, "u_ckey");
+    u_spec = p_glGetUniformLocation(prog, "u_spec");
+    u_fog = p_glGetUniformLocation(prog, "u_fog");
+    u_fog_color = p_glGetUniformLocation(prog, "u_fog_color");
+    u_fog_range = p_glGetUniformLocation(prog, "u_fog_range");
+}
+
 static int current(void)
 {
     if (state == 0) {
@@ -140,15 +155,7 @@ static int current(void)
         fprintf(stderr, "[gfx] %s, %s\n", (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER));
         prog = program(VS, FS);
         blit_prog = program(BLIT_VS, BLIT_FS);
-        u_tex = p_glGetUniformLocation(prog, "u_tex");
-        u_has_tex = p_glGetUniformLocation(prog, "u_has_tex");
-        u_tex_alpha = p_glGetUniformLocation(prog, "u_tex_alpha");
-        u_blend = p_glGetUniformLocation(prog, "u_blend");
-        u_ckey = p_glGetUniformLocation(prog, "u_ckey");
-        u_spec = p_glGetUniformLocation(prog, "u_spec");
-        u_fog = p_glGetUniformLocation(prog, "u_fog");
-        u_fog_color = p_glGetUniformLocation(prog, "u_fog_color");
-        u_fog_range = p_glGetUniformLocation(prog, "u_fog_range");
+        main_uniforms();
         u_blit_tex = p_glGetUniformLocation(blit_prog, "u_tex");
         glGenTextures(1, &target);
         glBindTexture(GL_TEXTURE_2D, target);
@@ -228,6 +235,30 @@ void hal_gfx_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, flo
     glClear((flags & 1 ? GL_COLOR_BUFFER_BIT : 0) | (flags & 2 ? GL_DEPTH_BUFFER_BIT : 0));
 }
 
+#ifdef SR2_PROF
+/* the ablation "nodiscard": the same shader with the colour key's discard
+ * replaced by a write of the texel's alpha (the uniform stays used), rebuilt
+ * when the ablation changes. A fragment shader that can discard may cost the
+ * GPU its early depth rejection; this tells whether the game pays for it. */
+static void prof_variant(void)
+{
+    static int nodiscard;
+    static char fs[4096];
+    int want = PROF_ABL(PROF_ABL_NODISCARD);
+    if (want == nodiscard)
+        return;
+    nodiscard = want;
+    const char *cut = strstr(FS, "discard;");
+    if (want && cut && strlen(FS) + 8 < sizeof fs) {
+        snprintf(fs, sizeof fs, "%.*st.a = 0.0;%s", (int)(cut - FS), FS, cut + 8);
+        prog = program(VS, fs);
+    } else
+        prog = program(VS, FS);
+    main_uniforms();
+    fprintf(stderr, "[gfx] probe: main shader %s its discard\n", want ? "without" : "with");
+}
+#endif
+
 static GLenum blend_factor(int d3d)
 {
     static const GLenum F[] = { GL_ONE, GL_ZERO, GL_ONE, GL_SRC_COLOR, GL_ONE_MINUS_SRC_COLOR, GL_SRC_ALPHA,
@@ -241,20 +272,26 @@ static const GLenum CMP[] = { GL_ALWAYS, GL_NEVER, GL_LESS, GL_EQUAL, GL_LEQUAL,
 void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
-    if (!current() || prim < 1 || prim > 6)
+    if (!current() || prim < 1 || prim > 6 || PROF_ABL(PROF_ABL_NODRAW))
         return;
+#ifdef SR2_PROF
+    prof_variant();
+#endif
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glViewport(0, 0, HAL_GFX_W, HAL_GFX_H);
     glEnable(GL_SCISSOR_TEST);
-    glScissor(s->vp_x, HAL_GFX_H - s->vp_y - s->vp_h, s->vp_w, s->vp_h);
+    if (PROF_ABL(PROF_ABL_TINY))
+        glScissor(0, 0, 1, 1);
+    else
+        glScissor(s->vp_x, HAL_GFX_H - s->vp_y - s->vp_h, s->vp_w, s->vp_h);
     glDepthRange(s->z_min, s->z_max);
     p_glUseProgram(prog);
-    int t = s->texture > 0 && s->texture < MAX_TEX && textures[s->texture] ? s->texture : 0;
+    int t = s->texture > 0 && s->texture < MAX_TEX && textures[s->texture] && !PROF_ABL(PROF_ABL_NOTEX) ? s->texture : 0;
     p_glUniform1f(u_has_tex, t ? 1.0f : 0.0f);
     if (t) {
         glBindTexture(GL_TEXTURE_2D, textures[t]);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, s->tex_linear_mag ? GL_LINEAR : GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, s->tex_linear_min ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, s->tex_linear_mag && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, s->tex_linear_min && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE);
         p_glUniform1i(u_tex, 0);
@@ -263,11 +300,11 @@ void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv
     p_glUniform1f(u_blend, (float)s->tex_blend);
     p_glUniform1f(u_ckey, s->colorkey ? 1.0f : 0.0f);
     p_glUniform1f(u_spec, s->specular ? 1.0f : 0.0f);
-    p_glUniform1f(u_fog, (float)s->fog);
+    p_glUniform1f(u_fog, PROF_ABL(PROF_ABL_NOFOG) ? 0.0f : (float)s->fog);
     p_glUniform4f(u_fog_color, (float)(s->fog_color >> 16 & 255) / 255.0f, (float)(s->fog_color >> 8 & 255) / 255.0f,
                   (float)(s->fog_color & 255) / 255.0f, 1.0f);
     p_glUniform2f(u_fog_range, s->fog_start, s->fog_end);
-    if (s->blend) {
+    if (s->blend && !PROF_ABL(PROF_ABL_NOBLEND)) {
         glEnable(GL_BLEND);
         glBlendFunc(blend_factor(s->src_blend), blend_factor(s->dst_blend));
     } else
@@ -359,6 +396,17 @@ void hal_gfx_present(void)
     static const float QUAD[] = { -1, -1, 0, 1, 0, 0,  1, -1, 0, 1, 1, 0,  -1, 1, 0, 1, 0, 1,  1, 1, 0, 1, 1, 1 };
     if (!current())
         return;
+#ifdef SR2_PROF
+    static int sync = -1;
+    if (sync < 0)
+        sync = sr2_prof_cfg_int("sync", 0);
+    if (sync) {                         /* the GPU's backlog of the game's pass, as a wait of its own */
+        PROF_BEGIN(t_fin);
+        glFinish();
+        PROF_END(PROF_B_FINISH, t_fin);
+    }
+#endif
+    PROF_BEGIN(t_blit);
     int ww = HAL_GFX_W, wh = HAL_GFX_H;
     gl_host_size(&ww, &wh);
     /* the 4:3 picture as large as the window allows, centred */
@@ -385,6 +433,10 @@ void hal_gfx_present(void)
     p_glDisableVertexAttribArray(A_FOG);
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, 6 * sizeof(float), QUAD);
     p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, 6 * sizeof(float), QUAD + 4);
-    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    if (!PROF_ABL(PROF_ABL_NOBLIT))
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    PROF_END(PROF_B_BLIT, t_blit);
+    PROF_BEGIN(t_swap);
     gl_host_swap();
+    PROF_END(PROF_B_SWAP, t_swap);
 }

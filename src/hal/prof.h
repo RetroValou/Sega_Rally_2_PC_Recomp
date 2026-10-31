@@ -1,0 +1,78 @@
+/* prof.h — the performance probe (PS Vita first). Compiled out unless built
+ * with -DSR2_PROF (platform/vita: `make PROF=1`): every macro below is then
+ * empty and PROF_ABL() is the constant 0, so the default build is the one
+ * without a probe. src/ makes no platform call: the clock and the report
+ * live in platform/common/prof.c.
+ *
+ * What it measures (README of platform/vita, "Profiling"):
+ * - the frame period, present to present, with min / avg / p50 / p95 / p99 / max;
+ * - where the CPU's wall time goes, per frame, in buckets (PROF_B_*): the
+ *   rest of the frame is "guest" (the lifted game and win32hle);
+ * - what the scene asks of the GPU: draws, vertices, triangles, and the
+ *   screen area submitted (in screens of 640x480: the overdraw), split by
+ *   state (blended, colour-keyed, fogged, textured, no depth test);
+ * - the ablations (PROF_ABL_*): the same scene with one cost removed, live
+ *   (SELECT + d-pad on the console, or prof.cfg), to find what the GPU pays for.
+ * The GPU's own time cannot be read from here without stalling it: the CPU's
+ * wait in the swap and in the readbacks is what shows a GPU-bound frame. */
+#ifndef SR2_PROF_H
+#define SR2_PROF_H
+
+enum {                                  /* where the CPU's time goes */
+    PROF_B_XFORM,                       /* d3d_draw: vertices to clip space (CPU) */
+    PROF_B_DRAW,                        /* hal_gfx_draw: GL state and submission */
+    PROF_B_CLEAR,                       /* hal_gfx_clear */
+    PROF_B_CONV,                        /* CPU pixel conversions: textures, Lock, Unlock */
+    PROF_B_TEXUP,                       /* hal_gfx_texture: the GL upload */
+    PROF_B_READ,                        /* hal_gfx_read: glReadPixels (waits for the GPU) */
+    PROF_B_WRITE,                       /* hal_gfx_write: upload + full-screen draw */
+    PROF_B_FINISH,                      /* glFinish before the swap (sync=1 only) */
+    PROF_B_BLIT,                        /* hal_gfx_present up to the swap: 640x480 -> screen */
+    PROF_B_SWAP,                        /* the swap: waits for a free buffer (GPU-bound) */
+    PROF_B_COUNT
+};
+
+enum {                                  /* ablations: one cost removed */
+    PROF_ABL_NODRAW     = 1 << 0,       /* no hal_gfx_draw: no GPU work from the scene */
+    PROF_ABL_TINY       = 1 << 1,       /* scissor 1x1: vertices and set-up, no fragments */
+    PROF_ABL_NOTEX      = 1 << 2,       /* no texture fetch */
+    PROF_ABL_NOBLEND    = 1 << 3,       /* blending off */
+    PROF_ABL_NOFOG      = 1 << 4,       /* fog off */
+    PROF_ABL_NODISCARD  = 1 << 5,       /* the shader without its colour-key discard */
+    PROF_ABL_NEAREST    = 1 << 6,       /* nearest filtering */
+    PROF_ABL_NOREADBACK = 1 << 7,       /* no Lock readback, no Unlock write-back */
+    PROF_ABL_NOBLIT     = 1 << 8,       /* no 640x480 -> screen pass (the swap stays) */
+    PROF_ABL_COUNT      = 9
+};
+
+#ifdef SR2_PROF
+#include <stdint.h>
+#include "hal.h"
+
+extern unsigned sr2_prof_ablate_mask;   /* PROF_ABL_* bits in force */
+uint64_t sr2_prof_now(void);            /* microseconds, monotonic */
+void sr2_prof_add(int bucket, uint64_t t0);                 /* += now - t0 */
+void sr2_prof_init(void);               /* reads prof.cfg (the game folder, the cwd); before hal_init */
+void sr2_prof_frame(void);              /* a frame was presented */
+void sr2_prof_mark(void);               /* report now and start a new window */
+void sr2_prof_next_mode(int step);      /* the next / previous ablation (0: none) */
+void sr2_prof_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
+void sr2_prof_texture(int w, int h);    /* a texture uploaded */
+int sr2_prof_cfg_int(const char *key, int dflt);
+
+#define PROF_BEGIN(t)       uint64_t t = sr2_prof_now()
+#define PROF_END(b, t)      sr2_prof_add((b), (t))
+#define PROF_ABL(bit)       ((sr2_prof_ablate_mask & (unsigned)(bit)) != 0)
+#define PROF_FRAME()        sr2_prof_frame()
+#define PROF_DRAW(s, prim, v, nv, idx, ni)  sr2_prof_draw((s), (prim), (v), (nv), (idx), (ni))
+#define PROF_TEXTURE(w, h)  sr2_prof_texture((w), (h))
+#else
+#define PROF_BEGIN(t)       ((void)0)
+#define PROF_END(b, t)      ((void)0)
+#define PROF_ABL(bit)       0
+#define PROF_FRAME()        ((void)0)
+#define PROF_DRAW(s, prim, v, nv, idx, ni)  ((void)0)
+#define PROF_TEXTURE(w, h)  ((void)0)
+#endif
+
+#endif

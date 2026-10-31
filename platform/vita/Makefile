@@ -7,6 +7,10 @@
 # (never committed). Output: build/vita/sr2.vpk: it holds the lifted game
 # code, game-derived like generated/ (rules.md #8): never distributed.
 #   make -C platform/vita [-j8]
+# With PROF=1 the build carries the performance probe (src/hal/prof.h,
+# platform/common/prof.c; README.md "Profiling"); off by default. Switching
+# PROF rebuilds the few objects that see it, not the lifts.
+#   make -C platform/vita PROF=1 -j8
 ROOT    := ../..
 VITASDK ?= /usr/local/vitasdk
 PREFIX  := $(VITASDK)/bin/arm-vita-eabi-
@@ -22,6 +26,9 @@ OBJ     := $(OUT)/obj
 RT_H    := $(PCR)/recomp32/recomp_types.h
 COMMON  := $(ROOT)/platform/common
 TITLE_ID ?= SRCH00002
+PROF     ?= 0
+PROF_DEF := $(if $(filter 1,$(PROF)),-DSR2_PROF)
+TITLE    := SEGA Rally 2 (test$(if $(PROF_DEF), prof))
 
 ARCH    := -mcpu=cortex-a9 -mfpu=neon -mthumb
 FP      := -g -ffp-contract=off -fno-fast-math
@@ -42,12 +49,13 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl
+INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
+OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o)
 
 all: $(OUT)/sr2.vpk
 
@@ -57,7 +65,7 @@ $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
 $(OUT)/sr2.vpk: $(OUT)/eboot.bin
-	$(VITASDK)/bin/vita-mksfoex -s TITLE_ID=$(TITLE_ID) -d ATTRIBUTE2=12 "SEGA Rally 2 (test)" $(OUT)/param.sfo
+	$(VITASDK)/bin/vita-mksfoex -s TITLE_ID=$(TITLE_ID) -d ATTRIBUTE2=12 "$(TITLE)" $(OUT)/param.sfo
 	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< $@
 
 # the exe's lift
@@ -96,7 +104,13 @@ $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -w $(ARCH) $(FP) $(GUEST) -DHLE_NO_TTF -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
-SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
+# the probe's switch, a file that changes only when PROF does
+$(OUT)/prof.flag: FORCE
+	@mkdir -p $(OUT)
+	@echo '$(PROF_DEF)' | cmp -s - $@ || echo '$(PROF_DEF)' > $@
+FORCE:
+
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/platform/gl/gl_host.h $(OUT)/prof.flag
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
@@ -113,7 +127,11 @@ $(OBJ)/main.o $(OBJ)/hal_vita.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
 
+$(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+
 clean:
 	rm -rf $(OUT)
 
-.PHONY: all clean
+.PHONY: all clean FORCE

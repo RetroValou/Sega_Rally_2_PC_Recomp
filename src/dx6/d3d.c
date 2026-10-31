@@ -23,6 +23,7 @@
 #include <string.h>
 #include "win32hle.h"
 #include "hal.h"
+#include "prof.h"
 #include "dx6.h"
 #include "d3d_math.h"
 
@@ -183,6 +184,7 @@ static int upload(uint32_t s)
     const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
     if (!w || !h || w > 2048 || h > 2048 || !mem || (bpp != 2 && bpp != 4))
         return 0;
+    PROF_BEGIN(t_conv);
     for (uint32_t y = 0; y < h; y++)
         for (uint32_t x = 0; x < w; x++) {
             const uint8_t *p = mem + y * pitch + x * bpp;
@@ -197,7 +199,11 @@ static int upload(uint32_t s)
             o[2] = (uint8_t)d3d_channel(px, bm);
             o[3] = (uint8_t)d3d_channel(px, am);
         }
+    PROF_END(PROF_B_CONV, t_conv);
+    PROF_BEGIN(t_up);
     MEM32(s + S_HAL) = (uint32_t)hal_gfx_texture((int)MEM32(s + S_HAL), (int)w, (int)h, rgba);
+    PROF_END(PROF_B_TEXUP, t_up);
+    PROF_TEXTURE((int)w, (int)h);
     MEM32(s + S_DIRTY) = 0;
     return (int)MEM32(s + S_HAL);
 }
@@ -215,18 +221,22 @@ static int is_target(uint32_t s)
 
 void d3d_surface_locked(uint32_t s)
 {
-    if (!is_target(s) || hal_gfx_ready())
+    if (!is_target(s) || hal_gfx_ready() || PROF_ABL(PROF_ABL_NOREADBACK))
         return;
     uint32_t bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
     uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
     uint8_t *mem = (uint8_t *)hle_ptr(MEM32(s + S_MEM));
+    PROF_BEGIN(t_read);
     hal_gfx_read(target);
+    PROF_END(PROF_B_READ, t_read);
+    PROF_BEGIN(t_conv);
     for (uint32_t y = 0; y < HAL_GFX_H; y++)
         for (uint32_t x = 0; x < HAL_GFX_W; x++) {
             const uint8_t *c = target + 4 * (y * HAL_GFX_W + x);
             uint32_t px = d3d_pack(c[0], rm) | d3d_pack(c[1], gm) | d3d_pack(c[2], bm);
             memcpy(mem + y * pitch + x * bpp, &px, bpp);
         }
+    PROF_END(PROF_B_CONV, t_conv);
 }
 
 void d3d_surface_written(uint32_t s)
@@ -234,11 +244,12 @@ void d3d_surface_written(uint32_t s)
     if (MEM32(s + S_CAPS) & DDSCAPS_TEXTURE)
         MEM32(s + S_DIRTY) = 1;
     else if (is_target(s)) {
-        if (hal_gfx_ready())
+        if (hal_gfx_ready() || PROF_ABL(PROF_ABL_NOREADBACK))
             return;
         uint32_t bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
         uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
         const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
+        PROF_BEGIN(t_conv);
         for (uint32_t y = 0; y < HAL_GFX_H; y++)
             for (uint32_t x = 0; x < HAL_GFX_W; x++) {
                 uint32_t px = 0;
@@ -249,7 +260,10 @@ void d3d_surface_written(uint32_t s)
                 o[2] = (uint8_t)d3d_channel(px, bm);
                 o[3] = 255;
             }
+        PROF_END(PROF_B_CONV, t_conv);
+        PROF_BEGIN(t_write);
         hal_gfx_write(target);
+        PROF_END(PROF_B_WRITE, t_write);
     } else if (!(MEM32(s + S_CAPS) & DDSCAPS_PRIMARYSURFACE))
         once("a surface written that is neither a texture nor the render target: not drawn");
 }
@@ -354,6 +368,7 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     }
     if (fvf & 0x10)
         once("lit vertices (a normal): drawn white, no lighting");
+    PROF_BEGIN(t_xform);
     float vx, vy, vw, vh, clip[4], minz, maxz;
     viewport_of(&vx, &vy, &vw, &vh, clip, &minz, &maxz);
     if (pos == 0x2 && wvp_dirty) {
@@ -394,7 +409,11 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     }
     hal_draw_state s;
     draw_state(&s, pos == 0x4, vx, vy, vw, vh, minz, maxz);
+    PROF_END(PROF_B_XFORM, t_xform);
+    PROF_DRAW(&s, (int)prim, v, (int)nv, idx ? (const uint16_t *)hle_ptr(idx) : NULL, (int)ni);
+    PROF_BEGIN(t_draw);
     hal_gfx_draw(&s, (int)prim, v, (int)nv, idx ? (const uint16_t *)hle_ptr(idx) : NULL, (int)ni);
+    PROF_END(PROF_B_DRAW, t_draw);
 }
 
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z)
@@ -402,13 +421,16 @@ void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t
     (void)vp;
     if (hal_gfx_ready())
         return;
+    PROF_BEGIN(t_clear);
     for (uint32_t i = 0; i < n && rects; i++) {
         const int32_t *r = (const int32_t *)hle_ptr(rects + 16 * i);
         hal_gfx_clear(r[0], r[1], r[2], r[3], (int)(flags & 3), color, z);
     }
+    PROF_END(PROF_B_CLEAR, t_clear);
 }
 
 void d3d_present(void)
 {
     hal_gfx_present();
+    PROF_FRAME();
 }

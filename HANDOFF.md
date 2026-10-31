@@ -380,3 +380,4 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   without a trace (only `out/hook_error.txt` says so); noise.py checks.
 - Long oracle runs with the laptop free to sleep: a suspend kills every
   running game as stalled; inhibit idle sleep and keep the lid open.
+

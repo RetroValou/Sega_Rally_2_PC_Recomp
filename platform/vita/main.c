@@ -14,6 +14,7 @@
 #include "host.h"
 #include "win32hle.h"
 #include "hal.h"
+#include "prof.h"
 
 #define GAME_DIR "ux0:data/sr2"
 #define EXE "SEGA RALLY 2.exe"
@@ -80,6 +81,12 @@ int main(void)
     scePowerSetBusClockFrequency(222);
     scePowerSetGpuClockFrequency(222);
     scePowerSetGpuXbarClockFrequency(166);
+#ifdef SR2_PROF
+    /* a measurement is only worth what the clocks were: say them */
+    fprintf(stderr, "[prof] PROFILING BUILD; clocks MHz: arm %d bus %d gpu %d gpu-xbar %d\n", scePowerGetArmClockFrequency(),
+            scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
+    sr2_prof_init();
+#endif
     dx6_register();
     sr2_shims_register();
     dinput_register();
