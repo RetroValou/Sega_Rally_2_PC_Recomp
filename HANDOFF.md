@@ -69,6 +69,11 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    (pthread-embedded), and win32hle hands its machine lock over in
    sched_yield loops. PROF=1 now counts the game thread's "sleep" and
    "lock"; the back-buffer conversion (35 ms a frame in menus) is fast now.
+   The second profile: in a race the game thread slept 70 ms of a 131 ms
+   frame (lock 0.1 ms, its own work 42 ms). Cause: VitaSDK's sched_yield is
+   pte_osThreadSleep(1) = sceKernelDelayThread(1000), a millisecond asleep
+   per call, and win32hle yields in loops. platform/vita/sched.c replaces it
+   (sceKernelDelayThread(0)); not yet run on the console.
    Next: the owner's new profile, then the lift's speed (`volatile` MEM,
    global registers: RECOMP_LOCAL_REGS exists in pcrecomp, our lift does
    not use it; -O2).
