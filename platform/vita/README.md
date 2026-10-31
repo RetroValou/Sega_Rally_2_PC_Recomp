@@ -27,7 +27,12 @@ GPL-3.0 when distributed. It also holds the lifted game code
 never published.
 
 On the console: VitaShell to install the `.vpk`, `ur0:data/libshacccg.suprx`
-(vitaGL's shader compiler), the game folder copied to `ux0:data/sr2`.
+(vitaGL's shader compiler), the game folder copied to `ux0:data/sr2`:
+the contents of `games/Raw_Comparison/` (the patched game, the
+recompilation target), `SEGA RALLY 2.exe` directly in `ux0:data/sr2/`;
+`music/` (394 MB) and the `*.bak` can be left out (no sound yet). The
+application writes `ux0:data/sr2/sr2.log` from its first instruction on
+(it creates the folder): a missing exe is said there.
 
 Controls: d-pad arrows (UP gear down, DOWN gear up in a race), cross and
 START enter, circle escape, R accelerate, L brake, triangle view, left

@@ -89,7 +89,10 @@ Detail: `study/log/2026-10-31.md`.
   hooks in `gl_host.h`; Linux pictures unchanged); the lift, `src/` and
   win32hle (with PCR-21) compile for ARM; `platform/vita/` builds
   `build/vita/sr2.vpk` (21 MB; text 35 MB, bss 30 MB). Not yet run on a
-  console (no Vita3K here): the owner's test is next.
+  console (no Vita3K here): the owner's test is next. First try on the
+  console: the application returned at once with no log (main quit
+  silently when `ux0:data/sr2` was missing); it now creates the folder
+  and writes `sr2.log` first, naming what is missing.
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,

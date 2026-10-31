@@ -7,6 +7,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
+#include <psp2/io/stat.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/power.h>
 #include "host.h"
@@ -30,9 +31,22 @@ void sr2_harness_start(void);
 
 int main(void)
 {
-    if (chdir(GAME_DIR) || !freopen(GAME_DIR "/sr2.log", "w", stderr))
+    /* the folder and the log first, so that a missing game says so */
+    sceIoMkdir(GAME_DIR, 0777);
+    if (!freopen(GAME_DIR "/sr2.log", "w", stderr))
         sceKernelExitProcess(1);
     setvbuf(stderr, NULL, _IOLBF, 0);
+    fprintf(stderr, "[sr2] PS Vita test build, " __DATE__ " " __TIME__ "\n");
+    if (chdir(GAME_DIR)) {
+        fprintf(stderr, "[sr2] chdir %s failed\n", GAME_DIR);
+        sceKernelExitProcess(1);
+    }
+    FILE *exe = fopen(EXE, "rb");
+    if (!exe) {
+        fprintf(stderr, "[sr2] no %s/%s: copy the game's folder there (platform/vita/README.md)\n", GAME_DIR, EXE);
+        sceKernelExitProcess(1);
+    }
+    fclose(exe);
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
     scePowerSetGpuClockFrequency(222);
@@ -43,6 +57,7 @@ int main(void)
     sr2_harness_register();
     recomp_host_init();
     hle_set_drive('C', GAME_DIR);            /* the game sees C:\ */
+    fprintf(stderr, "[sr2] starting vitaGL (needs ur0:data/libshacccg.suprx)\n");
     hal_init("SEGA Rally Championship 2");
     if (recomp_host_boot_permissive(EXE)) {
         fprintf(stderr, "[sr2] cannot map %s/%s (copy the game there)\n", GAME_DIR, EXE);
