@@ -1,0 +1,37 @@
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -216,12 +216,34 @@
+ void     recomp_hlt(void);
+ void     recomp_set_seg(int sreg, uint32_t selector);
+ 
++#ifdef RECOMP_MEM_PLAIN
++/* Guest memory without volatile: the optimiser may keep a value in a host
++ * register between two accesses, as it would for the guest's own compiler.
++ * Each access is through a type that aliases everything (the guest reads the
++ * same bytes as different types) and has no alignment (x86 code reads
++ * unaligned data: no paired or vector load may be formed from two). Calls
++ * stay barriers, so another guest thread's writes are seen after each yield.
++ * Opt-in: the default keeps every access. */
++typedef uint8_t  __attribute__((may_alias, aligned(1))) recomp_u8_t;
++typedef uint16_t __attribute__((may_alias, aligned(1))) recomp_u16_t;
++typedef uint32_t __attribute__((may_alias, aligned(1))) recomp_u32_t;
++typedef uint64_t __attribute__((may_alias, aligned(1))) recomp_u64_t;
++typedef float    __attribute__((may_alias, aligned(1))) recomp_f32_t;
++typedef double   __attribute__((may_alias, aligned(1))) recomp_f64_t;
++#define MEM8(addr)   (*(recomp_u8_t  *)ADDR(addr))
++#define MEM16(addr)  (*(recomp_u16_t *)ADDR(addr))
++#define MEM32(addr)  (*(recomp_u32_t *)ADDR(addr))
++#define MEM64(addr)  (*(recomp_u64_t *)ADDR(addr))
++#define MEMF(addr)   (*(recomp_f32_t *)ADDR(addr))
++#define MEMD(addr)   (*(recomp_f64_t *)ADDR(addr))
++#else
+ #define MEM8(addr)   (*(volatile uint8_t  *)ADDR(addr))
+ #define MEM16(addr)  (*(volatile uint16_t *)ADDR(addr))
+ #define MEM32(addr)  (*(volatile uint32_t *)ADDR(addr))
+ #define MEM64(addr)  (*(volatile uint64_t *)ADDR(addr))
+ #define MEMF(addr)   (*(volatile float    *)ADDR(addr))
+ #define MEMD(addr)   (*(volatile double   *)ADDR(addr))
++#endif
+ 
+ /* Set 32-bit values in memory (for rep stosd) */
+ static inline void MEMSET32(void* dst, uint32_t val, uint32_t count) {

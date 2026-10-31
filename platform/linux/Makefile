@@ -24,6 +24,11 @@ FP    := -g -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
 # address space (pcrecomp PCR-20), as the PS Vita build has it; a test of it
 # here: make OUT=../../build/linux_window GUEST="-DRECOMP_GUEST_WINDOW=0x8000000u"
 GUEST ?=
+# the lift's own options (speed; parity checked by the traces):
+#   LIFTOPT (default -O1), LIFTDEF=-DRECOMP_LOCAL_REGS (registers as locals,
+#   pcrecomp PCR-23); a build of its own: make OUT=../../build/linux_fast ...
+LIFTOPT ?= -O1
+LIFTDEF ?=
 # SDL3, built from extern/sdl3 into build/sdl3 (design D11); win32hle's SDL2
 # files are left out (hle_omitted.c) and its GDI text has no TrueType
 SDL3  := $(ROOT)/build/sdl3/install/lib/pkgconfig
@@ -53,7 +58,7 @@ define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
 $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O1 -w $(FP) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
@@ -94,7 +99,7 @@ $(OUT)/sr2_static: $(STATIC_OBJS)
 
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -w $(FP) $(WATCH) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)

@@ -108,11 +108,18 @@ main, hal (sceCtrl, vitaGL, `ux0:data/sr2/`), gfx_gl.c's GL calls through
 vitaGL, the portable float mode; a compile check, then a `.vpk`.
 4. The owner tries it on the Vita.
 
-**Paused (owner, 2026-10-31):** the `.vpk` runs on the owner's Vita
-(« ça marche, ça lag »). Left for later: speed (-O2 for the lift, the
-back buffer read every frame, the portable estimates), a joystick for the
-game, sound, a pinned vitaGL build (today VitaSDK's package), its log's
-reach (how far the game went was not read).
+**Stopped until M6 (owner, 2026-10-31, late):** the `.vpk` with the
+sched_yield fix is on the owner's console, not yet measured there.
+What the profiles found (PROF=1, platform/vita/README.md "Profiling"):
+the race at 6-7 fps held 5 steps a frame; the game thread slept 70 of 131
+ms (VitaSDK's sched_yield sleeps 1 ms: platform/vita/sched.c), its own
+work 42 ms; menus spent 35 ms a frame converting the back buffer (fast
+paths in d3d.c, done). Left for M6, in order: the owner's next profile
+with the fix; the lift's speed (pcrecomp PCR-23, registers as locals,
+`LIFTDEF=-DRECOMP_LOCAL_REGS`; PCR-24, guest memory without volatile,
+`-DRECOMP_MEM_PLAIN`, written, never measured; `LIFTOPT=-O2`), each
+checked on Linux by the traces first; a joystick for the game; sound; a
+pinned vitaGL build.
 
 **Where it stood:** step 1 done (`traces/window_probe`,
 `traces/window_replay_salu`: equal to their baselines). Step 2 done:
