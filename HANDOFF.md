@@ -282,6 +282,14 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
 
 ## What not to re-propose
 
+- **Colour key: discarding every texel with alpha < 0.5** (the owner's
+  "black edges" lead, 2026-10-31). Measured worse: probe f2100 514 →
+  1 523 px, SALU end 1 691 → 3 656, attract snwss3 4 650 → 10 486, nothing
+  better. The oracle draws the dim, half-transparent edge texels too
+  (the key is tested on the filtered colour); the shader keeps
+  `a < 0.5 && rgb ≈ 0`. The gaps left are one-pixel shifts (darker and
+  brighter pixels in equal numbers on every shot): question #21.
+
 - Recompiling the unpatched `.bak` originals (D1).
 - Reimplementing the Musashi COM servers natively (D2).
 - A readable or manual decompilation (not the goal).
