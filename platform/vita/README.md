@@ -34,7 +34,9 @@ On the console: VitaShell to install the `.vpk`, `ur0:data/libshacccg.suprx`
 (vitaGL's shader compiler), the game folder copied to `ux0:data/sr2`:
 the contents of `games/Raw_Comparison/` (the patched game, the
 recompilation target), `SEGA RALLY 2.exe` directly in `ux0:data/sr2/`;
-`music/` (394 MB) and the `*.bak` can be left out (no sound yet). The
+the `*.bak` can be left out; `music/` (394 MB) must be there, or the
+`music` patch falls back to the CD (MCI: answered "no device", PCR-22, a
+path no test has run). The
 application writes `ux0:data/sr2/sr2.log` from its first instruction on
 (it creates the folder): a missing exe is said there.
 

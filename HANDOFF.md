@@ -108,7 +108,11 @@ Detail: `study/log/2026-10-31.md`.
   so win32hle's machine-lock state was one for all threads and MGAudio's
   threads ran lifted code at the same time as the main one. Fixed:
   `-Wl,--undefined=pthread_cancel`; main.c checks `__thread` per thread
-  at start. The 1 MB stacks (PCR-21) are kept. Not yet run after the fix.
+  at start. The 1 MB stacks (PCR-21) are kept. After the fix MGAudio's
+  CoCreateInstance succeeds on the console; the next stop was
+  `mciSendCommandA` (FATAL): `music/` had not been copied, so the `music`
+  patch fell back to the CD. `music/` copied; PCR-22 answers MCI with
+  "no such device".
 - **The picture (M3), started with the owner's go.** `src/dx6` draws on
   OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
   `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,

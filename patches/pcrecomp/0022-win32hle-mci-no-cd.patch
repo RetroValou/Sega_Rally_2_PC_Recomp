@@ -1,0 +1,20 @@
+--- a/runtime/win32hle/winmm.c
++++ b/runtime/win32hle/winmm.c
+@@ -126,6 +126,9 @@
+ /* --- MCI (CD audio / command strings): not available --- */
+ static void m_mciSendStringA(void)     { RET(MMSYSERR_ERROR, 4); }
+ static void m_mciGetErrorStringA(void) { RET(0, 3); }          /* FALSE: no string */
++/* (device, message, flags, params): no CD-audio device either; the answer
++ * a machine without one gives an MCI_OPEN (MCIERR_INVALID_DEVICE_NAME) */
++static void m_mciSendCommandA(void)    { RET(263, 4); }
+ 
+ /* --- mmio: RIFF files (WAVs) for reading ---
+  * A file is read whole into memory at mmioOpenA, or a caller's buffer is
+@@ -285,6 +288,7 @@
+     { "waveOutGetNumDevs",      m_waveOutGetNumDevs },
+     { "waveOutGetDevCapsA",     m_waveOutGetDevCapsA },
+     { "mciSendStringA",         m_mciSendStringA },
++    { "mciSendCommandA",        m_mciSendCommandA },
+     { "mciGetErrorStringA",     m_mciGetErrorStringA },
+     { 0, 0 }
+ };
