@@ -11,6 +11,7 @@ win32hle's COM objects in guest memory; talks to the platform through
 | `dxrec.c` | the native ddraw record (docs/testing/ddraw-record.md), compared with the oracle's by `tests/oracle/ddrec_compare.py` |
 | `dx6.h` | the objects' layout and what the three share |
 | `dinput.c` | DirectInput 5 / 2A: keyboard, mouse, one joystick per game pad (`src/hal`); in a test run the scenario's keys and no pad, as the oracle |
+| `xinput.c` | XInput (`XInputGetState`, `XInputSetState`) for sr2-patcher's xinput patch: one XInput pad per game pad (`src/hal`), no rumble; in a test run no pad, as the oracle |
 
 DirectSound is answered "no device" (`platform/common/shims.c`), as in the
 oracle; the real one is M5. DirectPlay (network) is M7.

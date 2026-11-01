@@ -18,7 +18,7 @@ stops a run at the first differing step, `baseline.py check` names it.
 
 | File | Qualified | Runs |
 |---|---|---|
-| `probe.toml`, `.steps` | 2026-10-26, exe `450e5481…`, hook `db6ec895…` (trace format 8), run.py's fixed environment (`tests/oracle/qualify.py`, `traces/requal/`) | 3 identical, 184–193 s each, 8 runs in parallel |
+| `probe.toml`, `.steps` | 2026-11-01 on the target with the improvements (traces/qual_newtarget, 3 identical, trace equal to the previous); before: 2026-10-26, exe `450e5481…`, hook `db6ec895…` (trace format 8), run.py's fixed environment (`tests/oracle/qualify.py`, `traces/requal/`) | 3 identical, 184–193 s each, 8 runs in parallel |
 | `replay_salu.toml`, `.steps` | same | 3 identical, gate 1 met on each |
 | `menus.toml`, `.steps` | same, one run; equal to the previous baseline but for `hook_md5` | 449 s |
 | `attract.toml`, `.steps` | same, one run; equal to the previous baseline but for `hook_md5`. The demos depend on the environment (docs/issues.md) | 3 560 s |

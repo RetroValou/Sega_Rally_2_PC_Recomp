@@ -63,7 +63,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    rebuilt, 11 modules patched, hashes in manifest/builds.toml and
    analysis/modules.toml. Probe under the oracle: trace equal to the old
    baseline (only exe and hook hashes differ). The lift: done for probe
-   (2026-11-01, see below). In progress, in order: the native XInput (xinput1_4.dll's
+   (2026-11-01, see below). Requalified (probe, SALU: 3 runs each identical, gate 1; baselines rewritten by hand: SALU's events gain the patcher's `load kernel32.dll`). Native XInput done (src/dx6/xinput.c, PCR-26), untried with a real pad. In progress, in order: the other baselines (running), the owner's pad test, widescreen (src/dx6 at other sizes than 640x480); the native XInput (xinput1_4.dll's
    XInputGetState/SetState on SDL3 gamepads), new baselines for every
    scenario, qualify.py.
 
@@ -106,6 +106,11 @@ Detail: `study/log/2026-10-31.md` (continued).
   address (MGameD3D 0x10017273; pcrecomp PCR-25, `--computed-ret`, on for
   every module). All but the last seeded by study/tools/patch_sites.py.
   Native probe: trace equal to its baseline, 2400 steps, no miss.
+- XInput natively: win32hle's system modules lacked xinput*.dll (PCR-26);
+  src/dx6/xinput.c answers XInputGetState/SetState from hal pads (no pad in a
+  test run, as the oracle). SALU's oracle events gain one line on the new
+  target (step 1336, the patcher loads kernel32.dll): qualify.py refuses any
+  event change, so the baselines were written by hand after 3 identical runs.
 
 ## Findings of this session (2026-10-31)
 

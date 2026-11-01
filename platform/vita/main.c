@@ -46,6 +46,7 @@ static int tls_per_thread(void)
 
 void sr2_shims_register(void);           /* platform/common/shims.c */
 void dinput_register(void);              /* src/dx6/dinput.c */
+void xinput_register(void);              /* src/dx6/xinput.c */
 void dx6_register(void);                 /* src/dx6/dx6.c */
 void sr2_harness_register(void);         /* platform/common/harness.c */
 void sr2_harness_start(void);
@@ -90,6 +91,7 @@ int main(void)
     dx6_register();
     sr2_shims_register();
     dinput_register();
+    xinput_register();
     sr2_harness_register();
     recomp_host_init();
     hle_set_drive('C', GAME_DIR);            /* the game sees C:\ */

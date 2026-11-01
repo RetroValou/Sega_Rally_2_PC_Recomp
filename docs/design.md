@@ -147,7 +147,7 @@ src/                    ═══ RUNTIME, common to all platforms ═══
   trace/                scenario player + state trace (shared with the oracle hook)
   runtime/              guest memory, registers/flags, x87/SSE, indirect dispatch, module loader
   win32/                the Win32 functions actually imported
-  dx6/                  DirectDraw 4 / Direct3D 3 / DirectInput / DirectSound, once, emitting neutral commands
+  dx6/                  DirectDraw 4 / Direct3D 3 / DirectInput / DirectSound, XInput (the patcher's), once, emitting neutral commands
   hal/                  interfaces a platform implements (video, audio, input, files, time, log)
   game/                 native game-specific code: file loader, config, fixes as toggles
   app/                  main loop (fixed 60 Hz, lockstep test mode)
