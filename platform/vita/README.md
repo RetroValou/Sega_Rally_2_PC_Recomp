@@ -12,6 +12,9 @@ make -C platform/vita -j8        # build/vita/sr2.vpk (VitaSDK in /usr/local/vit
 |---|---|
 | `main.c` | starts in `ux0:data/sr2` (the game's files, copied there by the user from their own install), stderr to `ux0:data/sr2/sr2.log`, the newlib heap (192 MB) and an 8 MB main stack |
 | `hal_vita.c` | the buttons as the game's keyboard (bindings of the test install), vitaGL's context for `platform/gl/gfx_gl.c` |
+| `cores.c` | the game's thread on user core 0, every `pthread_create`d thread on core 2 (`--wrap=pthread_create`), core 1 kept for a render thread |
+| `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
+| `prof_wrap.c` | `PROF=1`: the game thread's sleep and lock time |
 | `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/linux` (modules, shims, harness), the `.vpk` |
 
 `--undefined=pthread_cancel` in the link is required: without it
@@ -21,8 +24,15 @@ checks it at start and refuses to run otherwise).
 How it differs from Linux: the guest's memory is a heap window (PCR-20),
 the DLL lifts are linked in, the float mode is portable (design D10: no
 SSE estimate of the host, so replays are "close", not bit-exact), no
-network (PCR-21: Winsock answers nothing), no sound yet, no joystick
+network (PCR-21: Winsock answers nothing), no sound yet
+(`hal_audio_open` answers none: DirectSound "no driver"), no joystick
 offered to the game.
+
+Speed (2026-11-01, a race): the lift at `-O2` with registers as locals and
+plain memory (the Makefile's defaults, parity checked on Linux), 32-bit
+divisions (PCR-27), the game's thread on core 0 and the others on core 2
+(`cores.c`): a step 18.7 ms (was ~37), 12–14 fps. `PROF=1` builds the
+profiling version (`platform/common/prof.c`). Paused until M6 (TODO.md).
 
 **Licence:** this binary links vitaGL, vitaShaRK (LGPL-3.0) and
 SceShaccCgExt (GPL-3.0), the owner's exception to rules.md #11: it is

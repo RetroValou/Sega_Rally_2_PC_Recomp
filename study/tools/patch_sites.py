@@ -16,7 +16,13 @@ the differing runs of .text, the patched jump's target in .sr2, then the
 first instruction boundary of the original code at or after the run's end
 (capstone over the .bak from the run's start).
 
-The jumps that open each .sr2 section (its entry table) are listed too.
+Also seeded, each reached only through a pointer or a computed jump:
+the jumps that open each .sr2 section (its entry table); the patcher's
+functions in .sr2 (a linear sweep: after each `ret`, and direct call
+targets but `call $+5`); the original entry point and exports when the
+patcher moved them into .sr2 (its code jumps back to them). A `ret` to a
+continuation written over the return address is the lifter's business
+(pcrecomp PCR-25, `--computed-ret`).
 
 --write replaces the block between the markers below in each module's
 seeds.txt (study/tools/patch_sites.py), leaving the rest of the file alone.

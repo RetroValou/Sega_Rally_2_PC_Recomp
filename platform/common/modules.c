@@ -94,8 +94,7 @@ static int find_lift(const char *stem, char *out, size_t n)
         char s[256];
         stem_of(e->d_name, s, sizeof s);
         if (!strcasecmp(s, stem) && strstr(e->d_name, ".so")) {
-            snprintf(out, n, "%s/%s", dir, e->d_name);
-            found = 1;
+            found = snprintf(out, n, "%s/%s", dir, e->d_name) < (int)n;   /* 0 if the path does not fit */
             break;
         }
     }

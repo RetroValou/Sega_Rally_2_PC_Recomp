@@ -14,8 +14,8 @@ jobs:
       - name: Tools
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake ninja-build gcc g++
       - name: Build
-        run: cmake -S . -B build/linux -G Ninja && cmake --build build/linux
+        run: cmake -S . -B build/ctest -G Ninja && cmake --build build/ctest
       - name: Unit tests
-        run: ctest --test-dir build/linux --output-on-failure
+        run: ctest --test-dir build/ctest --output-on-failure
       - name: Paths named by the docs
         run: python3 tests/docs/check_paths.py

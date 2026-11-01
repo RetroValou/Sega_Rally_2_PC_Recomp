@@ -10,8 +10,9 @@ step by step against the game running under Wine.
   Pentium III build *as patched by [sr2-patcher](https://github.com/pairomaniac/sr2-patcher)*
   with the patch list of [`manifest/raw-comparison.toml`](manifest/raw-comparison.toml),
   i.e. exactly `games/Raw_Comparison/`. Those patches already make the game
-  work on modern systems (no disc, crash fixes, surfaces, text); we recompile
-  them along with the rest instead of rediscovering them.
+  work on modern systems (no disc, crash fixes, surfaces, text) and add
+  improvements (gamepad, widescreen, music from files); we recompile them
+  along with the rest instead of rediscovering them.
 - **What counts: the behaviour.** The recompiled game must behave like the
   patched game running under Wine: same simulation step by step, same
   inputs, same pictures within a stated tolerance. Reproducing the original
@@ -28,14 +29,25 @@ project builds everything else from them, locally.
 
 ```bash
 # put the two disc images in games/ISO/ (disc 1 .iso or .cue/.bin, disc 2 .cue/.bin)
-./scripts/setup.py                 # tools into extern/ (Wine, Ghidra, venv, SDL3, patcher)
+./scripts/setup.py                 # tools into extern/ (Wine, Ghidra, venv, SDL3, pcrecomp, patcher)
                                    # + games/ISO -> games/Raw_Comparison
 ./scripts/setup.py --check
 
-tests/oracle/run.py tests/oracle/scenarios/probe.txt        # run the patched game under Wine, headless
-tests/oracle/compare.py traces/probe/<run A> traces/probe/<run B>
-cmake -S . -B build/linux -G Ninja && cmake --build build/linux && ctest --test-dir build/linux
+extern/venv/bin/python scripts/build.py   # lift every module, build the native game: build/linux/sr2
+
+# the oracle: the patched game under Wine, headless; then the native build on the same scenario
+tests/oracle/run.py tests/oracle/scenarios/probe.txt --out traces/probe_o
+tests/oracle/run.py tests/oracle/scenarios/probe.txt --target recomp --out traces/probe_n
+tests/oracle/baseline.py check traces/probe_n           # equal to the committed baseline?
+
+# the unit tests (no game needed)
+cmake -S . -B build/ctest -G Ninja && cmake --build build/ctest && ctest --test-dir build/ctest
 ```
+
+To play the native build, run it from a copy of the game folder (a test
+slot's, `build/slots/slot<k>/game/`, made by any run): keyboard and pad
+(XInput), sound, and the resolution set in Options (the patcher's
+widescreen). It never writes to `games/Raw_Comparison/`.
 
 Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/), and the
 system packages `setup.py` lists (Xvfb, ImageMagick, ffmpeg, mingw-w64,
@@ -52,7 +64,7 @@ portable build is installed into `extern/wine/`.
 | [`docs/testing/oracle.md`](docs/testing/oracle.md) | running and comparing the patched game and the recompiled game |
 | `study/` | the study half: notes, analysis tools, Ghidra scripts, open questions |
 | `analysis/` | proven, machine-readable facts read by the recompiler |
-| `tools/`, `src/`, `platform/` | the recompilation half (pipeline, runtime, Linux layer) |
+| `tools/`, `src/`, `platform/` | the recompilation half: the lifter's driver, the system APIs (`src/dx6`: DirectDraw, Direct3D, DirectInput, XInput, DirectSound), the platforms (`platform/linux`, `platform/vita`) |
 | `tests/` | the test levels (`tests/README.md`): unit, level 0, level 2 (`emu/`), the oracle and level 3 (`oracle/`), the progress report |
 | [`HANDOFF.md`](HANDOFF.md) | state of the work and next steps |
 | [`TODO.md`](TODO.md) | everything that remains, in order |

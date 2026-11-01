@@ -434,3 +434,298 @@ the ddraw recorder deterministic (two records identical).
 - [x] Requalification after the hook changes (2026-10-26, hook
       `db6ec895…`; arcade and champ10_1 baselines written).
 
+## Finished TODO items: M3 (closed 2026-11-01)
+
+Moved from TODO.md as they were. M3 is closed by the owner's decision of
+2026-11-01: the small picture differences left (question #21's residue)
+are accepted and go to the final polishing phase. The importer and
+`src/runtime` items were superseded by D9 (win32hle, owner 2026-10-26):
+win32hle maps the modules and hosts the guest; they were never built.
+
+### M3 spike — native host to the title screen (done 2026-10-26: docs/m3-spike.md)
+
+- [x] The lifted game natively to Title and beyond (win32hle, platform/linux,
+      the src/dx6 facade); traces equal the oracle on probe, SALU (gate 1)
+      and menus; arcade, championship and attract equal but for heap
+      pointers (RNG identical every step).
+- [x] Blockers and costs, SEH / C++ exceptions / threads / COM: docs/m3-spike.md.
+- [x] design.md §7: M3 estimated at 5–8 weeks.
+- [x] D9: win32hle kept for the Win32 base (owner, 2026-10-26).
+
+### M3 — native boot (5–8 weeks, docs/m3-spike.md)
+
+- [ ] The importer (`tools/importer`): maps every module at its fixed base
+      (D12) into `generated/image/`.
+- [ ] `src/runtime`: guest memory at the original addresses, the address →
+      function table (fallback hits logged), SEH and C++ exceptions,
+      threads. pcrecomp's `native32` host (MSVC-only) as reference or base.
+- [ ] `src/win32`: the Win32 subset the import census measured; file loader.
+- [ ] `src/dx6`: DirectDraw 4 and Direct3D 3 emulating the fixed-function
+      pipeline with our own shaders on the OpenGL 2.1 / GLES 2.0 subset
+      (D11), checked against the ddraw recorder's corpus. **Started
+      2026-10-31** (study/wip.md): the game draws natively; its calls equal
+      the oracle's (probe, menus); shots within 1 % RMSE but for MODE
+      SELECT and the screens with 1:1 tiles (question #21), CAR SETTINGS,
+      OPTIONS. Left: those (#21, CAR SETTINGS part of it), every
+      scenario's shots. The shot comparison's deliberate fault: done
+      (2026-10-31: all 7 probe shots fail with no texture).
+- [ ] `platform/linux`: SDL3 + OpenGL; deterministic pictures with llvmpipe.
+      2026-10-31: `gfx_gl.c` (a 640x480 FBO, one shader); win32hle unloads
+      DLLs (PCR-19).
+- [x] A build system for the lifted C and the runtime. 2026-11-01:
+      `scripts/build.py [--platform linux|vita] [--relift]` lifts what is
+      missing (tools/lifter/lift.py per module of analysis/) then makes the
+      platform. From scratch (no generated/, no build/linux): 3 min 26 s
+      with -j12, the 159 C files identical to the previous lift, probe's
+      trace equal and its 7 shots identical.
+- [ ] Title and menus natively, traces equal (traces done in the spike;
+      the picture and the controls remain).
+- [x] Keyboard **and gamepad** from SDL into the DirectInput facade (the
+      game takes both, owner 2026-10-26): 2026-10-26, the virtual pad seen
+      and polled by MGInput; the scenario's keys also posted as WM_KEYDOWN /
+      WM_KEYUP natively, as the hook does. Left: a real pad's mapping
+      checked in a race; the player's keys as messages (play mode).
+- [x] The noise map for cars 1–3 and the car table, then new baselines:
+      2026-10-27, 688 car + 1 834 data masks; natively all six scenarios
+      match the oracle.
+
+## Session findings moved from HANDOFF.md (2026-10-26 to 2026-10-31)
+
+As HANDOFF.md had them; session detail in study/log/.
+
+### Findings of this session (2026-10-31)
+
+Detail: `study/log/2026-10-31.md`.
+- **PS Vita, step 1: the guest's memory fits.** Natively the game reserves
+  55.5 MB of guest memory between `0x400000` and `0x13590000`, 21 MB
+  touched (SALU, smaps); the host process is 167 MB, mostly Mesa. pcrecomp
+  PCR-20 gives win32hle a third memory model, a window of the host's heap
+  (`RECOMP_GUEST_WINDOW`); with 128 MB on Linux probe and SALU equal their
+  baselines, gate 1 met. `make GUEST=...` builds it; `SR2_RECOMP_BIN`
+  makes run.py launch another native build. gdb cannot attach here
+  (ptrace_scope 1): memory was read from `/proc/<pid>/smaps`.
+- **PS Vita, step 2: no dlopen needed.** `make static` links the 31 DLL
+  lifts into the executable (one relocatable object each, symbols local
+  but `mod_init_<stem>` / `mod_lookup_<stem>`); with the window, probe,
+  SALU and menus equal their baselines.
+- **PS Vita, licence:** vitaGL and vitaShaRK are LGPL-3.0, SceShaccCgExt
+  (vitaShaRK's dependency) GPL-3.0: rule 11 forbade linking them while D11
+  named vitaGL. Owner's decision: an exception for the Vita binary only
+  (GPL-3.0 when distributed; the repository stays MIT). Recorded in
+  rules.md #11, D11, THIRD_PARTY.md.
+- **PS Vita, step 3 started:** the renderer is shared (`platform/gl/`,
+  hooks in `gl_host.h`; Linux pictures unchanged); the lift, `src/` and
+  win32hle (with PCR-21) compile for ARM; `platform/vita/` builds
+  `build/vita/sr2.vpk` (21 MB; text 35 MB, bss 30 MB). Not yet run on a
+  console (no Vita3K here): the owner's test is next. First try on the
+  console: the application returned at once with no log (main quit
+  silently when `ux0:data/sr2` was missing); it now creates the folder
+  and writes `sr2.log` first, naming what is missing. The owner's core
+  dump of that run (read with a reader of ours: the notes MODULE_INFO,
+  THREAD_INFO, THREAD_REG_INFO of the gzip'd ELF) stopped in vitaGL's
+  « Splashscreen » thread inside SceGxm: the process quit (no exe) while
+  vitaGL's start-up splash was still drawing. The exe is now checked
+  before vitaGL starts. vita-parse-core was not run (an outside clone).
+  With the game copied: the exe boots and loads DLLs on the console, then
+  MGAudio's CoCreateInstance fails and the guest stack slips by a word
+  (0xDEAD0000 leaks), varying between runs; with 1 MB thread stacks it
+  hung there instead (CPU busy). **Cause: every `__thread` was shared by
+  all threads.** VitaSDK's libgcc emulates TLS and goes per-thread only
+  when `__gthread_active_p()` sees `pthread_cancel`, a weak reference that
+  extracts nothing from libpthread.a; the ELF had `w pthread_cancel` = 0,
+  so win32hle's machine-lock state was one for all threads and MGAudio's
+  threads ran lifted code at the same time as the main one. Fixed:
+  `-Wl,--undefined=pthread_cancel`; main.c checks `__thread` per thread
+  at start. The 1 MB stacks (PCR-21) are kept. After the fix MGAudio's
+  CoCreateInstance succeeds on the console; the next stop was
+  `mciSendCommandA` (FATAL): `music/` had not been copied, so the `music`
+  patch fell back to the CD. `music/` copied; PCR-22 answers MCI with
+  "no such device". **Then the game ran on the console (owner,
+  2026-10-31: « ça marche », slow).** Speed is not the goal now; the Vita
+  build is left there, M3 resumes.
+- **The picture (M3), started with the owner's go.** `src/dx6` draws on
+  OpenGL (`src/dx6/d3d.c` the Direct3D semantics on the CPU,
+  `platform/gl/gfx_gl.c` one shader on the GL 2.1 / ES 2.0 subset,
+  `src/hal` in between; design D11 updated). The native game's calls to
+  DirectX equal the oracle's, content compared (`src/dx6/dxrec.c` writes
+  the record natively, `tests/oracle/ddrec_compare.py`): probe 318 954
+  calls, menus 620 446. Screenshots natively (the harness's `shot.req`)
+  against the oracle's (`tests/oracle/shots_compare.py`): the title
+  screens, RECORDS and SALU's gallery pixel-identical, races under 1 %
+  RMSE, MODE SELECT 2.4 %, the publisher logo (VendorLogo) 8 % (question #21). Traces of
+  probe, SALU, menus, attract still equal their baselines.
+- Findings on the way, each measured: culling is by the winding seen on
+  the screen (inverting it hid the ground); fog runs on the eye-space z,
+  the race's projection has `_34` = 0.906; textures expand by bit
+  replication like wined3d (198, not 197); the back buffer is locked every
+  frame for the `.bg` backgrounds (read back, written back); a texture
+  shares its surface's reference count (ddraw); QueryInterface stubs that
+  wrote nothing; the display is 32-bit as the oracle's desktop.
+- **win32hle never unloaded a DLL** (FreeLibrary stopped at 1): the game
+  frees each screen DLL and loads it again, so natively MODE SELECT came
+  back with its texture slots from the first visit, AdvTelop with stale
+  surface pointers. pcrecomp PCR-19 + `hle_module_unloading` in
+  `platform/common/modules.c`: menus' record then equals the oracle's.
+- `tests/unit/test_dx6.c` (CTest, CI): texel expansion, the TL and
+  clip-volume mappings; a deliberate fault fails it.
+- Attract 7080–7090, records version 3: the native calls equal the
+  oracle's, texture pixels included; whole-vertex hashes had differed only
+  by D3DLVERTEX's reserved dword (heap garbage the game leaves).
+- Question #21 (pixel centres) read in wined3d 10.0's source: under the
+  oracle the half pixel is the GL viewport's origin (clip control), fill
+  fix-up 0; reproducing it bit for bit needs a fractional viewport origin
+  (a test-only path outside D11's subset).
+- The censuses are done: every module substituted under Wine, 25 runs
+  (the six scenarios, the 19 CAR demos; arcade and champ10_1 end on
+  `exit`, the game quitting itself, and count when the whole baseline
+  matches). `study/tools/census.py` → `analysis/<module>/icall_targets.txt`
+  and `imports_used.txt` (the exe: 56 call targets, 35 of 156 imports);
+  catalogs +~260 verified entries.
+- `study/tools/taken.py`: the DLLs' taken code addresses against their
+  lift's dispatch table, 20 gaps left (🔶, none reached), and every
+  module's CreateThread start routines (`thread_starts.txt`, catalog
+  proof `thread-start`): MGAudio's two sound threads (`0x10001b90`,
+  `0x10001bb0`) were missing from both recoveries; seeded, relifted.
+
+### Findings of this session (2026-10-28)
+
+Detail: `study/log/2026-10-28.md`.
+- The 19 CAR PROFILES demos have baselines (two oracle runs per car
+  identical, 38 runs, ~1 h 30 on 8 slots) and **natively all 19 match**,
+  ~4 s each: with the six of 2026-10-27, 25 native regression scenarios.
+  Replay gate 3's CAR half holds natively (state; no picture).
+- With every module substituted under Wine (subst.py, 11 672 functions,
+  19 runs on 8 slots, 491–1 895 s each, ~70 min): all 19 EQUAL their
+  baselines, 70–96 M lifted entries a demo; level 3: exe +50 (1 140),
+  mselect +2 (167). subst.py takes `--scenario car/<car>` (the baseline
+  is the file's stem).
+- The scenarios were cut from 14 550 to ≤ 9 790 steps: each demo ends by
+  itself 2 790–4 890 reads after RETURN and mselect.dll comes back.
+
+### Findings of the session of 2026-10-27
+
+Detail: `study/log/2026-10-27.md`.
+- The noise sweep over whole races (21 runs, then 7 on champ10_1's
+  16295–16296) took the map to 688 car and 1 834 data masks; natively
+  all six scenarios now match the oracle to the end.
+- The trace library held 2 048 masks: the hook and the harness refused
+  the new map (`out/hook_error.txt`) and the game ran on without a
+  trace, so a first requalification was wasted. Limit 8 192; noise.py
+  refuses to write a map that would not fit.
+- platform/linux/Makefile: the generic rule now depends on sr2trace.h and
+  hal.h (harness.o had kept the old struct layout).
+- `run.py` uses 4 slots unless `SR2_SLOTS=8` (or `--slots 8`).
+- The laptop's sleep killed two batches of long runs (idle, then the lid:
+  GNOME suspends on the lid whatever `systemd-inhibit` says). Long runs:
+  under `systemd-inhibit --what=sleep:idle`, lid open, on mains.
+
+### Findings of the session of 2026-10-26
+
+Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
+`study/findings.md`.
+- The substitution bridge became thread-safe (MUSASHI is entered from
+  COM's and Wine's threads); the game found three bridge bugs that
+  bridge_test now covers.
+- PCR-14: an indirect jump from lifted code to real code keeps esp
+  (sr2-patcher's `.sr2` code in MGameD3D). setup.py checks the pcrecomp
+  patch series as a whole.
+- Every DLL catalogued with vtables and exception seeds (crt_tag.py had
+  never read MUSASHI: a Windows path separator); get-EIP targets are not
+  functions.
+- CAR PROFILES (mselect.dll) plays `BINDATA/CAR/<car>.REP`; with the
+  install's save the carousel holds 7 cars.
+- Five modules no scenario runs, explained (docs/game/overview.md).
+- `run.py --record` (a player's keys become a scenario) and guards against
+  heap noise (masks required, environments compared, the slot number out
+  of the env hash). Two false divergences came from a test scenario
+  without masks.
+- Level 2 built (tests/emu/): `capture` in the hook, the original under
+  Unicorn, every module's lift natively on Linux; it found tool bugs only
+  (a return through the same address from deeper; concurrent captures;
+  a module armed twice). The fnstsw residue is the one known difference,
+  narrowly checked; the deliberate fault fails every pure function.
+- Cleanup pass (owner, 2026-10-26): HANDOFF shortened (findings to
+  study/findings.md); `tests/docs/check_paths.py` (every path the docs
+  name exists) found 12 stale paths; entry READMEs (root, src, tools,
+  analysis, tests) were behind the work; vulture in the venv, no orphan
+  script; study/wip.md back to the three open tasks; TODO.md and
+  design.md §7 milestone states brought up to date; the capture events
+  and lists documented; mselect.dll's role seen (✅); the record-mode
+  wrong-turn traces deleted (listed in the log). The local pre-commit
+  hook let SKIP_HANDOFF=0 bypass it: only =1 does now.
+- Level 2 with every module over SALU, menus, arcade, champ10_1: 0 fail,
+  0 broken captures; 1 038 exe and 1 211 DLL functions pass in all.
+- champ10_1's capture stall (step 1623): a region freed by another thread
+  between VirtualQuery and the capture's memcpy faulted the hook; the
+  process exit then spun on a capture lock its own thread held. Pages are
+  read with ReadProcessMemory; sites are claimed under the short locks and
+  captured after; a nested capture on the lock's own thread is skipped.
+- PCR-15: pcrecomp lifted `fdivp`/`fdivrp` with a zero-divisor guard (the
+  dividend came back; the x87 gives ±infinity). Every module relifted.
+- Requalified with the final hook (above); arcade and champ10_1 have
+  baselines.
+- CAR PROFILES with the full-unlock save: 19 cars, position k plays one
+  `BINDATA/CAR` file each (docs/game/replays.md); a scenario per car
+  written (`tests/oracle/scenarios/car/`), not yet run to a baseline.
+- M3 spike, day 1 (2026-10-26): win32hle answers all 156 exe imports;
+  blockers met and passed in order: DLLs mapped as data (PCR-16 hooks,
+  `platform/common/modules.c`), COM classes (each MUSASHI DLL's
+  DllGetClassObject asked in turn: it also loads DLLs Windows would not,
+  MStream and MEvent), `CPUID` a no-op outside MSVC ("CPU Version error",
+  PCR-16), a thread start the catalog missed (MGAudio's `.sr2` music
+  thread `0x1000f21d`: seed + icall proof, catalog 224 → 240), winmm's
+  mixer, DirectInput (a facade of ours). Now: MGInput's device
+  Initialize failed with E_NOINTERFACE (the device type was missing
+  from GetCapabilities). Then: COM classes from the patcher's manifest
+  (`MUSASHI\MUSASHI.manifest`; probing every DLL had given 16 wrong
+  objects from MGInput), the `src/dx6` facade (DirectDraw 4 / Direct3D 3,
+  every method with its argument count, surfaces with guest memory),
+  DirectSound answered as the oracle answers it (no device: measured with
+  `+dsound`), VirtualLock, DisableThreadLibraryCalls, TerminateThread,
+  and MGameD3D's `.sr2` jump back `0x1000443a` seeded (the only one: a
+  static sweep of every `.sr2` section). Natively the game reaches Title
+  and the attract mode.
+- Noise map with races (arcade, champ10_1, attract added to probe and
+  SALU; car.txt 168 → 272 masks, exe_data.txt 992 → 1 430) and the
+  oracle requalified with it (`traces/requal_masks`, `traces/qual`): every
+  pair identical, gate 1 3/3; against the previous runs the RNG, events
+  and shots are identical on all six scenarios, so the references were
+  rewritten by hand (qualify.py refuses when a trace hash changes; here
+  the masks changed it). Natively now **probe, SALU, menus match their
+  baselines** (`baseline.py check` has a native mode: state only);
+  attract, arcade, champ10_1 diverge later (17374, 5973, 11550, cars
+  only, RNG identical): pointer fields that appear later in a race; a
+  noise sweep over whole runs is next.
+- Input natively (`src/hal/hal.h`, `platform/linux/hal_sdl3.c`,
+  `src/dx6/dinput.c`): keyboard from SDL3 as DIK codes; each SDL gamepad a
+  DirectInput 5 joystick (axes, 16 buttons, hat, DIPROP_RANGE,
+  EnumObjects); in a test run the scenario's keys and no pad, as the
+  oracle. Checked: SALU natively still identical (but 34 s instead of
+  10 s with a real window under Xvfb); with `SR2_FAKE_PAD=1` (an SDL
+  virtual pad) MGInput creates the joystick and polls it each step.
+  The harness posts the scenario's keys as WM_KEYDOWN/UP too (the hook's
+  `post_keys`, for the exe's text screens); probe, menus, SALU still match.
+- SDL2 out of the native build (D9's "isolate win32hle's SDL2"): SDL3
+  built from `extern/sdl3` into `build/sdl3` (static); win32hle's
+  screen.c, present.c, ddraw.c, dsound.c, bink.c left out
+  (`platform/common/hle_omitted.c`); its GDI text without TrueType (PCR-18)
+  until SDL3_ttf. SALU natively still meets gate 1.
+- Natively, arcade, championship and attract differ from the oracle only
+  by heap pointers (dumps at 3000 and 12140; RNG identical every step):
+  the noise map masks pointer fields for car 0 as probe and SALU use it,
+  not cars 1–3, the table or the attract's demos. Question #18 likely the
+  same (🔶).
+- Owner's re-plan (2026-10-26): M2b closed, the M3 spike next; the first
+  CAR batch was stopped and its partial runs deleted.
+- CI (`.github/workflows/ci.yml`, rules.md #27 reworded): CMake + CTest
+  (sr2trace, replay_metrics) and check_paths.py; checked on a fresh clone,
+  not yet on GitHub (nothing pushed).
+- `tests/oracle/replay_metrics.py` (owner's step D): divergence,
+  completion, position/speed gaps, time gaps against the header; on two
+  qualification SALU runs: equal, completed, 24/24. Positions need
+  `pos_*`/`vel_*` value regions no committed scenario traces yet.
+- run.py writes `stall.txt` (winedbg `bt all` of the game) when a run
+  stalls, before killing it.
+- Wrong turns: blaming the bridge for subst.py's default `--estimate
+  exact`; blaming the pool, the desktop, the pacing, GL for an unmasked
+  scenario; a "known SSE" category that hid an injected fault.

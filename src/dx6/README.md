@@ -14,5 +14,39 @@ win32hle's COM objects in guest memory; talks to the platform through
 | `xinput.c` | XInput (`XInputGetState`, `XInputSetState`) for sr2-patcher's xinput patch: one XInput pad per game pad (`src/hal`), no rumble; in a test run no pad, as the oracle |
 | `dsound.c` | DirectSound (M5): IDirectSound and IDirectSoundBuffer with a software mixer on `src/hal`'s audio stream; MGSound's effects and the music patch's tracks. Registered only when the game is played: a test run's DirectSoundCreate fails as the oracle's (`platform/common/shims.c`). Derived from pcrecomp's win32hle `dsound.c` (MIT) |
 
-DirectSound is answered "no device" (`platform/common/shims.c`), as in the
-oracle; the real one is M5. DirectPlay (network) is M7.
+In a test run DirectSound is answered "no device"
+(`platform/common/shims.c`), as in the oracle; when the game is played,
+`dsound.c`. DirectPlay (network) is M7.
+
+## What the game uses (the corpus: probe, every step, 345 111 calls)
+
+3D as untransformed vertices (FVF `0x1e2`, `DrawIndexedPrimitive` triangle
+lists) and, for the start-line marshal, `0x112` lit by the device
+(directional and ambient lights, materials by handle); 2D pre-transformed
+(`0x1c4`, `DrawPrimitive` strips); render states 1–4, 7–9, 14, 17–23,
+26–30, 34–38 (linear table fog, start and end in eye units), 40, 41; no
+texture stage state; textures 1555 and 4444 loaded by Lock/Unlock, colour
+key `{0,0}` (SRCBLT) on some; present = `Blt` of the back buffer to the
+primary (windowed, the `windowed` patch); `Clear2` of target and Z; with
+the widescreen patch, a stretched `Blt` of the title's composed picture.
+
+## How it is checked, and what can lie
+
+- The native ddraw record (`SR2D_STEPS`, `dxrec.c`) equals the oracle's on
+  probe and menus for the calls that carry content (states, transforms,
+  vertex hashes, viewports, clears), ids normalised.
+- Shots against the oracle's of the same step (`tests/oracle/shots_compare.py`,
+  RMSE tolerance 0.01). On closing M3 (2026-11-01) most shots are within
+  it; question #21's residue (2D sprites one row off, race shots at RMSE
+  0.013–0.032) is accepted until the final polish.
+- A deliberate fault fails: every draw untextured (`SR2_GFX_FAULT=notex`)
+  makes all 7 probe shots fail while the trace still equals its baseline.
+- What can lie: the oracle's desktop is 24-bit (Xvfb), so its windowed
+  back buffer is 32-bit and the game takes its 32-bit paths (`bgrow`,
+  `anydepth`): the facade's display is 32-bit too. Pixel centres (D3D
+  integer, GL half), wined3d's fog and filtering choices: pictures are
+  compared with a tolerance, never bit for bit.
+- The facade's answers can change the game's own state (the display's
+  depth; reference counts a surface shares with its texture, as ddraw;
+  DLLs that must unload, PCR-19): a scenario's trace shows it as a first
+  differing step.

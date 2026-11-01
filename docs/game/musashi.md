@@ -77,7 +77,9 @@ screen, championship, network, force feedback.
   `0x428836` ✅. Windowed: `Blt` of the back buffer to the client rect.
 - Textures: 1555 data with bit 15 set for opaque texels, colour key `{0,0}`;
   opaque black is `0x8000` in X1R5G5B5 (see [../issues.md](../issues.md)).
-- The race is always 640x480 in the original (`0x451e8f` forces mode 0).
+- The race is always 640x480 in the original (`0x451e8f` forces mode 0);
+  the target's widescreen patch gives it the size SR2.CFG names
+  (sr2-patcher's docs/WIDESCREEN.md).
   Race field of view 84.375° (15360/65536 of a turn, `0x421819`).
 - MGameD3D init: `0x10002090`; steps `DirectDrawCreate` → `IDirectDraw4` →
   `IDirect3D3` → mode check → cooperative level → surfaces → viewport → Z

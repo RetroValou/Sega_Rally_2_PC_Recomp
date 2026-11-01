@@ -16,11 +16,12 @@ committed) and SDL3 built into `build/sdl3` (the Makefile builds it from
 | File | What |
 |---|---|
 | `main.c` | registers our answers first (they win over win32hle's), boots the exe, starts the harness, runs |
-| `hal_sdl3.c` | `src/hal` on SDL3: the window (with an OpenGL 2.1 context), the keyboard as DIK codes, gamepads (`SR2_FAKE_PAD=1`: a virtual one, `SR2_HEADLESS=1`: no window, no picture) |
+| `hal_sdl3.c` | `src/hal` on SDL3: the window (with an OpenGL 2.1 context; it takes the picture's size, centred, when the game changes it), the keyboard as DIK codes, gamepads (`SR2_FAKE_PAD=1`: a virtual one, `SR2_HEADLESS=1`: no window, no picture), the audio stream |
 | `../common/` | what every native host shares: the DLL lifts, the harness, the Win32 shims (its README) |
-| `../gl/gfx_gl.c` (shared with the Vita; this folder's `hal_sdl3.c` gives it its context, `gl_host.h`) | `src/hal`'s picture on OpenGL (the GL 2.1 / ES 2.0 subset, design D11): a 640x480 framebuffer object, one shader for the legacy texture blend, colour key, specular and fog; the window shows it scaled |
+| `../gl/gfx_gl.c` (shared with the Vita; this folder's `hal_sdl3.c` gives it its context, `gl_host.h`) | `src/hal`'s picture on OpenGL (the GL 2.1 / ES 2.0 subset, design D11): a framebuffer object at the game's size (640x480 unless the widescreen patch asks for another), one shader for the legacy texture blend, colour key, specular and fog; the window shows it scaled at its aspect |
 
 In a test run (run.py, Xvfb) the context is Mesa's llvmpipe, as the
 oracle's, and the harness takes the scenario's screenshots as the hook
 does (`shot.req`); `tests/oracle/shots_compare.py` compares them with the
-oracle's. Not here yet: sound (M5).
+oracle's. A test run has no sound and no pad, as the oracle; played, the
+game has both (`main.c` registers `src/dx6/dsound.c` only then).

@@ -7,10 +7,37 @@ study/findings.md § Finished TODO items). Each phase ends on the replay
 gates; the hook and run.py are frozen during a phase and re-qualified
 (`tests/oracle/qualify.py`) after a change.
 
-## Plus tard (après le spike M3)
+## M4 — the race (next)
+
+- [ ] The 12 `BINDATA/ADV` demos (replay gate 3, ADV half): each completes
+      and its state trace equals the oracle's baseline (the attract mode
+      plays them: `attract` covers six natively; one scenario per demo,
+      as `scenarios/car/` does for the 19 CAR demos). Then gate 3 is met
+      natively.
+- [ ] M4's exit (design.md §7): replays match, gates 1 to 3, natively.
+
+## M5 — Linux playable
+
+- [x] Sound: DirectSound natively (`src/dx6/dsound.c` on `hal_audio_open`,
+      SDL3), effects and the music patch's tracks; only when played, a test
+      run has none as the oracle. Validated by ear by the owner 2026-11-01.
+- [x] Gamepad: XInput (the target's xinput patch, `src/dx6/xinput.c`),
+      the owner's Xbox pad works (2026-11-01).
+- [x] Widescreen and resolutions (the target's patches): the render target
+      at the game's size, the stretched Blt, the window centred
+      (2026-11-01, 1280x720 and 1920x1080 checked by eye).
+- [ ] Every screen visited natively in play mode (championship, time
+      attack, records, options, replay gallery, 2P).
+- [ ] The player's keys as window messages in play mode (the scenario's
+      already are).
+- [ ] The native speed measured on an idle PC.
+- [ ] MStream (streamed sound, question #19) now that audio exists: which
+      files, whether it runs.
+
+## Later: M2's leftovers
 
 Deferred by the owner's re-plan (2026-10-26, design.md §7): M2b is closed
-and the native host comes first. Nothing here is dropped; each item keeps
+and the native host came first. Nothing here is dropped; each item keeps
 its context.
 
 - [x] **Indirect-target census** and **import census**: done 2026-10-31
@@ -44,11 +71,19 @@ its context.
       proxy). Cleaner: a launcher that starts the game suspended and loads
       the hook before WinMain (changes the oracle: re-qualify). Deferred
       (2026-10-26): M3 runs the start-up code lifted anyway.
+- [ ] **Test runs slowed by the target's `loadhold` patch** (2026-11-01): it
+      holds each stage's loading screen until GetTickCount has moved 3 s,
+      sleeping 10 ms per look; in lockstep GetTickCount moves 1 ms per
+      read, so a hold is ~3 000 real sleeps (~30 s). A CAR demo natively:
+      86 s instead of 4 s; the oracle's attract 5 347 s. Traces do not
+      change. A fix (the lockstep clock moved by Sleep's argument, in the
+      hook and the harness alike) changes GetTickCount's values: new
+      baselines and a requalification.
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
       before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
-      MEvent are never loaded; MStream needs audio (question #19, M5).
+      MEvent are never loaded; MStream: M5 above.
 - [x] The 19 `BINDATA/CAR` demos (replay gate 3, CAR half): played by
       CAR PROFILES; the 19 cars are mapped with the full-unlock save
       (docs/game/replays.md § CAR PROFILES, `traces/carpos_all`) and one
@@ -58,69 +93,7 @@ its context.
       ~4 s each). Under Wine with every module substituted (subst.py,
       11 672 functions, `traces/m2_car`): all 19 EQUAL, 2026-10-28.
 
-## M3 spike — native host to the title screen (done 2026-10-26: docs/m3-spike.md)
-
-- [x] The lifted game natively to Title and beyond (win32hle, platform/linux,
-      the src/dx6 facade); traces equal the oracle on probe, SALU (gate 1)
-      and menus; arcade, championship and attract equal but for heap
-      pointers (RNG identical every step).
-- [x] Blockers and costs, SEH / C++ exceptions / threads / COM: docs/m3-spike.md.
-- [x] design.md §7: M3 estimated at 5–8 weeks.
-- [x] D9: win32hle kept for the Win32 base (owner, 2026-10-26).
-
-## M3 — native boot (5–8 weeks, docs/m3-spike.md)
-
-- [ ] The importer (`tools/importer`): maps every module at its fixed base
-      (D12) into `generated/image/`.
-- [ ] `src/runtime`: guest memory at the original addresses, the address →
-      function table (fallback hits logged), SEH and C++ exceptions,
-      threads. pcrecomp's `native32` host (MSVC-only) as reference or base.
-- [ ] `src/win32`: the Win32 subset the import census measured; file loader.
-- [ ] `src/dx6`: DirectDraw 4 and Direct3D 3 emulating the fixed-function
-      pipeline with our own shaders on the OpenGL 2.1 / GLES 2.0 subset
-      (D11), checked against the ddraw recorder's corpus. **Started
-      2026-10-31** (study/wip.md): the game draws natively; its calls equal
-      the oracle's (probe, menus); shots within 1 % RMSE but for MODE
-      SELECT and the screens with 1:1 tiles (question #21), CAR SETTINGS,
-      OPTIONS. Left: those (#21, CAR SETTINGS part of it), every
-      scenario's shots. The shot comparison's deliberate fault: done
-      (2026-10-31: all 7 probe shots fail with no texture).
-- [ ] `platform/linux`: SDL3 + OpenGL; deterministic pictures with llvmpipe.
-      2026-10-31: `gfx_gl.c` (a 640x480 FBO, one shader); win32hle unloads
-      DLLs (PCR-19).
-- [x] A build system for the lifted C and the runtime. 2026-11-01:
-      `scripts/build.py [--platform linux|vita] [--relift]` lifts what is
-      missing (tools/lifter/lift.py per module of analysis/) then makes the
-      platform. From scratch (no generated/, no build/linux): 3 min 26 s
-      with -j12, the 159 C files identical to the previous lift, probe's
-      trace equal and its 7 shots identical.
-- [ ] Title and menus natively, traces equal (traces done in the spike;
-      the picture and the controls remain).
-- [x] Keyboard **and gamepad** from SDL into the DirectInput facade (the
-      game takes both, owner 2026-10-26): 2026-10-26, the virtual pad seen
-      and polled by MGInput; the scenario's keys also posted as WM_KEYDOWN /
-      WM_KEYUP natively, as the hook does. Left: a real pad's mapping
-      checked in a race; the player's keys as messages (play mode).
-- [x] The noise map for cars 1–3 and the car table, then new baselines:
-      2026-10-27, 688 car + 1 834 data masks; natively all six scenarios
-      match the oracle.
-
-## M4–M5
-
-- [ ] The race with replays matching (M4); sound, input and every screen (M5).
-
-## M7 — network (after M6; owner, 2026-10-25)
-
-- [ ] GDI text (moved from M3, 2026-10-31): only the exe's lobby draws
-      text through GDI (`TextOutA` and `CreateFontIndirectA` callers all in
-      `0x435000`–`0x440400`, the lobby; no DLL imports a text function; no
-      census run called one). win32hle draws it with SDL2_ttf, left out of
-      the SDL3 build (PCR-18): SDL3_ttf then.
-- [ ] LAN and online play: `MUSASHI/MGNetWk.dll`, the exe's Winsock imports
-      (`WSOCK32.dll`), the network and lobby screens. Not worked on before
-      M6 is done (rules.md #14); until then "no network" natively.
-
-## Whenever useful (no milestone needs them yet)
+## M6 — other platforms, and whenever useful
 
 - [ ] **M6: test on other platforms and compare.** Everything so far is
       measured on one PC, Intel Core i7-1355U (13th gen, GenuineIntel, family 6 model 186 stepping 3). The SSE estimates (`rcpss`/`rsqrtps`)
@@ -133,6 +106,34 @@ its context.
       oracle measured (`replay_metrics.py`), not closed. Lead for the
       estimates: R. O'Callahan, "Emulating AMD approximate arithmetic
       instructions on Intel" (2021).
+
+- [ ] (M6) The PS Vita (platform/vita, study/wip.md « PS Vita »): a race
+      step costs 18.7 ms for a 16.7 ms budget (2026-11-01). Next: a
+      per-function profile of the guest on the console, then the hot
+      functions (HLE in the portable mode: a design change first); a
+      render thread on core 1; the sound (`hal_audio_open` on SceAudio);
+      a rebuild since the widescreen change (gfx_gl.c, not built for the
+      Vita since).
+
+## M7 — network (after M6; owner, 2026-10-25)
+
+- [ ] GDI text (moved from M3, 2026-10-31): only the exe's lobby draws
+      text through GDI (`TextOutA` and `CreateFontIndirectA` callers all in
+      `0x435000`–`0x440400`, the lobby; no DLL imports a text function; no
+      census run called one). win32hle draws it with SDL2_ttf, left out of
+      the SDL3 build (PCR-18): SDL3_ttf then.
+- [ ] LAN and online play: `MUSASHI/MGNetWk.dll`, the exe's Winsock imports
+      (`WSOCK32.dll`), the network and lobby screens. Not worked on before
+      M6 is done (rules.md #14); until then "no network" natively.
+
+## Final polish (owner, 2026-11-01: the last phase)
+
+- [ ] Question #21's residue: 2D sprites one row higher natively (logo,
+      CAR PROFILES: 15 000-34 000 px), race shots at RMSE 0.013-0.032 for
+      a 0.01 tolerance (arcade 3/5, champ10_1 3/6).
+- [ ] Question #26: the attract ranking screen's mirrored logo (the same
+      at 640x480: compare with the oracle).
+- [ ] Widescreen details: the race HUD's 16:9 frame, menus at every size.
 
 ## Open questions
 

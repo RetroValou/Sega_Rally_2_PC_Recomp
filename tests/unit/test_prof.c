@@ -8,6 +8,9 @@
 #include "hal.h"
 #include "prof.h"
 
+/* the render target's size, which the platform owns (platform/gl/gfx_gl.c) */
+uint32_t hal_gfx_w = 640, hal_gfx_h = 480;
+
 static int failures;
 #define CHECK(c) do { if (!(c)) { fprintf(stdout, "FAIL line %d: %s\n", __LINE__, #c); failures++; } } while (0)
 
