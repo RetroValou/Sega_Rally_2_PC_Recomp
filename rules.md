@@ -271,7 +271,7 @@ Development is Linux-only. No step may require Windows.
 17. **The oracle is the patched eu-p3 game (`games/Raw_Comparison/`, the
     recompilation target) under Wine, headless**, started by
     `tests/oracle/run.py`: the pinned Wine of `extern/wine/`, the disposable
-    prefix `extern/wine-prefix/` (audio off), Xvfb at 640x480x24,
+    prefix `extern/wine-prefix/` (audio off, the host's game pads hidden), Xvfb at 640x480x24,
     `LIBGL_ALWAYS_SOFTWARE=1`. The recompiled build runs the same scenario
     with the same comparison (`--target recomp`); only the launched binary
     changes. How it works: `docs/testing/oracle.md`.

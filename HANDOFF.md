@@ -63,7 +63,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    rebuilt, 11 modules patched, hashes in manifest/builds.toml and
    analysis/modules.toml. Probe under the oracle: trace equal to the old
    baseline (only exe and hook hashes differ). The lift: done for probe
-   (2026-11-01, see below). Requalified (probe, SALU: 3 runs each identical, gate 1; baselines rewritten by hand: SALU's events gain the patcher's `load kernel32.dll`). Native XInput done (src/dx6/xinput.c, PCR-26): the owner's Xbox pad works natively (owner's test, 2026-11-01). In progress, in order: the other baselines (running), widescreen (src/dx6 at other sizes than 640x480); the native XInput (xinput1_4.dll's
+   (2026-11-01, see below). Requalified (probe, SALU: 3 runs each identical, gate 1; baselines rewritten by hand: SALU's events gain the patcher's `load kernel32.dll`). Native XInput done (src/dx6/xinput.c, PCR-26): the owner's Xbox pad works natively (owner's test, 2026-11-01). In progress, in order: the other baselines (17 written 2026-11-01, traces equal to the old target's; champ10_1, delta16v, fiat, megane, pgt106 and attract rerunning: the owner's pad reached the Wine runs through winebus, now off in the prefix), widescreen (src/dx6 at other sizes than 640x480); the native XInput (xinput1_4.dll's
    XInputGetState/SetState on SDL3 gamepads), new baselines for every
    scenario, qualify.py.
 
@@ -354,6 +354,10 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
 
 ## What not to re-propose
 
+- **Running the oracle with the host's pads visible** (2026-11-01). Wine's winebus
+  reads hidraw/evdev/SDL pads on any display; the target's xinput patch then sees
+  the owner's pad and a press pauses every running scenario. setup.py keeps them
+  off in the prefix.
 - **Seeding the patcher's `call $+5` targets, or the address after a
   `jmp` in .sr2** (2026-11-01). The first breaks get-EIP (the lift knows
   the idiom only while the target is no function); the second splits a

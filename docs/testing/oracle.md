@@ -18,7 +18,7 @@ Needs the two disc images in `games/ISO/` (disc 1: `.iso`, `.cue/.bin` or
 `i686-w64-mingw32-gcc` (the hook), `make`. Wine itself is **not** a system
 package: `setup.py` installs a pinned portable build (Kron4ek Wine 10.0,
 wow64: no 32-bit system library needed) into `extern/wine/`, and the
-prefix into `extern/wine-prefix/` (audio disabled).
+prefix into `extern/wine-prefix/` (audio disabled; winebus's hidraw, evdev and SDL off, so no pad of the host reaches a run: the target's xinput patch would read it, 2026-11-01).
 
 ## What is where
 

@@ -6,8 +6,8 @@ trace_sha256 = "80dc2812d5082787aaf7c2782c2009e7476f5e54bd2aaa77b0fd69b2f393b6be
 events_sha256 = "7557a096079f3b20a673722688ab087fb50a57f6a6b2974ccfbe1319ba34f223"
 
 [made_with]
-"exe_md5" = "450e548198599ad07876ed93017c009f"
-"hook_md5" = "340b362e58584c2859d196342fe4db0d"
+"exe_md5" = "62530e8352e114c6303e12c287ea8bb7"
+"hook_md5" = "7244032b9b893a1cf69e0ee7223bd6d4"
 "scenario_sha256" = "c74b9573a4f576d729a8aaf265da27eef22fbabdaf7a151c752827d550adcfe7"
 "wine" = "wine-10.0"
 "env_sha256" = "07c3c78049b0790788369fd50dce3c0ed69b74905fbf5db303f8d559554d8986"
@@ -36,5 +36,5 @@ events_sha256 = "7557a096079f3b20a673722688ab087fb50a57f6a6b2974ccfbe1319ba34f22
 "menu_carsettings@3660" = "8b85dd2a36c22357"
 "menu_options@2400" = "95bbb11135fbb828"
 "menu_records@1060" = "1c1e16a37b882c6e"
-"options@2800" = "c13a68cf85eebb83"
-"records@1500" = "212d60bb5dbd7ea6"
+"options@2800" = "61d03b5811c3b3f5"
+"records@1500" = "899df9b3ad1d018f"

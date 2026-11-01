@@ -561,21 +561,44 @@ def step_wine() -> None:
            license="LGPL-2.1+", path=str(final))
 
 
+# winebus (Wine's HID bus) finds the host's game pads through hidraw, evdev
+# and SDL whatever the X display: a pad touched on the desktop reaches every
+# oracle run, and the target's xinput patch reads it (2026-11-01: the
+# owner's pad test paused CAR demos and champ10_1 under the oracle, their
+# traces then differed run to run). All three off: the oracle has no pad,
+# as the native harness.
+WINEBUS_OFF = (("DisableHidraw", "1"), ("DisableInput", "1"), ("Enable SDL", "0"))
+
+
+def wine_prefix_no_pads(env: dict) -> None:
+    for name, value in WINEBUS_OFF:
+        run([wine_bin(), "reg", "add", r"HKLM\System\CurrentControlSet\Services\winebus", "/v", name,
+             "/t", "REG_DWORD", "/d", value, "/f"], env=env)
+
+
 def step_wine_prefix() -> None:
     """The oracle's prefix (rules.md #17): disposable, recreated with --force.
-    Audio is off so that headless runs make no sound and depend on no device."""
+    Audio is off so that headless runs make no sound and depend on no device;
+    the host's game pads are hidden from it (WINEBUS_OFF)."""
+    env = dict(os.environ, WINEPREFIX=str(WINE_PREFIX), WINEDEBUG="-all")
+    env.pop("DISPLAY", None)            # wineboot needs no display; keep it off the desktop
     if is_installed("wine-prefix", WINE_PREFIX / "system.reg"):
-        log(f"{WINE_PREFIX} already exists")
+        if load_state()["wine-prefix"].get("pads") != "off":   # a prefix made before 2026-11-01
+            wine_prefix_no_pads(env)
+            run([wine_bin("wineserver"), "-w"], check=False, env=env)
+            record("wine-prefix", **dict(load_state()["wine-prefix"], pads="off"))
+            log(f"{WINE_PREFIX}: the host's pads hidden")
+        else:
+            log(f"{WINE_PREFIX} already exists")
         return
     if not ARGS.dry_run:
         shutil.rmtree(WINE_PREFIX, ignore_errors=True)
-    env = dict(os.environ, WINEPREFIX=str(WINE_PREFIX), WINEDEBUG="-all")
-    env.pop("DISPLAY", None)            # wineboot needs no display; keep it off the desktop
     run([wine_bin("wineboot"), "-i"], env=env)
     run([wine_bin(), "reg", "add", r"HKCU\Software\Wine\Drivers", "/v", "Audio",
          "/d", "", "/f"], env=env)
+    wine_prefix_no_pads(env)
     run([wine_bin("wineserver"), "-w"], check=False, env=env)
-    record("wine-prefix", wine=wine_version(), audio="off", path=str(WINE_PREFIX))
+    record("wine-prefix", wine=wine_version(), audio="off", pads="off", path=str(WINE_PREFIX))
 
 
 def step_game() -> None:
