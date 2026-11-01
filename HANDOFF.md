@@ -57,7 +57,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 
 ## Next, in order
 
-1. The picture (`src/dx6` on OpenGL, M3's largest item; #21 closed as measured 2026-10-31, CAR SETTINGS part of it; the deliberate-fault check done (no texture: 7/7 probe shots fail); arcade and champ10_1 have shots now; GetTickCount in lockstep (#22, hook and harness; requalified) and device lighting for the start-line marshal (FVF 0x112) brought them to 5/11 within tolerance, the rest #21's residue; next: the CAR demos' shots; study/wip.md): started
+1. The picture (`src/dx6` on OpenGL, M3's largest item; #21 closed as measured 2026-10-31, CAR SETTINGS part of it; the deliberate-fault check done (no texture: 7/7 probe shots fail); arcade and champ10_1 have shots now; GetTickCount in lockstep (#22, hook and harness; requalified) and device lighting for the start-line marshal (FVF 0x112) brought them to 5/11 within tolerance, the rest #21's residue; next: the CAR demos' shots (running 2026-11-01); `scripts/build.py` (lift + make in one command) written; study/wip.md): started
    2026-10-31, the game draws; what is left and how to resume:
    `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots). GDI text
    is M7's (only the lobby draws any). Then the native speed measured on an idle PC, a real

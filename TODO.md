@@ -88,7 +88,10 @@ its context.
 - [ ] `platform/linux`: SDL3 + OpenGL; deterministic pictures with llvmpipe.
       2026-10-31: `gfx_gl.c` (a 640x480 FBO, one shader); win32hle unloads
       DLLs (PCR-19).
-- [ ] A build system for the lifted C and the runtime.
+- [ ] A build system for the lifted C and the runtime. 2026-11-01:
+      `scripts/build.py [--platform linux|vita] [--relift]` lifts what is
+      missing (tools/lifter/lift.py per module of analysis/) then makes the
+      platform; checked on an up-to-date tree, not yet from scratch.
 - [ ] Title and menus natively, traces equal (traces done in the spike;
       the picture and the controls remain).
 - [x] Keyboard **and gamepad** from SDL into the DirectInput facade (the

@@ -4,6 +4,7 @@ The native Linux host (M3; docs/m3-spike.md): the lifted game on
 pcrecomp's win32hle (design D9) and SDL3 (D11), with no Wine.
 
 ```bash
+extern/venv/bin/python scripts/build.py   # lifts what is missing, then the make below
 make -C platform/linux            # build/linux/sr2 + build/linux/mods/<stem>.so
 tests/oracle/run.py tests/oracle/scenarios/replay_salu.txt --target recomp
 ```
