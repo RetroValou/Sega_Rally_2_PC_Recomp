@@ -751,6 +751,26 @@ static DWORD WINAPI my_gtc(void)
     return real_gtc();
 }
 
+/* The target's loadhold patch holds a stage's loading screen until
+ * GetTickCount has moved 3 s, sleeping 10 ms between looks; it finds Sleep
+ * through the exe's GetProcAddress. In lockstep GetTickCount moves a
+ * millisecond per read, so a hold was ~3 000 real sleeps (~30 s). On the
+ * game's thread that Sleep yields instead: the same reads, the same values,
+ * no wait (harness.c does the same natively). */
+static FARPROC (WINAPI *real_getproc)(HMODULE, LPCSTR);
+
+static void WINAPI my_sleep(DWORD ms)
+{
+    Sleep(main_tid && GetCurrentThreadId() == main_tid ? 0 : ms);
+}
+
+static FARPROC WINAPI my_getproc(HMODULE m, LPCSTR name)
+{
+    if (T.lockstep && HIWORD((DWORD)(uintptr_t)name) && !strcmp(name, "Sleep"))
+        return (FARPROC)my_sleep;
+    return real_getproc(m, name);
+}
+
 static DWORD WINAPI my_tgt(void)
 {
     if (T.lockstep)
@@ -758,14 +778,18 @@ static DWORD WINAPI my_tgt(void)
     return tgt_base + (real_tgt() - tgt_base) * speed;
 }
 
-/* Frame k starts at virtual time k * n * budget: the gate then sees just
- * under one budget elapsed (no catch-up) and its spin exits after a few
- * reads. */
+/* Each drawn frame starts one budget after the last clock read of the one
+ * before: the gate then sees just under a budget gone and its spin ends
+ * after a read or two (harness.c does the same natively). Frames used to
+ * start at k * budget from the run's start: the gate ends a frame strictly
+ * past a budget after its last read, so each frame drifted two ticks later
+ * and the spin grew by two reads a frame, quadratic in the run's length
+ * (2026-11-01: attract ~500 million hooked reads). */
 static void on_frame(void)
 {
-    LONGLONG start = qpc_base + (LONGLONG)++n_frames * (qpf / 60) * (*(uint32_t *)(uintptr_t)BUDGET_MUL ? *(uint32_t *)(uintptr_t)BUDGET_MUL : 1);
-    if (start > vclock)
-        vclock = start;
+    uint32_t mul = *(uint32_t *)(uintptr_t)BUDGET_MUL;
+    n_frames++;
+    vclock += (qpf / 60) * (mul ? mul : 1) - 1;
 }
 
 static HMODULE WINAPI my_loadlib(LPCSTR name)
@@ -948,6 +972,7 @@ static void install(void)
     real_gtc = iat_hook("KERNEL32.dll", "GetTickCount", (void *)my_gtc);
     real_loadlib = iat_hook("KERNEL32.dll", "LoadLibraryA", (void *)my_loadlib);
     real_freelib = iat_hook("KERNEL32.dll", "FreeLibrary", (void *)my_freelib);
+    real_getproc = iat_hook("KERNEL32.dll", "GetProcAddress", (void *)my_getproc);
     QueryPerformanceFrequency(&now);
     qpf = now.QuadPart;
     QueryPerformanceCounter(&now);          /* the exe may have read the real clock already */

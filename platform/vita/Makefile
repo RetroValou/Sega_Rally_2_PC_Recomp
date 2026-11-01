@@ -28,9 +28,21 @@ COMMON  := $(ROOT)/platform/common
 TITLE_ID ?= SRCH00002
 PROF     ?= 0
 PROF_DEF := $(if $(filter 1,$(PROF)),-DSR2_PROF)
-TITLE    := SEGA Rally 2 (test$(if $(PROF_DEF), prof))
+# FAST=1: the fast-inaccuracy build (scripts/build_vita.py --fast-inaccuracy):
+# SR2_FAST_INACCURACY seen by every file, for speed paths that give up
+# exactness (none yet); always in its own OUT folder (the script's)
+FAST     ?= 0
+FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
+TITLE    ?= SEGA Rally 2 (test$(if $(PROF_DEF), prof))
 
-ARCH    := -mcpu=cortex-a9 -mfpu=neon -mthumb
+# LTO=1: link-time optimisation (scripts/build_vita.py --release): the exe's
+# lift, win32hle, src/ and the link; a longer link and more host memory. Not
+# the DLL lifts: each is made one object by `ld -r` and its symbols made local
+# by objcopy, which needs machine code, not LTO's intermediate code
+LTO     ?= 0
+LTO_FLAG := $(if $(filter 1,$(LTO)),-flto=auto)
+MODARCH := -mcpu=cortex-a9 -mfpu=neon -mthumb
+ARCH    := $(MODARCH) $(LTO_FLAG)
 FP      := -g -ffp-contract=off -fno-fast-math
 GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
 # the lift only: no errno from sqrt & co (same results, no check-and-call around vsqrt)
@@ -42,6 +54,7 @@ LIFTOPT ?= -O2
 # PCR-24): parity checked on Linux with -O2 (2026-11-01: probe, SALU with
 # gate 1, menus equal to their baselines, build/linux_fast)
 LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN
+LIFTDEF += $(FAST_DEF)
 # PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
 # steps, the "[prof] gate:" line); the first PROF build recompiles the exe's files.
 WATCH   := $(if $(PROF_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
@@ -60,7 +73,7 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF)
+INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/sched.o $(OBJ)/cores.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/hle_omitted.o \
@@ -73,7 +86,7 @@ PROFLD   := $(if $(PROF_DEF),$(WRAPS))
 all: $(OUT)/sr2.vpk
 
 $(OUT)/sr2.elf: $(OBJS)
-	$(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(PROFLD) -o $@ $^ $(LIBS)
+	$(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(PROFLD) $(ARCH) -O2 -o $@ $^ $(LIBS)
 $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
@@ -92,10 +105,10 @@ define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
 $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O1 $(ARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 -O1 $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
 	$(LD) -r -o $$@.tmp $$^
 	$(OBJCOPY) --localize-hidden --redefine-sym mod_init=mod_init_$(1) --redefine-sym mod_lookup=mod_lookup_$(1) $$@.tmp $$@

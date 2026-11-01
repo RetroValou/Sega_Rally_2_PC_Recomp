@@ -71,14 +71,15 @@ its context.
       proxy). Cleaner: a launcher that starts the game suspended and loads
       the hook before WinMain (changes the oracle: re-qualify). Deferred
       (2026-10-26): M3 runs the start-up code lifted anyway.
-- [ ] **Test runs slowed by the target's `loadhold` patch** (2026-11-01): it
-      holds each stage's loading screen until GetTickCount has moved 3 s,
-      sleeping 10 ms per look; in lockstep GetTickCount moves 1 ms per
-      read, so a hold is ~3 000 real sleeps (~30 s). A CAR demo natively:
-      86 s instead of 4 s; the oracle's attract 5 347 s. Traces do not
-      change. A fix (the lockstep clock moved by Sleep's argument, in the
-      hook and the harness alike) changes GetTickCount's values: new
-      baselines and a requalification.
+- [ ] **Test runs: the clock fixed, the oracle to requalify** (2026-11-01).
+      Two causes found by measure: the virtual clock's frames drifted two
+      ticks each, so the gate's spin grew two reads a frame (quadratic:
+      18 500 reads a frame at the end of a CAR demo, attract ~500 million);
+      and the `loadhold` patch's 3 000 real sleeps a loading screen. Fixed
+      in harness.c and sr2hook.c alike (2-3 reads a frame; Sleep yields on
+      the game's thread). Natively probe, SALU (gate 1), menus, alpine,
+      fiat equal their baselines. Left: requalify the oracle with the new
+      hook (rules.md #20) when the PC is free, and measure the speed then.
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs

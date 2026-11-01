@@ -129,9 +129,16 @@ in the environment it is a plain pass-through. Otherwise, in memory only:
   The displaced byte is read at run time, so the source holds no game byte;
 - **clock**: the exe's `QueryPerformanceCounter` and `timeGetTime` (patched
   in its import table) return a virtual clock. In **lockstep** (default)
-  it advances one frame budget per drawn frame (`int3` on `0x4280a0`) and
-  one tick per read: the gate never catches up, one step per drawn frame. In
-  `clock real` it is the wall clock, optionally `speed N` times faster;
+  it advances one tick per read, and at each drawn frame (`int3` on
+  `0x4280a0`) one frame budget less a tick past its last read: the gate
+  never catches up and its spin ends after a read or two, one step per
+  drawn frame. (Until 2026-11-01 frame k started at k budgets: the gate's
+  strict comparison made each frame two ticks later, its spin grew two
+  reads a frame, attract ~500 million hooked reads.) `GetTickCount` has its
+  own lockstep clock (a millisecond per read), and the `Sleep` the target's
+  `loadhold` patch finds through `GetProcAddress` yields on the game's
+  thread instead of sleeping. In `clock real` it is the wall clock,
+  optionally `speed N` times faster;
 - **keys**: OR-ed into the 256-byte keyboard state returned by
   `IDirectInputDevice::GetDeviceState`, and posted as `WM_KEYDOWN`/`WM_KEYUP`
   to the game window (`0x5088ac`);

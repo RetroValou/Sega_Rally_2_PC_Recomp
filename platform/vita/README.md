@@ -5,8 +5,15 @@ exception to the milestone order). The same lifted game as `platform/linux`;
 `src/` is unchanged.
 
 ```bash
-make -C platform/vita -j8        # build/vita/sr2.vpk (VitaSDK in /usr/local/vitasdk)
+extern/venv/bin/python scripts/build_vita.py                   # normal: build/vita/sr2.vpk
+extern/venv/bin/python scripts/build_vita.py --diagnostics     # the profiling build (PROF=1), its own app SRCH90002
+extern/venv/bin/python scripts/build_vita.py --release         # the fastest: no probe, LTO (not the DLL lifts)
+extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy # reserved: SR2_FAST_INACCURACY, no inexact path yet
 ```
+
+The script lifts what is missing, then makes this folder with the kind's
+variables (`OUT`, `TITLE_ID`, `PROF`, `LTO`, `FAST`), each kind in its own
+output folder; `make -C platform/vita` alone is the normal build.
 
 | File | What |
 |---|---|

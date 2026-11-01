@@ -22,6 +22,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
+#include <sched.h>
 #include <time.h>
 #include <unistd.h>
 #include "win32hle.h"
@@ -46,6 +47,7 @@ static int active;
 static uint64_t vclock, qpc_base;
 static uint32_t gtc_reads;
 static uint32_t n_frames;
+static uint32_t game_tid, real_getproc;     /* the thread that steps; the exe's GetProcAddress */
 
 static void watch(uint32_t va)
 {
@@ -95,6 +97,30 @@ static void v_GetTickCount(void)
 {
     RET(GTC_LOCKSTEP_BASE + ++gtc_reads, 0);
 }
+/* The target's loadhold patch holds a stage's loading screen until
+ * GetTickCount has moved 3 s, sleeping 10 ms between looks; it finds Sleep
+ * through the exe's GetProcAddress. In lockstep GetTickCount moves a
+ * millisecond per read, so a hold was ~3 000 real sleeps (~30 s). On the
+ * game's thread that Sleep yields instead: the same reads, the same values,
+ * no wait (sr2hook.c does the same under Wine). */
+static void v_Sleep(void)                   /* (ms) */
+{
+    uint32_t ms = game_tid && hle_thread_id() == game_tid ? 0 : A32(0);
+    hle_block_begin();
+    if (ms)
+        usleep(ms * 1000u);
+    else
+        sched_yield();
+    hle_block_end();
+    RET(0, 1);
+}
+static void v_GetProcAddress(void)          /* (module, name or ordinal) */
+{
+    uint32_t a[2] = { A32(0), A32(1) };
+    if (a[1] >= 0x10000u && !strcmp((const char *)hle_ptr(a[1]), "Sleep"))
+        RET(hle_resolve("sr2.lockstep.Sleep"), 2);
+    RET(hle_call_guest(real_getproc, 2, a), 2);
+}
 
 static const win32hle_shim clock_shims[] = {
     { "QueryPerformanceFrequency", c_QueryPerformanceFrequency },
@@ -102,16 +128,23 @@ static const win32hle_shim clock_shims[] = {
     { "sr2.lockstep.QueryPerformanceCounter", v_QueryPerformanceCounter },
     { "sr2.lockstep.timeGetTime", v_timeGetTime },
     { "sr2.lockstep.GetTickCount", v_GetTickCount },
+    { "sr2.lockstep.Sleep", v_Sleep },
+    { "sr2.lockstep.GetProcAddress", v_GetProcAddress },
     { NULL, NULL },
 };
 
-/* frame k starts at virtual time k * n * budget (sr2hook.c on_frame) */
+/* Each drawn frame starts one budget after the last clock read of the one
+ * before (sr2hook.c on_frame): the gate then sees just under a budget gone
+ * and its spin ends after a read or two. Frames used to start at k * budget
+ * from the run's start: the gate ends a frame strictly past a budget after
+ * its last read, so each frame drifted two ticks later and the spin grew by
+ * two reads a frame, quadratic in the run's length (2026-11-01: 18 500 reads
+ * a frame at the end of a CAR demo; attract ~500 million under Wine). */
 static void on_frame(void)
 {
     uint32_t n = MEM32(BUDGET_MUL) ? MEM32(BUDGET_MUL) : 1;
-    uint64_t start = qpc_base + (uint64_t)++n_frames * (QPF / 60) * n;
-    if (start > vclock)
-        vclock = start;
+    n_frames++;
+    vclock += (QPF / 60) * n - 1;
 }
 
 /* the exe's IAT slot of dll!func, in guest memory */
@@ -244,8 +277,11 @@ void recomp_enter_watch(uint32_t va, uint32_t caller)
 #endif
     if (!active)
         return;
-    if (va == STEP_ADDR && caller == GATE_FUNC)
+    if (va == STEP_ADDR && caller == GATE_FUNC) {
+        if (!game_tid)
+            game_tid = hle_thread_id();
         on_step();
+    }
     if (va == FRAME_ADDR && T.lockstep)
         on_frame();
     for (int i = 0; i < T.ncounters; i++)
@@ -302,6 +338,11 @@ void sr2_harness_start(void)
         uint32_t g = iat_slot("KERNEL32.dll", "GetTickCount");
         if (g)
             MEM32(g) = hle_resolve("sr2.lockstep.GetTickCount");
+        uint32_t p = iat_slot("KERNEL32.dll", "GetProcAddress");
+        if (p) {
+            real_getproc = MEM32(p);
+            MEM32(p) = hle_resolve("sr2.lockstep.GetProcAddress");
+        }
         qpc_base = vclock = real_ticks();
     }
     sr2t_event(&T, "native harness: scenario %s, %d commands, %d regions, %d counters, clock %s",
