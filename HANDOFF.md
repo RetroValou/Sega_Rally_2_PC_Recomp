@@ -39,9 +39,13 @@ baseline rewritten, every trace equal to the old target's (only the
 events gain the patcher's `kernel32.dll` load). Its prefix hides the
 host's pads (setup.py, winebus off).
 
-**Natively** (`scripts/build.py`, `build/linux/sr2`): probe, SALU (gate 1),
-menus, attract, arcade, champ10_1 and the CAR demos equal their baselines
-(`traces/nt3_*`, `traces/nt4_*`). Played: keyboard, XInput pad, sound,
+**Natively** (`scripts/build.py`, `build/linux/sr2`): all 25 scenarios equal
+their baselines with the final binary of 2026-11-01 (probe, SALU with gate 1,
+menus, attract, arcade, champ10_1, the 19 CAR demos; `traces/nt3_*`,
+`traces/nt4_*`).
+
+**Paused** at the owner's request (2026-11-01, end of session): M4 is next,
+not started. Played: keyboard, XInput pad, sound,
 any resolution of the patcher's table.
 
 **pcrecomp**: 29 local patches (patches/modification_pc_recomp.md).
@@ -84,7 +88,7 @@ Detail: `study/log/2026-10-31.md` (continued on 2026-11-01).
 - **The Vita**: -O2 with registers as locals and plain memory (parity on
   Linux), PCR-27 (32-bit divisions: the Cortex-A9 has no divide), cores
   pinned: a race step 37 → 18.7 ms, 6 → 12–14 fps.
-- **My own mistakes**, written down: `pkill -f` matched its own shell (twice),
+- **My own mistakes**, written down: `pkill -f` / `pgrep -f` matched their own shell (three times: wait loops that never end, kills that kill the caller),
   and a manual test opened a window on an oracle slot's display (:97) and
   then killed it, losing one run (delta16v-1, rerun).
 
