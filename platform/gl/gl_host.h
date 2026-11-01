@@ -21,5 +21,7 @@ const char *gl_host_shader_head(void);
 void gl_host_size(int *w, int *h);
 /* show the default framebuffer */
 void gl_host_swap(void);
+/* the picture is now w x h (the game's resolution): a window may follow */
+void gl_host_picture(uint32_t w, uint32_t h);
 
 #endif

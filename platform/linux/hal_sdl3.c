@@ -106,6 +106,20 @@ void gl_host_swap(void)
     glFinish();
 }
 
+/* the window takes the picture's size, within the desktop's usable area;
+ * a test run's stays 640x480 (Xvfb's screen, the oracle's window) */
+void gl_host_picture(uint32_t w, uint32_t h)
+{
+    SDL_Rect r;
+    if (headless || sr2_harness_keys() || !window)
+        return;
+    if (SDL_GetDisplayUsableBounds(SDL_GetDisplayForWindow(window), &r) && (w > (uint32_t)r.w || h > (uint32_t)r.h)) {
+        float k = SDL_min((float)r.w / (float)w, (float)r.h / (float)h);
+        w = (uint32_t)((float)w * k), h = (uint32_t)((float)h * k);
+    }
+    SDL_SetWindowSize(window, (int)w, (int)h);
+}
+
 int hal_init(const char *title)
 {
     const char *h = getenv("SR2_HEADLESS");

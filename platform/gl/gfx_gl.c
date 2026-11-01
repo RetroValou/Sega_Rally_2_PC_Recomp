@@ -43,6 +43,16 @@ GL_FUNCS(DECLARE)
 
 static int state;                       /* 0 not tried, 1 ready, -1 none */
 static GLuint fbo, target, depth, prog, blit_prog;
+uint32_t hal_gfx_w = 640, hal_gfx_h = 480;   /* the render target's size (hal.h) */
+
+/* the colour texture and the depth buffer at the current size */
+static void target_storage(void)
+{
+    glBindTexture(GL_TEXTURE_2D, target);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)HAL_GFX_W, (GLsizei)HAL_GFX_H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    p_glBindRenderbuffer(GL_RENDERBUFFER, depth);
+    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)HAL_GFX_W, (GLsizei)HAL_GFX_H);
+}
 static GLint u_tex, u_has_tex, u_tex_alpha, u_blend, u_ckey, u_spec, u_fog, u_fog_color, u_fog_range, u_blit_tex;
 
 #define MAX_TEX 4096
@@ -159,15 +169,13 @@ static int current(void)
         main_uniforms();
         u_blit_tex = p_glGetUniformLocation(blit_prog, "u_tex");
         glGenTextures(1, &target);
+        p_glGenRenderbuffers(1, &depth);
+        target_storage();
         glBindTexture(GL_TEXTURE_2D, target);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, HAL_GFX_W, HAL_GFX_H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        p_glGenRenderbuffers(1, &depth);
-        p_glBindRenderbuffer(GL_RENDERBUFFER, depth);
-        p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, HAL_GFX_W, HAL_GFX_H);
         p_glGenFramebuffers(1, &fbo);
         p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         p_glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, target, 0);
@@ -188,6 +196,17 @@ static int current(void)
 int hal_gfx_ready(void)
 {
     return current() ? 0 : -1;
+}
+
+void hal_gfx_resize(uint32_t w, uint32_t h)
+{
+    if ((w == HAL_GFX_W && h == HAL_GFX_H) || !w || !h || w > 8192 || h > 8192)
+        return;
+    fprintf(stderr, "[gfx] the picture at %ux%u\n", w, h);
+    hal_gfx_w = w, hal_gfx_h = h;
+    gl_host_picture(w, h);
+    if (state == 1 && gl_host_current())
+        target_storage();
 }
 
 int hal_gfx_texture(int id, int w, int h, const uint8_t *rgba)
@@ -353,14 +372,21 @@ void hal_gfx_read(uint8_t *rgba)
     }
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
-    glReadPixels(0, 0, HAL_GFX_W, HAL_GFX_H, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glReadPixels(0, 0, (GLsizei)HAL_GFX_W, (GLsizei)HAL_GFX_H, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     /* GL's rows go up from the bottom: the caller's go down */
-    static uint8_t row[HAL_GFX_W * 4];
-    for (int y = 0; y < HAL_GFX_H / 2; y++) {
-        uint8_t *a = rgba + (size_t)y * HAL_GFX_W * 4, *b = rgba + (size_t)(HAL_GFX_H - 1 - y) * HAL_GFX_W * 4;
-        memcpy(row, a, sizeof row);
-        memcpy(a, b, sizeof row);
-        memcpy(b, row, sizeof row);
+    static uint8_t *row;
+    static size_t row_size;
+    size_t n = (size_t)HAL_GFX_W * 4;
+    if (row_size < n) {
+        free(row);
+        row = malloc(n);
+        row_size = row ? n : 0;
+    }
+    for (uint32_t y = 0; row && y < HAL_GFX_H / 2; y++) {
+        uint8_t *a = rgba + (size_t)y * n, *b = rgba + (size_t)(HAL_GFX_H - 1 - y) * n;
+        memcpy(row, a, n);
+        memcpy(a, b, n);
+        memcpy(b, row, n);
     }
 }
 
@@ -415,13 +441,13 @@ void hal_gfx_present(void)
     }
 #endif
     PROF_BEGIN(t_blit);
-    int ww = HAL_GFX_W, wh = HAL_GFX_H;
+    int ww = (int)HAL_GFX_W, wh = (int)HAL_GFX_H;
     gl_host_size(&ww, &wh);
-    /* the 4:3 picture as large as the window allows, centred */
-    int w = ww, h = ww * HAL_GFX_H / HAL_GFX_W;
+    /* the picture, at its own aspect, as large as the window allows, centred */
+    int w = ww, h = (int)((int64_t)ww * HAL_GFX_H / HAL_GFX_W);
     if (h > wh) {
         h = wh;
-        w = wh * HAL_GFX_W / HAL_GFX_H;
+        w = (int)((int64_t)wh * HAL_GFX_W / HAL_GFX_H);
     }
     p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);

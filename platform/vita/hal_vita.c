@@ -137,3 +137,8 @@ void gl_host_swap(void)
 {
     vglSwapBuffers(GL_FALSE);
 }
+
+void gl_host_picture(uint32_t w, uint32_t h)        /* the screen is fixed: present scales */
+{
+    (void)w, (void)h;
+}

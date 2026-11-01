@@ -35,12 +35,17 @@ int hal_pad_state(int i, hal_pad *out);       /* 0 if pad i is gone */
 const char *hal_pad_name(int i);
 
 /* ---- the picture (design D11): what src/dx6 has decided, drawn as told.
- * One 640x480 render target with a depth buffer; the platform shows it
- * scaled in its window at hal_gfx_present. Vertices are in GL clip space
- * (x, y, z in -w..w, y up), already transformed by src/dx6, which owns the
- * Direct3D semantics; the platform rasterises, textures, fogs and blends. */
-#define HAL_GFX_W 640
-#define HAL_GFX_H 480
+ * One render target with a depth buffer, 640x480 unless the game's device
+ * draws into another size (the patcher's widescreen: SR2.CFG [Display]
+ * Resolution); the platform shows it scaled in its window at
+ * hal_gfx_present. Vertices are in GL clip space (x, y, z in -w..w, y up),
+ * already transformed by src/dx6, which owns the Direct3D semantics; the
+ * platform rasterises, textures, fogs and blends. */
+extern uint32_t hal_gfx_w, hal_gfx_h;
+#define HAL_GFX_W hal_gfx_w
+#define HAL_GFX_H hal_gfx_h
+/* the render target at another size, its contents lost */
+void hal_gfx_resize(uint32_t w, uint32_t h);
 
 typedef struct {
     float x, y, z, w;

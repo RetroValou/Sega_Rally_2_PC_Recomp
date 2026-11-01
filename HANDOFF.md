@@ -63,7 +63,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    rebuilt, 11 modules patched, hashes in manifest/builds.toml and
    analysis/modules.toml. Probe under the oracle: trace equal to the old
    baseline (only exe and hook hashes differ). The lift: done for probe
-   (2026-11-01, see below). Requalified (probe, SALU: 3 runs each identical, gate 1; baselines rewritten by hand: SALU's events gain the patcher's `load kernel32.dll`). Native XInput done (src/dx6/xinput.c, PCR-26): the owner's Xbox pad works natively (owner's test, 2026-11-01). In progress, in order: the other baselines (17 written 2026-11-01, traces equal to the old target's; champ10_1, delta16v, fiat, megane, pgt106 and attract rerunning: the owner's pad reached the Wine runs through winebus, now off in the prefix), widescreen (src/dx6 at other sizes than 640x480); the native XInput (xinput1_4.dll's
+   (2026-11-01, see below). Requalified (probe, SALU: 3 runs each identical, gate 1; baselines rewritten by hand: SALU's events gain the patcher's `load kernel32.dll`). Native XInput done (src/dx6/xinput.c, PCR-26): the owner's Xbox pad works natively (owner's test, 2026-11-01). In progress, in order: the baselines (all but delta16v written 2026-11-01, traces equal to the old target's; delta16v rerunning), the native check of every scenario, widescreen (works natively at 1280x720 2026-11-01: the target follows the game's size, stretched Blt; to check: the race HUD, menus, other sizes) (src/dx6 at other sizes than 640x480); the native XInput (xinput1_4.dll's
    XInputGetState/SetState on SDL3 gamepads), new baselines for every
    scenario, qualify.py.
 

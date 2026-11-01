@@ -391,11 +391,20 @@ static int upload(uint32_t s)
  * platform's: a Lock reads it into the surface's memory at the surface's
  * format, an Unlock writes the memory back (the game puts its 2D
  * backgrounds there every frame: Title, MGLBackground) */
-static uint8_t target[HAL_GFX_W * HAL_GFX_H * 4] __attribute__((aligned(16)));
+static uint8_t *target;
+static size_t target_size;
 
 static int is_target(uint32_t s)
 {
-    return (MEM32(s + S_CAPS) & DDSCAPS_3DDEVICE) && MEM32(s + S_W) == HAL_GFX_W && MEM32(s + S_H) == HAL_GFX_H;
+    if (!(MEM32(s + S_CAPS) & DDSCAPS_3DDEVICE) || MEM32(s + S_W) != HAL_GFX_W || MEM32(s + S_H) != HAL_GFX_H)
+        return 0;
+    size_t need = (size_t)HAL_GFX_W * HAL_GFX_H * 4;
+    if (target_size < need) {
+        free(target);
+        target = malloc(need);
+        target_size = target ? need : 0;
+    }
+    return target != NULL;
 }
 
 void d3d_surface_locked(uint32_t s)

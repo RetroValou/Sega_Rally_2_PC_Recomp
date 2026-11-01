@@ -229,6 +229,45 @@ static void clamp_rect(uint32_t s, uint32_t r, int32_t *x1, int32_t *y1, int32_t
     *y2 = *y2 < 0 ? 0 : *y2 > h ? h : *y2;
 }
 
+/* a stretched copy between surfaces of one format (the patcher's
+ * widescreen title: 852x480 of the composed picture to the 1280x720 back
+ * buffer). Linear filtering as Wine's ddraw asks of wined3d, per byte for
+ * 32-bit pixels (each channel a byte); the nearest pixel otherwise. */
+static void stretch(uint32_t d, int32_t x1, int32_t y1, int32_t w, int32_t h,
+                    uint32_t s, int32_t sx1, int32_t sy1, int32_t sw, int32_t sh)
+{
+    uint32_t bpp = MEM32(d + S_BPP), dp = MEM32(d + S_PITCH), sp = MEM32(s + S_PITCH);
+    uint8_t *dm = (uint8_t *)hle_ptr(MEM32(d + S_MEM));
+    const uint8_t *sm = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
+    if (!dm || !sm || w <= 0 || h <= 0 || sw <= 0 || sh <= 0)
+        return;
+    for (int32_t y = 0; y < h; y++) {
+        uint8_t *o = dm + (uint32_t)(y1 + y) * dp + (uint32_t)x1 * bpp;
+        /* the source position of the pixel's centre, in 1/256ths */
+        int32_t fy = (int32_t)(((int64_t)(2 * y + 1) * sh * 256) / (2 * h)) - 128;
+        if (fy < 0)
+            fy = 0;
+        int32_t ya = fy >> 8, yb = ya + 1 < sh ? ya + 1 : ya, wy = fy & 255;
+        const uint8_t *ra = sm + (uint32_t)(sy1 + ya) * sp, *rb = sm + (uint32_t)(sy1 + yb) * sp;
+        for (int32_t x = 0; x < w; x++, o += bpp) {
+            int32_t fx = (int32_t)(((int64_t)(2 * x + 1) * sw * 256) / (2 * w)) - 128;
+            if (fx < 0)
+                fx = 0;
+            int32_t xa = fx >> 8, xb = xa + 1 < sw ? xa + 1 : xa, wx = fx & 255;
+            if (bpp != 4) {
+                memcpy(o, ra + (uint32_t)(sx1 + (wx < 128 ? xa : xb)) * bpp, bpp);
+                continue;
+            }
+            const uint8_t *p00 = ra + (uint32_t)(sx1 + xa) * 4, *p01 = ra + (uint32_t)(sx1 + xb) * 4;
+            const uint8_t *p10 = rb + (uint32_t)(sx1 + xa) * 4, *p11 = rb + (uint32_t)(sx1 + xb) * 4;
+            for (int c = 0; c < 4; c++) {
+                int32_t top = p00[c] * (256 - wx) + p01[c] * wx, bot = p10[c] * (256 - wx) + p11[c] * wx;
+                o[c] = (uint8_t)((top * (256 - wy) + bot * wy + 32768) >> 16);
+            }
+        }
+    }
+}
+
 static void surf_Blt(void)                               /* (this, dst rect, src, src rect, flags, fx) */
 {
     uint32_t d = A32(0), dr = A32(1), s = A32(2), sr = A32(3), flags = A32(4), fx = A32(5);
@@ -247,13 +286,21 @@ static void surf_Blt(void)                               /* (this, dst rect, src
     if (flags & 0x400) {                                 /* DDBLT_COLORFILL */
         fill(d, x1, y1, x2, y2, fx ? MEM32(fx + 0x50) : 0);
         d3d_surface_written(d);
+    } else if (s && MEM32(s + S_BPP) == MEM32(d + S_BPP) && s != d &&
+               ((x2 - x1 != (int32_t)(sr ? MEM32(sr + 8) - MEM32(sr) : MEM32(s + S_W))) ||
+                (y2 - y1 != (int32_t)(sr ? MEM32(sr + 12) - MEM32(sr + 4) : MEM32(s + S_H))))) {
+        int32_t sx1, sy1, sx2, sy2;
+        clamp_rect(s, sr, &sx1, &sy1, &sx2, &sy2);
+        seen("Surface4::Blt with a stretch");
+        stretch(d, x1, y1, x2 - x1, y2 - y1, s, sx1, sy1, sx2 - sx1, sy2 - sy1);
+        d3d_surface_written(d);
     } else if (s && MEM32(s + S_BPP) == MEM32(d + S_BPP)) {   /* a copy, no stretch */
         int32_t sx1, sy1, sx2, sy2;
         clamp_rect(s, sr, &sx1, &sy1, &sx2, &sy2);
         uint32_t bpp = MEM32(d + S_BPP);
         int32_t w = x2 - x1 < sx2 - sx1 ? x2 - x1 : sx2 - sx1, h = y2 - y1 < sy2 - sy1 ? y2 - y1 : sy2 - sy1;
         if ((x2 - x1 != sx2 - sx1) || (y2 - y1 != sy2 - sy1))
-            seen("Surface4::Blt with a stretch: copied unstretched");
+            seen("Surface4::Blt with a stretch within one surface: copied unstretched");
         /* within one surface, rows go from the end when the source is above
          * (each row's memmove handles its own overlap) */
         int up = s == d && sy1 < y1;
@@ -863,6 +910,8 @@ DX_STUB(d3d, FindDevice, 3)
 static void d3d_CreateDevice(void)                       /* (this, guid, render target, &device, outer) */
 {
     MEM32(A32(3)) = new_obj(vt_dev, K_DEV);
+    if (A32(2))                                         /* the device draws at its target's size */
+        hal_gfx_resize(MEM32(A32(2) + S_W), MEM32(A32(2) + S_H));
     dxrec_line("#%d.CreateDevice {%08x} #%d -> %08x #%d", ID(A32(0)), A32(1) ? MEM32(A32(1)) : 0, ID(A32(2)), DD_OK,
                ID(MEM32(A32(3))));
     if (hal_gfx_ready())
