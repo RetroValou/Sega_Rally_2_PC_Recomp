@@ -125,6 +125,23 @@ with the fix; the lift's speed (pcrecomp PCR-23, registers as locals,
 checked on Linux by the traces first; a joystick for the game; sound; a
 pinned vitaGL build.
 
+**Resumed 2026-11-01 (owner: points 1 and 2 of the proposal):**
+1. The lift's speed: `-O2 -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN` checked on
+   Linux (`build/linux_fast`: probe, SALU with gate 1, menus equal), now the
+   Vita Makefile's default. PCR-27: a 32-bit `div`/`idiv` whose dividend
+   fits in 32 bits divides in 32 bits (the Cortex-A9 has no integer divide;
+   990 sites); difftest 378/378, native probe and SALU equal. Float
+   divisions: exact rewrites are almost never possible (of the exe's 99
+   divisions by a constant in memory, 1 is `x / 2^n`; 73 are `2^n / x`).
+2. Cores pinned (platform/vita/cores.c): the game's thread on user core 0,
+   every pthread_create'd thread on core 2 (`--wrap=pthread_create`),
+   core 1 kept for a render thread (point 3, not started). The game
+   thread cannot be split: its steps are sequential.
+Not yet measured on the console: the owner's profile with all of it.
+Ideas not started: a render thread on core 1 (src/dx6 records, the thread
+replays: ~10-15 ms of a 150 ms race frame); HLE of hot guest functions
+(a design change, M6 "portable"), which needs a per-function profile first.
+
 **Where it stood:** step 1 done (`traces/window_probe`,
 `traces/window_replay_salu`: equal to their baselines). Step 2 done:
 `make -C platform/linux static OUT=../../build/linux_static GUEST=...`

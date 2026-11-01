@@ -50,6 +50,7 @@ void xinput_register(void);              /* src/dx6/xinput.c */
 void dx6_register(void);                 /* src/dx6/dx6.c */
 void sr2_harness_register(void);         /* platform/common/harness.c */
 void sr2_harness_start(void);
+void sr2_cores_pin_game(void);          /* cores.c */
 
 int main(void)
 {
@@ -78,6 +79,7 @@ int main(void)
         win32hle_trace = 1;
         fclose(trace);
     }
+    sr2_cores_pin_game();
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
     scePowerSetGpuClockFrequency(222);

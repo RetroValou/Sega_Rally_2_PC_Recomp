@@ -72,7 +72,10 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots). GDI text
    is M7's (only the lobby draws any). Then the native speed measured on an idle PC, a real
    gamepad tried in a race.
-2. The PS Vita test build: **stopped until M6** (owner, 2026-10-31,
+2. The PS Vita test build: resumed 2026-11-01 at the owner's request (study/wip.md): the lift at -O2
+   with registers as locals and plain memory (parity checked on Linux), PCR-27 (32-bit
+   divisions), cores pinned (cores.c: game core 0, other threads core 2); the owner's
+   profile next. Before: **stopped until M6** (owner, 2026-10-31,
    late; study/wip.md « PS Vita »: what is left). Optimisation so far: Profile (attract race, PROF=1): 6-7
    fps, the game thread's step 35-40 ms, 5 steps per frame (catch-up), the
    GPU idle, and no core at 100 %: on the Vita sched_yield sleeps

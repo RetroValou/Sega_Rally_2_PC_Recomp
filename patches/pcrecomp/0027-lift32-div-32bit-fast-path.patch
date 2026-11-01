@@ -1,0 +1,59 @@
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1087,16 +1087,28 @@
+                     lines.append(f"{{ int32_t _n = (int32_t)((LO16(edx) << 16) | LO16(eax)), _d = (int16_t)({divisor}); {comment}")
+                     lines.append("  int _ok = _d && !(_d == -1 && _n == INT32_MIN);")
+                     lines.append("  SET_LO16(eax, _ok ? (uint32_t)(_n / _d) : 0u); SET_LO16(edx, _ok ? (uint32_t)(_n % _d) : 0u); }")
++                # A dividend that fits in 32 bits (edx = 0 for div, edx = the sign
++                # of eax for idiv: after `xor edx, edx` or `cdq`, nearly always)
++                # takes a 32-bit division: same quotient and remainder, but a
++                # host without a 64-bit divide (ARM: __aeabi_uldivmod) pays
++                # several times less.
+                 elif m == 'div':
+-                    lines.append(f"{{ uint64_t _dividend = ((uint64_t)edx << 32) | eax; uint32_t _dv = (uint32_t){divisor}; {comment}")
+-                    lines.append(f"  if (_dv) {{ eax = (uint32_t)(_dividend / _dv); edx = (uint32_t)(_dividend % _dv); }}")
+-                    lines.append(f"  else {{ eax = 0; edx = 0; }} }}")
++                    lines.append(f"{{ uint32_t _dv = (uint32_t){divisor}; {comment}")
++                    lines.append(f"  if (!_dv) {{ eax = 0; edx = 0; }}")
++                    lines.append(f"  else if (!edx) {{ uint32_t _n = eax; eax = _n / _dv; edx = _n % _dv; }}")
++                    lines.append(f"  else {{ uint64_t _dividend = ((uint64_t)edx << 32) | eax;"
++                                 f" eax = (uint32_t)(_dividend / _dv); edx = (uint32_t)(_dividend % _dv); }} }}")
+                 else:
+                     # built unsigned then converted: shifting a negative int64_t left is
+                     # undefined behaviour in C (edx = -1 after a cdq of a negative eax)
+-                    lines.append(f"{{ int64_t _dividend = (int64_t)(((uint64_t)edx << 32) | eax); int32_t _dv = (int32_t){divisor}; {comment}")
++                    # the 32-bit path keeps the 64-bit one's answer for INT32_MIN / -1
++                    # (quotient 2^31 truncated: 0x80000000, remainder 0)
++                    lines.append(f"{{ int32_t _dv = (int32_t){divisor}; {comment}")
++                    lines.append(f"  if (_dv && edx == (uint32_t)((int32_t)eax >> 31)) {{ int32_t _n = (int32_t)eax;")
++                    lines.append(f"    if (_dv == -1) {{ eax = 0u - eax; edx = 0; }} else {{ eax = (uint32_t)(_n / _dv); edx = (uint32_t)(_n % _dv); }} }}")
++                    lines.append(f"  else {{ int64_t _dividend = (int64_t)(((uint64_t)edx << 32) | eax);")
+                     lines.append(f"  if (_dv && !(_dv == -1 && _dividend == INT64_MIN)) {{ eax = (uint32_t)((int32_t)(_dividend / _dv)); edx = (uint32_t)((int32_t)(_dividend % _dv)); }}")
+-                    lines.append(f"  else {{ eax = 0; edx = 0; }} }}")
++                    lines.append(f"  else {{ eax = 0; edx = 0; }} }} }}")
+ 
+         # --- Logical ---
+         elif m == 'and':
+--- a/tools/lift/difftest.py
++++ b/tools/lift/difftest.py
+@@ -267,6 +267,20 @@
+          {'eax': 0xAAAA0000, 'ecx': 7, 'edx': 0xBBBB0001}, undef=DIV_UNDEF),
+     Case('idiv.r16', bytes.fromhex('66f7f9'),                 # idiv cx: -65536 / -7
+          {'eax': 0xAAAA0000, 'ecx': 0xFFF9, 'edx': 0xBBBBFFFF}, undef=DIV_UNDEF),
++    # 32 bits: EDX:EAX. The lift divides in 32 bits when the dividend fits
++    # (edx 0 for div, edx the sign of eax for idiv) and in 64 otherwise.
++    Case('div.r32', bytes.fromhex('f7f1'),                    # div ecx: 1000000007 / 10
++         {'eax': 1000000007, 'ecx': 10, 'edx': 0}, undef=DIV_UNDEF),
++    Case('div.r32.wide', bytes.fromhex('f7f1'),               # div ecx: 0x3_00000005 / 7
++         {'eax': 5, 'ecx': 7, 'edx': 3}, undef=DIV_UNDEF),
++    Case('idiv.r32.cdq', bytes.fromhex('f7f9'),               # idiv ecx: -1000 / 7
++         {'eax': 0xFFFFFC18, 'ecx': 7, 'edx': 0xFFFFFFFF}, undef=DIV_UNDEF),
++    Case('idiv.r32.neg', bytes.fromhex('f7f9'),               # idiv ecx: -1000 / -7
++         {'eax': 0xFFFFFC18, 'ecx': 0xFFFFFFF9, 'edx': 0xFFFFFFFF}, undef=DIV_UNDEF),
++    Case('idiv.r32.minus1', bytes.fromhex('f7f9'),            # idiv ecx: 5 / -1
++         {'eax': 5, 'ecx': 0xFFFFFFFF, 'edx': 0}, undef=DIV_UNDEF),
++    Case('idiv.r32.wide', bytes.fromhex('f7f9'),              # idiv ecx: -0xFFFFFFF0 / 0x100
++         {'eax': 0x00000010, 'ecx': 0x100, 'edx': 0xFFFFFFFF}, undef=DIV_UNDEF),
+     Case('mul.r8', bytes.fromhex('f6e1'),                     # mul cl: AX = AL * CL
+          {'eax': 0x123456F0, 'ecx': 3, 'edx': 0x55667788}, undef=MUL_UNDEF),
+     Case('imul.r8', bytes.fromhex('f6e9'),                    # imul cl: -16 * 3
