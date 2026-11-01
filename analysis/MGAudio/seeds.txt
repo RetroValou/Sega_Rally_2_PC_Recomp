@@ -18,3 +18,54 @@
 # thread_starts.txt (study/tools/taken.py).
 0x10001b90
 0x10001bb0
+# --- sr2-patcher continuations (study/tools/patch_sites.py) ---
+# the first original instruction after a patched jump into .sr2 (eu-p3, the target's
+# patched file against its .bak): the patcher's code returns there by a computed jump;
+# the jumps opening .sr2, its entry table, reached through pointers; and the
+# patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the
+# original entry point and exports the patcher moved into .sr2
+0x10001db6
+0x10001e46
+0x10003826
+0x1000f000
+0x1000f005
+0x1000f00a
+0x1000f00f
+0x1000f014
+0x1000f019
+0x1000f026
+0x1000f030
+0x1000f038
+0x1000f04a
+0x1000f0a7
+0x1000f100
+0x1000f11e
+0x1000f171
+0x1000f1a8
+0x1000f1df
+0x1000f200
+0x1000f21d
+0x1000f2c9
+0x1000f30f
+0x1000f315
+0x1000f466
+0x1000f471
+0x1000f496
+0x1000f4b2
+0x1000f4e7
+0x1000f53a
+0x1000f540
+0x1000f567
+0x1000f5d4
+0x1000f5d7
+0x1000f5ec
+0x1000f5ff
+0x1000f618
+0x1000f627
+0x1000f653
+0x1000f66a
+0x1000f774
+0x1000f796
+0x1000f9d5
+0x1000f9dd
+# --- end of sr2-patcher continuations ---

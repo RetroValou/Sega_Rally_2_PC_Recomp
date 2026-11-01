@@ -67,3 +67,15 @@
 0x1001bea0
 0x1001beab
 0x1001bec0
+# --- sr2-patcher continuations (study/tools/patch_sites.py) ---
+# the first original instruction after a patched jump into .sr2 (eu-p3, the target's
+# patched file against its .bak): the patcher's code returns there by a computed jump;
+# the jumps opening .sr2, its entry table, reached through pointers; and the
+# patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the
+# original entry point and exports the patcher moved into .sr2
+0x10003e00
+0x10262000
+0x1026205e
+0x10262075
+0x10262216
+# --- end of sr2-patcher continuations ---

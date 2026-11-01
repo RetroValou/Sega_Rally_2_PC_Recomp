@@ -60,6 +60,9 @@ def main() -> int:
                     (PC / "tools" / "lift" / "translator.py", "scripts/setup.py --only pcrecomp")):
         if not p.exists():
             raise SystemExit(f"missing {p.relative_to(ROOT)}: {hint}")
+    # sr2-patcher's code returns to its continuation by writing it over its
+    # return address and executing ret (MGameD3D 0x10017273, 2026-11-01)
+    extra += ["--computed-ret"]
     if seeds.exists():
         extra += ["--seed-functions", str(seeds)]
     if catalog.exists():

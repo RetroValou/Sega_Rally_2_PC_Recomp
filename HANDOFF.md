@@ -9,8 +9,8 @@ found, wrong turns included: `study/findings.md`; session detail:
 ## Goal
 
 Static recompilation of the **patched** European Pentium III build
-(`games/Raw_Comparison/`: sr2-patcher 0.9.1, the 18 patches of
-`manifest/raw-comparison.toml`, no diagnostic) for **the same behaviour**
+(`games/Raw_Comparison/`: sr2-patcher 0.9.1, its default patches but the
+exclusions of `manifest/raw-comparison.toml` since 2026-11-01, no diagnostic) for **the same behaviour**
 as that game under Wine; portable output, not readable source; Linux
 first. design D1, D7, D8. Decisions: D1, D8, D9 (pcrecomp, with our
 patches `patches/pcrecomp/`, kept local), D10 (53-bit `double` + libm),
@@ -62,9 +62,8 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    starting, dinput8; manifest/raw-comparison.toml). games/Raw_Comparison
    rebuilt, 11 modules patched, hashes in manifest/builds.toml and
    analysis/modules.toml. Probe under the oracle: trace equal to the old
-   baseline (only exe and hook hashes differ). In progress, in order:
-   relift the 11 modules (their catalogs may lack the patches' new code:
-   fallback misses will say), the native XInput (xinput1_4.dll's
+   baseline (only exe and hook hashes differ). The lift: done for probe
+   (2026-11-01, see below). In progress, in order: the native XInput (xinput1_4.dll's
    XInputGetState/SetState on SDL3 gamepads), new baselines for every
    scenario, qualify.py.
 
@@ -89,6 +88,24 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
    global registers: RECOMP_LOCAL_REGS exists in pcrecomp, our lift does
    not use it; -O2).
 3. TODO.md « Plus tard »: the rest of M2.
+
+## Findings of the session of 2026-11-01
+
+Detail: `study/log/2026-10-31.md` (continued).
+- The owner's Xbox pad did nothing natively; it works in the owner's own
+  patched install, which has the xinput patch. Owner's decision: the
+  patcher's improvements go into the target (rules.md #18, design D1);
+  excluded: borderless, lobby, netplay, starting (M7), dinput8 (bypasses
+  the test hook). 11 modules patched, hashes in builds.toml and
+  modules.toml. Probe under the oracle: trace equal to the old baseline.
+- The lift of the patched modules: the patcher's code is reached only by
+  computed jumps and pointers: the continuation after each patched jump
+  (`jmp eax` back), the .sr2 entry tables, vtable entries swapped for .sr2
+  functions, the old entry point and exports behind moved ones (Title's
+  `_TitleExec@4`), and a `ret` to a continuation written over the return
+  address (MGameD3D 0x10017273; pcrecomp PCR-25, `--computed-ret`, on for
+  every module). All but the last seeded by study/tools/patch_sites.py.
+  Native probe: trace equal to its baseline, 2400 steps, no miss.
 
 ## Findings of this session (2026-10-31)
 
@@ -328,6 +345,12 @@ Detail and the wrong turns: `study/log/2026-10-26.md`; older sessions:
   scenario; a "known SSE" category that hid an injected fault.
 
 ## What not to re-propose
+
+- **Seeding the patcher's `call $+5` targets, or the address after a
+  `jmp` in .sr2** (2026-11-01). The first breaks get-EIP (the lift knows
+  the idiom only while the target is no function); the second splits a
+  function at its own next block (the exe crashed). study/tools/patch_sites.py
+  seeds after `ret` only.
 
 - **Reading made_with.hook_md5 as a behaviour change.** The hook DLL is
   not byte-reproducible (the same source gave c975… then c48d…, 2026-10-31);

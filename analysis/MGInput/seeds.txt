@@ -57,3 +57,69 @@
 0x1000ef80
 0x1000ef88
 0x1000ef90
+# --- sr2-patcher continuations (study/tools/patch_sites.py) ---
+# the first original instruction after a patched jump into .sr2 (eu-p3, the target's
+# patched file against its .bak): the patcher's code returns there by a computed jump;
+# the jumps opening .sr2, its entry table, reached through pointers; and the
+# patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the
+# original entry point and exports the patcher moved into .sr2
+0x100056c9
+0x10007106
+0x10008136
+0x10008216
+0x10018000
+0x10018005
+0x1001800a
+0x1001800f
+0x10018014
+0x10018019
+0x1001801e
+0x10018028
+0x1001807f
+0x1001808a
+0x10018184
+0x1001818f
+0x1001819c
+0x1001819e
+0x10018241
+0x10018250
+0x10018287
+0x10018345
+0x1001850b
+0x10018521
+0x1001853a
+0x10018545
+0x10018555
+0x1001857b
+0x100185b0
+0x100185ce
+0x100187ae
+0x100187db
+0x10018823
+0x1001882c
+0x10018861
+0x10018924
+0x10018991
+0x100189dd
+0x10018a77
+0x10018aca
+0x10018aff
+0x10018b07
+0x10018cb0
+0x10018cc5
+0x10018d09
+0x10018d5c
+0x10018d9f
+0x10018dbd
+0x10018dde
+0x10018e12
+0x10018e19
+0x10018e5c
+0x10018e76
+0x10018ea6
+0x10018ecc
+0x10018ef0
+0x10018efd
+0x10018f0a
+0x10018f39
+# --- end of sr2-patcher continuations ---
