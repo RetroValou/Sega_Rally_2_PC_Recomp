@@ -17,8 +17,10 @@
  *   z; 1/rhw for pre-transformed vertices), vertex fog on the specular alpha;
  * - textures from their surface's memory at its pixel format, converted to
  *   RGBA once per write (Unlock), the colour key's texels made (0,0,0,0).
- * Lit vertices (a normal) are not used by the game: they draw white and
- * say so once. */
+ * - vertices with a normal and no colour (only arcade's start-line marshal,
+ *   FVF 0x112) lit by the device: Direct3D 3's directional lights, ambient
+ *   and material (diffuse part; specular is off in the game). */
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -141,6 +143,146 @@ void d3d_get_transform(uint32_t type, float *m)
 void d3d_viewport(uint32_t vp)
 {
     cur_vp = vp;
+}
+
+/* ---- lighting (Direct3D 3, the fixed function's diffuse part) ----
+ * Kept as the game sets it: D3DMATERIAL by handle (SetLightState 1 picks
+ * one), D3DLIGHT2 by light object, each viewport's lights (AddLight), the
+ * ambient colour (SetLightState 2). Only vertices with a normal and no
+ * colour of their own are lit (the arcade's start-line marshal, FVF 0x112). */
+#define MAX_MATS 256
+#define MAX_LIGHTS 16
+static struct { uint32_t obj; float diffuse[4], ambient[4], emissive[4]; } mats[MAX_MATS];   /* by object */
+static uint32_t handle_mat[MAX_MATS];   /* material handle -> object */
+static struct { uint32_t obj, type, active; float color[3], dir[3]; } lights[MAX_LIGHTS];
+static struct { uint32_t vp, light[8]; } vp_lights[8];
+static uint32_t material_handle, ambient_rgb;
+
+static float lfbits(uint32_t u)
+{
+    float f;
+    memcpy(&f, &u, sizeof f);
+    return f;
+}
+
+void d3d_material(uint32_t mat, const uint32_t *m)
+{
+    int k = -1;
+    for (int i = 0; i < MAX_MATS && k < 0; i++)
+        if (mats[i].obj == mat || !mats[i].obj)
+            k = i;
+    if (k < 0) {
+        once("more than 256 materials: one ignored");
+        return;
+    }
+    mats[k].obj = mat;
+    for (int c = 0; c < 4; c++) {
+        mats[k].diffuse[c] = lfbits(m[1 + c]);
+        mats[k].ambient[c] = lfbits(m[5 + c]);
+        mats[k].emissive[c] = lfbits(m[13 + c]);
+    }
+}
+
+void d3d_material_handle(uint32_t handle, uint32_t mat)
+{
+    if (handle < MAX_MATS)
+        handle_mat[handle] = mat;
+}
+
+void d3d_light(uint32_t light, const uint32_t *l)
+{
+    int k = -1;
+    for (int i = 0; i < MAX_LIGHTS && k < 0; i++)
+        if (lights[i].obj == light || !lights[i].obj)
+            k = i;
+    if (k < 0) {
+        once("more than 16 lights: one ignored");
+        return;
+    }
+    lights[k].obj = light;
+    lights[k].type = l[1];
+    for (int c = 0; c < 3; c++)
+        lights[k].color[c] = lfbits(l[2 + c]), lights[k].dir[c] = lfbits(l[9 + c]);
+    lights[k].active = (l[19] & 1) != 0;                /* D3DLIGHT_ACTIVE */
+    if (l[1] != 3)
+        once("a light other than directional: ignored");
+}
+
+void d3d_viewport_light(uint32_t vp, uint32_t light, int add)
+{
+    int v = -1;
+    for (int i = 0; i < 8 && v < 0; i++)
+        if (vp_lights[i].vp == vp || (!vp_lights[i].vp && add))
+            v = i;
+    if (v < 0)
+        return;
+    vp_lights[v].vp = vp;
+    for (int i = 0; i < 8; i++) {
+        if (!add && vp_lights[v].light[i] == light)
+            vp_lights[v].light[i] = 0;
+        else if (add && !vp_lights[v].light[i]) {
+            vp_lights[v].light[i] = light;
+            return;
+        }
+    }
+}
+
+void d3d_light_state(uint32_t state, uint32_t value)
+{
+    if (state == 1)
+        material_handle = value;
+    else if (state == 2)
+        ambient_rgb = value;
+}
+
+/* the colour of a vertex with normal n (model space): emissive + ambient x
+ * the material's ambient + each active directional light's colour x the
+ * material's diffuse x max(0, N.L), N in world space (the world matrix's
+ * rotation; not normalised, as Direct3D 3), L the light's direction
+ * reversed, normalised; each channel clamped; alpha the material's diffuse */
+static uint32_t lit(const float *n)
+{
+    static const float zero[4];
+    const float *md = zero, *ma = zero, *me = zero;
+    uint32_t mo = material_handle < MAX_MATS ? handle_mat[material_handle] : 0;
+    for (int i = 0; mo && i < MAX_MATS; i++)
+        if (mats[i].obj == mo) {
+            md = mats[i].diffuse, ma = mats[i].ambient, me = mats[i].emissive;
+            break;
+        }
+    if (!mo)
+        once("lit vertices with no material: black");
+    float nw[3], c[3];
+    for (int j = 0; j < 3; j++)
+        nw[j] = n[0] * world[j] + n[1] * world[4 + j] + n[2] * world[8 + j];
+    for (int k = 0; k < 3; k++)
+        c[k] = me[k] + (float)(ambient_rgb >> (16 - 8 * k) & 255) / 255.0f * ma[k];
+    for (int v = 0; v < 8; v++) {
+        if (vp_lights[v].vp != cur_vp)
+            continue;
+        for (int i = 0; i < 8; i++) {
+            uint32_t lo = vp_lights[v].light[i];
+            for (int k = 0; lo && k < MAX_LIGHTS; k++) {
+                if (lights[k].obj != lo || !lights[k].active || lights[k].type != 3)
+                    continue;
+                const float *d = lights[k].dir;
+                float len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+                if (len <= 0)
+                    continue;
+                float ndotl = -(nw[0] * d[0] + nw[1] * d[1] + nw[2] * d[2]) / len;
+                if (ndotl > 0)
+                    for (int ch = 0; ch < 3; ch++)
+                        c[ch] += lights[k].color[ch] * md[ch] * ndotl;
+            }
+        }
+    }
+    uint32_t out = 0;
+    for (int k = 0; k < 3; k++) {
+        float x = c[k] < 0 ? 0 : c[k] > 1 ? 1 : c[k];
+        out |= (uint32_t)(x * 255.0f + 0.5f) << (16 - 8 * k);
+    }
+    float a = md[3] < 0 ? 0 : md[3] > 1 ? 1 : md[3];
+    return out | (uint32_t)(a * 255.0f + 0.5f) << 24;
 }
 
 void d3d_texture(uint32_t surface)
@@ -429,8 +571,8 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
         once("a vertex format without XYZ or XYZRHW: not drawn");
         return;
     }
-    if (fvf & 0x10)
-        once("lit vertices (a normal): drawn white, no lighting");
+    if ((fvf & 0x10) && (fvf & 0x40))
+        once("vertices with a normal and a colour: the colour used, not lit");
     PROF_BEGIN(t_xform);
     float vx, vy, vw, vh, clip[4], minz, maxz;
     viewport_of(&vx, &vy, &vw, &vh, clip, &minz, &maxz);
@@ -462,7 +604,14 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
              * only when the projection's _34 is 1 (the game's is 0.906 in a race) */
             o->fog = in[0] * wv[2] + in[1] * wv[6] + in[2] * wv[10] + wv[14];
         }
-        o->diffuse = fvf & 0x40 ? *(const uint32_t *)(p + off_diff) : 0xffffffffu;
+        if (fvf & 0x40)
+            o->diffuse = *(const uint32_t *)(p + off_diff);
+        else if (fvf & 0x10) {                          /* lit by the device */
+            float nrm[3];
+            memcpy(nrm, p + (pos == 0x2 ? 12 : 16), sizeof nrm);
+            o->diffuse = lit(nrm);
+        } else
+            o->diffuse = 0xffffffffu;
         o->specular = fvf & 0x80 ? *(const uint32_t *)(p + off_spec) : 0;
         if ((fvf >> 8) & 0xf) {
             memcpy(&o->u, p + off_tex, sizeof(float));

@@ -87,7 +87,14 @@ Measured on the calls themselves ✅ (ddraw records, docs/testing/ddraw-record.m
 probe every step, `traces/ddrec_a`; menus, `traces/ddrec_menus_o`; 2026-10-31):
 - 3D is only FVF `0x1e2` (pre-lit, untransformed; `DrawIndexedPrimitive`
   triangle lists), 2D only `0x1c4` (`DrawPrimitive` strips of 4): the
-  `0x112` above never comes, nothing is lit by the device.
+  `0x112` above never comes in probe, menus or attract. It does in arcade
+  (measured 2026-11-01, `traces/ddrec_arc_n`, steps 10999-11000): the
+  start-line marshal is `0x112` (position, normal, one texture, no colour),
+  lit by the device: one directional light (D3DLIGHT2 type 3, colour ~1,
+  direction (-0.30, -0.91, -0.30), active), the ambient light state
+  (`0x444453`, or 0), a material by handle (SetLightState 1; e.g. diffuse
+  1, ambient 0.8, specular 0.5, power 10), specular off (state 29).
+  Drawn white until 2026-11-01, now lit by d3d.c (marshal like the oracle's).
 - Render states used: 1–4, 7–9, 14, 17–23, 26–30, 34–38, 40, 41; no
   texture stage state. Fog is table fog, linear (`FOGTABLEMODE` 3), start
   and end in eye units (100–344). In a race the projection's `_34` is

@@ -13,7 +13,9 @@
  * - The clock, as the hook makes it: Wine's frequency (10 MHz) for every
  *   module; in lockstep the exe's own QueryPerformanceCounter and
  *   timeGetTime (its IAT slots, as the hook patches them) advance one tick
- *   per read and jump to frame k's start at each drawn frame.
+ *   per read and jump to frame k's start at each drawn frame; its
+ *   GetTickCount starts at GTC_LOCKSTEP_BASE and advances a millisecond per
+ *   read (question #22).
  * - The keys: the scenario's key state is OR-ed into the keyboard buffer
  *   GetDeviceState fills (dinput.c), as the hook does. */
 #include <stdio.h>
@@ -33,6 +35,7 @@ void dxrec_flush(void);
 #define FRAME_ADDR 0x4280a0u    /* one drawn frame */
 #define BUDGET_MUL 0x4b2354u    /* the gate's budget multiplier n (1 or 2) */
 #define QPF 10000000ull         /* Wine's QueryPerformanceFrequency */
+#define GTC_LOCKSTEP_BASE 1000000u      /* GetTickCount's start in lockstep (ms): sr2hook.c too */
 
 #define WATCH_BASE 0x400000u
 #define WATCH_SIZE 0x240000u
@@ -41,6 +44,7 @@ uint8_t recomp_enter_watch_map[WATCH_SIZE / 8];
 static sr2t T;
 static int active;
 static uint64_t vclock, qpc_base;
+static uint32_t gtc_reads;
 static uint32_t n_frames;
 
 static void watch(uint32_t va)
@@ -87,12 +91,17 @@ static void v_timeGetTime(void)
 {
     RET((uint32_t)(++vclock * 1000u / QPF), 0);
 }
+static void v_GetTickCount(void)
+{
+    RET(GTC_LOCKSTEP_BASE + ++gtc_reads, 0);
+}
 
 static const win32hle_shim clock_shims[] = {
     { "QueryPerformanceFrequency", c_QueryPerformanceFrequency },
     { "QueryPerformanceCounter", c_QueryPerformanceCounter },
     { "sr2.lockstep.QueryPerformanceCounter", v_QueryPerformanceCounter },
     { "sr2.lockstep.timeGetTime", v_timeGetTime },
+    { "sr2.lockstep.GetTickCount", v_GetTickCount },
     { NULL, NULL },
 };
 
@@ -290,6 +299,9 @@ void sr2_harness_start(void)
             MEM32(q) = hle_resolve("sr2.lockstep.QueryPerformanceCounter");
         if (t)
             MEM32(t) = hle_resolve("sr2.lockstep.timeGetTime");
+        uint32_t g = iat_slot("KERNEL32.dll", "GetTickCount");
+        if (g)
+            MEM32(g) = hle_resolve("sr2.lockstep.GetTickCount");
         qpc_base = vclock = real_ticks();
     }
     sr2t_event(&T, "native harness: scenario %s, %d commands, %d regions, %d counters, clock %s",

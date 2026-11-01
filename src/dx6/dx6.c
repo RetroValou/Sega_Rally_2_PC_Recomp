@@ -496,14 +496,16 @@ static void dwords(char *buf, size_t len, uint32_t p, uint32_t n)
 
 QI(light, "Light", 0x4417c142u)
 DX_STUB(light, Initialize, 2)
-static void light_SetLight(void)                         /* recorded; the game's vertices are pre-lit */
+static void light_SetLight(void)                         /* (this, D3DLIGHT2*): kept for d3d.c's lighting */
 {
+    uint32_t l = A32(1);
     if (dxrec_on()) {
         char buf[400];
-        uint32_t l = A32(1);
         dwords(buf, sizeof buf, l, l ? MEM32(l) / 4 : 0);
         dxrec_line("#%d.SetLight %s -> %08x", ID(A32(0)), buf, DD_OK);
     }
+    if (l && MEM32(l) >= 0x50)
+        d3d_light(A32(0), (const uint32_t *)hle_ptr(l));
     RET(DD_OK, 2);
 }
 DX_STUB(light, GetLight, 2)
@@ -512,18 +514,30 @@ static const win32hle_shim light_methods[] = {
     ENTRY(light, Initialize), ENTRY(light, SetLight), ENTRY(light, GetLight), { NULL, NULL },
 };
 QI(mat, "Material3", 0xca9c46f4u, 0x93281503u, 0x4417c144u)
-static void mat_SetMaterial(void)
+static void mat_SetMaterial(void)                        /* (this, D3DMATERIAL*): kept for d3d.c's lighting */
 {
+    uint32_t m = A32(1);
     if (dxrec_on()) {
         char buf[400];
-        uint32_t m = A32(1);
         dwords(buf, sizeof buf, m, m ? MEM32(m) / 4 : 0);
         dxrec_line("#%d.SetMaterial %s -> %08x", ID(A32(0)), buf, DD_OK);
     }
+    if (m && MEM32(m) >= 0x50)
+        d3d_material(A32(0), (const uint32_t *)hle_ptr(m));
     RET(DD_OK, 2);
 }
 DX_STUB(mat, GetMaterial, 2)
-static void mat_GetHandle(void) { seen("Material3::GetHandle"); if (!MEM32(A32(0) + M_HANDLE)) MEM32(A32(0) + M_HANDLE) = next_handle++; MEM32(A32(2)) = MEM32(A32(0) + M_HANDLE); RET(DD_OK, 3); }
+static void mat_GetHandle(void)
+{
+    seen("Material3::GetHandle");
+    if (!MEM32(A32(0) + M_HANDLE)) {
+        MEM32(A32(0) + M_HANDLE) = next_handle++;
+        d3d_material_handle(MEM32(A32(0) + M_HANDLE), A32(0));
+    }
+    if (A32(2))
+        MEM32(A32(2)) = MEM32(A32(0) + M_HANDLE);
+    RET(DD_OK, 3);
+}
 static const win32hle_shim mat_methods[] = {
     ENTRY(mat, QueryInterface), { "Material3::AddRef", com_AddRef }, { "Material3::Release", com_Release },
     ENTRY(mat, SetMaterial), ENTRY(mat, GetMaterial), ENTRY(mat, GetHandle), { NULL, NULL },
@@ -544,9 +558,15 @@ DX_STUB(vp, Clear, 4)
 static void vp_AddLight(void)
 {
     dxrec_line("#%d.AddLight #%d -> %08x", ID(A32(0)), ID(A32(1)), DD_OK);
+    d3d_viewport_light(A32(0), A32(1), 1);
     RET(DD_OK, 2);
 }
-DX_STUB(vp, DeleteLight, 2)
+static void vp_DeleteLight(void)
+{
+    seen("Viewport3::DeleteLight");
+    d3d_viewport_light(A32(0), A32(1), 0);
+    RET(DD_OK, 2);
+}
 DX_STUB(vp, NextLight, 4)
 static void vp_GetViewport2(void)                        /* D3DVIEWPORT2: size, x, y, w, h, clip x y w h, min z, max z */
 {
@@ -690,11 +710,12 @@ static void dev_SetRenderState(void)
 }
 static uint32_t light_state[16];
 static void dev_GetLightState(void) { seen("Device3::GetLightState"); if (A32(2)) MEM32(A32(2)) = A32(1) < 16 ? light_state[A32(1)] : 0; RET(DD_OK, 3); }
-static void dev_SetLightState(void)                      /* recorded and kept; nothing is lit */
+static void dev_SetLightState(void)                      /* recorded, kept, and the material and ambient lit by */
 {
     dxrec_line("#%d.SetLightState %u %x -> %08x", ID(A32(0)), A32(1), A32(2), DD_OK);
     if (A32(1) < 16)
         light_state[A32(1)] = A32(2);
+    d3d_light_state(A32(1), A32(2));
     RET(DD_OK, 3);
 }
 static void dev_SetTransform(void)                       /* (this, type, matrix) */

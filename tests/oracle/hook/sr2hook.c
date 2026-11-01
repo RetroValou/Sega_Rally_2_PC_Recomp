@@ -24,6 +24,10 @@
  *         60 Hz machine, as fast as the host draws and independent of its load.
  *         Needed because the original's state depends on pacing: the particle
  *         update (0x424e90) draws from the shared RNG per drawn frame;
+ *         GetTickCount has a virtual clock of its own: a fixed start, one
+ *         millisecond per read, so what follows it (the co-driver's blinking
+ *         sign, question #22) is the same every run without moving the
+ *         gate's clock (GTC_LOCKSTEP_BASE, also in the native harness);
  *       clock real + speed N: wall clock, N times faster (catch-up steps);
  *   - logs screen DLL loads (LoadLibraryA/FreeLibrary of the exe);
  *   - "cover <addr>": a one-shot int3 per address of the exe; the first
@@ -719,6 +723,9 @@ static void *iat_hook(const char *dll, const char *func, void *fn)
 
 static BOOL (WINAPI *real_qpc)(LARGE_INTEGER *);
 static DWORD (WINAPI *real_tgt)(void);
+static DWORD (WINAPI *real_gtc)(void);
+#define GTC_LOCKSTEP_BASE 1000000u      /* GetTickCount's start in lockstep (ms): harness.c too */
+static DWORD gtc_reads;
 static HMODULE (WINAPI *real_loadlib)(LPCSTR);
 static BOOL (WINAPI *real_freelib)(HMODULE);
 static LONGLONG qpc_base;
@@ -735,6 +742,13 @@ static BOOL WINAPI my_qpc(LARGE_INTEGER *c)
     if (r)
         c->QuadPart = qpc_base + (c->QuadPart - qpc_base) * speed;
     return r;
+}
+
+static DWORD WINAPI my_gtc(void)
+{
+    if (T.lockstep)
+        return GTC_LOCKSTEP_BASE + ++gtc_reads;
+    return real_gtc();
 }
 
 static DWORD WINAPI my_tgt(void)
@@ -931,6 +945,7 @@ static void install(void)
     speed = T.speed;
     real_qpc = iat_hook("KERNEL32.dll", "QueryPerformanceCounter", (void *)my_qpc);
     real_tgt = iat_hook("WINMM.dll", "timeGetTime", (void *)my_tgt);
+    real_gtc = iat_hook("KERNEL32.dll", "GetTickCount", (void *)my_gtc);
     real_loadlib = iat_hook("KERNEL32.dll", "LoadLibraryA", (void *)my_loadlib);
     real_freelib = iat_hook("KERNEL32.dll", "FreeLibrary", (void *)my_freelib);
     QueryPerformanceFrequency(&now);

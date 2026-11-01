@@ -51,6 +51,14 @@ void d3d_transform(uint32_t type, const float *m);
 void d3d_get_transform(uint32_t type, float *m);
 void d3d_multiply_transform(uint32_t type, const float *m);
 void d3d_viewport(uint32_t vp);
+/* Direct3D 3's lighting (the start-line marshal of arcade is the game's one
+ * model with normals, FVF 0x112): materials by handle, lights by object, a
+ * viewport's lights, the light states (1 material, 2 ambient) */
+void d3d_material(uint32_t mat, const uint32_t *d3dmaterial);   /* D3DMATERIAL, 0x50 bytes */
+void d3d_material_handle(uint32_t handle, uint32_t mat);
+void d3d_light(uint32_t light, const uint32_t *d3dlight2);      /* D3DLIGHT2, 0x50 bytes */
+void d3d_viewport_light(uint32_t vp, uint32_t light, int add);
+void d3d_light_state(uint32_t state, uint32_t value);
 void d3d_texture(uint32_t surface);
 void d3d_texture_handle(uint32_t handle, uint32_t surface);
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni);
