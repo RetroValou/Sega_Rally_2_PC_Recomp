@@ -2,8 +2,8 @@
  * game's thread (the lifted code, sequential: it cannot be split without
  * changing the game) runs alone on user core 0; every thread made by
  * pthread_create — the game's CreateThread and winmm's timers through
- * win32hle, vitaGL's own — on user core 2. Core 1 is kept for a render
- * thread (not written yet); core 3 is the system's. Linked with
+ * win32hle, vitaGL's own — on user core 2. Core 1 is the render thread's
+ * (platform/gl/gfx_thread.c: every vitaGL call); core 3 is the system's. Linked with
  * -Wl,--wrap=pthread_create (Makefile): this file's __wrap_pthread_create
  * is called instead, and __real_pthread_create is the library's. */
 #include <pthread.h>
@@ -14,6 +14,7 @@
 
 #define CORE_GAME SCE_KERNEL_CPU_MASK_USER_0
 #define CORE_OTHERS SCE_KERNEL_CPU_MASK_USER_2
+#define CORE_RENDER SCE_KERNEL_CPU_MASK_USER_1
 
 int __real_pthread_create(pthread_t *t, const pthread_attr_t *attr, void *(*start)(void *), void *arg);
 
@@ -47,10 +48,18 @@ int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *attr, void *(*star
     return r;
 }
 
+/* the calling thread (gfx_thread.c's render thread, which does every
+ * vitaGL call) onto core 1, kept for it */
+void sr2_cores_pin_render(void)
+{
+    int r = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), CORE_RENDER);
+    fprintf(stderr, "[cores] render thread on core 1%s\n", r < 0 ? " FAILED" : "");
+}
+
 /* the calling thread (main: the game's) onto core 0 */
 void sr2_cores_pin_game(void)
 {
     int r = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), CORE_GAME);
-    fprintf(stderr, "[cores] game thread on core 0%s; other threads on core 2, core 1 free\n",
+    fprintf(stderr, "[cores] game thread on core 0%s; the render thread on core 1, the others on core 2\n",
             r < 0 ? " FAILED" : "");
 }

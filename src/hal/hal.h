@@ -3,6 +3,7 @@
  * input; the picture comes with src/dx6 on OpenGL. */
 #ifndef SR2_HAL_H
 #define SR2_HAL_H
+#include <stddef.h>
 #include <stdint.h>
 
 /* the window (640x480 logical) and the input devices; 0 on success. With no
@@ -94,5 +95,15 @@ void hal_gfx_read(uint8_t *rgba);
 void hal_gfx_write(const uint8_t *rgba);
 /* show the render target in the window */
 void hal_gfx_present(void);
+/* fn(a copy of data's size bytes) called where the picture calls are carried
+ * out, in their order: on the platform's render thread if it has one (a frame
+ * late), else now. src/dx6 hands it the work that only makes the picture (the
+ * vertex transform), with what it reads copied; fn's own hal_gfx_* calls are
+ * carried out at once. */
+void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size);
+/* every picture call made so far carried out and presented (a platform that
+ * draws on a thread of its own is a frame late otherwise): before a
+ * screenshot */
+void hal_gfx_sync(void);
 
 #endif

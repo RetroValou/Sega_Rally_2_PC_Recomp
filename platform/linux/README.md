@@ -25,3 +25,9 @@ oracle's, and the harness takes the scenario's screenshots as the hook
 does (`shot.req`); `tests/oracle/shots_compare.py` compares them with the
 oracle's. A test run has no sound and no pad, as the oracle; played, the
 game has both (`main.c` registers `src/dx6/dsound.c` only then).
+
+`SR2_GFX_THREAD=1`: a render thread owns the GL context and draws each
+frame while the game makes the next (`platform/gl/gfx_thread.c`; the
+Vita's default; pictures identical, a frame late). `SR2_SAMPLE=1`
+(`SR2_SAMPLE_SECONDS`): the guest functions sampled, the hottest written
+to stderr (`platform/common/sampler.c`).

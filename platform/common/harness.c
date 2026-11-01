@@ -26,6 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "win32hle.h"
+#include "hal.h"
 #include "sr2trace.h"
 
 extern void (*dx6_now)(uint32_t *step, uint32_t *frame);   /* src/dx6/dxrec.c */
@@ -231,6 +232,7 @@ static void take_shot(const char *name)
     char req[600];
     FILE *f;
     int i;
+    hal_gfx_sync();                     /* a render thread's picture is a frame late otherwise */
     snprintf(req, sizeof req, "%s/shot.req", T.outdir);
     if (!(f = fopen(req, "w")))
         return;

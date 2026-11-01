@@ -12,6 +12,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "gl_host.h"
+#include "gfx_gl.h"
 #include "hal.h"
 #include "prof.h"
 
@@ -43,19 +44,22 @@ GL_FUNCS(DECLARE)
 
 static int state;                       /* 0 not tried, 1 ready, -1 none */
 static GLuint fbo, target, depth, prog, blit_prog;
-uint32_t hal_gfx_w = 640, hal_gfx_h = 480;   /* the render target's size (hal.h) */
+/* the render target's size here: hal_gfx_w/h are the callers' (gfx_thread.c),
+ * these follow when the size command is carried out (with the thread, the
+ * frame being drawn may still be at the old size) */
+static uint32_t tw = 640, th = 480;
 
 /* the colour texture and the depth buffer at the current size */
 static void target_storage(void)
 {
     glBindTexture(GL_TEXTURE_2D, target);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)HAL_GFX_W, (GLsizei)HAL_GFX_H, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)tw, (GLsizei)th, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     p_glBindRenderbuffer(GL_RENDERBUFFER, depth);
-    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)HAL_GFX_W, (GLsizei)HAL_GFX_H);
+    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)tw, (GLsizei)th);
 }
 static GLint u_tex, u_has_tex, u_tex_alpha, u_blend, u_ckey, u_spec, u_fog, u_fog_color, u_fog_range, u_blit_tex;
 
-#define MAX_TEX 4096
+#define MAX_TEX GFXGL_MAX_TEX
 static GLuint textures[MAX_TEX];        /* hal id -> GL name; id 0 unused */
 static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (the format has alpha) */
 
@@ -193,35 +197,24 @@ static int current(void)
     return state == 1 && gl_host_current();
 }
 
-int hal_gfx_ready(void)
+int gfxgl_ready(void)
 {
     return current() ? 0 : -1;
 }
 
-void hal_gfx_resize(uint32_t w, uint32_t h)
+void gfxgl_target(uint32_t w, uint32_t h)
 {
-    if ((w == HAL_GFX_W && h == HAL_GFX_H) || !w || !h || w > 8192 || h > 8192)
-        return;
-    fprintf(stderr, "[gfx] the picture at %ux%u\n", w, h);
-    hal_gfx_w = w, hal_gfx_h = h;
-    gl_host_picture(w, h);
+    tw = w, th = h;
     if (state == 1 && gl_host_current())
         target_storage();
 }
 
-int hal_gfx_texture(int id, int w, int h, const uint8_t *rgba)
+void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_MAX_TEX-1, gfx_thread.c's */
 {
-    if (!current())
-        return id;
-    if (id <= 0) {
-        for (id = 1; id < MAX_TEX && textures[id]; id++)
-            ;
-        if (id == MAX_TEX) {
-            fprintf(stderr, "[gfx] more than %d textures\n", MAX_TEX);
-            return 0;
-        }
+    if (!current() || id <= 0 || id >= MAX_TEX)
+        return;
+    if (!textures[id])
         glGenTextures(1, &textures[id]);
-    }
     int alpha = 0;
     for (int i = 0; i < w * h && !alpha; i++)
         alpha = rgba[4 * i + 3] != 255;
@@ -229,10 +222,9 @@ int hal_gfx_texture(int id, int w, int h, const uint8_t *rgba)
     glBindTexture(GL_TEXTURE_2D, textures[id]);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
-    return id;
 }
 
-void hal_gfx_texture_free(int id)
+void gfxgl_texture_free(int id)
 {
     if (id > 0 && id < MAX_TEX && textures[id] && current()) {
         glDeleteTextures(1, &textures[id]);
@@ -240,14 +232,14 @@ void hal_gfx_texture_free(int id)
     }
 }
 
-void hal_gfx_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z)
+void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z)
 {
     if (!current())
         return;
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, HAL_GFX_W, HAL_GFX_H);
+    glViewport(0, 0, tw, th);
     glEnable(GL_SCISSOR_TEST);
-    glScissor(x1, HAL_GFX_H - y2, x2 - x1, y2 - y1);
+    glScissor(x1, th - y2, x2 - x1, y2 - y1);
     glClearColor((float)(argb >> 16 & 255) / 255.0f, (float)(argb >> 8 & 255) / 255.0f, (float)(argb & 255) / 255.0f,
                  (float)(argb >> 24) / 255.0f);
     glClearDepth(z);
@@ -289,7 +281,7 @@ static GLenum blend_factor(int d3d)
 
 static const GLenum CMP[] = { GL_ALWAYS, GL_NEVER, GL_LESS, GL_EQUAL, GL_LEQUAL, GL_GREATER, GL_NOTEQUAL, GL_GEQUAL, GL_ALWAYS };
 
-void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
     if (!current() || prim < 1 || prim > 6 || PROF_ABL(PROF_ABL_NODRAW))
@@ -298,12 +290,12 @@ void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv
     prof_variant();
 #endif
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, HAL_GFX_W, HAL_GFX_H);
+    glViewport(0, 0, tw, th);
     glEnable(GL_SCISSOR_TEST);
     if (PROF_ABL(PROF_ABL_TINY))
         glScissor(0, 0, 1, 1);
     else
-        glScissor(s->vp_x, HAL_GFX_H - s->vp_y - s->vp_h, s->vp_w, s->vp_h);
+        glScissor(s->vp_x, th - s->vp_y - s->vp_h, s->vp_w, s->vp_h);
     glDepthRange(s->z_min, s->z_max);
     p_glUseProgram(prog);
     /* SR2_GFX_FAULT=notex: every draw untextured, a fault on purpose that the
@@ -364,33 +356,33 @@ void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv
         glDrawArrays(MODE[prim], 0, nv);
 }
 
-void hal_gfx_read(uint8_t *rgba)
+void gfxgl_read(uint8_t *rgba)
 {
     if (!current()) {
-        memset(rgba, 0, (size_t)HAL_GFX_W * HAL_GFX_H * 4);
+        memset(rgba, 0, (size_t)tw * th * 4);
         return;
     }
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
-    glReadPixels(0, 0, (GLsizei)HAL_GFX_W, (GLsizei)HAL_GFX_H, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glReadPixels(0, 0, (GLsizei)tw, (GLsizei)th, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     /* GL's rows go up from the bottom: the caller's go down */
     static uint8_t *row;
     static size_t row_size;
-    size_t n = (size_t)HAL_GFX_W * 4;
+    size_t n = (size_t)tw * 4;
     if (row_size < n) {
         free(row);
         row = malloc(n);
         row_size = row ? n : 0;
     }
-    for (uint32_t y = 0; row && y < HAL_GFX_H / 2; y++) {
-        uint8_t *a = rgba + (size_t)y * n, *b = rgba + (size_t)(HAL_GFX_H - 1 - y) * n;
+    for (uint32_t y = 0; row && y < th / 2; y++) {
+        uint8_t *a = rgba + (size_t)y * n, *b = rgba + (size_t)(th - 1 - y) * n;
         memcpy(row, a, n);
         memcpy(a, b, n);
         memcpy(b, row, n);
     }
 }
 
-void hal_gfx_write(const uint8_t *rgba)
+void gfxgl_write(const uint8_t *rgba)
 {
     static GLuint tex;
     static const float QUAD[] = { -1, 1, 0, 1, 0, 0,  1, 1, 0, 1, 1, 0,  -1, -1, 0, 1, 0, 1,  1, -1, 0, 1, 1, 1 };
@@ -406,9 +398,9 @@ void hal_gfx_write(const uint8_t *rgba)
     }
     glBindTexture(GL_TEXTURE_2D, tex);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, HAL_GFX_W, HAL_GFX_H, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, HAL_GFX_W, HAL_GFX_H);
+    glViewport(0, 0, tw, th);
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -425,7 +417,7 @@ void hal_gfx_write(const uint8_t *rgba)
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
-void hal_gfx_present(void)
+void gfxgl_present(void)
 {
     static const float QUAD[] = { -1, -1, 0, 1, 0, 0,  1, -1, 0, 1, 1, 0,  -1, 1, 0, 1, 0, 1,  1, 1, 0, 1, 1, 1 };
     if (!current())
@@ -441,13 +433,13 @@ void hal_gfx_present(void)
     }
 #endif
     PROF_BEGIN(t_blit);
-    int ww = (int)HAL_GFX_W, wh = (int)HAL_GFX_H;
+    int ww = (int)tw, wh = (int)th;
     gl_host_size(&ww, &wh);
     /* the picture, at its own aspect, as large as the window allows, centred */
-    int w = ww, h = (int)((int64_t)ww * HAL_GFX_H / HAL_GFX_W);
+    int w = ww, h = (int)((int64_t)ww * th / tw);
     if (h > wh) {
         h = wh;
-        w = (int)((int64_t)wh * HAL_GFX_W / HAL_GFX_H);
+        w = (int)((int64_t)wh * tw / th);
     }
     p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glDisable(GL_SCISSOR_TEST);

@@ -37,6 +37,25 @@ recomp_func_t sr2_lookup_any(uint32_t va)
     return f ? f : recomp_lookup_import(va);
 }
 
+/* the modules whose lift has a function entry at preferred address va, by
+ * name: "exe" below the DLLs' 0x10000000, else every loaded DLL whose
+ * table has it (several when their preferred bases coincide and so do the
+ * entries): for the sampler's report (sampler.c) */
+void sr2_modules_of(uint32_t va, char *out, size_t n)
+{
+    size_t k = 0;
+    out[0] = 0;
+    if (va < 0x10000000u) {
+        snprintf(out, n, "exe");
+        return;
+    }
+    for (int i = 0; i < nmods && k + 1 < n; i++)
+        if (va - mods[i].pref < mods[i].size && mods[i].lookup(va - mods[i].pref + mods[i].base))
+            k += (size_t)snprintf(out + k, n - k, "%s%s", k ? "|" : "", mods[i].stem);
+    if (!out[0])
+        snprintf(out, n, "?");
+}
+
 recomp_func_t hle_lookup_more(uint32_t va)
 {
     for (int i = 0; i < nmods; i++)

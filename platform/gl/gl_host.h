@@ -23,5 +23,8 @@ void gl_host_size(int *w, int *h);
 void gl_host_swap(void);
 /* the picture is now w x h (the game's resolution): a window may follow */
 void gl_host_picture(uint32_t w, uint32_t h);
+/* called first by the render thread (gfx_thread.c), if there is one: the
+ * Vita puts it on its own core */
+void gl_host_render_thread(void);
 
 #endif

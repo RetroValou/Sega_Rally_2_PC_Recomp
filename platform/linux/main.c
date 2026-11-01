@@ -16,6 +16,7 @@ void dx6_register(void);                 /* src/dx6/dx6.c */
 void dsound_register(void);              /* src/dx6/dsound.c */
 void sr2_harness_register(void);         /* harness.c */
 void sr2_harness_start(void);
+void sr2_sampler_start(void);           /* platform/common/sampler.c */
 
 #define EXE "SEGA RALLY 2.exe"
 
@@ -37,6 +38,7 @@ int main(void)
         fprintf(stderr, "[sr2] cannot map %s (run in the game's folder)\n", EXE);
         return 1;
     }
+    sr2_sampler_start();                    /* the guest functions sampled, when asked (SR2_SAMPLE, PROF) */
     sr2_harness_start();                    /* a scenario and a trace when run.py asks */
     return (int)recomp_host_run();
 }

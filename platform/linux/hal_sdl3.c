@@ -140,6 +140,10 @@ void gl_host_swap(void)
     glFinish();
 }
 
+void gl_host_render_thread(void)
+{
+}
+
 /* the window takes the picture's size, within the desktop's usable area;
  * a test run's stays 640x480 (Xvfb's screen, the oracle's window) */
 void gl_host_picture(uint32_t w, uint32_t h)

@@ -144,6 +144,12 @@ int hal_audio_open(void (*mix)(int16_t *out, int frames))   /* not yet on the Vi
     return -1;
 }
 
+void sr2_cores_pin_render(void);            /* cores.c */
+void gl_host_render_thread(void)            /* every vitaGL call on core 1 */
+{
+    sr2_cores_pin_render();
+}
+
 void gl_host_picture(uint32_t w, uint32_t h)        /* the screen is fixed: present scales */
 {
     (void)w, (void)h;

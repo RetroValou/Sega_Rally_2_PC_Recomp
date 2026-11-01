@@ -240,7 +240,18 @@ void d3d_light_state(uint32_t state, uint32_t value)
  * material's diffuse x max(0, N.L), N in world space (the world matrix's
  * rotation; not normalised, as Direct3D 3), L the light's direction
  * reversed, normalised; each channel clamped; alpha the material's diffuse */
-static uint32_t lit(const float *n)
+/* What lighting reads, copied when a draw is recorded (the transform may run
+ * later, on the render thread: hal_gfx_job): the material's colours, the
+ * ambient light, and the active directional lights of the current viewport
+ * in the order they are summed. */
+#define JOB_LIGHTS 64
+typedef struct {
+    float md[4], ma[4], me[4];
+    uint32_t ambient_rgb, n;
+    float color[JOB_LIGHTS][3], dir[JOB_LIGHTS][3];
+} lightset;
+
+static void lights_now(lightset *L)
 {
     static const float zero[4];
     const float *md = zero, *ma = zero, *me = zero;
@@ -252,11 +263,11 @@ static uint32_t lit(const float *n)
         }
     if (!mo)
         once("lit vertices with no material: black");
-    float nw[3], c[3];
-    for (int j = 0; j < 3; j++)
-        nw[j] = n[0] * world[j] + n[1] * world[4 + j] + n[2] * world[8 + j];
-    for (int k = 0; k < 3; k++)
-        c[k] = me[k] + (float)(ambient_rgb >> (16 - 8 * k) & 255) / 255.0f * ma[k];
+    memcpy(L->md, md, sizeof L->md);
+    memcpy(L->ma, ma, sizeof L->ma);
+    memcpy(L->me, me, sizeof L->me);
+    L->ambient_rgb = ambient_rgb;
+    L->n = 0;
     for (int v = 0; v < 8; v++) {
         if (vp_lights[v].vp != cur_vp)
             continue;
@@ -265,23 +276,44 @@ static uint32_t lit(const float *n)
             for (int k = 0; lo && k < MAX_LIGHTS; k++) {
                 if (lights[k].obj != lo || !lights[k].active || lights[k].type != 3)
                     continue;
-                const float *d = lights[k].dir;
-                float len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-                if (len <= 0)
+                if (L->n == JOB_LIGHTS) {
+                    once("more than 64 lights on a draw: the rest left out");
                     continue;
-                float ndotl = -(nw[0] * d[0] + nw[1] * d[1] + nw[2] * d[2]) / len;
-                if (ndotl > 0)
-                    for (int ch = 0; ch < 3; ch++)
-                        c[ch] += lights[k].color[ch] * md[ch] * ndotl;
+                }
+                memcpy(L->color[L->n], lights[k].color, sizeof L->color[0]);
+                memcpy(L->dir[L->n], lights[k].dir, sizeof L->dir[0]);
+                L->n++;
             }
         }
+    }
+}
+
+/* the colour of a vertex with normal n (model space): emissive + ambient x
+ * the material's ambient + each active directional light's colour x the
+ * material's diffuse x max(0, N.L), clamped; alpha the diffuse's (D3D3) */
+static uint32_t lit(const float *n, const float *world, const lightset *L)
+{
+    float nw[3], c[3];
+    for (int j = 0; j < 3; j++)
+        nw[j] = n[0] * world[j] + n[1] * world[4 + j] + n[2] * world[8 + j];
+    for (int k = 0; k < 3; k++)
+        c[k] = L->me[k] + (float)(L->ambient_rgb >> (16 - 8 * k) & 255) / 255.0f * L->ma[k];
+    for (uint32_t i = 0; i < L->n; i++) {
+        const float *d = L->dir[i];
+        float len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
+        if (len <= 0)
+            continue;
+        float ndotl = -(nw[0] * d[0] + nw[1] * d[1] + nw[2] * d[2]) / len;
+        if (ndotl > 0)
+            for (int ch = 0; ch < 3; ch++)
+                c[ch] += L->color[i][ch] * L->md[ch] * ndotl;
     }
     uint32_t out = 0;
     for (int k = 0; k < 3; k++) {
         float x = c[k] < 0 ? 0 : c[k] > 1 ? 1 : c[k];
         out |= (uint32_t)(x * 255.0f + 0.5f) << (16 - 8 * k);
     }
-    float a = md[3] < 0 ? 0 : md[3] > 1 ? 1 : md[3];
+    float a = L->md[3] < 0 ? 0 : L->md[3] > 1 ? 1 : L->md[3];
     return out | (uint32_t)(a * 255.0f + 0.5f) << 24;
 }
 
@@ -569,9 +601,79 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
     s->z_max = pretransformed ? 1.0f : maxz;
 }
 
-void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
+/* A draw, recorded: what the transform reads, copied at the call (the game
+ * may change its vertices and states right after), then the raw vertices
+ * and the indices. The transform itself (draw_run) is a hal_gfx_job: on the
+ * render thread when the platform has one (study/vita-optimisation.md C1),
+ * the same arithmetic in the same order either way. */
+typedef struct {
+    uint32_t prim, fvf, nv, ni, stride, pos, has_idx, tw, th;
+    float vx, vy, vw, vh, clip[4];
+    float wvp[16], wv[16], world[16];
+    lightset lights;
+    hal_draw_state s;
+} draw_job;
+
+static void draw_run(const void *data)
 {
     static hal_vertex v[65536];
+    const draw_job *j = data;
+    const uint8_t *raw = (const uint8_t *)(j + 1);
+    const uint16_t *idx = j->has_idx ? (const uint16_t *)(raw + (size_t)j->nv * j->stride) : NULL;
+    uint32_t fvf = j->fvf, pos = j->pos;
+    PROF_BEGIN(t_xform);
+    uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
+    uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
+    for (uint32_t i = 0; i < j->nv; i++) {
+        const uint8_t *p = raw + (size_t)i * j->stride;
+        float in[4];
+        memcpy(in, p, (pos == 0x2 ? 3 : 4) * sizeof(float));
+        hal_vertex *o = &v[i];
+        if (pos == 0x4) {                               /* screen pixels and 1/w */
+            float g[4];
+            d3d_tl_clip(in, j->tw, j->th, g);
+            o->x = g[0], o->y = g[1], o->z = g[2], o->w = g[3];
+            o->fog = o->w;                              /* table fog: the eye distance, 1/rhw */
+        } else {
+            float c[4];
+            for (int k = 0; k < 4; k++)
+                c[k] = in[0] * j->wvp[k] + in[1] * j->wvp[4 + k] + in[2] * j->wvp[8 + k] + j->wvp[12 + k];
+            float g[4];
+            d3d_viewport_clip(c, j->vx, j->vy, j->vw, j->vh, j->clip, j->tw, j->th, g);
+            o->x = g[0], o->y = g[1], o->z = g[2], o->w = g[3];
+            /* table fog on the eye-space depth, as wined3d: w is that depth
+             * only when the projection's _34 is 1 (the game's is 0.906 in a race) */
+            o->fog = in[0] * j->wv[2] + in[1] * j->wv[6] + in[2] * j->wv[10] + j->wv[14];
+        }
+        if (fvf & 0x40)
+            memcpy(&o->diffuse, p + off_diff, 4);
+        else if (fvf & 0x10) {                          /* lit by the device */
+            float nrm[3];
+            memcpy(nrm, p + (pos == 0x2 ? 12 : 16), sizeof nrm);
+            o->diffuse = lit(nrm, j->world, &j->lights);
+        } else
+            o->diffuse = 0xffffffffu;
+        if (fvf & 0x80)
+            memcpy(&o->specular, p + off_spec, 4);
+        else
+            o->specular = 0;
+        if ((fvf >> 8) & 0xf) {
+            memcpy(&o->u, p + off_tex, sizeof(float));
+            memcpy(&o->v, p + off_tex + 4, sizeof(float));
+        } else
+            o->u = o->v = 0;
+    }
+    PROF_END(PROF_B_XFORM, t_xform);
+    PROF_DRAW(&j->s, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
+    PROF_BEGIN(t_draw);
+    hal_gfx_draw(&j->s, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
+    PROF_END(PROF_B_DRAW, t_draw);
+}
+
+void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
+{
+    static uint8_t *buf;
+    static size_t cap;
     defaults();
     if (!nv || nv > 65536 || !verts || hal_gfx_ready())
         return;
@@ -582,59 +684,37 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     }
     if ((fvf & 0x10) && (fvf & 0x40))
         once("vertices with a normal and a colour: the colour used, not lit");
-    PROF_BEGIN(t_xform);
-    float vx, vy, vw, vh, clip[4], minz, maxz;
-    viewport_of(&vx, &vy, &vw, &vh, clip, &minz, &maxz);
+    size_t vbytes = (size_t)nv * stride, ibytes = idx ? (size_t)ni * 2 : 0, need = sizeof(draw_job) + vbytes + ibytes;
+    if (need > cap) {
+        free(buf);
+        cap = need * 2;
+        if (!(buf = malloc(cap))) {
+            cap = 0;
+            return;
+        }
+    }
+    draw_job *j = (draw_job *)buf;
+    j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = idx ? ni : 0, j->stride = stride, j->pos = pos;
+    j->has_idx = idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+    float minz, maxz;
+    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     if (pos == 0x2 && wvp_dirty) {
         mul(world, view, wv);
         mul(wv, proj, wvp);
         wvp_dirty = 0;
     }
-    uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
-    uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
-    for (uint32_t i = 0; i < nv; i++) {
-        const uint8_t *p = (const uint8_t *)hle_ptr(verts + i * stride);
-        float in[4];
-        memcpy(in, p, (pos == 0x2 ? 3 : 4) * sizeof(float));
-        hal_vertex *o = &v[i];
-        if (pos == 0x4) {                               /* screen pixels and 1/w */
-            float g[4];
-            d3d_tl_clip(in, HAL_GFX_W, HAL_GFX_H, g);
-            o->x = g[0], o->y = g[1], o->z = g[2], o->w = g[3];
-            o->fog = o->w;                              /* table fog: the eye distance, 1/rhw */
-        } else {
-            float c[4];
-            for (int j = 0; j < 4; j++)
-                c[j] = in[0] * wvp[j] + in[1] * wvp[4 + j] + in[2] * wvp[8 + j] + wvp[12 + j];
-            float g[4];
-            d3d_viewport_clip(c, vx, vy, vw, vh, clip, HAL_GFX_W, HAL_GFX_H, g);
-            o->x = g[0], o->y = g[1], o->z = g[2], o->w = g[3];
-            /* table fog on the eye-space depth, as wined3d: w is that depth
-             * only when the projection's _34 is 1 (the game's is 0.906 in a race) */
-            o->fog = in[0] * wv[2] + in[1] * wv[6] + in[2] * wv[10] + wv[14];
-        }
-        if (fvf & 0x40)
-            o->diffuse = *(const uint32_t *)(p + off_diff);
-        else if (fvf & 0x10) {                          /* lit by the device */
-            float nrm[3];
-            memcpy(nrm, p + (pos == 0x2 ? 12 : 16), sizeof nrm);
-            o->diffuse = lit(nrm);
-        } else
-            o->diffuse = 0xffffffffu;
-        o->specular = fvf & 0x80 ? *(const uint32_t *)(p + off_spec) : 0;
-        if ((fvf >> 8) & 0xf) {
-            memcpy(&o->u, p + off_tex, sizeof(float));
-            memcpy(&o->v, p + off_tex + 4, sizeof(float));
-        } else
-            o->u = o->v = 0;
-    }
-    hal_draw_state s;
-    draw_state(&s, pos == 0x4, vx, vy, vw, vh, minz, maxz);
-    PROF_END(PROF_B_XFORM, t_xform);
-    PROF_DRAW(&s, (int)prim, v, (int)nv, idx ? (const uint16_t *)hle_ptr(idx) : NULL, (int)ni);
-    PROF_BEGIN(t_draw);
-    hal_gfx_draw(&s, (int)prim, v, (int)nv, idx ? (const uint16_t *)hle_ptr(idx) : NULL, (int)ni);
-    PROF_END(PROF_B_DRAW, t_draw);
+    memcpy(j->wvp, wvp, sizeof wvp);
+    memcpy(j->wv, wv, sizeof wv);
+    memcpy(j->world, world, sizeof world);
+    if ((fvf & 0x10) && !(fvf & 0x40))
+        lights_now(&j->lights);
+    else
+        j->lights.n = 0;
+    draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
+    memcpy(buf + sizeof(draw_job), hle_ptr(verts), vbytes);
+    if (ibytes)
+        memcpy(buf + sizeof(draw_job) + vbytes, hle_ptr(idx), ibytes);
+    hal_gfx_job(draw_run, buf, need);
 }
 
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z)

@@ -50,6 +50,7 @@ void xinput_register(void);              /* src/dx6/xinput.c */
 void dx6_register(void);                 /* src/dx6/dx6.c */
 void sr2_harness_register(void);         /* platform/common/harness.c */
 void sr2_harness_start(void);
+void sr2_sampler_start(void);           /* platform/common/sampler.c */
 void sr2_cores_pin_game(void);          /* cores.c */
 
 int main(void)
@@ -103,6 +104,7 @@ int main(void)
         fprintf(stderr, "[sr2] cannot map %s/%s (copy the game there)\n", GAME_DIR, EXE);
         sceKernelExitProcess(1);
     }
+    sr2_sampler_start();                    /* the guest functions sampled, when asked (SR2_SAMPLE, PROF) */
     sr2_harness_start();
     int r = (int)recomp_host_run();
     sceKernelExitProcess(r);

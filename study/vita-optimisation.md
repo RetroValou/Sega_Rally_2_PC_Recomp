@@ -47,7 +47,13 @@ What it says:
 
 ## A. Measure first
 
-**A1. A sampling profiler of guest functions.** A thread on core 2 reads
+**A1. A sampling profiler of guest functions.** *Done 2026-11-01:*
+`platform/common/sampler.c` (on in `--diagnostics`, `SR2_SAMPLE=1` on Linux),
+the time the game waits for the render thread counted apart, a total per
+module; first PC reading (SALU, llvmpipe): ~49 % waiting for the render
+thread (the PC's GPU is software), exe ~15 %, MGameD3D ~8.5 %, MGameGL ~7 %,
+MGAudio ~18 % (likely the shared-`g_cur_func` bias). The console's reading is
+the one that counts. A thread on core 2 reads
 `g_cur_func` (set by every lifted function's `RECOMP_ENTER`) about a
 thousand times a second and counts per function and per module; the
 report goes to `sr2.log` every few seconds with the hottest 30. It costs
@@ -117,7 +123,13 @@ win32hle's single machine lock (one guest thread at a time, registers in
 globals), so **two pieces of guest code cannot run at once** without
 changing the runtime. That decides what can move.
 
-**C1. Rendering at the D3D boundary (no guest code moves).** `src/dx6`
+**C1. Rendering at the D3D boundary (no guest code moves).** *Done
+2026-11-01, with the vertex transform:* `platform/gl/gfx_thread.c` (a render
+thread owns the GL context: every vitaGL call on core 1, `cores.c`) and
+`hal_gfx_job` (`src/dx6/d3d.c`'s transform, lighting and clipping run there
+from a copy of what they read). Linux, `SR2_GFX_THREAD=1`: probe and menus
+equal their baselines, their 16 shots pixel-identical to the drawing on the
+game's thread. Not yet run on the console. `src/dx6`
 already turns the game's calls into neutral commands (`src/hal`). They go
 into a frame's command list; a render thread on core 1 owns the GL context
 and does what `d3d.c` and vitaGL do now: transforms, lighting, fog,

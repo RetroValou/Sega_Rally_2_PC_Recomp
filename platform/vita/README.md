@@ -19,7 +19,7 @@ output folder; `make -C platform/vita` alone is the normal build.
 |---|---|
 | `main.c` | starts in `ux0:data/sr2` (the game's files, copied there by the user from their own install), stderr to `ux0:data/sr2/sr2.log`, the newlib heap (192 MB) and an 8 MB main stack |
 | `hal_vita.c` | the buttons as the game's keyboard (bindings of the test install), vitaGL's context for `platform/gl/gfx_gl.c` |
-| `cores.c` | the game's thread on user core 0, every `pthread_create`d thread on core 2 (`--wrap=pthread_create`), core 1 kept for a render thread |
+| `cores.c` | the game's thread on user core 0, the render thread (`platform/gl/gfx_thread.c`: every vitaGL call, and `src/dx6`'s vertex transform) on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
 | `prof_wrap.c` | `PROF=1`: the game thread's sleep and lock time |
 | `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/linux` (modules, shims, harness), the `.vpk` |
