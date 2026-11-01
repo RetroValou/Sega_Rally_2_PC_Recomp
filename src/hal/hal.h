@@ -34,6 +34,13 @@ int hal_pad_count(void);
 int hal_pad_state(int i, hal_pad *out);       /* 0 if pad i is gone */
 const char *hal_pad_name(int i);
 
+/* ---- the sound (M5): one stereo stream of signed 16-bit samples at
+ * HAL_AUDIO_RATE. The platform calls mix from its own audio thread for each
+ * block it needs (frames: stereo pairs). 0 on success; -1 when there is no
+ * audio (then DirectSound answers as with no driver). */
+#define HAL_AUDIO_RATE 44100
+int hal_audio_open(void (*mix)(int16_t *out, int frames));
+
 /* ---- the picture (design D11): what src/dx6 has decided, drawn as told.
  * One render target with a depth buffer, 640x480 unless the game's device
  * draws into another size (the patcher's widescreen: SR2.CFG [Display]

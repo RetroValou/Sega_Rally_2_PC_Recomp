@@ -14,6 +14,40 @@
 const uint8_t *sr2_harness_keys(void);
 
 static SDL_Window *window;
+static void (*audio_mix)(int16_t *out, int frames);
+
+/* SDL asks for bytes; src/dx6's mixer makes them a block at a time */
+static void SDLCALL audio_more(void *ud, SDL_AudioStream *s, int additional, int total)
+{
+    int16_t block[2 * 1024];
+    (void)ud, (void)total;
+    while (additional > 0) {
+        int frames = additional / 4 < 1024 ? additional / 4 : 1024;
+        if (frames <= 0)
+            break;
+        audio_mix(block, frames);
+        SDL_PutAudioStreamData(s, block, frames * 4);
+        additional -= frames * 4;
+    }
+}
+
+int hal_audio_open(void (*mix)(int16_t *out, int frames))
+{
+    static const SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, HAL_AUDIO_RATE };
+    if (!SDL_InitSubSystem(SDL_INIT_AUDIO)) {
+        fprintf(stderr, "[hal] audio: %s\n", SDL_GetError());
+        return -1;
+    }
+    audio_mix = mix;
+    SDL_AudioStream *s = SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, audio_more, NULL);
+    if (!s) {
+        fprintf(stderr, "[hal] audio: %s\n", SDL_GetError());
+        return -1;
+    }
+    SDL_ResumeAudioStreamDevice(s);
+    fprintf(stderr, "[hal] audio: %s, %d Hz\n", SDL_GetCurrentAudioDriver(), HAL_AUDIO_RATE);
+    return 0;
+}
 static int quit, headless;
 static uint8_t keys[256];
 

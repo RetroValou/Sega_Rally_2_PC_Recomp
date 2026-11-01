@@ -138,6 +138,12 @@ void gl_host_swap(void)
     vglSwapBuffers(GL_FALSE);
 }
 
+int hal_audio_open(void (*mix)(int16_t *out, int frames))   /* not yet on the Vita (M6) */
+{
+    (void)mix;
+    return -1;
+}
+
 void gl_host_picture(uint32_t w, uint32_t h)        /* the screen is fixed: present scales */
 {
     (void)w, (void)h;

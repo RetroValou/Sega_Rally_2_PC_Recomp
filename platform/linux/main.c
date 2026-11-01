@@ -13,6 +13,7 @@ void sr2_shims_register(void);           /* shims.c */
 void dinput_register(void);              /* src/dx6/dinput.c */
 void xinput_register(void);              /* src/dx6/xinput.c */
 void dx6_register(void);                 /* src/dx6/dx6.c */
+void dsound_register(void);              /* src/dx6/dsound.c */
 void sr2_harness_register(void);         /* harness.c */
 void sr2_harness_start(void);
 
@@ -24,6 +25,8 @@ int main(void)
     /* ours first: a name registered earlier wins over win32hle's (DirectDraw,
      * DirectSound answered as the oracle answers them) */
     dx6_register();
+    if (!getenv("SR2H_SCENARIO"))           /* played: the sound; a test run has none, as the oracle */
+        dsound_register();
     sr2_shims_register();
     dinput_register();
     xinput_register();
