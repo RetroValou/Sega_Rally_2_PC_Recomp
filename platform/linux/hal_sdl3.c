@@ -118,6 +118,7 @@ void gl_host_picture(uint32_t w, uint32_t h)
         w = (uint32_t)((float)w * k), h = (uint32_t)((float)h * k);
     }
     SDL_SetWindowSize(window, (int)w, (int)h);
+    SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);   /* not off the desktop's edge */
 }
 
 int hal_init(const char *title)
