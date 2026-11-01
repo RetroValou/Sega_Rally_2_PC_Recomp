@@ -75,7 +75,7 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 2. The PS Vita test build: resumed 2026-11-01 at the owner's request (study/wip.md): the lift at -O2
    with registers as locals and plain memory (parity checked on Linux), PCR-27 (32-bit
    divisions), cores pinned (cores.c: game core 0, other threads core 2); the owner's
-   profile next. Before: **stopped until M6** (owner, 2026-10-31,
+   profile: race 11.7-13.8 fps (was 5.8-6.7), a step 18.7 ms (was ~37). Before: **stopped until M6** (owner, 2026-10-31,
    late; study/wip.md « PS Vita »: what is left). Optimisation so far: Profile (attract race, PROF=1): 6-7
    fps, the game thread's step 35-40 ms, 5 steps per frame (catch-up), the
    GPU idle, and no core at 100 %: on the Vita sched_yield sleeps

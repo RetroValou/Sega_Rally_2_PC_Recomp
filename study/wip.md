@@ -137,7 +137,13 @@ pinned vitaGL build.
    every pthread_create'd thread on core 2 (`--wrap=pthread_create`),
    core 1 kept for a render thread (point 3, not started). The game
    thread cannot be split: its steps are sequential.
-Not yet measured on the console: the owner's profile with all of it.
+Measured on the console (2026-11-01, PROF=1, `traces/vita_prof_2026-11-01_fast.log`):
+race windows #9-#11, 5 300 triangles a frame: one step 18.5-18.9 ms (was 35-40),
+game thread 55-68 ms a frame (was 130-148), 11.7-13.8 fps (was 5.8-6.7), still
+3.6-5 steps a frame (catch-up: a step must cost under 16.7 ms to keep up). The
+ARM clock read 500 MHz this time (444 before): about 1.8x from the code itself.
+Our rendering 8-9 ms a frame (xform + draw); the PROF entry probe 8 ms a frame.
+Cores: the game thread on core 0, 2 threads on core 2 (log).
 Ideas not started: a render thread on core 1 (src/dx6 records, the thread
 replays: ~10-15 ms of a 150 ms race frame); HLE of hot guest functions
 (a design change, M6 "portable"), which needs a per-function profile first.
