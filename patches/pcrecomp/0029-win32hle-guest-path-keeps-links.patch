@@ -1,0 +1,26 @@
+--- a/runtime/win32hle/hle_path.c
++++ b/runtime/win32hle/hle_path.c
+@@ -202,7 +202,22 @@
+     } else {
+         snprintf(abs, sizeof abs, "%s", host);
+     }
+-    char *real = realpath(abs, NULL);
++    /* the directory resolved, the file's own name kept: a file that is a
++     * link (a test slot's mirror of a game folder) stays where it was
++     * opened, as Wine sees it, instead of becoming its target */
++    char *real = NULL, joined[1100];
++    char *slash = strrchr(abs, '/');
++    if (slash && slash != abs) {
++        *slash = 0;
++        char *dir = realpath(abs, NULL);
++        *slash = '/';
++        if (dir) {
++            snprintf(joined, sizeof joined, "%s%s", dir, slash);
++            free(dir);
++            real = strdup(joined);
++        }
++    }
++    if (!real) real = realpath(abs, NULL);
+     const char *h = real ? real : abs;
+     int best = -1;
+     size_t best_len = 0;

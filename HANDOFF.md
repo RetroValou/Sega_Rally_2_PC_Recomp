@@ -109,6 +109,9 @@ Detail: `study/log/2026-10-31.md` (continued).
   address (MGameD3D 0x10017273; pcrecomp PCR-25, `--computed-ret`, on for
   every module). All but the last seeded by study/tools/patch_sites.py.
   Native probe: trace equal to its baseline, 2400 steps, no miss.
+- win32hle read SR2.CFG wrong (PCR-28: `key = value` with blanks gave the default) and
+  resolved a slot's exe link to games/Raw_Comparison, so native runs read the reference
+  copy's SR2.CFG and saves (PCR-29: the file's own name kept; the copy checked untouched).
 - XInput natively: win32hle's system modules lacked xinput*.dll (PCR-26);
   src/dx6/xinput.c answers XInputGetState/SetState from hal pads (no pad in a
   test run, as the oracle). SALU's oracle events gain one line on the new
