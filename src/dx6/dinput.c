@@ -153,6 +153,12 @@ static void d_GetProperty(void) { seen("Device::GetProperty"); RET(DI_OK, 3); }
 static void d_SetProperty(void)                          /* (this, property, DIPROPHEADER*) */
 {
     seen("Device::SetProperty");
+    if (A32(2) && MEM32(A32(0) + 8) >= JOY_FIRST) {
+        static int n;
+        if (n++ < 24)
+            fprintf(stderr, "[dinput] SetProperty %u obj %u how %u: %d %d\n", A32(1), MEM32(A32(2) + 8), MEM32(A32(2) + 12),
+                    (int32_t)MEM32(A32(2) + 16), (int32_t)MEM32(A32(2) + 20));
+    }
     if (A32(1) == 4 && A32(2)) {                         /* DIPROP_RANGE: lMin, lMax after the 16-byte header */
         MEM32(A32(0) + 12) = MEM32(A32(2) + 16);
         MEM32(A32(0) + 16) = MEM32(A32(2) + 20);
@@ -194,7 +200,25 @@ static void d_GetDeviceData(void)                        /* (this, size, data, &
         MEM32(A32(3)) = 0;
     RET(DI_OK, 5);
 }
-static void d_SetDataFormat(void) { seen("Device::SetDataFormat"); RET(DI_OK, 2); }
+/* (this, DIDATAFORMAT*): size, object size, flags, data size, object count,
+ * objects (guid*, offset, type, flags: 16 bytes each); logged once per
+ * device, the joystick's layout is the game's to choose */
+static void d_SetDataFormat(void)
+{
+    uint32_t f = A32(1);
+    int i = (int)MEM32(A32(0) + 8);
+    static int told[8];
+    if (f && i < 8 && !told[i]) {
+        told[i] = 1;
+        uint32_t n = MEM32(f + 16), objs = MEM32(f + 20);
+        fprintf(stderr, "[dinput] device %d SetDataFormat: flags %x, %u bytes, %u objects\n", i, MEM32(f + 8), MEM32(f + 12), n);
+        for (uint32_t k = 0; i >= JOY_FIRST && k < n && k < 64; k++) {
+            uint32_t o = objs + 16 * k, g = MEM32(o);
+            fprintf(stderr, "[dinput]   obj %u: guid %08x ofs %u type %08x flags %x\n", k, g ? MEM32(g) : 0, MEM32(o + 4), MEM32(o + 8), MEM32(o + 12));
+        }
+    }
+    RET(DI_OK, 2);
+}
 static void d_SetEventNotification(void) { seen("Device::SetEventNotification"); RET(DI_OK, 2); }
 static void d_SetCooperativeLevel(void) { seen("Device::SetCooperativeLevel"); RET(DI_OK, 3); }
 static void d_GetObjectInfo(void) { seen("Device::GetObjectInfo"); RET(DIERR_INVALIDPARAM, 4); }

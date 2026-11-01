@@ -278,14 +278,15 @@ Development is Linux-only. No step may require Windows.
 18. **The oracle install is generated, never hand-built.**
     `scripts/patch_game.py` installs the game from `games/ISO/` into
     `games/Raw_Comparison/`, rips the music, and applies the pinned
-    `sr2-patcher` (0.9.1) with only the patches of
-    `manifest/raw-comparison.toml`. Allowed: patches needed to run on Wine
-    (disc, start-up checks, surfaces, text, music, crash fixes). No
-    diagnostic patch: it would be recompiled with the target.
-    **Forbidden: any patch that can change the simulation, the input path,
-    the timing of screens or the rendering logic, and every enhancement**
-    (widescreen, resolution, XInput, loadhold…). Each patch is
-    listed with its reason. **This list defines the recompilation target**
+    `sr2-patcher` (0.9.1) as `manifest/raw-comparison.toml` says. **Since
+    2026-11-01 (owner): every patch of the patcher's default set, its
+    improvements included** (the gamepad: XInput and the pad menus;
+    widescreen and resolutions; the fixes), **but the excluded ones, each
+    with its reason** (the network until M7; what would bypass the test
+    hook; what the headless oracle cannot show). No diagnostic patch: it
+    would be recompiled with the target. The oracle runs the same patched
+    files, so a comparison still holds. (Until 2026-10-31 the target took
+    only the 18 patches needed to run under Wine.) **This list defines the recompilation target**
     (goal above): changing it changes what is recompiled, so it is a design
     change (`docs/design.md` D1), followed by a new `manifest/builds.toml`
     target hash and re-qualification (rule 20).

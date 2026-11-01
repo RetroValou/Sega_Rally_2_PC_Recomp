@@ -11,8 +11,9 @@ oracle runs them. It is made for the project, not for playing. Steps:
      audio tracks) with sr2-patcher --install;
   2. rip the soundtrack from the play disc (a .cue with audio tracks) into
      music/ with sr2-patcher --rip;
-  3. re-patch with ONLY the keys of manifest/raw-comparison.toml (each with
-     its reason): --patch puts every other file back to stock from its .bak;
+  3. re-patch with the keys of manifest/raw-comparison.toml (since
+     2026-11-01: every patch but the excluded ones, each with its reason):
+     --patch puts every other file back to stock from its .bak;
   4. check the result: exe .bak = European Pentium III build, patched files
      = the target hashes of manifest/builds.toml;
   5. install the test hook (tests/oracle/hook -> MUSASHI\\dinput.dll);
@@ -124,7 +125,11 @@ def patcher(*args: str) -> list[str]:
 
 
 def manifest_keys() -> list[str]:
+    """the patcher's keys: the ones listed, or (mode "all-but") every patch
+    but the excluded ones, the patcher's leading minus"""
     conf = tomllib.loads(MANIFEST.read_text())
+    if conf.get("mode") == "all-but":
+        return ["-" + k for k in conf.get("excluded", {})]
     return list(conf["patches"]) + ["-" + k for k in conf.get("excluded_forced", [])]
 
 

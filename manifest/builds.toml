@@ -22,11 +22,19 @@ patch_list = "manifest/raw-comparison.toml"
 measured = "2026-10-24"
 
 [build.eu-p3.patched.md5]
-"SEGA RALLY 2.exe" = "450e548198599ad07876ed93017c009f"
-"MUSASHI/MGameD3D.dll" = "335fcf9456c39b663bf9c409a23c10a5"
+# measured 2026-11-01: every patch of sr2-patcher 0.9.1 but borderless, lobby,
+# netplay, starting, dinput8 (manifest/raw-comparison.toml)
+"AdvTelop.dll" = "6d8e54fdddcbde12b627fa522fdc913e"
 "MUSASHI/MGAudio.dll" = "7793a537317e3a45dd51c1776af63e90"
-"ReplayGallery.dll" = "5fff3c2a55232543a6278a7f3f6c16ea"
-"Title.dll" = "e1c9c52c9e1d4baa6119b3ee1c7309cf"
+"MUSASHI/MGInput.dll" = "3e59469f91a610ff8ca0159b34428e70"
+"MUSASHI/MGSound.dll" = "f53d3c4ca507da0f04e8a81f0882388b"
+"MUSASHI/MGameD3D.dll" = "fc92ba062c980626ecdb4672ecb03396"
+"MUSASHI/MGameGL.dll" = "0dddd6b6300d818c009d409043b2424c"
+"Options.dll" = "f0601c2431f4806bfab49b9a1ab9cc20"
+"Record.dll" = "4bd22e63738427d385aeb9d98a752f5f"
+"ReplayGallery.dll" = "259d1cb3560245d16ac63d0390ec5b73"
+"SEGA RALLY 2.exe" = "62530e8352e114c6303e12c287ea8bb7"
+"Title.dll" = "432a6d65e596f4c909d9c07af64e8a4b"
 
 # Regression builds (rules.md #26): from sr2-patcher's BUILDS table, not yet
 # seen by this project.

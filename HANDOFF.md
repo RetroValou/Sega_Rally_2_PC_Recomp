@@ -57,6 +57,17 @@ champ10_1, attract: `traces/native3`; CAR: `traces/car_native`): they are automa
 
 ## Next, in order
 
+0. **The target changed (owner, 2026-11-01): the patcher's improvements
+   are in it** (every default patch but borderless, lobby, netplay,
+   starting, dinput8; manifest/raw-comparison.toml). games/Raw_Comparison
+   rebuilt, 11 modules patched, hashes in manifest/builds.toml and
+   analysis/modules.toml. Probe under the oracle: trace equal to the old
+   baseline (only exe and hook hashes differ). In progress, in order:
+   relift the 11 modules (their catalogs may lack the patches' new code:
+   fallback misses will say), the native XInput (xinput1_4.dll's
+   XInputGetState/SetState on SDL3 gamepads), new baselines for every
+   scenario, qualify.py.
+
 1. The picture (`src/dx6` on OpenGL, M3's largest item; #21 closed as measured 2026-10-31, CAR SETTINGS part of it; the deliberate-fault check done (no texture: 7/7 probe shots fail); arcade and champ10_1 have shots now; GetTickCount in lockstep (#22, hook and harness; requalified) and device lighting for the start-line marshal (FVF 0x112) brought them to 5/11 within tolerance, the rest #21's residue; the CAR demos already had 5 shots each (races mostly within tolerance; their CAR PROFILES screens are #21's sprite rows: the logo and the car sprites are drawn one row higher natively, rhw not the criterion); `scripts/build.py` (lift + make in one command; from scratch in 3 min 26 s, the lift identical); study/wip.md): started
    2026-10-31, the game draws; what is left and how to resume:
    `study/wip.md` (question #21, CAR SETTINGS and OPTIONS shots). GDI text
