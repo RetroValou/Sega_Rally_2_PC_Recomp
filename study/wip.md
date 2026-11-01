@@ -9,6 +9,9 @@ finished, its section is removed and the results live in docs/.
 
 ## PS Vita test build (owner's request, 2026-10-31; paused until M6 since 2026-11-01)
 
+The optimisation ideas, ranked, with daytona-arcade-recomp's for
+comparison: study/vita-optimisation.md (2026-11-01).
+
 **For:** learn early what the Vita port costs (design.md §7 M6, the
 owner's exception); renderer vitaGL as in the owner's
 daytona-arcade-recomp (its platform/vita folder; its setup_vitagl.py

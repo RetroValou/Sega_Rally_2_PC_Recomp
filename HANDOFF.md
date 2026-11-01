@@ -48,7 +48,7 @@ menus, attract, arcade, champ10_1, the 19 CAR demos; `traces/nt3_*`,
 not started. Before it: **requalify the oracle** (the hook's lockstep clock was fixed the
 same day: frames drifted two ticks each, the gate's spin grew quadratically;
 TODO.md « Later »), then measure the speed. The Vita builds through
-`scripts/build_vita.py` (--diagnostics, --release, --fast-inaccuracy). Played: keyboard, XInput pad, sound,
+`scripts/build_vita.py` (--diagnostics, --release, --fast-inaccuracy). Its optimisation ideas, ranked: study/vita-optimisation.md. Played: keyboard, XInput pad, sound,
 any resolution of the patcher's table.
 
 **pcrecomp**: 29 local patches (patches/modification_pc_recomp.md).

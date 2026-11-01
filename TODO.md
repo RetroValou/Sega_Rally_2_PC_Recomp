@@ -108,7 +108,8 @@ its context.
       estimates: R. O'Callahan, "Emulating AMD approximate arithmetic
       instructions on Intel" (2021).
 
-- [ ] (M6) The PS Vita (platform/vita, study/wip.md « PS Vita »): a race
+- [ ] (M6) The PS Vita (platform/vita, study/wip.md « PS Vita »; the ideas,
+      ranked: study/vita-optimisation.md): a race
       step costs 18.7 ms for a 16.7 ms budget (2026-11-01). Next: a
       per-function profile of the guest on the console, then the hot
       functions (HLE in the portable mode: a design change first); a
