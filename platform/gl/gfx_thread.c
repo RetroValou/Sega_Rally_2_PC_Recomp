@@ -149,7 +149,7 @@ static void carry_out(const cmdlist *l)
             break;
         }
         case OP_WRITE:
-            gfxgl_write(d);
+            gfxgl_write(h[1] ? d : NULL);
             break;
         case OP_PRESENT: {
             /* SR2_GFX_FAULT=stall: 7 s once, a fault on purpose for the stall report */
@@ -355,8 +355,11 @@ void hal_gfx_write(const uint8_t *rgba)
         gfxgl_write(rgba);
         return;
     }
-    size_t bytes = (size_t)hal_gfx_w * hal_gfx_h * 4;
-    memcpy(put(OP_WRITE, bytes), rgba, bytes);
+    size_t bytes = rgba ? (size_t)hal_gfx_w * hal_gfx_h * 4 : 0;
+    if (bytes)
+        memcpy(put(OP_WRITE, bytes), rgba, bytes);
+    else
+        put(OP_WRITE, 0);
 }
 
 void hal_gfx_present(void)

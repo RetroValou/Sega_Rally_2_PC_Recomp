@@ -911,7 +911,7 @@ static void d3d_CreateDevice(void)                       /* (this, guid, render 
 {
     MEM32(A32(3)) = new_obj(vt_dev, K_DEV);
     if (A32(2))                                         /* the device draws at its target's size */
-        hal_gfx_resize(MEM32(A32(2) + S_W), MEM32(A32(2) + S_H));
+        hal_gfx_resize(MEM32(A32(2) + S_W), MEM32(A32(2) + S_H)), d3d_target_resized();
     dxrec_line("#%d.CreateDevice {%08x} #%d -> %08x #%d", ID(A32(0)), A32(1) ? MEM32(A32(1)) : 0, ID(A32(2)), DD_OK,
                ID(MEM32(A32(3))));
     if (hal_gfx_ready())

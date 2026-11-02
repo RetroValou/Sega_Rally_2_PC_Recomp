@@ -139,18 +139,25 @@ its context.
   - [x] PCR-33 on the console (2026-11-02, `traces/vita_bench_pcr33/run4` against
         `vita_bench_pcr32/run3`, race 2500-15000): gate 4.32 → 4.24, draw 19.53 → 19.09,
         frame 24.63 → 24.12 ms (×0.979); traces equal. A small gain.
-  - [ ] **The title screen at ~6 fps** (owner: "7 fps"): bench steps 411-576, 166 frames,
-        draw 156 ms a frame, gate 0.4, render wait 23 ms. ❓ why: the 2D composition
-        (Lock/Unlock of a surface: readback, conversion, upload) suspected, not measured.
-        Next: the `--diagnostics` build on the title (its `[prof]` split: conv, read,
-        write, blit).
-  - [ ] Controls (owner, 2026-11-02): the stick feels slow to reach full lock on the Vita,
-        more direct with the PC's pad. Read statically: `0x444500` takes MGInput's
-        actions 4/5 (0..10000) to ±127 at `+0x54`, then the player's calibration
-        (deadzone and range at the input holder's `+0x1c`..); no ramp there 🔶. Same code
-        on both: suspects the Vita's latency (a frame of ~25-35 ms plus the render
-        thread's frame) ❓. To measure. Wanted: the d-pad steering (full lock), the right
-        stick as analog accelerator (up) and brake (down), in `hal_vita.c`.
+  - [ ] **The title screen at ~6 fps** (owner: "7 fps"): bench steps 411-576, draw 156 ms
+        a frame. Cause read (native ddrec, steps 420-422): each frame Clear, Lock the back
+        buffer (a GPU readback, a wait for the render thread), the background put back,
+        Unlock (converted, uploaded), then the draws. Fixed in src/dx6/d3d.c (2026-11-02):
+        a Lock right after a whole colour clear fills with the clear colour; an Unlock
+        equal to the last one draws the last upload again (`hal_gfx_write(NULL)`). Same
+        bytes: title shots 415-1500 0 px differ, probe, menus, SALU (gate 1), arcade equal
+        with their shots. On the card: `ux0:/sr2_bench_ctrl_titre.vpk` (→ run5, diff with
+        run4 from 0 to 2500) and `ux0:/sr2_ctrl_titre.vpk`. Console: not run.
+  - [ ] Controls (owner, 2026-11-02): the stick turns the car only lightly on the Vita
+        (owner: "vraiment un mouvement léger"), more direct with the PC's pad. Read:
+        `0x444500` takes MGInput's actions 4/5 (0..10000) to ±127 at `+0x54` with the
+        player's calibration, no ramp 🔶. ❓ the stick's travel: `sr2.log` now notes the
+        left stick x seen (`[pad]`). Done (not run on the console): the d-pad steers at
+        full lock, the right stick's y an analog accelerator / brake (`hal_vita.c`).
+  - [ ] **vitaGL pass** (owner, 2026-11-02): the bottleneck at 16:9; menus sometimes cut
+        on the Vita. vitaGL fetched and built by setup.py (pinned, project flags); gfx_gl.c
+        for vitaGL (redundant state and uniforms, vertices without copies); sorting by
+        texture only behind `--fast-inaccuracy`.
   - [ ] Indirect calls: a binary search of ~11 000 entries, then each DLL's table, per
         call; a va → function cache (flushed on DLL load and unload), after measuring
         how many indirect calls a frame makes.

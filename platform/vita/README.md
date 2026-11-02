@@ -63,7 +63,12 @@ xinput patch (`hal_vita.c`), and nothing as keys: left stick steers (analog), R
 accelerate and L brake (the triggers), cross shift up and confirm, square shift
 down, circle handbrake and back, triangle view, START start, SELECT back, the
 d-pad the menus (the patch's default bindings, `SR2.CFG` `[1P Controller]`;
-rebind them in the game's pad menus).
+rebind them in the game's pad menus). Added for the console (owner,
+2026-11-02): the d-pad's left and right also steer at full lock (the left
+stick's x), and the right stick's y is an analog accelerator (up) and brake
+(down), full a little before the edge, R and L still full; the right stick is
+not passed on as a stick. `sr2.log` notes how far the left stick's x has gone
+(`[pad] left stick x seen lo..hi`), to check the stick's travel.
 
 ## The bench
 

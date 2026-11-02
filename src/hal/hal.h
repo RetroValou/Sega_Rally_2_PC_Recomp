@@ -92,6 +92,7 @@ void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv
 /* the render target's colour, 640x480 RGBA rows from the top: read, or replaced
  * (a Lock of the game's back buffer reads it, its Unlock writes it back) */
 void hal_gfx_read(uint8_t *rgba);
+/* NULL: the last pixels written, drawn again (unchanged since, and the size too) */
 void hal_gfx_write(const uint8_t *rgba);
 /* show the render target in the window */
 void hal_gfx_present(void);

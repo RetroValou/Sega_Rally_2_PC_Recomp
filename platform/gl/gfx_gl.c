@@ -397,8 +397,10 @@ void gfxgl_write(const uint8_t *rgba)
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     }
     glBindTexture(GL_TEXTURE_2D, tex);
-    glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    if (rgba) {                         /* NULL: the texture holds them already */
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    }
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glViewport(0, 0, tw, th);
     glDisable(GL_SCISSOR_TEST);

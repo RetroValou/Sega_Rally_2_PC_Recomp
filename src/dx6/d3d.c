@@ -426,6 +426,29 @@ static int upload(uint32_t s)
 static uint8_t *target;
 static size_t target_size;
 
+/* Two shortcuts that give the same bytes (the Title's frame: Clear, Lock,
+ * the background put back, Unlock, then the draws):
+ * - since a colour clear of the whole target and nothing drawn or written
+ *   after it, the target holds the clear colour, RGBA8 exactly as glClear
+ *   stores it: a Lock fills with it instead of reading the GPU back (a wait
+ *   for the render thread and glReadPixels; 156 ms a frame on the Vita);
+ * - an Unlock whose memory equals the last one written, at the same size
+ *   and format, draws the last upload again (hal_gfx_write(NULL)) instead of
+ *   converting and uploading it again. */
+static struct { int on; uint32_t w, h; uint8_t rgba[4]; } cleared;
+static struct { int on; uint32_t w, h, pitch, bpp, rm, gm, bm; size_t n; uint8_t *mem; } written;
+
+static void target_drawn(void)              /* the target changed by a draw, a write or a resize */
+{
+    cleared.on = 0;
+}
+
+void d3d_target_resized(void)
+{
+    cleared.on = 0;
+    written.on = 0;
+}
+
 static int is_target(uint32_t s)
 {
     if (!(MEM32(s + S_CAPS) & DDSCAPS_3DDEVICE) || MEM32(s + S_W) != HAL_GFX_W || MEM32(s + S_H) != HAL_GFX_H)
@@ -446,9 +469,17 @@ void d3d_surface_locked(uint32_t s)
     uint32_t bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
     uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
     uint8_t *mem = (uint8_t *)hle_ptr(MEM32(s + S_MEM));
-    PROF_BEGIN(t_read);
-    hal_gfx_read(target);
-    PROF_END(PROF_B_READ, t_read);
+    if (cleared.on && cleared.w == HAL_GFX_W && cleared.h == HAL_GFX_H) {
+        uint32_t px;
+        memcpy(&px, cleared.rgba, 4);
+        once("a Lock of the target just cleared: filled with the clear colour, not read back");
+        for (size_t i = 0; i < (size_t)HAL_GFX_W * HAL_GFX_H; i++)
+            memcpy(target + 4 * i, &px, 4);
+    } else {
+        PROF_BEGIN(t_read);
+        hal_gfx_read(target);
+        PROF_END(PROF_B_READ, t_read);
+    }
     PROF_BEGIN(t_conv);
     if (bpp == 4 && xrgb8888(rm, gm, bm))
         for (uint32_t y = 0; y < HAL_GFX_H; y++) {
@@ -481,6 +512,28 @@ void d3d_surface_written(uint32_t s)
         uint32_t bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
         uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
         const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
+        size_t n = (size_t)pitch * HAL_GFX_H;
+        target_drawn();
+        if (written.on && written.w == HAL_GFX_W && written.h == HAL_GFX_H && written.pitch == pitch &&
+            written.bpp == bpp && written.rm == rm && written.gm == gm && written.bm == bm && written.n == n &&
+            !memcmp(written.mem, mem, n)) {
+            once("an Unlock of the target as last written: the last upload drawn again");
+            PROF_BEGIN(t_write);
+            hal_gfx_write(NULL);
+            PROF_END(PROF_B_WRITE, t_write);
+            return;
+        }
+        if (written.n != n) {
+            free(written.mem);
+            written.mem = malloc(n);
+            written.n = written.mem ? n : 0;
+        }
+        written.on = written.mem != NULL;
+        if (written.on) {
+            memcpy(written.mem, mem, n);
+            written.w = HAL_GFX_W, written.h = HAL_GFX_H, written.pitch = pitch, written.bpp = bpp;
+            written.rm = rm, written.gm = gm, written.bm = bm;
+        }
         PROF_BEGIN(t_conv);
         const uint32_t *l = bpp == 2 ? lut16(rm, gm, bm, 0) : NULL;
         int fast = bpp == 4 && xrgb8888(rm, gm, bm);
@@ -714,6 +767,7 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     memcpy(buf + sizeof(draw_job), hle_ptr(verts), vbytes);
     if (ibytes)
         memcpy(buf + sizeof(draw_job) + vbytes, hle_ptr(idx), ibytes);
+    target_drawn();
     hal_gfx_job(draw_run, buf, need);
 }
 
@@ -726,6 +780,14 @@ void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t
     for (uint32_t i = 0; i < n && rects; i++) {
         const int32_t *r = (const int32_t *)hle_ptr(rects + 16 * i);
         hal_gfx_clear(r[0], r[1], r[2], r[3], (int)(flags & 3), color, z);
+        if (flags & 1) {
+            if (r[0] <= 0 && r[1] <= 0 && r[2] >= (int32_t)HAL_GFX_W && r[3] >= (int32_t)HAL_GFX_H) {
+                cleared.on = 1, cleared.w = HAL_GFX_W, cleared.h = HAL_GFX_H;
+                cleared.rgba[0] = (uint8_t)(color >> 16), cleared.rgba[1] = (uint8_t)(color >> 8);
+                cleared.rgba[2] = (uint8_t)color, cleared.rgba[3] = (uint8_t)(color >> 24);
+            } else
+                target_drawn();
+        }
     }
     PROF_END(PROF_B_CLEAR, t_clear);
 }

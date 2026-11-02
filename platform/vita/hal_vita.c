@@ -1,13 +1,6 @@
-/* hal_vita.c — src/hal on the PS Vita: the buttons as keys and vitaGL's
- * context for platform/gl/gfx_gl.c (gl_host.h).
- *
- * The buttons become the keyboard the game reads (DirectInput scancodes),
- * on the bindings of the test install (docs/game/musashi.md § Input): the
- * d-pad the arrows (UP gear down, DOWN gear up in a race), cross ENTER,
- * circle ESCAPE, R the accelerator (X), L the brake (C), triangle the view
- * (V), START ENTER (pause); the left stick steers as the arrows. No
- * joystick is offered to the game yet: as under the oracle, the keyboard
- * is its only device. */
+/* hal_vita.c — src/hal on the PS Vita: the console's controls as one game
+ * pad (below) and vitaGL's context for platform/gl/gfx_gl.c (gl_host.h).
+ * No keys: the game reads the pad through the target's xinput patch. */
 #include <stdio.h>
 #include <string.h>
 #include <psp2/ctrl.h>
@@ -88,15 +81,41 @@ const uint8_t *hal_keyboard(void)
 }
 
 /* The console's controls as one game pad, which the target's xinput patch
- * reads as an Xbox pad (src/dx6/xinput.c): the sticks analog, R and L as the
- * triggers (accelerate and brake in the patch's default bindings), cross,
+ * reads as an Xbox pad (src/dx6/xinput.c): the left stick analog, R and L as
+ * the triggers (accelerate and brake in the patch's default bindings), cross,
  * circle, square, triangle where A, B, X, Y sit (shift up, handbrake and
  * back, shift down, view), START and SELECT as Start and Back, the d-pad as
- * the hat. None while a scenario plays (the harness's keys only, as Linux). */
+ * the hat. Two additions for the console (owner, 2026-11-02): the d-pad's
+ * left and right also steer at full lock (the left stick's x), and the right
+ * stick's y is an analog accelerator (up) and brake (down), with R and L
+ * still full. None while a scenario plays (the harness's keys only). */
+#define STICK_DEAD 24                           /* of 128: the right stick's rest */
 static int16_t stick(uint8_t v)                 /* 0..255, 128 centred */
 {
     int a = ((int)v - 128) * 256;
     return (int16_t)(a > 32767 ? 32767 : a < -32768 ? -32768 : a);
+}
+
+static int16_t pedal(int d)                     /* a right-stick half, 0..128 */
+{
+    if (d <= STICK_DEAD)
+        return 0;
+    int a = (d - STICK_DEAD) * 32767 / (112 - STICK_DEAD);   /* full a little before the edge */
+    return (int16_t)(a > 32767 ? 32767 : a);
+}
+
+/* How far the sticks really go: each new extreme of the left stick's x,
+ * written at most every two seconds (sr2.log), to check the travel. */
+static void stick_extents(const SceCtrlData *c)
+{
+    static int lo = 128, hi = 128, told_lo = 128, told_hi = 128;
+    static SceUInt64 last;
+    if (c->lx < lo) lo = c->lx;
+    if (c->lx > hi) hi = c->lx;
+    if ((lo != told_lo || hi != told_hi) && c->timeStamp - last > 2000000u) {
+        fprintf(stderr, "[pad] left stick x seen %d..%d (0..255, 128 centred)\n", lo, hi);
+        told_lo = lo, told_hi = hi, last = c->timeStamp;
+    }
 }
 
 int hal_pad_count(void)
@@ -114,16 +133,18 @@ int hal_pad_state(int i, hal_pad *out)
     if (i != 0 || sr2_harness_keys())
         return 0;
     memset(out, 0, sizeof *out);
-    out->axis[0] = stick(pad.lx);
-    out->axis[1] = stick(pad.ly);
-    out->axis[2] = pad.buttons & SCE_CTRL_RTRIGGER ? 32767 : 0;
-    out->axis[3] = stick(pad.rx);
-    out->axis[4] = stick(pad.ry);
-    out->axis[5] = pad.buttons & SCE_CTRL_LTRIGGER ? 32767 : 0;
-    for (int b = 0; b < 10; b++)
-        out->button[b] = BUTTONS[b] && (pad.buttons & BUTTONS[b]) ? 1 : 0;
+    stick_extents(&pad);
     int up = !!(pad.buttons & SCE_CTRL_UP), down = !!(pad.buttons & SCE_CTRL_DOWN);
     int left = !!(pad.buttons & SCE_CTRL_LEFT), right = !!(pad.buttons & SCE_CTRL_RIGHT);
+    out->axis[0] = left != right ? (left ? -32768 : 32767) : stick(pad.lx);
+    out->axis[1] = stick(pad.ly);
+    int ry = (int)pad.ry - 128;                 /* up is negative */
+    int16_t gas = pedal(-ry), brake = pedal(ry);
+    out->axis[2] = pad.buttons & SCE_CTRL_RTRIGGER ? 32767 : gas;
+    out->axis[5] = pad.buttons & SCE_CTRL_LTRIGGER ? 32767 : brake;
+    /* the right stick is the pedals only: not passed on as a stick */
+    for (int b = 0; b < 10; b++)
+        out->button[b] = BUTTONS[b] && (pad.buttons & BUTTONS[b]) ? 1 : 0;
     out->hat = HAT[1 - up + down][1 - left + right];
     return 1;
 }

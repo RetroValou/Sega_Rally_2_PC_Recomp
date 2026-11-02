@@ -51,6 +51,7 @@ void d3d_transform(uint32_t type, const float *m);
 void d3d_get_transform(uint32_t type, float *m);
 void d3d_multiply_transform(uint32_t type, const float *m);
 void d3d_viewport(uint32_t vp);
+void d3d_target_resized(void);       /* the render target made again: its pixels unknown */
 /* Direct3D 3's lighting (the start-line marshal of arcade is the game's one
  * model with normals, FVF 0x112): materials by handle, lights by object, a
  * viewport's lights, the light states (1 material, 2 ambient) */

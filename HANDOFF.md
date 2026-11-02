@@ -87,9 +87,11 @@ both traces equal over every step. The drawing is now the larger half. **PCR-33*
 (same day): the recentring out of line and cold, the `g_icall_*` ring off on the Vita;
 exact (difftest 378/378; Linux with the Vita's options: probe, menus, SALU gate 1,
 arcade equal); 15 hottest 30 136 → 26 673 ARM instructions; on the console only −2 %
-(frame 24.63 → 24.12 ms, traces equal). Open (TODO.md M6): the title at ~6 fps (draw
-156 ms a frame, cause not measured), the stick's feel (no ramp in `0x444500`; latency
-suspected), d-pad steering and right-stick throttle wanted. The game caps itself at 60 fps (the gate spins on
+(frame 24.63 → 24.12 ms, traces equal). Then (same evening): the title's 156 ms a frame was a GPU readback at every Lock of
+the back buffer; two exact shortcuts in src/dx6/d3d.c (Lock after a whole clear, Unlock
+unchanged), pictures equal; the d-pad steers, the right stick is an analog throttle and
+brake, `[pad]` logs the stick's travel. Packages on the card, not run. Next: the vitaGL
+pass (TODO.md M6). The game caps itself at 60 fps (the gate spins on
 QueryPerformanceCounter); only the bench, in lockstep, runs unpaced. Vsync stays off
 (owner: later). pcrecomp's difftest.py needs `-lm` here: `RECOMP_CC` a gcc wrapper.
 Which run is which: run3's sr2.log carries build 16:34:58 (build/vita_bench, after);
