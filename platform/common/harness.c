@@ -208,23 +208,31 @@ static uint32_t dik_to_vk(int dik, int *ext)
     return (dik & 0x7f) < (int)sizeof VK ? VK[dik & 0x7f] : 0;
 }
 
-static void post_keys(void)
+static void post_keys(const uint8_t *keys)
 {
     uint32_t hwnd = MEM32(HWND_ADDR);
     for (int k = 0; k < 256; k++) {
         int ext;
         uint32_t vk, lp;
-        if (T.keys[k] == prev_keys[k])
+        if (keys[k] == prev_keys[k])
             continue;
-        prev_keys[k] = T.keys[k];
+        prev_keys[k] = keys[k];
         if (!wmkeys || !hwnd || !(vk = dik_to_vk(k, &ext)))
             continue;
         lp = 1u | (uint32_t)(k & 0x7f) << 16 | (uint32_t)ext << 24;
-        if (T.keys[k])
+        if (keys[k])
             hle_post_message(hwnd, WM_KEYDOWN, vk, lp);
         else
             hle_post_message(hwnd, WM_KEYUP, vk, lp | 1u << 30 | 1u << 31);
     }
+}
+
+/* played, no scenario (hal_keyboard, the machine held): the player's keys reach
+ * the same window messages */
+void sr2_harness_play_keys(const uint8_t *keys)
+{
+    if (!active)
+        post_keys(keys);
 }
 
 /* ---- the probe ---- */
@@ -251,7 +259,7 @@ static void on_step(void)
     char shot[SR2T_NAME];
     int act = sr2t_step(&T, shot, sizeof shot);
     if (act & SR2T_ACT_KEYS)
-        post_keys();
+        post_keys(T.keys);
     if (act & SR2T_ACT_SHOT)
         take_shot(shot);
     if (act & SR2T_ACT_QUIT) {

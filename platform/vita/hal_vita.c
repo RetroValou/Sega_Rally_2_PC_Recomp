@@ -17,6 +17,7 @@
 #include "prof.h"
 
 const uint8_t *sr2_harness_keys(void);   /* platform/common/harness.c */
+void sr2_harness_play_keys(const uint8_t *keys);
 
 static uint8_t keys[256];
 static int gl_ready;
@@ -93,7 +94,10 @@ int hal_quit_requested(void)
 const uint8_t *hal_keyboard(void)
 {
     const uint8_t *scripted = sr2_harness_keys();
-    return scripted ? scripted : keys;
+    if (scripted)
+        return scripted;
+    sr2_harness_play_keys(keys);
+    return keys;
 }
 
 int hal_pad_count(void)

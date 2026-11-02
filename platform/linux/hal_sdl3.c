@@ -12,6 +12,7 @@
 /* harness.c: in a test run (a scenario) the game sees the scenario's keys
  * and no pad, as under the oracle */
 const uint8_t *sr2_harness_keys(void);
+void sr2_harness_play_keys(const uint8_t *keys);
 
 static SDL_Window *window;
 static void (*audio_mix)(int16_t *out, int frames);
@@ -257,7 +258,10 @@ int hal_quit_requested(void)
 const uint8_t *hal_keyboard(void)
 {
     const uint8_t *scripted = sr2_harness_keys();
-    return scripted ? scripted : keys;
+    if (scripted)
+        return scripted;
+    sr2_harness_play_keys(keys);
+    return keys;
 }
 
 int hal_pad_count(void)

@@ -19,8 +19,9 @@ gates; the hook and run.py are frozen during a phase and re-qualified
       (2026-11-01, 1280x720 and 1920x1080 checked by eye).
 - [ ] Every screen visited natively in play mode (championship, time
       attack, records, options, replay gallery, 2P).
-- [ ] The player's keys as window messages in play mode (the scenario's
-      already are).
+- [~] The player's keys as window messages in play mode: written 2026-11-02
+      (hal_keyboard -> harness.c post_keys); scenarios unchanged, not tried by hand:
+      a screen that reads WM_KEYDOWN (a name entry) should now answer.
 - [x] The native speed on an idle PC (2026-11-02, load 0.4, i7-1355U, lockstep, GL
       in software): probe 160 steps/s, SALU 119, arcade 137: 2 to 2.7× real time.
       A real GPU and the normal clock not measured.
