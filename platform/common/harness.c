@@ -17,7 +17,10 @@
  *   GetTickCount starts at GTC_LOCKSTEP_BASE and advances a millisecond per
  *   read (question #22).
  * - The keys: the scenario's key state is OR-ed into the keyboard buffer
- *   GetDeviceState fills (dinput.c), as the hook does. */
+ *   GetDeviceState fills (dinput.c), as the hook does.
+ * - The bench (SR2H_BENCH=1, the PS Vita's bench mode, platform/vita/bench.c):
+ *   each drawn frame timed in three parts, <out>/bench.csv; SR2H_SHOTS=0
+ *   skips the screenshots (nobody grabs the display there). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,6 +41,7 @@ void dxrec_flush(void);
 #define STEP_ADDR 0x470fd0u     /* scene-tree update = one simulation step */
 #define GATE_FUNC 0x4287f0u     /* the frame gate: a step is its call of STEP_ADDR */
 #define FRAME_ADDR 0x4280a0u    /* one drawn frame */
+#define DRAW_ADDR 0x63b9f5u     /* the frame's drawing walk, called by FRAME_ADDR after the gate */
 #define BUDGET_MUL 0x4b2354u    /* the gate's budget multiplier n (1 or 2) */
 #define QPF 10000000ull         /* Wine's QueryPerformanceFrequency */
 #define GTC_LOCKSTEP_BASE 1000000u      /* GetTickCount's start in lockstep (ms): sr2hook.c too */
@@ -52,6 +56,8 @@ static uint64_t vclock, qpc_base;
 static uint32_t gtc_reads;
 static uint32_t n_frames;
 static uint32_t game_tid, real_getproc;     /* the thread that steps; the exe's GetProcAddress */
+static int shots = 1;
+void (*sr2_harness_quit_hook)(void);        /* the platform's last word before the scenario's quit */
 
 static void watch(uint32_t va)
 {
@@ -136,6 +142,76 @@ static const win32hle_shim clock_shims[] = {
     { "sr2.lockstep.GetProcAddress", v_GetProcAddress },
     { NULL, NULL },
 };
+
+/* ---- the bench: where a drawn frame's wall-clock time goes, per frame ----
+ * pre  : the frame's entry to the gate's step (input update, 0x428000)
+ * gate : the step's entry to the drawing walk (the step, the Present, the
+ *        gate's spin: in lockstep one step and a read or two of the clock)
+ * draw : the drawing walk to the next frame's entry (the walk, the HUD, the
+ *        end of the frame, the message pump)
+ * wait : of the three, the time the game waited for the render thread
+ *        (platform/gl/gfx_thread.c), so a GPU-bound frame shows as such.
+ * One line per frame in <out>/bench.csv (microseconds), a summary in
+ * <out>/bench.txt at the quit and every 600 frames in the log. */
+extern volatile uint64_t sr2_render_wait_us;    /* platform/gl/gfx_thread.c */
+static FILE *bench_csv;
+static uint64_t b_frame, b_step, b_draw, b_wait;
+static uint64_t b_sum[4], b_win[4];
+static uint32_t b_n, b_wn;
+
+static uint64_t now_us(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
+}
+
+static void bench_line(FILE *f, const char *what, const uint64_t *s, uint32_t n)
+{
+    if (!n)
+        return;
+    fprintf(f, "%s frames %u | ms per frame: pre %.3f gate %.3f draw %.3f total %.3f | render wait %.3f\n", what, n,
+            s[0] / 1e3 / n, s[1] / 1e3 / n, s[2] / 1e3 / n, (s[0] + s[1] + s[2]) / 1e3 / n, s[3] / 1e3 / n);
+}
+
+static void bench_frame(void)                  /* at a frame's entry: the frame before is complete */
+{
+    uint64_t t = now_us(), w = sr2_render_wait_us;
+    if (b_frame && b_step > b_frame && b_draw > b_step) {
+        uint64_t v[4] = { b_step - b_frame, b_draw - b_step, t - b_draw, w - b_wait };
+        fprintf(bench_csv, "%u,%u,%llu,%llu,%llu,%llu\n", n_frames - 1, T.frame, (unsigned long long)v[0],
+                (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3]);
+        for (int i = 0; i < 4; i++)
+            b_sum[i] += v[i], b_win[i] += v[i];
+        b_n++;
+        if (++b_wn == 600) {
+            char what[64];
+            snprintf(what, sizeof what, "[bench] step %u:", T.frame);
+            bench_line(stderr, what, b_win, b_wn);
+            memset(b_win, 0, sizeof b_win);
+            b_wn = 0;
+        }
+    }
+    b_frame = t;
+    b_step = b_draw = 0;
+    b_wait = w;
+}
+
+static void bench_close(void)
+{
+    char path[600];
+    FILE *f;
+    if (!bench_csv)
+        return;
+    fclose(bench_csv);
+    bench_csv = NULL;
+    snprintf(path, sizeof path, "%s/bench.txt", T.outdir);
+    if ((f = fopen(path, "w"))) {
+        bench_line(f, "whole run:", b_sum, b_n);
+        fclose(f);
+    }
+    bench_line(stderr, "[bench] whole run:", b_sum, b_n);
+}
 
 /* Each drawn frame starts one budget after the last clock read of the one
  * before (sr2hook.c on_frame): the gate then sees just under a budget gone
@@ -243,6 +319,10 @@ static void take_shot(const char *name)
     char req[600];
     FILE *f;
     int i;
+    if (!shots) {
+        sr2t_event(&T, "shot %s skipped", name);
+        return;
+    }
     hal_gfx_sync();                     /* a render thread's picture is a frame late otherwise */
     snprintf(req, sizeof req, "%s/shot.req", T.outdir);
     if (!(f = fopen(req, "w")))
@@ -263,11 +343,14 @@ static void on_step(void)
     if (act & SR2T_ACT_SHOT)
         take_shot(shot);
     if (act & SR2T_ACT_QUIT) {
+        bench_close();
         sr2t_close(&T);
         dxrec_flush();
 #ifdef SR2_HOTPROBE
         sr2hp_dump();
 #endif
+        if (sr2_harness_quit_hook)
+            sr2_harness_quit_hook();
         fflush(NULL);
         _exit(0);
     }
@@ -296,10 +379,18 @@ void recomp_enter_watch(uint32_t va, uint32_t caller)
     if (va == STEP_ADDR && caller == GATE_FUNC) {
         if (!game_tid)
             game_tid = hle_thread_id();
+        if (bench_csv && !b_step)
+            b_step = now_us();
         on_step();
     }
-    if (va == FRAME_ADDR && T.lockstep)
-        on_frame();
+    if (va == FRAME_ADDR) {
+        if (bench_csv)
+            bench_frame();
+        if (T.lockstep)
+            on_frame();
+    }
+    if (va == DRAW_ADDR && caller == FRAME_ADDR && bench_csv && !b_draw)
+        b_draw = now_us();
     for (int i = 0; i < T.ncounters; i++)
         if (T.counters[i].addr == va) {
             sr2t_counter *c = &T.counters[i];
@@ -326,8 +417,9 @@ void sr2_harness_start(void)
 {
     const char *scen = getenv("SR2H_SCENARIO"), *out = getenv("SR2H_OUT");
     char err[256];
-    const char *wm = getenv("SR2H_WMKEYS");
+    const char *wm = getenv("SR2H_WMKEYS"), *sh = getenv("SR2H_SHOTS"), *bench = getenv("SR2H_BENCH");
     wmkeys = !(wm && *wm == '0');
+    shots = !(sh && *sh == '0');
 #ifdef SR2_PROF
     watch(STEP_ADDR);                   /* sr2_prof_step, even without a scenario */
 #endif
@@ -343,6 +435,16 @@ void sr2_harness_start(void)
     }
     watch(STEP_ADDR);
     watch(FRAME_ADDR);
+    if (bench && *bench == '1') {
+        char path[600];
+        snprintf(path, sizeof path, "%s/bench.csv", out);
+        if (!(bench_csv = fopen(path, "w"))) {
+            fprintf(stderr, "[harness] cannot write %s\n", path);
+            exit(3);
+        }
+        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us\n");
+        watch(DRAW_ADDR);
+    }
     for (int i = 0; i < T.ncounters; i++)
         watch(T.counters[i].addr);
     if (T.lockstep) {
@@ -361,8 +463,8 @@ void sr2_harness_start(void)
         }
         qpc_base = vclock = real_ticks();
     }
-    sr2t_event(&T, "native harness: scenario %s, %d commands, %d regions, %d counters, clock %s",
-               scen, T.ncmds, T.nregions, T.ncounters, T.lockstep ? "lockstep" : "real");
+    sr2t_event(&T, "native harness: scenario %s, %d commands, %d regions, %d counters, clock %s%s",
+               scen, T.ncmds, T.nregions, T.ncounters, T.lockstep ? "lockstep" : "real", bench_csv ? ", bench" : "");
     dx6_now = harness_now;
     active = 1;
 }

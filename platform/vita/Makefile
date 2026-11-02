@@ -34,6 +34,11 @@ PROF_DEF := $(if $(filter 1,$(PROF)),-DSR2_PROF)
 HOTPROBE ?= 0
 PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
+# BENCH=1: the bench mode (platform/vita/bench.c; scripts/build_vita.py
+# --bench): a scenario from ux0:data/sr2/bench/ replayed in lockstep, each
+# frame timed; it needs the entry probe in the exe's lift (WATCH below)
+BENCH    ?= 0
+BENCH_DEF := $(if $(filter 1,$(BENCH)),-DSR2_BENCH)
 # FAST=1: the fast-inaccuracy build (scripts/build_vita.py --fast-inaccuracy):
 # SR2_FAST_INACCURACY seen by every file, for speed paths that give up
 # exactness (none yet); always in its own OUT folder (the script's)
@@ -63,7 +68,7 @@ LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN
 LIFTDEF += $(FAST_DEF)
 # PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
 # steps, the "[prof] gate:" line); the first PROF build recompiles the exe's files.
-WATCH   := $(if $(PROF_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
+WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
 # libgcc's emulated TLS (every __thread of win32hle) is per thread only when
 # __gthread_active_p() sees pthread_cancel, a weak reference that pulls
 # nothing from libpthread.a by itself: without --undefined=pthread_cancel all
@@ -79,7 +84,7 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF)
+INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF) $(BENCH_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o \
@@ -87,6 +92,7 @@ OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
 OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
 OBJS     += $(if $(PROBE_DEF),$(OBJ)/hotprobe.o)
+OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
 PROFLD   := $(if $(PROF_DEF),$(WRAPS))
 
@@ -160,7 +166,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
 

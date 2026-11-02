@@ -52,6 +52,7 @@ void sr2_harness_register(void);         /* platform/common/harness.c */
 void sr2_harness_start(void);
 void sr2_sampler_start(void);           /* platform/common/sampler.c */
 void sr2_cores_pin_game(void);          /* cores.c */
+void sr2_bench_setup(void);             /* bench.c */
 
 int main(void)
 {
@@ -111,6 +112,9 @@ int main(void)
         sceKernelExitProcess(1);
     }
     sr2_sampler_start();                    /* the guest functions sampled, when asked (SR2_SAMPLE, PROF) */
+#ifdef SR2_BENCH
+    sr2_bench_setup();                      /* bench/bench.txt: a scenario in lockstep, timed */
+#endif
     sr2_harness_start();
     int r = (int)recomp_host_run();
     sceKernelExitProcess(r);

@@ -22,6 +22,7 @@ output folder; `make -C platform/vita` alone is the normal build.
 | `hal_vita.c` | the buttons as the game's keyboard (bindings of the test install), vitaGL's context for `platform/gl/gfx_gl.c` |
 | `cores.c` | the game's thread on user core 0, the render thread (`platform/gl/gfx_thread.c`: every vitaGL call, and `src/dx6`'s vertex transform) on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
+| `bench.c` | `BENCH=1` (`build_vita.py --bench`): the bench mode, a scenario replayed in lockstep and timed (section « The bench ») |
 | `prof_wrap.c` | `PROF=1`: the game thread's sleep and lock time |
 | `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/linux` (modules, shims, harness), the `.vpk` |
 
@@ -61,6 +62,38 @@ application writes `ux0:data/sr2/sr2.log` from its first instruction on
 Controls: d-pad arrows (UP gear down, DOWN gear up in a race), cross and
 START enter, circle escape, R accelerate, L brake, triangle view, left
 stick steers.
+
+## The bench
+
+To compare two builds on the same steps, not on two races played by hand:
+
+```bash
+extern/venv/bin/python scripts/build_vita.py --bench               # build/vita_bench, SRCH50002 (with --hotprobe: SRCH40002)
+extern/venv/bin/python study/tools/vita_bench.py pack arcade        # build/vita_bench_pack/bench/
+```
+
+Copy `build/vita_bench_pack/bench/` to `ux0:data/sr2/bench/` and start the
+bench app without touching the pad: it replays the scenario in lockstep (one
+step per drawn frame, the harness's virtual clock, no catch-up) and quits at
+its end (`arcade`: 16 417 steps). The player's `SR2.CFG`, save and the other
+mutable files are set aside as `<name>.play` and put back at the end, or at
+the next start after a crash (`bench/swapped.txt`). Each run writes
+`ux0:data/sr2/bench/out_<scenario>/runN/`: `trace.txt`, `events.txt`,
+`bench.csv` (per frame: pre, gate, draw and the wait for the render thread,
+in µs), `bench.txt`; `[bench]` lines every 600 frames in `sr2.log`. On the PC:
+
+```bash
+extern/venv/bin/python study/tools/vita_bench.py report RUN --from 2000 --to 16000
+extern/venv/bin/python study/tools/vita_bench.py diff RUN_A RUN_B --from 2000
+```
+
+`gate` is the step (and the Present and the gate's spin, a read or two in
+lockstep), `draw` the drawing walk `0x63b9f5` and the rest of the frame. The
+trace does not equal the oracle's (portable float mode, D10): `report` says
+where it first differs, as information. Between two Vita builds, `diff`
+compares the traces: an exact optimisation keeps them equal.
+`study/tools/arm_static.py` counts, without the console, what the ARM code of
+chosen functions does (memmove of the x87 stack, global registers, VFP).
 
 ## When it freezes
 

@@ -68,7 +68,13 @@ time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 ## Next, in order
 
-**Paused 2026-11-02 (owner: quota):** the Vita work resumes at study/vita-optimisation.md « Planned optimisations », step 1; a full native regression was started (`build/regress_2026-11-02.txt`).
+**Vita bench (2026-11-02, later):** `scripts/build_vita.py --bench` replays a scenario
+on the console in lockstep and times each frame (platform/vita/README.md « The bench »;
+`study/tools/vita_bench.py pack/report/diff`); `study/tools/arm_static.py` counts what the
+ARM code of hot functions does (846 memmove of 1 203 calls in the 15 hottest: the x87
+stack). Not run on the console yet: next, the owner runs `arcade` twice, then step 1 of
+study/vita-optimisation.md « Planned optimisations » (x87 stack), measured with both.
+The owner accepts that the Vita's run does not equal the PC's (portable float mode).
 
 3. M2's leftovers: all closed 2026-11-02 (TODO.md), but the pointers into DLLs, measured and left (4 of 2 148 masked words). Code integrity covers the exe and 19 DLLs: 0 bytes changed in known code. A whole-lift UBSan build at `-O1` takes 10.6 GB in one `cc1`, which killed VS Code that day: such builds run at `-O0` under a `systemd-run` memory cap.
 4. M6 (the Vita: a per-function profile first), M7, then the final polish
@@ -135,6 +141,12 @@ Detail: `study/log/2026-11-02.md`.
   wake-ups get lost (VitaSDK's pthread-embedded, cause unknown).
 - **Gate 1 as the proof of a drop test** (2026-11-02). It stays met when the
   particle update is dropped and the RNG diverges at step 2053: compare the trace.
+- **Guest memory addressed directly on the Vita** (owner's question, 2026-11-02): the
+  kernel places an app's memory, so the guest cannot have its own addresses; and the
+  ARM code reads `g_mem_base` once per function and folds it into `[base, index]`
+  addressing (`arm_static.py`, `0x478390`): at most a register to win.
+- **Comparing Vita builds by frame rate in a hand-played race** (2026-11-02): other
+  steps every time, and the catch-up bends the figure; the bench (`--bench`) instead.
 - **Ranking the Vita's work from the PC's profile** (2026-11-02): `0x478390` is 0.3 %
   on the PC, 28.75 % on the console. Under llvmpipe the present is 64 % of the samples.
 - **A drop test on SALU alone** (2026-11-02): one car. `0x47bed0` passes there and

@@ -20,6 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <time.h>
+#include <stdint.h>
 #include "gfx_gl.h"
 #include "gl_host.h"
 #include "hal.h"
@@ -46,6 +48,7 @@ static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
 static int ready = -2;                  /* gfxgl_ready()'s answer once known */
 static __thread int on_render;          /* this is the render thread: its calls are carried out at once */
 volatile int sr2_waiting_render;        /* the game waits for the render thread (sampler.c counts it apart) */
+volatile uint64_t sr2_render_wait_us;   /* its total, for the bench (platform/common/harness.c) */
 static volatile int doing_op = -1;      /* what the render thread is carrying out, for a stall's report */
 static volatile uint32_t lists_done;
 
@@ -219,7 +222,9 @@ static void start(void)
  * one before; with wait, also until this one is carried out */
 static void hand_over(int wait)
 {
+    struct timespec t0, t1;
     start();
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     pthread_mutex_lock(&lock);
     sr2_waiting_render = 1;
     while (handed >= 0 || drawing)
@@ -231,6 +236,8 @@ static void hand_over(int wait)
         wait_changed();
     sr2_waiting_render = 0;
     pthread_mutex_unlock(&lock);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    sr2_render_wait_us += (uint64_t)(((int64_t)t1.tv_sec - t0.tv_sec) * 1000000 + ((int64_t)t1.tv_nsec - t0.tv_nsec) / 1000);
 }
 
 /* ---- hal.h ---- */

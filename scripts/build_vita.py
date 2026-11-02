@@ -5,6 +5,8 @@
     extern/venv/bin/python scripts/build_vita.py --diagnostics       # the profiling build, its own app
     extern/venv/bin/python scripts/build_vita.py --release           # the fastest: no probe, LTO
     extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy   # reserved: speed over exactness
+    extern/venv/bin/python scripts/build_vita.py --bench             # a scenario replayed and timed (also with
+                                                                     # --release, --diagnostics, --hotprobe)
 
 Lifts what is missing first (tools/lifter/lift.py, as scripts/build.py),
 then makes platform/vita with the kind's variables. Each kind has its own
@@ -26,6 +28,11 @@ output folder and its own title ID, so they install side by side:
                                                     counted and sampled with its callees
                                                     (HOTPROBE=1, platform/common/hotprobe.h):
                                                     ux0:data/sr2/hotprobe.txt
+  --bench          <kind's folder>_bench, title digit 5 (normal), 4 (--hotprobe),
+                   3 (--diagnostics), 1 (--release): + the bench mode (BENCH=1,
+                   platform/vita/bench.c): the scenario that study/tools/vita_bench.py
+                   pack puts in ux0:data/sr2/bench/ is replayed in lockstep, each
+                   frame timed; read back with vita_bench.py report
 
 --diagnostics and --release exclude each other; --fast-inaccuracy goes
 with either. Installing: the .vpk with VitaShell, or its eboot.bin over
@@ -58,6 +65,7 @@ KINDS = {  # (output folder, title ID's digit, name suffix)
     "fast_diagnostics": ("vita_fast_diag", "7", " (fast, diagnostics)"),
     "hotprobe": ("vita_hot", "6", " (hot probe)"),
 }
+BENCH_DIGIT = {"normal": "5", "hotprobe": "4", "diagnostics": "3", "release": "1"}
 TITLE_ID = "SRCH00002"
 NAME = "SEGA Rally 2"
 
@@ -84,6 +92,8 @@ def main() -> int:
     kind.add_argument("--hotprobe", action="store_true", help="--diagnostics + the time of every lifted function (HOTPROBE=1)")
     ap.add_argument("--fast-inaccuracy", action="store_true",
                     help="SR2_FAST_INACCURACY everywhere: speed paths that give up exactness (none yet)")
+    ap.add_argument("--bench", action="store_true",
+                    help="the bench mode: a scenario from ux0:data/sr2/bench/ replayed in lockstep and timed")
     ap.add_argument("--relift", action="store_true", help="lift every module again")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
     ap.add_argument("--vitasdk", type=Path, default=Path(os.environ.get("VITASDK", "/usr/local/vitasdk")))
@@ -100,6 +110,11 @@ def main() -> int:
             sys.exit("[build_vita] --hotprobe measures the normal build: not with --fast-inaccuracy")
         kind = "hotprobe"
     folder, digit, suffix = KINDS[kind]
+    if args.bench:
+        if kind not in BENCH_DIGIT:
+            sys.exit(f"[build_vita] --bench goes with the normal build, --release, --diagnostics or --hotprobe, not {kind}")
+        folder, digit, suffix = folder + "_bench", BENCH_DIGIT[kind], (suffix[:-1] + ", bench)") if suffix else " (bench)"
+        kind += " bench"
     out = ROOT / "build" / folder
     title_id = TITLE_ID[:4] + digit + TITLE_ID[5:]
 
@@ -108,7 +123,7 @@ def main() -> int:
     make = ["make", "-C", ROOT / "platform" / "vita", f"-j{args.jobs}", f"VITASDK={args.vitasdk}",
             f"OUT={out}", f"TITLE_ID={title_id}", f"TITLE={NAME}{suffix}",
             f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
-            f"HOTPROBE={1 if args.hotprobe else 0}",
+            f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}",
             f"LTO={1 if args.release else 0}"]
     run(make)
     print(f"\n[build_vita] {kind} build, {time.time() - t0:.0f} s\n"
@@ -116,6 +131,7 @@ def main() -> int:
           f"  title ID  {title_id} ({NAME}{suffix})\n"
           f"  lift      -O2, registers as locals, plain memory, 32-bit divisions (PCR-27)\n"
           f"  probe     {'on: [prof] and [hot] lines in sr2.log, ux0:data/sr2/hotprobe.txt' if args.hotprobe else 'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
+          f"  bench     {'on: ux0:data/sr2/bench/bench.txt replayed, results in its out folder' if args.bench else 'off'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY defined (no inexact path yet)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"

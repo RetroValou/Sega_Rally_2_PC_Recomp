@@ -256,6 +256,25 @@ already (`src/dx6/dsound.c`, its own thread). Below the update `0x442730` the ga
 makes ~18 buffer calls a frame, among them `GetCurrentPosition` and `GetStatus`,
 whose answers it reads. The Vita has no sound yet to measure.
 
+**A4. The bench and the static count.** *Done 2026-11-02* (owner: measure the
+current ARM code and its slowness on the same steps every time; the game need not
+match the PC exactly). `scripts/build_vita.py --bench`, `platform/vita/bench.c`,
+`study/tools/vita_bench.py` (pack, report, diff), `study/tools/arm_static.py`;
+platform/vita/README.md « The bench ». A scenario in lockstep: no catch-up, so
+two linear figures per frame (the step, the drawing) instead of a frame rate
+that the catch-up bends; the same steps from one build to the next, and the two
+Vita traces compared (an exact change leaves them equal on ARM). On Linux
+(probe, the bench on): the trace equal to the oracle's over 2 400 steps, so the
+timing does not move the game. Console: not run yet.
+First static count (`arm_static.py --hot traces/vita_hot_2026-11-02/hotprobe.txt
+--top 15`, build/vita): the 15 hottest functions make 1 203 calls, **846 of them
+`memmove`** (the x87 stack shifted: two per push or pop), 698 references to
+`g_st`/`g_st_i64`; `0x478390` 52 memmove for 32 f64 operations. Each lifted
+indirect call also writes the `g_icall_*` trace ring (4 stores, 216 references
+in these 15): a debug aid of pcrecomp's runtime, in the normal build too.
+`g_mem_base` is read once per function and the guest address folded into ARM's
+`[base, index]` addressing: a flat guest memory would gain at most a register.
+
 **A2. Split the frame**: step, the game's draw walk (`0x470ff0` and the HUD),
 our `src/dx6`, vitaGL, present, each timed by `PROF=1`; tells how much C1/C2
 can win.

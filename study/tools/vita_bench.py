@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""vita_bench.py — the PS Vita bench: a scenario replayed on the console in
+lockstep, every drawn frame timed (platform/vita/bench.c, harness.c).
+
+    extern/venv/bin/python study/tools/vita_bench.py pack arcade
+        -> build/vita_bench_pack/bench/: copy it to ux0:data/sr2/bench/
+    extern/venv/bin/python study/tools/vita_bench.py report RUN [--from N] [--to M]
+        RUN: a copy of ux0:data/sr2/bench/out_<scenario>/runK
+    extern/venv/bin/python study/tools/vita_bench.py diff RUN_A RUN_B [--from N] [--to M]
+
+The build: scripts/build_vita.py --bench (also with --hotprobe, which then
+writes its hotprobe.txt over the same steps).
+
+report: per frame, in ms, the mean, median and 95th percentile of
+  pre   the frame's start to the gate's step (input update)
+  gate  the step (in lockstep one per frame), the Present, the gate's spin
+  draw  the drawing walk 0x63b9f5, the HUD, the end of the frame
+  wait  of those, the game waiting for the render thread
+and the trace against the oracle's baseline (tests/oracle/expected/
+<scenario>.steps): the first step that differs. The Vita runs the portable
+float mode (design D10), so a difference from the oracle is expected and
+said, not a failure; what matters between two Vita builds is diff.
+diff: the same figures side by side, and the first step where the two
+traces differ: an exact optimisation leaves them equal (on ARM, the same
+steps), so a difference there is a change of results.
+
+Game-derived files (the save, SALU.SR2) go to build/ only (rules.md #8).
+"""
+from __future__ import annotations
+
+import argparse
+import shutil
+import statistics
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "tests" / "oracle"))
+from baseline import read_steps, step_hash  # noqa: E402
+from compare import read_trace  # noqa: E402
+
+SCENARIOS = ROOT / "tests" / "oracle" / "scenarios"
+PRISTINE = ROOT / "games" / "Raw_Comparison" / ".pristine"
+PACK = ROOT / "build" / "vita_bench_pack" / "bench"
+COLS = ("pre_us", "gate_us", "draw_us", "render_wait_us")
+NAMES = ("pre", "gate", "draw", "wait")
+
+
+# ---------------------------------------------------------------- pack
+def includes(path: Path) -> list[Path]:
+    out = []
+    for line in path.read_text().splitlines():
+        w = line.split()
+        if len(w) == 2 and w[0] == "include":
+            inc = (path.parent / w[1]).resolve()
+            out += [inc] + includes(inc)
+    return out
+
+
+def pack(args) -> int:
+    scen = Path(args.scenario)
+    if not scen.exists():
+        scen = SCENARIOS / f"{args.scenario}.txt"
+    scen = scen.resolve()
+    if not scen.is_file():
+        sys.exit(f"no scenario {args.scenario}")
+    base = SCENARIOS.parent                    # tests/oracle: scenarios/ and noise/ below it
+    if PACK.exists():
+        shutil.rmtree(PACK)
+    (PACK / "files").mkdir(parents=True)
+    for f in [scen] + includes(scen):
+        try:
+            rel = f.relative_to(base)
+        except ValueError:
+            sys.exit(f"{f}: outside tests/oracle, cannot be packed")
+        (PACK / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(f, PACK / rel)
+    files = []
+    for f in sorted(PRISTINE.iterdir()):       # the mutable files as a test slot starts them
+        if f.is_file() and f.suffix != ".json":
+            shutil.copy2(f, PACK / "files" / f.name)
+            files.append(f.name)
+    for line in scen.read_text().splitlines():
+        if line.startswith("#!put"):
+            _, src, dest = line.split(None, 2)
+            dest = dest.strip()
+            if "/" in dest or "\\" in dest:
+                sys.exit(f"#!put {dest}: only files at the game folder's top are supported")
+            shutil.copy2(ROOT / src, PACK / "files" / dest)
+            files.append(dest)
+    name = scen.stem
+    rel = scen.relative_to(base).as_posix()
+    (PACK / "bench.txt").write_text(f"scenario bench/{rel}\nout bench/out_{name}\n"
+                                    + "".join(f"file {f}\n" for f in files))
+    print(f"[vita_bench] {PACK}: scenario {name}, {len(files)} files ({', '.join(files)})\n"
+          f"  copy the folder to ux0:data/sr2/bench/ (replacing an older bench.txt),\n"
+          f"  start the bench build (scripts/build_vita.py --bench); it quits at the scenario's end.\n"
+          f"  results: ux0:data/sr2/bench/out_{name}/runN/ ; the [bench] lines of sr2.log")
+    return 0
+
+
+# ---------------------------------------------------------------- report
+def read_csv(run: Path, lo: int, hi: int) -> list[list[int]]:
+    rows = []
+    with open(run / "bench.csv") as f:
+        head = f.readline().strip().split(",")
+        idx = [head.index(c) for c in COLS]
+        step_i = head.index("step")
+        for line in f:
+            p = line.strip().split(",")
+            if len(p) == len(head) and lo <= int(p[step_i]) <= hi:
+                rows.append([int(p[i]) for i in idx])
+    return rows
+
+
+def stats(rows: list[list[int]]) -> list[tuple[float, float, float]]:
+    out = []
+    for c in range(len(COLS) + 1):
+        v = sorted((r[0] + r[1] + r[2]) if c == len(COLS) else r[c] for r in rows)
+        if not v:
+            out.append((0.0, 0.0, 0.0))
+            continue
+        out.append((statistics.fmean(v) / 1e3, v[len(v) // 2] / 1e3, v[min(len(v) - 1, int(len(v) * 0.95))] / 1e3))
+    return out
+
+
+def scenario_of(run: Path) -> str | None:
+    ev = run / "events.txt"
+    if ev.exists():
+        for line in ev.read_text().splitlines():
+            if "native harness: scenario" in line:
+                return Path(line.split("scenario", 1)[1].split(",")[0].strip()).stem
+    return None
+
+
+def first_diff(rows_a: dict, rows_b: dict) -> int | None:
+    for s in sorted(set(rows_a) | set(rows_b)):
+        if rows_a.get(s) != rows_b.get(s):
+            return s
+    return None
+
+
+def against_oracle(run: Path, scen: str | None) -> str:
+    scen = scen or scenario_of(run)
+    ref = read_steps(scen) if scen else None
+    if not (run / "trace.txt").exists():
+        return "no trace.txt"
+    _, rows = read_trace(run / "trace.txt")
+    last = max(rows) if rows else -1
+    if not ref:
+        return f"last step {last}; no baseline for {scen}"
+    for s in sorted(rows):
+        if s >= len(ref) or step_hash(rows[s]) != ref[s]:
+            return (f"last step {last} (oracle {len(ref) - 1}); first step differing from the oracle: {s} "
+                    f"(portable float mode, D10: expected)")
+    return f"last step {last} (oracle {len(ref) - 1}); equal to the oracle over every step"
+
+
+def table(heads: list[str], cols: list[list[tuple[float, float, float]]]) -> None:
+    print(f"{'ms per frame':<14}" + "".join(f"{h:>28}" for h in heads))
+    print(f"{'':<14}" + "".join(f"{'mean':>12}{'p50':>8}{'p95':>8}" for _ in heads))
+    for i, name in enumerate(NAMES + ("total",)):
+        print(f"{name:<14}" + "".join(f"{c[i][0]:>12.2f}{c[i][1]:>8.2f}{c[i][2]:>8.2f}" for c in cols))
+
+
+def report(args) -> int:
+    run = Path(args.run)
+    rows = read_csv(run, args.lo, args.hi)
+    print(f"[vita_bench] {run}: {len(rows)} frames timed (steps {args.lo}-{args.hi if args.hi < 1 << 30 else 'end'})")
+    table([run.name], [stats(rows)])
+    if (run / "bench.txt").exists():
+        print("console summary:", (run / "bench.txt").read_text().strip())
+    print("trace:", against_oracle(run, args.scenario))
+    return 0
+
+
+def diff(args) -> int:
+    a, b = Path(args.a), Path(args.b)
+    ra, rb = read_csv(a, args.lo, args.hi), read_csv(b, args.lo, args.hi)
+    sa, sb = stats(ra), stats(rb)
+    print(f"[vita_bench] A {a} ({len(ra)} frames)  B {b} ({len(rb)} frames)")
+    table(["A", "B"], [sa, sb])
+    print(f"{'B / A mean':<14}" + "".join(
+        f"{name} {sb[i][0] / sa[i][0]:.3f}  " if sa[i][0] else f"{name} -  " for i, name in enumerate(NAMES + ("total",))))
+    _, ta = read_trace(a / "trace.txt")
+    _, tb = read_trace(b / "trace.txt")
+    d = first_diff(ta, tb)
+    print("traces A and B:", "equal over every step" if d is None else f"first difference at step {d}")
+    return 0
+
+
+def main() -> int:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("pack", help="the folder for ux0:data/sr2/bench/")
+    p.add_argument("scenario", help="a name of tests/oracle/scenarios (arcade, replay_salu...) or a path")
+    for name, fn in (("report", report), ("diff", diff)):
+        q = sub.add_parser(name)
+        if name == "report":
+            q.add_argument("run", help="a copy of ux0:data/sr2/bench/out_<scenario>/runN")
+        else:
+            q.add_argument("a")
+            q.add_argument("b")
+        if name == "report":
+            q.add_argument("--scenario", help="the baseline's name, when the run's events do not say it")
+        q.add_argument("--from", dest="lo", type=int, default=0, help="first step counted")
+        q.add_argument("--to", dest="hi", type=int, default=1 << 30, help="last step counted")
+        q.set_defaults(fn=fn)
+    p.set_defaults(fn=pack)
+    args = ap.parse_args()
+    return args.fn(args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())
