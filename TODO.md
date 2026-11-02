@@ -130,17 +130,19 @@ its context.
         `traces/vita_bench_pcr32`, arcade 2500-15000): step 12.92 → 4.32 ms, draw 22.23 →
         19.53, frame 35.93 → 24.63 ms; both traces equal over every step. No `*.play`
         left on the card. run1 stopped at step 3012 (a prefix of run2's trace).
-  - [ ] PCR-32's recentring is inlined at every push and pop (`arm_static.py`: 21 932 →
-        30 136 instructions in the 15 hottest, 292 cold memmove left): make
-        `fp_st_recentre` noinline and cold, exact.
-  - [ ] PCR-33, prepared not applied: `RECOMP_ICALL_RING(va)` in recomp_types.h, empty
-        under `-DRECOMP_NO_ICALL_TRACE` (the Vita's LIFTDEF): the ring is read only by
-        recomp32/main.c, not built here. Then rebuild the normal `.vpk` (pad controls).
+  - [x] PCR-33 (2026-11-02): `fp_st_recentre` noinline and cold; the `g_icall_*` ring
+        behind `RECOMP_ICALL_RING`, off on the Vita (`-DRECOMP_NO_ICALL_TRACE`). Exact:
+        difftest 378/378; Linux with the Vita's options (`build/linux_vitadef`) probe,
+        menus, SALU (gate 1), arcade equal (`traces/pcr33_*`). ARM, 15 hottest
+        (`arm_static.py`): 30 136 → 26 673 instructions (21 932 before PCR-32), icall
+        216 → 0, memmove 2.
+  - [ ] **Next: the owner runs the PCR-33 packages on the console**:
+        `ux0:/sr2_bench_pcr33.vpk` (SRCH50002, → `out_arcade/run4`) then
+        `vita_bench.py diff run3 run4 --from 2500 --to 15000`; and
+        `ux0:/sr2_pcr33.vpk`, the normal build (pad controls), a race at normal pacing.
   - [ ] Indirect calls: a binary search of ~11 000 entries, then each DLL's table, per
         call; a va → function cache (flushed on DLL load and unload), after measuring
         how many indirect calls a frame makes.
-  - [ ] The `g_icall_*` ring written at every indirect call (pcrecomp's debug aid):
-        out of the normal Vita build if the bench shows it.
   - [ ] `0x478390` natively, 28.75 % of all time, then its family: design change
         first (docs/design.md: HLE of game code).
   - [ ] The drawing code that can leave the game's thread: `0x452570`, `0x46cfc0`

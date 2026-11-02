@@ -56,7 +56,7 @@ profiler (`--diagnostics`, `SR2_SAMPLE=1`); not yet run on the console; the diag
 (`build/vita_diag/sr2.vpk`, SRCH90002) for the owner to try. Played: keyboard, XInput pad, sound,
 any resolution of the patcher's table.
 
-**pcrecomp**: 32 local patches (patches/modification_pc_recomp.md).
+**pcrecomp**: 33 local patches (patches/modification_pc_recomp.md).
 
 **Vita, 2026-11-02:** the freezes since the render thread are settled (a lost
 `pthread_cond` wake-up; gfx_thread.c polls; no stall in the owner's next log).
@@ -83,8 +83,14 @@ pad (`hal_vita.c`); **PCR-32**, the x87 stack without shifting, exact natively (
 378/378, probe, menus, SALU with gate 1, arcade). **Measured on the console
 (2026-11-02, `traces/vita_bench_pcr32`, arcade 2500-15000, one run each):** the step
 12.92 → 4.32 ms, draw 22.23 → 19.53, a frame (bench writes apart) 35.93 → 24.63 ms;
-both traces equal over every step. The drawing is now the larger half. Next: PCR-32's
-cold recentring, PCR-33, then the normal `.vpk` and a race at normal pacing.
+both traces equal over every step. The drawing is now the larger half. **PCR-33**
+(same day): the recentring out of line and cold, the `g_icall_*` ring off on the Vita;
+exact (difftest 378/378; Linux with the Vita's options: probe, menus, SALU gate 1,
+arcade equal); 15 hottest 30 136 → 26 673 ARM instructions. Next: the owner runs
+`ux0:/sr2_bench_pcr33.vpk` (→ run4, diff against run3) and `ux0:/sr2_pcr33.vpk` (the
+normal build: a race at normal pacing). The game caps itself at 60 fps (the gate spins on
+QueryPerformanceCounter); only the bench, in lockstep, runs unpaced. Vsync stays off
+(owner: later). pcrecomp's difftest.py needs `-lm` here: `RECOMP_CC` a gcc wrapper.
 Which run is which: run3's sr2.log carries build 16:34:58 (build/vita_bench, after);
 run2 is the before package (the owner's order); run1 stopped at step 3012.
 

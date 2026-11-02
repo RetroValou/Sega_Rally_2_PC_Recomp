@@ -1,0 +1,59 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1044,7 +1044,14 @@
+ extern int64_t g_st_i64_buf[RECOMP_ST_BUF];
+ #define g_st_i64 (g_st_i64_buf + g_st_off)
+ 
+-static inline void fp_st_recentre(void) {
++/* Out of line and cold: it runs only when the window reaches an end, and
++ * inlined at every push and pop it grew the hottest functions by a third. */
++#if defined(_MSC_VER)
++#define RECOMP_COLD __declspec(noinline)
++#else
++#define RECOMP_COLD __attribute__((noinline, cold))
++#endif
++static RECOMP_COLD void fp_st_recentre(void) {
+     const int mid = (RECOMP_ST_BUF - 8) / 2;
+     memmove(g_st_buf + mid, g_st_buf + g_st_off, 8 * sizeof(double));
+     memmove(g_st_i64_buf + mid, g_st_i64_buf + g_st_off, 8 * sizeof(int64_t));
+@@ -1267,13 +1274,23 @@
+ #ifndef RECOMP_ICALL_PROBE
+ #define RECOMP_ICALL_PROBE(va) ((void)0)    /* a host's probe of every indirect transfer */
+ #endif
+-#define RECOMP_ICALL(target_va) do { \
+-    uint32_t _va = (uint32_t)(target_va); \
+-    RECOMP_ICALL_PROBE(_va); \
+-    g_icall_trace[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = _va; \
++/* The last indirect transfers, for a crash report (PCR-33). Read only by
++ * recomp32's crash report; a host that does not build it defines
++ * RECOMP_NO_ICALL_TRACE and saves four stores per indirect call. */
++#ifdef RECOMP_NO_ICALL_TRACE
++#define RECOMP_ICALL_RING(va) ((void)0)
++#else
++#define RECOMP_ICALL_RING(va) do { \
++    g_icall_trace[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = (va); \
+     g_icall_from[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = g_cur_func; \
+     g_icall_trace_idx++; \
+     g_icall_count++; \
++} while(0)
++#endif
++#define RECOMP_ICALL(target_va) do { \
++    uint32_t _va = (uint32_t)(target_va); \
++    RECOMP_ICALL_PROBE(_va); \
++    RECOMP_ICALL_RING(_va); \
+     recomp_func_t _fn = recomp_lookup_manual(_va); \
+     if (!_fn) _fn = recomp_lookup(_va); \
+     if (!_fn) _fn = recomp_lookup_import(_va); \
+@@ -1299,10 +1316,7 @@
+ #define RECOMP_ITAIL(target_va) do { \
+     uint32_t _va = (uint32_t)(target_va); \
+     RECOMP_ICALL_PROBE(_va); \
+-    g_icall_trace[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = _va; \
+-    g_icall_from[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = g_cur_func; \
+-    g_icall_trace_idx++; \
+-    g_icall_count++; \
++    RECOMP_ICALL_RING(_va); \
+     RECOMP_JUMP_SLOT(_ret_slot); \
+     recomp_func_t _fn = recomp_lookup_manual(_va); \
+     if (!_fn) _fn = recomp_lookup(_va); \
