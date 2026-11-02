@@ -47,14 +47,12 @@ its context.
       `tests/oracle/integrity.py`: probe and SALU, `.text` and `.sr2` equal
       to the file but for the hook's int3 sites (2026-10-25); attract and
       the DLLs (M2b) still to check.
-- [ ] **Lifted-C hygiene**: gcc and clang warnings, `-O0` vs `-O2`, UBSan.
-      Started 2026-10-26 (`subst.py --cflags`): probe with every function
-      at `-O0` equal; UBSan (`-fsanitize=undefined`, alignment and null
-      left out: unaligned and low-address guest accesses are the guest's)
-      found one UB, the `idiv` dividend (PCR-11), then none. SALU at
-      `-O0` and under UBSan: equal, no trap. clang 18 on the whole lift:
-      undeclared calls across files (PCR-12), then 3 cosmetic warnings.
-      Attract still to run.
+- [x] **Lifted-C hygiene**: gcc and clang warnings, `-O0`, UBSan. Probe and SALU earlier
+      (2026-10-26; PCR-11, PCR-12). Attract natively, 2026-11-02: at `-O0` equal (31 701
+      steps, 417 s); under UBSan at `-O0` it trapped on `neg` (PCR-31), then equal, 1 001 s
+      under load, no trap. Alignment and null checks stay off in the lift (the guest's own).
+      UBSan builds run under a memory cap: at `-O1` one `cc1` took 10.6 GB. Attract at `-O2`
+      not run (the Vita's default; probe, SALU and menus were).
 - [x] The candidates the coverage runs did not reach: read 2026-11-02
       (`study/tools/candidates_read.py` → `study/candidates/reading.txt`, 🔶, 2 547
       starts). Called 92, taken 847, jump-only 235, all lifted. Not lifted, 43, none
