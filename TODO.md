@@ -118,6 +118,12 @@ its context.
       render thread on core 1; the sound (`hal_audio_open` on SceAudio);
       a rebuild since the widescreen change (gfx_gl.c, not built for the
       Vita since).
+- [ ] (M6) The Vita's freezes with the render thread (study/wip.md): a lost
+      `pthread_cond` wake-up, replaced by polling; settled when the owner's log
+      has no `[gfx] STALL` in menus and a race.
+- [ ] (M6) `build/vita_hot/sr2.vpk` on the console: the per-function profile
+      (study/vita-optimisation.md A3), then which drawing code to rewrite or
+      move: a design change first.
 
 ## M7 — network (after M6; owner, 2026-10-25)
 

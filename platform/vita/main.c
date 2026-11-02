@@ -80,6 +80,12 @@ int main(void)
         win32hle_trace = 1;
         fclose(trace);
     }
+    FILE *no_thread = fopen("gfx_thread.off", "rb");   /* every vitaGL call on the game's thread, as before the render thread */
+    if (no_thread) {
+        setenv("SR2_GFX_THREAD", "0", 1);
+        fclose(no_thread);
+        fprintf(stderr, "[sr2] gfx_thread.off: no render thread\n");
+    }
     sr2_cores_pin_game();
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);

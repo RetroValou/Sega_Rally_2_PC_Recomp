@@ -6,7 +6,7 @@ done unless marked so; the plan of record is TODO.md « M6 ». Sources: our
 own Vita profiles (study/wip.md « PS Vita », `traces/vita_prof_2026-11-01_fast.log`),
 our lift (pcrecomp's `recomp_types.h`, the generated C), and what the
 owner's daytona-arcade-recomp did on the same console
-(`platform/vita/README.md`, `docs/GEO_ASYNC.md`, `scripts/build_vita.py` there).
+(its Vita README, its GEO_ASYNC and build_vita there).
 
 ## Where the time goes (measured, race, 2026-11-01)
 
@@ -61,6 +61,71 @@ the game thread nothing (one store it already does) and says where the
 55–68 ms go. Exact: it only reads. Caveat: `g_cur_func` is the innermost
 lifted function, so a library routine (memcpy) shows as itself, which is
 what we want. Cost: ~half a day. **Do this before anything in B–E.**
+
+**A3. Per-function probes, time and effects.** *Done 2026-11-02* (owner: find
+the hot graphics and sound code that could leave the game's thread, as
+daytona's HLE list). `platform/common/hotprobe.h` / `.c` (pcrecomp PCR-30),
+`scripts/build_hotprobe.py`, `scripts/build_vita.py --hotprobe`,
+`tools/lifter/probe_effects.py`, `study/tools/hot_report.py`. Two builds:
+- **Time** (console and PC): a counter and a shadow call stack in every lifted
+  function, sampled from another thread: each function's own time, its time
+  with its callees, and each import's. Replaces A1's `g_cur_func` and its two
+  biases (per guest thread; a thread asleep counts as idle). Its cost on the
+  console is not measured yet.
+- **Effects** (PC only, shadow memory): every guest access noted. For a chosen
+  root and all it calls: who outside reads what it wrote, writes to its caller's
+  frame, RNG use, imports reached, eax at return and whether callers read it
+  (static, from the listing of each call site the run took), stack and x87
+  balance, words read (what a snapshot would hold) and how many of them the game
+  rewrites ("live").
+- **Drop**: `SR2FX_DROP=module:va:pop:eax` skips a function and emulates its
+  `ret`: the measurement of "the game does not need this".
+
+Neither probe changes the game: probe and SALU equal their baselines under
+each, gate 1 met, every guest access noted (2026-11-02).
+
+Measured on the PC only (SALU, 2026-11-02, the time build at the Vita's lift
+options). Percentages of the samples minus idle and `surf::Blt` (the present,
+64 % of all samples here because GL is llvmpipe: meaningless for the console):
+
+| | % | |
+|---|--:|---|
+| `dev::DrawIndexedPrimitive` (our transform and GL) | 50.4 | import |
+| `0x470ff0` root tree, with callees and imports | 80.7 | |
+| `0x47bed0` (in that tree) | 40.5 | |
+| `0x46cfc0` (in `0x47bed0`) | 27.6 | |
+| `0x452570` | 14.1 | its callee `0x452af0`: 6.7 % alone, ~6 300 calls a frame |
+| `0x470fd0` the simulation step, per step about 0.5 ms | 6.8 | |
+
+So on the PC the **draw walk costs several times the step**, against section
+« Where the time goes » which reads the console's 18.7 ms step as the problem.
+❓ The ratios need not carry over to the Cortex-A9: the console's run decides.
+
+**Which can be removed** (SALU in lockstep, the function dropped, trace of
+`rng`, `car0a`, `car0b` over 12 111 steps, against the baseline):
+
+| Dropped | Trace | Effects probe says |
+|---|---|---|
+| `exe:0x424e90` (control: the particle update, draws the RNG) | **differs at step 2053** (`car0a`, `rng`) | RNG 395 102, blocked ✓ |
+| `exe:0x470ff0` the whole tree | **differs at step 1336** (`car0a`, `rng`) | RNG 0 but read by the step's code; it also runs in menus |
+| `exe:0x47bed0` | equal | two reader pairs outside the graphics code: `0x47b470` → `0x47ad20`, `0x4784b0` (237 897 reads), ❓ |
+| `exe:0x46cfc0` | equal | readers all graphics; return ignored |
+| `exe:0x452570` | equal | readers all graphics; return ignored |
+| `MGameGL:0x1000db40` | equal | readers all graphics; always returns 0 |
+
+🔶 Limits: one replay; the trace holds the RNG and the car, not all memory, so
+"equal" says the race plays the same, not that no other state moved; gate 1 stays
+met even for the two that diverge (a drop test must compare the **trace**, never the
+gate alone). The dropped code runs at its place: it is **not** yet shown to run
+*later or elsewhere*, which also needs its inputs frozen (the "live" words:
+208 958 for the whole tree, 114 for `0x47bed0`, 1 274 for `0x46cfc0`).
+
+**Sound** (a race with `SR2_FORCE_SOUND=1`, SDL's dummy driver): the guest's
+MGSound, MGAudio and MStream are 0.72 % of all samples, and their mixing is ours
+already (`src/dx6/dsound.c`, its own thread). The exe's per-frame sound update
+`0x442730` is 3.1 % with callees and makes ~18 buffer calls a frame, among them
+`GetCurrentPosition` and `GetStatus`, whose answers the game reads. Little to win
+on the PC's figures; the Vita has no sound yet to measure.
 
 **A2. Split the frame**: step, the game's draw walk (`0x470ff0` and the HUD),
 our `src/dx6`, vitaGL, present, each timed by `PROF=1`; tells how much C1/C2
@@ -194,7 +259,7 @@ Only after A1 shows the floating point hot.
 
 ## F. vitaGL
 
-Pin it (daytona's `scripts/setup_vitagl.py`: fixed commits, built into
+Pin it (daytona's setup_vitagl: fixed commits, built into
 `extern/`) and take its release flags where our renderer allows: `NO_DEBUG`,
 the shader cache and the vertex layout cache are safe; daytona refused
 `DRAW_SPEEDHACK`, and our renderer uses a framebuffer object and
@@ -217,7 +282,7 @@ or the lockstep clock's logic natively); it buys playability, not speed.
 
 ## Suggested order
 
-1. **A1** the profiler (half a day) and **A2** the frame split.
+1. **A1**, **A3** the profilers (done) on the console; **A2** the frame split.
 2. Exact lift/runtime work by A1's numbers: **B2** indirect calls, **B6**
    the CRT, **B4** the memory base, **B5** layout; then **B3** if calls
    dominate. Measure `--release` (LTO).

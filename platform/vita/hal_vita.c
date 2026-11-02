@@ -11,6 +11,7 @@
 #include <stdio.h>
 #include <string.h>
 #include <psp2/ctrl.h>
+#include <psp2/kernel/threadmgr.h>
 #include "hal.h"
 #include "gl_host.h"
 #include "prof.h"
@@ -145,9 +146,33 @@ int hal_audio_open(void (*mix)(int16_t *out, int frames))   /* not yet on the Vi
 }
 
 void sr2_cores_pin_render(void);            /* cores.c */
+static SceUID render_thid = -1;
 void gl_host_render_thread(void)            /* every vitaGL call on core 1 */
 {
+    render_thid = sceKernelGetThreadId();
     sr2_cores_pin_render();
+}
+
+/* what the kernel says of the render thread: asleep on what (a semaphore's
+ * name), running (run clocks growing between two reports), or killed (status
+ * 32: the thread manager's answer to a stack overflow, with no crash report) */
+void gl_host_thread_report(void)
+{
+    SceKernelThreadInfo t;
+    memset(&t, 0, sizeof t);
+    t.size = sizeof t;
+    int r = sceKernelGetThreadInfo(render_thid, &t);
+    if (r < 0) {
+        fprintf(stderr, "[gfx] render thread 0x%x: no info, 0x%x\n", (unsigned)render_thid, (unsigned)r);
+        return;
+    }
+    fprintf(stderr, "[gfx] render thread: status %u, stack %d bytes, cpu %d, wait type 0x%x id 0x%x, run clocks %llu\n", (unsigned)t.status, (int)t.stackSize,
+            (int)t.currentCpuId, (unsigned)t.waitType, (unsigned)t.waitId, (unsigned long long)t.runClocks);
+    SceKernelSemaInfo s;
+    memset(&s, 0, sizeof s);
+    s.size = sizeof s;
+    if (t.waitId > 0 && sceKernelGetSemaInfo(t.waitId, &s) >= 0)
+        fprintf(stderr, "[gfx] it waits on semaphore \"%s\": count %d of %d, %d waiting\n", s.name, s.currentCount, s.maxCount, s.numWaitThreads);
 }
 
 void gl_host_picture(uint32_t w, uint32_t h)        /* the screen is fixed: present scales */

@@ -54,7 +54,13 @@ profiler (`--diagnostics`, `SR2_SAMPLE=1`); not yet run on the console; the diag
 (`build/vita_diag/sr2.vpk`, SRCH90002) for the owner to try. Played: keyboard, XInput pad, sound,
 any resolution of the patcher's table.
 
-**pcrecomp**: 29 local patches (patches/modification_pc_recomp.md).
+**pcrecomp**: 30 local patches (patches/modification_pc_recomp.md).
+
+**Vita, 2026-11-02:** the freezes since the render thread were a lost `pthread_cond`
+wake-up, read on the console with the stall report (study/wip.md); gfx_thread.c now
+polls, **not yet tried on the console**. Per-function probes are in (PCR-30, 30
+patches now): time on console and PC, effects and drop on the PC;
+study/vita-optimisation.md A3.
 
 ## Next, in order
 
@@ -98,7 +104,32 @@ Detail: `study/log/2026-10-31.md` (continued on 2026-11-01).
   and a manual test opened a window on an oracle slot's display (:97) and
   then killed it, losing one run (delta16v-1, rerun).
 
+## Findings of the session of 2026-11-02
+
+Detail: `study/log/2026-11-02.md`.
+- On the PC the draw walk costs several times the step (A3), against what the
+  console's 18.7 ms step suggested; the console's run decides.
+- Dropped, the race's trace stays equal for `0x47bed0`, `0x46cfc0`, `0x452570`,
+  `MGameGL:0x1000db40`; it differs for the whole tree `0x470ff0` and the control
+  `0x424e90`. Limits written in A3.
+- Guest sound code is under 1 % on the PC: little to move.
+- **The Vita's freezes**: blamed first on the render thread's 32 KB stack, wrongly
+  (no measurement; 1 MB stays anyway). The stall report showed a lost wake-up, both
+  threads asleep with the state correct, and that its own broadcast had turned the
+  endless freeze into 3 s ones.
+- **My own mistakes**, written down: the first effects runs read wrong, the import class by a name list that
+  missed `dev::`, then a table of 512 shims that dropped every COM method
+  silently (the shim index goes beyond); the main loop tagged "graphics" for
+  reaching D3D.
+
 ## What not to re-propose
+
+- **`pthread_cond` between the game and the render thread on the Vita** (2026-11-02):
+  wake-ups get lost (VitaSDK's pthread-embedded, cause unknown).
+- **Gate 1 as the proof of a drop test** (2026-11-02). It stays met when the
+  particle update is dropped and the RNG diverges at step 2053: compare the trace.
+- **Reading the PC's time percentages with `surf::Blt` in them**: under llvmpipe
+  the present is 64 % of the samples; leave it out, and let the console decide.
 
 - **Running the oracle with the host's pads visible** (2026-11-01). Wine's winebus
   reads hidraw/evdev/SDL pads on any display; the target's xinput patch then sees

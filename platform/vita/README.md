@@ -8,6 +8,7 @@ exception to the milestone order). The same lifted game as `platform/linux`;
 extern/venv/bin/python scripts/build_vita.py                   # normal: build/vita/sr2.vpk
 extern/venv/bin/python scripts/build_vita.py --diagnostics     # the profiling build (PROF=1), its own app SRCH90002
 extern/venv/bin/python scripts/build_vita.py --release         # the fastest: no probe, LTO (not the DLL lifts)
+extern/venv/bin/python scripts/build_vita.py --hotprobe        # --diagnostics + the time of every lifted function, its own app SRCH60002
 extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy # reserved: SR2_FAST_INACCURACY, no inexact path yet
 ```
 
@@ -60,6 +61,23 @@ application writes `ux0:data/sr2/sr2.log` from its first instruction on
 Controls: d-pad arrows (UP gear down, DOWN gear up in a race), cross and
 START enter, circle escape, R accelerate, L brake, triangle view, left
 stick steers.
+
+## When it freezes
+
+A stall of the game waiting for the render thread is reported in `sr2.log` every
+3 s in a profiling build: `[gfx] STALL` (the command being carried out, the
+hand-over's state) and `[gfx] render thread: status...` (what the kernel says:
+status 32 killed, the semaphore it waits on, run clocks growing if it spins). An
+empty file `ux0:data/sr2/gfx_thread.off` runs without the render thread.
+
+## Which functions are hot
+
+`scripts/build_vita.py --hotprobe` adds to `--diagnostics` a counter and a shadow
+call stack in every lifted function, sampled from core 2:
+`ux0:data/sr2/hotprobe.txt` gets a window every 10 s, `[hot]` lines in `sr2.log`
+the top of each. On the PC:
+`extern/venv/bin/python study/tools/hot_report.py time --hot hotprobe.txt --windows N-M`.
+The results and what they mean: study/vita-optimisation.md A3.
 
 ## Profiling
 

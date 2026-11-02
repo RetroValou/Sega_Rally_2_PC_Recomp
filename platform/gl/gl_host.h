@@ -26,5 +26,7 @@ void gl_host_picture(uint32_t w, uint32_t h);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);
+/* the render thread seen from outside, for a stall's report (gfx_thread.c) */
+void gl_host_thread_report(void);
 
 #endif

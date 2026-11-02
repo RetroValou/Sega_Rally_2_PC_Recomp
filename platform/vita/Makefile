@@ -28,6 +28,12 @@ COMMON  := $(ROOT)/platform/common
 TITLE_ID ?= SRCH00002
 PROF     ?= 0
 PROF_DEF := $(if $(filter 1,$(PROF)),-DSR2_PROF)
+# HOTPROBE=1: every lifted function counted and on a shadow stack, sampled
+# (platform/common/hotprobe.h; scripts/build_vita.py --hotprobe): its own OUT,
+# the lift is recompiled
+HOTPROBE ?= 0
+PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX)
+PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
 # FAST=1: the fast-inaccuracy build (scripts/build_vita.py --fast-inaccuracy):
 # SR2_FAST_INACCURACY seen by every file, for speed paths that give up
 # exactness (none yet); always in its own OUT folder (the script's)
@@ -73,13 +79,14 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF)
+INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
 OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
+OBJS     += $(if $(PROBE_DEF),$(OBJ)/hotprobe.o)
 WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
 PROFLD   := $(if $(PROF_DEF),$(WRAPS))
 
@@ -97,7 +104,7 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 # the exe's lift
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/prof.flag
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 # each DLL's lift: one relocatable object, its symbols local but its init and
 # lookup (as platform/linux's `make static`)
@@ -105,7 +112,7 @@ define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
 $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT) -DSR2HP_MODULE=\"$(1)\" -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
@@ -128,7 +135,7 @@ $(OBJ)/static_mods.o: $(OBJ)/static_mods.c
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -w $(ARCH) $(FP) $(GUEST) -DHLE_NO_TTF -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+	$(CC) -std=gnu11 -O1 -w $(ARCH) $(FP) $(GUEST) -DHLE_NO_TTF $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
 # the probe's switch, a file that changes only when PROF does
 $(OUT)/prof.flag: FORCE
@@ -150,7 +157,7 @@ $(OBJ)/gfx_gl.o: $(ROOT)/platform/gl/gfx_gl.c $(ROOT)/platform/gl/gfx_gl.h $(SRC
 $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl.h $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -DSR2_GFX_THREAD_DEFAULT=1 -c $< -o $@
-$(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o: $(OBJ)/%.o: $(COMMON)/%.c $(SRC_H) $(ROOT)/src/trace/sr2trace.h
+$(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
 $(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o: $(OBJ)/%.o: %.c $(SRC_H)

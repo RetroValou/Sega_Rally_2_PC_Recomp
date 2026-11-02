@@ -1,0 +1,144 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index 9befc3d..64ff0ef 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1233,8 +1233,12 @@ extern uint32_t g_jump_slot;
+ } while(0)
+ 
+ /* Indirect call through dispatch */
++#ifndef RECOMP_ICALL_PROBE
++#define RECOMP_ICALL_PROBE(va) ((void)0)    /* a host's probe of every indirect transfer */
++#endif
+ #define RECOMP_ICALL(target_va) do { \
+     uint32_t _va = (uint32_t)(target_va); \
++    RECOMP_ICALL_PROBE(_va); \
+     g_icall_trace[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = _va; \
+     g_icall_from[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = g_cur_func; \
+     g_icall_trace_idx++; \
+@@ -1263,6 +1267,7 @@ extern uint32_t g_jump_slot;
+ /* Indirect tail call (jmp through dispatch) */
+ #define RECOMP_ITAIL(target_va) do { \
+     uint32_t _va = (uint32_t)(target_va); \
++    RECOMP_ICALL_PROBE(_va); \
+     g_icall_trace[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = _va; \
+     g_icall_from[g_icall_trace_idx & (ICALL_TRACE_SIZE-1)] = g_cur_func; \
+     g_icall_trace_idx++; \
+@@ -1299,7 +1304,7 @@ extern uint32_t g_cur_func;
+ extern uint32_t g_enter_trace[RECOMP_ENTER_SIZE];
+ extern uint32_t g_enter_idx;
+ void recomp_trace_enter(uint32_t va);
+-#define RECOMP_ENTER(va) do { g_cur_func = (va); RECOMP_FLAGS_IN(); recomp_trace_enter(va); } while (0)
++#define RECOMP_ENTER_BASE(va) do { g_cur_func = (va); RECOMP_FLAGS_IN(); recomp_trace_enter(va); } while (0)
+ #elif defined(RECOMP_ENTER_WATCH_BASE)
+ /* A host's probe at the entry of chosen functions (a test harness: steps,
+  * frames, call counters), with the caller still in g_cur_func. The host
+@@ -1308,13 +1313,22 @@ void recomp_trace_enter(uint32_t va);
+  * RECOMP_ENTER_WATCH_BASE and RECOMP_ENTER_WATCH_SIZE. */
+ extern uint8_t recomp_enter_watch_map[];
+ void recomp_enter_watch(uint32_t va, uint32_t caller);
+-#define RECOMP_ENTER(va) ( \
++#define RECOMP_ENTER_BASE(va) ( \
+     ((uint32_t)(va) - (RECOMP_ENTER_WATCH_BASE) < (RECOMP_ENTER_WATCH_SIZE) && \
+      (recomp_enter_watch_map[((uint32_t)(va) - (RECOMP_ENTER_WATCH_BASE)) >> 3] >> (((uint32_t)(va) - (RECOMP_ENTER_WATCH_BASE)) & 7) & 1) \
+         ? recomp_enter_watch((va), g_cur_func) : (void)0), \
+     g_cur_func = (va), RECOMP_FLAGS_IN())
+ #else
+-#define RECOMP_ENTER(va) (g_cur_func = (va), RECOMP_FLAGS_IN())
++#define RECOMP_ENTER_BASE(va) (g_cur_func = (va), RECOMP_FLAGS_IN())
++#endif
++
++/* RECOMP_ENTER_EXTRA(va): a host's profile of every lifted function, statements
++ * that may declare locals (a counter, a frame with a cleanup), run after the
++ * entry itself. Off unless the build defines it (a forced header). */
++#ifdef RECOMP_ENTER_EXTRA
++#define RECOMP_ENTER(va) RECOMP_ENTER_BASE(va); RECOMP_ENTER_EXTRA(va)
++#else
++#define RECOMP_ENTER(va) RECOMP_ENTER_BASE(va)
+ #endif
+ 
+ /* Guest C++ exceptions (runtime/native32/eh32.c). A lifted function whose
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index be2a10c..d3659f2 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -80,14 +80,38 @@ typedef struct {
+     int      fp_top;
+     uint16_t fpu_cw;
+     uint64_t mm[8];
++#ifdef RECOMP_PROBE_CTX
++    void    *probe;
++    const char *probe_host;
++    uint32_t probe_host_depth;
++#endif
+ } regs_t;
+ 
++/* RECOMP_PROBE_CTX: a host's per-thread profile context goes with the registers,
++ * so a global reaches the thread that holds the machine without a TLS read at
++ * every lifted function; NULL while no guest thread runs. The import running
++ * goes with it, and the context's depth when it was entered (the context's
++ * first word: a callback into the guest runs deeper). */
++#ifdef RECOMP_PROBE_CTX
++void *g_recomp_probe_ctx;
++const char *g_recomp_probe_host;
++uint32_t g_recomp_probe_host_depth;
++#define PROBE_SAVE(r) ((r)->probe = g_recomp_probe_ctx, (r)->probe_host = g_recomp_probe_host, (r)->probe_host_depth = g_recomp_probe_host_depth)
++#define PROBE_LOAD(r) (g_recomp_probe_ctx = (r)->probe, g_recomp_probe_host = (r)->probe_host, g_recomp_probe_host_depth = (r)->probe_host_depth)
++#define PROBE_IDLE() (g_recomp_probe_ctx = NULL)
++#else
++#define PROBE_SAVE(r) ((void)0)
++#define PROBE_LOAD(r) ((void)0)
++#define PROBE_IDLE() ((void)0)
++#endif
++
+ static void regs_save(regs_t *r) {
+     r->eax=g_eax; r->ecx=g_ecx; r->edx=g_edx; r->esp=g_esp;
+     r->ebx=g_ebx; r->esi=g_esi; r->edi=g_edi; r->ebp=g_ebp;
+     r->fs=g_fs_base; r->cur=g_cur_func;
+     memcpy(r->st, g_st, sizeof g_st); r->fp_top=g_fp_top; r->fpu_cw=g_fpu_cw;
+     memcpy(r->mm, g_mm, sizeof g_mm);
++    PROBE_SAVE(r);
+ }
+ static void regs_load(const regs_t *r) {
+     g_eax=r->eax; g_ecx=r->ecx; g_edx=r->edx; g_esp=r->esp;
+@@ -95,6 +119,7 @@ static void regs_load(const regs_t *r) {
+     g_fs_base=r->fs; g_cur_func=r->cur;
+     memcpy(g_st, r->st, sizeof g_st); g_fp_top=r->fp_top; g_fpu_cw=r->fpu_cw;
+     memcpy(g_mm, r->mm, sizeof g_mm);
++    PROBE_LOAD(r);
+ }
+ 
+ /* A guest thread's stack and simulated TIB. Lifted code reads fs:[n] as
+@@ -132,6 +157,7 @@ void mach_enter(void) {
+ void mach_leave(void) {
+     if (--g_ms.depth == 0) {
+         regs_save(&g_ms.r);
++        PROBE_IDLE();
+         pthread_mutex_unlock(&g_mach);
+     }
+ }
+@@ -144,6 +170,7 @@ void hle_block_begin(void) {
+     if (!g_ms.depth) return;
+     regs_save(&g_ms.r);
+     g_block_gen = g_owner_gen;
++    PROBE_IDLE();
+     pthread_mutex_unlock(&g_mach);
+ }
+ /* The mutex is not fair: a thread that gives the machine up for a moment
+@@ -227,7 +254,17 @@ static void shim_entry(void) {
+     if (g_waiters) hle_yield();
+     g_last_import_va = g_shim[i].va;                     /* again: the thread that ran meanwhile set its own */
+     g_cur_import = g_shim[i].name;
++#ifdef RECOMP_PROBE_CTX
++    const char *probe_host = g_recomp_probe_host;
++    uint32_t probe_depth = g_recomp_probe_host_depth;
++    g_recomp_probe_host_depth = g_recomp_probe_ctx ? *(uint32_t *)g_recomp_probe_ctx : 0;
++    g_recomp_probe_host = g_shim[i].name;
++    g_shim[i].fn();
++    g_recomp_probe_host = probe_host;
++    g_recomp_probe_host_depth = probe_depth;
++#else
+     g_shim[i].fn();
++#endif
+ }
+ recomp_func_t recomp_lookup_import(uint32_t va) {
+     if (va < SHIM_BASE || va >= SHIM_BASE + SHIM_STEP * (uint32_t)g_shim_n) return NULL;

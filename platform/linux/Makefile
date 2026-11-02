@@ -8,7 +8,7 @@
 ROOT  := ../..
 PCR   := $(ROOT)/extern/pcrecomp/runtime
 HLE   := $(PCR)/win32hle
-GEN   := $(ROOT)/generated/pcrecomp
+GEN   ?= $(ROOT)/generated/pcrecomp
 LIFT  := $(GEN)/lift
 OUT   := $(ROOT)/build/linux
 OBJ   := $(OUT)/obj
@@ -29,6 +29,14 @@ GUEST ?=
 #   pcrecomp PCR-23); a build of its own: make OUT=../../build/linux_fast ...
 LIFTOPT ?= -O1
 LIFTDEF ?=
+# the per-function probes (platform/common/hotprobe.h; scripts/build_hotprobe.py
+# builds them, each in its own OUT): HOTPROBE=1 where the time goes; FX=1 also
+# what each function does to the game (GEN= the copy of the lift that
+# tools/lifter/probe_effects.py writes)
+HOTPROBE ?= 0
+FX ?= 0
+PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX) $(if $(filter 1,$(FX)),-DSR2FX)
+PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
 # SDL3, built from extern/sdl3 into build/sdl3 (design D11); win32hle's SDL2
 # files are left out (hle_omitted.c) and its GDI text has no TrueType
 SDL3  := $(ROOT)/build/sdl3/install/lib/pkgconfig
@@ -39,6 +47,7 @@ LIFT_C := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C  := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/hal_sdl3.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/sr2trace.o $(OBJ)/hle_omitted.o
+OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -58,7 +67,7 @@ define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
 $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(PROBE_LIFT) -DSR2HP_MODULE=\"$(1)\" -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
@@ -99,11 +108,11 @@ $(OUT)/sr2_static: $(STATIC_OBJS)
 
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -w $(FP) -DHLE_NO_TTF $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+	$(CC) -O1 -w $(FP) -DHLE_NO_TTF $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
@@ -120,9 +129,9 @@ $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Mak
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra -I$(ROOT)/src/trace -c $< -o $@
 
-$(OBJ)/%.o: $(COMMON)/%.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
+$(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@

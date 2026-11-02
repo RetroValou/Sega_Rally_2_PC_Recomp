@@ -22,6 +22,10 @@ output folder and its own title ID, so they install side by side:
                                                     for speed paths that give up exactness
                                                     (design D10's portable mode); none yet
   both             build/vita_fast_diag  SRCH70002
+  --hotprobe       build/vita_hot        SRCH60002  --diagnostics + every lifted function
+                                                    counted and sampled with its callees
+                                                    (HOTPROBE=1, platform/common/hotprobe.h):
+                                                    ux0:data/sr2/hotprobe.txt
 
 --diagnostics and --release exclude each other; --fast-inaccuracy goes
 with either. Installing: the .vpk with VitaShell, or its eboot.bin over
@@ -52,6 +56,7 @@ KINDS = {  # (output folder, title ID's digit, name suffix)
     "diagnostics": ("vita_diag", "9", " (diagnostics)"),
     "fast": ("vita_fast", "8", " (fast)"),
     "fast_diagnostics": ("vita_fast_diag", "7", " (fast, diagnostics)"),
+    "hotprobe": ("vita_hot", "6", " (hot probe)"),
 }
 TITLE_ID = "SRCH00002"
 NAME = "SEGA Rally 2"
@@ -76,6 +81,7 @@ def main() -> int:
     kind = ap.add_mutually_exclusive_group()
     kind.add_argument("--diagnostics", action="store_true", help="the performance probe and its log (PROF=1)")
     kind.add_argument("--release", action="store_true", help="the fastest build: no probe, link-time optimisation (LTO=1)")
+    kind.add_argument("--hotprobe", action="store_true", help="--diagnostics + the time of every lifted function (HOTPROBE=1)")
     ap.add_argument("--fast-inaccuracy", action="store_true",
                     help="SR2_FAST_INACCURACY everywhere: speed paths that give up exactness (none yet)")
     ap.add_argument("--relift", action="store_true", help="lift every module again")
@@ -89,6 +95,10 @@ def main() -> int:
 
     kind = ("fast_" if args.fast_inaccuracy else "") + ("diagnostics" if args.diagnostics else "release" if args.release else "")
     kind = kind.rstrip("_") or "normal"
+    if args.hotprobe:
+        if args.fast_inaccuracy:
+            sys.exit("[build_vita] --hotprobe measures the normal build: not with --fast-inaccuracy")
+        kind = "hotprobe"
     folder, digit, suffix = KINDS[kind]
     out = ROOT / "build" / folder
     title_id = TITLE_ID[:4] + digit + TITLE_ID[5:]
@@ -97,14 +107,15 @@ def main() -> int:
     lift(args.relift)
     make = ["make", "-C", ROOT / "platform" / "vita", f"-j{args.jobs}", f"VITASDK={args.vitasdk}",
             f"OUT={out}", f"TITLE_ID={title_id}", f"TITLE={NAME}{suffix}",
-            f"PROF={1 if args.diagnostics else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
+            f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
+            f"HOTPROBE={1 if args.hotprobe else 0}",
             f"LTO={1 if args.release else 0}"]
     run(make)
     print(f"\n[build_vita] {kind} build, {time.time() - t0:.0f} s\n"
           f"  package   {out / 'sr2.vpk'}\n"
           f"  title ID  {title_id} ({NAME}{suffix})\n"
           f"  lift      -O2, registers as locals, plain memory, 32-bit divisions (PCR-27)\n"
-          f"  probe     {'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
+          f"  probe     {'on: [prof] and [hot] lines in sr2.log, ux0:data/sr2/hotprobe.txt' if args.hotprobe else 'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY defined (no inexact path yet)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"

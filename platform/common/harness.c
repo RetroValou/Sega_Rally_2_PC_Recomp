@@ -28,6 +28,9 @@
 #include "win32hle.h"
 #include "hal.h"
 #include "sr2trace.h"
+#ifdef SR2_HOTPROBE
+void sr2hp_dump(void);                  /* hotprobe.c */
+#endif
 
 extern void (*dx6_now)(uint32_t *step, uint32_t *frame);   /* src/dx6/dxrec.c */
 void dxrec_flush(void);
@@ -254,6 +257,9 @@ static void on_step(void)
     if (act & SR2T_ACT_QUIT) {
         sr2t_close(&T);
         dxrec_flush();
+#ifdef SR2_HOTPROBE
+        sr2hp_dump();
+#endif
         fflush(NULL);
         _exit(0);
     }

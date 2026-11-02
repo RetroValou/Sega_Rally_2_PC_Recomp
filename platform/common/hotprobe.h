@@ -1,0 +1,135 @@
+/* hotprobe.h — the per-function probes of the lift (study/vita-optimisation.md
+ * A1/A3): forced into every lifted file of a probe build (-include), through
+ * pcrecomp's RECOMP_ENTER_EXTRA and RECOMP_ICALL_PROBE (PCR-30). No normal build
+ * sees it.
+ *
+ * Two levels, each its own build (scripts/build_hotprobe.py):
+ *
+ * SR2_HOTPROBE: where the time goes. Every lifted function keeps a counter and
+ *   a shadow call stack; a thread samples that stack (hotprobe.c), so a report
+ *   gives each function's own time, its time with its callees, and the time in
+ *   each import. The cheap one, for the console.
+ *
+ * SR2FX on top: what a function does to the game, on the PC only (shadow memory,
+ *   4 GB of address space). Every guest access goes through sr2fx_nr/nw
+ *   (tools/lifter/probe_effects.py rewrites a copy of the lift). It answers
+ *   whether a function, callees included, could leave the game's thread: does
+ *   anything outside read what it writes, what does it return, and what must a
+ *   snapshot hold for it. */
+#ifndef SR2_HOTPROBE_H
+#define SR2_HOTPROBE_H
+#include <stdint.h>
+
+#ifndef SR2HP_MODULE
+#define SR2HP_MODULE "?"
+#endif
+
+#define SR2HP_DEPTH 1024
+#define SR2FX_MAX_ROOTS 64
+
+typedef struct sr2hp_rec {              /* one lifted function, per module */
+    uint32_t va;                        /* its preferred address */
+    const char *mod;
+    struct sr2hp_rec *next;
+    uint32_t id;                        /* 0 until registered */
+    uint32_t calls;
+    uint32_t self, incl, stamp;         /* the sampler's */
+    uint32_t calls_seen;                /* calls at the sampler's last report */
+#ifdef SR2FX
+    uint64_t reads, writes;             /* its own accesses, outside its thread's stack */
+    uint64_t stack_writes;
+    uint32_t rng_r, rng_w;              /* of the random generator's state */
+    uint32_t cls[8];                    /* imports reached, callees included, by class */
+    uint32_t threads;                   /* a bit per guest thread that ran it */
+    int32_t root;                       /* its bit among the roots, or -1 */
+    uint8_t drop;                       /* skipped, the return emulated (SR2FX_DROP) */
+    uint8_t drop_set_eax, ret_seen, ret_var, pop_var, fp_var, clobbers;
+    uint32_t drop_pop, drop_eax;
+    uint32_t ret_n, eax0;               /* eax at return: the first, and whether it varied */
+    int32_t pop0, fp0;                  /* esp moved at return, x87 stack moved */
+    uint32_t eax_seen[6];               /* the first distinct values */
+    uint8_t eax_nseen;
+#endif
+} sr2hp_rec;
+
+typedef struct sr2hp_ctx {              /* per guest thread, found through g_recomp_probe_ctx */
+    uint32_t depth;                     /* first: host_lite.c reads it (PCR-30) */
+    uint32_t no;                        /* the thread's number */
+    uint32_t samples;
+    sr2hp_rec *stack[SR2HP_DEPTH];
+#ifdef SR2FX
+    uint64_t mask;                      /* the roots inside which this thread runs */
+    uint32_t stack_lo, stack_size;
+    uint32_t root_esp[SR2FX_MAX_ROOTS]; /* esp at the entry of each active root */
+#endif
+} sr2hp_ctx;
+
+typedef struct {
+    sr2hp_ctx *c;
+    uint32_t depth;
+#ifdef SR2FX
+    sr2hp_rec *r;
+    uint64_t mask;
+    uint32_t esp, ebx, esi, edi, ebp;
+    int fp_top;
+#endif
+} sr2hp_frame;
+
+extern void *g_recomp_probe_ctx;        /* host_lite.c (PCR-30) */
+void sr2hp_register(sr2hp_rec *r);
+sr2hp_ctx *sr2hp_new_ctx(void);
+void sr2hp_start(void);                 /* the sampling thread (sampler.c's entry calls it) */
+void sr2hp_dump(void);                  /* the files, now (harness.c, before its _exit) */
+
+#ifdef SR2FX
+void sr2fx_enter(sr2hp_frame *f, sr2hp_rec *r);
+void sr2fx_leave(sr2hp_frame *f);
+void sr2fx_icall(uint32_t va);
+uint32_t sr2fx_nr(uint32_t va, uint32_t n);    /* notes a read of n bytes; returns va */
+uint32_t sr2fx_nw(uint32_t va, uint32_t n);    /* a write */
+uint32_t sr2fx_nrw(uint32_t va, uint32_t n);   /* both */
+void sr2fx_copy(uint32_t dst, uint32_t src, uint32_t n, uint32_t esz, int df);  /* rep movs */
+#define sr2fx_rep_movs(d, s, n, e, f) (sr2fx_copy((d), (s), (n), (e), (f)), recomp_rep_movs((d), (s), (n), (e), (f)))
+
+#define RECOMP_TRACK_CALL_SITES 1
+#define RECOMP_ICALL_PROBE(va) do { if ((uint32_t)(va) - 0x7F000000u < 0x10000u) sr2fx_icall(va); } while (0)
+
+static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
+{
+    sr2fx_leave(f);
+}
+
+/* A dropped function: the entry's `ret n` and nothing else, the measurement of
+ * "the game does not need this" (the traces say). */
+#define SR2FX_DROP_CHECK() \
+    if (_hp_rec.drop) { \
+        if (_hp_rec.drop_set_eax) eax = _hp_rec.drop_eax; \
+        RECOMP_FLAGS_OUT(); esp += 4 + _hp_rec.drop_pop; { RECOMP_REGS_OUT(); return; } \
+    }
+#define SR2HP_ENTER_MORE() sr2fx_enter(&_hp_f, &_hp_rec)
+#else
+static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
+{
+    f->c->depth = f->depth;
+}
+#define SR2FX_DROP_CHECK()
+#define SR2HP_ENTER_MORE() ((void)0)
+#endif
+
+/* One store and three loads more per function than the normal build, plus
+ * the counter; the frame's cleanup is what sees every return. */
+#define RECOMP_ENTER_EXTRA(va) \
+    static sr2hp_rec _hp_rec = { (va), SR2HP_MODULE }; \
+    if (__builtin_expect(!_hp_rec.id, 0)) sr2hp_register(&_hp_rec); \
+    SR2FX_DROP_CHECK(); \
+    _hp_rec.calls++; \
+    sr2hp_ctx *_hp_c = (sr2hp_ctx *)g_recomp_probe_ctx; \
+    if (__builtin_expect(!_hp_c, 0)) _hp_c = sr2hp_new_ctx(); \
+    sr2hp_frame _hp_f __attribute__((cleanup(sr2hp_leave))); \
+    _hp_f.c = _hp_c; \
+    _hp_f.depth = _hp_c->depth; \
+    if (_hp_f.depth < SR2HP_DEPTH) _hp_c->stack[_hp_f.depth] = &_hp_rec; \
+    _hp_c->depth = _hp_f.depth + 1; \
+    SR2HP_ENTER_MORE()
+
+#endif

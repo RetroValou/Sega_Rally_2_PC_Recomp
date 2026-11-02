@@ -49,6 +49,26 @@ with the fix; the lift's speed (pcrecomp PCR-23, registers as locals,
 checked on Linux by the traces first; a joystick for the game; sound; a
 pinned vitaGL build.
 
+**Freeze with the render thread (owner, 2026-11-02; fix awaiting the console):**
+no crash, in the logos or the menu. First reading, wrong: the render thread's default
+stack (32 KB by libpthread's disassembly); it got 1 MB and that stays, but it was not
+the cause. Measured on the console with the stall report (build of Nov 2 07:08,
+`sr2.log`): three stalls on the Title screen, each `handed -1 drawing 0`, carrying out
+nothing, the render thread asleep on the cond's semaphore (status 8, wait type 0x20),
+ending 3 013 ms later when the report's own broadcast woke the game: **a lost wake-up
+of `pthread_cond`** with the state correct. The owner's "no more block, random
+freezes" was that broadcast turning an endless wait into 3 s. Why VitaSDK's
+pthread-embedded loses it is not known (its atomics and malloc's lock are sound):
+study/questions.md. gfx_thread.c no longer uses a condition variable: it polls under
+the mutex (100 us sleeps), the only cond of the project. Next: the owner's run; settled
+when no `[gfx] STALL` appears in menus and a race. `gfx_thread.off` and the report stay.
+
+**Hot code (owner, 2026-11-02):** the probes are in, the PC's reading in
+study/vita-optimisation.md A3. Next: `build/vita_hot/sr2.vpk` on the console once
+the freeze is settled: a race, then `hotprobe.txt`, with the probe's cost compared
+to a `--diagnostics` run. Then the `0x47bed0` reader pairs; a drop on the demos and
+the arcade scenario. HLE or moving code off the thread is a design change first.
+
 **Resumed 2026-11-01 (owner: points 1 and 2 of the proposal):**
 1. The lift's speed: `-O2 -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN` checked on
    Linux (`build/linux_fast`: probe, SALU with gate 1, menus equal), now the

@@ -28,6 +28,7 @@
 
 extern uint32_t g_cur_func;
 extern volatile int sr2_waiting_render;    /* platform/gl/gfx_thread.c */
+void sr2_gfx_stall_check(void);            /* gfx_thread.c */
 #define WAIT_RENDER 0xfffffff0u           /* a pseudo address for those samples */
 void sr2_modules_of(uint32_t va, char *out, size_t n);   /* modules.c */
 
@@ -117,6 +118,7 @@ static void *run(void *arg)
     clock_gettime(CLOCK_MONOTONIC, &t0);
     for (;;) {
         usleep(1000);
+        sr2_gfx_stall_check();
         count(sr2_waiting_render ? WAIT_RENDER : *(volatile uint32_t *)&g_cur_func);
         total++;
         clock_gettime(CLOCK_MONOTONIC, &now);
@@ -130,6 +132,11 @@ static void *run(void *arg)
 
 void sr2_sampler_start(void)
 {
+#ifdef SR2_HOTPROBE
+    void sr2hp_start(void);             /* hotprobe.c: the shadow stacks say more than g_cur_func */
+    sr2hp_start();
+    return;
+#endif
     const char *on = getenv("SR2_SAMPLE"), *sec = getenv("SR2_SAMPLE_SECONDS");
 #ifdef SR2_PROF
     int want = !on || *on != '0';

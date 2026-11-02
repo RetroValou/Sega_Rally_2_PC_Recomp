@@ -19,6 +19,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 #include "gfx_gl.h"
 #include "gl_host.h"
 #include "hal.h"
@@ -42,10 +43,23 @@ static int filling;                     /* the list the callers record into */
 static int handed = -1;                 /* the list given to the render thread, -1 none */
 static int drawing;                     /* the render thread is carrying out a list */
 static pthread_mutex_t lock = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t changed = PTHREAD_COND_INITIALIZER;
 static int ready = -2;                  /* gfxgl_ready()'s answer once known */
 static __thread int on_render;          /* this is the render thread: its calls are carried out at once */
 volatile int sr2_waiting_render;        /* the game waits for the render thread (sampler.c counts it apart) */
+static volatile int doing_op = -1;      /* what the render thread is carrying out, for a stall's report */
+static volatile uint32_t lists_done;
+
+/* Wait for the other thread, the lock held: a short sleep without it, the caller
+ * tests again. No pthread_cond: on the PS Vita (VitaSDK's pthread-embedded) a
+ * broadcast was lost now and then with the state correct and both threads
+ * asleep, the owner's freezes of 2026-11-02 (study/wip.md). Here a wake-up can be
+ * late by one sleep, never lost. */
+static void wait_changed(void)
+{
+    pthread_mutex_unlock(&lock);
+    usleep(100);
+    pthread_mutex_lock(&lock);
+}
 
 /* texture ids, given out here so that a recorded texture has its id at once */
 static uint8_t tex_used[GFXGL_MAX_TEX];
@@ -88,6 +102,7 @@ static void carry_out(const cmdlist *l)
         const uint32_t *h = (const uint32_t *)(l->p + at);
         const uint8_t *d = (const uint8_t *)(h + 2);
         at += 8 + ((h[1] + 7) & ~7u);
+        doing_op = (int)h[0];
         switch (h[0]) {
         case OP_READY: {
             int r = gfxgl_ready();
@@ -133,9 +148,18 @@ static void carry_out(const cmdlist *l)
         case OP_WRITE:
             gfxgl_write(d);
             break;
-        case OP_PRESENT:
+        case OP_PRESENT: {
+            /* SR2_GFX_FAULT=stall: 7 s once, a fault on purpose for the stall report */
+            static int fault = -1;
+            if (fault < 0) {
+                const char *f = getenv("SR2_GFX_FAULT");
+                fault = f && !strcmp(f, "stall");
+                if (fault)
+                    sleep(7);
+            }
             gfxgl_present();
             break;
+        }
         case OP_JOB: {
             void (*fn)(const void *);
             memcpy(&fn, d, sizeof fn);
@@ -154,15 +178,16 @@ static void *render_thread(void *arg)
     for (;;) {
         pthread_mutex_lock(&lock);
         while (handed < 0)
-            pthread_cond_wait(&changed, &lock);
+            wait_changed();
         int k = handed;
         handed = -1, drawing = 1;
         pthread_mutex_unlock(&lock);
         carry_out(&lists[k]);
+        doing_op = -1;
+        lists_done++;
         pthread_mutex_lock(&lock);
         drawing = 0;
         lists[k].n = 0;
-        pthread_cond_broadcast(&changed);
         pthread_mutex_unlock(&lock);
     }
     return NULL;
@@ -174,8 +199,15 @@ static void start(void)
     if (started)
         return;
     started = 1;
+    /* its own stack size: a pthread's default is 32 KB on the Vita, and a GL
+     * driver (shader patching, compilation) expects the main thread's */
     pthread_t t;
-    if (pthread_create(&t, NULL, render_thread, NULL)) {
+    pthread_attr_t at;
+    pthread_attr_init(&at);
+    pthread_attr_setstacksize(&at, 1u << 20);
+    int failed = pthread_create(&t, &at, render_thread, NULL);
+    pthread_attr_destroy(&at);
+    if (failed) {
         fprintf(stderr, "[gfx] no render thread: drawing on the caller's\n");
         threaded = 0;
         return;
@@ -191,13 +223,12 @@ static void hand_over(int wait)
     pthread_mutex_lock(&lock);
     sr2_waiting_render = 1;
     while (handed >= 0 || drawing)
-        pthread_cond_wait(&changed, &lock);
+        wait_changed();
     handed = filling;
     filling ^= 1;
     lists[filling].n = 0;
-    pthread_cond_broadcast(&changed);
     while (wait && (handed >= 0 || drawing))
-        pthread_cond_wait(&changed, &lock);
+        wait_changed();
     sr2_waiting_render = 0;
     pthread_mutex_unlock(&lock);
 }
@@ -340,6 +371,28 @@ void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size)
     uint8_t *d = put(OP_JOB, 8 + size);
     memcpy(d, &fn, sizeof fn);
     memcpy(d + 8, data, size);
+}
+
+/* Called about a thousand times a second by the sampling thread (sampler.c,
+ * hotprobe.c): the game waiting 3 s for the render thread is a stall, and this
+ * says where. Reads without the lock, which a stuck thread may hold. */
+void sr2_gfx_stall_check(void)
+{
+    static const char *const NAME[] = { "ready", "target", "texture", "texture_free", "clear", "draw", "read", "write", "present", "job" };
+    static uint32_t waited, seen;
+    if (!sr2_waiting_render) {
+        if (waited >= 3000)
+            fprintf(stderr, "[gfx] the stall ended, after %u ms\n", waited);
+        waited = 0;
+        return;
+    }
+    if (++waited % 3000)
+        return;
+    int op = doing_op;
+    fprintf(stderr, "[gfx] STALL: the game has waited %u ms; handed %d drawing %d lists done %u%s; carrying out: %s\n", waited, handed, drawing, lists_done,
+            lists_done == seen ? " (no progress)" : "", op >= 0 && op < (int)(sizeof NAME / sizeof *NAME) ? NAME[op] : "nothing");
+    seen = lists_done;
+    gl_host_thread_report();
 }
 
 void hal_gfx_sync(void)

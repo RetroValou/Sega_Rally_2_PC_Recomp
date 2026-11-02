@@ -26,7 +26,9 @@ int main(void)
     /* ours first: a name registered earlier wins over win32hle's (DirectDraw,
      * DirectSound answered as the oracle answers them) */
     dx6_register();
-    if (!getenv("SR2H_SCENARIO"))           /* played: the sound; a test run has none, as the oracle */
+    /* played: the sound; a test run has none, as the oracle, unless a measure
+     * asks for it (SR2_FORCE_SOUND=1, the sound's cost: never a parity run) */
+    if (!getenv("SR2H_SCENARIO") || getenv("SR2_FORCE_SOUND"))
         dsound_register();
     sr2_shims_register();
     dinput_register();
