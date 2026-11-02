@@ -56,11 +56,11 @@ any resolution of the patcher's table.
 
 **pcrecomp**: 30 local patches (patches/modification_pc_recomp.md).
 
-**Vita, 2026-11-02:** the freezes since the render thread were a lost `pthread_cond`
-wake-up, read on the console with the stall report (study/wip.md); gfx_thread.c now
-polls, **not yet tried on the console**. Per-function probes are in (PCR-30, 30
-patches now): time on console and PC, effects and drop on the PC;
-study/vita-optimisation.md A3.
+**Vita, 2026-11-02:** the freezes since the render thread are settled (a lost
+`pthread_cond` wake-up; gfx_thread.c polls; no stall in the owner's next log).
+Per-function probes are in (PCR-30, 30 patches now). A race measured on the console:
+81 ms a frame, the steps 57 ms, the drawing walk 18; `0x478390` alone is 28.75 % of all
+time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 ## Next, in order
 
@@ -107,12 +107,14 @@ Detail: `study/log/2026-10-31.md` (continued on 2026-11-01).
 ## Findings of the session of 2026-11-02
 
 Detail: `study/log/2026-11-02.md`.
-- On the PC the draw walk costs several times the step (A3), against what the
-  console's 18.7 ms step suggested; the console's run decides.
-- Dropped, the race's trace stays equal for `0x47bed0`, `0x46cfc0`, `0x452570`,
-  `MGameGL:0x1000db40`; it differs for the whole tree `0x470ff0` and the control
-  `0x424e90`. Limits written in A3.
-- Guest sound code is under 1 % on the PC: little to move.
+- **The console's profile** (race with opponents): the step is 70 % of the frame, the
+  walk 22 %; `0x478390` 23.35 ms a frame, 24× its PC time: every `fld`/`fstp` shifts the
+  whole x87 stack in global memory (`fp_push_impl`), the likely reason, not yet tested.
+- **The PC misled twice**: with one car it showed the walk above the step (the console
+  says the reverse); and `0x47bed0`, droppable on SALU, diverges on `arcade`. Only
+  `0x452570` and `0x46cfc0` (4.8 ms) pass both.
+- Guest sound code is under 1 % on the PC: little to move. `0x442730` first read as a
+  sound update: it is a game update that reaches sound calls.
 - **The Vita's freezes**: blamed first on the render thread's 32 KB stack, wrongly
   (no measurement; 1 MB stays anyway). The stall report showed a lost wake-up, both
   threads asleep with the state correct, and that its own broadcast had turned the
@@ -128,8 +130,11 @@ Detail: `study/log/2026-11-02.md`.
   wake-ups get lost (VitaSDK's pthread-embedded, cause unknown).
 - **Gate 1 as the proof of a drop test** (2026-11-02). It stays met when the
   particle update is dropped and the RNG diverges at step 2053: compare the trace.
-- **Reading the PC's time percentages with `surf::Blt` in them**: under llvmpipe
-  the present is 64 % of the samples; leave it out, and let the console decide.
+- **Ranking the Vita's work from the PC's profile** (2026-11-02): `0x478390` is 0.3 %
+  on the PC, 28.75 % on the console. Under llvmpipe the present is 64 % of the samples.
+- **A drop test on SALU alone** (2026-11-02): one car. `0x47bed0` passes there and
+  diverges on `arcade` at step 1483.
+- **Moving `0x478390` to another core**: every caller reads its answer. Rewrite it.
 
 - **Running the oracle with the host's pads visible** (2026-11-01). Wine's winebus
   reads hidraw/evdev/SDL pads on any display; the target's xinput patch then sees

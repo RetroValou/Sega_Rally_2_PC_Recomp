@@ -118,12 +118,15 @@ its context.
       render thread on core 1; the sound (`hal_audio_open` on SceAudio);
       a rebuild since the widescreen change (gfx_gl.c, not built for the
       Vita since).
-- [ ] (M6) The Vita's freezes with the render thread (study/wip.md): a lost
-      `pthread_cond` wake-up, replaced by polling; settled when the owner's log
-      has no `[gfx] STALL` in menus and a race.
-- [ ] (M6) `build/vita_hot/sr2.vpk` on the console: the per-function profile
-      (study/vita-optimisation.md A3), then which drawing code to rewrite or
-      move: a design change first.
+- [ ] (M6) The Vita's speed, in the order of study/vita-optimisation.md « Planned
+      optimisations » (race measured 2026-11-02: 81 ms a frame, 12 fps):
+  - [ ] The x87 stack without shifting (pcrecomp patch, exact); `--hotprobe` again.
+  - [ ] `0x478390` natively, 28.75 % of all time, then its family: design change
+        first (docs/design.md: HLE of game code).
+  - [ ] The drawing code that can leave the game's thread: `0x452570`, `0x46cfc0`
+        (4.8 ms, dropped equal on SALU and arcade): what they read, per frame;
+        why `0x47bed0` diverges; `MGameGL:0x1000db40` dropped in the race only.
+  - [ ] Code layout from the hot list; MGInput; float x87 only if these fall short.
 
 ## M7 — network (after M6; owner, 2026-10-25)
 

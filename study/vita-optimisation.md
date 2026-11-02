@@ -8,6 +8,127 @@ our lift (pcrecomp's `recomp_types.h`, the generated C), and what the
 owner's daytona-arcade-recomp did on the same console
 (its Vita README, its GEO_ASYNC and build_vita there).
 
+**The plan to follow is section « Planned optimisations », measured on the
+console on 2026-11-02.** The sections after it are the older ideas it draws on.
+
+## Planned optimisations (console, race, 2026-11-02)
+
+Source: `scripts/build_vita.py --hotprobe`, the owner's race with opponents, 14
+windows of 10 s (1 724 frames, 115 041 samples; `traces/vita_hot_2026-11-02/`),
+read with `study/tools/hot_report.py`. Effects and drops: PC, SALU (one car) and
+`arcade` (with opponents). The probe's own cost is not isolated: a step reads
+18.2–19.8 ms under it against 18.2 ms in the last run without it, another race.
+
+### What a race frame is
+
+| ms per frame | | |
+|--:|---|---|
+| **81.2** | a frame (12.3 fps) | 4.3–5 steps, the catch-up saturated |
+| **57.2** | the steps | about 12.4 ms a step, for 16.7 ms |
+| 31.8 | of which `0x479040` and what it calls | 136 calls a frame: a family of queries on what lies under an object (🔶 from its reads; ❓ exactly what) |
+| **23.35** | of which **`0x478390` alone** | **28.75 % of all time**, 122 calls a frame, 191 µs a call |
+| 16.9 | `0x442730`, one per step | game update; it reaches sound calls but holds much else, and calls the family too |
+| **17.7** | the drawing walk `0x63b9f5` | once a frame |
+| 7.3 | of which `MGameGL:0x1000db40` | 117 calls a frame |
+| 3.0 | input `0x4522a0` | MGInput, per step |
+| 8.5 | `src/dx6` and vitaGL | on core 1, outside the frame; the game waits for it 0 % of a race |
+| 0.0 | guest sound | the Vita has no sound yet; 0.72 % on the PC with sound forced |
+
+By module: exe 65.1 ms, MGameGL 7.4, MGInput 2.9, MGameD3D 1.2 (own time). 576
+functions run, 22 408 calls a frame; the top 10 hold 48 % of the time, the top 50
+73 %: unlike daytona's flat profile, **a few routines are worth rewriting**.
+
+The catch-up explains the leverage: with S the step and D the rest, a frame holds
+about n = D / (16.7 − S) steps. S = 12.4 and D = 24 give 5.6, capped at 5 (measured
+4.3–5). **A millisecond off the step counts several times.** Estimates below use
+this model: 🔶, each to be measured.
+
+The owner's idea, leaving the game's thread, has a measured answer: **little can
+leave as it is, and most of the time is not graphics.** The step is 70 % of the
+frame and cannot move; the walk (22 %) is entangled with the game.
+
+### 1. The x87 stack without shifting (lift, exact, about a day)
+
+`fp_push_impl` and `fp_pop_impl` (pcrecomp `recomp_types.h`) move all of `g_st[8]`
+and `g_st_i64[8]` at each `fld` and `fstp`: 14 values of 8 bytes in global memory, a
+vector move on the PC and a loop on the Cortex-A9. This is the likely reason
+`0x478390` costs 24× its PC time (8 µs a call there). Change: `_st` a pointer sliding
+over a larger buffer (a push decrements it, a pop increments it and zeroes the slot
+now at `st[7]`, as today); the shadow alike, or kept only where `fild qword` needs it.
+`host_lite.c`'s register save must follow the pointer. A local pcrecomp patch.
+Gain: not known, the first thing to measure; the exe has 19 548 x87 instructions of
+290 127. Check: difftest, probe, SALU with gate 1, menus; then `--hotprobe`.
+
+### 2. `0x478390` and its family natively (HLE, exact, days; a design change first)
+
+`0x478390` is the best candidate there is. Measured with opponents: no write outside
+the stack, no RNG, no import, stack and x87 balanced, 451 guest reads a call. It only
+hands back an answer, in eax and in its caller's frame. Rewritten in C with values in
+locals and the same `double` arithmetic, results stay bit-equal, as daytona's HLE
+(≤ 10 routines, each kept only with a measured gain). Its answer is awaited: this is
+for **speed, not for another core**.
+Then, by their own time: `0x477700` 2.60 ms, `0x004036e0` 2.57, `0x004785a0` 1.96,
+`0x00479990` 1.87. Reassess after step 1.
+Gain 🔶: `0x478390` three times faster is −15.6 ms a frame directly, S ≈ 9.0, about 3
+steps, **~52 ms, 19 fps**. Check: level 2 per function (`tests/emu`), then every trace.
+Needs first: docs/design.md (HLE of game code), `study/tools/card.py exe 0x478390`.
+
+### 3. Drawing code on another core (the owner's idea; only after 1 and 2)
+
+| Function | ms per frame | Dropped, SALU | Dropped, `arcade` | Reading |
+|---|--:|---|---|---|
+| `exe:0x00452570` (with `0x452af0`, 1 022 calls a frame) | 3.1 | equal | **equal** | candidate |
+| `exe:0x0046cfc0` | 1.7 | equal | **equal** | candidate |
+| `exe:0x0047bed0` | 4.0 | equal | differs at step 1483 | its writes are read by `0x47ad20`, `0x453fb0`, `0x47b530` |
+| `exe:0x00418b00` | 16.8 | not run | differs at step 1419 | |
+| `exe:0x00470ff0` | 16.9 | differs at step 1336 | not run | |
+| `MGameGL:0x1000db40` | 7.3 | equal | the game **ends at step 1418** | it also serves the loading: to retry dropped in the race only |
+| control `exe:0x00424e90` | 1.5 | differs at step 2053 | not run | RNG, as expected |
+
+So **4.8 ms are shown removable today**, in two replays, on `rng` and the cars. Both
+have their return ignored by every caller. To really move them: freeze what they read
+(`0x452570` reads 79 150 distinct words, 73 340 of which the game rewrites; `0x46cfc0`
+334 238 and 40 946: words over the whole race, the per-frame size is to measure), run
+them at a place that keeps order. `SALU` alone was misleading: `0x47bed0` passed there
+and failed with opponents; **a drop counts only on `arcade` too**, and on the demos.
+Gain 🔶: D 24 → 19, with step 2: ~42 ms, 24 fps. Next: which reads make `0x47bed0`
+diverge; `db40` dropped in the race only (a `from step` for `SR2FX_DROP`).
+The whole walk off the thread would need a rewrite (C2 below), at ~26 ms a frame on
+its core with `src/dx6`: **38 fps at best**.
+
+### 4. Smaller, exact, by measured weight
+
+- **Code layout** (B5): the hot list now exists; link the top 50 functions together.
+  Cheap; gain unknown on a 32 KB instruction cache.
+- **MGInput** 2.9 ms: `0x10007106`, `0x10008630` (754 calls a frame) run per step for
+  a state read once. An HLE candidate at the end of the list.
+- **Indirect calls and calls** (B2, B3): 22 408 calls a frame is not a large count;
+  behind 1 and 2.
+
+### 5. If that is not enough
+
+- **`float` x87** (E): the A9's VFP is much faster in single precision. Inexact,
+  replays "close" (D10). The largest global lever left, and only if 1 and 2 fall short.
+- **At most one or two steps a frame** (G): a player's option, the game slows down.
+
+### Not worth doing now
+
+- **Sound on another core**: nothing to gain in guest code (0.72 % on the PC, its
+  mixing already ours); C3 when the Vita has sound. `0x442730` is not a sound routine
+  though it reaches sound calls (2026-11-02: it was first read as one).
+- **`0x478390` on another core**: every caller reads its answer.
+
+### Where this leads
+
+| After | S | D | steps | frame | fps |
+|---|--:|--:|--:|--:|--:|
+| today, measured | 12.4 | 24 | 4.3–5 | 81 ms | 12.3 |
+| `0x478390` ÷ 3 🔶 | 9.0 | 24 | 3.1 | 52 ms | 19 |
+| + step 3's 4.8 ms 🔶 | 9.0 | 19 | 2.5 | 42 ms | 24 |
+| 30 fps needs 🔶 | ≤ 7 | ≤ 19 | 2 | 33 ms | 30 |
+
+60 fps needs S + D under 16.7 ms: not in sight without step 5.
+
 ## Where the time goes (measured, race, 2026-11-01)
 
 | | per drawn frame |
@@ -20,6 +141,9 @@ owner's daytona-arcade-recomp did on the same console
 | result | 12–14 fps |
 
 What it says:
+
+(The "one step" figure below is the gap between two steps: under the 2026-11-02 probe
+a step proper is ~12.4 ms; the gap holds what lies between them too.)
 
 1. **The step is the problem.** Above 16.7 ms a step, the gate runs up to 5
    steps per frame and the frame rate collapses (a death spiral). Below
@@ -47,7 +171,7 @@ What it says:
 
 ## A. Measure first
 
-**A1. A sampling profiler of guest functions.** *Done 2026-11-01:*
+**A1. A sampling profiler of guest functions** (superseded by A3). *Done 2026-11-01:*
 `platform/common/sampler.c` (on in `--diagnostics`, `SR2_SAMPLE=1` on Linux),
 the time the game waits for the render thread counted apart, a total per
 module; first PC reading (SALU, llvmpipe): ~49 % waiting for the render
@@ -97,11 +221,12 @@ options). Percentages of the samples minus idle and `surf::Blt` (the present,
 | `0x452570` | 14.1 | its callee `0x452af0`: 6.7 % alone, ~6 300 calls a frame |
 | `0x470fd0` the simulation step, per step about 0.5 ms | 6.8 | |
 
-So on the PC the **draw walk costs several times the step**, against section
-« Where the time goes » which reads the console's 18.7 ms step as the problem.
-❓ The ratios need not carry over to the Cortex-A9: the console's run decides.
+On the PC with one car, the draw walk costs several times the step. **The console
+says the opposite** (section « Planned optimisations »): opponents, and x87 code
+far slower there. These PC percentages rank nothing for the console.
 
-**Which can be removed** (SALU in lockstep, the function dropped, trace of
+**Which can be removed** (superseded by the table with `arcade` in « Planned
+optimisations »: SALU in lockstep, the function dropped, trace of
 `rng`, `car0a`, `car0b` over 12 111 steps, against the baseline):
 
 | Dropped | Trace | Effects probe says |
@@ -122,10 +247,9 @@ gate alone). The dropped code runs at its place: it is **not** yet shown to run
 
 **Sound** (a race with `SR2_FORCE_SOUND=1`, SDL's dummy driver): the guest's
 MGSound, MGAudio and MStream are 0.72 % of all samples, and their mixing is ours
-already (`src/dx6/dsound.c`, its own thread). The exe's per-frame sound update
-`0x442730` is 3.1 % with callees and makes ~18 buffer calls a frame, among them
-`GetCurrentPosition` and `GetStatus`, whose answers the game reads. Little to win
-on the PC's figures; the Vita has no sound yet to measure.
+already (`src/dx6/dsound.c`, its own thread). Below the update `0x442730` the game
+makes ~18 buffer calls a frame, among them `GetCurrentPosition` and `GetStatus`,
+whose answers it reads. The Vita has no sound yet to measure.
 
 **A2. Split the frame**: step, the game's draw walk (`0x470ff0` and the HUD),
 our `src/dx6`, vitaGL, present, each timed by `PROF=1`; tells how much C1/C2
@@ -280,19 +404,9 @@ would give ~35 smooth frames a second at ~60 % speed instead of 12–14
 jerky ones at full speed. Cheap (the gate's `cmp ebx, 5` at `0x4288b0`,
 or the lockstep clock's logic natively); it buys playability, not speed.
 
-## Suggested order
+## Order
 
-1. **A1**, **A3** the profilers (done) on the console; **A2** the frame split.
-2. Exact lift/runtime work by A1's numbers: **B2** indirect calls, **B6**
-   the CRT, **B4** the memory base, **B5** layout; then **B3** if calls
-   dominate. Measure `--release` (LTO).
-3. **C1** rendering on core 1 (exact, a week).
-4. **F** vitaGL pinned with release flags.
-5. Then, if the step still does not fit: **D** (≤ 10 hot functions,
-   measured) or **E** (fast-inaccuracy), and **G** as a player's option.
-6. **C2** (the game's drawing code natively on core 1) last: the largest
-   rewrite, the only one that must prove it writes no game state, worth it
-   once the step fits.
+Section « Planned optimisations ».
 
 Every exact change is checked on Linux by the traces before the console;
 every inexact one is a design decision first (docs/design.md, D10).
