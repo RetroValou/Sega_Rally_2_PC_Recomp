@@ -1,34 +1,36 @@
 /* resolution.c — the PS Vita draws at its own screen's size (owner,
- * 2026-11-02): 960x544 for 16:9, 724x544 for 4:3, and only those two to
- * choose from. The target's resolution patch (sr2-patcher's resolution.asm
- * in Options.dll, wide.asm in the exe) keeps its table of sizes as data in
- * the writable annexes: (width, height) pairs from the stock 640x480 and
- * 800x600 (the game's modes 0 and 1, kept) to 0, 0; Options.dll's also has
- * five aspect groups (first entry, entries) before it, the sizes' names
- * after it, and the aspect names (4:3, 16:10, 16:9, 21:9, 32:9) in its code.
- * Here those copies, in guest memory once mapped (the files stay as they
- * are), become 640x480, 800x600, 724x544, 960x544; the 4:3 group holds
- * 724x544 and every wide group 960x544, all named 16:9. A [Display]
- * Resolution in SR2.CFG that is neither of the two becomes 960X544 at start
- * (not in the bench, whose files are its own). An enhancement of this
- * platform: the Vita's run is in the portable mode already, not the parity
- * one (docs/design.md D10). */
+ * 2026-11-02): VITA_SCREEN_W x VITA_SCREEN_H for 16:9, VITA_43_W x
+ * VITA_SCREEN_H for 4:3, and only those two to choose from.
+ *
+ * The target's resolution patch (sr2-patcher 0.9.1: resolution.asm in
+ * Options.dll, wide.asm in the exe) keeps its sizes as data in the writable
+ * annexes: (width, height) pairs from the stock 640x480 and 800x600 (the
+ * game's modes 0 and 1, kept) to a 0, 0 pair. Options.dll's copy also has
+ * five aspect groups (first entry, entries) right before it, the sizes'
+ * names after its first 0, 0 pair, and the aspect names (4:3, 16:10, 16:9,
+ * 21:9, 32:9) in its code. Here those copies, in guest memory once mapped
+ * (the files stay as they are), become 640x480, 800x600, the two Vita
+ * sizes; the 4:3 group holds the 4:3 one, every wide group the 16:9 one,
+ * all named 16:9. A [Display] Resolution in SR2.CFG that is neither Vita
+ * size becomes the 16:9 one at start (main.c; not in the bench, whose files
+ * are its own). An enhancement of this platform: the Vita runs in the
+ * portable mode already, not the parity one (docs/design.md D10). */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include "win32hle.h"
+#include "vita.h"
 
-#define W43 724
-#define W169 960
-#define H 544
+/* the table's start and Options.dll's groups as sr2-patcher 0.9.1 writes
+ * them (its full table): anything else is left as it is */
+static const uint32_t STOCK[6] = { 640, 480, 800, 600, 1024, 768 };
+static const uint32_t GROUPS_FULL[10] = { 0, 5, 5, 7, 12, 8, 20, 4, 24, 3 };
+static const char NAMES_FULL[] = "4\0" "3\0" "16\0" "10\0" "16\0" "9\0" "21\0" "9\0" "32\0" "9";
+static const char NAMES_VITA[sizeof NAMES_FULL] = "4\0" "3\0" "16\0" "9\0" "16\0" "9\0" "16\0" "9\0" "16\0" "9";
 
-static const uint32_t STOCK[6] = { 640, 480, 800, 600, 1024, 768 };   /* the table's start, as the patcher writes it */
-static const uint32_t TABLE[10] = { 640, 480, 800, 600, W43, H, W169, H, 0, 0 };
-static const uint32_t GROUPS_FULL[10] = { 0, 5, 5, 7, 12, 8, 20, 4, 24, 3 };   /* sr2-patcher 0.9.1, the full table */
-static const uint32_t GROUPS_VITA[10] = { 2, 1, 3, 1, 3, 1, 3, 1, 3, 1 };
-static const char NAMES_FULL[] = "4\0" "3\0" "16\0" "10\0" "16\0" "9\0" "21\0" "9\0" "32\0" "9";   /* 25 bytes */
-static const char NAMES_VITA[] = "4\0" "3\0" "16\0" "9\0" "16\0" "9\0" "16\0" "9\0" "16\0" "9\0";  /* 24 + 1 */
+static const uint32_t TABLE[10] = { 640, 480, 800, 600, VITA_43_W, VITA_SCREEN_H, VITA_SCREEN_W, VITA_SCREEN_H, 0, 0 };
+static const uint32_t GROUPS_VITA[10] = { 2, 1, 3, 1, 3, 1, 3, 1, 3, 1 };   /* 4:3 entry 2, the rest entry 3 */
 
 /* the first table in [p, p + n), or NULL; its entry count in *entries */
 static uint8_t *find_table(uint8_t *p, uint32_t n, uint32_t *entries)
@@ -45,57 +47,53 @@ static uint8_t *find_table(uint8_t *p, uint32_t n, uint32_t *entries)
     return NULL;
 }
 
-static void put_table(uint8_t *t, uint32_t entries)
-{
-    if (entries < 4)
-        return;
-    memcpy(t, TABLE, sizeof TABLE);
-}
-
 void sr2_vita_resolutions_exe(uint32_t base, uint32_t span)
 {
-    uint32_t entries;
+    uint32_t entries = 0;
     uint8_t *t = find_table((uint8_t *)hle_ptr(base), span, &entries);
-    if (!t) {
-        fprintf(stderr, "[res] the exe's size table not found: sizes as the game has them\n");
+    if (!t || entries < 4) {
+        fprintf(stderr, "[res] exe: the size table not found: sizes as the patch has them\n");
         return;
     }
-    put_table(t, entries);
-    fprintf(stderr, "[res] exe: %u sizes -> 640x480, 800x600, %ux%u, %ux%u\n", entries, W43, H, W169, H);
+    memcpy(t, TABLE, sizeof TABLE);
+    fprintf(stderr, "[res] exe: %u sizes -> 640x480, 800x600, %ux%u, %ux%u\n", entries, VITA_43_W, VITA_SCREEN_H,
+            VITA_SCREEN_W, VITA_SCREEN_H);
 }
 
 static void options(uint32_t base, uint32_t span)
 {
     uint8_t *img = (uint8_t *)hle_ptr(base), *t;
-    uint32_t entries;
-    if (!(t = find_table(img, span, &entries)) || t - img < 40 || memcmp(t - 40, GROUPS_FULL, 40)) {
+    uint32_t entries = 0;
+    if (!(t = find_table(img, span, &entries)) || entries < 4 || t - img < 40 || memcmp(t - 40, GROUPS_FULL, 40)) {
         fprintf(stderr, "[res] Options.dll: the table or its groups not as expected: left as it is\n");
         return;
     }
-    char *names = NULL;
-    for (uint8_t *q = t - 40; q > img + sizeof NAMES_FULL && !names; q--)
-        if (!memcmp(q - sizeof NAMES_FULL, NAMES_FULL, sizeof NAMES_FULL))
-            names = (char *)(q - sizeof NAMES_FULL);
     /* resolution.asm finds the sizes' names after the first 0, 0 pair: the
      * new ones go right after the new table, over the old entries */
-    uint8_t *old_strs = t + 8 * (entries + 1), *strs = t + sizeof TABLE;
-    size_t old_room = 0;
+    uint8_t *old_names = t + 8 * (entries + 1), *names = t + sizeof TABLE;
+    size_t old_len = 0;
     for (uint32_t k = 0; k < entries; k++)
-        old_room += strlen((const char *)old_strs + old_room) + 1;
-    size_t room = (size_t)(old_strs + old_room - strs);
-    static const char STRS[] = "640X480\0" "800X600\0" "724X544\0" "960X544";
-    if (entries < 4 || room < sizeof STRS) {
-        fprintf(stderr, "[res] Options.dll: no room for the names: left as it is\n");
+        old_len += strlen((const char *)old_names + old_len) + 1;
+    char text[64];
+    int len = snprintf(text, sizeof text, "640X480%c800X600%c%uX%u%c%uX%u", 0, 0, VITA_43_W, VITA_SCREEN_H, 0,
+                       VITA_SCREEN_W, VITA_SCREEN_H) + 1;
+    size_t room = (size_t)(old_names + old_len - names);
+    if (len <= 0 || (size_t)len > room) {
+        fprintf(stderr, "[res] Options.dll: no room for the sizes' names: left as it is\n");
         return;
     }
-    memcpy(t - 40, GROUPS_VITA, 40);
-    put_table(t, entries);
-    memset(strs, 0, room);
-    memcpy(strs, STRS, sizeof STRS);
-    if (names)
-        memcpy(names, NAMES_VITA, sizeof NAMES_FULL);
-    fprintf(stderr, "[res] Options.dll: 4:3 = %ux%u, 16:9 = %ux%u%s\n", W43, H, W169, H,
-            names ? "" : " (aspect names not found: shown as the patch has them)");
+    uint8_t *aspect = NULL;                     /* the aspect names, in the code before the data */
+    for (uint8_t *q = t - 40 - sizeof NAMES_FULL; q >= img && !aspect; q--)
+        if (!memcmp(q, NAMES_FULL, sizeof NAMES_FULL))
+            aspect = q;
+    memcpy(t - 40, GROUPS_VITA, sizeof GROUPS_VITA);
+    memcpy(t, TABLE, sizeof TABLE);
+    memset(names, 0, room);
+    memcpy(names, text, (size_t)len);
+    if (aspect)
+        memcpy(aspect, NAMES_VITA, sizeof NAMES_VITA);
+    fprintf(stderr, "[res] Options.dll: 4:3 = %ux%u, 16:9 = %ux%u%s\n", VITA_43_W, VITA_SCREEN_H, VITA_SCREEN_W,
+            VITA_SCREEN_H, aspect ? "" : " (the aspect names not found: shown as the patch has them)");
 }
 
 void sr2_vita_module_mapped(const char *stem, uint32_t base, uint32_t span)
@@ -113,7 +111,16 @@ static char *find_nocase(char *s, const char *what)     /* newlib has no strcase
     return NULL;
 }
 
-/* SR2.CFG's first [Display] Resolution to 960X544 unless it is one of the two */
+static int is_vita_size(const char *v, size_t n)
+{
+    char a[16], b[16];
+    snprintf(a, sizeof a, "%ux%u", VITA_SCREEN_W, VITA_SCREEN_H);
+    snprintf(b, sizeof b, "%ux%u", VITA_43_W, VITA_SCREEN_H);
+    return (n == strlen(a) && !strncasecmp(v, a, n)) || (n == strlen(b) && !strncasecmp(v, b, n));
+}
+
+/* the first [Display] Resolution in SR2.CFG (the one GetPrivateProfileString
+ * reads) to the 16:9 size unless it is one of the two */
 void sr2_vita_cfg_resolution(const char *path)
 {
     FILE *f = fopen(path, "rb");
@@ -123,52 +130,43 @@ void sr2_vita_cfg_resolution(const char *path)
     long n = ftell(f);
     fseek(f, 0, SEEK_SET);
     char *text = n > 0 && n < (1 << 20) ? malloc((size_t)n + 1) : NULL;
-    if (!text || fread(text, 1, (size_t)n, f) != (size_t)n) {
-        fclose(f);
+    size_t got = text ? fread(text, 1, (size_t)n, f) : 0;
+    fclose(f);
+    if (!text || got != (size_t)n) {
         free(text);
         return;
     }
-    fclose(f);
     text[n] = 0;
-    char *sec = find_nocase(text, "[Display]");
-    char *key = NULL, *end = sec ? strchr(sec, '\n') : NULL;
-    while (end && !key) {                       /* the section's lines */
-        char *line = end + 1;
+    char *sec = find_nocase(text, "[Display]"), *val = NULL;
+    for (char *nl = sec ? strchr(sec, '\n') : NULL; nl && !val; nl = strchr(nl + 1, '\n')) {
+        char *line = nl + 1 + strspn(nl + 1, " \t");
         if (*line == '[' || !*line)
             break;
-        char *s = line + strspn(line, " \t");
-        if (!strncasecmp(s, "Resolution", 10))
-            key = s;
-        end = strchr(line, '\n');
+        if (!strncasecmp(line, "Resolution", 10) && (val = strchr(line, '=')))
+            val += 1 + strspn(val + 1, " \t");
     }
-    char *val = key ? strchr(key, '=') : NULL;
-    if (val) {
-        val++;
-        val += strspn(val, " \t");
-        size_t vl = strcspn(val, "\r\n");
-        if ((vl == 7 && (!strncasecmp(val, "960x544", 7) || !strncasecmp(val, "724x544", 7))))
-            goto done;
+    size_t vl = val ? strcspn(val, "\r\n") : 0;
+    if (val && is_vita_size(val, vl)) {
+        free(text);
+        return;
     }
-    f = fopen(path, "wb");
-    if (!f)
-        goto done;
-    if (val) {                                  /* the value replaced */
-        size_t vl = strcspn(val, "\r\n");
-        fwrite(text, 1, (size_t)(val - text), f);
-        fputs("960X544", f);
-        fputs(val + vl, f);
-    } else if (sec) {                           /* a line added under the header */
-        char *nl = strchr(sec, '\n');
-        size_t head = nl ? (size_t)(nl - text) + 1 : (size_t)n;
-        fwrite(text, 1, head, f);
-        fputs("Resolution = 960X544\r\n", f);
-        fputs(text + head, f);
-    } else {
-        fputs(text, f);
-        fputs("\r\n[Display]\r\nResolution = 960X544\r\n", f);
+    char size[16];
+    snprintf(size, sizeof size, "%uX%u", VITA_SCREEN_W, VITA_SCREEN_H);
+    if ((f = fopen(path, "wb"))) {
+        if (val) {                              /* the value replaced */
+            fwrite(text, 1, (size_t)(val - text), f);
+            fputs(size, f);
+            fputs(val + vl, f);
+        } else if (sec) {                       /* a line under the header */
+            char *nl = strchr(sec, '\n');
+            size_t head = nl ? (size_t)(nl - text) + 1 : (size_t)n;
+            fwrite(text, 1, head, f);
+            fprintf(f, "Resolution = %s\r\n", size);
+            fputs(text + head, f);
+        } else
+            fprintf(f, "%s\r\n[Display]\r\nResolution = %s\r\n", text, size);
+        fclose(f);
+        fprintf(stderr, "[res] SR2.CFG: Resolution set to %s (the Vita's screen)\n", size);
     }
-    fclose(f);
-    fprintf(stderr, "[res] SR2.CFG: Resolution set to 960X544 (the Vita's screen)\n");
-done:
     free(text);
 }

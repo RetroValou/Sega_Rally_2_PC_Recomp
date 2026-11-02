@@ -15,9 +15,7 @@
 #include "win32hle.h"
 #include "hal.h"
 #include "prof.h"
-
-#define GAME_DIR "ux0:data/sr2"
-#define EXE "SEGA RALLY 2.exe"
+#include "vita.h"
 
 /* newlib's heap: the guest window (RECOMP_GUEST_WINDOW, 128 MB) and the
  * host's own allocations; vitaGL takes its memory beside it */
@@ -43,21 +41,6 @@ static int tls_per_thread(void)
     pthread_join(t, NULL);
     return tls_probe == 1;
 }
-
-void sr2_shims_register(void);           /* platform/common/shims.c */
-void dinput_register(void);              /* src/dx6/dinput.c */
-void xinput_register(void);              /* src/dx6/xinput.c */
-void dx6_register(void);                 /* src/dx6/dx6.c */
-void sr2_harness_register(void);         /* platform/common/harness.c */
-void sr2_harness_start(void);
-void sr2_sampler_start(void);           /* platform/common/sampler.c */
-void sr2_cores_pin_game(void);          /* cores.c */
-void sr2_bench_setup(void);             /* bench.c */
-
-void sr2_vita_resolutions_exe(uint32_t base, uint32_t span);           /* resolution.c */
-void sr2_vita_module_mapped(const char *stem, uint32_t base, uint32_t span);
-void sr2_vita_cfg_resolution(const char *path);
-extern void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);   /* modules.c */
 
 int main(void)
 {

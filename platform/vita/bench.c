@@ -22,6 +22,7 @@
 #include <string.h>
 #include <unistd.h>
 #include <sys/stat.h>
+#include "vita.h"
 
 #define DIR "bench"
 #define SWAPPED DIR "/swapped.txt"

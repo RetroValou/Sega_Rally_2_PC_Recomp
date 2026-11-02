@@ -69,8 +69,10 @@ static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (th
  * glUseProgram marks every uniform dirty, so a draw that called it reserved
  * and copied both uniform buffers again. Anything else that sets state
  * (clear, read, write, present, texture uploads, the probe's shader) calls
- * forget(), and the next draw sets everything again. Texture parameters
- * belong to the texture: kept per texture, forgotten when it is uploaded. */
+ * forget(), and the next draw sets everything again; a texture's upload,
+ * release or the target's storage only change the texture bound. Texture
+ * parameters belong to the texture: kept per texture, forgotten when it is
+ * uploaded or released. */
 enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE, U_N };
 static struct {
     int valid;
@@ -95,10 +97,11 @@ static void forget(void)
     gc.valid = 0;
 }
 
-static void forget_texture(int id)
+static void forget_texture(int id)                         /* id 0: only the binding */
 {
-    tex_param[id][0] = tex_param[id][1] = tex_param[id][2] = -1;
-    gc.valid = 0;                                           /* its binding too */
+    if (id > 0)
+        tex_param[id][0] = tex_param[id][1] = tex_param[id][2] = -1;
+    gc.tex = 0;                                             /* the texture bound: unknown */
 }
 
 static void set_u(int which, GLint loc, int n, float a, float b, float c, float d)
@@ -263,7 +266,7 @@ void gfxgl_target(uint32_t w, uint32_t h)
     tw = w, th = h;
     if (state == 1 && gl_host_current())
         target_storage();
-    forget();
+    forget_texture(0);                  /* target_storage binds the target's texture */
 }
 
 void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_MAX_TEX-1, gfx_thread.c's */

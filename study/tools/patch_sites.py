@@ -34,6 +34,7 @@ import sys
 from pathlib import Path
 
 import capstone
+import re
 import pefile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -157,6 +158,45 @@ def sr2_functions(path: Path) -> list[int]:
     return sorted(starts | calls)
 
 
+def base_relative(path: Path) -> list[int]:
+    """the original code the patcher's code reaches by an address made from
+    the module's base: `lea r, [ebx + rva]` (ebx the base, from call/pop),
+    then `jmp r` or `call r` (Options.dll 0x1015192c `jmp eax` to
+    0x10003cd6, the Controls page: a fallback miss on the Vita, 2026-11-02).
+    A linear sweep of .sr2 tracking the last such lea of each register; any
+    other write of the register, a ret or a jmp forgets it. Kept: the targets
+    in the module's own code outside .sr2."""
+    pe = pefile.PE(str(path))
+    sr2 = section(pe, b".sr2")
+    if not sr2:
+        return []
+    base = pe.OPTIONAL_HEADER.ImageBase
+    data = pe.get_memory_mapped_image()
+    lo, hi = sr2.VirtualAddress, sr2.VirtualAddress + sr2.Misc_VirtualSize
+    code = [s for s in pe.sections if s.Characteristics & 0x20000000 and s is not sr2]   # executable
+    md = capstone.Cs(capstone.CS_ARCH_X86, capstone.CS_MODE_32)
+    md.skipdata = True
+    lea = re.compile(r"^(e[a-d]x|e[sd]i|ebp), \[ebx \+ (0x[0-9a-f]+)\]$")
+    known: dict[str, int] = {}
+    out = set()
+    for ins in md.disasm(data[lo:hi], base + lo):
+        ops = ins.op_str
+        m = lea.match(ops) if ins.mnemonic == "lea" else None
+        if m:
+            known[m.group(1)] = int(m.group(2), 16)
+            continue
+        if ins.mnemonic in ("jmp", "call") and ops in known:
+            rva = known[ops]
+            if any(c.VirtualAddress <= rva < c.VirtualAddress + c.Misc_VirtualSize for c in code):
+                out.add(base + rva)
+        if ins.mnemonic in ("ret", "retf", "jmp"):
+            known.clear()
+        elif ops:
+            first = ops.split(",")[0].strip()
+            known.pop(first, None)
+    return sorted(out)
+
+
 def old_entries(path: Path) -> list[int]:
     """the module's original entry point and exports when the patcher moved
     them into .sr2: the new code does its part, then jumps to the old one
@@ -193,7 +233,9 @@ def main() -> int:
         found = continuations(path)
         table = sr2_table(path)
         funcs = sr2_functions(path) + old_entries(path)
-        print(f"{name}: {len(found)} patched jump site(s), .sr2 entry table {len(table)}, .sr2 functions {len(funcs)}")
+        based = base_relative(path)
+        print(f"{name}: {len(found)} patched jump site(s), .sr2 entry table {len(table)}, .sr2 functions {len(funcs)}, "
+              f"base-relative targets {len(based)}")
         for site, tgt, cont in found:
             print(f"  site 0x{site:08x} -> 0x{tgt:08x}, back at 0x{cont:08x}")
         if not args.write:
@@ -202,13 +244,14 @@ def main() -> int:
         text = seeds.read_text() if seeds.exists() else ""
         if BEGIN in text:
             text = text[:text.index(BEGIN)] + text[text.index(END) + len(END):].lstrip("\n")
-        if found or table or funcs:
+        if found or table or funcs or based:
             lines = [BEGIN, "# the first original instruction after a patched jump into .sr2 (eu-p3, the target's",
                      "# patched file against its .bak): the patcher's code returns there by a computed jump;",
                      "# the jumps opening .sr2, its entry table, reached through pointers; and the",
                      "# patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the",
-                     "# original entry point and exports the patcher moved into .sr2"]
-            lines += [f"0x{a:08x}" for a in sorted({c for _, _, c in found} | set(table) | set(funcs))]
+                     "# original entry point and exports the patcher moved into .sr2; and the original",
+                     "# code it reaches by lea r, [ebx + rva] then jmp r / call r"]
+            lines += [f"0x{a:08x}" for a in sorted({c for _, _, c in found} | set(table) | set(funcs) | set(based))]
             lines.append(END)
             text = text.rstrip("\n") + ("\n" if text.strip() else "") + "\n".join(lines) + "\n"
         seeds.write_text(text)

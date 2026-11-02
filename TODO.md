@@ -179,6 +179,14 @@ its context.
           those to choose (platform/vita/resolution.c: the patch's size tables rewritten in
           guest memory, SR2.CFG's Resolution set to 960X544 when it is neither). Tested on
           the target's file bytes (scratch test); console: not run.
+    - [x] **Options → Device Settings crashed the game** (owner, 2026-11-02; on Linux
+          too, never in a scenario before): Options.dll's patch code returns to the
+          original code by `lea eax, [ebx + 0x3cd6]; jmp eax` (0x1015192c), an address no
+          seed had: a fallback miss, then a jump into nowhere. `study/tools/patch_sites.py`
+          now seeds such base-relative targets (only 0x10003cd6 was new, of the 11
+          modules). Linux, the Vita's options: no miss, the trace equal to the oracle's
+          over the scenario (Options → Device Settings → RETURN, `traces/device_*`), menus
+          equal. With a pad (the Vita): not run.
     - [ ] ❓ The card's SR2.CFG ends with two more [Display] sections (`Resolution=1280x800`,
           `Resolution=640x480`, lower-case x: not the game's writing); who wrote them.
   - [ ] Indirect calls: a binary search of ~11 000 entries, then each DLL's table, per

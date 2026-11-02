@@ -614,7 +614,8 @@
 # patched file against its .bak): the patcher's code returns there by a computed jump;
 # the jumps opening .sr2, its entry table, reached through pointers; and the
 # patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the
-# original entry point and exports the patcher moved into .sr2
+# original entry point and exports the patcher moved into .sr2; and the original
+# code it reaches by lea r, [ebx + rva] then jmp r / call r
 0x004010eb
 0x0042693b
 0x0063b000

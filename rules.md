@@ -59,7 +59,8 @@ what is known about the game, with its proof, is in `docs/game/`.
 6. **Vendored and downloaded tools are git-ignored.** `extern/` holds SDL3,
    Ghidra, the JDK, Wine and its prefix, the Python venv, `sr2-patcher` and
    anything else from upstream. They have their own history and licences; they
-   are fetched and pinned by `scripts/setup.py` (URL + SHA-256 in
+   are fetched and pinned by `scripts/setup.py` (the PS Vita's vitaGL and its
+   libraries by `scripts/setup_vita.py`, owner 2026-11-02) (URL + SHA-256 in
    `manifest/deps.sha256`, or tag + commit), never committed into this tree.
    VS Code must not pick up a repository cloned there, or its Source
    Control silently switches repository and a commit lands in the wrong

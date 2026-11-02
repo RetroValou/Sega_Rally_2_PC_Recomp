@@ -1,30 +1,41 @@
-# platform/vita — the PS Vita test build
+# platform/vita — the PS Vita build
 
-The owner's early test of the port (2026-10-31; docs/design.md §7 M6, an
-exception to the milestone order). The same lifted game as `platform/linux`;
-`src/` is unchanged.
+The port to the PS Vita (owner's request, 2026-10-31; docs/design.md §7 M6).
+The same lifted game as `platform/linux`; `src/` is unchanged.
+
+## Building
+
+Needs VitaSDK (`$VITASDK`, default `/usr/local/vitasdk`, with taiHEN), git,
+make and cmake. `build_vita.py` first runs `scripts/setup_vita.py`, which
+fetches vitaGL, vitaShaRK, SceShaccCgExt and math-neon at pinned commits into
+`extern/vitagl/src/` and builds them with this project's vitaGL flags (each
+one's reason in the script) into `extern/vitagl/install/` (once; afterwards a
+check). Local changes to those sources go in `patches/vitagl/<name>-*.patch`.
 
 ```bash
-extern/venv/bin/python scripts/build_vita.py                   # normal: build/vita/sr2.vpk
-extern/venv/bin/python scripts/build_vita.py --diagnostics     # the profiling build (PROF=1), its own app SRCH90002
-extern/venv/bin/python scripts/build_vita.py --release         # the fastest: no probe, LTO (not the DLL lifts)
-extern/venv/bin/python scripts/build_vita.py --hotprobe        # --diagnostics + the time of every lifted function, its own app SRCH60002
-extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy # reserved: SR2_FAST_INACCURACY, no inexact path yet
+extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy                          # to play: build/vita_fast, SRCH80002
+extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy --diagnostics --bench    # runs alone, timed: build/vita_fast_diag_bench, SRCH20002
+extern/venv/bin/python scripts/build_vita.py                                            # exact: build/vita, SRCH00002
 ```
 
-The script lifts what is missing, then makes this folder with the kind's
-variables (`OUT`, `TITLE_ID`, `PROF`, `LTO`, `FAST`), each kind in its own
-output folder; `make -C platform/vita` alone is the normal build.
+The other kinds (`--diagnostics`, `--release`, `--hotprobe`, `--bench` on its
+own) are listed by `build_vita.py --help`. Each kind has its own output
+folder and title ID, so they install side by side. `--fast-inaccuracy`
+(rules.md: what could change accuracy) sorts the opaque draws by texture
+(`platform/gl/gfx_gl.c`): the game's state is unchanged, a race picture
+differs by at most a few dozen pixels (TODO.md M6).
 
 | File | What |
 |---|---|
-| `main.c` | starts in `ux0:data/sr2` (the game's files, copied there by the user from their own install), stderr to `ux0:data/sr2/sr2.log`, the newlib heap (192 MB) and an 8 MB main stack |
+| `vita.h` | the game's folder (`ux0:data/sr2`), the screen's size, the functions the files share |
+| `main.c` | starts in the game's folder, stderr to `sr2.log` there, the newlib heap (192 MB) and an 8 MB main stack, the clocks |
 | `hal_vita.c` | the console's controls as one game pad (XInput), vitaGL's context for `platform/gl/gfx_gl.c` |
+| `resolution.c` | the game at the screen's size: 960x544 (16:9) or 724x544 (4:3) only |
 | `cores.c` | the game's thread on user core 0, the render thread (`platform/gl/gfx_thread.c`: every vitaGL call, and `src/dx6`'s vertex transform) on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
-| `bench.c` | `BENCH=1` (`build_vita.py --bench`): the bench mode, a scenario replayed in lockstep and timed (section « The bench ») |
-| `prof_wrap.c` | `PROF=1`: the game thread's sleep and lock time |
-| `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/linux` (modules, shims, harness), the `.vpk` |
+| `bench.c` | `BENCH=1` (`--bench`): a scenario replayed in lockstep and timed (« The bench ») |
+| `prof_wrap.c` | `PROF=1` (`--diagnostics`): the game thread's sleep and lock time |
+| `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/common`, the `.vpk`; flag files rebuild what an option change reaches |
 
 `--undefined=pthread_cancel` in the link is required: without it
 libgcc's emulated TLS shares every `__thread` between threads (main.c
@@ -36,24 +47,16 @@ SSE estimate of the host, so replays are "close", not bit-exact), no
 network (PCR-21: Winsock answers nothing), no sound yet
 (`hal_audio_open` answers none: DirectSound "no driver").
 
-Speed (2026-11-01, a race): the lift at `-O2` with registers as locals and
-plain memory (the Makefile's defaults, parity checked on Linux), 32-bit
-divisions (PCR-27), the game's thread on core 0 and the others on core 2
-(`cores.c`): a step 18.7 ms (was ~37), 12–14 fps. `PROF=1` builds the
-profiling version (`platform/common/prof.c`). Paused until M6 (TODO.md).
+Speed (the bench, `arcade` in lockstep, race frames 2500-15000, 2026-11-02,
+before the GL state cache): a step 4.24 ms, the drawing 19.09 ms, a frame
+24.12 ms without the bench's own writes. Measured history and the plan:
+study/vita-optimisation.md.
 
-**Resolution:** the Vita draws at its screen's size: 960x544 for 16:9 or
-724x544 for 4:3, the only two in Options → Graphic Settings (`resolution.c`
-rewrites the patch's size tables in guest memory; SR2.CFG's `[Display]
-Resolution` is set to 960X544 at start when it is neither, not in the bench).
-
-**vitaGL:** `python3 scripts/setup_vita.py` once (after VitaSDK): it fetches
-vitaGL, vitaShaRK, SceShaccCgExt and math-neon at pinned commits into
-`extern/vitagl/src/`, builds them with this project's vitaGL flags (each one's
-reason in the script) and installs them in `extern/vitagl/install/`, which the
-Makefile then links instead of VitaSDK's packages. `--check` reports, `--profile
-debug` builds vitaGL with its error log, `--force` rebuilds. Local changes to
-those sources go in `patches/vitagl/<name>-*.patch`, applied at fetch.
+**Resolution:** the game draws at the screen's size, 960x544 for 16:9 or
+724x544 for 4:3, the only two sizes in Options → Graphic Settings
+(`resolution.c` rewrites the patch's size tables in guest memory, the files
+unchanged; SR2.CFG's `[Display] Resolution` becomes 960X544 at start when it
+is neither, except in the bench).
 
 **Licence:** this binary links vitaGL, vitaShaRK (LGPL-3.0) and
 SceShaccCgExt (GPL-3.0), the owner's exception to rules.md #11: it is
@@ -61,27 +64,34 @@ GPL-3.0 when distributed. It also holds the lifted game code
 (game-derived, rules.md #8): the `.vpk` is for the owner's own console,
 never published.
 
-On the console: VitaShell to install the `.vpk`, `ur0:data/libshacccg.suprx`
-(vitaGL's shader compiler), the game folder copied to `ux0:data/sr2`:
-the contents of `games/Raw_Comparison/` (the patched game, the
-recompilation target), `SEGA RALLY 2.exe` directly in `ux0:data/sr2/`;
-the `*.bak` can be left out; `music/` (394 MB) must be there, or the
-`music` patch falls back to the CD (MCI: answered "no device", PCR-22, a
-path no test has run). The
-application writes `ux0:data/sr2/sr2.log` from its first instruction on
-(it creates the folder): a missing exe is said there.
+## On the console
 
-Controls (2026-11-02): the console is one game pad, an Xbox pad to the target's
-xinput patch (`hal_vita.c`), and nothing as keys: left stick steers (analog), R
-accelerate and L brake (the triggers), cross shift up and confirm, square shift
-down, circle handbrake and back, triangle view, START start, SELECT back, the
-d-pad the menus (the patch's default bindings, `SR2.CFG` `[1P Controller]`;
-rebind them in the game's pad menus). Added for the console (owner,
-2026-11-02): the d-pad's left and right also steer at full lock (the left
-stick's x), and the right stick's y is an analog accelerator (up) and brake
-(down), full a little before the edge, R and L still full; the right stick is
-not passed on as a stick. `sr2.log` notes how far the left stick's x has gone
-(`[pad] left stick x seen lo..hi`), to check the stick's travel.
+VitaShell to install the `.vpk`; `ur0:data/libshacccg.suprx` (vitaGL's shader
+compiler); the contents of `games/Raw_Comparison/` (the patched game, the
+recompilation target) copied to `ux0:data/sr2/`, `SEGA RALLY 2.exe` directly
+in it. The `*.bak` can be left out; `music/` (394 MB) must be there, or the
+`music` patch falls back to the CD (MCI: answered "no device", PCR-22, a path
+no test has run). The application writes `ux0:data/sr2/sr2.log` from its first
+instruction on (it creates the folder): a missing exe is said there.
+
+Controls: the console is one Xbox pad to the target's xinput patch
+(`hal_vita.c`), nothing as keys; the bindings are the patch's defaults
+(`SR2.CFG` `[1P Controller]`, rebound in the game's pad menus).
+
+| Vita | Game |
+|---|---|
+| left stick | steering (analog) |
+| d-pad left / right | steering at full lock; the menus |
+| right stick up / down | accelerator / brake (analog, full a little before the edge) |
+| R / L | accelerator / brake (full) |
+| cross | shift up, confirm |
+| square | shift down |
+| circle | handbrake, back |
+| triangle | view |
+| START / SELECT | start / back |
+
+`sr2.log` notes how far the left stick's x has gone (`[pad] left stick x
+seen lo..hi`), to check the stick's travel.
 
 ## The bench
 

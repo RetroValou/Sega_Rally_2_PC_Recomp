@@ -40,8 +40,10 @@ PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(C
 BENCH    ?= 0
 BENCH_DEF := $(if $(filter 1,$(BENCH)),-DSR2_BENCH)
 # FAST=1: the fast-inaccuracy build (scripts/build_vita.py --fast-inaccuracy):
-# SR2_FAST_INACCURACY seen by every file, for speed paths that give up
-# exactness (none yet); always in its own OUT folder (the script's)
+# SR2_FAST_INACCURACY, for speed paths that give up exactness (today the
+# opaque draws sorted by texture, platform/gl/gfx_gl.c); always in its own
+# OUT folder (the script's). Not given to the lift, which has no such path:
+# add it to LIFTDEF with the first one
 FAST     ?= 0
 FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
 TITLE    ?= SEGA Rally 2 (test$(if $(PROF_DEF), prof))
@@ -65,7 +67,6 @@ LIFTOPT ?= -O2
 # PCR-24): parity checked on Linux with -O2 (2026-11-01: probe, SALU with
 # gate 1, menus equal to their baselines, build/linux_fast)
 LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN -DRECOMP_NO_ICALL_TRACE
-LIFTDEF += $(FAST_DEF)
 # PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
 # steps, the "[prof] gate:" line); the first PROF build recompiles the exe's files.
 WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
@@ -113,7 +114,7 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< $@
 
 # the exe's lift
-$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/prof.flag
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
@@ -121,7 +122,7 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/prof.flag
 # lookup (as platform/linux's `make static`)
 define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
-$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(OUT)/mods.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT) -DSR2HP_MODULE=\"$(1)\" -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
@@ -148,13 +149,21 @@ $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -w $(ARCH) $(FP) $(GUEST) -DHLE_NO_TTF $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
-# the probe's switch, a file that changes only when PROF does
+# switches as files that change only when their flags do, so that a change
+# of options rebuilds what they reach and nothing else: the probe's (every
+# host file), the exe's lift (WATCH follows PROF and BENCH), the DLLs' lifts
 $(OUT)/prof.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(PROF_DEF)' | cmp -s - $@ || echo '$(PROF_DEF)' > $@
+$(OUT)/lift.flag: FORCE
+	@mkdir -p $(OUT)
+	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT)' > $@
+$(OUT)/mods.flag: FORCE
+	@mkdir -p $(OUT)
+	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' > $@
 FORCE:
 
-SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/platform/gl/gl_host.h $(OUT)/prof.flag
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/platform/gl/gl_host.h $(OUT)/prof.flag vita.h
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@

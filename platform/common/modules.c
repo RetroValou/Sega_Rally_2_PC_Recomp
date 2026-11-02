@@ -74,14 +74,14 @@ static const char *stem_of(const char *path, char *out, size_t n)
     return out;
 }
 
+/* a platform's look at a lifted DLL's image once mapped, before its DllMain
+ * (the PS Vita's resolution table: platform/vita/resolution.c); NULL: none */
+void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);
+
 #ifdef SR2_STATIC_MODS
 /* the lifts linked in (Makefile `static`, the PS Vita): static_mods.c's
  * table, the stem matched without case */
 extern const struct { const char *stem; void (*init)(uint32_t, uint32_t, uint32_t); lookup_fn lookup; } sr2_static_mods[];
-
-/* a platform's look at a lifted DLL's image once mapped, before its DllMain
- * (the PS Vita's resolution table: platform/vita/resolution.c); NULL: none */
-void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);
 
 int hle_module_loaded(const char *host_path, const pe_image *img)
 {
@@ -125,10 +125,6 @@ static int find_lift(const char *stem, char *out, size_t n)
         closedir(d);
     return found;
 }
-
-/* a platform's look at a lifted DLL's image once mapped, before its DllMain
- * (the PS Vita's resolution table: platform/vita/resolution.c); NULL: none */
-void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);
 
 int hle_module_loaded(const char *host_path, const pe_image *img)
 {

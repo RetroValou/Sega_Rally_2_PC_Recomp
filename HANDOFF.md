@@ -94,8 +94,11 @@ brake, `[pad]` logs the stick's travel. Packages on the card, not run. Then the 
 at pinned commits with our flags (the Makefile links them), and gfx_gl.c caches the
 GL state (same pictures, 44 shots). Then (owner) the Vita at its screen's
 size, 960x544 or 724x544 only (platform/vita/resolution.c), and the opaque draws
-sorted by texture behind `--fast-inaccuracy` (`build/vita_fast`). Next: the console
-with the normal, fast and diagnostics packages (TODO.md M6 « vitaGL pass »). The game caps itself at 60 fps (the gate spins on
+sorted by texture behind `--fast-inaccuracy` (`build/vita_fast`). Then the Options → Device Settings crash:
+a patcher return address the lift lacked (patch_sites.py seeds base-relative jumps now).
+The owner wants two packages: `--fast-inaccuracy` and `--fast-inaccuracy --diagnostics
+--bench`; build_vita.py runs setup_vita.py first; the Vita Makefile tracks the lift's
+options (lift.flag, mods.flag). Next: the console with those two (TODO.md M6). The game caps itself at 60 fps (the gate spins on
 QueryPerformanceCounter); only the bench, in lockstep, runs unpaced. Vsync stays off
 (owner: later). pcrecomp's difftest.py needs `-lm` here: `RECOMP_CC` a gcc wrapper.
 Which run is which: run3's sr2.log carries build 16:34:58 (build/vita_bench, after);
@@ -159,6 +162,11 @@ Detail: `study/log/2026-11-02.md`.
 
 ## What not to re-propose
 
+- **The patcher's return addresses from the patched bytes alone** (2026-11-02):
+  its code also returns by `lea r, [ebx + rva]; jmp r` from code reached through
+  pointers, with no patched byte near the target (Options → Device Settings crashed).
+  patch_sites.py's base_relative() sweeps for those; a screen no scenario visits can
+  still hide one of another form: read the fallback-miss lines of a log first.
 - **One scenario per ADV demo for gate 3** (2026-11-02): `attract` covers all 12 files,
   in the order the game plays them, against one baseline (docs/game/replays.md).
 

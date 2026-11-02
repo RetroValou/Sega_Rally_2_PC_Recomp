@@ -11,6 +11,7 @@
 #include <stdlib.h>
 #include <psp2/kernel/cpu.h>
 #include <psp2/kernel/threadmgr.h>
+#include "vita.h"
 
 #define CORE_GAME SCE_KERNEL_CPU_MASK_USER_0
 #define CORE_OTHERS SCE_KERNEL_CPU_MASK_USER_2

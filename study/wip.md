@@ -7,100 +7,16 @@ finished, its section is removed and the results live in docs/.
 
 ---
 
-## PS Vita test build (owner's request, 2026-10-31; paused until M6 since 2026-11-01)
+## PS Vita build (owner's request, 2026-10-31; M6)
 
-The optimisation ideas, ranked, with daytona-arcade-recomp's for
-comparison: study/vita-optimisation.md (2026-11-01).
+**For:** the game on the owner's Vita at full speed (platform/vita/README.md).
+**Where it stands (2026-11-02):** boots, plays; the bench in lockstep gives a race
+frame of 24.1 ms (step 4.2, drawing 19.1) before the GL state cache. Built by
+`scripts/build_vita.py`, vitaGL by `scripts/setup_vita.py`. Two packages the owner
+uses: `--fast-inaccuracy` (to play) and `--fast-inaccuracy --diagnostics --bench`
+(runs alone, timed). **Next, in order:** TODO.md « M6 » (the console's runs of
+those two, the menus cut, the stick's travel, then the speed list of
+study/vita-optimisation.md). The history of the section that stood here (first
+boot, profiles, the render thread's freezes, the speed of 2026-11-01): the logs
+of 2026-10-31 to 2026-11-02 and study/findings.md.
 
-**For:** learn early what the Vita port costs (design.md §7 M6, the
-owner's exception); renderer vitaGL as in the owner's
-daytona-arcade-recomp (its platform/vita folder; its setup_vitagl.py
-pins vitaGL and builds it into its own extern/vitagl). VitaSDK is
-installed at `/usr/local/vitasdk` (gcc 15.2, SDL2 only, no SDL3).
-
-**Before-you-start:**
-1. What: a platform/vita host, the same lifted code, `src/` unchanged.
-2. Blockers seen: memory (D12: the guest at its own addresses; Vita is
-   32-bit with no mmap), the DLL lifts as `.so` (no dlopen on Vita), SDL3
-   (absent: Vita APIs or SDL2), the SSE estimates (`RECOMP_SSE_ESTIMATE_HOST`
-   is x86: portable mode, D10), the code size (x86-64 -O1: 42 MB of text
-   over the exe and 31 modules; bss 27 MB), speed (Cortex-A9 444 MHz).
-3. Result: a `.vpk` that boots to the title on the owner's Vita; each
-   step checked on Linux first where it can be (the window, static
-   modules).
-
-**Plan:** 1. guest window (done: PCR-20). 2. the modules linked in
-statically (each lift a relocatable object, its symbols local but its
-lookup; a table instead of dlopen), checked on Linux. 3. `platform/vita/`:
-main, hal (sceCtrl, vitaGL, `ux0:data/sr2/`), gfx_gl.c's GL calls through
-vitaGL, the portable float mode; a compile check, then a `.vpk`.
-4. The owner tries it on the Vita.
-
-**Stopped until M6 (owner, 2026-10-31, late):** the `.vpk` with the
-sched_yield fix is on the owner's console, not yet measured there.
-What the profiles found (PROF=1, platform/vita/README.md "Profiling"):
-the race at 6-7 fps held 5 steps a frame; the game thread slept 70 of 131
-ms (VitaSDK's sched_yield sleeps 1 ms: platform/vita/sched.c), its own
-work 42 ms; menus spent 35 ms a frame converting the back buffer (fast
-paths in d3d.c, done). Left for M6, in order: the owner's next profile
-with the fix; the lift's speed (pcrecomp PCR-23, registers as locals,
-`LIFTDEF=-DRECOMP_LOCAL_REGS`; PCR-24, guest memory without volatile,
-`-DRECOMP_MEM_PLAIN`, written, never measured; `LIFTOPT=-O2`), each
-checked on Linux by the traces first; a joystick for the game; sound; a
-pinned vitaGL build.
-
-**Freeze with the render thread (owner, 2026-11-02; settled):** a lost
-`pthread_cond` wake-up, read on the console with the stall report (three stalls of
-3 013 ms, both threads asleep, `traces/vita_log_2026-11-02_stalls.log`); first blamed on
-the 32 KB stack, wrongly. gfx_thread.c polls instead: no `[gfx] STALL` in the next
-console log (menus and a race, 25 report windows, `traces/vita_hot_2026-11-02/`), on the
-hot-probe build, which has the same code. Open why: study/questions.md #27.
-
-**Hot code (owner, 2026-11-02):** measured on the console. The plan:
-study/vita-optimisation.md « Planned optimisations », and TODO.md. Not started.
-
-**Resumed 2026-11-01 (owner: points 1 and 2 of the proposal):**
-1. The lift's speed: `-O2 -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN` checked on
-   Linux (`build/linux_fast`: probe, SALU with gate 1, menus equal), now the
-   Vita Makefile's default. PCR-27: a 32-bit `div`/`idiv` whose dividend
-   fits in 32 bits divides in 32 bits (the Cortex-A9 has no integer divide;
-   990 sites); difftest 378/378, native probe and SALU equal. Float
-   divisions: exact rewrites are almost never possible (of the exe's 99
-   divisions by a constant in memory, 1 is `x / 2^n`; 73 are `2^n / x`).
-2. Cores pinned (platform/vita/cores.c): the game's thread on user core 0,
-   every pthread_create'd thread on core 2 (`--wrap=pthread_create`),
-   core 1 kept for a render thread (point 3, not started). The game
-   thread cannot be split: its steps are sequential.
-Measured on the console (2026-11-01, PROF=1, `traces/vita_prof_2026-11-01_fast.log`):
-race windows #9-#11, 5 300 triangles a frame: one step 18.5-18.9 ms (was 35-40),
-game thread 55-68 ms a frame (was 130-148), 11.7-13.8 fps (was 5.8-6.7), still
-3.6-5 steps a frame (catch-up: a step must cost under 16.7 ms to keep up). The
-ARM clock read 500 MHz this time (444 before): about 1.8x from the code itself.
-Our rendering 8-9 ms a frame (xform + draw); the PROF entry probe 8 ms a frame.
-Cores: the game thread on core 0, 2 threads on core 2 (log).
-Ideas not started: a render thread on core 1 (src/dx6 records, the thread
-replays: ~10-15 ms of a 150 ms race frame); HLE of hot guest functions
-(a design change, M6 "portable"), which needs a per-function profile first.
-
-**Where it stood:** step 1 done (`traces/window_probe`,
-`traces/window_replay_salu`: equal to their baselines). Step 2 done:
-`make -C platform/linux static OUT=../../build/linux_static GUEST=...`
-links the 31 lifts in (`ld -r`, `objcopy --localize-hidden`, a table
-`static_mods.c`); with the 128 MB window probe, SALU and menus equal their
-baselines (`traces/static_*`), the DLLs packed from `0x01600000`, 0
-fallback miss. The binary: 43.9 MB of text, 28 MB of bss (x86-64 -O1).
-Step 3 started: licence settled (owner: the Vita binary links vitaGL /
-vitaShaRK / SceShaccCgExt, rules.md #11 exception, GPL-3.0 when
-distributed). gfx_gl.c moved to `platform/gl/` behind `gl_host.h` (probe
-natively: trace equal, 7 shots pixel-identical to `traces/gl_native2`).
-The lift and all of `src/` compile for ARM unchanged; win32hle needed
-PCR-21. `platform/vita/` (main, hal_vita, Makefile) written. The first full
-cross build: 6 min 30 (-j10); links with `-lstdc++` (vitaShaRK is C++)
-and PCR-21 grown by `popen` and `hle_ws_poll`. **`build/vita/sr2.vpk`
-exists (21 MB)**: text 35.4 MB, bss 30.2 MB (a 16 MB static RGBA buffer
-of src/dx6 among it), newlib heap 192 MB. Not run anywhere yet. Next: the
-owner installs it (README.md: `ux0:data/sr2` = the game folder,
-`libshacccg.suprx`) and sends `ux0:data/sr2/sr2.log`. Unknown until the
-console runs it: paths (`C:` mapped to `ux0:data/sr2`), thread stacks
-(pthread defaults), memory (224 MB heap + vitaGL + ~50 MB of code),
-vitaGL's GLSL, the per-frame back-buffer read-back's cost, speed.

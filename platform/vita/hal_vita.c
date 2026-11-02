@@ -8,14 +8,11 @@
 #include "hal.h"
 #include "gl_host.h"
 #include "prof.h"
+#include "vita.h"
 
-const uint8_t *sr2_harness_keys(void);   /* platform/common/harness.c */
-void sr2_harness_play_keys(const uint8_t *keys);
-
-static uint8_t keys[256];
+static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
 static SceCtrlData pad;                 /* the last read, for hal_pad_state */
 static int gl_ready;
-
 
 int hal_init(const char *title)
 {
@@ -30,7 +27,7 @@ int hal_init(const char *title)
     vglSetFragmentBufferSize(2048u * 1024u);
     vglSetUSSEBufferSize(128u * 1024u);
     vglSetParamBufferSize(16u * 1024u * 1024u);
-    vglInitExtended(0, 960, 544, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     vglWaitVblankStart(GL_FALSE);
     gl_ready = 1;
     fprintf(stderr, "[hal] vitaGL: %s\n", (const char *)glGetString(GL_VERSION));
@@ -172,7 +169,7 @@ const char *gl_host_shader_head(void)
 
 void gl_host_size(int *w, int *h)
 {
-    *w = 960, *h = 544;
+    *w = VITA_SCREEN_W, *h = VITA_SCREEN_H;
 }
 
 void gl_host_swap(void)
@@ -186,7 +183,6 @@ int hal_audio_open(void (*mix)(int16_t *out, int frames))   /* not yet on the Vi
     return -1;
 }
 
-void sr2_cores_pin_render(void);            /* cores.c */
 static SceUID render_thid = -1;
 void gl_host_render_thread(void)            /* every vitaGL call on core 1 */
 {
