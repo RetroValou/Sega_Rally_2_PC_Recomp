@@ -136,10 +136,21 @@ its context.
         menus, SALU (gate 1), arcade equal (`traces/pcr33_*`). ARM, 15 hottest
         (`arm_static.py`): 30 136 → 26 673 instructions (21 932 before PCR-32), icall
         216 → 0, memmove 2.
-  - [ ] **Next: the owner runs the PCR-33 packages on the console**:
-        `ux0:/sr2_bench_pcr33.vpk` (SRCH50002, → `out_arcade/run4`) then
-        `vita_bench.py diff run3 run4 --from 2500 --to 15000`; and
-        `ux0:/sr2_pcr33.vpk`, the normal build (pad controls), a race at normal pacing.
+  - [x] PCR-33 on the console (2026-11-02, `traces/vita_bench_pcr33/run4` against
+        `vita_bench_pcr32/run3`, race 2500-15000): gate 4.32 → 4.24, draw 19.53 → 19.09,
+        frame 24.63 → 24.12 ms (×0.979); traces equal. A small gain.
+  - [ ] **The title screen at ~6 fps** (owner: "7 fps"): bench steps 411-576, 166 frames,
+        draw 156 ms a frame, gate 0.4, render wait 23 ms. ❓ why: the 2D composition
+        (Lock/Unlock of a surface: readback, conversion, upload) suspected, not measured.
+        Next: the `--diagnostics` build on the title (its `[prof]` split: conv, read,
+        write, blit).
+  - [ ] Controls (owner, 2026-11-02): the stick feels slow to reach full lock on the Vita,
+        more direct with the PC's pad. Read statically: `0x444500` takes MGInput's
+        actions 4/5 (0..10000) to ±127 at `+0x54`, then the player's calibration
+        (deadzone and range at the input holder's `+0x1c`..); no ramp there 🔶. Same code
+        on both: suspects the Vita's latency (a frame of ~25-35 ms plus the render
+        thread's frame) ❓. To measure. Wanted: the d-pad steering (full lock), the right
+        stick as analog accelerator (up) and brake (down), in `hal_vita.c`.
   - [ ] Indirect calls: a binary search of ~11 000 entries, then each DLL's table, per
         call; a va → function cache (flushed on DLL load and unload), after measuring
         how many indirect calls a frame makes.
