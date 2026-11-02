@@ -55,7 +55,12 @@ its context.
       `-O0` and under UBSan: equal, no trap. clang 18 on the whole lift:
       undeclared calls across files (PCR-12), then 3 cosmetic warnings.
       Attract still to run.
-- [ ] Confirm or drop the candidates the coverage runs did not reach.
+- [x] The candidates the coverage runs did not reach: read 2026-11-02
+      (`study/tools/candidates_read.py` → `study/candidates/reading.txt`, 🔶, 2 547
+      starts). Called 92, taken 847, jump-only 235, all lifted. Not lifted, 43, none
+      with a direct call, a jump or an aligned word pointing at it: 39 no reference, 2
+      inside a function, 2 get-eip. Not seen by this reading: unaligned or computed
+      addresses; a native fallback miss would log those.
 - [ ] **Start-up code**: the hook installs at the first DirectInput call,
       so what runs before (WinMain's start, the first initialisation) is
       neither substituted nor measured. A proxy loaded at process start
@@ -76,8 +81,10 @@ its context.
       draw fewer), the new one never does (one step per drawn frame, as
       lockstep means); their baselines rewritten, natively equal. Attract
       3 669-5 933 s under load (was > 7 200).
-- [ ] Trace regions and the noise map express pointers into DLLs relative to
-      their module.
+- [x] Pointers into DLLs in the traces: measured, not changed (2026-11-02,
+      `traces/integrity/ptr_probe`, probe at step 1800, one run): of the masked words,
+      4 of 2 148 in the exe's data and 0 of 125 in car 0 point into a game DLL. Too few
+      to justify a hook change and a requalification; the owner may ask otherwise.
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
       before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
       MEvent are never loaded; MStream: M5 above.

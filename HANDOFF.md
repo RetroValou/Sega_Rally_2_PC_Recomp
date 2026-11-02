@@ -68,7 +68,7 @@ time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 **Paused 2026-11-02 (owner: quota):** the Vita work resumes at study/vita-optimisation.md « Planned optimisations », step 1; a full native regression was started (`build/regress_2026-11-02.txt`).
 
-3. TODO.md « Later: M2's leftovers » (being finished, owner 2026-11-02). A whole-lift build at `-O1` with UBSan takes 10.6 GB in one `cc1`: on 2026-11-02 it filled this 15 GB PC and the OOM killer took VS Code with it. UBSan builds now run at `-O0` in a `systemd-run` scope with a memory cap.
+3. TODO.md « Later: M2's leftovers » (being finished, owner 2026-11-02): candidates read, DLL pointers measured; `integrity.py` now covers the DLLs (run in progress). A whole-lift build at `-O1` with UBSan takes 10.6 GB in one `cc1`: on 2026-11-02 it filled this 15 GB PC and the OOM killer took VS Code with it. UBSan builds now run at `-O0` in a `systemd-run` scope with a memory cap.
 4. M6 (the Vita: a per-function profile first), M7, then the final polish
    (#21, #26, widescreen details).
 
