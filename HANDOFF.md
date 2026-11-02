@@ -60,7 +60,7 @@ any resolution of the patcher's table.
 
 **Vita, 2026-11-02:** the freezes since the render thread are settled (a lost
 `pthread_cond` wake-up; gfx_thread.c polls; no stall in the owner's next log).
-Per-function probes are in (PCR-30, 30 patches now). A race measured on the console:
+Per-function probes are in (PCR-30). A race measured on the console:
 81 ms a frame, the steps 57 ms, the drawing walk 18; `0x478390` alone is 28.75 % of all
 time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
@@ -70,7 +70,7 @@ time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 **Paused 2026-11-02 (owner: quota):** the Vita work resumes at study/vita-optimisation.md « Planned optimisations », step 1; a full native regression was started (`build/regress_2026-11-02.txt`).
 
-3. TODO.md « Later: M2's leftovers » (being finished, owner 2026-11-02): candidates read, DLL pointers measured, start-up compared by what it leaves (`tests/oracle/startstate.py`: nothing unexplained), unexecuted modules settled; lifted-C hygiene done (PCR-31); left: `integrity.py` on `attract` (run in progress). A whole-lift build at `-O1` with UBSan takes 10.6 GB in one `cc1`: on 2026-11-02 it filled this 15 GB PC and the OOM killer took VS Code with it. UBSan builds now run at `-O0` in a `systemd-run` scope with a memory cap.
+3. M2's leftovers: all closed 2026-11-02 (TODO.md), but the pointers into DLLs, measured and left (4 of 2 148 masked words). A whole-lift UBSan build at `-O1` takes 10.6 GB in one `cc1`, which killed VS Code that day: such builds run at `-O0` under a `systemd-run` memory cap.
 4. M6 (the Vita: a per-function profile first), M7, then the final polish
    (#21, #26, widescreen details).
 

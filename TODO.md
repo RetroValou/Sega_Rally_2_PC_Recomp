@@ -43,10 +43,9 @@ its context.
       (🔶, none reached), and every module's CreateThread starts →
       `thread_starts.txt` (proof thread-start). Not seen: the start-up
       code (item below).
-- [ ] **Code integrity** (oracle): code sections late in a run equal the file.
-      `tests/oracle/integrity.py`: probe and SALU, `.text` and `.sr2` equal
-      to the file but for the hook's int3 sites (2026-10-25); attract and
-      the DLLs (M2b) still to check.
+- [x] **Code integrity**: `tests/oracle/integrity.py` on `menus`, `arcade`, `attract`,
+      the exe and 17 DLLs (2026-11-02): 0 bytes changed in known code; docs/game/runtime.md
+      § Code integrity. The first run's alarms were the tool's (pefile skips relocations).
 - [x] **Lifted-C hygiene**: gcc and clang warnings, `-O0`, UBSan. Probe and SALU earlier
       (2026-10-26; PCR-11, PCR-12). Attract natively, 2026-11-02: at `-O0` equal (31 701
       steps, 417 s); under UBSan at `-O0` it trapped on `neg` (PCR-31), then equal, 1 001 s

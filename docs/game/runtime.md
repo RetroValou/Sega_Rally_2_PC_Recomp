@@ -192,11 +192,19 @@ which thread each of these runs.
 
 ## Code integrity ✅
 
-The exe writes none of its code at run time (2026-10-25,
-`tests/oracle/integrity.py`, probe and SALU): `.text` (603 850 bytes) and
-the patcher's `.sr2` (2 030 bytes), dumped one step before the end, equal
-the file but for the hook's own int3 sites. Not checked yet: the attract
-mode, the screen DLLs, MUSASHI.
+Neither the exe nor the DLLs checked write their known code at run time
+(`tests/oracle/integrity.py`, patched build, 2026-11-02, oracle runs of `menus`, `arcade`
+and `attract`; DLLs relocated to their base and compared at the end of each stay). The
+exe's `.text` (603 850 bytes) and 17 DLLs show no change in any function of `analysis/`
+or `study/candidates/`, the hook's int3 sites left out.
+
+What changes lies outside those functions, in the patcher's `.sr2` sections, so 🔶 its
+variables: exe 109-117 bytes (the first ones at `0x63c3b0`, past its last function, which
+ends at `0x63b6aa`), MGAudio 207, MGInput 1 130, MGameD3D 38-82, MGameGL 7-15. Code in
+`.sr2` that no list knows would be counted as data here.
+
+Modules not covered: those these three scenarios do not load, and those gone before the
+hook (`miscdll`, compared by what it leaves: § What start-up leaves).
 
 ## Floating point 🔶
 
