@@ -80,10 +80,13 @@ writes then still in it), draw 21.8, the render thread never waited for; the RNG
 the oracle for 11 494 steps. Since: the bench's writes buffered and timed apart
 (`harness`), the game's own ExitProcess closes it; the console's controls are an XInput
 pad (`hal_vita.c`); **PCR-32**, the x87 stack without shifting, exact natively (difftest
-378/378, probe, menus, SALU with gate 1, arcade). **Paused there (owner, 2026-11-02
-evening):** both bench packages are on the console's card; the owner runs before
-(SRCH51002, built from the runtime without PCR-32) then after (SRCH50002); resume with
-TODO.md « analyse the console's two benches », then PCR-32's cold recentring, PCR-33.
+378/378, probe, menus, SALU with gate 1, arcade). **Measured on the console
+(2026-11-02, `traces/vita_bench_pcr32`, arcade 2500-15000, one run each):** the step
+12.92 → 4.32 ms, draw 22.23 → 19.53, a frame (bench writes apart) 35.93 → 24.63 ms;
+both traces equal over every step. The drawing is now the larger half. Next: PCR-32's
+cold recentring, PCR-33, then the normal `.vpk` and a race at normal pacing.
+Which run is which: run3's sr2.log carries build 16:34:58 (build/vita_bench, after);
+run2 is the before package (the owner's order); run1 stopped at step 3012.
 
 3. M2's leftovers: all closed 2026-11-02 (TODO.md), but the pointers into DLLs, measured and left (4 of 2 148 masked words). Code integrity covers the exe and 19 DLLs: 0 bytes changed in known code. A whole-lift UBSan build at `-O1` takes 10.6 GB in one `cc1`, which killed VS Code that day: such builds run at `-O0` under a `systemd-run` memory cap.
 4. M6 (the Vita: a per-function profile first), M7, then the final polish

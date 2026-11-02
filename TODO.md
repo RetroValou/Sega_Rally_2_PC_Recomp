@@ -125,15 +125,11 @@ its context.
   - [x] The bench's own writes out of `gate` (1 MB buffers, a `harness` column) and the
         game's own ExitProcess closing it (arcade quits itself before `quit`).
   - [x] The console's controls as an XInput pad (`hal_vita.c`, 2026-11-02).
-  - [ ] The x87 stack without shifting: PCR-32 written, exact natively (difftest 378/378;
-        probe, menus, SALU with gate 1, arcade equal). On the console: bench "before"
-        (`build/vita_bench_before`, SRCH51002) against "after" (`build/vita_bench`).
-  - [ ] **Next (paused 2026-11-02, owner): analyse the console's two benches.** Both
-        packages are on the card (`ux0:/sr2_bench_before.vpk`, `ux0:/sr2_bench.vpk`); the
-        owner runs before (→ `out_arcade/run1`) then after (→ `run2`). Copy
-        `ux0:data/sr2/bench/out_arcade/` and `sr2.log` to `traces/vita_bench_pcr32/`; then
-        `vita_bench.py diff run1 run2 --from 2500 --to 15000` (gate, draw, harness) and
-        their traces (an exact change: equal); check `ux0:data/sr2` has no `*.play` left.
+  - [x] The x87 stack without shifting: PCR-32, exact natively (difftest 378/378;
+        probe, menus, SALU with gate 1, arcade equal) and on the console (2026-11-02,
+        `traces/vita_bench_pcr32`, arcade 2500-15000): step 12.92 → 4.32 ms, draw 22.23 →
+        19.53, frame 35.93 → 24.63 ms; both traces equal over every step. No `*.play`
+        left on the card. run1 stopped at step 3012 (a prefix of run2's trace).
   - [ ] PCR-32's recentring is inlined at every push and pop (`arm_static.py`: 21 932 →
         30 136 instructions in the 15 hottest, 292 cold memmove left): make
         `fp_st_recentre` noinline and cold, exact.

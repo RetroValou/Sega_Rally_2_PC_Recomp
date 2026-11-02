@@ -64,6 +64,14 @@ now at `st[7]`, as today); the shadow alike, or kept only where `fild qword` nee
 Gain: not known, the first thing to measure; the exe has 19 548 x87 instructions of
 290 127. Check: difftest, probe, SALU with gate 1, menus; then `--hotprobe`.
 
+**Measured on the console (2026-11-02, PCR-32, ✅ `vita_bench.py diff`, `arcade` in
+lockstep, frames 2500–15000, 12 489 frames, one run each, `traces/vita_bench_pcr32/`
+run2 before, run3 after):** the step (`gate`) 12.92 → **4.32 ms** mean (p95 17.69 →
+5.11), ×0.335; draw 22.23 → 19.53; a frame without the bench's writes 35.93 → 24.63 ms.
+The traces of both runs are equal over every step: exact on the ARM as on the PC.
+The drawing walk is now the larger half. In normal pacing 🔶 (model above, S = 4.3,
+D ≈ 20.3): a frame ≈ D / (1 − S/16.7) ≈ 27 ms, about 36 fps; to measure with a race.
+
 ### 2. `0x478390` and its family natively (HLE, exact, days; a design change first)
 
 `0x478390` is the best candidate there is. Measured with opponents: no write outside
