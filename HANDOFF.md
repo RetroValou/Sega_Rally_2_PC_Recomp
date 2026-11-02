@@ -64,6 +64,8 @@ time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 ## Next, in order
 
+**Paused 2026-11-02 (owner: quota):** the Vita work resumes at study/vita-optimisation.md « Planned optimisations », step 1; a full native regression was started (`build/regress_2026-11-02.txt`).
+
 1. **M4**: one scenario per ADV demo (as `tests/oracle/scenarios/car/`),
    two oracle runs each, baselines, then natively.
 2. **M5**: every screen in play mode, the player's keys as messages, the
