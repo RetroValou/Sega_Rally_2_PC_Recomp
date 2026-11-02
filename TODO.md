@@ -44,7 +44,7 @@ its context.
       `thread_starts.txt` (proof thread-start). Not seen: the start-up
       code (item below).
 - [x] **Code integrity**: `tests/oracle/integrity.py` on `menus`, `arcade`, `attract`,
-      the exe and 17 DLLs (2026-11-02): 0 bytes changed in known code; docs/game/runtime.md
+      `champ10_1`, the exe and 19 DLLs (2026-11-02): 0 bytes changed in known code; docs/game/runtime.md
       § Code integrity. The first run's alarms were the tool's (pefile skips relocations).
 - [x] **Lifted-C hygiene**: gcc and clang warnings, `-O0`, UBSan. Probe and SALU earlier
       (2026-10-26; PCR-11, PCR-12). Attract natively, 2026-11-02: at `-O0` equal (31 701
