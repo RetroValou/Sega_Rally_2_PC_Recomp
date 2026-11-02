@@ -104,8 +104,13 @@ PROFLD   := $(if $(PROF_DEF),$(WRAPS))
 
 all: $(OUT)/sr2.vpk
 
-$(OUT)/sr2.elf: $(OBJS)
-	$(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(PROFLD) $(ARCH) -O2 -o $@ $^ $(LIBS)
+# linked again with pad.c's 8 KB when the code segment leaves vita-elf-create
+# no room at its end (elf_room.sh)
+LINK := $(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(PROFLD) $(ARCH) -O2
+$(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o
+	$(LINK) -o $@ $(OBJS) $(LIBS)
+	sh elf_room.sh $@ $(PREFIX)readelf || { echo "[vita] no room after the code segment: linked again with 8 KB of padding"; \
+	  $(LINK) -Wl,--undefined=sr2_elf_pad -o $@ $(OBJS) $(OBJ)/pad.o $(LIBS) && sh elf_room.sh $@ $(PREFIX)readelf; }
 $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
@@ -180,7 +185,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
 

@@ -187,6 +187,9 @@ its context.
           modules). Linux, the Vita's options: no miss, the trace equal to the oracle's
           over the scenario (Options → Device Settings → RETURN, `traces/device_*`), menus
           equal. With a pad (the Vita): not run.
+    - [ ] On the console: `ux0:/sr2_fast.vpk` (SRCH80002, to play) and
+          `ux0:/sr2_fast_diag_bench.vpk` (SRCH20002, replays `arcade` alone → `out_arcade/run5`,
+          its `[prof]` lines in sr2.log). Not run.
     - [ ] ❓ The card's SR2.CFG ends with two more [Display] sections (`Resolution=1280x800`,
           `Resolution=640x480`, lower-case x: not the game's writing); who wrote them.
   - [ ] Indirect calls: a binary search of ~11 000 entries, then each DLL's table, per

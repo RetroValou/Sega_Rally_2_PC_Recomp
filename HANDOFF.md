@@ -98,7 +98,7 @@ sorted by texture behind `--fast-inaccuracy` (`build/vita_fast`). Then the Optio
 a patcher return address the lift lacked (patch_sites.py seeds base-relative jumps now).
 The owner wants two packages: `--fast-inaccuracy` and `--fast-inaccuracy --diagnostics
 --bench`; build_vita.py runs setup_vita.py first; the Vita Makefile tracks the lift's
-options (lift.flag, mods.flag). Next: the console with those two (TODO.md M6). The game caps itself at 60 fps (the gate spins on
+options (lift.flag, mods.flag). Both are on the card (`ux0:/sr2_fast.vpk`, `ux0:/sr2_fast_diag_bench.vpk`); the link redone with padding when vita-elf-create has no room (elf_room.sh). Next: the console with those two (TODO.md M6). The game caps itself at 60 fps (the gate spins on
 QueryPerformanceCounter); only the bench, in lockstep, runs unpaced. Vsync stays off
 (owner: later). pcrecomp's difftest.py needs `-lm` here: `RECOMP_CC` a gcc wrapper.
 Which run is which: run3's sr2.log carries build 16:34:58 (build/vita_bench, after);
