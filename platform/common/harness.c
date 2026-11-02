@@ -151,12 +151,16 @@ static const win32hle_shim clock_shims[] = {
  *        end of the frame, the message pump)
  * wait : of the three, the time the game waited for the render thread
  *        (platform/gl/gfx_thread.c), so a GPU-bound frame shows as such.
+ * harness: the harness's own work in the frame (the trace's line, the
+ *        scenario's commands), taken out of gate; the bench line's own write
+ *        falls between two frames and is in none. The trace, the events and
+ *        the CSV get 1 MB buffers: a memory card's write blocks the game. 
  * One line per frame in <out>/bench.csv (microseconds), a summary in
  * <out>/bench.txt at the quit and every 600 frames in the log. */
 extern volatile uint64_t sr2_render_wait_us;    /* platform/gl/gfx_thread.c */
 static FILE *bench_csv;
-static uint64_t b_frame, b_step, b_draw, b_wait;
-static uint64_t b_sum[4], b_win[4];
+static uint64_t b_frame, b_step, b_draw, b_wait, b_harness;
+static uint64_t b_sum[5], b_win[5];
 static uint32_t b_n, b_wn;
 
 static uint64_t now_us(void)
@@ -170,18 +174,20 @@ static void bench_line(FILE *f, const char *what, const uint64_t *s, uint32_t n)
 {
     if (!n)
         return;
-    fprintf(f, "%s frames %u | ms per frame: pre %.3f gate %.3f draw %.3f total %.3f | render wait %.3f\n", what, n,
-            s[0] / 1e3 / n, s[1] / 1e3 / n, s[2] / 1e3 / n, (s[0] + s[1] + s[2]) / 1e3 / n, s[3] / 1e3 / n);
+    fprintf(f, "%s frames %u | ms per frame: pre %.3f gate %.3f draw %.3f total %.3f | render wait %.3f | harness %.3f\n",
+            what, n, s[0] / 1e3 / n, s[1] / 1e3 / n, s[2] / 1e3 / n, (s[0] + s[1] + s[2]) / 1e3 / n, s[3] / 1e3 / n,
+            s[4] / 1e3 / n);
 }
 
 static void bench_frame(void)                  /* at a frame's entry: the frame before is complete */
 {
     uint64_t t = now_us(), w = sr2_render_wait_us;
     if (b_frame && b_step > b_frame && b_draw > b_step) {
-        uint64_t v[4] = { b_step - b_frame, b_draw - b_step, t - b_draw, w - b_wait };
-        fprintf(bench_csv, "%u,%u,%llu,%llu,%llu,%llu\n", n_frames - 1, T.frame, (unsigned long long)v[0],
-                (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3]);
-        for (int i = 0; i < 4; i++)
+        uint64_t gate = b_draw - b_step, h = b_harness < gate ? b_harness : gate;
+        uint64_t v[5] = { b_step - b_frame, gate - h, t - b_draw, w - b_wait, h };
+        fprintf(bench_csv, "%u,%u,%llu,%llu,%llu,%llu,%llu\n", n_frames - 1, T.frame, (unsigned long long)v[0],
+                (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3], (unsigned long long)v[4]);
+        for (int i = 0; i < 5; i++)
             b_sum[i] += v[i], b_win[i] += v[i];
         b_n++;
         if (++b_wn == 600) {
@@ -192,8 +198,8 @@ static void bench_frame(void)                  /* at a frame's entry: the frame 
             b_wn = 0;
         }
     }
-    b_frame = t;
-    b_step = b_draw = 0;
+    b_frame = now_us();                     /* the line's own write is in no part */
+    b_step = b_draw = b_harness = 0;
     b_wait = w;
 }
 
@@ -334,6 +340,21 @@ static void take_shot(const char *name)
     sr2t_event(&T, "shot %s%s", name, i == 12000 ? " TIMEOUT" : "");
 }
 
+/* the game ends itself (ExitProcess) before the scenario's quit: the same
+ * close as a quit, so nothing written is lost */
+static void on_exit_process(int code)
+{
+    (void)code;
+    bench_close();
+    sr2t_close(&T);
+    dxrec_flush();
+#ifdef SR2_HOTPROBE
+    sr2hp_dump();
+#endif
+    if (sr2_harness_quit_hook)
+        sr2_harness_quit_hook();
+}
+
 static void on_step(void)
 {
     char shot[SR2T_NAME];
@@ -379,9 +400,13 @@ void recomp_enter_watch(uint32_t va, uint32_t caller)
     if (va == STEP_ADDR && caller == GATE_FUNC) {
         if (!game_tid)
             game_tid = hle_thread_id();
-        if (bench_csv && !b_step)
+        if (bench_csv && !b_step) {
             b_step = now_us();
-        on_step();
+            on_step();
+            b_harness += now_us() - b_step;
+        } else {
+            on_step();
+        }
     }
     if (va == FRAME_ADDR) {
         if (bench_csv)
@@ -442,7 +467,14 @@ void sr2_harness_start(void)
             fprintf(stderr, "[harness] cannot write %s\n", path);
             exit(3);
         }
-        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us\n");
+        setvbuf(bench_csv, NULL, _IOFBF, 1 << 20);
+        /* src/trace is the hook's too (rules.md #19, #30): its files get the
+         * large buffers here, flushed first (only a header is written yet) */
+        fflush(T.trace);
+        setvbuf(T.trace, NULL, _IOFBF, 1 << 20);
+        fflush(T.events);
+        setvbuf(T.events, NULL, _IOFBF, 1 << 20);
+        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us\n");
         watch(DRAW_ADDR);
     }
     for (int i = 0; i < T.ncounters; i++)
@@ -466,5 +498,6 @@ void sr2_harness_start(void)
     sr2t_event(&T, "native harness: scenario %s, %d commands, %d regions, %d counters, clock %s%s",
                scen, T.ncmds, T.nregions, T.ncounters, T.lockstep ? "lockstep" : "real", bench_csv ? ", bench" : "");
     dx6_now = harness_now;
+    hle_on_exit = on_exit_process;
     active = 1;
 }

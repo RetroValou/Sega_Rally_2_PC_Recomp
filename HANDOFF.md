@@ -56,7 +56,7 @@ profiler (`--diagnostics`, `SR2_SAMPLE=1`); not yet run on the console; the diag
 (`build/vita_diag/sr2.vpk`, SRCH90002) for the owner to try. Played: keyboard, XInput pad, sound,
 any resolution of the patcher's table.
 
-**pcrecomp**: 31 local patches (patches/modification_pc_recomp.md).
+**pcrecomp**: 32 local patches (patches/modification_pc_recomp.md).
 
 **Vita, 2026-11-02:** the freezes since the render thread are settled (a lost
 `pthread_cond` wake-up; gfx_thread.c polls; no stall in the owner's next log).
@@ -75,6 +75,13 @@ ARM code of hot functions does (846 memmove of 1 203 calls in the 15 hottest: th
 stack). Not run on the console yet: next, the owner runs `arcade` twice, then step 1 of
 study/vita-optimisation.md « Planned optimisations » (x87 stack), measured with both.
 The owner accepts that the Vita's run does not equal the PC's (portable float mode).
+First console bench (`traces/vita_bench_2026-11-02`, race): gate 25.1 ms (the trace's
+writes then still in it), draw 21.8, the render thread never waited for; the RNG equal to
+the oracle for 11 494 steps. Since: the bench's writes buffered and timed apart
+(`harness`), the game's own ExitProcess closes it; the console's controls are an XInput
+pad (`hal_vita.c`); **PCR-32**, the x87 stack without shifting, exact natively (difftest
+378/378, probe, menus, SALU with gate 1, arcade). Next: the console's bench before
+(SRCH51002, built from the runtime without PCR-32) and after (SRCH50002).
 
 3. M2's leftovers: all closed 2026-11-02 (TODO.md), but the pointers into DLLs, measured and left (4 of 2 148 masked words). Code integrity covers the exe and 19 DLLs: 0 bytes changed in known code. A whole-lift UBSan build at `-O1` takes 10.6 GB in one `cc1`, which killed VS Code that day: such builds run at `-O0` under a `systemd-run` memory cap.
 4. M6 (the Vita: a per-function profile first), M7, then the final polish

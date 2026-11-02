@@ -1,0 +1,129 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -54,7 +54,12 @@
+  * like __ftol receive their argument on the FPU stack from the caller, and the
+  * control word persists across calls. A per-function local stack would make every
+  * cross-call FPU value read as 0. */
+-extern double   g_st[8];
++/* g_st is a window of 8 slots sliding over a larger buffer (fp_push_impl):
++ * g_st[0..7] reads and writes st(0)..st(7) as an array did. */
++#define RECOMP_ST_BUF 256
++extern double   g_st_buf[RECOMP_ST_BUF];
++extern int      g_st_off;
++#define g_st (g_st_buf + g_st_off)
+ extern int      g_fp_top;
+ extern uint16_t g_fpu_cw;
+ 
+@@ -1023,21 +1028,47 @@
+ #else
+ #define RECOMP_SHARED_DATA __attribute__((weak))
+ #endif
+-RECOMP_SHARED_DATA int64_t g_st_i64[8] = {0};
++/* The stack without shifting (PCR-32). A push used to move st(0..6) to
++ * st(1..7) and a pop st(1..7) to st(0..6), both arrays each time: two
++ * memmove calls per fld or fstp on a host without wide moves (the PS Vita).
++ * Now st(i) is g_st_buf[g_st_off + i]: a push lowers g_st_off, a pop raises
++ * it and clears the slot that becomes st(7), as the pop did; the old st(7)
++ * a push drops lies past the window, never read. The same values in st(0..7)
++ * after every operation, so the same results. The window is moved back to
++ * the middle when it reaches an end (an unbalanced stack, or a long run of
++ * pushes or pops). The shadow slides with it. */
++/* Defined once by the host's runtime (host_lite.c), not here: a weak copy in
++ * each module would give every DLL lift built with hidden symbols a stack of
++ * its own, where the x87 has one (the shadow g_st_i64 used to be per module
++ * that way; now it is shared as well). */
++extern int64_t g_st_i64_buf[RECOMP_ST_BUF];
++#define g_st_i64 (g_st_i64_buf + g_st_off)
++
++static inline void fp_st_recentre(void) {
++    const int mid = (RECOMP_ST_BUF - 8) / 2;
++    memmove(g_st_buf + mid, g_st_buf + g_st_off, 8 * sizeof(double));
++    memmove(g_st_i64_buf + mid, g_st_i64_buf + g_st_off, 8 * sizeof(int64_t));
++    g_st_off = mid;
++}
+ 
+ static inline void fp_push_impl(double* st, int* top, double val) {
+-    /* Shift stack down, push new value */
+-    for (int i = 7; i > 0; i--) { st[i] = st[i-1]; g_st_i64[i] = g_st_i64[i-1]; }
+-    st[0] = val;
+-    g_st_i64[0] = 0;
++    (void)st;                           /* always g_st */
++    if (g_st_off == 0)
++        fp_st_recentre();
++    g_st_off--;
++    g_st_buf[g_st_off] = val;
++    g_st_i64_buf[g_st_off] = 0;
+     (*top)++;
+ }
+ 
+ static inline double fp_pop_impl(double* st, int* top) {
+-    double val = st[0];
+-    for (int i = 0; i < 7; i++) { st[i] = st[i+1]; g_st_i64[i] = g_st_i64[i+1]; }
+-    st[7] = 0.0;
+-    g_st_i64[7] = 0;
++    (void)st;
++    double val = g_st_buf[g_st_off];
++    if (g_st_off + 8 >= RECOMP_ST_BUF)
++        fp_st_recentre();
++    g_st_off++;
++    g_st_buf[g_st_off + 7] = 0.0;
++    g_st_i64_buf[g_st_off + 7] = 0;
+     (*top)--;
+     return val;
+ }
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -26,7 +26,9 @@
+  * recomp_types.h declares these extern; exactly one translation unit defines
+  * them, and for a win32hle host that is here. (Mirrors native32.c.) */
+ uint32_t  g_eax, g_ecx, g_edx, g_esp, g_ebx, g_esi, g_edi, g_ebp;
+-double    g_st[8];
++double    g_st_buf[RECOMP_ST_BUF];         /* the x87 stack's window slides over it (PCR-32) */
++int64_t   g_st_i64_buf[RECOMP_ST_BUF];
++int       g_st_off = (RECOMP_ST_BUF - 8) / 2;
+ int       g_fp_top;
+ uint16_t  g_fpu_cw = 0x027F;
+ uint16_t  g_seg_cs, g_seg_ds, g_seg_es, g_seg_fs, g_seg_gs, g_seg_ss;
+@@ -109,7 +111,7 @@
+     r->eax=g_eax; r->ecx=g_ecx; r->edx=g_edx; r->esp=g_esp;
+     r->ebx=g_ebx; r->esi=g_esi; r->edi=g_edi; r->ebp=g_ebp;
+     r->fs=g_fs_base; r->cur=g_cur_func;
+-    memcpy(r->st, g_st, sizeof g_st); r->fp_top=g_fp_top; r->fpu_cw=g_fpu_cw;
++    memcpy(r->st, g_st, 8 * sizeof(double)); r->fp_top=g_fp_top; r->fpu_cw=g_fpu_cw;
+     memcpy(r->mm, g_mm, sizeof g_mm);
+     PROBE_SAVE(r);
+ }
+@@ -117,7 +119,7 @@
+     g_eax=r->eax; g_ecx=r->ecx; g_edx=r->edx; g_esp=r->esp;
+     g_ebx=r->ebx; g_esi=r->esi; g_edi=r->edi; g_ebp=r->ebp;
+     g_fs_base=r->fs; g_cur_func=r->cur;
+-    memcpy(g_st, r->st, sizeof g_st); g_fp_top=r->fp_top; g_fpu_cw=r->fpu_cw;
++    memcpy(g_st, r->st, 8 * sizeof(double)); g_fp_top=r->fp_top; g_fpu_cw=r->fpu_cw;
+     memcpy(g_mm, r->mm, sizeof g_mm);
+     PROBE_LOAD(r);
+ }
+diff --git a/tools/lift/difftest.py b/tools/lift/difftest.py
+--- a/tools/lift/difftest.py
++++ b/tools/lift/difftest.py
+@@ -914,7 +914,9 @@
+ #include "recomp_types.h"
+ 
+ uint32_t g_eax, g_ecx, g_edx, g_esp, g_ebx, g_esi, g_edi, g_ebp;
+-double   g_st[8];
++double   g_st_buf[RECOMP_ST_BUF];
++int64_t  g_st_i64_buf[RECOMP_ST_BUF];
++int      g_st_off = (RECOMP_ST_BUF - 8) / 2;
+ int      g_fp_top;
+ /* Round to nearest, all exceptions masked, and precision control = double
+    (53-bit) rather than the x87 default of extended (64-bit).
+@@ -986,7 +988,7 @@
+     g_edx = 0x{regs['edx']:08X}u; g_ebx = 0x{regs['ebx']:08X}u;
+     g_esp = 0x{regs['esp']:08X}u; g_ebp = 0x{regs['ebp']:08X}u;
+     g_esi = 0x{regs['esi']:08X}u; g_edi = 0x{regs['edi']:08X}u;
+-    memset(g_st, 0, sizeof g_st); g_fp_top = 0;
++    memset(g_st_buf, 0, sizeof g_st_buf); memset(g_st_i64_buf, 0, sizeof g_st_i64_buf); g_st_off = (RECOMP_ST_BUF - 8) / 2; g_fp_top = 0;
+     memset(g_mm, 0, sizeof g_mm); memset(g_xmm, 0, sizeof g_xmm); g_mxcsr = 0x1F80;
+     out_eflags = 0;
+     case_{i}();

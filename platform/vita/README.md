@@ -34,8 +34,7 @@ How it differs from Linux: the guest's memory is a heap window (PCR-20),
 the DLL lifts are linked in, the float mode is portable (design D10: no
 SSE estimate of the host, so replays are "close", not bit-exact), no
 network (PCR-21: Winsock answers nothing), no sound yet
-(`hal_audio_open` answers none: DirectSound "no driver"), no joystick
-offered to the game.
+(`hal_audio_open` answers none: DirectSound "no driver").
 
 Speed (2026-11-01, a race): the lift at `-O2` with registers as locals and
 plain memory (the Makefile's defaults, parity checked on Linux), 32-bit
@@ -59,9 +58,12 @@ path no test has run). The
 application writes `ux0:data/sr2/sr2.log` from its first instruction on
 (it creates the folder): a missing exe is said there.
 
-Controls: d-pad arrows (UP gear down, DOWN gear up in a race), cross and
-START enter, circle escape, R accelerate, L brake, triangle view, left
-stick steers.
+Controls (2026-11-02): the console is one game pad, an Xbox pad to the target's
+xinput patch (`hal_vita.c`), and nothing as keys: left stick steers (analog), R
+accelerate and L brake (the triggers), cross shift up and confirm, square shift
+down, circle handbrake and back, triangle view, START start, SELECT back, the
+d-pad the menus (the patch's default bindings, `SR2.CFG` `[1P Controller]`;
+rebind them in the game's pad menus).
 
 ## The bench
 

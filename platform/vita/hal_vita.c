@@ -20,10 +20,9 @@ const uint8_t *sr2_harness_keys(void);   /* platform/common/harness.c */
 void sr2_harness_play_keys(const uint8_t *keys);
 
 static uint8_t keys[256];
+static SceCtrlData pad;                 /* the last read, for hal_pad_state */
 static int gl_ready;
 
-enum { DIK_ESCAPE = 0x01, DIK_RETURN = 0x1c, DIK_X = 0x2d, DIK_C = 0x2e, DIK_V = 0x2f,
-       DIK_UP = 0xc8, DIK_LEFT = 0xcb, DIK_RIGHT = 0xcd, DIK_DOWN = 0xd0 };
 
 int hal_init(const char *title)
 {
@@ -47,22 +46,10 @@ int hal_init(const char *title)
 
 void hal_pump(void)
 {
-    SceCtrlData pad;
     memset(&pad, 0, sizeof pad);
     sceCtrlPeekBufferPositive(0, &pad, 1);
-    memset(keys, 0, sizeof keys);
-    static const struct { unsigned button; uint8_t dik; } MAP[] = {
-        { SCE_CTRL_UP, DIK_UP }, { SCE_CTRL_DOWN, DIK_DOWN }, { SCE_CTRL_LEFT, DIK_LEFT }, { SCE_CTRL_RIGHT, DIK_RIGHT },
-        { SCE_CTRL_CROSS, DIK_RETURN }, { SCE_CTRL_START, DIK_RETURN }, { SCE_CTRL_CIRCLE, DIK_ESCAPE },
-        { SCE_CTRL_RTRIGGER, DIK_X }, { SCE_CTRL_LTRIGGER, DIK_C }, { SCE_CTRL_TRIANGLE, DIK_V },
-    };
-    for (size_t i = 0; i < sizeof MAP / sizeof *MAP; i++)
-        if (pad.buttons & MAP[i].button)
-            keys[MAP[i].dik] = 0x80;
-    if (pad.lx < 128 - 48)
-        keys[DIK_LEFT] = 0x80;
-    if (pad.lx > 128 + 48)
-        keys[DIK_RIGHT] = 0x80;
+    /* no keys: the console's controls are the game pad below; as keys too,
+     * circle would be escape (the race's pause) as well as B (handbrake) */
 #ifdef SR2_PROF
     /* the probe (src/hal/prof.h): SELECT alone, released, reports and opens a
      * new window; SELECT held with RIGHT / LEFT picks the next / previous
@@ -100,21 +87,50 @@ const uint8_t *hal_keyboard(void)
     return keys;
 }
 
+/* The console's controls as one game pad, which the target's xinput patch
+ * reads as an Xbox pad (src/dx6/xinput.c): the sticks analog, R and L as the
+ * triggers (accelerate and brake in the patch's default bindings), cross,
+ * circle, square, triangle where A, B, X, Y sit (shift up, handbrake and
+ * back, shift down, view), START and SELECT as Start and Back, the d-pad as
+ * the hat. None while a scenario plays (the harness's keys only, as Linux). */
+static int16_t stick(uint8_t v)                 /* 0..255, 128 centred */
+{
+    int a = ((int)v - 128) * 256;
+    return (int16_t)(a > 32767 ? 32767 : a < -32768 ? -32768 : a);
+}
+
 int hal_pad_count(void)
 {
-    return 0;
+    return sr2_harness_keys() ? 0 : 1;
 }
 
 int hal_pad_state(int i, hal_pad *out)
 {
-    (void)i, (void)out;
-    return 0;
+    static const unsigned BUTTONS[10] = {
+        SCE_CTRL_CROSS, SCE_CTRL_CIRCLE, SCE_CTRL_SQUARE, SCE_CTRL_TRIANGLE, 0, 0,
+        SCE_CTRL_SELECT, SCE_CTRL_START, 0, 0,   /* LB, RB and the stick clicks: none on the console */
+    };
+    static const int32_t HAT[3][3] = { { 31500, 0, 4500 }, { 27000, -1, 9000 }, { 22500, 18000, 13500 } };
+    if (i != 0 || sr2_harness_keys())
+        return 0;
+    memset(out, 0, sizeof *out);
+    out->axis[0] = stick(pad.lx);
+    out->axis[1] = stick(pad.ly);
+    out->axis[2] = pad.buttons & SCE_CTRL_RTRIGGER ? 32767 : 0;
+    out->axis[3] = stick(pad.rx);
+    out->axis[4] = stick(pad.ry);
+    out->axis[5] = pad.buttons & SCE_CTRL_LTRIGGER ? 32767 : 0;
+    for (int b = 0; b < 10; b++)
+        out->button[b] = BUTTONS[b] && (pad.buttons & BUTTONS[b]) ? 1 : 0;
+    int up = !!(pad.buttons & SCE_CTRL_UP), down = !!(pad.buttons & SCE_CTRL_DOWN);
+    int left = !!(pad.buttons & SCE_CTRL_LEFT), right = !!(pad.buttons & SCE_CTRL_RIGHT);
+    out->hat = HAT[1 - up + down][1 - left + right];
+    return 1;
 }
 
 const char *hal_pad_name(int i)
 {
-    (void)i;
-    return NULL;
+    return i == 0 ? "PS Vita" : NULL;
 }
 
 /* ---- gl_host.h: one vitaGL context, usable from any thread ---- */

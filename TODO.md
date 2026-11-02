@@ -119,10 +119,15 @@ its context.
   - [x] A bench on the console (2026-11-02, vita-optimisation.md A4): `--bench`, a
         scenario in lockstep timed per frame, `vita_bench.py`; `arm_static.py` counts
         the ARM code of hot functions. Linux: probe equal with it on. Console: not run.
-  - [ ] The owner runs the `arcade` bench twice on the current build (the noise, the
-        reference figures before step 1).
-  - [ ] The x87 stack without shifting (pcrecomp patch, exact); `arm_static.py`
-        before and after, the bench, `--hotprobe` again.
+  - [x] The `arcade` bench once on the console (2026-11-02, `traces/vita_bench_2026-11-02`,
+        owner: one run, the noise not measured): race 2500-15000, gate 25.1 ms (the trace's
+        writes still in it), draw 21.8, render wait 0.01; RNG equal to the oracle 11 494 steps.
+  - [x] The bench's own writes out of `gate` (1 MB buffers, a `harness` column) and the
+        game's own ExitProcess closing it (arcade quits itself before `quit`).
+  - [x] The console's controls as an XInput pad (`hal_vita.c`, 2026-11-02).
+  - [ ] The x87 stack without shifting: PCR-32 written, exact natively (difftest 378/378;
+        probe, menus, SALU with gate 1, arcade equal). On the console: bench "before"
+        (`build/vita_bench_before`, SRCH51002) against "after" (`build/vita_bench`).
   - [ ] The `g_icall_*` ring written at every indirect call (pcrecomp's debug aid):
         out of the normal Vita build if the bench shows it.
   - [ ] `0x478390` natively, 28.75 % of all time, then its family: design change

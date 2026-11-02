@@ -16,6 +16,7 @@ report: per frame, in ms, the mean, median and 95th percentile of
   gate  the step (in lockstep one per frame), the Present, the gate's spin
   draw  the drawing walk 0x63b9f5, the HUD, the end of the frame
   wait  of those, the game waiting for the render thread
+  harness  the harness's own work (the trace), already out of gate
 and the trace against the oracle's baseline (tests/oracle/expected/
 <scenario>.steps): the first step that differs. The Vita runs the portable
 float mode (design D10), so a difference from the oracle is expected and
@@ -42,8 +43,8 @@ from compare import read_trace  # noqa: E402
 SCENARIOS = ROOT / "tests" / "oracle" / "scenarios"
 PRISTINE = ROOT / "games" / "Raw_Comparison" / ".pristine"
 PACK = ROOT / "build" / "vita_bench_pack" / "bench"
-COLS = ("pre_us", "gate_us", "draw_us", "render_wait_us")
-NAMES = ("pre", "gate", "draw", "wait")
+COLS = ("pre_us", "gate_us", "draw_us", "render_wait_us", "harness_us")
+NAMES = ("pre", "gate", "draw", "wait", "harness")
 
 
 # ---------------------------------------------------------------- pack
@@ -104,12 +105,12 @@ def read_csv(run: Path, lo: int, hi: int) -> list[list[int]]:
     rows = []
     with open(run / "bench.csv") as f:
         head = f.readline().strip().split(",")
-        idx = [head.index(c) for c in COLS]
+        idx = [head.index(c) if c in head else -1 for c in COLS]     # harness_us: since 2026-11-02 evening
         step_i = head.index("step")
         for line in f:
             p = line.strip().split(",")
             if len(p) == len(head) and lo <= int(p[step_i]) <= hi:
-                rows.append([int(p[i]) for i in idx])
+                rows.append([int(p[i]) if i >= 0 else 0 for i in idx])
     return rows
 
 
