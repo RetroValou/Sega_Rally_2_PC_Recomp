@@ -25,7 +25,7 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M2b | closed 2026-10-26 (owner's re-plan); its leftovers in TODO.md « Later: M2's leftovers » |
 | **M3** | **closed 2026-11-01** (owner's decision, design.md §7): the lifted game natively on Linux (win32hle, SDL3, OpenGL), every scenario's trace equal to the oracle's; the small picture differences left (question #21's residue) accepted, for the final polish |
 | M4 | **met 2026-11-02**: gates 1 to 3 natively, parity build, this PC (`build/regress_2026-11-02.txt`, `traces/rg_*`): SALU 24/24 and its trace, the 19 CAR demos, the 12 ADV demos in `attract` |
-| **M5** | **next**; started: sound (validated by ear), XInput pad, widescreen done; every screen left; play-mode keys written, not tried by hand (native speed and MStream done 2026-11-02) |
+| M5 | **met 2026-11-02** (owner played the screens; the multiplayer fails, left to M7): sound (validated by ear), XInput pad, widescreen done; every screen left; play-mode keys written, not tried by hand (native speed and MStream done 2026-11-02) |
 | M6 | the PS Vita build (early, owner's request): boots, race 12–14 fps; paused until M6 (TODO.md M6) |
 | M7 | network: not before M6 |
 
@@ -68,7 +68,6 @@ time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 **Paused 2026-11-02 (owner: quota):** the Vita work resumes at study/vita-optimisation.md « Planned optimisations », step 1; a full native regression was started (`build/regress_2026-11-02.txt`).
 
-2. **M5**: every screen in play mode (and with them, the player's keys tried by hand).
 3. TODO.md « Later: M2's leftovers ».
 4. M6 (the Vita: a per-function profile first), M7, then the final polish
    (#21, #26, widescreen details).

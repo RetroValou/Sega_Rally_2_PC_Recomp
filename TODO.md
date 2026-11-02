@@ -17,8 +17,8 @@ gates; the hook and run.py are frozen during a phase and re-qualified
 - [x] Widescreen and resolutions (the target's patches): the render target
       at the game's size, the stretched Blt, the window centred
       (2026-11-01, 1280x720 and 1920x1080 checked by eye).
-- [ ] Every screen visited natively in play mode (championship, time
-      attack, records, options, replay gallery, 2P).
+- [x] Every screen visited natively in play mode: the owner played them on
+      2026-11-02, "ça marche bien"; only the multiplayer fails, left to M7.
 - [~] The player's keys as window messages in play mode: written 2026-11-02
       (hal_keyboard -> harness.c post_keys); scenarios unchanged, not tried by hand:
       a screen that reads WM_KEYDOWN (a name entry) should now answer.
