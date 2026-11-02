@@ -22,7 +22,7 @@ output folder and its own title ID, so they install side by side:
                                                     "[prof]" lines in ux0:data/sr2/sr2.log
   --fast-inaccuracy build/vita_fast     SRCH80002  + SR2_FAST_INACCURACY in every file:
                                                     for speed paths that give up exactness
-                                                    (design D10's portable mode); none yet
+                                                    (design D10's portable mode): opaque draws sorted by texture
   both             build/vita_fast_diag  SRCH70002
   --hotprobe       build/vita_hot        SRCH60002  --diagnostics + every lifted function
                                                     counted and sampled with its callees
@@ -91,7 +91,7 @@ def main() -> int:
     kind.add_argument("--release", action="store_true", help="the fastest build: no probe, link-time optimisation (LTO=1)")
     kind.add_argument("--hotprobe", action="store_true", help="--diagnostics + the time of every lifted function (HOTPROBE=1)")
     ap.add_argument("--fast-inaccuracy", action="store_true",
-                    help="SR2_FAST_INACCURACY everywhere: speed paths that give up exactness (none yet)")
+                    help="SR2_FAST_INACCURACY everywhere: speed paths that give up exactness (opaque draws sorted by texture)")
     ap.add_argument("--bench", action="store_true",
                     help="the bench mode: a scenario from ux0:data/sr2/bench/ replayed in lockstep and timed")
     ap.add_argument("--relift", action="store_true", help="lift every module again")
@@ -133,7 +133,7 @@ def main() -> int:
           f"  probe     {'on: [prof] and [hot] lines in sr2.log, ux0:data/sr2/hotprobe.txt' if args.hotprobe else 'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
           f"  bench     {'on: ux0:data/sr2/bench/bench.txt replayed, results in its out folder' if args.bench else 'off'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
-          f"  accuracy  {'SR2_FAST_INACCURACY defined (no inexact path yet)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
+          f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"
           f"  game data ux0:data/sr2: games/Raw_Comparison's files")
     return 0

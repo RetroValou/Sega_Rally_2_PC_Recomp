@@ -90,8 +90,12 @@ arcade equal); 15 hottest 30 136 → 26 673 ARM instructions; on the console onl
 (frame 24.63 → 24.12 ms, traces equal). Then (same evening): the title's 156 ms a frame was a GPU readback at every Lock of
 the back buffer; two exact shortcuts in src/dx6/d3d.c (Lock after a whole clear, Unlock
 unchanged), pictures equal; the d-pad steers, the right stick is an analog throttle and
-brake, `[pad]` logs the stick's travel. Packages on the card, not run. Next: the vitaGL
-pass (TODO.md M6). The game caps itself at 60 fps (the gate spins on
+brake, `[pad]` logs the stick's travel. Packages on the card, not run. Then the vitaGL pass: `scripts/setup_vita.py` builds vitaGL and its libraries
+at pinned commits with our flags (the Makefile links them), and gfx_gl.c caches the
+GL state (same pictures, 44 shots). Then (owner) the Vita at its screen's
+size, 960x544 or 724x544 only (platform/vita/resolution.c), and the opaque draws
+sorted by texture behind `--fast-inaccuracy` (`build/vita_fast`). Next: the console
+with the normal, fast and diagnostics packages (TODO.md M6 « vitaGL pass »). The game caps itself at 60 fps (the gate spins on
 QueryPerformanceCounter); only the bench, in lockstep, runs unpaced. Vsync stays off
 (owner: later). pcrecomp's difftest.py needs `-lm` here: `RECOMP_CC` a gcc wrapper.
 Which run is which: run3's sr2.log carries build 16:34:58 (build/vita_bench, after);

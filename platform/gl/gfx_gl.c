@@ -63,6 +63,59 @@ static GLint u_tex, u_has_tex, u_tex_alpha, u_blend, u_ckey, u_spec, u_fog, u_fo
 static GLuint textures[MAX_TEX];        /* hal id -> GL name; id 0 unused */
 static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (the format has alpha) */
 
+/* The GL state a draw leaves, so that the next draw only sets what differs
+ * (owner, 2026-11-02: vitaGL is the bottleneck at 16:9). The same state at
+ * every draw as setting it all, so the same picture. On vitaGL above all:
+ * glUseProgram marks every uniform dirty, so a draw that called it reserved
+ * and copied both uniform buffers again. Anything else that sets state
+ * (clear, read, write, present, texture uploads, the probe's shader) calls
+ * forget(), and the next draw sets everything again. Texture parameters
+ * belong to the texture: kept per texture, forgotten when it is uploaded. */
+enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE, U_N };
+static struct {
+    int valid;
+    GLuint tex;
+    int vp[4], sc[4];
+    float zr[2];
+    int blend, bsrc, bdst, ztest, zfunc, zmask, cull, cullface;
+} gc;
+static struct { uint8_t ok[U_N]; float v[U_N][4]; } uc;   /* the main program's uniforms, each once set */
+static int16_t tex_param[MAX_TEX][3];                       /* mag, min, wrap: -1 unknown */
+
+/* the held opaque draws (SR2_FAST_INACCURACY), drawn before anything else */
+#ifdef SR2_FAST_INACCURACY
+static void flush_held(void);
+#define FLUSH_HELD() flush_held()
+#else
+#define FLUSH_HELD() ((void)0)
+#endif
+
+static void forget(void)
+{
+    gc.valid = 0;
+}
+
+static void forget_texture(int id)
+{
+    tex_param[id][0] = tex_param[id][1] = tex_param[id][2] = -1;
+    gc.valid = 0;                                           /* its binding too */
+}
+
+static void set_u(int which, GLint loc, int n, float a, float b, float c, float d)
+{
+    float v[4] = { a, b, c, d };
+    if (uc.ok[which] && !memcmp(uc.v[which], v, sizeof v))
+        return;
+    memcpy(uc.v[which], v, sizeof v);
+    uc.ok[which] = 1;
+    if (n == 1)
+        p_glUniform1f(loc, a);
+    else if (n == 2)
+        p_glUniform2f(loc, a, b);
+    else
+        p_glUniform4f(loc, a, b, c, d);
+}
+
 enum { A_POS, A_DIFF, A_SPEC, A_UV, A_FOG };
 
 static const char *VS =
@@ -146,6 +199,8 @@ static GLuint program(const char *vs, const char *fs)
 /* the main program's uniforms (looked up again by the probe's "nodiscard" ablation) */
 static void main_uniforms(void)
 {
+    memset(uc.ok, 0, sizeof uc.ok);
+    gc.valid = 0;
     u_tex = p_glGetUniformLocation(prog, "u_tex");
     u_has_tex = p_glGetUniformLocation(prog, "u_has_tex");
     u_tex_alpha = p_glGetUniformLocation(prog, "u_tex_alpha");
@@ -204,13 +259,16 @@ int gfxgl_ready(void)
 
 void gfxgl_target(uint32_t w, uint32_t h)
 {
+    FLUSH_HELD();
     tw = w, th = h;
     if (state == 1 && gl_host_current())
         target_storage();
+    forget();
 }
 
 void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_MAX_TEX-1, gfx_thread.c's */
 {
+    FLUSH_HELD();
     if (!current() || id <= 0 || id >= MAX_TEX)
         return;
     if (!textures[id])
@@ -219,6 +277,7 @@ void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_
     for (int i = 0; i < w * h && !alpha; i++)
         alpha = rgba[4 * i + 3] != 255;
     tex_alpha[id] = (uint8_t)alpha;
+    forget_texture(id);
     glBindTexture(GL_TEXTURE_2D, textures[id]);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
@@ -226,16 +285,20 @@ void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_
 
 void gfxgl_texture_free(int id)
 {
+    FLUSH_HELD();
     if (id > 0 && id < MAX_TEX && textures[id] && current()) {
         glDeleteTextures(1, &textures[id]);
         textures[id] = 0;
+        forget_texture(id);
     }
 }
 
 void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z)
 {
+    FLUSH_HELD();
     if (!current())
         return;
+    forget();
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glViewport(0, 0, tw, th);
     glEnable(GL_SCISSOR_TEST);
@@ -281,7 +344,7 @@ static GLenum blend_factor(int d3d)
 
 static const GLenum CMP[] = { GL_ALWAYS, GL_NEVER, GL_LESS, GL_EQUAL, GL_LEQUAL, GL_GREATER, GL_NOTEQUAL, GL_GEQUAL, GL_ALWAYS };
 
-void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
     if (!current() || prim < 1 || prim > 6 || PROF_ABL(PROF_ABL_NODRAW))
@@ -289,15 +352,32 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
 #ifdef SR2_PROF
     prof_variant();
 #endif
-    p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, tw, th);
-    glEnable(GL_SCISSOR_TEST);
+    int full = !gc.valid;
+    if (full) {                         /* after anything else: the draw's whole state */
+        p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        glEnable(GL_SCISSOR_TEST);
+        p_glUseProgram(prog);
+        p_glUniform1i(u_tex, 0);
+        for (int a = A_POS; a <= A_FOG; a++)
+            p_glEnableVertexAttribArray((GLuint)a);
+        gc.tex = 0;
+        gc.valid = 1;
+    }
+    if (full || gc.vp[0] || gc.vp[1] || gc.vp[2] != (int)tw || gc.vp[3] != (int)th) {
+        glViewport(0, 0, tw, th);
+        gc.vp[0] = gc.vp[1] = 0, gc.vp[2] = (int)tw, gc.vp[3] = (int)th;
+    }
+    int sc[4] = { s->vp_x, (int)th - s->vp_y - s->vp_h, s->vp_w, s->vp_h };
     if (PROF_ABL(PROF_ABL_TINY))
-        glScissor(0, 0, 1, 1);
-    else
-        glScissor(s->vp_x, th - s->vp_y - s->vp_h, s->vp_w, s->vp_h);
-    glDepthRange(s->z_min, s->z_max);
-    p_glUseProgram(prog);
+        sc[0] = sc[1] = 0, sc[2] = sc[3] = 1;
+    if (full || memcmp(sc, gc.sc, sizeof sc)) {
+        glScissor(sc[0], sc[1], sc[2], sc[3]);
+        memcpy(gc.sc, sc, sizeof sc);
+    }
+    if (full || gc.zr[0] != s->z_min || gc.zr[1] != s->z_max) {
+        glDepthRange(s->z_min, s->z_max);
+        gc.zr[0] = s->z_min, gc.zr[1] = s->z_max;
+    }
     /* SR2_GFX_FAULT=notex: every draw untextured, a fault on purpose that the
      * shot comparison must catch (docs/testing: the deliberate fault) */
     static int notex = -1;
@@ -306,45 +386,83 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
         notex = f && !strcmp(f, "notex");
     }
     int t = !notex && s->texture > 0 && s->texture < MAX_TEX && textures[s->texture] && !PROF_ABL(PROF_ABL_NOTEX) ? s->texture : 0;
-    p_glUniform1f(u_has_tex, t ? 1.0f : 0.0f);
+    set_u(U_HAS_TEX, u_has_tex, 1, t ? 1.0f : 0.0f, 0, 0, 0);
     if (t) {
-        glBindTexture(GL_TEXTURE_2D, textures[t]);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, s->tex_linear_mag && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, s->tex_linear_min && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE);
-        p_glUniform1i(u_tex, 0);
-        p_glUniform1f(u_tex_alpha, tex_alpha[t] ? 1.0f : 0.0f);
+        if (gc.tex != textures[t]) {
+            glBindTexture(GL_TEXTURE_2D, textures[t]);
+            gc.tex = textures[t];
+        }
+        int16_t mag = s->tex_linear_mag && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
+        int16_t min = s->tex_linear_min && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
+        int16_t wrap = s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+        int16_t *tp = tex_param[t];
+        if (tp[0] != mag)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag), tp[0] = mag;
+        if (tp[1] != min)
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min), tp[1] = min;
+        if (tp[2] != wrap) {
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
+            glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
+            tp[2] = wrap;
+        }
+        set_u(U_TEX_ALPHA, u_tex_alpha, 1, tex_alpha[t] ? 1.0f : 0.0f, 0, 0, 0);
     }
-    p_glUniform1f(u_blend, (float)s->tex_blend);
-    p_glUniform1f(u_ckey, s->colorkey ? 1.0f : 0.0f);
-    p_glUniform1f(u_spec, s->specular ? 1.0f : 0.0f);
-    p_glUniform1f(u_fog, PROF_ABL(PROF_ABL_NOFOG) ? 0.0f : (float)s->fog);
-    p_glUniform4f(u_fog_color, (float)(s->fog_color >> 16 & 255) / 255.0f, (float)(s->fog_color >> 8 & 255) / 255.0f,
-                  (float)(s->fog_color & 255) / 255.0f, 1.0f);
-    p_glUniform2f(u_fog_range, s->fog_start, s->fog_end);
-    if (s->blend && !PROF_ABL(PROF_ABL_NOBLEND)) {
-        glEnable(GL_BLEND);
+    set_u(U_BLEND, u_blend, 1, (float)s->tex_blend, 0, 0, 0);
+    set_u(U_CKEY, u_ckey, 1, s->colorkey ? 1.0f : 0.0f, 0, 0, 0);
+    set_u(U_SPEC, u_spec, 1, s->specular ? 1.0f : 0.0f, 0, 0, 0);
+    set_u(U_FOG, u_fog, 1, PROF_ABL(PROF_ABL_NOFOG) ? 0.0f : (float)s->fog, 0, 0, 0);
+    set_u(U_FOG_COLOR, u_fog_color, 4, (float)(s->fog_color >> 16 & 255) / 255.0f, (float)(s->fog_color >> 8 & 255) / 255.0f,
+          (float)(s->fog_color & 255) / 255.0f, 1.0f);
+    set_u(U_FOG_RANGE, u_fog_range, 2, s->fog_start, s->fog_end, 0, 0);
+    int blend = s->blend && !PROF_ABL(PROF_ABL_NOBLEND);
+    if (full || gc.blend != blend) {
+        if (blend)
+            glEnable(GL_BLEND);
+        else
+            glDisable(GL_BLEND);
+        gc.blend = blend;
+        gc.bsrc = gc.bdst = -1;
+    }
+    if (blend && (gc.bsrc != s->src_blend || gc.bdst != s->dst_blend)) {
         glBlendFunc(blend_factor(s->src_blend), blend_factor(s->dst_blend));
-    } else
-        glDisable(GL_BLEND);
-    if (s->z_test) {
-        glEnable(GL_DEPTH_TEST);
-        glDepthFunc(CMP[s->z_func <= 8 ? s->z_func : 0]);
-    } else
-        glDisable(GL_DEPTH_TEST);
-    glDepthMask(s->z_write ? GL_TRUE : GL_FALSE);
+        gc.bsrc = s->src_blend, gc.bdst = s->dst_blend;
+    }
+    int ztest = s->z_test != 0;
+    if (full || gc.ztest != ztest) {
+        if (ztest)
+            glEnable(GL_DEPTH_TEST);
+        else
+            glDisable(GL_DEPTH_TEST);
+        gc.ztest = ztest;
+        gc.zfunc = -1;
+    }
+    int zfunc = s->z_func <= 8 ? s->z_func : 0;
+    if (ztest && gc.zfunc != zfunc) {
+        glDepthFunc(CMP[zfunc]);
+        gc.zfunc = zfunc;
+    }
+    int zmask = s->z_write != 0;
+    if (full || gc.zmask != zmask) {
+        glDepthMask(zmask ? GL_TRUE : GL_FALSE);
+        gc.zmask = zmask;
+    }
     /* clockwise as seen on the screen: the picture is shown the right way
      * up, so Direct3D's counter-clockwise is ours (y down there, y up here
      * flips both the coordinates and the viewer) */
-    if (s->cull) {
-        glEnable(GL_CULL_FACE);
-        glFrontFace(GL_CCW);
+    int cull = s->cull != 0;
+    if (full || gc.cull != cull) {
+        if (cull) {
+            glEnable(GL_CULL_FACE);
+            glFrontFace(GL_CCW);
+        } else
+            glDisable(GL_CULL_FACE);
+        gc.cull = cull;
+        gc.cullface = -1;
+    }
+    if (cull && gc.cullface != s->cull) {
         glCullFace(s->cull == 2 ? GL_FRONT : GL_BACK);
-    } else
-        glDisable(GL_CULL_FACE);
-    for (int a = A_POS; a <= A_FOG; a++)
-        p_glEnableVertexAttribArray((GLuint)a);
+        gc.cullface = s->cull;
+    }
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, sizeof *v, &v->x);
     p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->diffuse);
     p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->specular);
@@ -356,12 +474,101 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
         glDrawArrays(MODE[prim], 0, nv);
 }
 
+#ifdef SR2_FAST_INACCURACY
+/* Opaque draws sorted by texture (owner, 2026-11-02, --fast-inaccuracy only:
+ * the order changes, so pixels where two opaque draws meet at the same depth
+ * may differ). A run of consecutive draws with no blending, the depth test
+ * LESS or LESSEQUAL and depth writes on is held back, then drawn sorted by
+ * texture, in their own order within one texture. Any other draw, and any
+ * other call here (clear, read, write, present, a texture's upload or
+ * release, a resize), draws the run first. */
+enum { HELD_MAX = 2048 };
+typedef struct { hal_draw_state s; int prim, nv, ni, order; size_t v, i; } held_draw;
+static held_draw held[HELD_MAX];
+static int n_held;
+static hal_vertex *held_v;
+static uint16_t *held_i;
+static size_t cap_v, cap_i, used_v, used_i;
+
+static int sortable(const hal_draw_state *s)
+{
+    return !s->blend && s->z_test && s->z_write && (s->z_func == 2 || s->z_func == 4);
+}
+
+static int by_texture(const void *a, const void *b)
+{
+    const held_draw *x = a, *y = b;
+    if (x->s.texture != y->s.texture)
+        return x->s.texture < y->s.texture ? -1 : 1;
+    return x->order - y->order;
+}
+
+static void flush_held(void)
+{
+    if (!n_held)
+        return;
+    qsort(held, (size_t)n_held, sizeof *held, by_texture);
+    for (int k = 0; k < n_held; k++) {
+        const held_draw *h = &held[k];
+        draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
+    }
+    n_held = 0, used_v = used_i = 0;
+}
+
+static int grow(void **p, size_t *cap, size_t need, size_t size)
+{
+    if (need <= *cap)
+        return 1;
+    size_t c = *cap ? *cap : 4096;
+    while (c < need)
+        c *= 2;
+    void *q = realloc(*p, c * size);
+    if (!q)
+        return 0;
+    *p = q, *cap = c;
+    return 1;
+}
+
+void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+{
+    if (!sortable(s) || nv <= 0) {
+        flush_held();
+        draw_now(s, prim, v, nv, idx, ni);
+        return;
+    }
+    if (n_held == HELD_MAX)
+        flush_held();
+    size_t nidx = idx ? (size_t)ni : 0;
+    if (!grow((void **)&held_v, &cap_v, used_v + (size_t)nv, sizeof *held_v) ||
+        !grow((void **)&held_i, &cap_i, used_i + nidx, sizeof *held_i)) {
+        flush_held();
+        draw_now(s, prim, v, nv, idx, ni);
+        return;
+    }
+    held_draw *h = &held[n_held];
+    h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
+    h->v = used_v, h->i = used_i;
+    memcpy(held_v + used_v, v, (size_t)nv * sizeof *v);
+    if (nidx)
+        memcpy(held_i + used_i, idx, nidx * sizeof *idx);
+    used_v += (size_t)nv, used_i += nidx;
+    n_held++;
+}
+#else
+void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+{
+    draw_now(s, prim, v, nv, idx, ni);
+}
+#endif
+
 void gfxgl_read(uint8_t *rgba)
 {
+    FLUSH_HELD();
     if (!current()) {
         memset(rgba, 0, (size_t)tw * th * 4);
         return;
     }
+    forget();
     p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
     glReadPixels(0, 0, (GLsizei)tw, (GLsizei)th, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
@@ -384,10 +591,12 @@ void gfxgl_read(uint8_t *rgba)
 
 void gfxgl_write(const uint8_t *rgba)
 {
+    FLUSH_HELD();
     static GLuint tex;
     static const float QUAD[] = { -1, 1, 0, 1, 0, 0,  1, 1, 0, 1, 1, 0,  -1, -1, 0, 1, 0, 1,  1, -1, 0, 1, 1, 1 };
     if (!current())
         return;
+    forget();
     if (!tex) {
         glGenTextures(1, &tex);
         glBindTexture(GL_TEXTURE_2D, tex);
@@ -421,9 +630,11 @@ void gfxgl_write(const uint8_t *rgba)
 
 void gfxgl_present(void)
 {
+    FLUSH_HELD();
     static const float QUAD[] = { -1, -1, 0, 1, 0, 0,  1, -1, 0, 1, 1, 0,  -1, 1, 0, 1, 0, 1,  1, 1, 0, 1, 1, 1 };
     if (!current())
         return;
+    forget();
 #ifdef SR2_PROF
     static int sync = -1;
     if (sync < 0)

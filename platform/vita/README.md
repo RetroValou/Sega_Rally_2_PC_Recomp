@@ -19,7 +19,7 @@ output folder; `make -C platform/vita` alone is the normal build.
 | File | What |
 |---|---|
 | `main.c` | starts in `ux0:data/sr2` (the game's files, copied there by the user from their own install), stderr to `ux0:data/sr2/sr2.log`, the newlib heap (192 MB) and an 8 MB main stack |
-| `hal_vita.c` | the buttons as the game's keyboard (bindings of the test install), vitaGL's context for `platform/gl/gfx_gl.c` |
+| `hal_vita.c` | the console's controls as one game pad (XInput), vitaGL's context for `platform/gl/gfx_gl.c` |
 | `cores.c` | the game's thread on user core 0, the render thread (`platform/gl/gfx_thread.c`: every vitaGL call, and `src/dx6`'s vertex transform) on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
 | `bench.c` | `BENCH=1` (`build_vita.py --bench`): the bench mode, a scenario replayed in lockstep and timed (section « The bench ») |
@@ -41,6 +41,19 @@ plain memory (the Makefile's defaults, parity checked on Linux), 32-bit
 divisions (PCR-27), the game's thread on core 0 and the others on core 2
 (`cores.c`): a step 18.7 ms (was ~37), 12–14 fps. `PROF=1` builds the
 profiling version (`platform/common/prof.c`). Paused until M6 (TODO.md).
+
+**Resolution:** the Vita draws at its screen's size: 960x544 for 16:9 or
+724x544 for 4:3, the only two in Options → Graphic Settings (`resolution.c`
+rewrites the patch's size tables in guest memory; SR2.CFG's `[Display]
+Resolution` is set to 960X544 at start when it is neither, not in the bench).
+
+**vitaGL:** `python3 scripts/setup_vita.py` once (after VitaSDK): it fetches
+vitaGL, vitaShaRK, SceShaccCgExt and math-neon at pinned commits into
+`extern/vitagl/src/`, builds them with this project's vitaGL flags (each one's
+reason in the script) and installs them in `extern/vitagl/install/`, which the
+Makefile then links instead of VitaSDK's packages. `--check` reports, `--profile
+debug` builds vitaGL with its error log, `--force` rebuilds. Local changes to
+those sources go in `patches/vitagl/<name>-*.patch`, applied at fetch.
 
 **Licence:** this binary links vitaGL, vitaShaRK (LGPL-3.0) and
 SceShaccCgExt (GPL-3.0), the owner's exception to rules.md #11: it is

@@ -79,6 +79,10 @@ static const char *stem_of(const char *path, char *out, size_t n)
  * table, the stem matched without case */
 extern const struct { const char *stem; void (*init)(uint32_t, uint32_t, uint32_t); lookup_fn lookup; } sr2_static_mods[];
 
+/* a platform's look at a lifted DLL's image once mapped, before its DllMain
+ * (the PS Vita's resolution table: platform/vita/resolution.c); NULL: none */
+void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);
+
 int hle_module_loaded(const char *host_path, const pe_image *img)
 {
     char stem[64];
@@ -122,6 +126,10 @@ static int find_lift(const char *stem, char *out, size_t n)
     return found;
 }
 
+/* a platform's look at a lifted DLL's image once mapped, before its DllMain
+ * (the PS Vita's resolution table: platform/vita/resolution.c); NULL: none */
+void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);
+
 int hle_module_loaded(const char *host_path, const pe_image *img)
 {
     char stem[64], so[1200];
@@ -148,6 +156,8 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
     mods[nmods].pref = img->image_base;
     mods[nmods].entry = img->entry;
     nmods++;
+    if (sr2_module_mapped_hook)
+        sr2_module_mapped_hook(stem, img->base, img->span);
     int unresolved = recomp_pe_bind(img, hle_resolve_or_stub);
     fprintf(stderr, "[sr2] %s lifted at 0x%08X (%d imports stubbed); DllMain\n", stem, img->base, unresolved);
     uint32_t args[3] = { img->base, 1 /* DLL_PROCESS_ATTACH */, 0 };

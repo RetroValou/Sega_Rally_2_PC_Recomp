@@ -155,9 +155,32 @@ its context.
         left stick x seen (`[pad]`). Done (not run on the console): the d-pad steers at
         full lock, the right stick's y an analog accelerator / brake (`hal_vita.c`).
   - [ ] **vitaGL pass** (owner, 2026-11-02): the bottleneck at 16:9; menus sometimes cut
-        on the Vita. vitaGL fetched and built by setup.py (pinned, project flags); gfx_gl.c
-        for vitaGL (redundant state and uniforms, vertices without copies); sorting by
-        texture only behind `--fast-inaccuracy`.
+        on the Vita.
+    - [x] `scripts/setup_vita.py`: vitaGL, vitaShaRK, SceShaccCgExt, math-neon at pinned
+          commits (daytona's), built with this project's flags into `extern/vitagl/install`;
+          the Makefile links it when present.
+    - [x] gfx_gl.c's state cache: each draw sets only what changed (vitaGL's glUseProgram
+          dirtied every uniform: two uniform buffers reserved and copied per draw). Same
+          picture: 44 shots of probe, menus, SALU, arcade and the title 0 px differ.
+    - [ ] On the console: the normal package (`build/vita`) and the diagnostics one
+          (`build/vita_diag`) at 16:9: its `[prof]` lines (cpu waits on the gpu, draw,
+          swap) say whether the GPU or the CPU bounds the frame there.
+    - [ ] The menus cut on the Vita: not reproduced; ❓ vitaGL's vertex pool
+          (`vglSetVertexBufferSize`, 8 MB) or the scissor. A photo of the screen, and
+          sr2.log, would tell which.
+    - [ ] Vertices: vitaGL copies a client array once per draw when the attributes are
+          interleaved (custom_shaders.c `is_packed`); left as is.
+    - [x] Sorting draws by texture (owner: "dès maintenant pour tester"), behind
+          `--fast-inaccuracy` only: runs of opaque draws (no blend, z test LESS/LEQUAL,
+          z write) held and drawn sorted by texture. Linux: state equal (menus, arcade,
+          SALU), pictures changed by at most 45 px of 307 200 (RMSE ≤ 0.002, race shots),
+          menus 0 px. Package `build/vita_fast` (SRCH80002). Console: not run.
+    - [x] The Vita at its screen's size (owner): 960x544 (16:9) or 724x544 (4:3), only
+          those to choose (platform/vita/resolution.c: the patch's size tables rewritten in
+          guest memory, SR2.CFG's Resolution set to 960X544 when it is neither). Tested on
+          the target's file bytes (scratch test); console: not run.
+    - [ ] ❓ The card's SR2.CFG ends with two more [Display] sections (`Resolution=1280x800`,
+          `Resolution=640x480`, lower-case x: not the game's writing); who wrote them.
   - [ ] Indirect calls: a binary search of ~11 000 entries, then each DLL's table, per
         call; a va → function cache (flushed on DLL load and unload), after measuring
         how many indirect calls a frame makes.

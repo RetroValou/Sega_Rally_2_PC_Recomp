@@ -74,7 +74,12 @@ WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRE
 # nothing from libpthread.a by itself: without --undefined=pthread_cancel all
 # threads shared one copy (win32hle's machine lock included: the guest's
 # threads ran at once on one register file; the console, 2026-10-31).
-LIBS    := -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub \
+# vitaGL and its libraries from scripts/setup_vita.py (pinned commits, this
+# project's flags) when installed; else VitaSDK's packages
+VGL     := $(ROOT)/extern/vitagl/install
+VGL_INC := $(if $(wildcard $(VGL)/lib/libvitaGL.a),-I$(VGL)/include)
+VGL_LIB := $(if $(wildcard $(VGL)/lib/libvitaGL.a),-L$(VGL)/lib)
+LIBS    := $(VGL_LIB) -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub \
            -lSceKernelDmacMgr_stub -lSceKernelModulemgr_stub -lSceGxm_stub -lSceDisplay_stub \
            -lSceSysmodule_stub -lSceCommonDialog_stub -lSceCtrl_stub -lSceAppMgr_stub -lSceAppUtil_stub \
            -lSceIofilemgr_stub -lSceProcessmgr_stub -lScePower_stub -lSceTouch_stub -lSceLibKernel_stub \
@@ -84,9 +89,9 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF) $(BENCH_DEF)
+INC      := $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF) $(BENCH_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
-            $(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o \
+            $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
@@ -166,7 +171,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
 

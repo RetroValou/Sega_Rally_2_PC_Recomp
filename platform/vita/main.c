@@ -54,6 +54,11 @@ void sr2_sampler_start(void);           /* platform/common/sampler.c */
 void sr2_cores_pin_game(void);          /* cores.c */
 void sr2_bench_setup(void);             /* bench.c */
 
+void sr2_vita_resolutions_exe(uint32_t base, uint32_t span);           /* resolution.c */
+void sr2_vita_module_mapped(const char *stem, uint32_t base, uint32_t span);
+void sr2_vita_cfg_resolution(const char *path);
+extern void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);   /* modules.c */
+
 int main(void)
 {
     /* the folder and the log first, so that a missing game says so */
@@ -105,11 +110,19 @@ int main(void)
     sr2_harness_register();
     recomp_host_init();
     hle_set_drive('C', GAME_DIR);            /* the game sees C:\ */
+#ifndef SR2_BENCH
+    sr2_vita_cfg_resolution(GAME_DIR "/SR2.CFG");   /* the bench's files are its own */
+#endif
     fprintf(stderr, "[sr2] starting vitaGL (needs ur0:data/libshacccg.suprx)\n");
     hal_init("SEGA Rally Championship 2");
     if (recomp_host_boot_permissive(EXE)) {
         fprintf(stderr, "[sr2] cannot map %s/%s (copy the game there)\n", GAME_DIR, EXE);
         sceKernelExitProcess(1);
+    }
+    {                                       /* the Vita's two sizes (resolution.c) */
+        uint32_t pe = 0x400000u + *(uint32_t *)hle_ptr(0x40003cu);
+        sr2_vita_resolutions_exe(0x400000u, *(uint32_t *)hle_ptr(pe + 0x50u));
+        sr2_module_mapped_hook = sr2_vita_module_mapped;
     }
     sr2_sampler_start();                    /* the guest functions sampled, when asked (SR2_SAMPLE, PROF) */
 #ifdef SR2_BENCH
