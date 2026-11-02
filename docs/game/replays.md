@@ -122,7 +122,9 @@ shot 2 000 steps into each demo), with a baseline ✅ (2026-10-25,
 `tests/oracle/expected/attract.toml`): two runs identical (trace, 56
 events, 6 shots), the six demo loads at the steps above; 36–45 min a run
 beside other runs, ~28 min alone. Replay gate 3's ADV half (rules.md #25)
-compares against it.
+compares against it. ✅ Met natively 2026-11-02 (`traces/rg_attract`): trace equal over
+31 701 steps (RNG, cars 0-3), the six demos start at the steps above, AdvTelop.dll
+unloaded six times.
 
 ## The reference replay: SALU.SR2 ✅
 

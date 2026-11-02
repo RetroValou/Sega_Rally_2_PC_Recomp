@@ -24,8 +24,8 @@ for M7 (owner, 2026-10-25; rules.md #14).
 | M0, M0b, M1, M2a | done (2026-10-25 / 26): oracle, tools, one function then the whole exe substituted under Wine, replays in sync |
 | M2b | closed 2026-10-26 (owner's re-plan); its leftovers in TODO.md « Later: M2's leftovers » |
 | **M3** | **closed 2026-11-01** (owner's decision, design.md §7): the lifted game natively on Linux (win32hle, SDL3, OpenGL), every scenario's trace equal to the oracle's; the small picture differences left (question #21's residue) accepted, for the final polish |
-| M4 | **next**: the 12 ADV demos natively (gate 3's ADV half; the 19 CAR demos already match) |
-| M5 | started: sound (validated by ear), XInput pad, widescreen done; every screen, play-mode keys, native speed left |
+| M4 | **met 2026-11-02**: gates 1 to 3 natively, parity build, this PC (`build/regress_2026-11-02.txt`, `traces/rg_*`): SALU 24/24 and its trace, the 19 CAR demos, the 12 ADV demos in `attract` |
+| **M5** | **next**; started: sound (validated by ear), XInput pad, widescreen done; every screen, play-mode keys, native speed left |
 | M6 | the PS Vita build (early, owner's request): boots, race 12–14 fps; paused until M6 (TODO.md M6) |
 | M7 | network: not before M6 |
 
@@ -44,8 +44,10 @@ their baselines with the final binary of 2026-11-01 (probe, SALU with gate 1,
 menus, attract, arcade, champ10_1, the 19 CAR demos; `traces/nt3_*`,
 `traces/nt4_*`).
 
-**Paused** at the owner's request (2026-11-01, end of session): M4 is next,
-not started. The oracle was requalified on 2026-11-02 with the fixed lockstep clock (every
+M4 needed no new scenario: `attract` already plays the 12 ADV files as six pairs, each
+pair starting at the oracle's step and running to its end, cars 0-3 and the RNG equal
+over 31 701 steps; TODO's "one scenario per demo" was never required by rules.md #25
+or replays.md. The oracle was requalified on 2026-11-02 with the fixed lockstep clock (every
 baseline rewritten; arcade and champ10_1 changed: no catch-up step any more;
 natively equal). The Vita builds through
 `scripts/build_vita.py` (--diagnostics, --release, --fast-inaccuracy). Its optimisation ideas, ranked: study/vita-optimisation.md. Done since: C1, a render thread on core 1 doing every vitaGL call and
@@ -66,8 +68,6 @@ time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 **Paused 2026-11-02 (owner: quota):** the Vita work resumes at study/vita-optimisation.md « Planned optimisations », step 1; a full native regression was started (`build/regress_2026-11-02.txt`).
 
-1. **M4**: one scenario per ADV demo (as `tests/oracle/scenarios/car/`),
-   two oracle runs each, baselines, then natively.
 2. **M5**: every screen in play mode, the player's keys as messages, the
    native speed on an idle PC, MStream (question #19).
 3. TODO.md « Later: M2's leftovers ».
@@ -127,6 +127,9 @@ Detail: `study/log/2026-11-02.md`.
   reaching D3D.
 
 ## What not to re-propose
+
+- **One scenario per ADV demo for gate 3** (2026-11-02): `attract` covers all 12 files,
+  in the order the game plays them, against one baseline (docs/game/replays.md).
 
 - **`pthread_cond` between the game and the render thread on the Vita** (2026-11-02):
   wake-ups get lost (VitaSDK's pthread-embedded, cause unknown).

@@ -7,15 +7,6 @@ study/findings.md § Finished TODO items). Each phase ends on the replay
 gates; the hook and run.py are frozen during a phase and re-qualified
 (`tests/oracle/qualify.py`) after a change.
 
-## M4 — the race (next)
-
-- [ ] The 12 `BINDATA/ADV` demos (replay gate 3, ADV half): each completes
-      and its state trace equals the oracle's baseline (the attract mode
-      plays them: `attract` covers six natively; one scenario per demo,
-      as `scenarios/car/` does for the 19 CAR demos). Then gate 3 is met
-      natively.
-- [ ] M4's exit (design.md §7): replays match, gates 1 to 3, natively.
-
 ## M5 — Linux playable
 
 - [x] Sound: DirectSound natively (`src/dx6/dsound.c` on `hal_audio_open`,
