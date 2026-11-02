@@ -27,6 +27,32 @@ patcher writes an external manifest (`SEGA RALLY 2.exe.manifest` +
 `MUSASHI\MUSASHI.manifest`), which is what lets one Musashi DLL be swapped
 for another (or for a proxy) without touching the exe ✅ (used by the hook).
 
+## What start-up leaves ✅
+
+The code before the first step runs before the hook exists, so it is compared by
+what it leaves (`tests/oracle/startstate.py`, 2026-11-02, patched exe): the exe's
+writable sections at step 1, 411 648 words, two oracle runs and one native run of
+`probe`. Differing words: 5 differ between the two oracle runs, 642 are in the noise
+map, 3 look like pointers on both sides, 27 are read below, none is left.
+
+| Words | What they hold (🔶 from the code that touches them) |
+|---|---|
+| `0x4d5e18`, `0x5088ac`, `0x5a2434` | the window handle |
+| `0x4e67e8`, `0x5088b0` | hook and accelerator handles |
+| `0x5a26fc` | the previous IME context: `0x428a20` gives it back to `ImmAssociateContext` only if it is not 0 |
+| `0x4d6ac8` | free video memory |
+| `0x4e687c`, `0x4e68e0` | a surface description's flags and caps |
+| `0x59fc3c`–`0x59fc48` | the Windows version, read by the CRT: 6.2 under Wine, 5.1 natively |
+| `0x59fd90`, `0x59fdd8`, `0x59fe04` | the CRT's choice of wide or ANSI string calls: the two builds take different paths here |
+| `0x505234` and 5 more; `0x4efa44` and 4 more | stack words never set, copied into tables: the values are whatever was on the stack |
+
+Not covered: the heap, the DLLs' data, code that leaves nothing in these sections, and
+what these words change later other than through the traces, which stay equal.
+
+The CPU check `0x444be0`: when `CheckKatmai` does not answer 1 it shows a message and
+returns -1. Native runs go on to their race, so the lifted `miscdll` answers 1 on this
+CPU. The exe names neither `CheckCab` nor `CheckUK`.
+
 ## Configuration and saves 🔶
 
 - `SR2.CFG` (100-byte block, original): device name at `0x00`, capability

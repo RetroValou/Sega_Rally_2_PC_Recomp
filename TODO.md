@@ -61,15 +61,11 @@ its context.
       with a direct call, a jump or an aligned word pointing at it: 39 no reference, 2
       inside a function, 2 get-eip. Not seen by this reading: unaligned or computed
       addresses; a native fallback miss would log those.
-- [ ] **Start-up code**: the hook installs at the first DirectInput call,
-      so what runs before (WinMain's start, the first initialisation) is
-      neither substituted nor measured. A proxy loaded at process start
-      (`winmm.dll`: the exe imports it, not a KnownDLL) could install it
-      earlier, but must forward every winmm export (the exe and MGAudio
-      import 10, but Wine's own dsound imports winmm too and would load the
-      proxy). Cleaner: a launcher that starts the game suspended and loads
-      the hook before WinMain (changes the oracle: re-qualify). Deferred
-      (2026-10-26): M3 runs the start-up code lifted anyway.
+- [x] **Start-up code**: compared by what it leaves, without changing the oracle
+      (`tests/oracle/startstate.py`, docs/game/runtime.md § What start-up leaves,
+      2026-11-02): at step 1, of the exe's 411 648 writable words, none differs
+      unexplained. Heap and DLL data not compared. The earlier idea (a launcher
+      loading the hook before WinMain, a requalification) was not needed for this.
 - [x] **Test runs: the clock fixed, the oracle requalified** (2026-11-01/02).
       The virtual clock's frames drifted two ticks each (the gate's spin
       grew quadratically) and loadhold slept 3 000 times a loading screen;
@@ -85,9 +81,11 @@ its context.
       `traces/integrity/ptr_probe`, probe at step 1800, one run): of the masked words,
       4 of 2 148 in the exe's data and 0 of 125 in car 0 point into a game DLL. Too few
       to justify a hook change and a requalification; the owner may ask otherwise.
-- [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
-      before the hook (test it at level 2, Unicorn); spcArcdll, SR2.dll and
-      MEvent are never loaded; MStream: M5 above.
+- [x] Modules no scenario executes: `miscdll`'s `CheckKatmai` runs lifted at every
+      native start and answers 1 (runtime.md § What start-up leaves); `CheckCab` and
+      `CheckUK` have no caller in the exe; `spcArcdll`, `SR2.dll` and `MEvent` are
+      never loaded, so nothing runs to compare; MStream ran natively (M5). Level 2 on
+      `CheckKatmai` not done: it reads `cpuid`, and Unicorn would answer for its own CPU.
 - [x] The 19 `BINDATA/CAR` demos (replay gate 3, CAR half): played by
       CAR PROFILES; the 19 cars are mapped with the full-unlock save
       (docs/game/replays.md § CAR PROFILES, `traces/carpos_all`) and one
