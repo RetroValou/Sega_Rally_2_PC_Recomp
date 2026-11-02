@@ -128,6 +128,21 @@ its context.
   - [ ] The x87 stack without shifting: PCR-32 written, exact natively (difftest 378/378;
         probe, menus, SALU with gate 1, arcade equal). On the console: bench "before"
         (`build/vita_bench_before`, SRCH51002) against "after" (`build/vita_bench`).
+  - [ ] **Next (paused 2026-11-02, owner): analyse the console's two benches.** Both
+        packages are on the card (`ux0:/sr2_bench_before.vpk`, `ux0:/sr2_bench.vpk`); the
+        owner runs before (→ `out_arcade/run1`) then after (→ `run2`). Copy
+        `ux0:data/sr2/bench/out_arcade/` and `sr2.log` to `traces/vita_bench_pcr32/`; then
+        `vita_bench.py diff run1 run2 --from 2500 --to 15000` (gate, draw, harness) and
+        their traces (an exact change: equal); check `ux0:data/sr2` has no `*.play` left.
+  - [ ] PCR-32's recentring is inlined at every push and pop (`arm_static.py`: 21 932 →
+        30 136 instructions in the 15 hottest, 292 cold memmove left): make
+        `fp_st_recentre` noinline and cold, exact.
+  - [ ] PCR-33, prepared not applied: `RECOMP_ICALL_RING(va)` in recomp_types.h, empty
+        under `-DRECOMP_NO_ICALL_TRACE` (the Vita's LIFTDEF): the ring is read only by
+        recomp32/main.c, not built here. Then rebuild the normal `.vpk` (pad controls).
+  - [ ] Indirect calls: a binary search of ~11 000 entries, then each DLL's table, per
+        call; a va → function cache (flushed on DLL load and unload), after measuring
+        how many indirect calls a frame makes.
   - [ ] The `g_icall_*` ring written at every indirect call (pcrecomp's debug aid):
         out of the normal Vita build if the bench shows it.
   - [ ] `0x478390` natively, 28.75 % of all time, then its family: design change

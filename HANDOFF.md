@@ -80,8 +80,10 @@ writes then still in it), draw 21.8, the render thread never waited for; the RNG
 the oracle for 11 494 steps. Since: the bench's writes buffered and timed apart
 (`harness`), the game's own ExitProcess closes it; the console's controls are an XInput
 pad (`hal_vita.c`); **PCR-32**, the x87 stack without shifting, exact natively (difftest
-378/378, probe, menus, SALU with gate 1, arcade). Next: the console's bench before
-(SRCH51002, built from the runtime without PCR-32) and after (SRCH50002).
+378/378, probe, menus, SALU with gate 1, arcade). **Paused there (owner, 2026-11-02
+evening):** both bench packages are on the console's card; the owner runs before
+(SRCH51002, built from the runtime without PCR-32) then after (SRCH50002); resume with
+TODO.md « analyse the console's two benches », then PCR-32's cold recentring, PCR-33.
 
 3. M2's leftovers: all closed 2026-11-02 (TODO.md), but the pointers into DLLs, measured and left (4 of 2 148 masked words). Code integrity covers the exe and 19 DLLs: 0 bytes changed in known code. A whole-lift UBSan build at `-O1` takes 10.6 GB in one `cc1`, which killed VS Code that day: such builds run at `-O0` under a `systemd-run` memory cap.
 4. M6 (the Vita: a per-function profile first), M7, then the final polish
