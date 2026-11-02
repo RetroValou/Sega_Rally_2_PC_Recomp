@@ -216,6 +216,13 @@ what is known about the game, with its proof, is in `docs/game/`.
 - **Parity before optimisation.** Flag elision, register promotion and other
   speed work come after the unoptimised output matches the oracle, never
   before. Flags are computed only where they are read, once parity holds.
+- **An optimisation that could change the game's accuracy goes behind
+  `--fast-inaccuracy`** (owner, 2026-11-02), above all on the PS Vita
+  (`scripts/build_vita.py --fast-inaccuracy`, `SR2_FAST_INACCURACY`). The normal
+  build takes only what computes the same result by construction, checked by
+  the tests and traces. Equal replays alone do not prove it: they show the
+  tested paths, so moved or dropped game code and lower precision go behind the
+  flag. When in doubt, it goes behind the flag.
 - **Floating point:** the game stores only `float`; differences come from x87
   intermediates, a handful of transcendental instructions and the SSE
   estimates. x87 code is `double` rounded at every store (53-bit, what Wine

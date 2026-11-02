@@ -19,6 +19,11 @@ read with `study/tools/hot_report.py`. Effects and drops: PC, SALU (one car) and
 `arcade` (with opponents). The probe's own cost is not isolated: a step reads
 18.2–19.8 ms under it against 18.2 ms in the last run without it, another race.
 
+**Rule (rules.md, owner, 2026-11-02):** whatever could change accuracy goes behind
+`--fast-inaccuracy`. Here: step 3 (drawing code moved or dropped, shown equal only on
+replays) and step 5 (`float` x87, fewer steps a frame). Steps 1 and 2 stay in the
+normal build only if they keep the same results by construction and pass their checks.
+
 ### What a race frame is
 
 | ms per frame | | |

@@ -64,6 +64,8 @@ Per-function probes are in (PCR-30, 30 patches now). A race measured on the cons
 81 ms a frame, the steps 57 ms, the drawing walk 18; `0x478390` alone is 28.75 % of all
 time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
+**New rule (owner, 2026-11-02):** an optimisation that could change accuracy goes behind `--fast-inaccuracy` (rules.md, Standing engineering rules). The Vita's steps 3 and 5 fall under it.
+
 ## Next, in order
 
 **Paused 2026-11-02 (owner: quota):** the Vita work resumes at study/vita-optimisation.md « Planned optimisations », step 1; a full native regression was started (`build/regress_2026-11-02.txt`).
