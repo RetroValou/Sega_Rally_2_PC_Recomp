@@ -104,10 +104,10 @@ def main() -> int:
           f"  package   {out / 'sr2.vpk'}\n"
           f"  title ID  {title_id} ({NAME}{suffix})\n"
           f"  lift      -O2, registers as locals, plain memory, 32-bit divisions (PCR-27)\n"
-          f"  probe     {'on: [prof] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
+          f"  probe     {'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY defined (no inexact path yet)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
-          f"  cores     game thread on 0, others on 2 (platform/vita/cores.c)\n"
+          f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"
           f"  game data ux0:data/sr2: games/Raw_Comparison's files")
     return 0
 

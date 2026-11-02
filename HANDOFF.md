@@ -45,12 +45,13 @@ menus, attract, arcade, champ10_1, the 19 CAR demos; `traces/nt3_*`,
 `traces/nt4_*`).
 
 **Paused** at the owner's request (2026-11-01, end of session): M4 is next,
-not started. Before it: **requalify the oracle** (the hook's lockstep clock was fixed the
-same day: frames drifted two ticks each, the gate's spin grew quadratically;
-TODO.md « Later »), then measure the speed. The Vita builds through
+not started. The oracle was requalified on 2026-11-02 with the fixed lockstep clock (every
+baseline rewritten; arcade and champ10_1 changed: no catch-up step any more;
+natively equal). The Vita builds through
 `scripts/build_vita.py` (--diagnostics, --release, --fast-inaccuracy). Its optimisation ideas, ranked: study/vita-optimisation.md. Done since: C1, a render thread on core 1 doing every vitaGL call and
 `src/dx6`'s vertex transform (pictures identical on Linux), and A1, a sampling
-profiler (`--diagnostics`, `SR2_SAMPLE=1`); not yet run on the console. Played: keyboard, XInput pad, sound,
+profiler (`--diagnostics`, `SR2_SAMPLE=1`); not yet run on the console; the diagnostics package is built
+(`build/vita_diag/sr2.vpk`, SRCH90002) for the owner to try. Played: keyboard, XInput pad, sound,
 any resolution of the patcher's table.
 
 **pcrecomp**: 29 local patches (patches/modification_pc_recomp.md).

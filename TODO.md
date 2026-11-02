@@ -71,15 +71,17 @@ its context.
       proxy). Cleaner: a launcher that starts the game suspended and loads
       the hook before WinMain (changes the oracle: re-qualify). Deferred
       (2026-10-26): M3 runs the start-up code lifted anyway.
-- [ ] **Test runs: the clock fixed, the oracle to requalify** (2026-11-01).
-      Two causes found by measure: the virtual clock's frames drifted two
-      ticks each, so the gate's spin grew two reads a frame (quadratic:
-      18 500 reads a frame at the end of a CAR demo, attract ~500 million);
-      and the `loadhold` patch's 3 000 real sleeps a loading screen. Fixed
-      in harness.c and sr2hook.c alike (2-3 reads a frame; Sleep yields on
-      the game's thread). Natively probe, SALU (gate 1), menus, alpine,
-      fiat equal their baselines. Left: requalify the oracle with the new
-      hook (rules.md #20) when the PC is free, and measure the speed then.
+- [x] **Test runs: the clock fixed, the oracle requalified** (2026-11-01/02).
+      The virtual clock's frames drifted two ticks each (the gate's spin
+      grew quadratically) and loadhold slept 3 000 times a loading screen;
+      both fixed in harness.c and sr2hook.c. Requalified: probe and SALU 3
+      runs identical (gate 1), every other scenario 2 runs identical, traces
+      equal to the old baselines but arcade and champ10_1: there the old
+      clock let a catch-up step through now and then (the RNG diverges
+      first, at step 14 073 in champ10_1: one drawn frame fewer, one particle
+      draw fewer), the new one never does (one step per drawn frame, as
+      lockstep means); their baselines rewritten, natively equal. Attract
+      3 669-5 933 s under load (was > 7 200).
 - [ ] Trace regions and the noise map express pointers into DLLs relative to
       their module.
 - [ ] Modules no scenario executes (docs/game/overview.md): miscdll runs
