@@ -24,7 +24,7 @@ routine computes; no instruction of the game is copied here.
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
   two and every 2^20 calls: the game ends in `_exit`).
 
-Routines: 12 of 20. Each is provisional until the console measures its gain
+Routines: 15 of 20. Each is provisional until the console measures its gain
 (TODO.md M6 « Console tests waiting »); one without a gain is removed.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
@@ -46,6 +46,9 @@ the same hook.
 | `MGameGL:0x10003e30` | a sphere (x, y, z, radius) through the matrix at [BASE+0x12c68], stored with its radius at [BASE+0x1292c]; 0 when its near z is at or past the third argument or its far z at or before the near distance [BASE+0x128e0]; else `0x10003bf0` on it. ret 0xc | 1 010 a frame 🔶 | see below | — |
 | `MGameGL:0x10003bf0` | ecx a view-space sphere: 0 outside one of the four side planes (two floats each at [BASE+0x1289c], [+0x128a0], [+0x12898], [+0x12894], chosen by the sign of x and y against BASE+0x12940), else 2 if it crosses the near distance, 1 if not; `comiss` flags as the lift packs them | (in `0x10003e30`) | see below | — |
 | `MGameGL:0x1000c850` | `0x1000c5f0` (esi) stored at edi+0x10, 0 at edi+0x14 | 1 410 a frame 🔶 | see below | ARM, static: 239 instructions, 6 calls lifted |
+| `MGameGL:0x1000c2d0` | the point lights (esi the source vertex, edi the copy): with [BASE+0x12954] the normal through the 3x3 at [BASE+0x12c68] into [BASE+0x12960]; the position through the matrix; per light (64 bytes from [BASE+0x12964], [BASE+0x1295c] of them; flags +0x1c) its weight at +0x38: 1 - k d² under the range, inside the cone (bit 8), times 1 - dot·rsqrtss(d²) when facing (bit 4); when one is lit the two colours (+0x10, +0x14) get each light's colour times its weight added, clamped, stored. Declines a light count of 0 (the lifted loop would run 2^32 times) | ~870 a race frame (console run7: 0.94 ms) | see below | — |
+| `MGameGL:0x1000c870` | `0x1000c5f0`'s colour at edi+0x10, 0 at +0x14, then `0x1000c2d0` | ~530 a frame (0.40 ms) | see below | — |
+| `MGameGL:0x1000cce0` | the vertex loop: each vertex's 24 bytes copied to the output array at [BASE+0x12920], then the lighting routine at [BASE+0x129e8]; run here only when that is `0x1000c850`, `0x1000c870` or `0x1000c810` (copy the two colours, then `0x1000c2d0`), called natively instead of through the indirect call's dispatch; any other declined | 21 a frame, ~1 400 lighting calls behind them (2.21 ms own) | see below | — |
 | `Title:0x10131000` | not the game's code: sr2-patcher's `.bg` row copy (bgrow.asm, MIT, in Title.dll's `.sr2` section), the title picture's 640x480 rows into the locked back buffer: at the surface's width a copy (16 bits) or each 565 pixel expanded to XRGB8888, the high bits repeated in the low ones (32 bits; the lifted code calls 0x10131622 per pixel); another width (the composite with side bars) declined. Leaves the pushes' and the last call's stack slots, ebp the rows left, ebx past the row, flags of `add ebx, eax` | ~480 a title frame, ~308 000 calls of 0x10131622 behind them; the title at 5.7 frames/s on the console, 70 % of core 0 there (hot probe run7) | menus: more than 131 072 calls, 0 declined, 0 differ; GAMEHLE=1 menus 9/9 shots and trace equal | console ❓ |
 
 Check of `0x478390` (2026-11-03, `GAMEHLE=check` with the Vita's lift options):
@@ -62,3 +65,13 @@ routine): arcade 42 991 616 calls, SALU 97 517 568 (`0x10003e30` 20.7 M and 76.8
 6.7 M and 0.2 M; `0x478390` as above): 0 declined, 0 differ. With `GAMEHLE=1`: the
 traces of arcade, SALU and menus equal to the exact build's and every shot equal
 (5/5, 5/5, 9/9).
+
+Check of the three lighting routines and of every routine's memory (2026-11-03): each
+routine names the memory it writes outside the stack (`hle_touch`), which the check
+puts back before the lifted run and compares after it (until then only the stack
+window was compared, and 0x1000c2d0's colours, read then written, showed 1 392
+differences that were the check's: the lifted code ran on the native result).
+probe, arcade, SALU: 0 differ in every module (arcade MGameGL 23.1 M calls with
+0x1000c2d0 52 884, 0x1000c870 266 042, 0x1000cce0 286 232; SALU 80.7 M with
+126 976, 10 013, 279 121; the exe's 2.1 M and 0.5 M). GAMEHLE=1: probe 7/7, arcade
+5/5, SALU 5/5, menus 9/9 shots and the four traces equal to traces/gc_*.

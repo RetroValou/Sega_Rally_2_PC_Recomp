@@ -124,6 +124,7 @@ static int hle_477700(void)
     nz = (float)(inv * (double)nz);
     if ((double)ny < hle_f(0x4952F4) || ny != ny || hle_f32(0x4952F4) != hle_f32(0x4952F4))
         nx = -nx, ny = -ny, nz = -nz;           /* fld; fchs; fstp: the sign flipped */
+    hle_touch(out + 8, 16);
     hle_put_f32(out + 0xc, nx);
     hle_put_f32(out + 0x10, ny);
     hle_put_f32(out + 0x14, nz);
@@ -272,6 +273,7 @@ static int hle_479990(void)
     const double X = (z * hle_f(m + 8) + y * hle_f(m + 4)) + (x * hle_f(m) + hle_f(m + 0x24));
     const double Y = (z * hle_f(m + 0x14) + y * hle_f(m + 0x10)) + (x * hle_f(m + 0xc) + hle_f(m + 0x28));
     const double Z = (x * hle_f(m + 0x18) + hle_f(m + 0x2c)) + (z * hle_f(m + 0x20) + y * hle_f(m + 0x1c));
+    hle_touch(ox, 4), hle_touch(oy, 4), hle_touch(oz, 4);
     hle_put_f32(ox, (float)X);
     hle_put_f32(oy, (float)Y);
     hle_put_f32(oz, (float)Z);
@@ -307,6 +309,7 @@ static int rot_at(uint32_t ca, uint32_t cb, int add_first)
     for (uint32_t r = 0; r < 3; r++) {
         const uint32_t pa = m + 0xc * r + ca, pb = m + 0xc * r + cb;
         const double a = hle_f(pa), b = hle_f(pb);
+        hle_touch(pa, 4), hle_touch(pb, 4);
         const double p1 = a * c, p2 = b * s, p3 = a * s, p4 = b * c;
         if (add_first) {
             hle_put_f32(pa, (float)(p1 + p2));

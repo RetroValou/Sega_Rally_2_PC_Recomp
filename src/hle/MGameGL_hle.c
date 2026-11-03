@@ -74,6 +74,7 @@ static int hle_c850(void)
     MEM32(sp - 4) = g_esi;                       /* push esi; call */
     MEM32(sp - 8) = RECOMP_RETADDR;
     c5f0_at(sp - 8);
+    hle_touch(g_edi + 0x10, 8);
     MEM32(g_edi + 0x10) = g_eax;
     MEM32(g_edi + 0x14) = 0;
     g_ecx = 0;
@@ -190,6 +191,7 @@ static int hle_e30(void)
         v.f32[k] = (float)(a + b);
         x2.f32[k] = d;
     }
+    hle_touch(o, 16);
     memcpy((void *)ADDR(o), &v, 16);             /* movaps [ecx], xmm0 */
     const uint32_t rb = MEM32(p + 0xc);
     const float r = hle_f32(p + 0xc);
@@ -215,11 +217,329 @@ out0:
     return 1;
 }
 
+/* ---- the point lights: 0x1000c2d0, and the vertex loop 0x1000cce0 ---- */
+static inline xmm_t bcast(float f)               /* movss from memory; shufps x, x, 0 */
+{
+    xmm_t x;
+    x.f32[0] = x.f32[1] = x.f32[2] = x.f32[3] = f;
+    return x;
+}
+
+static inline xmm_t ld4(uint32_t a)              /* movaps from memory */
+{
+    xmm_t x;
+    memcpy(&x, (const void *)ADDR(a), 16);
+    return x;
+}
+
+static inline void mul4m(xmm_t *d, uint32_t a)   /* mulps d, [a] */
+{
+    for (int k = 0; k < 4; k++)
+        d->f32[k] = (float)(d->f32[k] * hle_f32(a + 4u * (uint32_t)k));
+}
+
+static inline void add4(xmm_t *d, const xmm_t *s)
+{
+    for (int k = 0; k < 4; k++)
+        d->f32[k] = (float)(d->f32[k] + s->f32[k]);
+}
+
+static inline void mul4(xmm_t *d, const xmm_t *s)
+{
+    for (int k = 0; k < 4; k++)
+        d->f32[k] = (float)(d->f32[k] * s->f32[k]);
+}
+
+static inline xmm_t shuf1(xmm_t s, int i)        /* shufps x, x, i (i 1 or 2): lane i, then lane 0 thrice */
+{
+    xmm_t x;
+    x.u32[0] = s.u32[i], x.u32[1] = x.u32[2] = x.u32[3] = s.u32[0];
+    return x;
+}
+
+/* lanes 0 + 1 + 2 of *v into its lane 0 (two addss), its shuffles into *a, *b */
+static inline void hsum3(xmm_t *v, xmm_t *a, xmm_t *b)
+{
+    *a = shuf1(*v, 1), *b = shuf1(*v, 2);
+    v->f32[0] = (float)(v->f32[0] + a->f32[0]);
+    v->f32[0] = (float)(v->f32[0] + b->f32[0]);
+}
+
+/* the three bytes of a packed colour as floats (cvtsi2ss into lane 0 of
+ * r, g, b; unpcklps r, g; shufps r, b, 0x44): r, g, b, then b's lane 1 */
+static inline void unpack3(uint32_t c, xmm_t *r, xmm_t *g, xmm_t *b)
+{
+    r->f32[0] = (float)(int32_t)(((int32_t)c >> 16) & 0xff);
+    g->f32[0] = (float)(int32_t)(((int32_t)c >> 8) & 0xff);
+    b->f32[0] = (float)(int32_t)(c & 0xff);
+    xmm_t t;
+    t.u32[0] = r->u32[0], t.u32[1] = g->u32[0];
+    t.u32[2] = b->u32[0], t.u32[3] = b->u32[1];
+    *r = t;
+}
+
+/* maxps / minps against the two bounds, then the three lanes converted
+ * (cvtss2si) through the shuffles the lifted code leaves in a, b */
+static inline void clamp3(xmm_t *v, xmm_t *a, xmm_t *b, uint32_t *c0, uint32_t *c1, uint32_t *c2)
+{
+    for (int k = 0; k < 4; k++) {
+        v->f32[k] = (float)sse_maxf(v->f32[k], hle_f32(BASE_MGameGL + 0x12990u + 4u * (uint32_t)k));
+        v->f32[k] = (float)sse_minf(v->f32[k], hle_f32(BASE_MGameGL + 0x11380u + 4u * (uint32_t)k));
+    }
+    *a = shuf1(*v, 1), *b = shuf1(*v, 2);
+    *c0 = (uint32_t)hle_cvt_i32((double)v->f32[0]);
+    *c1 = (uint32_t)hle_cvt_i32((double)a->f32[0]);
+    *c2 = (uint32_t)hle_cvt_i32((double)b->f32[0]);
+}
+
+/* 0x1000c2d0 can run: off ([BASE + 0x12958] zero), or with at least one light
+ * (a count of zero would loop 2^32 times in the lifted code: left to it) */
+static inline int c2d0_ok(void)
+{
+    return !MEM32(BASE_MGameGL + 0x12958u) || MEM32(BASE_MGameGL + 0x1295Cu);
+}
+
+/* MGameGL:0x1000c2d0 (esi the source vertex, edi the vertex out; sp its return
+ * slot): the point lights added to the vertex's two colours. Off when
+ * [BASE + 0x12958] is zero. With [BASE + 0x12954] the vertex's normal (+0xc)
+ * through the matrix at [BASE + 0x12c68] (3x3) into [BASE + 0x12960]; the
+ * position (+0) through the matrix with its translation; for each of the
+ * [BASE + 0x1295c] lights (64 bytes from [BASE + 0x12964]; flags +0x1c: bit 31
+ * off, 8 a cone, 4 facing) its weight at +0x38: 0 unless lit, else
+ * 1 - k d² (the float at BASE + 0x11390, k at +0x34, d² under the range at
+ * +0x30), inside the cone (direction +0x10, dot above zero), times
+ * 1 - dot(normal, d) / |d| (rsqrtss) when facing (dot below zero). When one
+ * is lit, the colour at out+0x10 (flags bit 0) and the second at out+0x14
+ * (bit 1) get each light's colour (+0x20) times its weight (and +0x2c for the
+ * second) added, clamped by the bounds at BASE + 0x12990 and BASE + 0x11380
+ * and stored back. Registers, flags and xmm0-5, 7 as the lifted code leaves
+ * them; the vertex pointers at BASE + 0x129a0/0x129a4. */
+static void c2d0_at(uint32_t sp)
+{
+    const uint32_t B = BASE_MGameGL;
+    if (!MEM32(B + 0x12958u)) {
+        g_eax = 0;
+        hle_flags_test(0);
+        return;
+    }
+    xmm_t x[8];
+    memcpy(x, g_xmm, sizeof x);
+    const uint32_t vin = g_esi, vout = g_edi, ebx0 = g_ebx;
+    uint32_t eax, ebx, ecx = g_ecx, edx = g_edx, esi, edi;
+    if (MEM32(B + 0x12954u)) {
+        edx = MEM32(B + 0x12960u), ecx = MEM32(B + 0x12C68u);
+        x[0] = bcast(hle_f32(vin + 0xc)), x[1] = bcast(hle_f32(vin + 0x10)), x[2] = bcast(hle_f32(vin + 0x14));
+        mul4m(&x[0], ecx), mul4m(&x[1], ecx + 0x10), mul4m(&x[2], ecx + 0x20);
+        add4(&x[0], &x[1]), add4(&x[0], &x[2]);
+        hle_touch(edx, 16);
+        memcpy((void *)ADDR(edx), &x[0], 16);
+    }
+    hle_touch(B + 0x129A0u, 8);
+    MEM32(B + 0x129A0u) = vin, MEM32(B + 0x129A4u) = vout;
+    MEM32(sp - 4) = ebx0, MEM32(sp - 8) = vin, MEM32(sp - 0xc) = vout;   /* push ebx, esi, edi */
+    esi = MEM32(B + 0x12964u), edi = MEM32(B + 0x1295Cu);
+    ebx = vin, ecx = MEM32(B + 0x12C68u), edx = MEM32(B + 0x12960u);
+    x[0] = bcast(hle_f32(ebx)), x[1] = bcast(hle_f32(ebx + 4)), x[2] = bcast(hle_f32(ebx + 8));
+    mul4m(&x[0], ecx), mul4m(&x[1], ecx + 0x10), mul4m(&x[2], ecx + 0x20);
+    {
+        const xmm_t t = ld4(ecx + 0x30);
+        add4(&x[0], &t);
+    }
+    add4(&x[1], &x[2]), add4(&x[0], &x[1]);
+    const float zero = hle_f32(B + 0x129A8u);
+    ecx = 0;
+    do {
+        eax = MEM32(esi + 0x1c);
+        x[7] = ss(zero);
+        if (!(eax & 0x80000000u)) {
+            x[1] = x[0];
+            for (int k = 0; k < 4; k++)
+                x[1].f32[k] = (float)(x[1].f32[k] - hle_f32(esi + 4u * (uint32_t)k));
+            x[2] = x[1], mul4(&x[2], &x[2]);
+            hsum3(&x[2], &x[3], &x[4]);
+            if (!(x[2].f32[0] >= hle_f32(esi + 0x30))) {           /* jae: on, unless below or unordered */
+                int lit = 1;
+                if (eax & 8) {
+                    x[3] = x[1], mul4m(&x[3], esi + 0x10);
+                    hsum3(&x[3], &x[4], &x[5]);
+                    lit = x[3].f32[0] > zero;                       /* jbe: off on below, equal, unordered */
+                }
+                if (lit) {
+                    x[3] = ss(hle_f32(B + 0x11390u)), x[4] = ss(hle_f32(esi + 0x34));
+                    x[4].f32[0] = (float)(x[4].f32[0] * x[2].f32[0]);
+                    x[3].f32[0] = (float)(x[3].f32[0] - x[4].f32[0]);
+                    if (eax & 4) {
+                        mul4m(&x[1], edx);
+                        hsum3(&x[1], &x[4], &x[5]);
+                        if (x[1].f32[0] >= zero)                    /* jae */
+                            lit = 0;
+                        else {
+                            x[2].f32[0] = (float)sse_rsqrtf(x[2].f32[0]);
+                            x[4] = ss(zero);
+                            x[1].f32[0] = (float)(x[1].f32[0] * x[2].f32[0]);
+                            x[4].f32[0] = (float)(x[4].f32[0] - x[1].f32[0]);
+                            x[3].f32[0] = (float)(x[3].f32[0] * x[4].f32[0]);
+                        }
+                    }
+                    if (lit)
+                        x[7].u32[0] = x[3].u32[0], ecx++;
+                }
+            }
+        }
+        hle_touch(esi + 0x38, 4);
+        MEM32(esi + 0x38) = x[7].u32[0];
+        esi += 0x40;
+    } while (--edi);
+    if (ecx) {
+        edi = MEM32(B + 0x129A4u);
+        unpack3(MEM32(edi + 0x10), &x[0], &x[1], &x[2]);
+        unpack3(MEM32(edi + 0x14), &x[1], &x[2], &x[3]);
+        esi = MEM32(B + 0x12964u), edi = MEM32(B + 0x1295Cu);
+        ecx = 0, edx = 0;
+        do {
+            ebx = MEM32(esi + 0x38), eax = MEM32(esi + 0x1c);
+            if (ebx) {
+                x[2] = bcast(hle_f32(esi + 0x38)), mul4m(&x[2], esi + 0x20);
+                if (eax & 1)
+                    add4(&x[0], &x[2]), ecx++;
+                if (eax & 2) {
+                    x[3] = bcast(hle_f32(esi + 0x2c)), mul4(&x[3], &x[2]);
+                    add4(&x[1], &x[3]), edx++;
+                }
+            }
+            esi += 0x40;
+        } while (--edi);
+        edi = MEM32(B + 0x129A4u);
+        if (ecx) {
+            uint32_t a, b, c;
+            clamp3(&x[0], &x[2], &x[3], &a, &b, &c);
+            hle_touch(edi + 0x10, 3);
+            MEM8(edi + 0x12) = (uint8_t)a, MEM8(edi + 0x11) = (uint8_t)b, MEM8(edi + 0x10) = (uint8_t)c;
+            eax = a, ebx = b, ecx = c;
+        }
+        if (edx) {
+            uint32_t a, b, c;
+            clamp3(&x[1], &x[2], &x[3], &a, &b, &c);
+            eax = (a << 16 | c) | b << 8, ebx = b << 8, ecx = c;
+            hle_touch(edi + 0x14, 4);
+            MEM32(edi + 0x14) = eax;
+            hle_flags_test(eax);                                    /* or eax, ebx */
+        } else
+            hle_flags_test(0);                                      /* test edx, edx */
+    } else
+        hle_flags_test(0);                                          /* test ecx, ecx */
+    memcpy(g_xmm, x, sizeof x);
+    g_eax = eax, g_ecx = ecx, g_edx = edx;                          /* ebx, esi, edi popped back */
+}
+
+static int hle_c2d0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR || !c2d0_ok())
+        return 0;
+    c2d0_at(sp);
+    g_esp = sp + 4;
+    return 1;
+}
+
+/* MGameGL:0x1000c870 (esi, edi as 0x1000c850): 0x1000c5f0's colour at
+ * edi+0x10, 0 at edi+0x14, then 0x1000c2d0; flags of `add esp, 8` */
+static void c870_at(uint32_t sp)
+{
+    MEM32(sp - 4) = g_edi, MEM32(sp - 8) = g_esi;  /* push edi, esi; call */
+    MEM32(sp - 0xc) = RECOMP_RETADDR;
+    c5f0_at(sp - 0xc);
+    g_ecx = 0;
+    hle_touch(g_edi + 0x10, 8);
+    MEM32(g_edi + 0x10) = g_eax, MEM32(g_edi + 0x14) = 0;
+    c2d0_at(sp - 0xc);
+    g_flag_k = FK_ADD, g_flag_a = sp - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(sp < sp - 8);
+}
+
+static int hle_c870(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR || !c2d0_ok())
+        return 0;
+    c870_at(sp);
+    g_esp = sp + 4;
+    return 1;
+}
+
+/* MGameGL:0x1000c810 (esi, edi): the source's two colours copied, then
+ * 0x1000c2d0 (reached only from 0x1000cce0's call; not in the table) */
+static void c810_at(uint32_t sp)
+{
+    const uint32_t c0 = MEM32(g_esi + 0x10), c1 = MEM32(g_esi + 0x14);
+    g_ecx = c0, g_eax = c1;
+    MEM32(sp - 4) = g_edi, MEM32(sp - 8) = g_esi;
+    hle_touch(g_edi + 0x10, 8);
+    MEM32(g_edi + 0x10) = c0, MEM32(g_edi + 0x14) = c1;
+    MEM32(sp - 0xc) = RECOMP_RETADDR;
+    c2d0_at(sp - 0xc);
+    g_flag_k = FK_ADD, g_flag_a = sp - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(sp < sp - 8);
+}
+
+/* MGameGL:0x1000cce0 (list): for each of the list's vertices (+0xc of them,
+ * 32 bytes each from [list]) its first 16 bytes and +0x18..+0x1f copied to
+ * the output array at [BASE + 0x12920], then the lighting routine at
+ * [BASE + 0x129e8] called on the pair (esi source, edi copy). Run here when
+ * that routine is 0x1000c850, 0x1000c870 or 0x1000c810 (called natively:
+ * the indirect call's dispatch was most of the loop's cost); any other, an
+ * empty list, or lights the lifted code alone handles, declined. */
+static int hle_cce0(void)
+{
+    const uint32_t B = BASE_MGameGL, sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t list = MEM32(sp + 4), fn = MEM32(B + 0x129E8u);
+    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : 0;
+    uint32_t n = MEM32(list + 0xc);
+    if (!kind || !n || (kind != 1 && !c2d0_ok()))
+        return 0;
+    const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
+    MEM32(sp - 4) = ebp0;                       /* push ebp; mov ebp, esp; sub esp, 0xc */
+    MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
+    const uint32_t call_sp = sp - 0x14;
+    uint32_t esi = MEM32(list), edi = MEM32(B + 0x12920u);
+    for (;;) {
+        memcpy(&g_xmm[0], (const void *)ADDR(esi), 16);
+        memcpy(&g_xmm[1], (const void *)ADDR(esi + 0x18), 8);
+        hle_touch(edi, 32);
+        memcpy((void *)ADDR(edi), &g_xmm[0], 16);
+        memcpy((void *)ADDR(edi + 0x18), &g_xmm[1], 8);
+        g_esi = esi, g_edi = edi, g_ebx = n, g_ebp = sp - 4;
+        MEM32(call_sp) = RECOMP_RETADDR;
+        if (kind == 1) {                        /* 0x1000c850 */
+            MEM32(call_sp - 4) = esi, MEM32(call_sp - 8) = RECOMP_RETADDR;
+            c5f0_at(call_sp - 8);
+            MEM32(edi + 0x10) = g_eax, MEM32(edi + 0x14) = 0;
+            g_ecx = 0;
+            hle_flags_test(0);
+        } else if (kind == 2)
+            c870_at(call_sp);
+        else
+            c810_at(call_sp);
+        const uint32_t cf = (uint32_t)(esi + 0x20 < esi);
+        edi += 0x20, esi += 0x20;
+        if (!--n) {
+            g_flag_k = FK_DEC, g_flag_a = 1, g_flag_b = 1, g_flag_cf = cf;
+            break;
+        }
+    }
+    g_ebx = ebx0, g_esi = esi0, g_edi = edi0, g_ebp = ebp0;
+    g_esp = sp + 4;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
     {0x10003BF0u, hle_bf0, sub_10003BF0},
     {0x10003E30u, hle_e30, sub_10003E30},
+    {0x1000C2D0u, hle_c2d0, sub_1000C2D0},
     {0x1000C5F0u, hle_c5f0, sub_1000C5F0},
     {0x1000C850u, hle_c850, sub_1000C850},
+    {0x1000C870u, hle_c870, sub_1000C870},
+    {0x1000CCE0u, hle_cce0, sub_1000CCE0},
 };
 
 HLE_DISPATCH(sr2_hle_MGameGL, "MGameGL")

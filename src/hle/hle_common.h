@@ -69,6 +69,9 @@ static inline int32_t hle_cvt_i32(double v)
 }
 
 #ifndef SR2_GAME_HLE_CHECK
+/* a routine names the memory it writes outside the stack before writing it
+ * (the check puts it back and compares it); nothing in a normal build */
+#define hle_touch(a, n) ((void)0)
 #define HLE_DISPATCH(name, module)                                              \
     int name(uint32_t va)                                                       \
     {                                                                           \
@@ -86,6 +89,52 @@ typedef struct {
     xmm_t xmm[8];
     uint8_t mem[0x40];                          /* [esp - 0x30, esp + 0x10): the frames and arguments */
 } hle_machine;
+
+/* the memory a routine writes outside the stack, logged by hle_touch before
+ * each write: its bytes before (put back before the lifted code runs) and as
+ * the routine left them (compared with the lifted code's). A log that
+ * overflows makes the call unchecked in memory (counted). */
+#define HLE_TOUCH_MAX 512
+#define HLE_TOUCH_BYTES 65536
+static struct { uint32_t a, n, off; } hle_tr[HLE_TOUCH_MAX];
+static uint8_t hle_tb_old[HLE_TOUCH_BYTES], hle_tb_new[HLE_TOUCH_BYTES];
+static unsigned hle_tn, hle_tused;
+static int hle_tover;
+
+static void hle_touch(uint32_t a, uint32_t n)
+{
+    if (hle_tn >= HLE_TOUCH_MAX || hle_tused + n > HLE_TOUCH_BYTES) {
+        hle_tover = 1;
+        return;
+    }
+    hle_tr[hle_tn].a = a, hle_tr[hle_tn].n = n, hle_tr[hle_tn].off = hle_tused;
+    memcpy(hle_tb_old + hle_tused, (const void *)ADDR(a), n);
+    hle_tn++, hle_tused += n;
+}
+
+static void hle_touch_keep_and_undo(void)        /* after the routine: its bytes kept, the old put back */
+{
+    for (unsigned i = 0; i < hle_tn; i++)
+        memcpy(hle_tb_new + hle_tr[i].off, (const void *)ADDR(hle_tr[i].a), hle_tr[i].n);
+    for (unsigned i = hle_tn; i-- > 0;)
+        memcpy((void *)ADDR(hle_tr[i].a), hle_tb_old + hle_tr[i].off, hle_tr[i].n);
+}
+
+static int hle_touch_same(const char *module, uint32_t va, int report)  /* the lifted code's bytes equal? */
+{
+    int same = 1;
+    for (unsigned i = 0; i < hle_tn; i++)
+        if (memcmp(hle_tb_new + hle_tr[i].off, (const void *)ADDR(hle_tr[i].a), hle_tr[i].n)) {
+            if (report && same)
+                fprintf(stderr, "[hle] %s 0x%08x differs (native/lifted): memory at", module, va);
+            if (report)
+                fprintf(stderr, " 0x%08x+%u", hle_tr[i].a, hle_tr[i].n);
+            same = 0;
+        }
+    if (!same && report)
+        fprintf(stderr, "\n");
+    return same;
+}
 
 static void hle_save(hle_machine *m, uint32_t sp)
 {
@@ -164,20 +213,26 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
         const uint32_t sp = g_esp;                                                          \
         hle_machine in, h, l;                                                               \
         hle_save(&in, sp);                                                                  \
+        hle_tn = 0, hle_tused = 0, hle_tover = 0;                                           \
         if (!e->native()) {                                                                 \
             n_declined++;                                                                   \
             hle_load(&in, sp);                                                              \
             return 0;                                                                       \
         }                                                                                   \
         hle_save(&h, sp);                                                                   \
+        hle_touch_keep_and_undo();                                                          \
         hle_load(&in, sp);                                                                  \
         busy = 1;                                                                           \
         e->lifted();                                                                        \
         busy = 0;                                                                           \
         hle_save(&l, sp);                                                                   \
-        int bad = !hle_same(&h, &l);                                                        \
-        if (bad && ++n_bad <= 10)                                                           \
+        const int same_regs = hle_same(&h, &l);                                             \
+        const int same_mem = hle_tover || hle_touch_same(module, va, same_regs && n_bad < 10); \
+        int bad = !same_regs || !same_mem;                                                  \
+        if (!same_regs && n_bad < 10)                                                       \
             hle_differ(module, va, &h, &l);                                                 \
+        if (bad)                                                                            \
+            n_bad++;                                                                        \
         if (bad || !(n_calls & (n_calls - 1)) || !(n_calls & 0xfffff)) {                    \
             fprintf(stderr, "[hle] %s check: %llu calls, %llu declined, %llu differ;", module, \
                     (unsigned long long)n_calls, (unsigned long long)n_declined,            \

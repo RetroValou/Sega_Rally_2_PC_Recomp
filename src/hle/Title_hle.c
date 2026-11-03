@@ -32,6 +32,7 @@ static int hle_10131000(void)
         return 0;
     const uint32_t rows = MEM32(sp + 0x14);
     const int wide = MEM32(desc + 0x54) == 32;
+    hle_touch(edx, wide ? 4 * n : eax);
     if (wide) {
         MEM32(sp - 4) = eax;                    /* push eax, ebx, edx */
         MEM32(sp - 8) = ebx;
