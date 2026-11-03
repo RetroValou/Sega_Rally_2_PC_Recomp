@@ -52,6 +52,7 @@ GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c, linked into it
 GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
 TITLE    ?= SEGA Rally 2 (test$(if $(PROF_DEF), prof))
+KIND     ?= make
 
 # LTO=1: link-time optimisation (scripts/build_vita.py --release): the exe's
 # lift, win32hle, src/ and the link; a longer link and more host memory. Not
@@ -204,7 +205,7 @@ $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omi
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
 $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -c $< -o $@
 
 $(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
 	@mkdir -p $(dir $@)

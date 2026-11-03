@@ -13,33 +13,41 @@
 Needs VitaSDK and scripts/setup_vita.py's vitaGL (else VitaSDK's packages).
 Lifts what is missing first (tools/lifter/lift.py, as scripts/build.py),
 then makes platform/vita with the kind's variables. Each kind has its own
-output folder and its own title ID, so they install side by side:
+output folder under build/ (its objects kept apart), but there are only two
+apps on the console (owner, 2026-11-03), so a new build replaces the old one
+instead of installing beside it:
 
-  normal           build/vita            SRCH00002  the lift at -O2, registers as
-                                                    locals, plain memory (the Makefile's
-                                                    defaults, parity checked on Linux)
-  --release        build/vita_release    SRCH00002  the same app, the fastest: no probe,
-                                                    link-time optimisation (LTO=1; a long
-                                                    link, much host memory; not the DLL lifts)
-  --diagnostics    build/vita_diag       SRCH90002  + the performance probe (PROF=1):
-                                                    "[prof]" lines in ux0:data/sr2/sr2.log
-  --fast-inaccuracy build/vita_fast     SRCH80002  + SR2_FAST_INACCURACY in every file:
-                                                    for speed paths that give up exactness
-                                                    (design D10's portable mode): opaque draws sorted by texture
-  both             build/vita_fast_diag  SRCH70002
-  --hotprobe       build/vita_hot        SRCH60002  --diagnostics + every lifted function
-                                                    counted and sampled with its callees
-                                                    (HOTPROBE=1, platform/common/hotprobe.h):
-                                                    ux0:data/sr2/hotprobe.txt
-  --bench          <kind's folder>_bench, title digit 5 (normal), 4 (--hotprobe),
-                   3 (--diagnostics), 2 (--fast-inaccuracy --diagnostics), 1 (--release): + the bench mode (BENCH=1,
-                   platform/vita/bench.c): the scenario that study/tools/vita_bench.py
-                   pack puts in ux0:data/sr2/bench/ is replayed in lockstep, each
-                   frame timed; read back with vita_bench.py report
+  release      SRCH00002  "SEGA Rally 2"                build/vita_pkg/sr2.vpk
+               normal, --release, --fast-inaccuracy without a probe or bench
+  diagnostics  SRCH90002  "SEGA Rally 2 (diagnostics)"  build/vita_pkg/sr2_diag.vpk
+               anything that measures: --diagnostics, --hotprobe, --bench,
+               --gpu-profile
 
---gpu-profile (with --diagnostics): vitaGL built with its profile
-(setup_vita.py --profile gpuprof, extern/vitagl/install-gpuprof), the lines
-in sr2.log as "[vgl]"; folder <kind>_gpu, title ID's last digit 3.
+The kind itself is in sr2.log's first line ("[sr2] PS Vita build <kind>, ...").
+The kinds and their folders:
+
+  normal            build/vita              the lift at -O2, registers as locals, plain
+                                            memory (the Makefile's defaults, parity
+                                            checked on Linux)
+  --release         build/vita_release      the fastest: no probe, link-time
+                                            optimisation (LTO=1; a long link, much host
+                                            memory; not the DLL lifts)
+  --diagnostics     build/vita_diag         + the performance probe (PROF=1): "[prof]"
+                                            lines in ux0:data/sr2/sr2.log
+  --fast-inaccuracy build/vita_fast         + SR2_FAST_INACCURACY in every file: speed
+                                            paths that give up exactness (design D10's
+                                            portable mode, the game HLE)
+  both              build/vita_fast_diag
+  --hotprobe        build/vita_hot          --diagnostics + every lifted function counted
+                                            and sampled with its callees (HOTPROBE=1,
+                                            platform/common/hotprobe.h): hotprobe.txt
+  --bench           <folder>_bench          + the bench mode (BENCH=1, platform/vita/bench.c):
+                                            the scenario study/tools/vita_bench.py pack puts
+                                            in ux0:data/sr2/bench/ replayed in lockstep, each
+                                            frame timed; vita_bench.py report reads it back
+  --gpu-profile     <folder>_gpu            with --diagnostics: vitaGL built with its profile
+                                            (setup_vita.py --profile gpuprof,
+                                            extern/vitagl/install-gpuprof), "[vgl]" lines
 
 --diagnostics and --release exclude each other; --fast-inaccuracy goes
 with either. Installing: the .vpk with VitaShell, or its eboot.bin over
@@ -53,6 +61,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -63,18 +72,20 @@ GAME = ROOT / "games" / "Raw_Comparison"
 sys.path.insert(0, str(ROOT / "scripts"))
 import build  # noqa: E402  (scripts/build.py: the modules and the lift)
 
-KINDS = {  # (output folder, title ID's digit, name suffix)
-    "normal": ("vita", "0", ""),
-    "release": ("vita_release", "0", ""),
-    "fast_release": ("vita_fast_release", "8", " (fast)"),
-    "diagnostics": ("vita_diag", "9", " (diagnostics)"),
-    "fast": ("vita_fast", "8", " (fast)"),
-    "fast_diagnostics": ("vita_fast_diag", "7", " (fast, diagnostics)"),
-    "hotprobe": ("vita_hot", "6", " (hot probe)"),
+KINDS = {  # the output folder under build/ (each kind's objects kept apart)
+    "normal": "vita",
+    "release": "vita_release",
+    "fast_release": "vita_fast_release",
+    "diagnostics": "vita_diag",
+    "fast": "vita_fast",
+    "fast_diagnostics": "vita_fast_diag",
+    "hotprobe": "vita_hot",
 }
-BENCH_DIGIT = {"normal": "5", "hotprobe": "4", "diagnostics": "3", "fast_diagnostics": "2", "release": "1"}
-TITLE_ID = "SRCH00002"
+BENCH_KINDS = ("normal", "hotprobe", "diagnostics", "fast_diagnostics", "release")
 NAME = "SEGA Rally 2"
+# the only two apps on the console (owner, 2026-11-03): (title ID, title, package name)
+APP_RELEASE = ("SRCH00002", NAME, "sr2.vpk")
+APP_DIAGNOSTICS = ("SRCH90002", f"{NAME} (diagnostics)", "sr2_diag.vpk")
 
 
 def run(cmd: list, **kw) -> None:
@@ -103,7 +114,7 @@ def main() -> int:
                     help="the bench mode: a scenario from ux0:data/sr2/bench/ replayed in lockstep and timed")
     ap.add_argument("--gpu-profile", action="store_true",
                     help="with --diagnostics: vitaGL's own profile (HAVE_PROFILING) in sr2.log as [vgl] lines; "
-                         "its own folder (_gpu) and title ID (last digit 3)")
+                         "its own folder (_gpu)")
     ap.add_argument("--no-setup", action="store_true", help="do not run scripts/setup_vita.py first")
     ap.add_argument("--relift", action="store_true", help="lift every module again")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
@@ -120,18 +131,19 @@ def main() -> int:
         if args.fast_inaccuracy:
             sys.exit("[build_vita] --hotprobe measures the normal build: not with --fast-inaccuracy")
         kind = "hotprobe"
-    folder, digit, suffix = KINDS[kind]
+    folder = KINDS[kind]
     if args.bench:
-        if kind not in BENCH_DIGIT:
+        if kind not in BENCH_KINDS:
             sys.exit(f"[build_vita] --bench goes with the normal build, --release, --diagnostics (also with --fast-inaccuracy) or --hotprobe, not {kind}")
-        folder, digit, suffix = folder + "_bench", BENCH_DIGIT[kind], (suffix[:-1] + ", bench)") if suffix else " (bench)"
-        kind += " bench"
-    title_id = TITLE_ID[:4] + digit + TITLE_ID[5:]
+        folder, kind = folder + "_bench", kind + " bench"
     if args.gpu_profile:
         if not args.diagnostics:
             sys.exit("[build_vita] --gpu-profile goes with --diagnostics")
-        folder, title_id, suffix, kind = folder + "_gpu", title_id[:-1] + "3", suffix[:-1] + ", GPU)", kind + " gpu"
+        folder, kind = folder + "_gpu", kind + " gpu"
     out = ROOT / "build" / folder
+    measures = args.diagnostics or args.hotprobe or args.bench or args.gpu_profile
+    app = "diagnostics" if measures else "release"
+    title_id, title, vpk_name = APP_DIAGNOSTICS if measures else APP_RELEASE
 
     t0 = time.time()
     # vitaGL and its libraries at their pinned commits (a quick check when up to date)
@@ -140,14 +152,17 @@ def main() -> int:
             + (["--profile", "gpuprof"] if args.gpu_profile else []))
     lift(args.relift)
     make = ["make", "-C", ROOT / "platform" / "vita", f"-j{args.jobs}", f"VITASDK={args.vitasdk}",
-            f"OUT={out}", f"TITLE_ID={title_id}", f"TITLE={NAME}{suffix}",
+            f"OUT={out}", f"TITLE_ID={title_id}", f"TITLE={title}", f"KIND={kind}",
             f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
             f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}",
             f"LTO={1 if args.release else 0}", f"GPUPROF={1 if args.gpu_profile else 0}"]
     run(make)
+    pkg = ROOT / "build" / "vita_pkg"
+    pkg.mkdir(exist_ok=True)
+    shutil.copy2(out / "sr2.vpk", pkg / vpk_name)
     print(f"\n[build_vita] {kind} build, {time.time() - t0:.0f} s\n"
-          f"  package   {out / 'sr2.vpk'}\n"
-          f"  title ID  {title_id} ({NAME}{suffix})\n"
+          f"  package   {pkg / vpk_name} (the {app} app; built in {out})\n"
+          f"  title ID  {title_id} ({title})\n"
           f"  lift      -O2, registers as locals, plain memory, 32-bit divisions (PCR-27)\n"
           f"  probe     {'on: [prof] and [hot] lines in sr2.log, ux0:data/sr2/hotprobe.txt' if args.hotprobe else 'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
           f"  bench     {'on: ux0:data/sr2/bench/bench.txt replayed, results in its out folder' if args.bench else 'off'}\n"

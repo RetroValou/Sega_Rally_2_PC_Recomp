@@ -49,7 +49,10 @@ int main(void)
     if (!freopen(GAME_DIR "/sr2.log", "w", stderr))
         sceKernelExitProcess(1);
     setvbuf(stderr, NULL, _IOLBF, 0);
-    fprintf(stderr, "[sr2] PS Vita test build, " __DATE__ " " __TIME__ "\n");
+#ifndef SR2_BUILD_KIND
+#define SR2_BUILD_KIND "make"
+#endif
+    fprintf(stderr, "[sr2] PS Vita build " SR2_BUILD_KIND ", " __DATE__ " " __TIME__ "\n");
     if (chdir(GAME_DIR)) {
         fprintf(stderr, "[sr2] chdir %s failed\n", GAME_DIR);
         sceKernelExitProcess(1);
