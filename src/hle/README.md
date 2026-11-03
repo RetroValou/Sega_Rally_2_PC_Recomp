@@ -12,11 +12,19 @@ routine computes; no instruction of the game is copied here.
   routine and returns 1 (the lifted function returns at once), or declines (0)
   and the lifted code runs. `va` is a constant in every lifted function, so the
   test folds away in all the others.
-- `exe_hle.c`: the exe's routines. With `SR2_GAME_HLE_CHECK` each call runs the
-  routine, puts the machine back, runs the lifted code and compares registers,
-  flags, the x87 window and the frames' memory; the lifted result is kept;
-  `[hle] exe check: N calls, D declined, B differ` in the log (at powers of two
-  and every 2^20 calls: the game ends in `_exit`).
+- `<stem>_hle.c`: a module's routines and their table (`exe_hle.c`,
+  `MGameGL_hle.c`); a DLL's file is linked into that DLL's own object (its
+  `BASE_<stem>`), and only a DLL with such a file gets the header (the build's
+  `-DSR2_HLE_MODULE_<stem>` keeps the modules' addresses apart: every DLL's are
+  `0x1000xxxx`).
+- `hle_common.h`: the helpers and the dispatcher `HLE_DISPATCH`. With
+  `SR2_GAME_HLE_CHECK` each call runs the routine, puts the machine back, runs
+  the lifted code and compares registers, flags, MXCSR, the x87 window, the xmm
+  registers and the frames' memory; the lifted result is kept;
+  `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
+  two and every 2^20 calls: the game ends in `_exit`).
+
+Routines: 5 of 20.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
 (`GAMEHLE=check` for the check); the Vita's `FAST=1`
@@ -29,7 +37,22 @@ the same hook.
 |---|---|---|---|---|
 | `exe:0x478390` (with `0x478350` inlined) | the node's first triangle under a point on the x/z plane, or 0: the point in the node's circle (`0x478350`: centre +0x40/+0x48, radius +0x4c, `r² ≥ dx² + dz²`), then for each of the node's triangles (count +0x3c, array +0x38 of 32-byte entries: a vertex base and three 16-bit indices of 32-byte vertices, x +0, z +8) three edge tests by cross products. Its frame: ebp-0x10 the triangles left, -0xc the last verdict, -8/-4 and the first argument's slot the last triangle's vertices. The x87 code goes five deep: st(3)..st(7) zeroed as the lifted pops leave them | 31 a race step; 28.75 % of a race on the console (2026-11-02, before PCR-32), ~2.8 ms a frame now 🔶 | see below | ARM, static: 1 878 instructions, 58 calls, 693 loads/stores lifted (both functions) → 256, 2 `memset`; console ❓ |
 
+| `MGameGL:0x1000c5f0` | a vertex's packed colour: its normal (+0xc/+0x10/+0x14) dotted with the light direction at [BASE+0x1288c], plus the parameters' +0x34, absolute, minus +0xc, times +0x1c, broadcast, plus four bases, floored by four minima (parameters at [BASE+0x129ac]), three of them converted and packed with +0x30. SSE in `float`; cvtss2si without libm in MXCSR's default mode (`hle_cvt_i32`: all 2^32 floats equal to `sse_cvt_i32`, 27 s on the PC) | 1 460 a frame 🔶 | see below | ARM, static: 479 instructions, 17 calls lifted |
+| `MGameGL:0x10003e30` | a sphere (x, y, z, radius) through the matrix at [BASE+0x12c68], stored with its radius at [BASE+0x1292c]; 0 when its near z is at or past the third argument or its far z at or before the near distance [BASE+0x128e0]; else `0x10003bf0` on it. ret 0xc | 1 010 a frame 🔶 | see below | — |
+| `MGameGL:0x10003bf0` | ecx a view-space sphere: 0 outside one of the four side planes (two floats each at [BASE+0x1289c], [+0x128a0], [+0x12898], [+0x12894], chosen by the sign of x and y against BASE+0x12940), else 2 if it crosses the near distance, 1 if not; `comiss` flags as the lift packs them | (in `0x10003e30`) | see below | — |
+| `MGameGL:0x1000c850` | `0x1000c5f0` (esi) stored at edi+0x10, 0 at edi+0x14 | 1 410 a frame 🔶 | see below | ARM, static: 239 instructions, 6 calls lifted |
+
 Check of `0x478390` (2026-11-03, `GAMEHLE=check` with the Vita's lift options):
 probe 8 192 calls, arcade more than 262 144, SALU more than 131 072: 0 declined,
 0 differ. With `GAMEHLE=1`: the traces of arcade, SALU and menus equal to the exact
 build's (`traces/gc_*`).
+
+Check of the MGameGL pair (2026-11-03, with `sse_cvt_i32` first): probe more than
+1 048 576 calls, arcade more than 20 971 520, SALU more than 17 825 792: 0 differ.
+
+All five with `hle_cvt_i32` (2026-11-03, `GAMEHLE=check`; the log's counts are per
+routine): arcade 42 991 616 calls, SALU 97 517 568 (`0x10003e30` 20.7 M and 76.8 M,
+`0x1000c850` 14.5 M and 18.4 M, `0x10003bf0` 1.0 M and 2.1 M, `0x1000c5f0` alone
+6.7 M and 0.2 M; `0x478390` as above): 0 declined, 0 differ. With `GAMEHLE=1`: the
+traces of arcade, SALU and menus equal to the exact build's and every shot equal
+(5/5, 5/5, 9/9).

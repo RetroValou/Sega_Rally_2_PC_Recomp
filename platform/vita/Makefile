@@ -47,7 +47,10 @@ BENCH_DEF := $(if $(filter 1,$(BENCH)),-DSR2_BENCH)
 FAST     ?= 0
 FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
 GHLE_DEF := $(if $(filter 1,$(FAST)),-DSR2_GAME_HLE)
-GHLE_LIFT := $(if $(GHLE_DEF),$(GHLE_DEF) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h
+GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+# a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c, linked into it
+GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
 TITLE    ?= SEGA Rally 2 (test$(if $(PROF_DEF), prof))
 
 # LTO=1: link-time optimisation (scripts/build_vita.py --release): the exe's
@@ -122,24 +125,27 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< $@
 
 # the exe's lift
-$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/lift.flag
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/lift.flag $(if $(GHLE_DEF),$(GHLE_H))
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
-$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(ROOT)/src/hle/game_hle.h $(RT_H) $(OUT)/lift.flag
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(call GHLE_LIFT,exe) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -c $< -o $@
 
 # each DLL's lift: one relocatable object, its symbols local but its init and
 # lookup (as platform/linux's `make static`)
 define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
-$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(OUT)/mods.flag
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(OUT)/mods.flag $(if $(call GHLE_MOD,$(1)),$(GHLE_H) $(OUT)/lift.flag)
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT) -DSR2HP_MODULE=\"$(1)\" -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT) $(if $(call GHLE_MOD,$(1)),$(call GHLE_LIFT,$(1))) -DSR2HP_MODULE=\"$(1)\" -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
+$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(GHLE_H) $(RT_H) $(OUT)/lift.flag
+	@mkdir -p $$(dir $$@)
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -c $$< -o $$@
+$(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	$(LD) -r -o $$@.tmp $$^
 	$(OBJCOPY) --localize-hidden --redefine-sym mod_init=mod_init_$(1) --redefine-sym mod_lookup=mod_lookup_$(1) $$@.tmp $$@
 	rm -f $$@.tmp
@@ -168,7 +174,7 @@ $(OUT)/prof.flag: FORCE
 	@echo '$(PROF_DEF)' | cmp -s - $@ || echo '$(PROF_DEF)' > $@
 $(OUT)/lift.flag: FORCE
 	@mkdir -p $(OUT)
-	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT)' > $@
+	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF)' > $@
 $(OUT)/mods.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' > $@

@@ -1,14 +1,18 @@
 /* game_hle.h — the game's hot routines run natively (HLE), forced into the
- * exe's lift (-include) by the fast-inaccuracy builds only (rules.md « Game
- * HLE »: at most 20 routines, each checked against its lifted code, kept only
- * with a measured gain; the list and the proofs: src/hle/README.md).
+ * lift of the exe and of each DLL (-include) by the fast-inaccuracy builds
+ * only (rules.md « Game HLE »: at most 20 routines, each checked against its
+ * lifted code, kept only with a measured gain; the list and the proofs:
+ * src/hle/README.md). The build names the module: -DSR2_HLE_MODULE_<stem>.
  *
- * Each lifted function starts with RECOMP_ENTER(va); for a routine of the
- * list this hook hands the machine state to sr2_hle_exe(), which either runs
- * the routine natively, leaving registers, flags, memory and the x87 stack as
- * the lifted code leaves them, and the function returns at once; or declines
- * (returns 0), and the lifted code runs. `va` is a constant in every lifted
- * function, so the test folds away in all the others. */
+ * Each lifted function starts with RECOMP_ENTER(va); for a routine of its
+ * module's list this hook hands the machine state to the module's
+ * dispatcher, which either runs the routine natively, leaving registers,
+ * flags, memory, the x87 window and the xmm registers as the lifted code
+ * leaves them, and the function returns at once; or declines (returns 0),
+ * and the lifted code runs. `va` is a constant in every lifted function, so
+ * the test folds away in all the others. A DLL's addresses are its own
+ * (0x10000000 and up, as its lift writes them): the module flag keeps them
+ * apart. */
 #ifndef SR2_GAME_HLE_H
 #define SR2_GAME_HLE_H
 #ifdef SR2_GAME_HLE
@@ -18,16 +22,24 @@
 #error "the game HLE and the hot probe (hotprobe.h) are not built together"
 #endif
 
-int sr2_hle_exe(uint32_t va);
-
-/* the exe's routines run natively (src/hle/exe_hle.c) */
-#define SR2_HLE_EXE_HAS(va) ((va) == 0x00478390u)
+#if defined(SR2_HLE_MODULE_exe)
+int sr2_hle_exe(uint32_t va);                  /* src/hle/exe_hle.c */
+#define SR2_HLE_HAS(va) ((va) == 0x00478390u)
+#define SR2_HLE_RUN(va) sr2_hle_exe(va)
+#elif defined(SR2_HLE_MODULE_MGameGL)
+int sr2_hle_MGameGL(uint32_t va);              /* src/hle/MGameGL_hle.c, linked into the module */
+#define SR2_HLE_HAS(va) ((va) == 0x1000C5F0u || (va) == 0x1000C850u || (va) == 0x10003BF0u || (va) == 0x10003E30u)
+#define SR2_HLE_RUN(va) sr2_hle_MGameGL(va)
+#else
+#define SR2_HLE_HAS(va) 0
+#define SR2_HLE_RUN(va) 0
+#endif
 
 #define RECOMP_ENTER_EXTRA(va)                         \
-    if (SR2_HLE_EXE_HAS(va)) {                         \
+    if (SR2_HLE_HAS(va)) {                             \
         RECOMP_FLAGS_OUT();                            \
         RECOMP_REGS_OUT();                             \
-        if (sr2_hle_exe(va))                           \
+        if (SR2_HLE_RUN(va))                           \
             return;                                    \
         RECOMP_REGS_IN();                              \
         RECOMP_FLAGS_IN();                             \

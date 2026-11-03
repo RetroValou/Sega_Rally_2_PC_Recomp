@@ -42,7 +42,10 @@ PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(C
 # ways and compared (the lifted result kept, "[hle] exe check:" at exit)
 GAMEHLE ?= 0
 GHLE_DEF := $(if $(filter 1 check,$(GAMEHLE)),-DSR2_GAME_HLE $(if $(filter check,$(GAMEHLE)),-DSR2_GAME_HLE_CHECK))
-GHLE_LIFT := $(if $(GHLE_DEF),$(GHLE_DEF) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h
+GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+# a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c, linked into it
+GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
 # SDL3, built from extern/sdl3 into build/sdl3 (design D11); win32hle's SDL2
 # files are left out (hle_omitted.c) and its GDI text has no TrueType
 SDL3  := $(ROOT)/build/sdl3/install/lib/pkgconfig
@@ -72,13 +75,16 @@ $(OUT)/sr2: $(OBJS)
 
 define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
-$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(if $(call GHLE_MOD,$(1)),$(GHLE_H))
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(PROBE_LIFT) -DSR2HP_MODULE=\"$(1)\" -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(PROBE_LIFT) $(if $(call GHLE_MOD,$(1)),$(call GHLE_LIFT,$(1))) -DSR2HP_MODULE=\"$(1)\" -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O1 $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o
+$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(GHLE_H) $(RT_H) Makefile
+	@mkdir -p $$(dir $$@)
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -c $$< -o $$@
+$(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	@mkdir -p $$(dir $$@)
 	$(CC) -shared -o $$@ $$^ -lm
 endef
@@ -113,13 +119,13 @@ static: $(SDL3)/sdl3.pc $(OUT)/sr2_static
 $(OUT)/sr2_static: $(STATIC_OBJS)
 	$(CC) -o $@ $^ $(LIBS)
 
-$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(if $(GHLE_DEF),$(GHLE_H))
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(call GHLE_LIFT,exe) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
-$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(ROOT)/src/hle/game_hle.h $(RT_H) Makefile
+$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(GHLE_H) $(RT_H) Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -c $< -o $@
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -c $< -o $@
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
