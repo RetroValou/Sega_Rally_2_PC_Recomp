@@ -552,3 +552,20 @@ The step side is smaller than the 2026-11-03 estimate (0x478390 0.77 ms,
 not ~2.8): the drawing walk 0x63b9f5 holds ~18 of the 25.7 ms, and its hot
 part is MGameGL's vertex path (db40/d440 → cce0 → c5f0/c850/c870/c2d0) and
 exe 0x452570/0x452af0. Those are the next HLE candidates, in that order.
+
+## vitaGL's GPU profile on the console (2026-11-03, run8) ✅
+
+`sr2_gpu_bench` (fast, diag, bench, vitaGL HAVE_PROFILING; built 20:36, before the
+Title HLE) on arcade: traces/vita_gpu_2026-11-03 (sr2.log, run8). Bench: 24.11 ms a
+frame (pre 0.78, gate 6.04, draw 17.29), render wait 2.05, harness 12.90.
+vitaGL's own lines, per frame (wall time between swaps, so the harness is in it):
+
+| phase | frame | vitaGL's draw calls (core 1) | draws | waiting for the GPU |
+|---|--:|--:|--:|--:|
+| title and menus (steps < 1300) | 40.3 ms | 0.68 ms | 87 | 2.25 ms |
+| race (steps 2500+) | 38.2 ms | 1.12 ms | 109 | 0.45 ms |
+
+The GPU is not the bound in the race: vitaGL waits 0.45 ms a frame for it. The
+render thread's own work is the vertex transform (prof `xform` 5.7-6.9 ms) and
+vitaGL's draw calls (1.1 ms): well under the game thread's ~24 ms. Core 0 (the
+game's code) bounds the frame; the HLE and core 0's own work stay the lever.
