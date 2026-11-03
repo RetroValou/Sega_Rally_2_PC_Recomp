@@ -135,7 +135,9 @@ its context.
      the same as 2 with vitaGL's profile): arcade alone → the `[vgl]` lines of sr2.log
      every 30 frames, « ms spent waiting for GPU »: whether the GPU bounds the frame.
      Its bench `runN` follows 2's in out_arcade: note which run is which.
-  5. Still open from before: Options → Device Settings with the pad, the menus « cut ».
+  5. build/vita_pkg/sr2.vpk (release) by hand: the title screen after the Title HLE
+     and the cleared-Lock fill (2026-11-03; was 159 ms a frame, 145 of them guest).
+  6. Still open from before: Options → Device Settings with the pad, the menus « cut ».
 - [ ] (M6) The Vita's speed, in the order of study/vita-optimisation.md « Planned
       optimisations » (race measured 2026-11-02: 81 ms a frame, 12 fps):
   - [x] A bench on the console (2026-11-02, vita-optimisation.md A4): `--bench`, a

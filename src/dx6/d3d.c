@@ -495,11 +495,24 @@ void d3d_surface_locked(uint32_t s)
     uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8);
     uint8_t *mem = (uint8_t *)hle_ptr(MEM32(s + S_MEM));
     if (cleared.on && cleared.w == HAL_GFX_W && cleared.h == HAL_GFX_H) {
-        uint32_t px;
-        memcpy(&px, cleared.rgba, 4);
+        /* one colour: its pixel in the surface's format once, then the rows
+         * filled with it (the conversion below gives every pixel that value) */
+        const uint8_t *c = cleared.rgba;
+        uint32_t px = bpp == 4 && xrgb8888(rm, gm, bm) ? (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2]
+                                                       : d3d_pack(c[0], rm) | d3d_pack(c[1], gm) | d3d_pack(c[2], bm);
         once("a Lock of the target just cleared: filled with the clear colour, not read back");
-        for (size_t i = 0; i < (size_t)HAL_GFX_W * HAL_GFX_H; i++)
-            memcpy(target + 4 * i, &px, 4);
+        PROF_BEGIN(t_fill);
+        for (uint32_t y = 0; y < HAL_GFX_H; y++) {
+            uint8_t *o = mem + y * pitch;
+            if (bpp == 4) {
+                for (uint32_t x = 0; x < HAL_GFX_W; x++)
+                    memcpy(o + 4 * x, &px, 4);
+            } else
+                for (uint32_t x = 0; x < HAL_GFX_W; x++)
+                    memcpy(o + x * bpp, &px, bpp);
+        }
+        PROF_END(PROF_B_CONV, t_fill);
+        return;
     } else {
         PROF_BEGIN(t_read);
         hal_gfx_read(target);

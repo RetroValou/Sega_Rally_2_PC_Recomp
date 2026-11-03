@@ -24,7 +24,7 @@ routine computes; no instruction of the game is copied here.
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
   two and every 2^20 calls: the game ends in `_exit`).
 
-Routines: 11 of 20. Each is provisional until the console measures its gain
+Routines: 12 of 20. Each is provisional until the console measures its gain
 (TODO.md M6 « Console tests waiting »); one without a gain is removed.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
@@ -46,6 +46,7 @@ the same hook.
 | `MGameGL:0x10003e30` | a sphere (x, y, z, radius) through the matrix at [BASE+0x12c68], stored with its radius at [BASE+0x1292c]; 0 when its near z is at or past the third argument or its far z at or before the near distance [BASE+0x128e0]; else `0x10003bf0` on it. ret 0xc | 1 010 a frame 🔶 | see below | — |
 | `MGameGL:0x10003bf0` | ecx a view-space sphere: 0 outside one of the four side planes (two floats each at [BASE+0x1289c], [+0x128a0], [+0x12898], [+0x12894], chosen by the sign of x and y against BASE+0x12940), else 2 if it crosses the near distance, 1 if not; `comiss` flags as the lift packs them | (in `0x10003e30`) | see below | — |
 | `MGameGL:0x1000c850` | `0x1000c5f0` (esi) stored at edi+0x10, 0 at edi+0x14 | 1 410 a frame 🔶 | see below | ARM, static: 239 instructions, 6 calls lifted |
+| `Title:0x10131000` | not the game's code: sr2-patcher's `.bg` row copy (bgrow.asm, MIT, in Title.dll's `.sr2` section), the title picture's 640x480 rows into the locked back buffer: at the surface's width a copy (16 bits) or each 565 pixel expanded to XRGB8888, the high bits repeated in the low ones (32 bits; the lifted code calls 0x10131622 per pixel); another width (the composite with side bars) declined. Leaves the pushes' and the last call's stack slots, ebp the rows left, ebx past the row, flags of `add ebx, eax` | ~480 a title frame, ~308 000 calls of 0x10131622 behind them; the title at 5.7 frames/s on the console, 70 % of core 0 there (hot probe run7) | menus: more than 131 072 calls, 0 declined, 0 differ; GAMEHLE=1 menus 9/9 shots and trace equal | console ❓ |
 
 Check of `0x478390` (2026-11-03, `GAMEHLE=check` with the Vita's lift options):
 probe 8 192 calls, arcade more than 262 144, SALU more than 131 072: 0 declined,
