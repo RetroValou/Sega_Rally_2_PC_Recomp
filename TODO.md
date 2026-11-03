@@ -136,7 +136,8 @@ its context.
      the same as 2 with vitaGL's profile): arcade alone → the `[vgl]` lines of sr2.log
      every 30 frames, « ms spent waiting for GPU »: whether the GPU bounds the frame.
      Its bench `runN` follows 2's in out_arcade: note which run is which.
-  5a. ux0:/sr2_diag.vpk (SRCH90002, 8814c6c: 16 HLE routines, GPU profile) on arcade:
+  5a. ✅ done 2026-11-03 (run9: title 140 → 36 ms, race 24.6 → 23.0 ms; study/vita-optimisation.md).
+      ux0:/sr2_diag.vpk (SRCH90002, 8814c6c: 16 HLE routines, GPU profile) on arcade:
       run9, against run8 (traces/vita_gpu_2026-11-03): the HLE's gain on the race and
       the title (rules.md « Game HLE »: a routine without a gain is removed).
   5. build/vita_pkg/sr2.vpk (release) by hand: the title screen after the Title HLE

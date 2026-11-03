@@ -569,3 +569,24 @@ The GPU is not the bound in the race: vitaGL waits 0.45 ms a frame for it. The
 render thread's own work is the vertex transform (prof `xform` 5.7-6.9 ms) and
 vitaGL's draw calls (1.1 ms): well under the game thread's ~24 ms. Core 0 (the
 game's code) bounds the frame; the HLE and core 0's own work stay the lever.
+
+## The HLE measured on the console (2026-11-03, run9) ✅
+
+`sr2_diag.vpk` of 8814c6c (16 HLE routines, the cleared-Lock fill; fast, diag, bench,
+GPU profile) against run8 (the same build kind, 11 routines, before the Title and
+lighting work): traces/vita_hle_2026-11-03 (sr2.log, run9). Trace equal to run8's.
+Per frame, bench.csv (ms; harness outside):
+
+| phase | run8 pre+gate+draw | run9 | render wait run8 → run9 |
+|---|--:|--:|--:|
+| title (frames 411-576) | 140.3 | **36.0** | 0.00 → 1.37 |
+| race (steps 2500-15000) | 24.58 | **22.97** | 1.76 → 2.80 |
+| whole run | 24.11 | 21.75 | 2.05 → 3.00 |
+
+prof (race, last three quarters): guest 18.43 → 16.39 ms (the HLE's 2.0 ms of core 0);
+xform 4.8, draw 2.4 unchanged; swap 2.83 → 3.73. vitaGL: GPU wait 0.62 → 0.75 ms.
+In the race a third of the gain goes back into waiting for the render thread: with
+core 0 faster, core 1's frame (the vertex transform, vitaGL's calls, the swap) starts
+to show. The title went from 7 to ~28 frames a second in the bench (its frame is no
+longer the patcher's per-pixel calls). The diag build's own probe costs ~7.7 ms a
+frame (prof `probe`): the release app is faster than these numbers.
