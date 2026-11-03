@@ -32,6 +32,14 @@ the drawing is now the larger part. 60 fps needs step + drawing under 16.7 ms.
    shown removable (`0x452570`, `0x46cfc0`, ~4.8 ms) on another core, `db40` dropped
    in the race; free and exact: `--release` (LTO, never measured on the console),
    the hot functions linked together.
+   **Done on the PC (2026-11-03, owner: daytona's model, limit 20):** the game HLE
+   (rules.md « Game HLE », src/hle/README.md): exe `0x478390`, `0x477700`, `0x4785a0`;
+   MGameGL `0x1000c5f0`, `0x1000c850`, `0x10003e30`, `0x10003bf0`; each checked call by
+   call against the lift (0 differ over arcade and SALU) and the traces equal with it
+   on. The hot list behind the choice: `study/tools/hot_split.py` (the old console
+   profile split between the step and the drawing, scaled to the bench) 🔶. And
+   src/dx6's two conversions (the back buffer's, the textures') now on the render
+   thread. All waiting for the console (TODO.md M6 « Console tests waiting »).
 4. **GPU, only if 1 says so:** vitaGL's vertex copies (interleaved attributes),
    724x544, vsync.
 5. **`float` x87** (inexact, behind the flag) if 3 falls short.
