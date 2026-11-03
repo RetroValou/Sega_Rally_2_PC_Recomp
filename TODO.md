@@ -117,7 +117,8 @@ its context.
 - [ ] **(M6) Console tests waiting** (owner without time for the Vita, 2026-11-03;
       copy the packages to the card first, `ux0:data/sr2/sr2.log` back after each run,
       before the next start overwrites it):
-  1. `build/vita_hot_bench/sr2.vpk` (SRCH40002, hot probe + bench, normal accuracy,
+  1. ✅ done 2026-11-03 (run7: study/vita-optimisation.md « The console's hot profile »).
+     `build/vita_hot_bench/sr2.vpk` (SRCH40002, hot probe + bench, normal accuracy,
      with the stretch fix): arcade alone → `bench/out_arcade/runN` and
      `ux0:data/sr2/hotprobe.txt`: the per-function profile after PCR-32/33 (the table
      of 2026-11-03 in study/vita-optimisation.md is an estimate from the old one).
@@ -130,7 +131,7 @@ its context.
   3. The fast package, played by hand: the title menu's fps (owner: 7 fps), a race;
      sr2.log's `[prof]` lines need the diag package: a hand-played race with it says
      whether the GPU bounds the frame outside lockstep (owner: CPU not always 100 %).
-  4. `build/vita_fast_diag_bench_gpu/sr2.vpk` (SRCH20003, as `ux0:/sr2_gpu_bench.vpk`;
+  4. `build/vita_fast_diag_bench_gpu/sr2.vpk` (SRCH20003, on the card as `ux0:/sr2_gpu_bench.vpk`;
      the same as 2 with vitaGL's profile): arcade alone → the `[vgl]` lines of sr2.log
      every 30 frames, « ms spent waiting for GPU »: whether the GPU bounds the frame.
      Its bench `runN` follows 2's in out_arcade: note which run is which.

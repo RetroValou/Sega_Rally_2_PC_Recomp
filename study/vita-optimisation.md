@@ -519,3 +519,36 @@ Worth more than any flag, not done 🔶:
 Plan: a `--profile` with `HAVE_PROFILING` for the diag package first; if
 the GPU waits, the blit next; `SAMPLERS_SPEEDHACK` can join the release
 profile at no risk but gains nothing measurable now.
+
+## The console's hot profile of 2026-11-03 (run7) ✅
+
+`build/vita_hot_bench` (SRCH40002, normal accuracy, no HLE) on arcade:
+traces/vita_hot_2026-11-03 (hotprobe.txt appends: `hotprobe_run6.txt` is an
+aborted first start whose windows 16-29 waited ~60 % for the render thread,
+its log overwritten; `hotprobe_run7.txt` the run). run7: 15 961 frames, trace
+equal to run5's, 25.66 ms a frame (pre 0.85, gate 4.98, draw 19.82) plus the
+harness's 11.78 outside it. The gate `0x4287f0`'s own 31 % of the samples is
+that harness (46 reads of the clock a frame, not a spin), so
+`study/tools/hot_now.py` leaves it out and scales the rest to 25.66 ms.
+Race windows 9-58 (500 s, 13 034 frames). The probe's per-call cost inflates
+the functions called most (1 000+ a frame).
+
+| ms/frame | incl | calls/frame | function | status |
+|--:|--:|--:|---|---|
+| 2.27 | 3.17 | 1420 | exe:0x452af0 | candidate (wrapper reaching 3e30 through COM) |
+| 2.21 | 5.36 | 21 | MGameGL:0x1000cce0 | candidate (vertex loop, indirect call) |
+| 1.24 | 1.29 | 1540 | MGameGL:0x1000c5f0 | HLE |
+| 0.98 | 1.06 | 1582 | MGameGL:0x10003e30 | HLE |
+| 0.94 | 0.89 | 874 | MGameGL:0x1000c2d0 | candidate (point lights) |
+| 0.84 | 4.15 | 1 | exe:0x452570 | candidate (the loop over 452af0) |
+| 0.77 | 0.79 | 24 | exe:0x478390 | HLE |
+| 0.49 | 1.56 | 1009 | MGameGL:0x1000c850 | HLE |
+| 0.40 | 1.12 | 530 | MGameGL:0x1000c870 | candidate (an icall target) |
+| 0.38 | 0.57 | 229 | exe:0x488a77 | library (signature) |
+| 0.18 | 0.20 | 286 | exe:0x488630 | library: `__ftol` |
+
+Native imports: DrawIndexedPrimitive 1.38 ms, PeekMessageA 0.47, Blt 0.28.
+The step side is smaller than the 2026-11-03 estimate (0x478390 0.77 ms,
+not ~2.8): the drawing walk 0x63b9f5 holds ~18 of the 25.7 ms, and its hot
+part is MGameGL's vertex path (db40/d440 → cce0 → c5f0/c850/c870/c2d0) and
+exe 0x452570/0x452af0. Those are the next HLE candidates, in that order.
