@@ -121,8 +121,10 @@ its context.
      with the stretch fix): arcade alone → `bench/out_arcade/runN` and
      `ux0:data/sr2/hotprobe.txt`: the per-function profile after PCR-32/33 (the table
      of 2026-11-03 in study/vita-optimisation.md is an estimate from the old one).
-  2. The fast + diagnostics + bench package rebuilt with the game HLE (`0x478390`) and
-     the target conversion on the render thread: arcade → diff with
+  2. The fast + diagnostics + bench package (`build/vita_fast_diag_bench/sr2.vpk`,
+     SRCH20002) rebuilt with the game HLE (src/hle/README.md: 6 routines) and the
+     target conversion on the render thread; the play package `build/vita_fast/sr2.vpk`
+     alike: arcade → diff with
      `traces/vita_bench_fast/run5` (title 411-576, race 2500-15000): the HLE's gain
      (rules.md « Game HLE »: kept only with one) and the title's frame.
   3. The fast package, played by hand: the title menu's fps (owner: 7 fps), a race;

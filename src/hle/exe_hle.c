@@ -11,6 +11,7 @@
  * are the same bits.
  *
  * SR2_GAME_HLE_CHECK: each call checked against the lifted code (hle_common.h). */
+#include <math.h>
 #include "hle_common.h"
 
 /* exe:0x478390 (node, point) -> the node's first triangle holding the point
@@ -87,7 +88,62 @@ out:
     return 1;
 }
 
+/* exe:0x477700 (out, triangle, point): the triangle's unit normal and the
+ * point's height over its plane. The triangle (three vertex pointers A, B, C,
+ * x/y/z floats) gives n = (B - A) x (A - C) with two of A - C's components
+ * rounded to float in its frame; n stored at out+0xc..0x14, normalised by
+ * 0x479bd0 (sqrt of the float |n|²) as 1.0/|n| (the float at 0x495314), turned
+ * upwards when its y is below 0x4952f4's float and set to (0, 1, 0) when its y
+ * is above 1.0; out+8 = ((A - P).z n.z + (A - P).x n.x) / n.y + (A - P).y.
+ * 35 calls a step. ret 0xc. The x87 code goes six deep: st(2)..st(7) zeroed. */
+static int hle_477700(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t out = MEM32(sp + 4), tri = MEM32(sp + 8), pt = MEM32(sp + 0xc);
+    const uint32_t a = MEM32(tri), b = MEM32(tri + 4), c = MEM32(tri + 8);
+    MEM32(sp - 0x14) = g_esi;                   /* sub esp, 0x10; push esi, edi, ecx */
+    MEM32(sp - 0x18) = g_edi;
+    const double u0 = hle_f(b) - hle_f(a), u1 = hle_f(b + 4) - hle_f(a + 4), u2 = hle_f(b + 8) - hle_f(a + 8);
+    const float w0f = (float)(hle_f(a) - hle_f(c)), w1f = (float)(hle_f(a + 4) - hle_f(c + 4));
+    hle_put_f32(sp - 0x10, w0f);
+    hle_put_f32(sp - 0xc, w1f);
+    const double w2 = hle_f(a + 8) - hle_f(c + 8);
+    float nx = (float)(u2 * (double)w1f - u1 * w2);
+    float ny = (float)(w2 * u0 - u2 * (double)w0f);
+    float nz = (float)(u1 * (double)w0f - (double)w1f * u0);
+    const double dnx = nx, dny = ny, dnz = nz;
+    const float s = (float)((dnz * dnz + dny * dny) + dnx * dnx);
+    hle_put_f32(sp - 0x1c, s);                  /* the pushed slot: 0x479bd0's argument */
+    MEM32(sp - 0x20) = RECOMP_RETADDR;          /* call 0x479bd0: push ebp, ret 4 */
+    MEM32(sp - 0x24) = g_ebp;
+    const double inv = hle_f(0x495314) / sqrt((double)s);
+    nx = (float)(inv * (double)nx);
+    ny = (float)(inv * (double)ny);
+    nz = (float)(inv * (double)nz);
+    if ((double)ny < hle_f(0x4952F4) || ny != ny || hle_f32(0x4952F4) != hle_f32(0x4952F4))
+        nx = -nx, ny = -ny, nz = -nz;           /* fld; fchs; fstp: the sign flipped */
+    hle_put_f32(out + 0xc, nx);
+    hle_put_f32(out + 0x10, ny);
+    hle_put_f32(out + 0x14, nz);
+    if ((double)ny > hle_f(0x495314)) {         /* neither below, equal nor unordered */
+        MEM32(out + 0xc) = 0;
+        MEM32(out + 0x10) = 0x3f800000u;
+        MEM32(out + 0x14) = 0;
+    }
+    const double h = ((hle_f(a + 8) - hle_f(pt + 8)) * hle_f(out + 0x14) + (hle_f(a) - hle_f(pt)) * hle_f(out + 0xc)) /
+                     hle_f(out + 0x10);
+    hle_put_f32(out + 8, (float)(h + (hle_f(a + 4) - hle_f(pt + 4))));
+    hle_x87_clear_from(2);
+    g_eax = pt, g_ecx = c;                      /* esi, edi popped back; ebp restored by 0x479bd0 */
+    g_flag_k = FK_ADD, g_flag_a = sp - 0x10, g_flag_b = 0x10, g_flag_cf = (uint32_t)((sp - 0x10 + 0x10) < (sp - 0x10));
+    g_esp = sp + 0x10;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
+    {0x00477700u, hle_477700, sub_00477700},
     {0x00478390u, hle_478390, sub_00478390},
 };
 

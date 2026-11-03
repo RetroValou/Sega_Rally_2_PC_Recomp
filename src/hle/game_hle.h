@@ -24,7 +24,7 @@
 
 #if defined(SR2_HLE_MODULE_exe)
 int sr2_hle_exe(uint32_t va);                  /* src/hle/exe_hle.c */
-#define SR2_HLE_HAS(va) ((va) == 0x00478390u)
+#define SR2_HLE_HAS(va) ((va) == 0x00478390u || (va) == 0x00477700u)
 #define SR2_HLE_RUN(va) sr2_hle_exe(va)
 #elif defined(SR2_HLE_MODULE_MGameGL)
 int sr2_hle_MGameGL(uint32_t va);              /* src/hle/MGameGL_hle.c, linked into the module */
