@@ -383,6 +383,40 @@ void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size)
     memcpy(d + 8, data, size);
 }
 
+static void (*job_now)(const void *);          /* without the thread: run at hal_gfx_job_done */
+static uint8_t *job_buf;
+static size_t job_cap;
+
+void *hal_gfx_job_space(void (*fn)(const void *data), size_t size)
+{
+    if (!use_thread() || on_render) {
+        if (job_cap < size) {
+            free(job_buf);
+            job_buf = malloc(size);
+            job_cap = job_buf ? size : 0;
+            if (!job_buf) {
+                fprintf(stderr, "[gfx] out of memory for a job (%zu bytes)\n", size);
+                abort();
+            }
+        }
+        job_now = fn;
+        return job_buf;
+    }
+    job_now = NULL;
+    uint8_t *d = put(OP_JOB, 8 + size);
+    memcpy(d, &fn, sizeof fn);
+    return d + 8;
+}
+
+void hal_gfx_job_done(void)
+{
+    if (job_now) {
+        void (*fn)(const void *) = job_now;
+        job_now = NULL;
+        fn(job_buf);
+    }
+}
+
 /* Called about a thousand times a second by the sampling thread (sampler.c,
  * hotprobe.c): the game waiting 3 s for the render thread is a stall, and this
  * says where. Reads without the lock, which a stuck thread may hold. */

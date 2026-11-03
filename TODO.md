@@ -114,6 +114,21 @@ its context.
       render thread on core 1; the sound (`hal_audio_open` on SceAudio);
       a rebuild since the widescreen change (gfx_gl.c, not built for the
       Vita since).
+- [ ] **(M6) Console tests waiting** (owner without time for the Vita, 2026-11-03;
+      copy the packages to the card first, `ux0:data/sr2/sr2.log` back after each run,
+      before the next start overwrites it):
+  1. `build/vita_hot_bench/sr2.vpk` (SRCH40002, hot probe + bench, normal accuracy,
+     with the stretch fix): arcade alone → `bench/out_arcade/runN` and
+     `ux0:data/sr2/hotprobe.txt`: the per-function profile after PCR-32/33 (the table
+     of 2026-11-03 in study/vita-optimisation.md is an estimate from the old one).
+  2. The fast + diagnostics + bench package rebuilt with the game HLE (`0x478390`) and
+     the target conversion on the render thread: arcade → diff with
+     `traces/vita_bench_fast/run5` (title 411-576, race 2500-15000): the HLE's gain
+     (rules.md « Game HLE »: kept only with one) and the title's frame.
+  3. The fast package, played by hand: the title menu's fps (owner: 7 fps), a race;
+     sr2.log's `[prof]` lines need the diag package: a hand-played race with it says
+     whether the GPU bounds the frame outside lockstep (owner: CPU not always 100 %).
+  4. Still open from before: Options → Device Settings with the pad, the menus « cut ».
 - [ ] (M6) The Vita's speed, in the order of study/vita-optimisation.md « Planned
       optimisations » (race measured 2026-11-02: 81 ms a frame, 12 fps):
   - [x] A bench on the console (2026-11-02, vita-optimisation.md A4): `--bench`, a

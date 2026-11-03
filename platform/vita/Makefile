@@ -42,10 +42,12 @@ BENCH_DEF := $(if $(filter 1,$(BENCH)),-DSR2_BENCH)
 # FAST=1: the fast-inaccuracy build (scripts/build_vita.py --fast-inaccuracy):
 # SR2_FAST_INACCURACY, for speed paths that give up exactness (today the
 # opaque draws sorted by texture, platform/gl/gfx_gl.c); always in its own
-# OUT folder (the script's). Not given to the lift, which has no such path:
-# add it to LIFTDEF with the first one
+# OUT folder (the script's). The exe's lift gets the game HLE with it
+# (src/hle, rules.md « Game HLE »: the hot routines run natively)
 FAST     ?= 0
 FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
+GHLE_DEF := $(if $(filter 1,$(FAST)),-DSR2_GAME_HLE)
+GHLE_LIFT := $(if $(GHLE_DEF),$(GHLE_DEF) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 TITLE    ?= SEGA Rally 2 (test$(if $(PROF_DEF), prof))
 
 # LTO=1: link-time optimisation (scripts/build_vita.py --release): the exe's
@@ -99,6 +101,7 @@ OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/
 OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
 OBJS     += $(if $(PROBE_DEF),$(OBJ)/hotprobe.o)
 OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
+OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
 PROFLD   := $(if $(PROF_DEF),$(WRAPS))
 
@@ -121,7 +124,10 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 # the exe's lift
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(ROOT)/src/hle/game_hle.h $(RT_H) $(OUT)/lift.flag
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -c $< -o $@
 
 # each DLL's lift: one relocatable object, its symbols local but its init and
 # lookup (as platform/linux's `make static`)
@@ -162,7 +168,7 @@ $(OUT)/prof.flag: FORCE
 	@echo '$(PROF_DEF)' | cmp -s - $@ || echo '$(PROF_DEF)' > $@
 $(OUT)/lift.flag: FORCE
 	@mkdir -p $(OUT)
-	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT)' > $@
+	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT)' > $@
 $(OUT)/mods.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' > $@

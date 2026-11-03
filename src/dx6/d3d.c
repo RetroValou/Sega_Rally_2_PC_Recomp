@@ -359,21 +359,29 @@ static int xrgb8888(uint32_t rm, uint32_t gm, uint32_t bm)
     return rm == 0xff0000u && gm == 0xff00u && bm == 0xffu;
 }
 
-static const uint32_t *lut16(uint32_t rm, uint32_t gm, uint32_t bm, uint32_t am)
+/* a cache of four tables; each thread that converts has its own (the game's
+ * for textures, the render thread's for the target: write_job) */
+typedef struct { struct { uint32_t m[4]; uint32_t *rgba; } e[4]; int next; } lut_cache;
+static lut_cache game_luts;
+
+static const uint32_t *lut16_in(lut_cache *c, uint32_t rm, uint32_t gm, uint32_t bm, uint32_t am)
 {
-    static struct { uint32_t m[4]; uint32_t *rgba; } cache[4];
-    static int next;
     for (int i = 0; i < 4; i++)
-        if (cache[i].rgba && cache[i].m[0] == rm && cache[i].m[1] == gm && cache[i].m[2] == bm && cache[i].m[3] == am)
-            return cache[i].rgba;
-    int i = next++ & 3;
-    uint32_t *l = cache[i].rgba ? cache[i].rgba : (uint32_t *)malloc(65536 * sizeof *l);
+        if (c->e[i].rgba && c->e[i].m[0] == rm && c->e[i].m[1] == gm && c->e[i].m[2] == bm && c->e[i].m[3] == am)
+            return c->e[i].rgba;
+    int i = c->next++ & 3;
+    uint32_t *l = c->e[i].rgba ? c->e[i].rgba : (uint32_t *)malloc(65536 * sizeof *l);
     if (!l)
         return NULL;
     for (uint32_t px = 0; px < 65536; px++)            /* bytes R, G, B, A in memory */
         l[px] = d3d_channel(px, rm) | d3d_channel(px, gm) << 8 | d3d_channel(px, bm) << 16 | d3d_channel(px, am) << 24;
-    cache[i].m[0] = rm, cache[i].m[1] = gm, cache[i].m[2] = bm, cache[i].m[3] = am, cache[i].rgba = l;
+    c->e[i].m[0] = rm, c->e[i].m[1] = gm, c->e[i].m[2] = bm, c->e[i].m[3] = am, c->e[i].rgba = l;
     return l;
+}
+
+static const uint32_t *lut16(uint32_t rm, uint32_t gm, uint32_t bm, uint32_t am)
+{
+    return lut16_in(&game_luts, rm, gm, bm, am);
 }
 
 /* ---- textures ---- */
@@ -502,6 +510,56 @@ void d3d_surface_locked(uint32_t s)
     PROF_END(PROF_B_CONV, t_conv);
 }
 
+/* The target written by the game (an Unlock of the back buffer), converted to
+ * RGBA8 and uploaded where the picture calls are carried out (hal_gfx_job: on
+ * the render thread when the platform has one, a frame late as the draws;
+ * else now): the game's thread only copies the rows. The conversion is the
+ * one it did itself before (2026-11-03), with the render thread's own tables. */
+typedef struct { uint32_t w, h, pitch, bpp, rm, gm, bm, pad; } write_hdr;
+
+static void write_job(const void *data)
+{
+    static lut_cache luts;
+    static uint8_t *out;
+    static size_t cap;
+    const write_hdr *j = (const write_hdr *)data;
+    const uint8_t *mem = (const uint8_t *)(j + 1);
+    const uint32_t W = j->w, H = j->h, pitch = j->pitch, bpp = j->bpp, rm = j->rm, gm = j->gm, bm = j->bm;
+    size_t need = (size_t)W * H * 4;
+    if (cap < need) {
+        free(out);
+        out = (uint8_t *)malloc(need);
+        cap = out ? need : 0;
+    }
+    if (!out)
+        return;
+    const uint32_t *l = bpp == 2 ? lut16_in(&luts, rm, gm, bm, 0) : NULL;
+    int fast = bpp == 4 && xrgb8888(rm, gm, bm);
+    for (uint32_t y = 0; fast && y < H; y++) {
+        const uint8_t *c = mem + y * pitch;
+        uint8_t *o = out + 4 * y * W;
+        for (uint32_t x = 0; x < W; x++, c += 4, o += 4)
+            o[0] = c[2], o[1] = c[1], o[2] = c[0], o[3] = 255;
+    }
+    for (uint32_t y = 0; l && y < H; y++) {
+        const uint16_t *row = (const uint16_t *)(mem + y * pitch);
+        uint32_t *o = (uint32_t *)out + y * W;
+        for (uint32_t x = 0; x < W; x++)
+            o[x] = l[row[x]] | 0xff000000u;
+    }
+    for (uint32_t y = 0; !fast && !l && y < H; y++)
+        for (uint32_t x = 0; x < W; x++) {
+            uint32_t px = 0;
+            memcpy(&px, mem + y * pitch + x * bpp, bpp);
+            uint8_t *o = out + 4 * (y * W + x);
+            o[0] = (uint8_t)d3d_channel(px, rm);
+            o[1] = (uint8_t)d3d_channel(px, gm);
+            o[2] = (uint8_t)d3d_channel(px, bm);
+            o[3] = 255;
+        }
+    hal_gfx_write(out);
+}
+
 void d3d_surface_written(uint32_t s)
 {
     if (MEM32(s + S_CAPS) & DDSCAPS_TEXTURE)
@@ -534,34 +592,13 @@ void d3d_surface_written(uint32_t s)
             written.w = HAL_GFX_W, written.h = HAL_GFX_H, written.pitch = pitch, written.bpp = bpp;
             written.rm = rm, written.gm = gm, written.bm = bm;
         }
-        PROF_BEGIN(t_conv);
-        const uint32_t *l = bpp == 2 ? lut16(rm, gm, bm, 0) : NULL;
-        int fast = bpp == 4 && xrgb8888(rm, gm, bm);
-        for (uint32_t y = 0; fast && y < HAL_GFX_H; y++) {
-            const uint8_t *c = mem + y * pitch;
-            uint8_t *o = target + 4 * y * HAL_GFX_W;
-            for (uint32_t x = 0; x < HAL_GFX_W; x++, c += 4, o += 4)
-                o[0] = c[2], o[1] = c[1], o[2] = c[0], o[3] = 255;
-        }
-        for (uint32_t y = 0; l && y < HAL_GFX_H; y++) {
-            const uint16_t *row = (const uint16_t *)(mem + y * pitch);
-            uint32_t *o = (uint32_t *)target + y * HAL_GFX_W;
-            for (uint32_t x = 0; x < HAL_GFX_W; x++)
-                o[x] = l[row[x]] | 0xff000000u;
-        }
-        for (uint32_t y = 0; !fast && !l && y < HAL_GFX_H; y++)
-            for (uint32_t x = 0; x < HAL_GFX_W; x++) {
-                uint32_t px = 0;
-                memcpy(&px, mem + y * pitch + x * bpp, bpp);
-                uint8_t *o = target + 4 * (y * HAL_GFX_W + x);
-                o[0] = (uint8_t)d3d_channel(px, rm);
-                o[1] = (uint8_t)d3d_channel(px, gm);
-                o[2] = (uint8_t)d3d_channel(px, bm);
-                o[3] = 255;
-            }
-        PROF_END(PROF_B_CONV, t_conv);
+        /* converted and uploaded by the render thread (write_job): here only
+         * the copy of the rows into the command list */
         PROF_BEGIN(t_write);
-        hal_gfx_write(target);
+        write_hdr *j = (write_hdr *)hal_gfx_job_space(write_job, sizeof *j + n);
+        j->w = HAL_GFX_W, j->h = HAL_GFX_H, j->pitch = pitch, j->bpp = bpp, j->rm = rm, j->gm = gm, j->bm = bm;
+        memcpy(j + 1, mem, n);
+        hal_gfx_job_done();
         PROF_END(PROF_B_WRITE, t_write);
     } else if (!(MEM32(s + S_CAPS) & DDSCAPS_PRIMARYSURFACE))
         once("a surface written that is neither a texture nor the render target: not drawn");

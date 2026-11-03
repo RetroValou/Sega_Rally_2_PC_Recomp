@@ -37,6 +37,12 @@ HOTPROBE ?= 0
 FX ?= 0
 PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX) $(if $(filter 1,$(FX)),-DSR2FX)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
+# the game's hot routines run natively (src/hle, rules.md « Game HLE »; a build
+# of its own OUT): GAMEHLE=1 the routines, GAMEHLE=check each call run both
+# ways and compared (the lifted result kept, "[hle] exe check:" at exit)
+GAMEHLE ?= 0
+GHLE_DEF := $(if $(filter 1 check,$(GAMEHLE)),-DSR2_GAME_HLE $(if $(filter check,$(GAMEHLE)),-DSR2_GAME_HLE_CHECK))
+GHLE_LIFT := $(if $(GHLE_DEF),$(GHLE_DEF) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # SDL3, built from extern/sdl3 into build/sdl3 (design D11); win32hle's SDL2
 # files are left out (hle_omitted.c) and its GDI text has no TrueType
 SDL3  := $(ROOT)/build/sdl3/install/lib/pkgconfig
@@ -48,6 +54,7 @@ HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C  := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/hal_sdl3.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/sr2trace.o $(OBJ)/hle_omitted.o
 OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
+OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -108,7 +115,11 @@ $(OUT)/sr2_static: $(STATIC_OBJS)
 
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+
+$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(ROOT)/src/hle/game_hle.h $(RT_H) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -c $< -o $@
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)

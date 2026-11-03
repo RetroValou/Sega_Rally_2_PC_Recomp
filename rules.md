@@ -224,6 +224,21 @@ what is known about the game, with its proof, is in `docs/game/`.
   the tests and traces. Equal replays alone do not prove it: they show the
   tested paths, so moved or dropped game code and lower precision go behind the
   flag. When in doubt, it goes behind the flag.
+- **Game HLE (owner, 2026-11-03, on the model of daytona-arcade-recomp's
+  « Coprocessor HLE »).** At most **20** very hot routines of the game's x86
+  code may run as C written from our own analysis of what they compute, in
+  `src/hle/` (the forced header `game_hle.h` lists their entries; the list,
+  what each computes and its proofs: `src/hle/README.md`). They are compiled
+  only into fast-inaccuracy builds (`SR2_GAME_HLE`: the Vita's `FAST=1`,
+  Linux's `GAMEHLE=1`); exact builds and every parity check run the lifted
+  code. No instruction or listing of the game is copied into them; addresses
+  and offsets are fine, as everywhere. Each leaves registers, flags, the
+  memory it writes and the x87 window as its lifted code does, may decline
+  (the lifted code runs), is checked call by call against its lifted code
+  (`GAMEHLE=check`: no difference over `arcade` and `SALU`) before it ships,
+  and stays only with a measured gain (on the Vita, or the PC pinned to one
+  core when the Vita cannot separate it); a routine without one is removed.
+  It is an exception to « Platform seam » above, for speed only.
 - **Floating point:** the game stores only `float`; differences come from x87
   intermediates, a handful of transcendental instructions and the SSE
   estimates. x87 code is `double` rounded at every store (53-bit, what Wine

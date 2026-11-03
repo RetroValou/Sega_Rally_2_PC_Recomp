@@ -102,6 +102,11 @@ void hal_gfx_present(void);
  * vertex transform), with what it reads copied; fn's own hal_gfx_* calls are
  * carried out at once. */
 void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size);
+/* the same, its data written in place (no copy of a large buffer): fill the
+ * size bytes hal_gfx_job_space returns, then hal_gfx_job_done(); no other
+ * hal_gfx_* call between the two */
+void *hal_gfx_job_space(void (*fn)(const void *data), size_t size);
+void hal_gfx_job_done(void);
 /* every picture call made so far carried out and presented (a platform that
  * draws on a thread of its own is a frame late otherwise): before a
  * screenshot */
