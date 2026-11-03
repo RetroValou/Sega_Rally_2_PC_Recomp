@@ -330,7 +330,68 @@ static int hle_4797b0(void) { return rot_at(4, 8, 0); }
 static int hle_479850(void) { return rot_at(0, 8, 1); }
 static int hle_4798f0(void) { return rot_at(0, 4, 0); }
 
+/* exe:0x452af0 (ecx an entry, [esp+4] its index): the entry's sphere tested
+ * by the 3D device (the object at [0x50b114], its method +0x100: MGameGL's
+ * 0x10003e30, (sphere, far) with far 75.0); visible, the entry's +0x10 into
+ * the table at [0x4d6a40] + 8 at the index, else 0. ret 4. ~1 400 calls a
+ * frame. The method is called as the lifted code calls it, with the
+ * indirect call's target looked up once and kept while the modules stay
+ * as they are (sr2_modules_gen): the lookup was most of the cost. */
+extern uint32_t sr2_modules_gen;               /* platform/common/modules.c */
+
+static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
+{
+    static uint32_t c_va, c_gen;
+    static recomp_func_t c_fn;
+    if (c_fn && c_va == va && c_gen == sr2_modules_gen)
+        return c_fn;
+    recomp_func_t f = recomp_lookup_manual(va);
+    if (!f)
+        f = recomp_lookup(va);
+    if (!f)
+        f = recomp_lookup_import(va);
+    c_va = va, c_gen = sr2_modules_gen, c_fn = f;
+    return f;
+}
+
+static int hle_452af0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t obj = MEM32(0x50B114u), vt = MEM32(obj), entry = g_ecx;
+    const recomp_func_t fn = icall_fn(MEM32(vt + 0x100));
+    if (!fn)
+        return 0;
+    const uint32_t esi0 = g_esi, idx = MEM32(sp + 4);
+    MEM32(sp - 4) = esi0;                       /* push esi; push 75.0; push the entry; push the object */
+    MEM32(sp - 8) = 0x42960000u;
+    MEM32(sp - 0xc) = entry;
+    MEM32(sp - 0x10) = obj;
+    MEM32(sp - 0x14) = RECOMP_RETADDR;          /* the call */
+    g_eax = obj, g_ecx = vt, g_esi = entry, g_esp = sp - 0x14;
+    const uint32_t caller = g_cur_func;
+    fn();
+    g_cur_func = caller;
+    const uint32_t r = g_eax, tab = MEM32(0x4D6A40u);
+    hle_flags_test(r);                          /* test eax, eax */
+    if (r) {
+        const uint32_t v = MEM32(g_esi + 0x10);   /* esi as the method left it */
+        hle_touch(tab + idx * 4 + 8, 4);
+        MEM32(tab + idx * 4 + 8) = v;
+        g_edx = v, g_eax = idx, g_ecx = tab;
+    } else {
+        hle_touch(tab + idx * 4 + 8, 4);
+        MEM32(tab + idx * 4 + 8) = 0;
+        g_edx = idx, g_eax = tab;
+    }
+    g_esi = esi0;                               /* pop esi; ret 4 */
+    g_esp = sp + 8;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
+    {0x00452AF0u, hle_452af0, sub_00452AF0},
     {0x00477700u, hle_477700, sub_00477700},
     {0x00478390u, hle_478390, sub_00478390},
     {0x004785A0u, hle_4785a0, sub_004785A0},

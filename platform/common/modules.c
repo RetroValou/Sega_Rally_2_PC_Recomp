@@ -28,6 +28,8 @@
 typedef recomp_func_t (*lookup_fn)(uint32_t);
 static struct { char stem[64]; uint32_t base, size, pref, entry; lookup_fn lookup; } mods[MAXMODS];
 static int nmods;
+/* changes at each load and unload: a cached lookup (src/hle) is kept while it holds */
+uint32_t sr2_modules_gen;
 
 /* any lifted function, by the address where it is now: the exe's table,
  * the DLLs', then win32hle's import shims (module_glue.c calls it) */
@@ -152,6 +154,7 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
     mods[nmods].pref = img->image_base;
     mods[nmods].entry = img->entry;
     nmods++;
+    sr2_modules_gen++;
     if (sr2_module_mapped_hook)
         sr2_module_mapped_hook(stem, img->base, img->span);
     int unresolved = recomp_pe_bind(img, hle_resolve_or_stub);
@@ -175,6 +178,7 @@ void hle_module_unloading(uint32_t base)
             uint32_t ok = hle_call_guest(mods[i].entry, 3, args);
             fprintf(stderr, "[sr2] %s DllMain(detach) -> %u; unloaded\n", mods[i].stem, ok);
             mods[i] = mods[--nmods];
+            sr2_modules_gen++;
             return;
         }
 }
