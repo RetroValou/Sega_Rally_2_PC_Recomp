@@ -17,6 +17,7 @@
  * patcher's `windowed`); the game's windowed path then works in 32 bits
  * (`anydepth`, `bgrow`). */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "win32hle.h"
 #include "hal.h"
@@ -241,6 +242,26 @@ static void stretch(uint32_t d, int32_t x1, int32_t y1, int32_t w, int32_t h,
     const uint8_t *sm = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
     if (!dm || !sm || w <= 0 || h <= 0 || sw <= 0 || sh <= 0)
         return;
+    /* each column's source pixels and weight, once a call: the same integer
+     * arithmetic, out of the pixel loop (a 64-bit division per pixel is a
+     * library call on 32-bit ARM: the Vita's title, 2026-11-03) */
+    static uint32_t *col;
+    static int32_t ncol;
+    if (w > ncol) {
+        uint32_t *c = (uint32_t *)realloc(col, (size_t)w * 3 * sizeof *c);
+        if (!c)
+            return;
+        col = c, ncol = w;
+    }
+    for (int32_t x = 0; x < w; x++) {
+        int32_t fx = (int32_t)(((int64_t)(2 * x + 1) * sw * 256) / (2 * w)) - 128;
+        if (fx < 0)
+            fx = 0;
+        int32_t xa = fx >> 8, xb = xa + 1 < sw ? xa + 1 : xa, wx = fx & 255;
+        col[3 * x] = (uint32_t)(sx1 + xa) * bpp;
+        col[3 * x + 1] = (uint32_t)(sx1 + xb) * bpp;
+        col[3 * x + 2] = (uint32_t)wx;
+    }
     for (int32_t y = 0; y < h; y++) {
         uint8_t *o = dm + (uint32_t)(y1 + y) * dp + (uint32_t)x1 * bpp;
         /* the source position of the pixel's centre, in 1/256ths */
@@ -249,20 +270,17 @@ static void stretch(uint32_t d, int32_t x1, int32_t y1, int32_t w, int32_t h,
             fy = 0;
         int32_t ya = fy >> 8, yb = ya + 1 < sh ? ya + 1 : ya, wy = fy & 255;
         const uint8_t *ra = sm + (uint32_t)(sy1 + ya) * sp, *rb = sm + (uint32_t)(sy1 + yb) * sp;
-        for (int32_t x = 0; x < w; x++, o += bpp) {
-            int32_t fx = (int32_t)(((int64_t)(2 * x + 1) * sw * 256) / (2 * w)) - 128;
-            if (fx < 0)
-                fx = 0;
-            int32_t xa = fx >> 8, xb = xa + 1 < sw ? xa + 1 : xa, wx = fx & 255;
+        const uint32_t *c = col;
+        for (int32_t x = 0; x < w; x++, o += bpp, c += 3) {
+            int32_t wx = (int32_t)c[2];
             if (bpp != 4) {
-                memcpy(o, ra + (uint32_t)(sx1 + (wx < 128 ? xa : xb)) * bpp, bpp);
+                memcpy(o, ra + (wx < 128 ? c[0] : c[1]), bpp);
                 continue;
             }
-            const uint8_t *p00 = ra + (uint32_t)(sx1 + xa) * 4, *p01 = ra + (uint32_t)(sx1 + xb) * 4;
-            const uint8_t *p10 = rb + (uint32_t)(sx1 + xa) * 4, *p11 = rb + (uint32_t)(sx1 + xb) * 4;
-            for (int c = 0; c < 4; c++) {
-                int32_t top = p00[c] * (256 - wx) + p01[c] * wx, bot = p10[c] * (256 - wx) + p11[c] * wx;
-                o[c] = (uint8_t)((top * (256 - wy) + bot * wy + 32768) >> 16);
+            const uint8_t *p00 = ra + c[0], *p01 = ra + c[1], *p10 = rb + c[0], *p11 = rb + c[1];
+            for (int k = 0; k < 4; k++) {
+                int32_t top = p00[k] * (256 - wx) + p01[k] * wx, bot = p10[k] * (256 - wx) + p11[k] * wx;
+                o[k] = (uint8_t)((top * (256 - wy) + bot * wy + 32768) >> 16);
             }
         }
     }

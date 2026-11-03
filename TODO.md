@@ -147,13 +147,22 @@ its context.
         equal to the last one draws the last upload again (`hal_gfx_write(NULL)`). Same
         bytes: title shots 415-1500 0 px differ, probe, menus, SALU (gate 1), arcade equal
         with their shots. On the card: `ux0:/sr2_bench_ctrl_titre.vpk` (→ run5, diff with
-        run4 from 0 to 2500) and `ux0:/sr2_ctrl_titre.vpk`. Console: not run.
+        run4 from 0 to 2500) and `ux0:/sr2_ctrl_titre.vpk`.
+        Console (2026-11-03, `traces/vita_bench_fast/run5` against `vita_bench_pcr33/run4`,
+        steps 411-576): the render wait 23.2 → 0 ms, but draw 156 → 137 ms: run5 is at
+        960x544 (run4 640x480), where the widescreen title is a stretched Blt
+        (`src/dx6/dx6.c` `stretch()`), and it did a 64-bit division per pixel, a library
+        call on 32-bit ARM. Now the per-column positions are computed once a call: the same
+        integer arithmetic, 3 000 random cases (852x480 and 640x480 → 960x544, 16 and 32
+        bit) byte-equal to the old one. Console: not run yet.
   - [ ] Controls (owner, 2026-11-02): the stick turns the car only lightly on the Vita
         (owner: "vraiment un mouvement léger"), more direct with the PC's pad. Read:
         `0x444500` takes MGInput's actions 4/5 (0..10000) to ±127 at `+0x54` with the
         player's calibration, no ramp 🔶. ❓ the stick's travel: `sr2.log` now notes the
         left stick x seen (`[pad]`). Done (not run on the console): the d-pad steers at
         full lock, the right stick's y an analog accelerator / brake (`hal_vita.c`).
+        Console (2026-11-03, play package's sr2.log): `left stick x seen 0..255`: the
+        full travel reaches the game, so the light steering is not the stick's range.
   - [ ] **vitaGL pass** (owner, 2026-11-02): the bottleneck at 16:9; menus sometimes cut
         on the Vita.
     - [x] `scripts/setup_vita.py`: vitaGL, vitaShaRK, SceShaccCgExt, math-neon at pinned
@@ -164,7 +173,12 @@ its context.
           picture: 44 shots of probe, menus, SALU, arcade and the title 0 px differ.
     - [ ] On the console: the normal package (`build/vita`) and the diagnostics one
           (`build/vita_diag`) at 16:9: its `[prof]` lines (cpu waits on the gpu, draw,
-          swap) say whether the GPU or the CPU bounds the frame there.
+          swap) say whether the GPU or the CPU bounds the frame there. Bench run5
+          (2026-11-03, 960x544, race 2500-15000): frame 24.98 ms against run4's 24.12 at
+          640x480, traces equal; the game waits for the render thread 0.03 ms a frame,
+          so in lockstep the CPU bounds it. Owner, playing: the CPU no longer always at
+          100 %, the GPU looks like the limit: ❓ the `[prof]` lines of a played race
+          (the play package's log has none; the diag package's sr2.log does).
     - [ ] The menus cut on the Vita: not reproduced; ❓ vitaGL's vertex pool
           (`vglSetVertexBufferSize`, 8 MB) or the scissor. A photo of the screen, and
           sr2.log, would tell which.

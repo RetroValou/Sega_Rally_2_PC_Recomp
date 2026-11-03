@@ -11,6 +11,31 @@ owner's daytona-arcade-recomp did on the same console
 **The plan to follow is section « Planned optimisations », measured on the
 console on 2026-11-02.** The sections after it are the older ideas it draws on.
 
+## The plan of 2026-11-03 (after PCR-32/33, at 960x544)
+
+Measured (✅ `vita_bench.py`, `traces/vita_bench_fast/run5`, arcade in lockstep,
+960x544, race 2500-15000): pre 0.8, step 4.7, **drawing 19.5**, render wait 0.03 ms a
+frame. In normal pacing 🔶 a frame ≈ 20.3 / (1 − 4.7/16.7) ≈ 28 ms, ~35 fps. The
+section below (12.4 ms a step, 81 ms a frame) predates PCR-32: its ranking is stale,
+the drawing is now the larger part. 60 fps needs step + drawing under 16.7 ms.
+
+1. **Measure.** The title with the diag package's `[prof]` buckets (conv, texup,
+   write, read) after the stretch fix; the race with `--hotprobe --bench` (the walk's
+   functions on the same steps: `0x63b9f5`, `MGameGL:0x1000db40`, `0x452570`,
+   `0x46cfc0`...); a hand-played race with the diag package, whose `[prof]` says
+   whether the game waits for the GPU outside lockstep (owner: CPU not always 100 %).
+2. **Title and menus, exact:** the back buffer's conversion word-wise or NEON, the
+   2 MB `written` copy avoided, the stretch on the GPU only if the guest never
+   reads the back buffer back.
+3. **The race's drawing, by the new ranking:** HLE of the 3-5 dearest (exact, a
+   design change first); behind `--fast-inaccuracy` the graphics-only functions
+   shown removable (`0x452570`, `0x46cfc0`, ~4.8 ms) on another core, `db40` dropped
+   in the race; free and exact: `--release` (LTO, never measured on the console),
+   the hot functions linked together.
+4. **GPU, only if 1 says so:** vitaGL's vertex copies (interleaved attributes),
+   724x544, vsync.
+5. **`float` x87** (inexact, behind the flag) if 3 falls short.
+
 ## Planned optimisations (console, race, 2026-11-02)
 
 Source: `scripts/build_vita.py --hotprobe`, the owner's race with opponents, 14
