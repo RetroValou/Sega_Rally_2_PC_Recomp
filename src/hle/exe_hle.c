@@ -142,9 +142,122 @@ static int hle_477700(void)
     return 1;
 }
 
+/* the three edge tests of a triangle (A, B, C) against a point, as 0x478390
+ * and 0x4785a0 both do them: 1 inside (or on an edge) */
+static inline uint32_t tri_holds(uint32_t a, uint32_t b, uint32_t c, double px, double pz)
+{
+    const double ax = hle_f(a), az = hle_f(a + 8), bx = hle_f(b), bz = hle_f(b + 8), cx = hle_f(c), cz = hle_f(c + 8);
+    if ((bz - az) * (ax - px) > (bx - ax) * (az - pz))
+        return 0;
+    if (!((ax - px) * (cz - az) >= (az - pz) * (cx - ax)))
+        return 0;
+    if (!((bz - pz) * (cx - bx) >= (bx - px) * (cz - bz)))
+        return 0;
+    return 1;
+}
+
+/* exe:0x4785a0 (object, to, from) -> the triangle holding `to`, found by
+ * walking from the object's current triangle (+0x30; none, or +4 zero: 0) if
+ * it holds `from`: at most 16 triangles, each left by the edge (0-2, 2-1,
+ * 1-0, neighbours at +0x10, +0xc, +0x8) the segment from -> to crosses with a
+ * parameter in [0x4952f4's float, 1.0]; 0 when the walk ends without it.
+ * Plain ret. Its frame: ebp-0x18 the triangles left, -0x14/-0x10 the
+ * segment's dz/dx as floats, -0xc/-8/-4 and the first argument's slot the
+ * vertices, verdicts and the edges left, as the lifted code leaves them. */
+static int hle_4785a0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t fp = sp - 4, obj = MEM32(sp + 4), to = MEM32(sp + 8), from = MEM32(sp + 0xc);
+    MEM32(fp) = g_ebp;                          /* push ebp; sub esp, 0x18; push ebx, esi, edi */
+    MEM32(fp - 0x1c) = g_ebx;
+    MEM32(fp - 0x20) = g_esi;
+    MEM32(fp - 0x24) = g_edi;
+    uint32_t ecx = g_ecx, edx = g_edx, eax;
+    if (!MEM32(obj + 4))
+        goto none;
+    ecx = MEM32(obj + 0x30);
+    if (!ecx)
+        goto none;
+    hle_x87_clear_from(3);                      /* the edge tests go five deep */
+    {
+        const uint32_t idx = MEM32(ecx + 4), base = MEM32(ecx);
+        const uint32_t a = ((uint32_t)MEM16(idx) << 5) + base, b = ((uint32_t)MEM16(idx + 2) << 5) + base,
+                       c = ((uint32_t)MEM16(idx + 4) << 5) + base;
+        MEM32(fp - 8) = a, MEM32(fp - 4) = b, MEM32(fp + 8) = c;
+        ecx = c, edx = from;
+        const uint32_t in = tri_holds(a, b, c, hle_f(from), hle_f(from + 8));
+        MEM32(fp - 0xc) = in;
+        if (!in)
+            goto none;
+    }
+    const float dxf = (float)(hle_f(to) - hle_f(from)), dzf = (float)(hle_f(to + 8) - hle_f(from + 8));
+    hle_put_f32(fp - 0x10, dxf);
+    hle_put_f32(fp - 0x14, dzf);
+    const double dx = dxf, dz = dzf, k0 = hle_f(0x4952F4), k1 = hle_f(0x495314);
+    uint32_t tri = MEM32(obj + 0x30);
+    MEM32(fp - 0x18) = 0x10;
+    for (;;) {
+        const uint32_t idx = MEM32(tri + 4), base = MEM32(tri);
+        const uint32_t a = ((uint32_t)MEM16(idx) << 5) + base, b = ((uint32_t)MEM16(idx + 2) << 5) + base,
+                       c = ((uint32_t)MEM16(idx + 4) << 5) + base;
+        MEM32(fp - 8) = a, MEM32(fp - 0xc) = b, MEM32(fp + 8) = c;
+        ecx = c, edx = to;
+        const uint32_t in = tri_holds(a, b, c, hle_f(to), hle_f(to + 8));
+        MEM32(fp - 4) = in;
+        if (in) {
+            g_eax = tri, g_ecx = ecx, g_edx = edx;
+            hle_flags_test(1);                  /* test eax, eax */
+            g_esp = sp + 4;
+            return 1;
+        }
+        /* the edges: prev -> cur, cur from the index pointer going down */
+        uint32_t nb = tri + 0x10, ip = idx + 4, next = 0;
+        uint32_t prev = ((uint32_t)MEM16(idx) << 5) + base;
+        MEM32(fp + 8) = 3;
+        for (;;) {
+            const uint32_t cur = ((uint32_t)MEM16(ip) << 5) + base;
+            ecx = cur;
+            eax = prev;
+            const double den = (hle_f(prev) - hle_f(cur)) * dz - (hle_f(prev + 8) - hle_f(cur + 8)) * dx;
+            if (den > k0) {                     /* fcom; test ah, 0x41; jne: on below, equal or unordered */
+                eax = from;
+                const double num = (hle_f(cur + 8) - hle_f(from + 8)) * dx - (hle_f(cur) - hle_f(from)) * dz;
+                const double t = num / den;
+                if (!(t < k0 || t != t || k0 != k0) && !(t > k1) && MEM32(nb)) {
+                    next = MEM32(nb);
+                    break;
+                }
+            }
+            eax = cur;                          /* 0x4787f6 */
+            ecx = MEM32(fp + 8) - 1;
+            nb -= 4, ip -= 2;
+            MEM32(fp + 8) = ecx;
+            prev = cur;
+            if (!ecx)
+                break;
+        }
+        edx = ip;
+        if (next)
+            tri = next;
+        const uint32_t n = MEM32(fp - 0x18) - 1;
+        MEM32(fp - 0x18) = n;
+        if (!n)
+            goto none;
+    }
+none:
+    (void)eax;
+    g_eax = 0, g_ecx = ecx, g_edx = edx;
+    hle_flags_test(0);                          /* xor eax, eax */
+    g_esp = sp + 4;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
     {0x00477700u, hle_477700, sub_00477700},
     {0x00478390u, hle_478390, sub_00478390},
+    {0x004785A0u, hle_4785a0, sub_004785A0},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")
