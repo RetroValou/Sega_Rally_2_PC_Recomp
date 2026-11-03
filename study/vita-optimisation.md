@@ -475,3 +475,47 @@ Section « Planned optimisations ».
 
 Every exact change is checked on Linux by the traces before the console;
 every inexact one is a design decision first (docs/design.md, D10).
+
+## vitaGL's build options, read against our calls (2026-11-03)
+
+Read in `extern/vitagl/src/vitaGL` (pin dca4b9d1) against what
+`platform/gl/gfx_gl.c` calls: two GLSL programs, client-side vertex
+arrays (five `glVertexAttribPointer` per draw, no VBO), 16-bit indices,
+an FBO at the game's size blitted to the screen, `glReadPixels` on a
+back buffer Lock. Today's profile: `NO_DEBUG HAVE_VERTEX_LAYOUT_CACHE
+HAVE_SHADER_CACHE TEXTURES_SPEEDHACK INDICES_SPEEDHACK`, vitaGL itself at
+`-O3 -ffast-math`.
+
+What frames the choice ✅ (run5): the game waits 0.03 ms a frame for the
+render thread. Every option that only saves CPU time inside vitaGL saves
+it on core 1, which is not the bound; it gains nothing per frame until
+core 0 gets faster. Only GPU-side options, or a measurement, matter now.
+
+| Option | What it does (source) | For us |
+|---|---|---|
+| `HAVE_PROFILING` | logs « ms spent waiting for GPU » (gxm.c:784, 949) | **diag build**: says whether the GPU bounds the frame, the owner's question 🔶 |
+| `SAMPLERS_SPEEDHACK` | drops a null test per texture unit per draw (custom_shaders.c:810) | safe (our programs bind every sampler they declare), tiny, core 1 only |
+| `CIRCULAR_POOL_SPEEDHACK` | one vertex pool instead of one per display buffer (vgl.c:138) | core 1 only; risk: a pool reused while the GPU still reads it |
+| `INDICES_DRAW_SPEEDHACK` | indices given to the GPU as is, not copied (draw.c:28) | **unsafe**: our indices live in the command list (plain malloc, reused next frame), not GPU-mapped memory |
+| `DRAW_SPEEDHACK=1/2` | vertices given to the GPU as is (=2: above 32 KiB) | same reason: unsafe; =1 also drops the layout cache |
+| `BUFFERS_SPEEDHACK` | glBufferSubData without reallocation | not used (no VBO) |
+| `READBACKS_SPEEDHACK` | glReadPixels without finishing the scene (framebuffers.c:684) | **wrong picture**: a Lock reads what is drawn so far |
+| `DISABLE_W_CLAMPING` | GPU's W clamp off (gxm.c:433) | GPU-side, tiny; changes clipping of near vertices: fast-inaccuracy only, untested |
+| `NO_TILE_CLIPPER` | no region clip for the scissor (gxm.c:700) | the game's scissor is needed: no |
+| `HAVE_SINGLE_THREADED_GC` | the garbage collector in the swap, not a thread | one thread less; neutral |
+| `MATH_SPEEDHACK`, `HAVE_WVP_ON_GPU`, `NO_TEX_COMBINER`, `DISABLE_FFP_MULTITEXTURE`, `HAVE_FIXED_ATTRIBUTES` | fixed-function or matrix stack paths | not used (own shaders, pre-transformed vertices) |
+| `PRIMITIVES_SPEEDHACK`, `HAVE_UNFLIPPED_FBOS` | already left out | reasons above (setup_vita.py) |
+
+Worth more than any flag, not done 🔶:
+- **the FBO → screen blit**: a full-screen pass at 960x544 every frame on
+  the GPU; drawing straight into the display buffer when the game's size
+  equals the screen's would remove it (a change in gfx_gl.c, not a flag);
+- **the vertex copies**: vitaGL copies every draw's vertices and indices
+  into its pool (custom_shaders.c:80-97, draw.c:67); writing the command
+  list's vertices into vitaGL's GPU-mapped memory directly would make
+  `INDICES_DRAW_SPEEDHACK`/`DRAW_SPEEDHACK=2` safe and save one copy, on
+  core 1 only.
+
+Plan: a `--profile` with `HAVE_PROFILING` for the diag package first; if
+the GPU waits, the blit next; `SAMPLERS_SPEEDHACK` can join the release
+profile at no risk but gains nothing measurable now.
