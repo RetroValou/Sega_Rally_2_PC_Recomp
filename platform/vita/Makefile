@@ -82,7 +82,10 @@ WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRE
 # threads ran at once on one register file; the console, 2026-10-31).
 # vitaGL and its libraries from scripts/setup_vita.py (pinned commits, this
 # project's flags) when installed; else VitaSDK's packages
-VGL     := $(ROOT)/extern/vitagl/install
+# GPUPROF=1: the vitaGL of setup_vita.py --profile gpuprof (HAVE_PROFILING,
+# LOG_ERRORS, installed apart) with its messages in sr2.log (vgl_log.c)
+GPUPROF ?= 0
+VGL     ?= $(ROOT)/extern/vitagl/$(if $(filter 1,$(GPUPROF)),install-gpuprof,install)
 VGL_INC := $(if $(wildcard $(VGL)/lib/libvitaGL.a),-I$(VGL)/include)
 VGL_LIB := $(if $(wildcard $(VGL)/lib/libvitaGL.a),-L$(VGL)/lib)
 LIBS    := $(VGL_LIB) -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub \
@@ -105,8 +108,10 @@ OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
 OBJS     += $(if $(PROBE_DEF),$(OBJ)/hotprobe.o)
 OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
+OBJS     += $(if $(filter 1,$(GPUPROF)),$(OBJ)/vgl_log.o)
 WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
-PROFLD   := $(if $(PROF_DEF),$(WRAPS))
+VGLWRAP  := -Wl,--wrap=sceClibPrintf
+PROFLD   := $(if $(PROF_DEF),$(WRAPS)) $(if $(filter 1,$(GPUPROF)),$(VGLWRAP))
 
 all: $(OUT)/sr2.vpk
 
@@ -204,6 +209,9 @@ $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.
 $(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+$(OBJ)/vgl_log.o: vgl_log.c
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) -c $< -o $@
 $(OBJ)/prof_wrap.o: prof_wrap.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@

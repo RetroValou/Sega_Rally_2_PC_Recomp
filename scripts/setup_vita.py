@@ -61,6 +61,19 @@ PROFILES = {
         "TEXTURES_SPEEDHACK": "1",        # gfx_gl.c never calls glTexSubImage*
         "INDICES_SPEEDHACK": "1",         # 16-bit indices only (GL_UNSIGNED_SHORT), no instancing
     },
+    # the release flags + vitaGL's profile (every 30 frames: the draws' time,
+    # the wait for the display queue) printed through LOG_ERRORS's channel;
+    # installed apart (extern/vitagl/install-gpuprof), for build_vita.py
+    # --gpu-profile, whose vgl_log.c puts the lines in sr2.log
+    "gpuprof": {
+        "NO_DEBUG": "1",
+        "HAVE_VERTEX_LAYOUT_CACHE": "1",
+        "HAVE_SHADER_CACHE": "1",
+        "TEXTURES_SPEEDHACK": "1",
+        "INDICES_SPEEDHACK": "1",
+        "HAVE_PROFILING": "1",
+        "LOG_ERRORS": "1",
+    },
     "debug": {
         "LOG_ERRORS": "1",                # GL errors through sceClibPrintf
         "HAVE_SHARK_LOG": "1",            # the shader compiler's messages
@@ -146,8 +159,13 @@ def install(files, dest: Path) -> None:
         shutil.copy2(f, dest / f.name)
 
 
-def build(sdk: Path, toolchain: Path, flags: dict[str, str], jobs: int) -> None:
-    src, out, prefix = DEST / "src", DEST / "build", DEST / "install"
+def prefix_of(profile: str) -> Path:
+    """release and debug share extern/vitagl/install (as before); gpuprof has its own"""
+    return DEST / ("install-gpuprof" if profile == "gpuprof" else "install")
+
+
+def build(sdk: Path, toolchain: Path, flags: dict[str, str], jobs: int, prefix: Path) -> None:
+    src, out = DEST / "src", DEST / "build"
     include, lib, licences = prefix / "include", prefix / "lib", prefix / "licenses"
     shutil.rmtree(prefix, ignore_errors=True)
     include.mkdir(parents=True), lib.mkdir(parents=True), licences.mkdir(parents=True)
@@ -186,6 +204,7 @@ def build(sdk: Path, toolchain: Path, flags: dict[str, str], jobs: int) -> None:
     install([src / "vitaShaRK/source/vitashark.h"], include)
 
     say("vitaGL " + " ".join(f"{k}={v}" for k, v in flags.items()))
+    run(["make", "-C", src / "vitaGL", "clean"], env=env)   # objects of another profile's flags
     run(["make", "-C", src / "vitaGL", f"-j{jobs}", "libvitaGL.a", *(f"{k}={v}" for k, v in flags.items())], env=env)
     install([src / "vitaGL/libvitaGL.a"], lib)
     install([src / "vitaGL/source/vitaGL.h"], include)
@@ -210,13 +229,14 @@ def main() -> int:
     ap.add_argument("-j", "--jobs", type=int, default=max(1, (os.cpu_count() or 2) - 1))
     args = ap.parse_args()
 
-    stamp_file = DEST / "stamp.json"
+    prefix = prefix_of(args.profile)
+    stamp_file = prefix.parent / ("stamp.json" if prefix.name == "install" else f"stamp-{prefix.name}.json")
     stamp = json.loads(stamp_file.read_text()) if stamp_file.is_file() else None
     want = wanted(args.profile)
-    have = (DEST / "install" / "lib" / "libvitaGL.a").is_file()
+    have = (prefix / "lib" / "libvitaGL.a").is_file()
     if args.check:
         if have and stamp == want:
-            say(f"ok: vitaGL {want['pins']['vitaGL'][:8]}, profile {args.profile}, in {DEST / 'install'}")
+            say(f"ok: vitaGL {want['pins']['vitaGL'][:8]}, profile {args.profile}, in {prefix}")
             return 0
         say("not installed" if not have else f"installed but different: {stamp}")
         return 1
@@ -229,12 +249,12 @@ def main() -> int:
             say(f"fetch {name} {commit[:8]}")
             fetch(name, url, commit, DEST / "src" / name)
         stamp_file.unlink(missing_ok=True)
-        build(args.vitasdk, toolchain, PROFILES[args.profile], args.jobs)
+        build(args.vitasdk, toolchain, PROFILES[args.profile], args.jobs, prefix)
     except (SetupError, subprocess.CalledProcessError) as e:
         say(f"failed: {e}")
         return 1
     stamp_file.write_text(json.dumps(want, indent=2) + "\n")
-    say(f"done: {DEST / 'install'} (profile {args.profile})")
+    say(f"done: {prefix} (profile {args.profile})")
     return 0
 
 

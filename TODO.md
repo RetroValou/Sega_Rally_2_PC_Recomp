@@ -130,7 +130,11 @@ its context.
   3. The fast package, played by hand: the title menu's fps (owner: 7 fps), a race;
      sr2.log's `[prof]` lines need the diag package: a hand-played race with it says
      whether the GPU bounds the frame outside lockstep (owner: CPU not always 100 %).
-  4. Still open from before: Options → Device Settings with the pad, the menus « cut ».
+  4. `build/vita_fast_diag_bench_gpu/sr2.vpk` (SRCH20003, as `ux0:/sr2_gpu_bench.vpk`;
+     the same as 2 with vitaGL's profile): arcade alone → the `[vgl]` lines of sr2.log
+     every 30 frames, « ms spent waiting for GPU »: whether the GPU bounds the frame.
+     Its bench `runN` follows 2's in out_arcade: note which run is which.
+  5. Still open from before: Options → Device Settings with the pad, the menus « cut ».
 - [ ] (M6) The Vita's speed, in the order of study/vita-optimisation.md « Planned
       optimisations » (race measured 2026-11-02: 81 ms a frame, 12 fps):
   - [x] A bench on the console (2026-11-02, vita-optimisation.md A4): `--bench`, a

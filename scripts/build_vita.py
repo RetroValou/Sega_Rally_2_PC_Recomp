@@ -37,6 +37,10 @@ output folder and its own title ID, so they install side by side:
                    pack puts in ux0:data/sr2/bench/ is replayed in lockstep, each
                    frame timed; read back with vita_bench.py report
 
+--gpu-profile (with --diagnostics): vitaGL built with its profile
+(setup_vita.py --profile gpuprof, extern/vitagl/install-gpuprof), the lines
+in sr2.log as "[vgl]"; folder <kind>_gpu, title ID's last digit 3.
+
 --diagnostics and --release exclude each other; --fast-inaccuracy goes
 with either. Installing: the .vpk with VitaShell, or its eboot.bin over
 ux0:app/<TITLE_ID>/eboot.bin; the game's files in ux0:data/sr2 must be
@@ -97,6 +101,9 @@ def main() -> int:
                     help="SR2_FAST_INACCURACY everywhere: speed paths that give up exactness (opaque draws sorted by texture)")
     ap.add_argument("--bench", action="store_true",
                     help="the bench mode: a scenario from ux0:data/sr2/bench/ replayed in lockstep and timed")
+    ap.add_argument("--gpu-profile", action="store_true",
+                    help="with --diagnostics: vitaGL's own profile (HAVE_PROFILING) in sr2.log as [vgl] lines; "
+                         "its own folder (_gpu) and title ID (last digit 3)")
     ap.add_argument("--no-setup", action="store_true", help="do not run scripts/setup_vita.py first")
     ap.add_argument("--relift", action="store_true", help="lift every module again")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
@@ -119,19 +126,24 @@ def main() -> int:
             sys.exit(f"[build_vita] --bench goes with the normal build, --release, --diagnostics (also with --fast-inaccuracy) or --hotprobe, not {kind}")
         folder, digit, suffix = folder + "_bench", BENCH_DIGIT[kind], (suffix[:-1] + ", bench)") if suffix else " (bench)"
         kind += " bench"
-    out = ROOT / "build" / folder
     title_id = TITLE_ID[:4] + digit + TITLE_ID[5:]
+    if args.gpu_profile:
+        if not args.diagnostics:
+            sys.exit("[build_vita] --gpu-profile goes with --diagnostics")
+        folder, title_id, suffix, kind = folder + "_gpu", title_id[:-1] + "3", suffix[:-1] + ", GPU)", kind + " gpu"
+    out = ROOT / "build" / folder
 
     t0 = time.time()
     # vitaGL and its libraries at their pinned commits (a quick check when up to date)
     if not args.no_setup:
-        run([sys.executable, ROOT / "scripts" / "setup_vita.py", "--vitasdk", args.vitasdk, "-j", str(args.jobs)])
+        run([sys.executable, ROOT / "scripts" / "setup_vita.py", "--vitasdk", args.vitasdk, "-j", str(args.jobs)]
+            + (["--profile", "gpuprof"] if args.gpu_profile else []))
     lift(args.relift)
     make = ["make", "-C", ROOT / "platform" / "vita", f"-j{args.jobs}", f"VITASDK={args.vitasdk}",
             f"OUT={out}", f"TITLE_ID={title_id}", f"TITLE={NAME}{suffix}",
             f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
             f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}",
-            f"LTO={1 if args.release else 0}"]
+            f"LTO={1 if args.release else 0}", f"GPUPROF={1 if args.gpu_profile else 0}"]
     run(make)
     print(f"\n[build_vita] {kind} build, {time.time() - t0:.0f} s\n"
           f"  package   {out / 'sr2.vpk'}\n"
@@ -139,7 +151,7 @@ def main() -> int:
           f"  lift      -O2, registers as locals, plain memory, 32-bit divisions (PCR-27)\n"
           f"  probe     {'on: [prof] and [hot] lines in sr2.log, ux0:data/sr2/hotprobe.txt' if args.hotprobe else 'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
           f"  bench     {'on: ux0:data/sr2/bench/bench.txt replayed, results in its out folder' if args.bench else 'off'}\n"
-          f"  vitaGL    {'extern/vitagl/install (scripts/setup_vita.py)' if (ROOT / 'extern/vitagl/install/lib/libvitaGL.a').is_file() else 'VitaSDK packages'}\n"
+          f"  vitaGL    {'extern/vitagl/install-gpuprof: [vgl] profile lines every 30 frames' if args.gpu_profile else 'extern/vitagl/install (scripts/setup_vita.py)' if (ROOT / 'extern/vitagl/install/lib/libvitaGL.a').is_file() else 'VitaSDK packages'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"
