@@ -734,6 +734,37 @@ typedef struct {
     hal_draw_state s;
 } draw_job;
 
+#ifdef SR2_FAST_INACCURACY
+/* The positions left to the vertex shader (owner, 2026-11-03: core 1 shows
+ * in the frame now; « visually identical » allowed): the same arithmetic as
+ * d3d_viewport_clip after the world x view x projection product, folded into
+ * one matrix per draw, or d3d_tl_clip's scale and offset; the GPU's float
+ * rounding instead of the CPU's, so pictures may differ in their last bits.
+ * The vertices keep only their fields: no product, no division per vertex. */
+static void shader_xform(const draw_job *j, hal_draw_state *s)
+{
+    if (j->pos == 0x4) {
+        float W = (float)j->tw, H = (float)j->th;
+        s->xform = 2;
+        s->xtl[0] = 2.0f / W, s->xtl[1] = (D3D_TL_CENTRE - W) / W;
+        s->xtl[2] = 2.0f / -H, s->xtl[3] = (D3D_TL_CENTRE - H) / -H;
+        return;
+    }
+    float sx = 2.0f / (float)j->tw, sy = 2.0f / (float)j->th, px = j->vx + D3D_HALF, py = j->vy + D3D_HALF;
+    float a = j->vw * sx / j->clip[2], b = (px * sx - 1.0f) - j->clip[0] * a;
+    float d = j->vh * sy / j->clip[3], e = (1.0f - py * sy) - j->clip[1] * d;
+    s->xform = 1;
+    for (int i = 0; i < 4; i++) {
+        const float *m = j->wvp + 4 * i;
+        s->xr[i][0] = m[0] * a + m[3] * b;
+        s->xr[i][1] = m[1] * d + m[3] * e;
+        s->xr[i][2] = 2.0f * m[2] - m[3];
+        s->xr[i][3] = m[3];
+        s->xfog[i] = j->wv[4 * i + 2];
+    }
+}
+#endif
+
 static void draw_run(const void *data)
 {
     static hal_vertex v[65536];
@@ -744,11 +775,22 @@ static void draw_run(const void *data)
     PROF_BEGIN(t_xform);
     uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
     uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
+#ifdef SR2_FAST_INACCURACY
+    hal_draw_state st = j->s;
+    shader_xform(j, &st);
+    const hal_draw_state *ds = &st;
+#else
+    const hal_draw_state *ds = &j->s;
+#endif
     for (uint32_t i = 0; i < j->nv; i++) {
         const uint8_t *p = raw + (size_t)i * j->stride;
         float in[4];
         memcpy(in, p, (pos == 0x2 ? 3 : 4) * sizeof(float));
         hal_vertex *o = &v[i];
+#ifdef SR2_FAST_INACCURACY
+        o->x = in[0], o->y = in[1], o->z = in[2], o->w = pos == 0x2 ? 1.0f : in[3];
+        o->fog = 0;                                     /* the shader's (hal.h, xform) */
+#else
         if (pos == 0x4) {                               /* screen pixels and 1/w */
             float g[4];
             d3d_tl_clip(in, j->tw, j->th, g);
@@ -765,6 +807,7 @@ static void draw_run(const void *data)
              * only when the projection's _34 is 1 (the game's is 0.906 in a race) */
             o->fog = in[0] * j->wv[2] + in[1] * j->wv[6] + in[2] * j->wv[10] + j->wv[14];
         }
+#endif
         if (fvf & 0x40)
             memcpy(&o->diffuse, p + off_diff, 4);
         else if (fvf & 0x10) {                          /* lit by the device */
@@ -784,9 +827,9 @@ static void draw_run(const void *data)
             o->u = o->v = 0;
     }
     PROF_END(PROF_B_XFORM, t_xform);
-    PROF_DRAW(&j->s, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
+    PROF_DRAW(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
     PROF_BEGIN(t_draw);
-    hal_gfx_draw(&j->s, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
+    hal_gfx_draw(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
     PROF_END(PROF_B_DRAW, t_draw);
 }
 

@@ -590,3 +590,17 @@ core 0 faster, core 1's frame (the vertex transform, vitaGL's calls, the swap) s
 to show. The title went from 7 to ~28 frames a second in the bench (its frame is no
 longer the patcher's per-pixel calls). The diag build's own probe costs ~7.7 ms a
 frame (prof `probe`): the release app is faster than these numbers.
+
+## The vertex transform on the GPU (2026-11-03, fast-inaccuracy only)
+
+run9 showed core 1 in the race frame (render wait 2.8 ms). Its per-vertex work was
+the transform (prof `xform` ~4.8 ms): a 4x4 product, d3d_viewport_clip's two
+divisions and the fog dot for each vertex. With SR2_FAST_INACCURACY, d3d.c's
+draw_run folds world x view x projection and the viewport's mapping into one
+matrix per draw (or the pretransformed path's scale and offset), and the vertex
+shader applies it (hal_draw_state.xform, gfx_gl.c's VS); a vertex is only its
+fields copied. Exact builds keep xform 0: their shader path is the old one
+(probe 7/7, menus 9/9 shots equal on build/linux). Fast build on Linux
+(build/linux_fast: linux_hle + GUEST=-DSR2_FAST_INACCURACY on d3d.o, gfx_gl.o):
+probe, arcade, menus traces equal; shots: probe and menus equal but one pixel,
+arcade 1 to 5 pixels over a 2 % difference a shot (RMSE ≤ 0.08 %). Console ❓.

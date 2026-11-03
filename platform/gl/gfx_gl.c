@@ -58,6 +58,7 @@ static void target_storage(void)
     p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)tw, (GLsizei)th);
 }
 static GLint u_tex, u_has_tex, u_tex_alpha, u_blend, u_ckey, u_spec, u_fog, u_fog_color, u_fog_range, u_blit_tex;
+static GLint u_xmode, u_xr[4], u_xfog, u_xtl;      /* the positions' transform (hal.h, xform) */
 
 #define MAX_TEX GFXGL_MAX_TEX
 static GLuint textures[MAX_TEX];        /* hal id -> GL name; id 0 unused */
@@ -73,7 +74,8 @@ static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (th
  * release or the target's storage only change the texture bound. Texture
  * parameters belong to the texture: kept per texture, forgotten when it is
  * uploaded or released. */
-enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE, U_N };
+enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE,
+       U_XMODE, U_XR0, U_XR1, U_XR2, U_XR3, U_XFOG, U_XTL, U_N };
 static struct {
     int valid;
     GLuint tex;
@@ -124,7 +126,19 @@ enum { A_POS, A_DIFF, A_SPEC, A_UV, A_FOG };
 static const char *VS =
     "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv; attribute float a_fog;\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
-    "void main() { gl_Position = a_pos; v_diff = a_diff.bgra; v_spec = a_spec.bgra; v_uv = a_uv; v_fog = a_fog; }\n";
+    "uniform float u_xmode; uniform vec4 u_xr0, u_xr1, u_xr2, u_xr3, u_xfog, u_xtl;\n"
+    "void main() {\n"
+    "    vec4 p = a_pos; float f = a_fog;\n"
+    "    if (u_xmode > 1.5) {\n"
+    "        float w = a_pos.w != 0.0 ? 1.0 / a_pos.w : 1.0;\n"
+    "        p = vec4(vec3(a_pos.x * u_xtl.x + u_xtl.y, a_pos.y * u_xtl.z + u_xtl.w, a_pos.z * 2.0 - 1.0) * w, w);\n"
+    "        f = w;\n"
+    "    } else if (u_xmode > 0.5) {\n"
+    "        p = a_pos.x * u_xr0 + a_pos.y * u_xr1 + a_pos.z * u_xr2 + u_xr3;\n"
+    "        f = a_pos.x * u_xfog.x + a_pos.y * u_xfog.y + a_pos.z * u_xfog.z + u_xfog.w;\n"
+    "    }\n"
+    "    gl_Position = p; v_diff = a_diff.bgra; v_spec = a_spec.bgra; v_uv = a_uv; v_fog = f;\n"
+    "}\n";
 
 /* u_blend: D3DTBLEND_* as wined3d maps it (ddraw's TEXTUREMAPBLEND): decal and
  * copy select the texture; modulate multiplies colours and takes the
@@ -213,6 +227,13 @@ static void main_uniforms(void)
     u_fog = p_glGetUniformLocation(prog, "u_fog");
     u_fog_color = p_glGetUniformLocation(prog, "u_fog_color");
     u_fog_range = p_glGetUniformLocation(prog, "u_fog_range");
+    u_xmode = p_glGetUniformLocation(prog, "u_xmode");
+    u_xr[0] = p_glGetUniformLocation(prog, "u_xr0");
+    u_xr[1] = p_glGetUniformLocation(prog, "u_xr1");
+    u_xr[2] = p_glGetUniformLocation(prog, "u_xr2");
+    u_xr[3] = p_glGetUniformLocation(prog, "u_xr3");
+    u_xfog = p_glGetUniformLocation(prog, "u_xfog");
+    u_xtl = p_glGetUniformLocation(prog, "u_xtl");
 }
 
 static int current(void)
@@ -417,6 +438,13 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     set_u(U_FOG_COLOR, u_fog_color, 4, (float)(s->fog_color >> 16 & 255) / 255.0f, (float)(s->fog_color >> 8 & 255) / 255.0f,
           (float)(s->fog_color & 255) / 255.0f, 1.0f);
     set_u(U_FOG_RANGE, u_fog_range, 2, s->fog_start, s->fog_end, 0, 0);
+    set_u(U_XMODE, u_xmode, 1, (float)s->xform, 0, 0, 0);
+    if (s->xform == 1) {
+        for (int r = 0; r < 4; r++)
+            set_u(U_XR0 + r, u_xr[r], 4, s->xr[r][0], s->xr[r][1], s->xr[r][2], s->xr[r][3]);
+        set_u(U_XFOG, u_xfog, 4, s->xfog[0], s->xfog[1], s->xfog[2], s->xfog[3]);
+    } else if (s->xform == 2)
+        set_u(U_XTL, u_xtl, 4, s->xtl[0], s->xtl[1], s->xtl[2], s->xtl[3]);
     int blend = s->blend && !PROF_ABL(PROF_ABL_NOBLEND);
     if (full || gc.blend != blend) {
         if (blend)

@@ -79,6 +79,14 @@ typedef struct {
     float fog_start, fog_end;
     int vp_x, vp_y, vp_w, vp_h;         /* scissor, render-target pixels, y down */
     float z_min, z_max;
+    /* who transforms the positions (SR2_FAST_INACCURACY: the vertex shader):
+     * 0 the vertices are in GL clip space already, x..w and fog as given;
+     * 1 x, y, z through the rows xr (x xr[0] + y xr[1] + z xr[2] + xr[3]),
+     *   the fog distance x, y, z, 1 dotted with xfog;
+     * 2 Direct3D's pretransformed pixels: (x xtl[0] + xtl[1], y xtl[2] +
+     *   xtl[3], 2z - 1) times 1/w (w = rhw; 1 when it is 0), w and fog 1/rhw */
+    uint8_t xform;
+    float xr[4][4], xfog[4], xtl[4];
 } hal_draw_state;
 
 /* 0 on success; without a display the hal_gfx_* calls do nothing */
