@@ -359,10 +359,9 @@ static int xrgb8888(uint32_t rm, uint32_t gm, uint32_t bm)
     return rm == 0xff0000u && gm == 0xff00u && bm == 0xffu;
 }
 
-/* a cache of four tables; each thread that converts has its own (the game's
- * for textures, the render thread's for the target: write_job) */
+/* a cache of four tables; each converting job has its own (tex_job, write_job),
+ * both on the render thread when the platform has one */
 typedef struct { struct { uint32_t m[4]; uint32_t *rgba; } e[4]; int next; } lut_cache;
-static lut_cache game_luts;
 
 static const uint32_t *lut16_in(lut_cache *c, uint32_t rm, uint32_t gm, uint32_t bm, uint32_t am)
 {
@@ -379,23 +378,23 @@ static const uint32_t *lut16_in(lut_cache *c, uint32_t rm, uint32_t gm, uint32_t
     return l;
 }
 
-static const uint32_t *lut16(uint32_t rm, uint32_t gm, uint32_t bm, uint32_t am)
-{
-    return lut16_in(&game_luts, rm, gm, bm, am);
-}
-
 /* ---- textures ---- */
-static int upload(uint32_t s)
+/* A texture's texels converted to RGBA8 and uploaded where the picture calls
+ * are carried out (hal_gfx_job: the render thread when the platform has one,
+ * in order with the draws; else now): the game's thread gives out the id and
+ * copies the raw rows. The conversion is the one it did itself before
+ * (2026-11-03), with the render thread's own 16-bit tables. */
+typedef struct { int32_t id; uint32_t w, h, bpp, pitch, rm, gm, bm, am, ck, lo, hi; } tex_hdr;
+
+static void tex_job(const void *data)
 {
     static uint8_t rgba[2048 * 2048 * 4] __attribute__((aligned(16)));
-    uint32_t w = MEM32(s + S_W), h = MEM32(s + S_H), bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
-    uint32_t rm = MEM32(s + S_RMASK), gm = MEM32(s + S_RMASK + 4), bm = MEM32(s + S_RMASK + 8), am = MEM32(s + S_RMASK + 12);
-    uint32_t ck = MEM32(s + S_CK), lo = MEM32(s + S_CK_LO), hi = MEM32(s + S_CK_HI);
-    const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
-    if (!w || !h || w > 2048 || h > 2048 || !mem || (bpp != 2 && bpp != 4))
-        return 0;
-    PROF_BEGIN(t_conv);
-    const uint32_t *l = bpp == 2 ? lut16(rm, gm, bm, am) : NULL;
+    static lut_cache luts;
+    const tex_hdr *j = (const tex_hdr *)data;
+    const uint8_t *mem = (const uint8_t *)(j + 1);
+    const uint32_t w = j->w, h = j->h, bpp = j->bpp, pitch = j->pitch, ck = j->ck, lo = j->lo, hi = j->hi;
+    const uint32_t rm = j->rm, gm = j->gm, bm = j->bm, am = j->am;
+    const uint32_t *l = bpp == 2 ? lut16_in(&luts, rm, gm, bm, am) : NULL;
     for (uint32_t y = 0; l && y < h; y++) {
         const uint16_t *row = (const uint16_t *)(mem + y * pitch);
         uint32_t *o = (uint32_t *)rgba + y * w;
@@ -418,10 +417,28 @@ static int upload(uint32_t s)
             o[2] = (uint8_t)d3d_channel(px, bm);
             o[3] = (uint8_t)d3d_channel(px, am);
         }
-    PROF_END(PROF_B_CONV, t_conv);
-    PROF_BEGIN(t_up);
-    MEM32(s + S_HAL) = (uint32_t)hal_gfx_texture((int)MEM32(s + S_HAL), (int)w, (int)h, rgba);
-    PROF_END(PROF_B_TEXUP, t_up);
+    hal_gfx_texture(j->id, (int)w, (int)h, rgba);
+}
+
+static int upload(uint32_t s)
+{
+    uint32_t w = MEM32(s + S_W), h = MEM32(s + S_H), bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
+    const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
+    if (!w || !h || w > 2048 || h > 2048 || !mem || (bpp != 2 && bpp != 4))
+        return 0;
+    int id = hal_gfx_texture_id((int)MEM32(s + S_HAL));
+    MEM32(s + S_HAL) = (uint32_t)id;
+    if (id > 0) {
+        PROF_BEGIN(t_up);
+        size_t n = (size_t)pitch * (h - 1) + (size_t)w * bpp;   /* the rows' bytes, the last one's without its pad */
+        tex_hdr *j = (tex_hdr *)hal_gfx_job_space(tex_job, sizeof *j + n);
+        j->id = id, j->w = w, j->h = h, j->bpp = bpp, j->pitch = pitch;
+        j->rm = MEM32(s + S_RMASK), j->gm = MEM32(s + S_RMASK + 4), j->bm = MEM32(s + S_RMASK + 8), j->am = MEM32(s + S_RMASK + 12);
+        j->ck = MEM32(s + S_CK), j->lo = MEM32(s + S_CK_LO), j->hi = MEM32(s + S_CK_HI);
+        memcpy(j + 1, mem, n);
+        hal_gfx_job_done();
+        PROF_END(PROF_B_TEXUP, t_up);
+    }
     PROF_TEXTURE((int)w, (int)h);
     MEM32(s + S_DIRTY) = 0;
     return (int)MEM32(s + S_HAL);

@@ -86,6 +86,9 @@ int hal_gfx_ready(void);
 /* a texture of w x h RGBA8 texels (bytes R, G, B, A); keyed texels are (0, 0, 0, 0) */
 int hal_gfx_texture(int id, int w, int h, const uint8_t *rgba);   /* id 0: a new one; returns the id */
 void hal_gfx_texture_free(int id);
+/* a texture's id given out (0: a new one) for a hal_gfx_texture made later by a
+ * hal_gfx_job, which then carries out the upload where the picture calls are */
+int hal_gfx_texture_id(int id);
 /* clear a rectangle (y down): flags 1 colour, 2 depth */
 void hal_gfx_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z);
 void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);

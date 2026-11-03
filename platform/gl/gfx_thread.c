@@ -272,6 +272,10 @@ void hal_gfx_resize(uint32_t w, uint32_t h)
 
 int hal_gfx_texture(int id, int w, int h, const uint8_t *rgba)
 {
+    if (on_render && id > 0 && id < GFXGL_MAX_TEX) {   /* from a job: the id given out by hal_gfx_texture_id */
+        gfxgl_texture(id, w, h, rgba);
+        return id;
+    }
     if (hal_gfx_ready())
         return id;
     if (id <= 0) {
@@ -294,6 +298,24 @@ int hal_gfx_texture(int id, int w, int h, const uint8_t *rgba)
     int32_t a[3] = { id, w, h };
     memcpy(d, a, 12);
     memcpy(d + 12, rgba, bytes);
+    return id;
+}
+
+int hal_gfx_texture_id(int id)
+{
+    if (hal_gfx_ready())
+        return id;
+    if (id <= 0) {
+        for (id = 1; id < GFXGL_MAX_TEX && tex_used[id]; id++)
+            ;
+        if (id == GFXGL_MAX_TEX) {
+            fprintf(stderr, "[gfx] more than %d textures\n", GFXGL_MAX_TEX);
+            return 0;
+        }
+    }
+    if (id >= GFXGL_MAX_TEX)
+        return 0;
+    tex_used[id] = 1;
     return id;
 }
 
