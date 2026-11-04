@@ -63,7 +63,8 @@ at a size the screen scales). In the fast builds the `.bg` screens (title,
 loading, course cards) are one quad per picture at any size (docs/design.md D14).
 
 **Sound** (2026-11-04): src/dx6's mixer on a thread of its own on core 2, into
-a BGM port at 44 100 Hz (hal_vita.c).
+a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
+`bench/bench.txt`) stays silent, as every test run: the oracle has no audio.
 
 **options.txt** (`ux0:data/sr2/options.txt`, optional, `name=0|1` a line):
 switches for paths written while the console was away (2026-11-04), all on

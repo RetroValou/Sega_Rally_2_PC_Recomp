@@ -247,7 +247,14 @@ void *gl_host_scratch(size_t size)
         on = sr2_vita_option("scratch", 1);
         fprintf(stderr, "[gfx] vertices %s\n", on ? "written in vitaGL's scratch memory (no copy at the draw)" : "as client arrays (options.txt)");
     }
-    return on ? vglAllocFromScratch(size) : NULL;
+    if (!on)
+        return NULL;
+    /* vitaGL's temporary pool is a bump allocator that does not align: a
+     * 2-byte index list of odd length left the next vertices at an odd
+     * address, and the first float store into them took an alignment
+     * fault (console crash of 2026-11-04, d3d.c copy_fields). Aligned here. */
+    uintptr_t p = (uintptr_t)vglAllocFromScratch(size + 15);
+    return p ? (void *)((p + 15) & ~(uintptr_t)15) : NULL;
 }
 
 /* The sound (2026-11-04): src/dx6/dsound.c's mixer (host code, no guest code

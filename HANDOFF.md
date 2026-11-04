@@ -81,7 +81,12 @@ case in fast builds (src/dx6/README.md: the draws' path), Linux `make FAST=1` (g
 on Linux). Packages built (build/vita_pkg/sr2.vpk release, sr2_diag.vpk diag+bench), on the
 card since 18:20 (ux0:/sr2.vpk, ux0:/sr2_diag.vpk, sha256 checked), not run yet:
 TODO.md M6 5c lists the tests and the switches. How the game runs on the Vita
-(cores, a draw's path, latency, sound): platform/vita/docs/pipeline.html (French).
+(cores, a draw's path, latency, sound): platform/vita/docs/pipeline.html (French). First console run (18:24): sr2_diag crashed at the race's start (an alignment
+fault: vitaGL's scratch pool does not align, an odd index list left the next
+vertices at an odd address; gl_host_scratch now aligns to 16) and played no
+sound (src/dx6/dsound.c was never in the Vita build; now built and registered,
+silent only while a bench scenario runs). Rebuilt packages on the card 18:29
+(sha256 checked), not yet run. Proof: study/log/2026-11-04.md, traces/vita_crash_2026-11-04.
 Session: study/log/2026-11-04.md.
 
 ## Next, in order

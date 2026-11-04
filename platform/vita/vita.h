@@ -38,6 +38,7 @@ void sr2_shims_register(void);                                                  
 void dinput_register(void);
 void xinput_register(void);
 void dx6_register(void);
+void dsound_register(void);              /* src/dx6/dsound.c */
 
 /* hal_vita.c: options.txt's switch `name`, or def */
 int sr2_vita_option(const char *name, int def);

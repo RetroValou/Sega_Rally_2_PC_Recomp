@@ -89,7 +89,14 @@ int main(void)
             scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
     sr2_prof_init();
 #endif
+#ifdef SR2_BENCH
+    sr2_bench_setup();                      /* bench/bench.txt: a scenario in lockstep, timed (before the shims: it says if sound may play) */
+#endif
     dx6_register();
+    /* the sound when played; a bench, like every test run, keeps the
+     * oracle's « no audio device » (platform/linux/main.c does the same) */
+    if (!getenv("SR2H_SCENARIO"))
+        dsound_register();
     sr2_shims_register();
     dinput_register();
     xinput_register();
@@ -109,9 +116,6 @@ int main(void)
         sr2_module_mapped_hook = sr2_vita_module_mapped;
     }
     sr2_sampler_start();                    /* the guest functions sampled, when asked (SR2_SAMPLE, PROF) */
-#ifdef SR2_BENCH
-    sr2_bench_setup();                      /* bench/bench.txt: a scenario in lockstep, timed */
-#endif
     sr2_harness_start();
     int r = (int)recomp_host_run();
     sceKernelExitProcess(r);
