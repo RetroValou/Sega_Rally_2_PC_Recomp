@@ -89,7 +89,11 @@ silent only while a bench scenario runs). Rebuilt packages on the card 18:29
 (sha256 checked), not yet run. Proof: study/log/2026-11-04.md, traces/vita_crash_2026-11-04. The title on the console (that run): 36 fps steady, core 0 bound (core 1 idle);
 its Lock fill of the cleared back buffer (~5 ms) now one row then row copies
 (exact, menus equal); the rest in study/vita-optimisation.md « The title screen
-on the console, 2026-11-04 ». Packages with it on the card (sha256 checked).
+on the console, 2026-11-04 ». Packages with it on the card (sha256 checked). run13 (those packages): no crash, bench
+to the end; total 21.0 → 18.2 ms a frame, render wait 2.3 → 0.5; its trace
+parts from run11's at step 2158 because the bench now runs at 960x544 (16:9
+changes the game: Linux exact at 1280x720 parts at the same step), so the
+Vita bench needs a new reference (a second equal run). Sound: test the release.
 Session: study/log/2026-11-04.md.
 
 ## Next, in order
