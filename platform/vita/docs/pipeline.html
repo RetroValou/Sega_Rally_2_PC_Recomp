@@ -1,0 +1,259 @@
+<title>SR2 Vita Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, wide figures in their own scroll boxes; a two-level page (simple, then detailed). */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --fg: #18212b; --muted: #5b6875; --line: #d3dae1;
+  --c0: #c2410c; --c1: #1d6fb8; --c2: #2f8a57; --gpu: #7a4fb5; --sys: #8a95a1;
+  --c0-soft: #fbe9df; --c1-soft: #e2eef9; --c2-soft: #e3f3ea; --gpu-soft: #efe7f8; --sys-soft: #eceff2;
+  --warn: #9a6b00; --warn-soft: #fff4d6;
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161c; --panel: #18202a; --fg: #e4e9ef; --muted: #9aa7b4; --line: #2c3845;
+  --c0: #f08a4b; --c1: #62a8e8; --c2: #5cc28a; --gpu: #b08ae6; --sys: #8c98a5;
+  --c0-soft: #3a2316; --c1-soft: #16283a; --c2-soft: #15302a; --gpu-soft: #2a2038; --sys-soft: #222b35;
+  --warn: #f2c14e; --warn-soft: #33290f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161c; --panel: #18202a; --fg: #e4e9ef; --muted: #9aa7b4; --line: #2c3845;
+  --c0: #f08a4b; --c1: #62a8e8; --c2: #5cc28a; --gpu: #b08ae6; --sys: #8c98a5;
+  --c0-soft: #3a2316; --c1-soft: #16283a; --c2-soft: #15302a; --gpu-soft: #2a2038; --sys-soft: #222b35;
+  --warn: #f2c14e; --warn-soft: #33290f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: .01em; }
+h2 { font-size: 1.75rem; margin-top: 8px; }
+h3 { font-size: 1.25rem; }
+p, li { max-width: 70ch; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: 8px; }
+.eyebrow { font: 600 .75rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+section { display: grid; gap: 14px; margin-top: 44px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.fig { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.fig svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.fig figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+figure { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+.cores { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.core { border-radius: 10px; padding: 14px 16px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.core h3 { display: flex; align-items: baseline; gap: 8px; }
+.core .tag { font: 600 .72rem/1 var(--mono); padding: 4px 6px; border-radius: 4px; color: var(--panel); }
+.core ul { margin: 8px 0 0; padding-left: 18px; }
+.k0 .tag { background: var(--c0); } .k1 .tag { background: var(--c1); } .k2 .tag { background: var(--c2); } .k3 .tag { background: var(--sys); } .kg .tag { background: var(--gpu); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 .78rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.n { text-align: right; white-space: nowrap; }
+.tbl { overflow-x: auto; }
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; }
+ol.steps { padding-left: 22px; display: grid; gap: 8px; margin: 0; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+details summary { cursor: pointer; font-family: var(--display); font-size: 1.2rem; }
+details[open] summary { margin-bottom: 8px; }
+summary:focus-visible, a:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.svg-t { font-family: var(--body); fill: var(--fg); }
+.svg-m { font-family: var(--mono); fill: var(--muted); }
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">SEGA Rally 2 · recompilation statique · PS Vita · état du 4 novembre 2026</p>
+  <h1>Comment le jeu tourne sur PS Vita</h1>
+  <p class="lede">Le code x86 du jeu, recompilé en C puis en ARM, tourne sur le cœur 0 ; tout ce qui ne fait que dessiner part sur le cœur 1 ; le son et les threads secondaires sur le cœur 2. Version simple d'abord, puis le détail.</p>
+
+  <section>
+    <p class="eyebrow">En bref</p>
+    <h2>Trois cœurs, trois rôles</h2>
+    <div class="cores">
+      <div class="core k0"><h3><span class="tag">CŒUR 0</span>Le jeu</h3>
+        <ul><li>La logique : un pas de simulation à 60 Hz.</li><li>Le parcours de la scène qui appelle Direct3D.</li><li>Nos routines HLE (17) qui remplacent le code levé le plus chaud.</li><li>Enregistre les ordres de dessin, ne dessine pas.</li></ul></div>
+      <div class="core k1"><h3><span class="tag">CŒUR 1</span>Le rendu</h3>
+        <ul><li>Exécute la liste d'ordres de l'image précédente.</li><li>Éclaire et prépare les sommets, convertit les textures.</li><li>Seul à parler à vitaGL, donc au GPU.</li></ul></div>
+      <div class="core k2"><h3><span class="tag">CŒUR 2</span>Le reste</h3>
+        <ul><li>Le mixeur audio vers la sortie son (nouveau).</li><li>Les threads créés par le jeu : minuteries, musique (MStream).</li></ul></div>
+      <div class="core kg"><h3><span class="tag">GPU</span>L'image</h3>
+        <ul><li>Transforme les sommets (vertex shader, builds rapides).</li><li>Dessine en 960x544 (16:9) ou 724x544 (4:3), sans agrandissement.</li></ul></div>
+    </div>
+  </section>
+
+  <section>
+    <p class="eyebrow">Schéma</p>
+    <h2>Qui fait quoi, et ce qui circule</h2>
+    <figure class="fig">
+      <svg viewBox="0 0 980 470" role="img" aria-label="Schéma des cœurs : le jeu sur le cœur 0 enregistre une liste d'ordres, le cœur 1 l'exécute vers vitaGL et le GPU, le cœur 2 fait le son">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+        </defs>
+        <!-- core 0 -->
+        <rect x="10" y="20" width="300" height="300" rx="10" fill="var(--c0-soft)" stroke="var(--c0)"/>
+        <text x="26" y="46" class="svg-t" font-weight="700" font-size="17">Cœur 0 · thread du jeu</text>
+        <rect x="26" y="62" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="38" y="81" class="svg-t" font-size="13">Pas de simulation (0x470fd0)</text>
+        <text x="38" y="98" class="svg-m" font-size="11">physique, IA, entrées · 60 Hz</text>
+        <rect x="26" y="116" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="38" y="135" class="svg-t" font-size="13">Parcours de la scène (MGameGL…)</text>
+        <text x="38" y="152" class="svg-m" font-size="11">culling, listes de sommets · HLE</text>
+        <rect x="26" y="170" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="38" y="189" class="svg-t" font-size="13">src/dx6 : Direct3D 6 refait</text>
+        <text x="38" y="206" class="svg-m" font-size="11">d3d_draw : états + sommets bruts</text>
+        <rect x="26" y="224" width="268" height="80" rx="6" fill="var(--panel)" stroke="var(--c0)" stroke-dasharray="4 3"/>
+        <text x="38" y="244" class="svg-t" font-size="13" font-weight="600">Liste d'ordres (image N)</text>
+        <text x="38" y="262" class="svg-m" font-size="11">draws, textures brutes, photo</text>
+        <text x="38" y="278" class="svg-m" font-size="11">des lumières, images .bg</text>
+        <text x="38" y="294" class="svg-m" font-size="11">une seule copie par sommet</text>
+        <!-- hand over -->
+        <line x1="310" y1="264" x2="372" y2="264" stroke="var(--muted)" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="314" y="254" class="svg-m" font-size="11">Present :</text>
+        <text x="314" y="284" class="svg-m" font-size="11">liste donnée</text>
+        <!-- core 1 -->
+        <rect x="376" y="20" width="300" height="300" rx="10" fill="var(--c1-soft)" stroke="var(--c1)"/>
+        <text x="392" y="46" class="svg-t" font-weight="700" font-size="17">Cœur 1 · thread de rendu</text>
+        <rect x="392" y="62" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="81" class="svg-t" font-size="13">Exécute la liste de l'image N</text>
+        <text x="404" y="98" class="svg-m" font-size="11">pendant que le jeu calcule N+1</text>
+        <rect x="392" y="116" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="135" class="svg-t" font-size="13">Éclairage des sommets (nouveau)</text>
+        <text x="404" y="152" class="svg-m" font-size="11">mêmes bits que le code du jeu</text>
+        <rect x="392" y="170" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="189" class="svg-t" font-size="13">Sommets écrits en mémoire GPU</text>
+        <text x="404" y="206" class="svg-m" font-size="11">scratch vitaGL · plus de recopie</text>
+        <rect x="392" y="224" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="243" class="svg-t" font-size="13">Tri par texture · 1 shader par cas</text>
+        <text x="404" y="260" class="svg-m" font-size="11">textures 16 bits → RGBA ici</text>
+        <rect x="392" y="276" width="268" height="32" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="297" class="svg-t" font-size="13">vitaGL → GXM (seul thread GL)</text>
+        <!-- GPU -->
+        <line x1="676" y1="292" x2="738" y2="292" stroke="var(--muted)" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="742" y="20" width="228" height="300" rx="10" fill="var(--gpu-soft)" stroke="var(--gpu)"/>
+        <text x="758" y="46" class="svg-t" font-weight="700" font-size="17">GPU (SGX543)</text>
+        <text x="758" y="76" class="svg-t" font-size="13">Vertex shader</text>
+        <text x="758" y="93" class="svg-m" font-size="11">1 matrice par draw</text>
+        <text x="758" y="126" class="svg-t" font-size="13">Fragments → cible</text>
+        <text x="758" y="143" class="svg-m" font-size="11">texture 960x544 / 724x544</text>
+        <text x="758" y="176" class="svg-t" font-size="13">Copie vers l'écran</text>
+        <text x="758" y="193" class="svg-m" font-size="11">1:1, bandes en 4:3</text>
+        <text x="758" y="226" class="svg-t" font-size="13">Swap, file d'affichage</text>
+        <text x="758" y="243" class="svg-m" font-size="11">sans attente de vblank</text>
+        <text x="758" y="296" class="svg-m" font-size="11">attente GPU mesurée :</text>
+        <text x="758" y="312" class="svg-m" font-size="11">≈ 0,5 à 0,9 ms/image</text>
+        <!-- core 2 -->
+        <rect x="10" y="346" width="490" height="110" rx="10" fill="var(--c2-soft)" stroke="var(--c2)"/>
+        <text x="26" y="372" class="svg-t" font-weight="700" font-size="17">Cœur 2 · son et threads du jeu</text>
+        <text x="26" y="396" class="svg-t" font-size="13">Thread audio : mixeur de src/dx6/dsound.c → port BGM 44,1 kHz</text>
+        <text x="26" y="416" class="svg-m" font-size="11">blocs de 512 échantillons (11,6 ms) · priorité haute · options.txt sound=0 pour couper</text>
+        <text x="26" y="440" class="svg-t" font-size="13">Threads Win32 du jeu (minuteries winmm, musique MStream)</text>
+        <rect x="520" y="346" width="450" height="110" rx="10" fill="var(--sys-soft)" stroke="var(--sys)"/>
+        <text x="536" y="372" class="svg-t" font-weight="700" font-size="17">Cœur 3 · système</text>
+        <text x="536" y="396" class="svg-t" font-size="13">Réservé au système de la console.</text>
+        <text x="536" y="418" class="svg-m" font-size="11">Entrées : la manette est lue par le jeu (cœur 0)</text>
+        <text x="536" y="436" class="svg-m" font-size="11">au moment de son pas, via DirectInput / XInput refaits.</text>
+      </svg>
+      <figcaption>Le cœur 0 ne touche jamais le GPU : il enregistre, le cœur 1 exécute une image plus tard.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <p class="eyebrow">Latence</p>
+    <h2>D'une pression de bouton à l'écran</h2>
+    <figure class="fig">
+      <svg viewBox="0 0 980 250" role="img" aria-label="Chronologie sur trois images : le jeu calcule l'image N, le cœur 1 l'exécute pendant N+1, le GPU la dessine puis l'affiche">
+        <text x="10" y="24" class="svg-m" font-size="12">temps →   (une image ≈ 22 ms en course, mesure du 4 novembre ; 16,7 ms visé)</text>
+        <g font-size="12">
+          <text x="10" y="70" class="svg-t" font-weight="600">Cœur 0</text>
+          <text x="10" y="120" class="svg-t" font-weight="600">Cœur 1</text>
+          <text x="10" y="170" class="svg-t" font-weight="600">GPU</text>
+          <text x="10" y="220" class="svg-t" font-weight="600">Écran</text>
+        </g>
+        <g stroke="var(--line)"><line x1="90" y1="40" x2="90" y2="235"/><line x1="380" y1="40" x2="380" y2="235"/><line x1="670" y1="40" x2="670" y2="235"/><line x1="960" y1="40" x2="960" y2="235"/></g>
+        <text x="96" y="52" class="svg-m" font-size="11">image N</text><text x="386" y="52" class="svg-m" font-size="11">image N+1</text><text x="676" y="52" class="svg-m" font-size="11">image N+2</text>
+        <rect x="92" y="56" width="286" height="26" rx="4" fill="var(--c0)"/><text x="100" y="74" font-size="12" fill="var(--panel)" font-family="var(--body)">manette lue · pas N · ordres de N</text>
+        <rect x="382" y="56" width="286" height="26" rx="4" fill="var(--c0-soft)" stroke="var(--c0)"/><text x="390" y="74" class="svg-t" font-size="12">pas N+1</text>
+        <rect x="672" y="56" width="286" height="26" rx="4" fill="var(--c0-soft)" stroke="var(--c0)"/><text x="680" y="74" class="svg-t" font-size="12">pas N+2</text>
+        <rect x="382" y="106" width="200" height="26" rx="4" fill="var(--c1)"/><text x="390" y="124" font-size="12" fill="var(--panel)" font-family="var(--body)">exécute la liste N</text>
+        <rect x="520" y="156" width="150" height="26" rx="4" fill="var(--gpu)"/><text x="528" y="174" font-size="12" fill="var(--panel)" font-family="var(--body)">dessine N</text>
+        <rect x="672" y="206" width="286" height="26" rx="4" fill="var(--sys-soft)" stroke="var(--sys)"/><text x="680" y="224" class="svg-t" font-size="12">image N visible (selon la file)</text>
+        <line x1="378" y1="94" x2="382" y2="104" stroke="var(--muted)"/>
+      </svg>
+      <figcaption>Estimation par lecture du code : 2 à 3 images entre la lecture de la manette et l'affichage (≈ 45 à 70 ms au rythme mesuré). Non mesuré sur la console.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <p class="eyebrow">En détail</p>
+    <h2>Le fonctionnement complet</h2>
+
+    <details open><summary>1. La logique du jeu (cœur 0)</summary>
+      <p>Le jeu original est l'exécutable PC patché (sr2-patcher 0.9.1) plus ses DLL Musashi. Tout son code x86 a été levé en C par pcrecomp, puis compilé pour l'ARM Cortex-A9. Il s'exécute sur un seul thread, épinglé au cœur 0, parce qu'il est séquentiel : le couper changerait le jeu.</p>
+      <p>La porte d'image <code>0x4287f0</code> appelle le pas de simulation <code>0x470fd0</code> au rythme de 60 Hz ; quand une image prend plus de 16,7 ms, le jeu rattrape avec des pas en plus, comme sur PC. Le bench de la console tourne en « lockstep » : un pas par image dessinée, sans horloge, pour que deux versions se comparent pas à pas.</p>
+      <p>Les appels système Windows (fichiers, fenêtres, minuteries) sont refaits par win32hle ; DirectDraw, Direct3D, DirectInput, XInput et DirectSound par <code>src/dx6</code>. 17 routines très chaudes (collisions, culling, matrices, éclairage) tournent en C natif dans les builds rapides : chacune donne exactement le même résultat que le code levé, vérifié appel par appel sur PC.</p>
+    </details>
+
+    <details open><summary>2. Le parcours d'un draw, étape par étape</summary>
+      <ol class="steps">
+        <li><strong>Cœur 0</strong> · le jeu appelle <code>DrawPrimitive</code>. <code>d3d_draw</code> photographie les états, les matrices et les lumières, puis copie les sommets et les indices bruts directement dans la liste d'ordres (une seule copie depuis aujourd'hui).</li>
+        <li><strong>Cœur 0</strong> · pour les sommets de MGameGL, la boucle <code>0x1000cce0</code> ne fait plus l'éclairage : elle laisse les sommets source et une photo des lumières. Le draw n'est éclairé plus loin que si ses octets sont encore ceux de la source (comparaison au moment du draw).</li>
+        <li><strong>Cœur 1</strong> · à l'image suivante, le thread de rendu éclaire les sommets dans sa copie (mêmes opérations flottantes, mêmes bits), puis les écrit champ par champ, avec une boucle par format, dans la mémoire « scratch » de vitaGL, celle que le GPU lit.</li>
+        <li><strong>Cœur 1</strong> · <code>platform/gl</code> garde les draws opaques pour les trier par texture, choisit le programme GPU fait pour ce cas (texture, colour key, mélange, brouillard…), ne rappelle que les états qui changent, et pointe un buffer objet sur les sommets : vitaGL ne recopie plus rien.</li>
+        <li><strong>GPU</strong> · le vertex shader applique la matrice du draw (monde × vue × projection × viewport, pliés en une), le fragment shader fait la texture, le mélange, le spéculaire et le brouillard, dans une cible à la taille de l'écran.</li>
+        <li><strong>GPU</strong> · au Present du jeu, la cible est copiée vers l'écran (1:1 en 16:9, centrée avec bandes noires en 4:3), puis swap.</li>
+      </ol>
+    </details>
+
+    <details><summary>3. Textures, 2D et écrans fixes</summary>
+      <p><strong>Textures</strong> : le jeu les remplit par Lock/Unlock en 16 bits (1555, 4444). Le cœur 0 en copie les lignes brutes dans la liste ; le cœur 1 les convertit en RGBA 8 bits et les envoie au GPU.</p>
+      <p><strong>2D</strong> (menus, HUD, texte) : des quads déjà transformés en pixels 640x480, mis à l'échelle de l'écran par le patch widescreen du patcher, puis dessinés comme le reste (mode de transformation « pixels » du shader).</p>
+      <p><strong>Écrans <code>.bg</code></strong> (titre, chargements, cartes de course) : sur PC, le patcher compose l'image et ses bandes floues au processeur à chaque image, puis l'étire par un Blt. Sur la Vita, ce Blt n'a pas de GPU derrière lui : c'était le menu à 4 fps. Les builds rapides donnent maintenant l'image à <code>src/dx6</code>, qui en fait une texture une fois par image et par taille d'écran, puis un seul quad. Mêmes images sur PC (0 pixel d'écart en 640x480, RMSE ≤ 0,4 % ailleurs).</p>
+    </details>
+
+    <details><summary>4. Le son (cœur 2)</summary>
+      <p>Le jeu joue ses effets et la musique du patcher par DirectSound. <code>dsound.c</code> les mixe en logiciel ; sur la Vita, un thread du cœur 2 appelle ce mixeur par blocs de 512 échantillons (11,6 ms) et les donne à un port BGM à 44 100 Hz, qui le cadence. Le mixeur est du code natif : il ne prend jamais la main au jeu. Écrit aujourd'hui, pas encore entendu sur la console.</p>
+    </details>
+
+    <details><summary>5. La latence en détail</summary>
+      <p>La manette est lue par le jeu pendant son pas (cœur 0, image N). Les ordres de dessin de N sont enregistrés pendant la même image, puis donnés au cœur 1 au Present ; le cœur 1 les exécute pendant que le jeu calcule N+1. vitaGL envoie au GPU, qui dessine dans la foulée ; le swap se fait sans attendre le vblank, et la file d'affichage montre l'image dès qu'un tampon est libre.</p>
+      <p>D'où 2 à 3 images entre la lecture de la manette et l'écran. Le thread de rendu ajoute une image par rapport à un dessin direct, et rapporte en échange tout le travail du cœur 1 en parallèle. Quand le cœur 1 n'a pas fini l'image précédente, le jeu attend : c'est la « render wait » des mesures (2,0 ms en moyenne en course, médiane ≈ 0). Les réveils entre les deux threads passent désormais par des sémaphores du noyau au lieu de sommeils de 100 µs.</p>
+    </details>
+  </section>
+
+  <section>
+    <p class="eyebrow">Chiffres</p>
+    <h2>Ce qui est mesuré, et ce qui ne l'est pas encore</h2>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Mesure (bench arcade, lockstep, build diagnostic)</th><th>Valeur</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>Course, ms par image, moyenne</td><td class="n">22,10 ms</td><td>run11, 4 nov. (avant les changements du jour)</td></tr>
+          <tr><td>Course, médiane</td><td class="n">19,78 ms</td><td>run11</td></tr>
+          <tr><td>Écran titre (en 640x480)</td><td class="n">37,3 ms</td><td>run11</td></tr>
+          <tr><td>Attente du thread de rendu, course</td><td class="n">2,01 ms</td><td>run11</td></tr>
+          <tr><td>GPU attendu par vitaGL</td><td class="n">≈ 0,9 ms</td><td>profil vitaGL, run11</td></tr>
+          <tr><td>Coût de la sonde du build diagnostic</td><td class="n">≈ 7,7 ms</td><td>run9 : le paquet release est plus rapide</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Rien de ce qui a été fait le 4 novembre n'a tourné sur la console : éclairage sur le cœur 1, sommets sans copie, .bg natifs, programmes par cas, sémaphores, son, routine HLE n°17. Tout est vérifié sur PC (traces identiques, images identiques ou presque). Chaque nouveauté risquée se coupe dans <code>ux0:data/sr2/options.txt</code> par une ligne <code>nom=0</code> : <code>sound</code>, <code>scratch</code>, <code>native_bg</code>, <code>defer_light</code>, <code>shader_variants</code>, <code>sema</code>.</p>
+  </section>
+
+  <section>
+    <p class="eyebrow">Copies de données</p>
+    <h2>Le chemin d'un sommet, avant et après</h2>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Étape</th><th>Avant (3 nov.)</th><th>Maintenant</th></tr></thead>
+        <tbody>
+          <tr><td>Jeu → tampon intermédiaire</td><td>copie (cœur 0)</td><td>supprimée</td></tr>
+          <tr><td>→ liste d'ordres</td><td>copie (cœur 0)</td><td>copie (cœur 0), la seule</td></tr>
+          <tr><td>→ format de la plateforme</td><td>boucle générique, un memcpy par sommet (cœur 1)</td><td>une boucle par format, écrite en mémoire GPU (cœur 1)</td></tr>
+          <tr><td>→ draws gardés pour le tri</td><td>copie (cœur 1)</td><td>pointeur gardé</td></tr>
+          <tr><td>→ mémoire GPU de vitaGL</td><td>copie (cœur 1)</td><td>aucune : buffer pointé dessus</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

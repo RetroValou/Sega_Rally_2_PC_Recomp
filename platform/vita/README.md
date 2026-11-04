@@ -2,6 +2,8 @@
 
 The port to the PS Vita (owner's request, 2026-10-31; docs/design.md §7 M6).
 The same lifted game as `platform/linux`; `src/` is unchanged.
+A picture of how it runs (cores, a draw's path, frames of latency, sound),
+in French: `docs/pipeline.html`.
 
 ## Building
 

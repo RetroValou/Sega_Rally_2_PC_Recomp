@@ -78,8 +78,10 @@ the probe per core, `ux0:data/sr2/options.txt` switches (`sound`, `scratch`,
 the thread wake-ups), the 17th Game HLE routine
 (exe 0x452570, 0 differ), one GL program per drawing
 case in fast builds (src/dx6/README.md: the draws' path), Linux `make FAST=1` (gfx_gl.c had never been built fast
-on Linux). Packages built (build/vita_pkg/sr2.vpk release, sr2_diag.vpk diag+bench), not
-copied (card absent), not run: TODO.md M6 5c lists the tests and the switches.
+on Linux). Packages built (build/vita_pkg/sr2.vpk release, sr2_diag.vpk diag+bench), on the
+card since 18:20 (ux0:/sr2.vpk, ux0:/sr2_diag.vpk, sha256 checked), not run yet:
+TODO.md M6 5c lists the tests and the switches. How the game runs on the Vita
+(cores, a draw's path, latency, sound): platform/vita/docs/pipeline.html (French).
 Session: study/log/2026-11-04.md.
 
 ## Next, in order
