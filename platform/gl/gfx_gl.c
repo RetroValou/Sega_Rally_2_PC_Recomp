@@ -58,8 +58,7 @@ static void target_storage(void)
     p_glBindRenderbuffer(GL_RENDERBUFFER, depth);
     p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)tw, (GLsizei)th);
 }
-static GLint u_tex, u_has_tex, u_tex_alpha, u_blend, u_ckey, u_spec, u_fog, u_fog_color, u_fog_range, u_blit_tex;
-static GLint u_xmode, u_xr[4], u_xfog, u_xtl;      /* the positions' transform (hal.h, xform) */
+static GLint u_blit_tex;
 
 #define MAX_TEX GFXGL_MAX_TEX
 static GLuint textures[MAX_TEX];        /* hal id -> GL name; id 0 unused */
@@ -84,7 +83,19 @@ static struct {
     float zr[2];
     int blend, bsrc, bdst, ztest, zfunc, zmask, cull, cullface;
 } gc;
-static struct { uint8_t ok[U_N]; float v[U_N][4]; } uc;   /* the main program's uniforms, each once set */
+static const char *const U_NAME[U_N] = { "u_has_tex", "u_tex_alpha", "u_blend", "u_ckey", "u_spec", "u_fog",
+                                         "u_fog_color", "u_fog_range", "u_xmode", "u_xr0", "u_xr1", "u_xr2",
+                                         "u_xr3", "u_xfog", "u_xtl" };
+/* a program of the scene and its uniforms: their places (-1: not in it) and
+ * the values each was last given (a program keeps its own) */
+typedef struct {
+    GLuint p;
+    GLint tex, loc[U_N];
+    uint8_t ok[U_N];
+    float v[U_N][4];
+} scene_prog;
+static scene_prog mainp;                                    /* the one program with every case */
+static const scene_prog *cur_p;                             /* the one in use */
 static int16_t tex_param[MAX_TEX][3];                       /* mag, min, wrap: -1 unknown */
 
 /* the held opaque draws (SR2_FAST_INACCURACY), drawn before anything else */
@@ -107,13 +118,15 @@ static void forget_texture(int id)                         /* id 0: only the bin
     gc.tex = 0;                                             /* the texture bound: unknown */
 }
 
-static void set_u(int which, GLint loc, int n, float a, float b, float c, float d)
+static void set_u(int which, int n, float a, float b, float c, float d)
 {
+    scene_prog *P = (scene_prog *)cur_p;
+    const GLint loc = P->loc[which];
     float v[4] = { a, b, c, d };
-    if (uc.ok[which] && !memcmp(uc.v[which], v, sizeof v))
+    if (loc < 0 || (P->ok[which] && !memcmp(P->v[which], v, sizeof v)))
         return;
-    memcpy(uc.v[which], v, sizeof v);
-    uc.ok[which] = 1;
+    memcpy(P->v[which], v, sizeof v);
+    P->ok[which] = 1;
     if (n == 1)
         p_glUniform1f(loc, a);
     else if (n == 2)
@@ -214,27 +227,22 @@ static GLuint program(const char *vs, const char *fs)
     return p;
 }
 
+/* a program's uniform places, its values unknown */
+static void uniforms_of(scene_prog *P, GLuint prog)
+{
+    memset(P, 0, sizeof *P);
+    P->p = prog;
+    P->tex = p_glGetUniformLocation(prog, "u_tex");
+    for (int k = 0; k < U_N; k++)
+        P->loc[k] = p_glGetUniformLocation(prog, U_NAME[k]);
+}
+
 /* the main program's uniforms (looked up again by the probe's "nodiscard" ablation) */
 static void main_uniforms(void)
 {
-    memset(uc.ok, 0, sizeof uc.ok);
     gc.valid = 0;
-    u_tex = p_glGetUniformLocation(prog, "u_tex");
-    u_has_tex = p_glGetUniformLocation(prog, "u_has_tex");
-    u_tex_alpha = p_glGetUniformLocation(prog, "u_tex_alpha");
-    u_blend = p_glGetUniformLocation(prog, "u_blend");
-    u_ckey = p_glGetUniformLocation(prog, "u_ckey");
-    u_spec = p_glGetUniformLocation(prog, "u_spec");
-    u_fog = p_glGetUniformLocation(prog, "u_fog");
-    u_fog_color = p_glGetUniformLocation(prog, "u_fog_color");
-    u_fog_range = p_glGetUniformLocation(prog, "u_fog_range");
-    u_xmode = p_glGetUniformLocation(prog, "u_xmode");
-    u_xr[0] = p_glGetUniformLocation(prog, "u_xr0");
-    u_xr[1] = p_glGetUniformLocation(prog, "u_xr1");
-    u_xr[2] = p_glGetUniformLocation(prog, "u_xr2");
-    u_xr[3] = p_glGetUniformLocation(prog, "u_xr3");
-    u_xfog = p_glGetUniformLocation(prog, "u_xfog");
-    u_xtl = p_glGetUniformLocation(prog, "u_xtl");
+    uniforms_of(&mainp, prog);
+    cur_p = NULL;
 }
 
 static int current(void)
@@ -384,6 +392,149 @@ hal_vertex *gfxgl_vertex_space(int nv)
     return v;
 }
 
+#ifdef SR2_FAST_INACCURACY
+/* Programs made for each case the scene uses (fast builds): the main program's
+ * tests on its uniforms (texture or not, colour key, texture alpha, the
+ * texture blend, specular, fog, the positions' transform) decided when the
+ * program is compiled, so the GPU runs only the case's operations, the same
+ * ones: the same picture with fewer instructions per fragment and vertex.
+ * Made the first time a case is drawn; one that does not compile falls back
+ * to the main program (as does `shader_variants=0`, hal_option). */
+static const char *VS_V =
+    "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv; attribute float a_fog;\n"
+    "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
+    "uniform vec4 u_xr0, u_xr1, u_xr2, u_xr3, u_xfog, u_xtl;\n"
+    "void main() {\n"
+    "#if XMODE == 2\n"
+    "    float w = a_pos.w != 0.0 ? 1.0 / a_pos.w : 1.0;\n"
+    "    gl_Position = vec4(vec3(a_pos.x * u_xtl.x + u_xtl.y, a_pos.y * u_xtl.z + u_xtl.w, a_pos.z * 2.0 - 1.0) * w, w);\n"
+    "    v_fog = w;\n"
+    "#elif XMODE == 1\n"
+    "    gl_Position = a_pos.x * u_xr0 + a_pos.y * u_xr1 + a_pos.z * u_xr2 + u_xr3;\n"
+    "    v_fog = a_pos.x * u_xfog.x + a_pos.y * u_xfog.y + a_pos.z * u_xfog.z + u_xfog.w;\n"
+    "#else\n"
+    "    gl_Position = a_pos; v_fog = a_fog;\n"
+    "#endif\n"
+    "    v_diff = a_diff.bgra; v_spec = a_spec.bgra; v_uv = a_uv;\n"
+    "}\n";
+static const char *FS_V =
+    "uniform sampler2D u_tex; uniform vec4 u_fog_color; uniform vec2 u_fog_range;\n"
+    "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
+    "void main() {\n"
+    "  vec4 c = v_diff;\n"
+    "#if HAS_TEX\n"
+    "  vec4 t = texture2D(u_tex, v_uv);\n"
+    "#if CKEY == 1\n"
+    "  if (t.a < 0.5 && t.r + t.g + t.b < 0.02) discard;\n"
+    "#elif CKEY == 2\n"
+    "  if (t.a < 0.5 && t.r + t.g + t.b < 0.02) t.a = 0.0;\n"
+    "#endif\n"
+    "#if TALPHA\n"
+    "  float ta = t.a;\n"
+    "#else\n"
+    "  float ta = c.a;\n"
+    "#endif\n"
+    "#if BCLASS == 0\n"
+    "  c = vec4(t.rgb, ta);\n"
+    "#elif BCLASS == 1\n"
+    "  c = vec4(t.rgb * c.rgb, ta);\n"
+    "#elif BCLASS == 2\n"
+    "  c = vec4(mix(c.rgb, t.rgb, t.a), c.a);\n"
+    "#elif BCLASS == 3\n"
+    "  c = t * c;\n"
+    "#elif BCLASS == 4\n"
+    "  c = vec4(min(t.rgb + c.rgb, 1.0), c.a);\n"
+    "#else\n"
+    "  c = vec4(t.rgb * c.rgb, ta);\n"
+    "#endif\n"
+    "#endif\n"
+    "#if SPEC\n"
+    "  c.rgb = min(c.rgb + v_spec.rgb, 1.0);\n"
+    "#endif\n"
+    "#if FOG == 1\n"
+    "  c.rgb = mix(u_fog_color.rgb, c.rgb, clamp((u_fog_range.y - v_fog) / (u_fog_range.y - u_fog_range.x), 0.0, 1.0));\n"
+    "#elif FOG == 2\n"
+    "  c.rgb = mix(u_fog_color.rgb, c.rgb, v_spec.a);\n"
+    "#endif\n"
+    "  gl_FragColor = c;\n"
+    "}\n";
+
+static scene_prog *variants[1 << 12];
+
+/* a draw's case: its bits, the same decisions as the main program's tests */
+static int case_of(const hal_draw_state *s, int t)
+{
+    const int b = s->tex_blend;
+    const int bclass = b <= 1 || b == 7 ? 0 : b == 2 ? 1 : b == 3 ? 2 : b == 4 ? 3 : b >= 8 ? 4 : 5;
+    const int ckey = t && s->colorkey ? (PROF_ABL(PROF_ABL_NODISCARD) ? 2 : 1) : 0;
+    const int fog = PROF_ABL(PROF_ABL_NOFOG) ? 0 : s->fog > 2 ? 2 : s->fog;
+    const int xmode = s->xform > 2 ? 2 : s->xform;
+    return (t ? 1 : 0) | ckey << 1 | (t && tex_alpha[t] ? 1 : 0) << 3 | (t ? bclass : 0) << 4 |
+           (s->specular ? 1 : 0) << 7 | fog << 8 | xmode << 10;
+}
+
+static GLuint compile_checked(GLenum kind, const char *defs, const char *body)
+{
+    const char *src[3] = { gl_host_shader_head(), defs, body };
+    GLuint sh = p_glCreateShader(kind);
+    GLint ok = 0;
+    p_glShaderSource(sh, 3, src, NULL);
+    p_glCompileShader(sh);
+    p_glGetShaderiv(sh, GL_COMPILE_STATUS, &ok);
+    return ok ? sh : 0;
+}
+
+static const scene_prog *program_for(const hal_draw_state *s, int t)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("shader_variants", 1) != 0;
+    if (!on)
+        return &mainp;
+    const int key = case_of(s, t);
+    scene_prog *P = variants[key];
+    if (P)
+        return P->p ? P : &mainp;
+    P = variants[key] = (scene_prog *)calloc(1, sizeof *P);
+    if (!P)
+        return &mainp;
+    char defs[160];
+    snprintf(defs, sizeof defs, "#define HAS_TEX %d\n#define CKEY %d\n#define TALPHA %d\n#define BCLASS %d\n"
+             "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n", key & 1, key >> 1 & 3, key >> 3 & 1, key >> 4 & 7,
+             key >> 7 & 1, key >> 8 & 3, key >> 10 & 3);
+    GLuint vs = compile_checked(GL_VERTEX_SHADER, defs, VS_V), fs = vs ? compile_checked(GL_FRAGMENT_SHADER, defs, FS_V) : 0;
+    GLint ok = 0;
+    GLuint pr = 0;
+    if (vs && fs) {
+        pr = p_glCreateProgram();
+        p_glAttachShader(pr, vs);
+        p_glAttachShader(pr, fs);
+        p_glBindAttribLocation(pr, A_POS, "a_pos");
+        p_glBindAttribLocation(pr, A_DIFF, "a_diff");
+        p_glBindAttribLocation(pr, A_SPEC, "a_spec");
+        p_glBindAttribLocation(pr, A_UV, "a_uv");
+        p_glBindAttribLocation(pr, A_FOG, "a_fog");
+        p_glLinkProgram(pr);
+        p_glGetProgramiv(pr, GL_LINK_STATUS, &ok);
+    }
+    if (!ok) {
+        fprintf(stderr, "[gfx] the program of case 0x%03x did not build: the main program draws it\n", key);
+        return &mainp;
+    }
+    uniforms_of(P, pr);
+    static int made;
+    if (++made <= 64)
+        fprintf(stderr, "[gfx] program for case 0x%03x made (%d so far)\n", key, made);
+    return P;
+}
+#else
+static const scene_prog *program_for(const hal_draw_state *s, int t)
+{
+    (void)s, (void)t;
+    return &mainp;
+}
+#endif
+
 static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni,
                      int mapped)
 {
@@ -397,8 +548,6 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     if (full) {                         /* after anything else: the draw's whole state */
         p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
         glEnable(GL_SCISSOR_TEST);
-        p_glUseProgram(prog);
-        p_glUniform1i(u_tex, 0);
         for (int a = A_POS; a <= A_FOG; a++)
             p_glEnableVertexAttribArray((GLuint)a);
         gc.tex = 0;
@@ -427,7 +576,13 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         notex = f && !strcmp(f, "notex");
     }
     int t = !notex && s->texture > 0 && s->texture < MAX_TEX && textures[s->texture] && !PROF_ABL(PROF_ABL_NOTEX) ? s->texture : 0;
-    set_u(U_HAS_TEX, u_has_tex, 1, t ? 1.0f : 0.0f, 0, 0, 0);
+    const scene_prog *P = program_for(s, t);
+    if (full || cur_p != P) {
+        p_glUseProgram(P->p);
+        p_glUniform1i(P->tex, 0);
+        cur_p = P;
+    }
+    set_u(U_HAS_TEX, 1, t ? 1.0f : 0.0f, 0, 0, 0);
     if (t) {
         if (gc.tex != textures[t]) {
             glBindTexture(GL_TEXTURE_2D, textures[t]);
@@ -446,22 +601,22 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
             tp[2] = wrap;
         }
-        set_u(U_TEX_ALPHA, u_tex_alpha, 1, tex_alpha[t] ? 1.0f : 0.0f, 0, 0, 0);
+        set_u(U_TEX_ALPHA, 1, tex_alpha[t] ? 1.0f : 0.0f, 0, 0, 0);
     }
-    set_u(U_BLEND, u_blend, 1, (float)s->tex_blend, 0, 0, 0);
-    set_u(U_CKEY, u_ckey, 1, s->colorkey ? 1.0f : 0.0f, 0, 0, 0);
-    set_u(U_SPEC, u_spec, 1, s->specular ? 1.0f : 0.0f, 0, 0, 0);
-    set_u(U_FOG, u_fog, 1, PROF_ABL(PROF_ABL_NOFOG) ? 0.0f : (float)s->fog, 0, 0, 0);
-    set_u(U_FOG_COLOR, u_fog_color, 4, (float)(s->fog_color >> 16 & 255) / 255.0f, (float)(s->fog_color >> 8 & 255) / 255.0f,
+    set_u(U_BLEND, 1, (float)s->tex_blend, 0, 0, 0);
+    set_u(U_CKEY, 1, s->colorkey ? 1.0f : 0.0f, 0, 0, 0);
+    set_u(U_SPEC, 1, s->specular ? 1.0f : 0.0f, 0, 0, 0);
+    set_u(U_FOG, 1, PROF_ABL(PROF_ABL_NOFOG) ? 0.0f : (float)s->fog, 0, 0, 0);
+    set_u(U_FOG_COLOR, 4, (float)(s->fog_color >> 16 & 255) / 255.0f, (float)(s->fog_color >> 8 & 255) / 255.0f,
           (float)(s->fog_color & 255) / 255.0f, 1.0f);
-    set_u(U_FOG_RANGE, u_fog_range, 2, s->fog_start, s->fog_end, 0, 0);
-    set_u(U_XMODE, u_xmode, 1, (float)s->xform, 0, 0, 0);
+    set_u(U_FOG_RANGE, 2, s->fog_start, s->fog_end, 0, 0);
+    set_u(U_XMODE, 1, (float)s->xform, 0, 0, 0);
     if (s->xform == 1) {
         for (int r = 0; r < 4; r++)
-            set_u(U_XR0 + r, u_xr[r], 4, s->xr[r][0], s->xr[r][1], s->xr[r][2], s->xr[r][3]);
-        set_u(U_XFOG, u_xfog, 4, s->xfog[0], s->xfog[1], s->xfog[2], s->xfog[3]);
+            set_u(U_XR0 + r, 4, s->xr[r][0], s->xr[r][1], s->xr[r][2], s->xr[r][3]);
+        set_u(U_XFOG, 4, s->xfog[0], s->xfog[1], s->xfog[2], s->xfog[3]);
     } else if (s->xform == 2)
-        set_u(U_XTL, u_xtl, 4, s->xtl[0], s->xtl[1], s->xtl[2], s->xtl[3]);
+        set_u(U_XTL, 4, s->xtl[0], s->xtl[1], s->xtl[2], s->xtl[3]);
     int blend = s->blend && !PROF_ABL(PROF_ABL_NOBLEND);
     if (full || gc.blend != blend) {
         if (blend)

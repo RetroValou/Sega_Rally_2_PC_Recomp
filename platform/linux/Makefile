@@ -24,6 +24,11 @@ FP    := -g -ffp-contract=off -fno-fast-math -DRECOMP_SSE_ESTIMATE_HOST
 # address space (pcrecomp PCR-20), as the PS Vita build has it; a test of it
 # here: make OUT=../../build/linux_window GUEST="-DRECOMP_GUEST_WINDOW=0x8000000u"
 GUEST ?=
+# FAST=1: the fast-inaccuracy build's src/ and platform/gl paths (as the Vita's
+# FAST=1: SR2_FAST_INACCURACY), e.g. make OUT=../../build/linux_fast GAMEHLE=1 FAST=1
+FAST ?= 0
+FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
+override GUEST += $(FAST_DEF)
 # the lift's own options (speed; parity checked by the traces):
 #   LIFTOPT (default -O1), LIFTDEF=-DRECOMP_LOCAL_REGS (registers as locals,
 #   pcrecomp PCR-23); a build of its own: make OUT=../../build/linux_fast ...
@@ -137,7 +142,7 @@ $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/
 
 $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+	$(CC) -O1 -Wall -Wextra $(FAST_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 $(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
 	@mkdir -p $(dir $@)
 	$(CC) -O1 -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@

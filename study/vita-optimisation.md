@@ -601,7 +601,7 @@ matrix per draw (or the pretransformed path's scale and offset), and the vertex
 shader applies it (hal_draw_state.xform, gfx_gl.c's VS); a vertex is only its
 fields copied. Exact builds keep xform 0: their shader path is the old one
 (probe 7/7, menus 9/9 shots equal on build/linux). Fast build on Linux
-(build/linux_fast: linux_hle + GUEST=-DSR2_FAST_INACCURACY on d3d.o, gfx_gl.o):
+(build/linux_fast: linux_hle + -DSR2_FAST_INACCURACY on d3d.o; since 2026-11-04 `make GAMEHLE=1 FAST=1`, gfx_gl.o too):
 probe, arcade, menus traces equal; shots: probe and menus equal but one pixel,
 arcade 1 to 5 pixels over a 2 % difference a shot (RMSE ≤ 0.08 %).
 
