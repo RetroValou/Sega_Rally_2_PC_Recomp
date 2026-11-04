@@ -391,6 +391,143 @@ static int hle_452af0(void)
     return 1;
 }
 
+/* a call from a routine to a guest function (lifted or through the module
+ * table), its arguments already on the stack below sp, as RECOMP_CALL makes it */
+static void call_at(uint32_t sp, recomp_func_t fn)
+{
+    MEM32(sp - 4) = RECOMP_RETADDR;
+    g_esp = sp - 4;
+    const uint32_t caller = g_cur_func;
+    fn();
+    g_cur_func = caller;
+}
+
+/* exe:0x452570 (ecx the scene's list, [esp+4] a mode), once a frame: each of
+ * the [0x505208] entries (24 bytes from [ecx+4]) with a model (+0x14) through
+ * 0x452af0 (above: the sphere test, its verdict into the table), counted;
+ * none visible, or the list off ([0x5051f8] zero), nothing more. Else the
+ * draw's settings (a float, 0.8, or 0.62 where edi is 3, which the loop's
+ * edi, a multiple of 24, never is; flags from [0x50b108]'s +0x38 and +0x44),
+ * the 3D device's method +0x28 (0), 0x46d240 (thiscall [0x50b110]: the
+ * list's +8, the float, [0x505200], the flags, the count), the method +0x28
+ * again ([[0x50b108]+0x14]). ret 4; the pushed ecx slot holds the float. The
+ * loop's calls of 0x452af0 go straight to its routine (the dispatch was most
+ * of this one's own time, hot probe run7: 0.84 ms a frame, 1 420 calls). */
+static int hle_452570(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    if (!icall_fn(MEM32(MEM32(MEM32(0x50B114u)) + 0x28)))
+        return 0;                               /* before anything is written */
+    const uint32_t ecx0 = g_ecx, ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi, arg = MEM32(sp + 4);
+    const uint32_t fp = sp - 0x14;              /* esp after the five pushes */
+    MEM32(sp - 4) = ecx0, MEM32(sp - 8) = ebx0, MEM32(sp - 0xc) = ebp0, MEM32(sp - 0x10) = esi0, MEM32(sp - 0x14) = edi0;
+    const uint32_t list = ecx0;
+    uint32_t eax = MEM32(0x5051F8u), ebx = ebx0, esi = esi0, edi = edi0, ecx = ecx0, edx = g_edx;
+    if (!eax) {
+        hle_flags_test(0);
+        goto out;
+    }
+    eax = MEM32(0x505208u), ebx = 0, esi = 0;
+    if ((int32_t)eax <= 0) {
+        hle_flags_test(eax);
+        goto out;
+    }
+    edi = 0;
+    do {
+        ecx = MEM32(list + 4) + edi;
+        eax = MEM32(ecx + 0x14);
+        if (eax) {
+            MEM32(fp - 4) = esi;                /* push esi; call 0x452af0 */
+            MEM32(fp - 8) = RECOMP_RETADDR;
+            g_esp = fp - 8, g_ecx = ecx, g_eax = eax, g_ebx = ebx, g_esi = esi, g_edi = edi, g_ebp = list, g_edx = edx;
+            if (!hle_452af0()) {
+                g_esp = fp - 4;
+                call_at(fp - 4, sub_00452AF0);
+            }
+            ecx = g_ecx, edx = g_edx;
+            ebx++;
+        }
+        eax = MEM32(0x505208u);
+        esi++, edi += 0x18;
+    } while ((int32_t)esi < (int32_t)eax);
+    if (!ebx) {
+        hle_flags_test(0);
+        goto out;
+    }
+    {
+        edx = MEM32(0x4E67E4u);
+        eax = arg;
+        ecx = MEM32(edx + 0x14);
+        MEM32(fp + 0x10) = 0x3F4CCCCDu;
+        if (edi == 3) {
+            ecx = MEM32(edx + 0x20);
+            esi = MEM32(ecx + 0x84);
+            if ((int32_t)esi <= 0)
+                MEM32(fp + 0x10) = 0x3F1EB852u;
+        }
+        ecx = MEM32(0x50B108u);
+        ebx = MEM32(ecx + 0x38);
+        esi = 0;
+        if (ebx == 5 && eax == 1)
+            esi = 3;
+        if (MEM8(ecx + 0x44) & 0x84) {
+            if (edi == 3) {
+                edx = MEM32(edx + 0x20);
+                if ((int32_t)MEM32(eax + 0x84) <= 1)
+                    esi = 0;
+                else
+                    esi |= 1;
+            } else
+                esi |= 1;
+        }
+        const uint32_t dev = MEM32(0x50B114u), vt = MEM32(dev);
+        recomp_func_t m28 = icall_fn(MEM32(vt + 0x28));
+        if (!m28) {
+            fprintf(stderr, "[hle] exe 0x452570: the device's +0x28 not found\n");
+            abort();                            /* the lifted code's icall would fail here as well */
+        }
+        MEM32(fp - 4) = 0, MEM32(fp - 8) = dev; /* push 0; push eax; call [ecx+0x28] */
+        g_eax = dev, g_ecx = vt, g_edx = edx, g_ebx = ebx, g_esi = esi, g_edi = edi, g_ebp = list;
+        RECOMP_CALL_SITE(0x0045263Du);
+        call_at(fp - 8, m28);
+        edx = MEM32(0x505208u), eax = MEM32(0x505200u), ecx = MEM32(g_esp + 0x10);
+        const uint32_t s2 = g_esp;
+        MEM32(s2 - 4) = edx, MEM32(s2 - 8) = g_esi, MEM32(s2 - 0xc) = eax, MEM32(s2 - 0x10) = ecx;
+        g_ebp = list + 8;
+        MEM32(s2 - 0x14) = g_ebp;
+        g_ecx = MEM32(0x50B110u), g_eax = eax, g_edx = edx;
+        RECOMP_CALL_SITE(0x0045265Fu);
+        call_at(s2 - 0x14, sub_0046D240);
+        const uint32_t dev2 = MEM32(0x50B114u), vt2 = MEM32(dev2);
+        recomp_func_t m28b = icall_fn(MEM32(vt2 + 0x28));
+        if (!m28b) {
+            fprintf(stderr, "[hle] exe 0x452570: the device's +0x28 not found after 0x46d240\n");
+            abort();                            /* the lifted code would crash here as well */
+        }
+        const uint32_t s3 = g_esp, arg2 = MEM32(MEM32(0x50B108u) + 0x14);
+        MEM32(s3 - 4) = arg2, MEM32(s3 - 8) = dev2;
+        g_ecx = arg2, g_eax = dev2, g_edx = vt2;
+        RECOMP_CALL_SITE(0x00452674u);
+        call_at(s3 - 8, m28b);
+        eax = g_eax, ecx = g_ecx, edx = g_edx;
+    }
+    {                                           /* pop edi, esi, ebp, ebx, ecx; ret 4 */
+        const uint32_t e = g_esp;
+        g_edi = MEM32(e), g_esi = MEM32(e + 4), g_ebp = MEM32(e + 8), g_ebx = MEM32(e + 0xc), g_ecx = MEM32(e + 0x10);
+        g_eax = eax, g_edx = edx;
+        g_esp = e + 0x14 + 8;
+    }
+    return 1;
+out:
+    g_eax = eax, g_edx = edx;
+    g_edi = edi0, g_esi = esi0, g_ebp = ebp0, g_ebx = ebx0, g_ecx = MEM32(fp + 0x10);
+    g_esp = sp + 8;
+    (void)ebx, (void)esi, (void)edi, (void)ecx;
+    return 1;
+}
+
 #ifdef SR2_NATIVE_BG
 /* exe:0x63b030, sr2-patcher's bgrow (MIT; its asm/README.md « bgrow.asm »),
  * called for each row of a .bg picture (loading, game over, the course
@@ -420,6 +557,7 @@ static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
 #endif
+    {0x00452570u, hle_452570, sub_00452570},
     {0x00452AF0u, hle_452af0, sub_00452AF0},
     {0x00477700u, hle_477700, sub_00477700},
     {0x00478390u, hle_478390, sub_00478390},
