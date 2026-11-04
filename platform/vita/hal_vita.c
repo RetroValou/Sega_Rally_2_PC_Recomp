@@ -6,6 +6,7 @@
 #include <string.h>
 #include <psp2/audioout.h>
 #include <psp2/ctrl.h>
+#include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
 #include "gl_host.h"
@@ -33,6 +34,12 @@ int hal_init(const char *title)
     vglWaitVblankStart(GL_FALSE);
     gl_ready = 1;
     fprintf(stderr, "[hal] vitaGL: %s\n", (const char *)glGetString(GL_VERSION));
+    /* what is left once newlib's heap (main.c) and vitaGL are made: the
+     * margin a bigger guest window would take from */
+    SceKernelFreeMemorySizeInfo fm = { .size = sizeof fm };
+    if (sceKernelGetFreeMemorySize(&fm) >= 0)
+        fprintf(stderr, "[hal] free memory: main %d KB, cdram %d KB, phycont %d KB\n", fm.size_user >> 10,
+                fm.size_cdram >> 10, fm.size_phycont >> 10);
     return 0;
 }
 

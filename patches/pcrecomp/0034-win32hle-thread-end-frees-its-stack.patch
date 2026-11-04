@@ -1,0 +1,77 @@
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index 69b6e06..148986d 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -139,7 +139,7 @@ static uint32_t make_tib(uint32_t lo, uint32_t hi) {
+     return hle_va(t);
+ }
+ 
+-typedef struct { regs_t r; int depth, inited; } mstate;
++typedef struct { regs_t r; int depth, inited; uint32_t stack; } mstate;
+ static __thread mstate g_ms;
+ 
+ void mach_enter(void) {
+@@ -150,6 +150,7 @@ void mach_enter(void) {
+             g_ms.r.esp    = lo + GUEST_STACK - 64;
+             g_ms.r.fs     = make_tib(lo, lo + GUEST_STACK);
+             g_ms.r.fpu_cw = 0x027F;
++            g_ms.stack    = lo;
+             g_ms.inited   = 1;
+         }
+         mach_take();
+@@ -164,6 +165,20 @@ void mach_leave(void) {
+     }
+ }
+ 
++/* The calling thread's guest stack and TIB go back to the guest's memory:
++ * a CreateThread thread that has ended, as Windows frees them with the
++ * thread. Without it each ended thread kept 4 MB of the guest's address
++ * space; in a window of it (RECOMP_GUEST_WINDOW, the PS Vita's 128 MB) a
++ * game that makes a thread per command (SEGA Rally 2's MGAudio: one per
++ * music action) ran out of it. Called with the machine given up and no
++ * lifted frame of this thread left to run. */
++void hle_thread_end(void) {
++    if (!g_ms.inited) return;
++    hle_free(hle_ptr(g_ms.r.fs));
++    hle_vm_release(g_ms.stack, GUEST_STACK);
++    g_ms.inited = 0;
++}
++
+ /* Give the machine up around a wait (a Sleep, an event, a contended critical
+  * section). The registers go with it; nothing between begin and end may touch
+  * the register file or guest-shared host state. */
+diff --git a/runtime/win32hle/kernel32_crt.c b/runtime/win32hle/kernel32_crt.c
+index d0e5634..255c3e7 100644
+--- a/runtime/win32hle/kernel32_crt.c
++++ b/runtime/win32hle/kernel32_crt.c
+@@ -42,6 +42,7 @@ static void *thread_trampoline(void *p) {
+     uint32_t args[1] = { a->param };
+     a->code = hle_call_guest(a->start, 1, args);
+     a->done = 1;
++    hle_thread_end();                                /* its stack and TIB, as Windows at the thread's end */
+     return NULL;
+ }
+ static void k_CreateThread(void) {             /* (sa, stack, start, param, flags, &tid) */
+@@ -72,6 +73,7 @@ static void k_ResumeThread(void) {
+ static void k_ExitThread(void) {
+     if (t_self) t_self->code = A32(0), t_self->done = 1;
+     hle_block_begin();
++    if (t_self) hle_thread_end();                    /* a CreateThread thread: its stack and TIB */
+     pthread_exit(NULL);
+ }
+ static void k_GetExitCodeThread(void) {        /* (h, &code) */
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+index 417551a..22b1fe2 100644
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -151,6 +151,10 @@ void  hle_block_begin(void);
+ void  hle_block_end(void);
+ /* Inside a shim: hand the machine to a waiting thread, if any. */
+ void  hle_yield(void);
++/* A guest thread that has ended, the machine given up: its guest stack and
++ * TIB freed (CreateThread's threads; a host thread that calls the guest
++ * again keeps them). */
++void  hle_thread_end(void);
+ 
+ /* ---- user32 message queue, host-callable ----
+  * So the optional SDL present/input layer can inject translated events, and a

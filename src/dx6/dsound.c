@@ -11,6 +11,16 @@
  * buffer is only its format: everything is mixed at HAL_AUDIO_RATE. One
  * mutex covers the buffers between the mixer and the methods.
  *
+ * A buffer of STREAM_MIN bytes or more (the music patch's tracks, 35 to
+ * 43 MB each: it reads a whole trackNN.wav into one buffer with a single
+ * ReadFile) is not kept in guest memory: its Lock gives a small sink, the
+ * ReadFile into it is taken by hle_read_hook (pcrecomp PCR-36) and noted
+ * as a range of the file, and a thread of its own (on the PS Vita's core
+ * 2) reads the file ahead of the play cursor into a ring the mixer reads.
+ * The guest never reads those samples back; GetCurrentPosition and the
+ * rest behave as before. On the PS Vita, whose guest memory is a window of
+ * 128 MB, a whole track there ran it out (2026-11-04).
+ *
  * In a test run DirectSoundCreate keeps failing as in the oracle (its Wine
  * prefix has no audio driver: platform/common/shims.c), so this is
  * registered only when the game is played (main.c).
@@ -24,12 +34,16 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/stat.h>
 #include "win32hle.h"
 #include "hal.h"
 
 #define DS_OK 0u
 #define E_NOINTERFACE 0x80004002u
 #define DSERR_INVALIDPARAM 0x80070057u
+#define DSERR_OUTOFMEMORY 0x8007000Eu
 #define DSERR_NODRIVER 0x88780078u
 #define DSERR_INVALIDCALL 0x88780032u
 #define DSERR_PRIOLEVELNEEDED 0x88780046u
@@ -38,8 +52,28 @@
 #define DSBSTATUS_PLAYING 0x00000001u
 #define DSBSTATUS_LOOPING 0x00000004u
 
+#define STREAM_MIN (4u << 20)      /* a buffer this big is streamed from its file */
+#define STREAM_SINK 0x10000u       /* the guest memory its Lock gives */
+#define RING_FRAMES (1u << 17)     /* read ahead: about 3 s at 44.1 kHz */
+#define CHUNK_FRAMES (1u << 14)    /* one read of the streaming thread */
+
+/* a streamed buffer's file range and the ring of its frames [lo, lo+count)
+ * (modulo the buffer's frames: a looping track wraps); lo's slot in the ring
+ * is lo_slot. Only the streaming thread moves the window; busy while it
+ * reads outside the lock. */
 typedef struct {
-    uint8_t *data;              /* the samples, guest memory */
+    int fd;
+    uint64_t off;               /* the samples' first byte in the file */
+    uint32_t len;               /* bytes of them there (the rest is silence) */
+    uint8_t *ring;
+    uint32_t lo, lo_slot, count;
+    int busy;
+} stream;
+
+typedef struct {
+    uint8_t *data;              /* the samples, guest memory (a streamed buffer's: its sink) */
+    int state;                  /* 0 in memory; 1 streamed, waiting for its ReadFile; 2 streamed */
+    stream *st;
     int *data_refs;             /* shared with duplicates */
     uint32_t bytes, flags;
     int channels, bits, rate, block;
@@ -79,9 +113,9 @@ static void gains(dsbuf *b)
     b->gl = v * l, b->gr = v * r;
 }
 
-static float sample(const dsbuf *b, uint32_t frame, int ch)
+static float sample_at(const dsbuf *b, const uint8_t *f, int ch)
 {
-    const uint8_t *p = b->data + (size_t)frame * (uint32_t)b->block + (b->channels > 1 ? (size_t)ch * (uint32_t)(b->bits / 8) : 0);
+    const uint8_t *p = f + (b->channels > 1 ? (size_t)ch * (uint32_t)(b->bits / 8) : 0);
     if (b->bits == 16) {
         int16_t v;
         memcpy(&v, p, 2);
@@ -100,7 +134,7 @@ static void mix(int16_t *out, int frames)
     pthread_mutex_lock(&mix_lock);
     for (int i = 0; i < MAX_BUFS; i++) {
         dsbuf *b = bufs[i];
-        if (!b || !b->playing || b->primary || !b->block)
+        if (!b || !b->playing || b->primary || !b->block || b->state == 1)
             continue;
         uint32_t nframes = b->bytes / (uint32_t)b->block;
         double step = (double)b->rate / HAL_AUDIO_RATE;
@@ -117,7 +151,15 @@ static void mix(int16_t *out, int frames)
                     break;
                 }
             }
-            float l = sample(b, at, 0), r = b->channels > 1 ? sample(b, at, 1) : l;
+            const uint8_t *fp = NULL;
+            if (b->state == 2) {                    /* streamed: the ring, or silence until the frame is read */
+                const stream *s = b->st;
+                uint32_t d = (at + nframes - s->lo) % nframes;
+                if (d < s->count)
+                    fp = s->ring + (size_t)((s->lo_slot + d) % RING_FRAMES) * (uint32_t)b->block;
+            } else
+                fp = b->data + (size_t)at * (uint32_t)b->block;
+            float l = fp ? sample_at(b, fp, 0) : 0.0f, r = fp && b->channels > 1 ? sample_at(b, fp, 1) : l;
             acc[2 * f] += l * b->gl;
             acc[2 * f + 1] += r * b->gr;
             b->pos += step;
@@ -200,7 +242,17 @@ static void b_Release(void)
         dsbuf *b = buf_of(self);
         if (SLOT(self) < MAX_BUFS)
             bufs[SLOT(self)] = NULL;
+        while (b && b->st && b->st->busy) {             /* the streaming thread is reading for it */
+            pthread_mutex_unlock(&mix_lock);
+            usleep(1000);
+            pthread_mutex_lock(&mix_lock);
+        }
         pthread_mutex_unlock(&mix_lock);
+        if (b && b->st) {
+            close(b->st->fd);
+            free(b->st->ring);
+            free(b->st);
+        }
         if (b) {
             if (--*b->data_refs == 0) {
                 hle_free(b->data);
@@ -299,6 +351,21 @@ static void b_Lock(void)                                 /* (this, offset, bytes
     }
     if (off >= b->bytes || n > b->bytes)
         RET(DSERR_INVALIDPARAM, 8);
+    if (b->state) {                                      /* streamed: the whole of it, once, into the sink */
+        if (b->state != 1 || off || n != b->bytes) {
+            fprintf(stderr, "[dsound] a streamed buffer locked again or in part (%u bytes at %u): refused\n", n, off);
+            RET(DSERR_INVALIDCALL, 8);
+        }
+        if (A32(3))
+            MEM32(A32(3)) = hle_va(b->data);
+        if (A32(4))
+            MEM32(A32(4)) = n;
+        if (A32(5))
+            MEM32(A32(5)) = 0;
+        if (A32(6))
+            MEM32(A32(6)) = 0;
+        RET(DS_OK, 8);
+    }
     uint32_t n1 = off + n <= b->bytes ? n : b->bytes - off;
     if (A32(3))
         MEM32(A32(3)) = hle_va(b->data + off);
@@ -310,7 +377,13 @@ static void b_Lock(void)                                 /* (this, offset, bytes
         MEM32(A32(6)) = n - n1;
     RET(DS_OK, 8);
 }
-static void b_Unlock(void) { RET(DS_OK, 5); }            /* the memory is the buffer */
+static void b_Unlock(void)                               /* the memory is the buffer */
+{
+    dsbuf *b = buf_of(A32(0));
+    if (b && b->state == 1 && A32(1) == hle_va(b->data))
+        fprintf(stderr, "[dsound] a streamed buffer unlocked without a ReadFile into it: it stays silent\n");
+    RET(DS_OK, 5);
+}
 static void b_Play(void)                                 /* (this, reserved, priority, flags) */
 {
     dsbuf *b = buf_of(A32(0));
@@ -415,8 +488,15 @@ static void d_CreateSoundBuffer(void)                    /* (this, &DSBUFFERDESC
     if (b->primary)
         bytes = 4096 * 4;
     b->bytes = bytes;
-    b->data = hle_alloc(bytes ? bytes : 4);
-    if (b->bits == 8)
+    if (!b->primary && bytes >= STREAM_MIN && b->block)
+        b->state = 1;                                    /* streamed: a sink only (stream_read) */
+    b->data = hle_alloc(b->state ? STREAM_SINK : bytes ? bytes : 4);
+    if (!b->data) {                     /* the guest's memory is full: refused, as DirectSound does */
+        fprintf(stderr, "[dsound] a buffer of %u bytes: no guest memory left (DSERR_OUTOFMEMORY)\n", bytes);
+        free(b);
+        RET(DSERR_OUTOFMEMORY, 4);
+    }
+    if (b->bits == 8 && !b->state)
         memset(b->data, 128, bytes);
     b->data_refs = malloc(sizeof(int));
     *b->data_refs = 1;
@@ -450,6 +530,10 @@ static void d_DuplicateSoundBuffer(void)                 /* (this, original, &ou
     dsbuf *src = buf_of(A32(1));
     if (!src || !A32(2))
         RET(DSERR_INVALIDPARAM, 3);
+    if (src->state) {
+        seen("DuplicateSoundBuffer of a streamed buffer: refused");
+        RET(DSERR_INVALIDCALL, 3);
+    }
     dsbuf *b = malloc(sizeof *b);
     if (!b)
         RET(DSERR_INVALIDPARAM, 3);
@@ -472,6 +556,120 @@ static void d_GetSpeakerConfig(void)
 }
 static void d_SetSpeakerConfig(void) { RET(DS_OK, 2); }
 static void d_Initialize(void) { RET(DS_OK, 2); }
+
+/* ---- streamed buffers ---- */
+static void *streamer(void *arg)
+{
+    (void)arg;
+    static uint8_t tmp[CHUNK_FRAMES * 8];
+    for (;;) {
+        usleep(20000);
+        for (int i = 0; i < MAX_BUFS; i++) {
+            pthread_mutex_lock(&mix_lock);
+            dsbuf *b = bufs[i];
+            stream *s = b && b->state == 2 ? b->st : NULL;
+            uint32_t nframes = s ? b->bytes / (uint32_t)b->block : 0;
+            if (!s || !nframes) {
+                pthread_mutex_unlock(&mix_lock);
+                continue;
+            }
+            uint32_t pos = (uint32_t)b->pos % nframes;
+            uint32_t d = (pos + nframes - s->lo) % nframes;
+            if (d <= s->count)                          /* the frames already played go */
+                s->lo = pos, s->lo_slot = (s->lo_slot + d) % RING_FRAMES, s->count -= d;
+            else                                        /* moved out of the window (SetCurrentPosition): read anew */
+                s->lo = pos, s->lo_slot = 0, s->count = 0;
+            uint32_t from = (s->lo + s->count) % nframes, want = RING_FRAMES - s->count;
+            if (want > CHUNK_FRAMES)
+                want = CHUNK_FRAMES;
+            if (from + want > nframes)
+                want = nframes - from;
+            if (want < CHUNK_FRAMES / 4 && from + want < nframes) {
+                pthread_mutex_unlock(&mix_lock);
+                continue;                               /* full enough */
+            }
+            uint32_t block = (uint32_t)b->block, slot = (s->lo_slot + s->count) % RING_FRAMES;
+            s->busy = 1;
+            pthread_mutex_unlock(&mix_lock);
+            /* outside the lock: the file, then silence past its samples */
+            uint64_t at = (uint64_t)from * block, n = (uint64_t)want * block, have = 0;
+            if (at < s->len) {
+                uint64_t m = s->len - at < n ? s->len - at : n;
+                if (lseek(s->fd, (off_t)(s->off + at), SEEK_SET) >= 0)
+                    while (have < m) {
+                        ssize_t r = read(s->fd, tmp + have, (size_t)(m - have));
+                        if (r <= 0)
+                            break;
+                        have += (uint64_t)r;
+                    }
+            }
+            memset(tmp + have, b->bits == 8 ? 128 : 0, (size_t)(n - have));
+            pthread_mutex_lock(&mix_lock);
+            for (uint32_t k = 0; k < want;) {           /* into the ring, wrapping at its end */
+                uint32_t run = RING_FRAMES - slot < want - k ? RING_FRAMES - slot : want - k;
+                memcpy(s->ring + (size_t)slot * block, tmp + (size_t)k * block, (size_t)run * block);
+                k += run, slot = (slot + run) % RING_FRAMES;
+            }
+            s->count += want;
+            s->busy = 0;
+            pthread_mutex_unlock(&mix_lock);
+        }
+    }
+    return NULL;
+}
+
+/* ReadFile (hle_read_hook): a read of a whole streamed buffer into its sink
+ * becomes that buffer's file range */
+static int stream_read(const char *path, uint64_t offset, uint32_t dest, uint32_t n, uint32_t *got)
+{
+    static int started;
+    int took = 0;
+    pthread_mutex_lock(&mix_lock);
+    for (int i = 0; i < MAX_BUFS && !took; i++) {
+        dsbuf *b = bufs[i];
+        if (!b || b->state != 1 || hle_va(b->data) != dest || n > b->bytes || b->block > 8)
+            continue;
+        struct stat st;
+        stream *s = calloc(1, sizeof *s);
+        int fd = open(path, O_RDONLY);
+        uint8_t *ring = malloc((size_t)RING_FRAMES * (uint32_t)b->block);
+        int ok = s && fd >= 0 && ring && !fstat(fd, &st) && (uint64_t)st.st_size >= offset;
+        uint64_t left = ok ? (uint64_t)st.st_size - offset : 0;
+        if (!ok) {                                      /* taken all the same: the sink cannot hold it */
+            uint8_t *whole = fd >= 0 ? hle_alloc(b->bytes) : NULL;
+            uint32_t have = 0;
+            if (whole && lseek(fd, (off_t)offset, SEEK_SET) >= 0)
+                while (have < n) {
+                    ssize_t r = read(fd, whole + have, n - have);
+                    if (r <= 0)
+                        break;
+                    have += (uint32_t)r;
+                }
+            if (whole)                                  /* in guest memory, as a buffer that is not streamed */
+                hle_free(b->data), b->data = whole, b->state = 0;
+            fprintf(stderr, "[dsound] cannot stream %s: %s\n", path, whole ? "read into guest memory" : "silent");
+            if (fd >= 0)
+                close(fd);
+            free(s), free(ring);
+            *got = whole ? have : n;
+            took = 1;
+            break;
+        }
+        s->fd = fd, s->off = offset, s->len = left < n ? (uint32_t)left : n, s->ring = ring;
+        b->st = s, b->state = 2;
+        *got = s->len;
+        took = 1;
+        fprintf(stderr, "[dsound] %u bytes streamed from %s, not kept in guest memory\n", s->len, path);
+    }
+    pthread_mutex_unlock(&mix_lock);
+    if (took && !started) {
+        pthread_t t;
+        started = pthread_create(&t, NULL, streamer, NULL) == 0;
+        if (started)
+            pthread_detach(t);
+    }
+    return took;
+}
 
 static void vtables(void)
 {
@@ -528,4 +726,5 @@ static const win32hle_shim dsound_exports[] = {
 void dsound_register(void)
 {
     win32hle_register(dsound_exports);
+    hle_read_hook = stream_read;
 }

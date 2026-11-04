@@ -93,7 +93,19 @@ on the console, 2026-11-04 ». Packages with it on the card (sha256 checked). ru
 to the end; total 21.0 → 18.2 ms a frame, render wait 2.3 → 0.5; its trace
 parts from run11's at step 2158 because the bench now runs at 960x544 (16:9
 changes the game: Linux exact at 1280x720 parts at the same step), so the
-Vita bench needs a new reference (a second equal run). Sound: test the release.
+Vita bench needs a new reference (a second equal run). The release crashed
+(20:58, MSelect walking a car model): its guest window (128 MB) ran out once
+the sound was on — every ended guest thread kept its 4 MB stack (MGAudio makes
+one per music command; pcrecomp PCR-34 frees them), dsound.c handed out a
+bogus buffer when hle_alloc failed (now DSERR_OUTOFMEMORY), first fit split
+the window (PCR-35, window builds only), and the music patch keeps a whole
+35-43 MB track in one buffer: tracks of 4 MB and more are now streamed from
+their file (PCR-36's ReadFile hook; a ring read ahead on its own thread).
+Reproduced and checked natively with the Vita's options and the sound forced
+(build/linux_vitarel; menus, arcade, champ10_1 to their end, no refusal, the
+streamed samples equal to the file's); a 160 MB window also worked but costs
+vitaGL 32 MB, not taken. Not on the console yet. Do not re-propose: the
+render thread or TerminateThread as the cause (ruled out in the log).
 Session: study/log/2026-11-04.md.
 
 ## Next, in order
