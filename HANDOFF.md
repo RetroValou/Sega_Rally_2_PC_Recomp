@@ -77,7 +77,7 @@ the probe per core, `ux0:data/sr2/options.txt` switches (`sound`, `scratch`,
 `native_bg`, `defer_light`, `shader_variants`, `sema`; kernel semaphores for
 the thread wake-ups), the 17th Game HLE routine
 (exe 0x452570, 0 differ), one GL program per drawing
-case in fast builds, Linux `make FAST=1` (gfx_gl.c had never been built fast
+case in fast builds (src/dx6/README.md: the draws' path), Linux `make FAST=1` (gfx_gl.c had never been built fast
 on Linux). Not run on the console. Session: study/log/2026-11-04.md.
 
 ## Next, in order

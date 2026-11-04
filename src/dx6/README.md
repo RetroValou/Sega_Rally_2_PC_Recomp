@@ -14,6 +14,21 @@ win32hle's COM objects in guest memory; talks to the platform through
 | `xinput.c` | XInput (`XInputGetState`, `XInputSetState`) for sr2-patcher's xinput patch: one XInput pad per game pad (`src/hal`), no rumble; in a test run no pad, as the oracle |
 | `dsound.c` | DirectSound (M5): IDirectSound and IDirectSoundBuffer with a software mixer on `src/hal`'s audio stream; MGSound's effects and the music patch's tracks. Registered only when the game is played: a test run's DirectSoundCreate fails as the oracle's (`platform/common/shims.c`). Derived from pcrecomp's win32hle `dsound.c` (MIT) |
 
+## The draws' path, and the fast builds' shortcuts
+
+`d3d_draw` records what a draw reads (states, matrices, lights) and its raw
+vertices and indices straight into the platform's command list
+(`hal_gfx_job_space`: one copy); `draw_run` makes the platform's vertices
+where the picture calls run (the render thread when there is one) into
+`hal_gfx_vertex_space` (the Vita: vitaGL's scratch memory, read by the GPU
+with no further copy). The fast-inaccuracy builds (rules.md « Graphics that
+give up authenticity », docs/design.md D14) also: leave the transform to
+the vertex shader (one matrix per draw), copy the fields with one loop per
+vertex format, draw sr2-patcher's `.bg` pictures as one quad
+(`d3d_native_bg`), and light MGameGL's vertices in the draw's own copy
+(`d3d_defer_light`); `platform/gl` sorts opaque draws by texture and
+compiles one program per drawing case. Switches: `hal_option`.
+
 In a test run DirectSound is answered "no device"
 (`platform/common/shims.c`), as in the oracle; when the game is played,
 `dsound.c`. DirectPlay (network) is M7.

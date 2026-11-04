@@ -285,7 +285,7 @@ int hal_audio_open(void (*mix)(int16_t *out, int frames))
     int vol[2] = { SCE_AUDIO_VOLUME_0DB, SCE_AUDIO_VOLUME_0DB };
     sceAudioOutSetVolume(audio_port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vol);
     audio_mix = mix;
-    SceUID th = sceKernelCreateThread("sr2_audio", audio_thread, 0x10000100, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_2, NULL);
+    SceUID th = sceKernelCreateThread("sr2_audio", audio_thread, 0x40, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_2, NULL);   /* high: it sleeps in the output */
     if (th < 0 || sceKernelStartThread(th, 0, NULL) < 0) {
         fprintf(stderr, "[hal] audio: no thread (0x%x)\n", (unsigned)th);
         sceAudioOutReleasePort(audio_port);
