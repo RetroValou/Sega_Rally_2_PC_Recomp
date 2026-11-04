@@ -3,9 +3,9 @@
 lockstep, every drawn frame timed (platform/vita/bench.c, harness.c).
 
     extern/venv/bin/python study/tools/vita_bench.py pack arcade
-        -> build/vita_bench_pack/bench/: copy it to ux0:data/sr2/bench/
+        -> build/vita_bench_pack/bench/: copy it to ux0:data/sr2/port/bench/
     extern/venv/bin/python study/tools/vita_bench.py report RUN [--from N] [--to M]
-        RUN: a copy of ux0:data/sr2/bench/out_<scenario>/runK
+        RUN: a copy of ux0:data/sr2/port/bench/out_<scenario>/runK
     extern/venv/bin/python study/tools/vita_bench.py diff RUN_A RUN_B [--from N] [--to M]
 
 The build: scripts/build_vita.py --bench (also with --hotprobe, which then
@@ -91,12 +91,12 @@ def pack(args) -> int:
             files.append(dest)
     name = scen.stem
     rel = scen.relative_to(base).as_posix()
-    (PACK / "bench.txt").write_text(f"scenario bench/{rel}\nout bench/out_{name}\n"
+    (PACK / "bench.txt").write_text(f"scenario port/bench/{rel}\nout port/bench/out_{name}\n"
                                     + "".join(f"file {f}\n" for f in files))
     print(f"[vita_bench] {PACK}: scenario {name}, {len(files)} files ({', '.join(files)})\n"
-          f"  copy the folder to ux0:data/sr2/bench/ (replacing an older bench.txt),\n"
+          f"  copy the folder to ux0:data/sr2/port/bench/ (replacing an older bench.txt),\n"
           f"  start the bench build (scripts/build_vita.py --bench); it quits at the scenario's end.\n"
-          f"  results: ux0:data/sr2/bench/out_{name}/runN/ ; the [bench] lines of sr2.log")
+          f"  results: ux0:data/sr2/port/bench/out_{name}/runN/ ; the [bench] lines of sr2.log")
     return 0
 
 
@@ -193,12 +193,12 @@ def diff(args) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
-    p = sub.add_parser("pack", help="the folder for ux0:data/sr2/bench/")
+    p = sub.add_parser("pack", help="the folder for ux0:data/sr2/port/bench/")
     p.add_argument("scenario", help="a name of tests/oracle/scenarios (arcade, replay_salu...) or a path")
     for name, fn in (("report", report), ("diff", diff)):
         q = sub.add_parser(name)
         if name == "report":
-            q.add_argument("run", help="a copy of ux0:data/sr2/bench/out_<scenario>/runN")
+            q.add_argument("run", help="a copy of ux0:data/sr2/port/bench/out_<scenario>/runN")
         else:
             q.add_argument("a")
             q.add_argument("b")

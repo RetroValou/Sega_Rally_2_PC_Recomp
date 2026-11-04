@@ -4,7 +4,12 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <pthread.h>
+#include <psp2/appmgr.h>
 #include <psp2/audioout.h>
+#include <psp2/io/dirent.h>
+#include <psp2/io/fcntl.h>
+#include <psp2/io/stat.h>
 #include <psp2/ctrl.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
@@ -16,6 +21,49 @@
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
 static SceCtrlData pad;                 /* the last read, for hal_pad_state */
 static int gl_ready;
+
+/* vitaGL's shader cache (HAVE_SHADER_CACHE, setup_vita.py) keeps each
+ * compiled shader under ux0:data/shader_cache/<title>/v<n>/{v,f}/<XX>/, and
+ * makes the 512 <XX> folders only on its first start, never again once v/00
+ * is there. On the card (2026-11-04) that start had stopped at v/47 for both
+ * apps: no fragment shader was ever kept, every start compiled them again.
+ * The missing folders are made once (a thread on core 2; a marker file then
+ * says it is done). */
+static void *shader_cache_folders(void *arg)
+{
+    (void)arg;
+    char title[16] = { 0 }, root[96], dir[160];
+    if (sceAppMgrAppParamGetString(0, 12, title, sizeof title) < 0 || !title[0])
+        return NULL;
+    snprintf(root, sizeof root, "ux0:data/shader_cache/%s", title);
+    SceUID d = sceIoDopen(root);
+    if (d < 0)
+        return NULL;
+    SceIoDirent e;
+    int made = 0;
+    while (sceIoDread(d, &e) > 0) {
+        if (e.d_name[0] != 'v' || !SCE_S_ISDIR(e.d_stat.st_mode))
+            continue;
+        snprintf(dir, sizeof dir, "%s/%s/sr2_folders_done", root, e.d_name);
+        SceUID m = sceIoOpen(dir, SCE_O_RDONLY, 0);
+        if (m >= 0) {
+            sceIoClose(m);
+            continue;
+        }
+        for (int k = 0; k < 2; k++)
+            for (int i = 0; i <= 0xff; i++) {
+                snprintf(dir, sizeof dir, "%s/%s/%c/%02X", root, e.d_name, "vf"[k], i);
+                made += sceIoMkdir(dir, 0777) >= 0;
+            }
+        snprintf(dir, sizeof dir, "%s/%s/sr2_folders_done", root, e.d_name);
+        m = sceIoOpen(dir, SCE_O_WRONLY | SCE_O_CREAT | SCE_O_TRUNC, 0666);
+        if (m >= 0)
+            sceIoClose(m);
+        fprintf(stderr, "[hal] vitaGL's shader cache %s/%s: %d missing folders made\n", root, e.d_name, made);
+    }
+    sceIoDclose(d);
+    return NULL;
+}
 
 int hal_init(const char *title)
 {
@@ -36,6 +84,9 @@ int hal_init(const char *title)
     fprintf(stderr, "[hal] vitaGL: %s\n", (const char *)glGetString(GL_VERSION));
     /* what is left once newlib's heap (main.c) and vitaGL are made: the
      * margin a bigger guest window would take from */
+    pthread_t cache;
+    if (pthread_create(&cache, NULL, shader_cache_folders, NULL) == 0)
+        pthread_detach(cache);
     SceKernelFreeMemorySizeInfo fm = { .size = sizeof fm };
     if (sceKernelGetFreeMemorySize(&fm) >= 0)
         fprintf(stderr, "[hal] free memory: main %d KB, cdram %d KB, phycont %d KB\n", fm.size_user >> 10,
@@ -186,7 +237,7 @@ void gl_host_swap(void)
     vglSwapBuffers(GL_FALSE);
 }
 
-/* ux0:data/sr2/options.txt, lines `name=0` or `name=1`: switches for the
+/* ux0:data/sr2/port/options.txt, lines `name=0` or `name=1`: switches for the
  * paths not yet run on the console, read once (owner away, 2026-11-04). An
  * option not named there is `def`. */
 int sr2_vita_option(const char *name, int def)
@@ -195,7 +246,7 @@ int sr2_vita_option(const char *name, int def)
     static int loaded;
     if (!loaded) {
         loaded = 1;
-        FILE *f = fopen(GAME_DIR "/options.txt", "rb");
+        FILE *f = fopen(PORT_DIR "/options.txt", "rb");
         if (f) {
             size_t n = fread(text, 1, sizeof text - 1, f);
             text[n] = 0;
@@ -320,6 +371,11 @@ void gl_host_render_thread(void)            /* every vitaGL call on core 1 */
 /* what the kernel says of the render thread: asleep on what (a semaphore's
  * name), running (run clocks growing between two reports), or killed (status
  * 32: the thread manager's answer to a stack overflow, with no crash report) */
+const char *gl_host_shader_list(void)
+{
+    return PORT_DIR "/shaders.txt";
+}
+
 void gl_host_thread_report(void)
 {
     SceKernelThreadInfo t;

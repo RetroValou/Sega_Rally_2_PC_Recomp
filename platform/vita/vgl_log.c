@@ -2,7 +2,7 @@
  * Makefile links with --wrap=sceClibPrintf and the vitaGL of
  * scripts/setup_vita.py --profile gpuprof, built with HAVE_PROFILING and
  * LOG_ERRORS). vitaGL prints through sceClibPrintf, which only a debug
- * console sees; here each line goes to stderr (ux0:data/sr2/sr2.log) as
+ * console sees; here each line goes to stderr (ux0:data/sr2/port/sr2.log) as
  * "[vgl] ...". Its profile comes every 30 frames: the frames' time, the
  * draws' time on the render thread, and the time spent waiting for the
  * display queue (the GPU behind). Other messages (GL errors) are kept to

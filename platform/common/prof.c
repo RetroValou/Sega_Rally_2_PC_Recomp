@@ -112,7 +112,8 @@ int sr2_prof_main_thread(void)
 void sr2_prof_init(void)
 {
     main_thread = pthread_self();
-    FILE *f = fopen("prof.cfg", "r");
+    const char *cfgpath = getenv("SR2_PROF_CFG");   /* the PS Vita: its port folder */
+    FILE *f = fopen(cfgpath && *cfgpath ? cfgpath : "prof.cfg", "r");
     char line[128];
     while (f && fgets(line, sizeof line, f) && cfg.nkv < 32) {
         char *eq = strchr(line, '='), *p = line;

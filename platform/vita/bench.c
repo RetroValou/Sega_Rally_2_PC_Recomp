@@ -4,7 +4,7 @@
  * are compared on the same steps rather than on two races played by hand.
  *
  * study/tools/vita_bench.py pack makes the folder to copy to
- * ux0:data/sr2/bench/:
+ * ux0:data/sr2/port/bench/:
  *   bench.txt          "scenario <path>", "out <folder>", "file <name>" lines
  *   scenarios/, noise/ the scenario and the files it includes
  *   files/<name>       the game folder's mutable files as the oracle starts
@@ -24,7 +24,7 @@
 #include <sys/stat.h>
 #include "vita.h"
 
-#define DIR "bench"
+#define DIR PORT_REL "/bench"
 #define SWAPPED DIR "/swapped.txt"
 
 extern void (*sr2_harness_quit_hook)(void);   /* platform/common/harness.c */

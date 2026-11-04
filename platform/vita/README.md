@@ -66,7 +66,7 @@ loading, course cards) are one quad per picture at any size (docs/design.md D14)
 a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 `bench/bench.txt`) stays silent, as every test run: the oracle has no audio.
 
-**options.txt** (`ux0:data/sr2/options.txt`, optional, `name=0|1` a line):
+**options.txt** (`ux0:data/sr2/port/options.txt`, optional, `name=0|1` a line):
 switches for paths written while the console was away (2026-11-04), all on
 by default: `sound` (the sound), `scratch` (vertices written straight into
 vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build
@@ -85,8 +85,16 @@ compiler); the contents of `games/Raw_Comparison/` (the patched game, the
 recompilation target) copied to `ux0:data/sr2/`, `SEGA RALLY 2.exe` directly
 in it. The `*.bak` can be left out; `music/` (394 MB) must be there, or the
 `music` patch falls back to the CD (MCI: answered "no device", PCR-22, a path
-no test has run). The application writes `ux0:data/sr2/sr2.log` from its first
-instruction on (it creates the folder): a missing exe is said there.
+no test has run). The application writes `ux0:data/sr2/port/sr2.log` from its first
+instruction on (it creates both folders if they are missing): a missing exe is said there.
+
+The port's own files live in `ux0:data/sr2/port/`, apart from the game's
+(owner, 2026-11-04): `sr2.log`, `options.txt`, `shaders.txt` (the shader
+cases met so far, made when the context is), `prof.cfg`, `hotprobe.txt`,
+`trace.on`, `gfx_thread.off` and the bench's `bench/`. vitaGL keeps its
+compiled shaders in `ux0:data/shader_cache/<title id>/` (its own place);
+the application makes the folders that cache needs and vitaGL left
+missing (`hal_vita.c`).
 
 Controls: the console is one Xbox pad to the target's xinput patch
 (`hal_vita.c`), nothing as keys; the bindings are the patch's defaults
@@ -116,13 +124,13 @@ extern/venv/bin/python scripts/build_vita.py --bench               # build/vita_
 extern/venv/bin/python study/tools/vita_bench.py pack arcade        # build/vita_bench_pack/bench/
 ```
 
-Copy `build/vita_bench_pack/bench/` to `ux0:data/sr2/bench/` and start the
+Copy `build/vita_bench_pack/bench/` to `ux0:data/sr2/port/bench/` and start the
 bench app without touching the pad: it replays the scenario in lockstep (one
 step per drawn frame, the harness's virtual clock, no catch-up) and quits at
 its end (`arcade`: 16 417 steps). The player's `SR2.CFG`, save and the other
 mutable files are set aside as `<name>.play` and put back at the end, or at
 the next start after a crash (`bench/swapped.txt`). Each run writes
-`ux0:data/sr2/bench/out_<scenario>/runN/`: `trace.txt`, `events.txt`,
+`ux0:data/sr2/port/bench/out_<scenario>/runN/`: `trace.txt`, `events.txt`,
 `bench.csv` (per frame: pre, gate, draw and the wait for the render thread,
 in µs), `bench.txt`; `[bench]` lines every 600 frames in `sr2.log`. On the PC:
 
@@ -145,13 +153,13 @@ A stall of the game waiting for the render thread is reported in `sr2.log` every
 3 s in a profiling build: `[gfx] STALL` (the command being carried out, the
 hand-over's state) and `[gfx] render thread: status...` (what the kernel says:
 status 32 killed, the semaphore it waits on, run clocks growing if it spins). An
-empty file `ux0:data/sr2/gfx_thread.off` runs without the render thread.
+empty file `ux0:data/sr2/port/gfx_thread.off` runs without the render thread.
 
 ## Which functions are hot
 
 `scripts/build_vita.py --hotprobe` adds to `--diagnostics` a counter and a shadow
 call stack in every lifted function, sampled from core 2:
-`ux0:data/sr2/hotprobe.txt` gets a window every 10 s, `[hot]` lines in `sr2.log`
+`ux0:data/sr2/port/hotprobe.txt` gets a window every 10 s, `[hot]` lines in `sr2.log`
 the top of each. On the PC:
 `extern/venv/bin/python study/tools/hot_report.py time --hot hotprobe.txt --windows N-M`.
 The results and what they mean: study/vita-optimisation.md A3.
@@ -165,7 +173,7 @@ prof)"). It is off by default: without `PROF=1` no probe code is compiled
 compared with and without the patch on the host compiler: identical). Changing `PROF` rebuilds only the few objects
 that see it, not the lifts.
 
-The report goes to `ux0:data/sr2/sr2.log`, three lines per window of 120
+The report goes to `ux0:data/sr2/port/sr2.log`, three lines per window of 120
 frames (`interval`), each starting with `[prof]`:
 
 ```
@@ -226,7 +234,7 @@ dropped. Compare the `fps` and the buckets of each against `mode=none`:
 
 The picture is wrong in most of them: they measure, they do not play.
 
-`prof.cfg` next to the exe (`key=value`, `#` comments, all optional):
+`prof.cfg` in `ux0:data/sr2/port/` (next to the exe on Linux) (`key=value`, `#` comments, all optional):
 `interval=120` frames per report, `settle=30`, `area=1` (0 skips the area
 computation), `csv=N` (each mark also records the next N frames, one row per
 frame, to `prof_frames_<mark>.csv`: for a graph of the spikes),

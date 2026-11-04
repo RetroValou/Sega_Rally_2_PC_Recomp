@@ -115,12 +115,12 @@ its context.
       a rebuild since the widescreen change (gfx_gl.c, not built for the
       Vita since).
 - [ ] **(M6) Console tests waiting** (owner without time for the Vita, 2026-11-03;
-      copy the packages to the card first, `ux0:data/sr2/sr2.log` back after each run,
+      copy the packages to the card first, `ux0:data/sr2/port/sr2.log` back after each run,
       before the next start overwrites it):
   1. ✅ done 2026-11-03 (run7: study/vita-optimisation.md « The console's hot profile »).
      `build/vita_hot_bench/sr2.vpk` (SRCH40002, hot probe + bench, normal accuracy,
      with the stretch fix): arcade alone → `bench/out_arcade/runN` and
-     `ux0:data/sr2/hotprobe.txt`: the per-function profile after PCR-32/33 (the table
+     `ux0:data/sr2/port/hotprobe.txt`: the per-function profile after PCR-32/33 (the table
      of 2026-11-03 in study/vita-optimisation.md is an estimate from the old one).
   2. The fast + diagnostics + bench package (`build/vita_fast_diag_bench/sr2.vpk`,
      SRCH20002) rebuilt with the game HLE (src/hle/README.md: 11 routines) and the
@@ -150,7 +150,7 @@ its context.
         now runs at the Vita's size (960x544): the title and race are not like for like
         with run11 (640x480); the trace must still be equal. New `[prof]` lines per
         core (core 0 guest/wait, core 1 busy/idle/light).
-      - The same with `defer_light=0` in ux0:data/sr2/options.txt: the deferred
+      - The same with `defer_light=0` in ux0:data/sr2/port/options.txt: the deferred
         lighting's gain on core 0 (and its cost on core 1); then `scratch=0`,
         `shader_variants=0`, `sema=0` one at a time if time allows (each switch's
         gain; a switch that gains nothing is a candidate for removal).

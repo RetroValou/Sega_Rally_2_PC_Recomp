@@ -35,7 +35,7 @@ int hal_pad_count(void);
 int hal_pad_state(int i, hal_pad *out);       /* 0 if pad i is gone */
 const char *hal_pad_name(int i);
 
-/* a switch of the platform's (the Vita: ux0:data/sr2/options.txt `name=0|1`;
+/* a switch of the platform's (the Vita: ux0:data/sr2/port/options.txt `name=0|1`;
  * Linux: the environment's SR2_OPT_<NAME>, upper case), or def */
 int hal_option(const char *name, int def);
 

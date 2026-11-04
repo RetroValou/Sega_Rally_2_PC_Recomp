@@ -3,7 +3,7 @@
  * lifts too, Makefile), its guest memory a window of this heap (pcrecomp
  * PCR-20). The game's files are read from GAME_DIR, which the user fills
  * from their own install (README.md): nothing of the game is in the
- * package. stderr goes to GAME_DIR/sr2.log. */
+ * package. stderr goes to PORT_DIR/sr2.log. */
 #include <stdio.h>
 #include <stdlib.h>
 #include <unistd.h>
@@ -46,7 +46,8 @@ int main(void)
 {
     /* the folder and the log first, so that a missing game says so */
     sceIoMkdir(GAME_DIR, 0777);
-    if (!freopen(GAME_DIR "/sr2.log", "w", stderr))
+    sceIoMkdir(PORT_DIR, 0777);
+    if (!freopen(PORT_DIR "/sr2.log", "w", stderr))
         sceKernelExitProcess(1);
     setvbuf(stderr, NULL, _IOLBF, 0);
 #ifndef SR2_BUILD_KIND
@@ -67,17 +68,19 @@ int main(void)
         fprintf(stderr, "[sr2] __thread is shared between threads: this build cannot run the game\n");
         sceKernelExitProcess(1);
     }
-    FILE *trace = fopen("trace.on", "rb");      /* every Win32 call answered, by name (big) */
+    FILE *trace = fopen(PORT_REL "/trace.on", "rb");      /* every Win32 call answered, by name (big) */
     if (trace) {
         win32hle_trace = 1;
         fclose(trace);
     }
-    FILE *no_thread = fopen("gfx_thread.off", "rb");   /* every vitaGL call on the game's thread, as before the render thread */
+    FILE *no_thread = fopen(PORT_REL "/gfx_thread.off", "rb");   /* every vitaGL call on the game's thread, as before the render thread */
     if (no_thread) {
         setenv("SR2_GFX_THREAD", "0", 1);
         fclose(no_thread);
         fprintf(stderr, "[sr2] gfx_thread.off: no render thread\n");
     }
+    setenv("SR2HP_OUT", PORT_DIR "/hotprobe.txt", 0);    /* platform/common/hotprobe.c */
+    setenv("SR2_PROF_CFG", PORT_DIR "/prof.cfg", 0);     /* platform/common/prof.c */
     sr2_cores_pin_game();
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);
@@ -90,7 +93,7 @@ int main(void)
     sr2_prof_init();
 #endif
 #ifdef SR2_BENCH
-    sr2_bench_setup();                      /* bench/bench.txt: a scenario in lockstep, timed (before the shims: it says if sound may play) */
+    sr2_bench_setup();                      /* port/bench/bench.txt: a scenario in lockstep, timed (before the shims: it says if sound may play) */
 #endif
     dx6_register();
     /* the sound when played; a bench, like every test run, keeps the

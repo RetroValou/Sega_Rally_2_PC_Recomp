@@ -106,6 +106,13 @@ Reproduced and checked natively with the Vita's options and the sound forced
 streamed samples equal to the file's); a 160 MB window also worked but costs
 vitaGL 32 MB, not taken. Not on the console yet. Do not re-propose: the
 render thread or TerminateThread as the cause (ruled out in the log).
+Shaders: vitaGL's cache on the card lacked most of its folders (its first
+start had stopped at v/47; no fragment shader ever kept), so every start
+recompiled them; the app now makes the missing folders once, and makes the
+cases it has met (port/shaders.txt) when the context is. The port's files
+are in ux0:data/sr2/port/ (log, options, shader list, probes, bench). The
+release with all of it is on the card (sr2.vpk 22:03), not run yet: its log
+says the free memory, the programs made ahead and the streamed tracks.
 Session: study/log/2026-11-04.md.
 
 ## Next, in order

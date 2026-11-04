@@ -33,7 +33,7 @@ The kinds and their folders:
                                             optimisation (LTO=1; a long link, much host
                                             memory; not the DLL lifts)
   --diagnostics     build/vita_diag         + the performance probe (PROF=1): "[prof]"
-                                            lines in ux0:data/sr2/sr2.log
+                                            lines in ux0:data/sr2/port/sr2.log
   --fast-inaccuracy build/vita_fast         + SR2_FAST_INACCURACY in every file: speed
                                             paths that give up exactness (design D10's
                                             portable mode, the game HLE)
@@ -43,7 +43,7 @@ The kinds and their folders:
                                             platform/common/hotprobe.h): hotprobe.txt
   --bench           <folder>_bench          + the bench mode (BENCH=1, platform/vita/bench.c):
                                             the scenario study/tools/vita_bench.py pack puts
-                                            in ux0:data/sr2/bench/ replayed in lockstep, each
+                                            in ux0:data/sr2/port/bench/ replayed in lockstep, each
                                             frame timed; vita_bench.py report reads it back
   --gpu-profile     <folder>_gpu            with --diagnostics: vitaGL built with its profile
                                             (setup_vita.py --profile gpuprof,
@@ -111,7 +111,7 @@ def main() -> int:
     ap.add_argument("--fast-inaccuracy", action="store_true",
                     help="SR2_FAST_INACCURACY everywhere: speed paths that give up exactness (opaque draws sorted by texture)")
     ap.add_argument("--bench", action="store_true",
-                    help="the bench mode: a scenario from ux0:data/sr2/bench/ replayed in lockstep and timed")
+                    help="the bench mode: a scenario from ux0:data/sr2/port/bench/ replayed in lockstep and timed")
     ap.add_argument("--gpu-profile", action="store_true",
                     help="with --diagnostics: vitaGL's own profile (HAVE_PROFILING) in sr2.log as [vgl] lines; "
                          "its own folder (_gpu)")
@@ -164,8 +164,8 @@ def main() -> int:
           f"  package   {pkg / vpk_name} (the {app} app; built in {out})\n"
           f"  title ID  {title_id} ({title})\n"
           f"  lift      -O2, registers as locals, plain memory, 32-bit divisions (PCR-27)\n"
-          f"  probe     {'on: [prof] and [hot] lines in sr2.log, ux0:data/sr2/hotprobe.txt' if args.hotprobe else 'on: [prof] and [sample] lines in ux0:data/sr2/sr2.log' if args.diagnostics else 'off'}\n"
-          f"  bench     {'on: ux0:data/sr2/bench/bench.txt replayed, results in its out folder' if args.bench else 'off'}\n"
+          f"  probe     {'on: [prof] and [hot] lines in sr2.log, ux0:data/sr2/port/hotprobe.txt' if args.hotprobe else 'on: [prof] and [sample] lines in ux0:data/sr2/port/sr2.log' if args.diagnostics else 'off'}\n"
+          f"  bench     {'on: ux0:data/sr2/port/bench/bench.txt replayed, results in its out folder' if args.bench else 'off'}\n"
           f"  vitaGL    {'extern/vitagl/install-gpuprof: [vgl] profile lines every 30 frames' if args.gpu_profile else 'extern/vitagl/install (scripts/setup_vita.py)' if (ROOT / 'extern/vitagl/install/lib/libvitaGL.a').is_file() else 'VitaSDK packages'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
