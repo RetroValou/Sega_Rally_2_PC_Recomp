@@ -96,9 +96,7 @@ int main(void)
     sr2_harness_register();
     recomp_host_init();
     hle_set_drive('C', GAME_DIR);            /* the game sees C:\ */
-#ifndef SR2_BENCH
-    sr2_vita_cfg_resolution(GAME_DIR "/SR2.CFG");   /* the bench's files are its own */
-#endif
+    sr2_vita_cfg_resolution(GAME_DIR "/SR2.CFG");   /* the bench's own files: bench.c, once in place */
     fprintf(stderr, "[sr2] starting vitaGL (needs ur0:data/libshacccg.suprx)\n");
     hal_init("SEGA Rally Championship 2");
     if (recomp_host_boot_permissive(EXE)) {

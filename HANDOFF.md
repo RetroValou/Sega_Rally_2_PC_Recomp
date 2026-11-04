@@ -66,6 +66,12 @@ time. The plan: study/vita-optimisation.md « Planned optimisations ».
 
 **New rule (owner, 2026-11-02):** an optimisation that could change accuracy goes behind `--fast-inaccuracy` (rules.md, Standing engineering rules). The Vita's steps 3 and 5 fall under it.
 
+**2026-11-04 (owner away, autonomous):** copy n°1 removed from d3d_draw (exact,
+shots equal); rule « Graphics that give up authenticity » (D14); the `.bg` pictures
+drawn natively in fast builds (sr2-patcher's bgrow composite skipped; Linux traces
+equal, shots 0 px at 640x480, RMSE ≤ 0.38 % at other sizes); the bench at the
+Vita's size. Not run on the console. Session: study/log/2026-11-04.md.
+
 ## Next, in order
 
 **Vita bench (2026-11-02, later):** `scripts/build_vita.py --bench` replays a scenario

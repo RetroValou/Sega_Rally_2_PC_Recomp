@@ -76,3 +76,21 @@ probe, arcade, SALU: 0 differ in every module (arcade MGameGL 23.1 M calls with
 0x1000c2d0 52 884, 0x1000c870 266 042, 0x1000cce0 286 232; SALU 80.7 M with
 126 976, 10 013, 279 121; the exe's 2.1 M and 0.5 M). GAMEHLE=1: probe 7/7, arcade
 5/5, SALU 5/5, menus 9/9 shots and the four traces equal to traces/gc_*.
+
+## Not Game HLE: the native `.bg` pictures (D14)
+
+`native_bg.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch
+of `hle_10131000`: sr2-patcher's bgrow (both builds) skipped in the
+fast-inaccuracy builds (never in `GAMEHLE=check`). The first row hands the
+picture to `src/dx6` (`d3d_native_bg`), which composes it once per picture and
+screen size by the patcher's own description (the picture, side areas of its
+blurred and dimmed sliver in Title, of its corner pixel in the exe, bands of its
+first and last rows) into a texture, drawn as one quad stretched over the
+target at the lock's Unlock; the lock's memory is not written or uploaded.
+Rules.md « Graphics that give up authenticity »; it does not count among the 20.
+
+Proof (Linux, build/linux vs build/linux_hle, 2026-11-04): menus, probe, arcade
+at 640x480: traces equal and every shot 0 px different from traces/gc_*; menus
+at 1280x720 and 1024x768 (SR2.CFG put by a test scenario) with a title shot:
+traces equal, the title RMSE 0.19 % / 0.38 % (368 / 1 388 pixels over 3 %, the
+GPU's filtering against the CPU Blt's), the other shots 0 px.

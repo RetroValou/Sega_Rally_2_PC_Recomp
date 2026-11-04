@@ -66,6 +66,9 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z);
 void d3d_surface_locked(uint32_t surface);
 void d3d_surface_written(uint32_t surface);
+/* a .bg picture drawn natively at the next Unlock of the target (src/hle/
+ * native_bg.h; fast-inaccuracy builds only call it) */
+void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int blurred);
 void d3d_surface_gone(uint32_t surface);
 void d3d_present(void);
 uint32_t fvf_size(uint32_t fvf);

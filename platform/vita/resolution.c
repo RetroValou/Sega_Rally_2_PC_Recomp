@@ -12,8 +12,9 @@
  * (the files stay as they are), become 640x480, 800x600, the two Vita
  * sizes; the 4:3 group holds the 4:3 one, every wide group the 16:9 one,
  * all named 16:9. A [Display] Resolution in SR2.CFG that is neither Vita
- * size becomes the 16:9 one at start (main.c; not in the bench, whose files
- * are its own). An enhancement of this platform: the Vita runs in the
+ * size becomes the 16:9 one at start (main.c; the bench's own SR2.CFG too,
+ * bench.c, once its files are in place: no build draws at a size the
+ * screen scales, 2026-11-04). An enhancement of this platform: the Vita runs in the
  * portable mode already, not the parity one (docs/design.md D10). */
 #include <stdio.h>
 #include <stdlib.h>

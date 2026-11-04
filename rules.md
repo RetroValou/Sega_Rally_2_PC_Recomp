@@ -224,6 +224,15 @@ what is known about the game, with its proof, is in `docs/game/`.
   the tests and traces. Equal replays alone do not prove it: they show the
   tested paths, so moved or dropped game code and lower precision go behind the
   flag. When in doubt, it goes behind the flag.
+- **Graphics that give up authenticity (owner, 2026-11-04).** An optimisation
+  may change how the game looks, and may skip the target's own drawing code
+  (the game's or the patcher's) to draw the same thing natively, when all of
+  these hold: it touches only the picture (never game state: traces stay
+  equal), the picture stays very close to the target's (said how close, and
+  how it was checked), it brings a real, measured gain, and it is compiled
+  only into `--fast-inaccuracy` builds. Exact builds and every parity check
+  keep the target's code. Such a path is not a « Game HLE » routine (it does
+  not leave memory as the lifted code would) and does not count among its 20.
 - **Game HLE (owner, 2026-11-03, on the model of daytona-arcade-recomp's
   « Coprocessor HLE »).** At most **20** very hot routines of the game's x86
   code may run as C written from our own analysis of what they compute, in

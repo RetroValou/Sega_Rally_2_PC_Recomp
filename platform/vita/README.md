@@ -45,8 +45,7 @@ checks it at start and refuses to run otherwise).
 How it differs from Linux: the guest's memory is a heap window (PCR-20),
 the DLL lifts are linked in, the float mode is portable (design D10: no
 SSE estimate of the host, so replays are "close", not bit-exact), no
-network (PCR-21: Winsock answers nothing), no sound yet
-(`hal_audio_open` answers none: DirectSound "no driver").
+network (PCR-21: Winsock answers nothing); the sound since 2026-11-04 (below).
 
 Speed (the bench, `arcade` in lockstep, race frames 2500-15000, 2026-11-02,
 before the GL state cache): a step 4.24 ms, the drawing 19.09 ms, a frame
@@ -57,7 +56,13 @@ study/vita-optimisation.md.
 724x544 for 4:3, the only two sizes in Options → Graphic Settings
 (`resolution.c` rewrites the patch's size tables in guest memory, the files
 unchanged; SR2.CFG's `[Display] Resolution` becomes 960X544 at start when it
-is neither, except in the bench).
+is neither, the bench's own SR2.CFG included since 2026-11-04: no build draws
+at a size the screen scales). In the fast builds the `.bg` screens (title,
+loading, course cards) are one quad per picture at any size (docs/design.md D14).
+
+**Sound** (2026-11-04): src/dx6's mixer on a thread of its own on core 2, into
+a BGM port at 44 100 Hz (hal_vita.c). A file `nosound` in `ux0:data/sr2/`
+keeps it off.
 
 **Licence:** this binary links vitaGL, vitaShaRK (LGPL-3.0) and
 SceShaccCgExt (GPL-3.0), the owner's exception to rules.md #11: it is
