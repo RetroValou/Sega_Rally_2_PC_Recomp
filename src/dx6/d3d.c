@@ -501,16 +501,19 @@ void d3d_surface_locked(uint32_t s)
         uint32_t px = bpp == 4 && xrgb8888(rm, gm, bm) ? (uint32_t)c[0] << 16 | (uint32_t)c[1] << 8 | c[2]
                                                        : d3d_pack(c[0], rm) | d3d_pack(c[1], gm) | d3d_pack(c[2], bm);
         once("a Lock of the target just cleared: filled with the clear colour, not read back");
+        /* the first row pixel by pixel, the others copies of it: a memcpy of
+         * bpp bytes a pixel cost ~5 ms a title frame at 960x544 on the Vita
+         * (console log of 2026-11-04, « conv ») */
         PROF_BEGIN(t_fill);
-        for (uint32_t y = 0; y < HAL_GFX_H; y++) {
-            uint8_t *o = mem + y * pitch;
-            if (bpp == 4) {
-                for (uint32_t x = 0; x < HAL_GFX_W; x++)
-                    memcpy(o + 4 * x, &px, 4);
-            } else
-                for (uint32_t x = 0; x < HAL_GFX_W; x++)
-                    memcpy(o + x * bpp, &px, bpp);
-        }
+        if (bpp == 2) {
+            const uint16_t p16 = (uint16_t)px;
+            for (uint32_t x = 0; x < HAL_GFX_W; x++)
+                memcpy(mem + 2 * x, &p16, 2);
+        } else
+            for (uint32_t x = 0; x < HAL_GFX_W; x++)
+                memcpy(mem + x * bpp, &px, bpp);
+        for (uint32_t y = 1; y < HAL_GFX_H; y++)
+            memcpy(mem + y * pitch, mem, (size_t)HAL_GFX_W * bpp);
         PROF_END(PROF_B_CONV, t_fill);
         return;
     } else {

@@ -641,3 +641,28 @@ switched off in ux0:data/sr2/options.txt.
 | exe 0x452570 (Game HLE 17) | exe_hle.c | 0 | 0 differ (check) | — |
 | sound: mixer thread → BGM port | hal_vita.c | 2 | — | sound |
 | probe per core; light/wait/busy buckets | prof.c | — | unit test | — |
+
+## The title screen on the console, 2026-11-04 (run12, sr2_diag of d740925)
+
+From traces/vita_crash_2026-11-04/sr2.log (bench arcade, 960x544, native `.bg`):
+
+| window | what | fps | core 0 (ms/frame) | core 1 |
+|---|---|---|---|---|
+| #4 | title loading and fade-in | 19.1 (p50 7.5 ms, spikes 487-864 ms: loading) | guest 24.1, wait 27.7 | busy 30.4, draw 20.0 |
+| #5 | the title, steady | 36.3 (27.6 ms, p95 31.5) | guest 22.5, conv 4.96 | busy 0.55 (idle) |
+
+- ✅ Steady title: core 0 is the bound; core 1 and the GPU idle (one draw:
+  the native `.bg` quad, its picture cached). Was 37.3 ms (run11, before
+  native `.bg`); now 27.6 ms with the bench's own cost in it.
+- ✅ « conv » 4.96 ms = d3d_surface_locked's fill of the just-cleared back
+  buffer, a memcpy of 2 bytes per pixel, 522 240 pixels. Now one row then
+  row copies (exact: menus trace, events, 9/9 shots equal on Linux).
+- 🔶 guest 22.5 ms holds the bench harness (« harness 6.6 ms » a frame in the
+  bench's line: the trace written each step), absent from the release.
+- 🔶 Title 0x10131000 (the per-row routine, native branch) still 12-27 % of
+  the samples: host code under it is d3d_native_bg's check of the source
+  (a 600 KB memcmp each frame) and, while the picture changes (fade-in),
+  the composite and a 2 MB texture job (core 1 « draw » 20 ms in #4). Not
+  measured apart: a probe bucket around d3d_native_bg is the next step.
+- ❓ The owner saw the title under 30 fps: run11's 37.3 ms is 27 fps; this
+  run's steady title is 36 fps with the bench. To measure on the release.

@@ -86,7 +86,10 @@ fault: vitaGL's scratch pool does not align, an odd index list left the next
 vertices at an odd address; gl_host_scratch now aligns to 16) and played no
 sound (src/dx6/dsound.c was never in the Vita build; now built and registered,
 silent only while a bench scenario runs). Rebuilt packages on the card 18:29
-(sha256 checked), not yet run. Proof: study/log/2026-11-04.md, traces/vita_crash_2026-11-04.
+(sha256 checked), not yet run. Proof: study/log/2026-11-04.md, traces/vita_crash_2026-11-04. The title on the console (that run): 36 fps steady, core 0 bound (core 1 idle);
+its Lock fill of the cleared back buffer (~5 ms) now one row then row copies
+(exact, menus equal); the rest in study/vita-optimisation.md « The title screen
+on the console, 2026-11-04 ». Packages with it on the card (sha256 checked).
 Session: study/log/2026-11-04.md.
 
 ## Next, in order
