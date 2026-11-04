@@ -28,6 +28,13 @@ void gl_host_picture(uint32_t w, uint32_t h);
  * from a pool of the platform's (vitaGL's scratch pool), or NULL when it has
  * none; render thread only */
 void *gl_host_scratch(size_t size);
+/* a wait of at most us microseconds by the game's thread (GL_HOST_GAME) or the
+ * render thread (GL_HOST_RENDER), which gl_host_wake(who) may end early; a
+ * plain sleep where the platform has nothing better (gfx_thread.c tests its
+ * state again after every wait, so an early or late wake-up is harmless) */
+enum { GL_HOST_GAME, GL_HOST_RENDER };
+void gl_host_wait(int who, unsigned us);
+void gl_host_wake(int who);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);

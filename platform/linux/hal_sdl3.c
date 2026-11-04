@@ -4,6 +4,7 @@
  * joystick's axes and buttons. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 #include <SDL3/SDL.h>
 #include "hal.h"
@@ -30,6 +31,17 @@ static void SDLCALL audio_more(void *ud, SDL_AudioStream *s, int additional, int
         SDL_PutAudioStreamData(s, block, frames * 4);
         additional -= frames * 4;
     }
+}
+
+void gl_host_wait(int who, unsigned us)
+{
+    (void)who;
+    usleep(us);
+}
+
+void gl_host_wake(int who)
+{
+    (void)who;
 }
 
 int hal_option(const char *name, int def)

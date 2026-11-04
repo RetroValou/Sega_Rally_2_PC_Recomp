@@ -57,11 +57,13 @@ static volatile uint32_t lists_done;
  * tests again. No pthread_cond: on the PS Vita (VitaSDK's pthread-embedded) a
  * broadcast was lost now and then with the state correct and both threads
  * asleep, the owner's freezes of 2026-11-02 (study/wip.md). Here a wake-up can be
- * late by one sleep, never lost. */
-static void wait_changed(void)
+ * late by one sleep, never lost: the sleep is gl_host_wait's, which the
+ * platform may end early when the other thread calls gl_host_wake (the Vita: a
+ * kernel semaphore waited on with that timeout), else a plain sleep. */
+static void wait_changed(int who)
 {
     pthread_mutex_unlock(&lock);
-    usleep(100);
+    gl_host_wait(who, 100);             /* at most 100 us; at once when the other thread says so */
     pthread_mutex_lock(&lock);
 }
 
@@ -182,7 +184,7 @@ static void *render_thread(void *arg)
     for (;;) {
         pthread_mutex_lock(&lock);
         while (handed < 0)
-            wait_changed();
+            wait_changed(GL_HOST_RENDER);
         int k = handed;
         handed = -1, drawing = 1;
         pthread_mutex_unlock(&lock);
@@ -195,6 +197,7 @@ static void *render_thread(void *arg)
         drawing = 0;
         lists[k].n = 0;
         pthread_mutex_unlock(&lock);
+        gl_host_wake(GL_HOST_GAME);
     }
     return NULL;
 }
@@ -232,12 +235,13 @@ static void hand_over(int wait)
     pthread_mutex_lock(&lock);
     sr2_waiting_render = 1;
     while (handed >= 0 || drawing)
-        wait_changed();
+        wait_changed(GL_HOST_GAME);
     handed = filling;
     filling ^= 1;
     lists[filling].n = 0;
+    gl_host_wake(GL_HOST_RENDER);
     while (wait && (handed >= 0 || drawing))
-        wait_changed();
+        wait_changed(GL_HOST_GAME);
     sr2_waiting_render = 0;
     pthread_mutex_unlock(&lock);
     clock_gettime(CLOCK_MONOTONIC, &t1);
