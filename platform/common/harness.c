@@ -81,8 +81,37 @@ static void c_QueryPerformanceFrequency(void)
     }
     RET(1, 1);
 }
+/* The frame gate 0x4287f0 waits for its 1/60 s by reading the clock in a
+ * loop (0x4288f0: 0x4287a0 reads QueryPerformanceCounter, until now - last
+ * > steps * budget: docs/game/runtime.md), which keeps core 0 at 100 % in
+ * the menus. A read from 0x4287a0 sleeps instead until 0.5 ms before that
+ * deadline, the machine given up, then answers the real clock: the game sees
+ * the times it would have seen spinning, a few fewer reads. The gate's
+ * object is ecx there (registers are written out before an import), its last
+ * time [+0x1c] and budget [+0x24] in QPF ticks, the steps of this frame ebx
+ * (the gate's, 1 to 5). Not in lockstep: the exe reads the virtual clock. */
+#define GATE_CLOCK_READ 0x004287A0u
+static void gate_sleep(uint64_t now)
+{
+    static int spin = -1;               /* SR2_GATE_SPIN=1: the game's own spin, for a comparison */
+    if (spin < 0)
+        spin = getenv("SR2_GATE_SPIN") && atoi(getenv("SR2_GATE_SPIN")) != 0;
+    if (spin || g_cur_func != GATE_CLOCK_READ || !g_ecx || g_ebx < 1 || g_ebx > 5)
+        return;
+    uint32_t last = MEM32(g_ecx + 0x1c), budget = MEM32(g_ecx + 0x24);
+    if (!budget || budget > QPF / 10)
+        return;
+    uint32_t elapsed = (uint32_t)now - last, target = g_ebx * budget;
+    if (elapsed >= target || target - elapsed <= QPF / 2000)
+        return;
+    uint32_t us = (target - elapsed - QPF / 2000) / (QPF / 1000000);   /* to 0.5 ms before */
+    hle_block_begin();
+    usleep(us);
+    hle_block_end();
+}
 static void c_QueryPerformanceCounter(void)
 {
+    gate_sleep(real_ticks());
     uint64_t v = real_ticks();
     if (A32(0)) {
         MEM32(A32(0)) = (uint32_t)v;

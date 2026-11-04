@@ -114,6 +114,10 @@ start. A folder thread and a made-ahead list were tried and taken out
 (owner: vitaGL is not patched). The port's files are in ux0:data/sr2/port/
 (log, options, probes, bench). The release of afd8de8 + the port folder is on
 the card (sr2.vpk 22:4x, sha256 checked), not run yet.
+The frame gate's clock spin (core 0 at 100 % in the menus) now sleeps to
+0.5 ms before its deadline (harness.c, real clock only; Linux menus: game
+thread 90 → 31 % of a core, still 60 steps a second; lockstep unchanged).
+The release with it is built, not yet on the card.
 Session: study/log/2026-11-04.md.
 
 ## Next, in order
