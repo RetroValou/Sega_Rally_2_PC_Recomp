@@ -140,7 +140,8 @@ its context.
       ux0:/sr2_diag.vpk (SRCH90002, 8814c6c: 16 HLE routines, GPU profile) on arcade:
       run9, against run8 (traces/vita_gpu_2026-11-03): the HLE's gain on the race and
       the title (rules.md « Game HLE »: a routine without a gain is removed).
-  5b. ux0:/sr2_diag.vpk of 1614a71 (the vertex transform in the shader) on arcade: run10
+  5b. ✅ measured 2026-11-04 (run11: race 22.98 → 22.10 ms, render wait 2.80 → 2.01;
+      title 36.2 → 37.3; picture by eye still to report). ux0:/sr2_diag.vpk of 1614a71 (the vertex transform in the shader) on arcade: run10
       against run9 (traces/vita_hle_2026-11-03): render wait and the race frame; the
       picture checked by eye (fast build: shots RMSE ≤ 0.08 % on Linux).
   5. build/vita_pkg/sr2.vpk (release) by hand: the title screen after the Title HLE

@@ -603,4 +603,22 @@ fields copied. Exact builds keep xform 0: their shader path is the old one
 (probe 7/7, menus 9/9 shots equal on build/linux). Fast build on Linux
 (build/linux_fast: linux_hle + GUEST=-DSR2_FAST_INACCURACY on d3d.o, gfx_gl.o):
 probe, arcade, menus traces equal; shots: probe and menus equal but one pixel,
-arcade 1 to 5 pixels over a 2 % difference a shot (RMSE ≤ 0.08 %). Console ❓.
+arcade 1 to 5 pixels over a 2 % difference a shot (RMSE ≤ 0.08 %).
+
+Console ✅ (2026-11-04, run11 of sr2_diag.vpk of 1614a71 against run9;
+traces/vita_xform_2026-11-04, sr2.log; trace equal to run9's over every step).
+bench.csv, ms per frame, mean (harness outside):
+
+| phase | run9 total | run11 total | render wait run9 → run11 |
+|---|--:|--:|--:|
+| title (frames 411-576) | 36.15 | 37.29 | 1.37 → 0.88 |
+| race (steps 2500-15000) | 22.98 | **22.10** | 2.80 → 2.01 |
+| whole run | 21.75 | 21.01 | 3.00 → 2.29 |
+
+The race's p50 is unchanged (19.70 → 19.78): the gain is in the frames that waited
+for core 1. prof (core 1's `xform`, mean of the windows after the first quarter):
+5.08 → 2.00 ms, swap 3.99 → 3.20 (the windows of the two runs are not aligned:
+an order of size). vitaGL: GPU wait per frame 0.96 → 0.89 ms, its draw calls
+0.99 → 1.05. The title's draw +1.6 ms (33.27 → 34.88) is not explained ❓. The
+picture by eye: not yet reported by the owner ❓. run10 (22:53) stopped at step
+~1645 without bench.csv: a start cut short, not used.
