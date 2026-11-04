@@ -61,8 +61,13 @@ at a size the screen scales). In the fast builds the `.bg` screens (title,
 loading, course cards) are one quad per picture at any size (docs/design.md D14).
 
 **Sound** (2026-11-04): src/dx6's mixer on a thread of its own on core 2, into
-a BGM port at 44 100 Hz (hal_vita.c). A file `nosound` in `ux0:data/sr2/`
-keeps it off.
+a BGM port at 44 100 Hz (hal_vita.c).
+
+**options.txt** (`ux0:data/sr2/options.txt`, optional, `name=0|1` a line):
+switches for paths written while the console was away (2026-11-04), all on
+by default: `sound` (the sound), `scratch` (vertices written straight into
+vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build
+misbehaves, to tell which.
 
 **Licence:** this binary links vitaGL, vitaShaRK (LGPL-3.0) and
 SceShaccCgExt (GPL-3.0), the owner's exception to rules.md #11: it is

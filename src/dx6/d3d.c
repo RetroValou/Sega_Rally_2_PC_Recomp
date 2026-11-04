@@ -935,9 +935,49 @@ static void shader_xform(const draw_job *j, hal_draw_state *s)
 }
 #endif
 
+#ifdef SR2_FAST_INACCURACY
+/* the fast builds' vertices are their fields copied (the shader transforms):
+ * one loop per vertex format, its tests and sizes constants, no call */
+static inline __attribute__((always_inline)) void copy_fields(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stride,
+                                                              int rhw, int diff, int spec, int tex, uint32_t od,
+                                                              uint32_t os, uint32_t ot)
+{
+    for (uint32_t i = 0; i < nv; i++, p += stride, o++) {
+        float q[4];
+        memcpy(q, p, rhw ? 16 : 12);
+        o->x = q[0], o->y = q[1], o->z = q[2], o->w = rhw ? q[3] : 1.0f;
+        o->fog = 0;
+        if (diff)
+            memcpy(&o->diffuse, p + od, 4);
+        else
+            o->diffuse = 0xffffffffu;
+        if (spec)
+            memcpy(&o->specular, p + os, 4);
+        else
+            o->specular = 0;
+        if (tex)
+            memcpy(&o->u, p + ot, 8);
+        else
+            o->u = o->v = 0;
+    }
+}
+
+#define COPY_CASE(k) \
+    case k: copy_fields(o, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot); break
+static void copy_all(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stride, uint32_t fvf, uint32_t pos,
+                     uint32_t od, uint32_t os, uint32_t ot)
+{
+    switch ((pos == 0x4) << 3 | !!(fvf & 0x40) << 2 | !!(fvf & 0x80) << 1 | !!((fvf >> 8) & 0xf)) {
+        COPY_CASE(0); COPY_CASE(1); COPY_CASE(2); COPY_CASE(3); COPY_CASE(4); COPY_CASE(5); COPY_CASE(6); COPY_CASE(7);
+        COPY_CASE(8); COPY_CASE(9); COPY_CASE(10); COPY_CASE(11); COPY_CASE(12); COPY_CASE(13); COPY_CASE(14); COPY_CASE(15);
+    }
+}
+#undef COPY_CASE
+#endif
+
 static void draw_run(const void *data)
 {
-    static hal_vertex v[65536];
+    static hal_vertex vbuf[65536];
     const draw_job *j = data;
     const uint8_t *raw = (const uint8_t *)(j + 1);
     const uint16_t *idx = j->has_idx ? (const uint16_t *)(raw + (size_t)j->nv * j->stride) : NULL;
@@ -945,10 +985,19 @@ static void draw_run(const void *data)
     PROF_BEGIN(t_xform);
     uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
     uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
+    /* the platform's vertex memory when it gives one (the Vita: the GPU's own,
+     * no copy after this one), else ours */
+    hal_vertex *v = hal_gfx_vertex_space((int)j->nv);
+    if (!v)
+        v = vbuf;
 #ifdef SR2_FAST_INACCURACY
     hal_draw_state st = j->s;
     shader_xform(j, &st);
     const hal_draw_state *ds = &st;
+    if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
+        copy_all(v, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);
+        goto drawn;
+    }
 #else
     const hal_draw_state *ds = &j->s;
 #endif
@@ -996,6 +1045,9 @@ static void draw_run(const void *data)
         } else
             o->u = o->v = 0;
     }
+#ifdef SR2_FAST_INACCURACY
+drawn:
+#endif
     PROF_END(PROF_B_XFORM, t_xform);
     PROF_DRAW(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
     PROF_BEGIN(t_draw);

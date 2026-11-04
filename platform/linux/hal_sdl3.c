@@ -32,6 +32,32 @@ static void SDLCALL audio_more(void *ud, SDL_AudioStream *s, int additional, int
     }
 }
 
+/* the GL renderer's scratch memory (gl_host.h): none by default (client
+ * arrays, as before); SR2_GL_SCRATCH=1 hands out a ring of host memory, which
+ * runs the Vita's no-copy path of gfx_gl.c (the held draws keep pointers)
+ * here, the draws still as client arrays */
+void *gl_host_scratch(size_t size)
+{
+    static int on = -1;
+    static uint8_t *ring;
+    static size_t at;
+    enum { RING = 64u << 20 };
+    if (on < 0) {
+        const char *e = getenv("SR2_GL_SCRATCH");
+        on = e && *e == '1' && (ring = malloc(RING)) != NULL;
+        if (on)
+            fprintf(stderr, "[gfx] SR2_GL_SCRATCH: vertices in a host ring (the Vita's no-copy path)\n");
+    }
+    size = (size + 15) & ~(size_t)15;
+    if (!on || size > RING / 4)
+        return NULL;
+    if (at + size > RING)
+        at = 0;
+    void *p = ring + at;
+    at += size;
+    return p;
+}
+
 int hal_audio_open(void (*mix)(int16_t *out, int frames))
 {
     static const SDL_AudioSpec spec = { SDL_AUDIO_S16, 2, HAL_AUDIO_RATE };

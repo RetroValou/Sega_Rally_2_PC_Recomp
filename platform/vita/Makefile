@@ -92,7 +92,7 @@ VGL_LIB := $(if $(wildcard $(VGL)/lib/libvitaGL.a),-L$(VGL)/lib)
 LIBS    := $(VGL_LIB) -lvitaGL -lvitashark -lSceShaccCgExt -lmathneon -ltaihen_stub -lSceShaccCg_stub \
            -lSceKernelDmacMgr_stub -lSceKernelModulemgr_stub -lSceGxm_stub -lSceDisplay_stub \
            -lSceSysmodule_stub -lSceCommonDialog_stub -lSceCtrl_stub -lSceAppMgr_stub -lSceAppUtil_stub \
-           -lSceIofilemgr_stub -lSceProcessmgr_stub -lScePower_stub -lSceTouch_stub -lSceLibKernel_stub \
+           -lSceAudio_stub -lSceIofilemgr_stub -lSceProcessmgr_stub -lScePower_stub -lSceTouch_stub -lSceLibKernel_stub \
            -lstdc++ -lpthread -lm
 
 LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)

@@ -394,6 +394,13 @@ void hal_gfx_present(void)
     hand_over(0);                       /* drawn while the game makes the next frame */
 }
 
+hal_vertex *hal_gfx_vertex_space(int nv)
+{
+    if (use_thread() && !on_render)
+        return NULL;                    /* only a job's draw, carried out where GL is */
+    return gfxgl_vertex_space(nv);
+}
+
 void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size)
 {
     if (!use_thread() || on_render) {

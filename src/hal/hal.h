@@ -100,6 +100,11 @@ int hal_gfx_texture_id(int id);
 /* clear a rectangle (y down): flags 1 colour, 2 depth */
 void hal_gfx_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z);
 void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
+/* from a job (hal_gfx_job), for its next hal_gfx_draw: room for nv vertices
+ * where the platform reads them without copying them again (the Vita: the
+ * GPU's memory), or NULL (fill a buffer of your own). Only the next draw may
+ * use it, and it is written, never read back. */
+hal_vertex *hal_gfx_vertex_space(int nv);
 /* the render target's colour, 640x480 RGBA rows from the top: read, or replaced
  * (a Lock of the game's back buffer reads it, its Unlock writes it back) */
 void hal_gfx_read(uint8_t *rgba);

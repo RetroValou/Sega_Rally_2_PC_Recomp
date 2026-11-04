@@ -8,6 +8,7 @@
  * Mesa's llvmpipe (LIBGL_ALWAYS_SOFTWARE=1), as the oracle's. Shared by the
  * platforms; the context is theirs (gl_host.h): SDL3 on Linux, vitaGL on
  * the PS Vita. */
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -368,7 +369,23 @@ static GLenum blend_factor(int d3d)
 
 static const GLenum CMP[] = { GL_ALWAYS, GL_NEVER, GL_LESS, GL_EQUAL, GL_LEQUAL, GL_GREATER, GL_NOTEQUAL, GL_GEQUAL, GL_ALWAYS };
 
-static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+/* The vertices a job writes for its draw: in the platform's GPU-visible
+ * scratch memory when it has some (the Vita: vitaGL's own pool, which it
+ * would otherwise copy them into at the draw), drawn from there through a
+ * buffer object pointed at them (vglBufferData), the indices likewise: no
+ * copy between the job's loop and the GPU. The held draws keep the pointers.
+ * Elsewhere, client arrays as before. */
+static const hal_vertex *space_v;                           /* the space given out for the next draw */
+
+hal_vertex *gfxgl_vertex_space(int nv)
+{
+    hal_vertex *v = nv > 0 && current() ? (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *v) : NULL;
+    space_v = v;
+    return v;
+}
+
+static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni,
+                     int mapped)
 {
     static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
     if (!current() || prim < 1 || prim > 6 || PROF_ABL(PROF_ABL_NODRAW))
@@ -494,6 +511,33 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         glCullFace(s->cull == 2 ? GL_FRONT : GL_BACK);
         gc.cullface = s->cull;
     }
+#ifdef __vita__
+    if (mapped) {
+        static GLuint vb, ib;
+        if (!vb)
+            glGenBuffers(1, &vb), glGenBuffers(1, &ib);
+        glBindBuffer(GL_ARRAY_BUFFER, vb);
+        vglBufferData(GL_ARRAY_BUFFER, v);
+#define OFF(f) ((const void *)offsetof(hal_vertex, f))
+        p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, sizeof *v, OFF(x));
+        p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, OFF(diffuse));
+        p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, OFF(specular));
+        p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, OFF(u));
+        p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *v, OFF(fog));
+#undef OFF
+        glBindBuffer(GL_ARRAY_BUFFER, 0);       /* the attributes keep it; other draws use client arrays */
+        if (idx) {
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib);
+            vglBufferData(GL_ELEMENT_ARRAY_BUFFER, idx);
+            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
+            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        } else
+            glDrawArrays(MODE[prim], 0, nv);
+        return;
+    }
+#else
+    (void)mapped;
+#endif
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, sizeof *v, &v->x);
     p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->diffuse);
     p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->specular);
@@ -505,6 +549,22 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         glDrawArrays(MODE[prim], 0, nv);
 }
 
+/* a draw's vertices in the space just given out: its indices copied into the
+ * scratch memory too (once, where the GPU reads them); 0 when not */
+static int map_draw(const hal_vertex *v, const uint16_t **idx, int ni)
+{
+    int mapped = v && v == space_v;
+    space_v = NULL;
+    if (!mapped || !*idx)
+        return mapped;
+    uint16_t *mi = (uint16_t *)gl_host_scratch((size_t)ni * sizeof *mi);
+    if (!mi)
+        return 0;                       /* the vertices stay readable: drawn as client arrays */
+    memcpy(mi, *idx, (size_t)ni * sizeof *mi);
+    *idx = mi;
+    return 1;
+}
+
 #ifdef SR2_FAST_INACCURACY
 /* Opaque draws sorted by texture (owner, 2026-11-02, --fast-inaccuracy only:
  * the order changes, so pixels where two opaque draws meet at the same depth
@@ -514,7 +574,13 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
  * other call here (clear, read, write, present, a texture's upload or
  * release, a resize), draws the run first. */
 enum { HELD_MAX = 2048 };
-typedef struct { hal_draw_state s; int prim, nv, ni, order; size_t v, i; } held_draw;
+typedef struct {
+    hal_draw_state s;
+    int prim, nv, ni, order;
+    size_t v, i;
+    const hal_vertex *mv;               /* mapped: the vertices and indices where they are, not copied */
+    const uint16_t *mi;
+} held_draw;
 static held_draw held[HELD_MAX];
 static int n_held;
 static hal_vertex *held_v;
@@ -541,7 +607,10 @@ static void flush_held(void)
     qsort(held, (size_t)n_held, sizeof *held, by_texture);
     for (int k = 0; k < n_held; k++) {
         const held_draw *h = &held[k];
-        draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
+        if (h->mv)
+            draw_now(&h->s, h->prim, h->mv, h->nv, h->mi, h->ni, 1);
+        else
+            draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni, 0);
     }
     n_held = 0, used_v = used_i = 0;
 }
@@ -562,23 +631,30 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
 
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
+    int mapped = map_draw(v, &idx, ni);
     if (!sortable(s) || nv <= 0) {
         flush_held();
-        draw_now(s, prim, v, nv, idx, ni);
+        draw_now(s, prim, v, nv, idx, ni, mapped);
         return;
     }
     if (n_held == HELD_MAX)
         flush_held();
     size_t nidx = idx ? (size_t)ni : 0;
+    if (mapped) {
+        held_draw *h = &held[n_held++];
+        h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held - 1;
+        h->mv = v, h->mi = idx;
+        return;
+    }
     if (!grow((void **)&held_v, &cap_v, used_v + (size_t)nv, sizeof *held_v) ||
         !grow((void **)&held_i, &cap_i, used_i + nidx, sizeof *held_i)) {
         flush_held();
-        draw_now(s, prim, v, nv, idx, ni);
+        draw_now(s, prim, v, nv, idx, ni, 0);
         return;
     }
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
-    h->v = used_v, h->i = used_i;
+    h->v = used_v, h->i = used_i, h->mv = NULL, h->mi = NULL;
     memcpy(held_v + used_v, v, (size_t)nv * sizeof *v);
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);
@@ -588,7 +664,8 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
 #else
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
-    draw_now(s, prim, v, nv, idx, ni);
+    int mapped = map_draw(v, &idx, ni);
+    draw_now(s, prim, v, nv, idx, ni, mapped);
 }
 #endif
 

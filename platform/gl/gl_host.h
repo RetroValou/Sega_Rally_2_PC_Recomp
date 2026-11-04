@@ -4,6 +4,7 @@
  * SDL3; PS Vita: hal_vita.c on vitaGL. */
 #ifndef SR2_GL_HOST_H
 #define SR2_GL_HOST_H
+#include <stddef.h>
 #ifdef __vita__
 #include <vitaGL.h>
 #else
@@ -23,6 +24,10 @@ void gl_host_size(int *w, int *h);
 void gl_host_swap(void);
 /* the picture is now w x h (the game's resolution): a window may follow */
 void gl_host_picture(uint32_t w, uint32_t h);
+/* GPU-visible memory living at least until the frame after the next swap,
+ * from a pool of the platform's (vitaGL's scratch pool), or NULL when it has
+ * none; render thread only */
+void *gl_host_scratch(size_t size);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);

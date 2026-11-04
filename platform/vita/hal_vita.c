@@ -2,7 +2,9 @@
  * pad (below) and vitaGL's context for platform/gl/gfx_gl.c (gl_host.h).
  * No keys: the game reads the pad through the target's xinput patch. */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <psp2/audioout.h>
 #include <psp2/ctrl.h>
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
@@ -177,10 +179,86 @@ void gl_host_swap(void)
     vglSwapBuffers(GL_FALSE);
 }
 
-int hal_audio_open(void (*mix)(int16_t *out, int frames))   /* not yet on the Vita (M6) */
+/* ux0:data/sr2/options.txt, lines `name=0` or `name=1`: switches for the
+ * paths not yet run on the console, read once (owner away, 2026-11-04). An
+ * option not named there is `def`. */
+int sr2_vita_option(const char *name, int def)
 {
-    (void)mix;
-    return -1;
+    static char text[1024];
+    static int loaded;
+    if (!loaded) {
+        loaded = 1;
+        FILE *f = fopen(GAME_DIR "/options.txt", "rb");
+        if (f) {
+            size_t n = fread(text, 1, sizeof text - 1, f);
+            text[n] = 0;
+            fclose(f);
+        }
+    }
+    size_t len = strlen(name);
+    for (const char *l = text; *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : l + strlen(l))
+        if (!strncmp(l, name, len) && l[len] == '=')
+            return atoi(l + len + 1);
+    return def;
+}
+
+/* gfx_gl.c's vertices and indices straight into vitaGL's scratch pool (the
+ * memory it copies client arrays into, kept three frames): `scratch=0` in
+ * options.txt draws from client arrays as before */
+void *gl_host_scratch(size_t size)
+{
+    static int on = -1;
+    if (on < 0) {
+        on = sr2_vita_option("scratch", 1);
+        fprintf(stderr, "[gfx] vertices %s\n", on ? "written in vitaGL's scratch memory (no copy at the draw)" : "as client arrays (options.txt)");
+    }
+    return on ? vglAllocFromScratch(size) : NULL;
+}
+
+/* The sound (2026-11-04): src/dx6/dsound.c's mixer (host code, no guest code
+ * in it) called by a thread of its own on core 2, each block handed to a BGM
+ * port at the game's 44 100 Hz (the MAIN port takes 48 kHz only); the
+ * output blocks while the port plays the previous block, which paces the
+ * thread. `sound=0` in options.txt leaves it off (the game then hears « no
+ * driver », as before). */
+#define AUDIO_GRAIN 512                     /* frames a block: 11.6 ms */
+static void (*audio_mix)(int16_t *out, int frames);
+static int audio_port = -1;
+
+static int audio_thread(SceSize args, void *argp)
+{
+    static int16_t block[2][2 * AUDIO_GRAIN];
+    (void)args, (void)argp;
+    for (int k = 0;; k ^= 1) {
+        audio_mix(block[k], AUDIO_GRAIN);
+        sceAudioOutOutput(audio_port, block[k]);
+    }
+    return 0;
+}
+
+int hal_audio_open(void (*mix)(int16_t *out, int frames))
+{
+    if (!sr2_vita_option("sound", 1)) {
+        fprintf(stderr, "[hal] audio: off (options.txt)\n");
+        return -1;
+    }
+    audio_port = sceAudioOutOpenPort(SCE_AUDIO_OUT_PORT_TYPE_BGM, AUDIO_GRAIN, HAL_AUDIO_RATE, SCE_AUDIO_OUT_MODE_STEREO);
+    if (audio_port < 0) {
+        fprintf(stderr, "[hal] audio: no port (0x%x)\n", (unsigned)audio_port);
+        return -1;
+    }
+    int vol[2] = { SCE_AUDIO_VOLUME_0DB, SCE_AUDIO_VOLUME_0DB };
+    sceAudioOutSetVolume(audio_port, SCE_AUDIO_VOLUME_FLAG_L_CH | SCE_AUDIO_VOLUME_FLAG_R_CH, vol);
+    audio_mix = mix;
+    SceUID th = sceKernelCreateThread("sr2_audio", audio_thread, 0x10000100, 0x10000, 0, SCE_KERNEL_CPU_MASK_USER_2, NULL);
+    if (th < 0 || sceKernelStartThread(th, 0, NULL) < 0) {
+        fprintf(stderr, "[hal] audio: no thread (0x%x)\n", (unsigned)th);
+        sceAudioOutReleasePort(audio_port);
+        audio_port = -1;
+        return -1;
+    }
+    fprintf(stderr, "[hal] audio: BGM port, %d Hz, %d-frame blocks, its thread on core 2\n", HAL_AUDIO_RATE, AUDIO_GRAIN);
+    return 0;
 }
 
 static SceUID render_thid = -1;

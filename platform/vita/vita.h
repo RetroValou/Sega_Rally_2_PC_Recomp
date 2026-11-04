@@ -39,4 +39,6 @@ void dinput_register(void);
 void xinput_register(void);
 void dx6_register(void);
 
+/* hal_vita.c: options.txt's switch `name`, or def */
+int sr2_vita_option(const char *name, int def);
 #endif
