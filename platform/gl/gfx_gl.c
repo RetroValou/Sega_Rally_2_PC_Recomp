@@ -245,10 +245,6 @@ static void main_uniforms(void)
     cur_p = NULL;
 }
 
-#ifdef SR2_FAST_INACCURACY
-static void warm_variants(void);
-#endif
-
 static int current(void)
 {
     if (state == 0) {
@@ -284,9 +280,6 @@ static int current(void)
         glClearDepth(1);
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
         state = 1;
-#ifdef SR2_FAST_INACCURACY
-        warm_variants();
-#endif
         return 1;
     }
     return state == 1 && gl_host_current();
@@ -491,13 +484,20 @@ static GLuint compile_checked(GLenum kind, const char *defs, const char *body)
     return ok ? sh : 0;
 }
 
-/* the program of a case, made the first time (a failed one leaves its slot
- * empty: the main program draws that case) */
-static scene_prog *make_variant(int key)
+static const scene_prog *program_for(const hal_draw_state *s, int t)
 {
-    scene_prog *P = variants[key] = (scene_prog *)calloc(1, sizeof *P);
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("shader_variants", 1) != 0;
+    if (!on)
+        return &mainp;
+    const int key = case_of(s, t);
+    scene_prog *P = variants[key];
+    if (P)
+        return P->p ? P : &mainp;
+    P = variants[key] = (scene_prog *)calloc(1, sizeof *P);
     if (!P)
-        return NULL;
+        return &mainp;
     char defs[160];
     snprintf(defs, sizeof defs, "#define HAS_TEX %d\n#define CKEY %d\n#define TALPHA %d\n#define BCLASS %d\n"
              "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n", key & 1, key >> 1 & 3, key >> 3 & 1, key >> 4 & 7,
@@ -519,64 +519,9 @@ static scene_prog *make_variant(int key)
     }
     if (!ok) {
         fprintf(stderr, "[gfx] the program of case 0x%03x did not build: the main program draws it\n", key);
-        return NULL;
+        return &mainp;
     }
     uniforms_of(P, pr);
-    return P;
-}
-
-/* The cases met before (gl_host_shader_list): made when the context is, so
- * a draw never waits for the PS Vita's shader compiler (with vitaGL's cache
- * on the card, a load; without it, the compile happens here instead of in
- * the middle of a race, measured 2026-11-04 as a 4.4 s frame at its start).
- * Each new case is added to the file. Only the picture's programs: the
- * game's state is not touched. */
-static unsigned char listed[1 << 12];
-static void warm_variants(void)
-{
-    const char *path = gl_host_shader_list();
-    FILE *f = path && hal_option("shader_variants", 1) ? fopen(path, "r") : NULL;
-    if (!f)
-        return;
-    unsigned key;
-    int n = 0;
-    while (fscanf(f, "%x", &key) == 1)
-        if (key < (1u << 12) && !listed[key]) {
-            listed[key] = 1;
-            if (!variants[key] && make_variant((int)key))
-                n++;
-        }
-    fclose(f);
-    fprintf(stderr, "[gfx] %d programs made ahead from %s\n", n, path);
-}
-static void list_variant(int key)
-{
-    const char *path = gl_host_shader_list();
-    if (!path || listed[key])
-        return;
-    listed[key] = 1;
-    FILE *f = fopen(path, "a");
-    if (f) {
-        fprintf(f, "%03x\n", key);
-        fclose(f);
-    }
-}
-
-static const scene_prog *program_for(const hal_draw_state *s, int t)
-{
-    static int on = -1;
-    if (on < 0)
-        on = hal_option("shader_variants", 1) != 0;
-    if (!on)
-        return &mainp;
-    const int key = case_of(s, t);
-    scene_prog *P = variants[key];
-    if (P)
-        return P->p ? P : &mainp;
-    P = make_variant(key);
-    if (!P)
-        return &mainp;
-    list_variant(key);
     static int made;
     if (++made <= 64)
         fprintf(stderr, "[gfx] program for case 0x%03x made (%d so far)\n", key, made);

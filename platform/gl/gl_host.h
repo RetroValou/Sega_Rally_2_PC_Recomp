@@ -40,9 +40,5 @@ void gl_host_wake(int who);
 void gl_host_render_thread(void);
 /* the render thread seen from outside, for a stall's report (gfx_thread.c) */
 void gl_host_thread_report(void);
-/* a file where gfx_gl.c keeps the shader cases the game has used, to make
- * them when the context is made instead of at their first draw; NULL where
- * compiling costs nothing worth it (the PS Vita compiles on its CPU) */
-const char *gl_host_shader_list(void);
 
 #endif

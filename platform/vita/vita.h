@@ -6,7 +6,7 @@
 
 #define GAME_DIR "ux0:data/sr2"         /* the user's copy of games/Raw_Comparison (README.md) */
 /* the port's own files, apart from the game's (owner, 2026-11-04): sr2.log,
- * options.txt, shaders.txt, prof.cfg, hotprobe.txt, trace.on,
+ * options.txt, prof.cfg, hotprobe.txt, trace.on,
  * gfx_thread.off, bench/; PORT_REL from GAME_DIR, the working directory */
 #define PORT_REL "port"
 #define PORT_DIR GAME_DIR "/" PORT_REL

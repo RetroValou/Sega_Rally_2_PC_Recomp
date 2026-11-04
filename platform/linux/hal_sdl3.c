@@ -194,11 +194,6 @@ void gl_host_render_thread(void)
 {
 }
 
-const char *gl_host_shader_list(void)
-{
-    return getenv("SR2_SHADER_LIST");   /* none by default: the driver compiles in milliseconds */
-}
-
 void gl_host_thread_report(void)
 {
 }

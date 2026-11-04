@@ -89,12 +89,13 @@ no test has run). The application writes `ux0:data/sr2/port/sr2.log` from its fi
 instruction on (it creates both folders if they are missing): a missing exe is said there.
 
 The port's own files live in `ux0:data/sr2/port/`, apart from the game's
-(owner, 2026-11-04): `sr2.log`, `options.txt`, `shaders.txt` (the shader
-cases met so far, made when the context is), `prof.cfg`, `hotprobe.txt`,
+(owner, 2026-11-04): `sr2.log`, `options.txt`, `prof.cfg`, `hotprobe.txt`,
 `trace.on`, `gfx_thread.off` and the bench's `bench/`. vitaGL keeps its
-compiled shaders in `ux0:data/shader_cache/<title id>/` (its own place);
-the application makes the folders that cache needs and vitaGL left
-missing (`hal_vita.c`).
+compiled shaders in `ux0:data/shader_cache/<title id>/`; it makes that
+cache's 512 folders on its first start, which takes minutes on a slow card
+(about 0.2 s a folder measured 2026-11-04): a first start interrupted then
+leaves the cache incomplete, and every later start compiles the shaders
+whose folder is missing.
 
 Controls: the console is one Xbox pad to the target's xinput patch
 (`hal_vita.c`), nothing as keys; the bindings are the patch's defaults
