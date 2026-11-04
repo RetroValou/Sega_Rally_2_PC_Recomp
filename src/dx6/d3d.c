@@ -244,12 +244,13 @@ void d3d_light_state(uint32_t state, uint32_t value)
 /* What lighting reads, copied when a draw is recorded (the transform may run
  * later, on the render thread: hal_gfx_job): the material's colours, the
  * ambient light, and the active directional lights of the current viewport
- * in the order they are summed. */
+ * in the order they are summed. A light is its colour then its direction,
+ * and the lights come last: a job copies only the first n (d3d_draw). */
 #define JOB_LIGHTS 64
 typedef struct {
     float md[4], ma[4], me[4];
     uint32_t ambient_rgb, n;
-    float color[JOB_LIGHTS][3], dir[JOB_LIGHTS][3];
+    float l[JOB_LIGHTS][6];             /* colour r g b, direction x y z */
 } lightset;
 
 static void lights_now(lightset *L)
@@ -281,8 +282,8 @@ static void lights_now(lightset *L)
                     once("more than 64 lights on a draw: the rest left out");
                     continue;
                 }
-                memcpy(L->color[L->n], lights[k].color, sizeof L->color[0]);
-                memcpy(L->dir[L->n], lights[k].dir, sizeof L->dir[0]);
+                memcpy(L->l[L->n], lights[k].color, 3 * sizeof(float));
+                memcpy(L->l[L->n] + 3, lights[k].dir, 3 * sizeof(float));
                 L->n++;
             }
         }
@@ -300,14 +301,14 @@ static uint32_t lit(const float *n, const float *world, const lightset *L)
     for (int k = 0; k < 3; k++)
         c[k] = L->me[k] + (float)(L->ambient_rgb >> (16 - 8 * k) & 255) / 255.0f * L->ma[k];
     for (uint32_t i = 0; i < L->n; i++) {
-        const float *d = L->dir[i];
+        const float *d = L->l[i] + 3;
         float len = sqrtf(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
         if (len <= 0)
             continue;
         float ndotl = -(nw[0] * d[0] + nw[1] * d[1] + nw[2] * d[2]) / len;
         if (ndotl > 0)
             for (int ch = 0; ch < 3; ch++)
-                c[ch] += L->color[i][ch] * L->md[ch] * ndotl;
+                c[ch] += L->l[i][ch] * L->md[ch] * ndotl;
     }
     uint32_t out = 0;
     for (int k = 0; k < 3; k++) {
@@ -902,11 +903,12 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
  * the same arithmetic in the same order either way. */
 typedef struct {
     uint32_t prim, fvf, nv, ni, stride, pos, has_idx, tw, th;
+    uint32_t hdr;                       /* this header's bytes in the job: the vertices follow */
     uint32_t light;                     /* d3d_defer_light's generation to light the vertices with, or 0 */
     float vx, vy, vw, vh, clip[4];
     float wvp[16], wv[16], world[16];
-    lightset lights;
     hal_draw_state s;
+    lightset lights;                    /* last: only its used lights are copied (~1.5 KB a draw were) */
 } draw_job;
 
 #ifdef SR2_FAST_INACCURACY
@@ -1045,7 +1047,7 @@ static void draw_run(const void *data)
 {
     static hal_vertex vbuf[65536];
     const draw_job *j = data;
-    const uint8_t *raw = (const uint8_t *)(j + 1);
+    const uint8_t *raw = (const uint8_t *)j + j->hdr;
     const uint16_t *idx = j->has_idx ? (const uint16_t *)(raw + (size_t)j->nv * j->stride) : NULL;
     uint32_t fvf = j->fvf, pos = j->pos;
     if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
@@ -1143,7 +1145,7 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     }
     if ((fvf & 0x10) && (fvf & 0x40))
         once("vertices with a normal and a colour: the colour used, not lit");
-    size_t vbytes = (size_t)nv * stride, ibytes = idx ? (size_t)ni * 2 : 0, need = sizeof(draw_job) + vbytes + ibytes;
+    size_t vbytes = (size_t)nv * stride, ibytes = idx ? (size_t)ni * 2 : 0;
     draw_job *j = &hdr;
     j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = idx ? ni : 0, j->stride = stride, j->pos = pos;
     j->has_idx = idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
@@ -1164,16 +1166,19 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
         j->lights.n = 0;
     PROF_END(PROF_B_REC, t_rec);
     draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
-    /* the vertices and indices straight from guest memory into the job (one
-     * copy: no staging buffer between them and the command list) */
+    /* the header up to its last used light, then the vertices and indices
+     * straight from guest memory into the job (one copy: no staging buffer
+     * between them and the command list) */
     PROF_BEGIN(t_vcopy);
-    uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, need);
-    memcpy(buf, j, sizeof(draw_job));
-    memcpy(buf + sizeof(draw_job), hle_ptr(verts), vbytes);
+    const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
+    j->hdr = (uint32_t)head;
+    uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + vbytes + ibytes);
+    memcpy(buf, j, head);
+    memcpy(buf + head, hle_ptr(verts), vbytes);
     if (ibytes)
-        memcpy(buf + sizeof(draw_job) + vbytes, hle_ptr(idx), ibytes);
+        memcpy(buf + head + vbytes, hle_ptr(idx), ibytes);
     PROF_END(PROF_B_VCOPY, t_vcopy);
-    if (j->light && !light_still(buf + sizeof(draw_job), verts, vbytes)) {
+    if (j->light && !light_still(buf + head, verts, vbytes)) {
         const uint32_t none = 0;
         memcpy(buf + offsetof(draw_job, light), &none, sizeof none);
     }

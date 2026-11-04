@@ -1,0 +1,77 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index 40135f6..8f96531 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1270,6 +1270,27 @@ extern uint32_t g_jump_slot;
+     g_cur_func = _caller;  /* the callee RECOMP_ENTER clobbered it */ \
+ } while(0)
+ 
++/* An indirect transfer's target: the overrides, the dispatch tables, the
++ * imports. RECOMP_LOOKUP_INLINE (win32hle hosts, PCR-38): host_lite.c's
++ * cache of recomp_lookup's answers (PCR-37) is read here first, without a
++ * call; a hit is what recomp_lookup would answer (only its non-NULL answers
++ * are kept, and they are what the overrides leave alone in such a host). */
++#ifdef RECOMP_LOOKUP_INLINE
++typedef struct { uint32_t va; recomp_func_t fn; } recomp_lookup_slot;
++#define RECOMP_LOOKUP_CACHE 4096u
++extern recomp_lookup_slot g_lookup_cache[RECOMP_LOOKUP_CACHE];
++extern volatile unsigned g_lookup_gen, g_lookup_seen;
++#define RECOMP_RESOLVE(rva, rfn) do { \
++    const recomp_lookup_slot *_ls = &g_lookup_cache[((rva) ^ ((rva) >> 12)) & (RECOMP_LOOKUP_CACHE - 1)]; \
++    if (_ls->va == (rva) && _ls->fn && g_lookup_seen == g_lookup_gen) (rfn) = _ls->fn; \
++    else { (rfn) = recomp_lookup_manual(rva); if (!(rfn)) (rfn) = recomp_lookup(rva); if (!(rfn)) (rfn) = recomp_lookup_import(rva); } \
++} while (0)
++#else
++#define RECOMP_RESOLVE(rva, rfn) do { \
++    (rfn) = recomp_lookup_manual(rva); if (!(rfn)) (rfn) = recomp_lookup(rva); if (!(rfn)) (rfn) = recomp_lookup_import(rva); \
++} while (0)
++#endif
++
+ /* Indirect call through dispatch */
+ #ifndef RECOMP_ICALL_PROBE
+ #define RECOMP_ICALL_PROBE(va) ((void)0)    /* a host's probe of every indirect transfer */
+@@ -1291,9 +1312,8 @@ extern uint32_t g_jump_slot;
+     uint32_t _va = (uint32_t)(target_va); \
+     RECOMP_ICALL_PROBE(_va); \
+     RECOMP_ICALL_RING(_va); \
+-    recomp_func_t _fn = recomp_lookup_manual(_va); \
+-    if (!_fn) _fn = recomp_lookup(_va); \
+-    if (!_fn) _fn = recomp_lookup_import(_va); \
++    recomp_func_t _fn; \
++    RECOMP_RESOLVE(_va, _fn); \
+     if (_fn) { \
+         uint32_t _caller = g_cur_func; \
+         PUSH32(esp, RECOMP_RETADDR); \
+@@ -1318,9 +1338,8 @@ extern uint32_t g_jump_slot;
+     RECOMP_ICALL_PROBE(_va); \
+     RECOMP_ICALL_RING(_va); \
+     RECOMP_JUMP_SLOT(_ret_slot); \
+-    recomp_func_t _fn = recomp_lookup_manual(_va); \
+-    if (!_fn) _fn = recomp_lookup(_va); \
+-    if (!_fn) _fn = recomp_lookup_import(_va); \
++    recomp_func_t _fn; \
++    RECOMP_RESOLVE(_va, _fn); \
+     RECOMP_JUMP_SLOT(0); \
+     if (_fn) { RECOMP_FLAGS_OUT(); RECOMP_REGS_OUT(); _fn(); RECOMP_REGS_IN(); } \
+     else if (_va == RECOMP_RETADDR) { /* setjmp and friends return by jumping \
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index d82410e..13ab0ff 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -224,9 +224,13 @@ void hle_yield(void) {
+  * range never holds a lifted function: no search there (the shims answer
+  * through recomp_lookup_import). On SEGA Rally 2's race, natively with the
+  * PS Vita's options, the searches were ~14 % of the game's thread. */
+-#define LOOKUP_CACHE 4096u
+-static struct { uint32_t va; recomp_func_t fn; } g_lookup_cache[LOOKUP_CACHE];
+-static volatile unsigned g_lookup_gen, g_lookup_seen;
++#define LOOKUP_CACHE 4096u                 /* recomp_types.h's RECOMP_LOOKUP_CACHE: the lift reads it (PCR-38) */
++typedef struct { uint32_t va; recomp_func_t fn; } lookup_slot;
++#ifdef RECOMP_LOOKUP_INLINE
++#define lookup_slot recomp_lookup_slot
++#endif
++lookup_slot g_lookup_cache[LOOKUP_CACHE];
++volatile unsigned g_lookup_gen, g_lookup_seen;
+ void recomp_lookup_flush(void) { g_lookup_gen++; }
+ static recomp_func_t lookup_search(uint32_t va);
+ recomp_func_t recomp_lookup(uint32_t va) {

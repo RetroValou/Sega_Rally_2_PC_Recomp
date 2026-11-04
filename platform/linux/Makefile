@@ -33,7 +33,7 @@ override GUEST += $(FAST_DEF)
 #   LIFTOPT (default -O1), LIFTDEF=-DRECOMP_LOCAL_REGS (registers as locals,
 #   pcrecomp PCR-23); a build of its own: make OUT=../../build/linux_fast ...
 LIFTOPT ?= -O1
-LIFTDEF ?=
+LIFTDEF ?= -DRECOMP_LOOKUP_INLINE   # the dispatch cache read in the lift (pcrecomp PCR-38)
 # the per-function probes (platform/common/hotprobe.h; scripts/build_hotprobe.py
 # builds them, each in its own OUT): HOTPROBE=1 where the time goes; FX=1 also
 # what each function does to the game (GEN= the copy of the lift that

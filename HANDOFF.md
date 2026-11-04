@@ -124,7 +124,11 @@ is under the single machine lock); the indirect calls' target search was
 ~14 % of the game thread (perf, Vita options): PCR-37's cache + the DLL
 glue's, down ~63 %, parity kept; the hot probe builds with the HLE now
 (--hotprobe --fast-inaccuracy); d3d_draw's lighting check reads one copy
-fewer; prof buckets rec/vcopy/lcmp for the next diag run.
+fewer; prof buckets rec/vcopy/lcmp for the next diag run. Then PCR-38
+(the cache read inside the icall macro: lookups 30.2 → 4.6 in perf, parity
+kept; the Vita package +1.8 MB of code, to weigh on the console) and
+d3d_draw's header copied only up to its used lights (3.0 → 1.3 % of the
+game thread). The release with all of it is built, not on the card yet.
 Session: study/log/2026-11-04.md.
 
 ## Next, in order

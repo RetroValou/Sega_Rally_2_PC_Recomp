@@ -72,7 +72,7 @@ LIFTOPT ?= -O2
 # registers as locals and plain memory accesses in the lift (pcrecomp PCR-23,
 # PCR-24): parity checked on Linux with -O2 (2026-11-01: probe, SALU with
 # gate 1, menus equal to their baselines, build/linux_fast)
-LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN -DRECOMP_NO_ICALL_TRACE
+LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN -DRECOMP_NO_ICALL_TRACE -DRECOMP_LOOKUP_INLINE
 # PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
 # steps, the "[prof] gate:" line); the first PROF build recompiles the exe's files.
 WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
