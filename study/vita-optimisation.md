@@ -622,3 +622,22 @@ an order of size). vitaGL: GPU wait per frame 0.96 → 0.89 ms, its draw calls
 0.99 → 1.05. The title's draw +1.6 ms (33.27 → 34.88) is not explained ❓. The
 picture by eye: not yet reported by the owner ❓. run10 (22:53) stopped at step
 ~1645 without bench.csv: a start cut short, not used.
+
+## The changes of 2026-11-04 (owner away; not run on the console) 🔶
+
+Each checked on Linux (traces equal to traces/gc_*, shots 0 px or as said);
+their gain on the Vita is ❓ until the bench (TODO.md M6 5c). Each can be
+switched off in ux0:data/sr2/options.txt.
+
+| change | where | core | Linux check | switch |
+|---|---|---|---|---|
+| copy n°1 out of d3d_draw | src/dx6/d3d.c | 0 | exact build 0 px | — |
+| .bg pictures as one quad (D14) | src/hle, d3d_native_bg | 0 | 0 px at 640x480, RMSE ≤ 0.38 % elsewhere | native_bg |
+| fields copied with one loop per format | d3d.c copy_all | 1 | 0 px vs before | — |
+| vertices/indices in vitaGL's scratch, buffer objects | gfx_gl.c, hal_vita.c | 1 | held-pointer logic 0 px (SR2_GL_SCRATCH) | scratch |
+| MGameGL's lighting on the render thread (D14) | MGameGL_hle.c, d3d.c | 0 → 1 | 0 px (same bits) | defer_light |
+| one GL program per drawing case | gfx_gl.c | GPU | 0 px | shader_variants |
+| kernel semaphores for the thread wake-ups | gfx_thread.c, hal_vita.c | 0, 1 | render thread 0 px | sema |
+| exe 0x452570 (Game HLE 17) | exe_hle.c | 0 | 0 differ (check) | — |
+| sound: mixer thread → BGM port | hal_vita.c | 2 | — | sound |
+| probe per core; light/wait/busy buckets | prof.c | — | unit test | — |

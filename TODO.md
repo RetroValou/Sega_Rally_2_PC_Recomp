@@ -144,6 +144,21 @@ its context.
       title 36.2 → 37.3; picture by eye still to report). ux0:/sr2_diag.vpk of 1614a71 (the vertex transform in the shader) on arcade: run10
       against run9 (traces/vita_hle_2026-11-03): render wait and the race frame; the
       picture checked by eye (fast build: shots RMSE ≤ 0.08 % on Linux).
+  5c. The packages of 2026-11-04 (owner away; nothing of them run on the console;
+      build/vita_pkg/sr2.vpk release, sr2_diag.vpk fast diag bench). Copy both, then:
+      - diag on arcade (bench): diff with traces/vita_xform_2026-11-04/run11. The bench
+        now runs at the Vita's size (960x544): the title and race are not like for like
+        with run11 (640x480); the trace must still be equal. New `[prof]` lines per
+        core (core 0 guest/wait, core 1 busy/idle/light).
+      - The same with `defer_light=0` in ux0:data/sr2/options.txt: the deferred
+        lighting's gain on core 0 (and its cost on core 1); then `scratch=0`,
+        `shader_variants=0`, `sema=0` one at a time if time allows (each switch's
+        gain; a switch that gains nothing is a candidate for removal).
+      - release by hand: the title at 724x544 and 960x544 (was 4 fps: the .bg
+        composite, now one quad), a race, the sound (new: `sound=0` cuts it), the
+        picture by eye (shader per case, sorted draws, lighting on core 1).
+      - If a package crashes or shows garbage: set the switches to 0 one by one
+        (sound, scratch, native_bg, defer_light, shader_variants, sema) to find which.
   5. build/vita_pkg/sr2.vpk (release) by hand: the title screen after the Title HLE
      and the cleared-Lock fill (2026-11-03; was 159 ms a frame, 145 of them guest).
   6. Still open from before: Options → Device Settings with the pad, the menus « cut ».

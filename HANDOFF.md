@@ -78,7 +78,9 @@ the probe per core, `ux0:data/sr2/options.txt` switches (`sound`, `scratch`,
 the thread wake-ups), the 17th Game HLE routine
 (exe 0x452570, 0 differ), one GL program per drawing
 case in fast builds (src/dx6/README.md: the draws' path), Linux `make FAST=1` (gfx_gl.c had never been built fast
-on Linux). Not run on the console. Session: study/log/2026-11-04.md.
+on Linux). Packages built (build/vita_pkg/sr2.vpk release, sr2_diag.vpk diag+bench), not
+copied (card absent), not run: TODO.md M6 5c lists the tests and the switches.
+Session: study/log/2026-11-04.md.
 
 ## Next, in order
 
