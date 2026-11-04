@@ -118,6 +118,13 @@ The frame gate's clock spin (core 0 at 100 % in the menus) now sleeps to
 0.5 ms before its deadline (harness.c, real clock only; Linux menus: game
 thread 90 → 31 % of a core, still 60 steps a second; lockstep unchanged).
 The release with it is built, not yet on the card.
+Core 0 without the console: the effects sweep (62 of 64 hot roots blocked:
+their writes are read by other game code; nothing large leaves core 0 as it
+is under the single machine lock); the indirect calls' target search was
+~14 % of the game thread (perf, Vita options): PCR-37's cache + the DLL
+glue's, down ~63 %, parity kept; the hot probe builds with the HLE now
+(--hotprobe --fast-inaccuracy); d3d_draw's lighting check reads one copy
+fewer; prof buckets rec/vcopy/lcmp for the next diag run.
 Session: study/log/2026-11-04.md.
 
 ## Next, in order

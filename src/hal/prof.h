@@ -36,6 +36,9 @@ enum {                                  /* where the CPU's time goes */
     PROF_B_LIGHT,                       /* deferred lighting (d3d_defer_light), where the draws run */
     PROF_B_WAIT,                        /* the game's thread waiting for the render thread */
     PROF_B_BUSY,                        /* the render thread carrying out a frame's list (the others inside it) */
+    PROF_B_REC,                         /* d3d_draw on the game's thread: the draw's state recorded (not draw_state) */
+    PROF_B_VCOPY,                       /* d3d_draw: the vertices and indices copied into the job */
+    PROF_B_LCMP,                        /* d3d_draw: a deferred-lit draw's vertices compared with their source */
     PROF_B_COUNT
 };
 

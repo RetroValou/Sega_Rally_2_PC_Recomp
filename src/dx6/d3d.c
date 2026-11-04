@@ -21,6 +21,7 @@
  *   FVF 0x112) lit by the device: Direct3D 3's directional lights, ambient
  *   and material (diffuse part; specular is off in the game). */
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -981,14 +982,23 @@ int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const voi
     return 1;
 }
 
-/* the deferred generation a draw of vbytes at verts gets, or 0 */
+/* the deferred generation a draw of vbytes at verts may get, or 0: inside
+ * the range; whether its vertices still equal their source is asked of
+ * their copy in the job (light_still), one read of guest memory fewer */
 static uint32_t light_of(uint32_t verts, size_t vbytes, uint32_t stride)
 {
     if (!dl.on || stride != 32 || verts < dl.lo || verts + vbytes > dl.hi || ((verts - dl.lo) & 31))
         return 0;
-    if (memcmp(hle_ptr(verts), hle_ptr(dl.src + (verts - dl.lo)), vbytes))
-        return 0;                       /* written since by someone else: as it is */
     return dl.gen;
+}
+/* the job's copy of the vertices (made with no guest code run since the
+ * draw's call: the same bytes) against their source */
+static int light_still(const uint8_t *copy, uint32_t verts, size_t vbytes)
+{
+    PROF_BEGIN(t_lcmp);
+    int same = !memcmp(copy, hle_ptr(dl.src + (verts - dl.lo)), vbytes);   /* else written since by someone else: as it is */
+    PROF_END(PROF_B_LCMP, t_lcmp);
+    return same;
 }
 
 #ifdef SR2_FAST_INACCURACY
@@ -1124,9 +1134,11 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     defaults();
     if (!nv || nv > 65536 || !verts || hal_gfx_ready())
         return;
+    PROF_BEGIN(t_rec);
     uint32_t pos = fvf & 0xe, stride = fvf_size(fvf);
     if (pos != 0x2 && pos != 0x4) {
         once("a vertex format without XYZ or XYZRHW: not drawn");
+        PROF_END(PROF_B_REC, t_rec);
         return;
     }
     if ((fvf & 0x10) && (fvf & 0x40))
@@ -1150,14 +1162,21 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
         lights_now(&j->lights);
     else
         j->lights.n = 0;
+    PROF_END(PROF_B_REC, t_rec);
     draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
     /* the vertices and indices straight from guest memory into the job (one
      * copy: no staging buffer between them and the command list) */
+    PROF_BEGIN(t_vcopy);
     uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, need);
     memcpy(buf, j, sizeof(draw_job));
     memcpy(buf + sizeof(draw_job), hle_ptr(verts), vbytes);
     if (ibytes)
         memcpy(buf + sizeof(draw_job) + vbytes, hle_ptr(idx), ibytes);
+    PROF_END(PROF_B_VCOPY, t_vcopy);
+    if (j->light && !light_still(buf + sizeof(draw_job), verts, vbytes)) {
+        const uint32_t none = 0;
+        memcpy(buf + offsetof(draw_job, light), &none, sizeof none);
+    }
     hal_gfx_job_done();
     target_drawn();
 }

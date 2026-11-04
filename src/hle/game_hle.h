@@ -19,7 +19,11 @@
 #include <stdint.h>
 
 #ifdef RECOMP_ENTER_EXTRA
-#error "the game HLE and the hot probe (hotprobe.h) are not built together"
+#ifndef SR2HP_ENTER
+#error "RECOMP_ENTER_EXTRA set by something other than the hot probe (hotprobe.h)"
+#endif
+#undef RECOMP_ENTER_EXTRA               /* the probe first, then the routine (below) */
+#define SR2_HLE_AFTER_PROBE 1
 #endif
 
 /* sr2-patcher's bgrow in the exe: the native .bg picture (gfx_native.h, not
@@ -51,7 +55,12 @@ int sr2_hle_Title(uint32_t va);                /* src/hle/Title_hle.c, linked in
 #define SR2_HLE_RUN(va) 0
 #endif
 
-#define RECOMP_ENTER_EXTRA(va)                         \
+#ifdef SR2_HLE_AFTER_PROBE
+#define RECOMP_ENTER_EXTRA(va) SR2HP_ENTER(va); SR2_HLE_ENTER(va)
+#else
+#define RECOMP_ENTER_EXTRA(va) SR2_HLE_ENTER(va)
+#endif
+#define SR2_HLE_ENTER(va)                              \
     if (SR2_HLE_HAS(va)) {                             \
         RECOMP_FLAGS_OUT();                            \
         RECOMP_REGS_OUT();                             \

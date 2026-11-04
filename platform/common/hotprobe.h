@@ -117,8 +117,11 @@ static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
 #endif
 
 /* One store and three loads more per function than the normal build, plus
- * the counter; the frame's cleanup is what sees every return. */
-#define RECOMP_ENTER_EXTRA(va) \
+ * the counter; the frame's cleanup is what sees every return. SR2HP_ENTER
+ * is the probe alone: src/hle/game_hle.h puts its routines after it, so a
+ * fast build can be probed too (a routine's native time is its own). */
+#define RECOMP_ENTER_EXTRA(va) SR2HP_ENTER(va)
+#define SR2HP_ENTER(va) \
     static sr2hp_rec _hp_rec = { (va), SR2HP_MODULE }; \
     if (__builtin_expect(!_hp_rec.id, 0)) sr2hp_register(&_hp_rec); \
     SR2FX_DROP_CHECK(); \

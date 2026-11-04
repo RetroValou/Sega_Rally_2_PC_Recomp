@@ -155,6 +155,7 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
     mods[nmods].entry = img->entry;
     nmods++;
     sr2_modules_gen++;
+    recomp_lookup_flush();              /* pcrecomp PCR-37: the dispatch cache */
     if (sr2_module_mapped_hook)
         sr2_module_mapped_hook(stem, img->base, img->span);
     int unresolved = recomp_pe_bind(img, hle_resolve_or_stub);
@@ -179,6 +180,7 @@ void hle_module_unloading(uint32_t base)
             fprintf(stderr, "[sr2] %s DllMain(detach) -> %u; unloaded\n", mods[i].stem, ok);
             mods[i] = mods[--nmods];
             sr2_modules_gen++;
+            recomp_lookup_flush();
             return;
         }
 }

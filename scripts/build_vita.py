@@ -80,8 +80,9 @@ KINDS = {  # the output folder under build/ (each kind's objects kept apart)
     "fast": "vita_fast",
     "fast_diagnostics": "vita_fast_diag",
     "hotprobe": "vita_hot",
+    "fast_hotprobe": "vita_fast_hot",
 }
-BENCH_KINDS = ("normal", "hotprobe", "diagnostics", "fast_diagnostics", "release")
+BENCH_KINDS = ("normal", "hotprobe", "fast_hotprobe", "diagnostics", "fast_diagnostics", "release")
 NAME = "SEGA Rally 2"
 # the only two apps on the console (owner, 2026-11-03): (title ID, title, package name)
 APP_RELEASE = ("SRCH00002", NAME, "sr2.vpk")
@@ -127,10 +128,8 @@ def main() -> int:
 
     kind = ("fast_" if args.fast_inaccuracy else "") + ("diagnostics" if args.diagnostics else "release" if args.release else "")
     kind = kind.rstrip("_") or "normal"
-    if args.hotprobe:
-        if args.fast_inaccuracy:
-            sys.exit("[build_vita] --hotprobe measures the normal build: not with --fast-inaccuracy")
-        kind = "hotprobe"
+    if args.hotprobe:                       # with --fast-inaccuracy: the game HLE's routines timed too
+        kind = "fast_hotprobe" if args.fast_inaccuracy else "hotprobe"
     folder = KINDS[kind]
     if args.bench:
         if kind not in BENCH_KINDS:
