@@ -36,13 +36,14 @@
 unsigned sr2_prof_ablate_mask;
 
 enum { PX_ALL, PX_BLEND, PX_KEY, PX_FOG, PX_TEX, PX_NOZ, PX_COUNT };
-static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock" };
+static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock", "light", "wait", "busy" };
 static const char *const ABL_NAME[PROF_ABL_COUNT] = { "nodraw", "tiny", "notex", "noblend", "nofog", "nodiscard", "nearest", "noreadback", "noblit" };
 static const char *const PX_NAME[PX_COUNT] = { "all", "blend", "key", "fog", "tex", "noz" };
 
 typedef struct {
     uint32_t us;                        /* the frame period */
-    uint32_t b[PROF_B_COUNT];           /* CPU time per bucket */
+    uint32_t b[PROF_B_COUNT];           /* CPU time per bucket, the game's thread (core 0) */
+    uint32_t b1[PROF_B_COUNT];          /* the same, the other threads (the render thread, core 1) */
     uint32_t prof;                      /* the probe's own work (area computation) */
     uint32_t draws, verts, tris, big, nearclip, texups, texbytes;
     uint32_t steps;                     /* simulation steps the gate ran (see sr2_prof_step) */
@@ -81,7 +82,11 @@ uint64_t sr2_prof_now(void)
 
 void sr2_prof_add(int bucket, uint64_t t0)
 {
-    cur.b[bucket] += (uint32_t)(sr2_prof_now() - t0);
+    uint32_t d = (uint32_t)(sr2_prof_now() - t0);
+    if (sr2_prof_main_thread())
+        cur.b[bucket] += d;
+    else
+        cur.b1[bucket] += d;
 }
 
 int sr2_prof_cfg_int(const char *key, int dflt)
@@ -126,7 +131,13 @@ void sr2_prof_init(void)
     cfg.interval = sr2_prof_cfg_int("interval", 120);
     cfg.interval = cfg.interval < 1 ? 1 : cfg.interval > 4096 ? 4096 : cfg.interval;
     cfg.settle = sr2_prof_cfg_int("settle", 30);
+#ifdef SR2_FAST_INACCURACY
+    /* the fast builds draw raw positions (the shader transforms): the screen
+     * share would be wrong, and on the Vita the vertices are in GPU memory */
+    cfg.area = sr2_prof_cfg_int("area", 0);
+#else
     cfg.area = sr2_prof_cfg_int("area", 1);
+#endif
     cfg.csv = sr2_prof_cfg_int("csv", 0);
     cfg.csv = cfg.csv < 0 ? 0 : cfg.csv > 8192 ? 8192 : cfg.csv;
     cfg.sync = sr2_prof_cfg_int("sync", 0);
@@ -253,7 +264,7 @@ static void report(const char *why)
     if (nwin <= 0)
         return;
     uint32_t *us = (uint32_t *)malloc((size_t)nwin * sizeof *us);
-    double sum_us = 0, b[PROF_B_COUNT] = { 0 }, guest = 0, prof = 0, px[PX_COUNT] = { 0 };
+    double sum_us = 0, b[PROF_B_COUNT] = { 0 }, b1[PROF_B_COUNT] = { 0 }, guest = 0, prof = 0, px[PX_COUNT] = { 0 };
     double draws = 0, verts = 0, tris = 0, big = 0, nearclip = 0, texups = 0, texbytes = 0, steps = 0, step_us = 0, step_n = 0;
     int over17 = 0, over34 = 0, over50 = 0;
     if (!us)
@@ -265,7 +276,7 @@ static void report(const char *why)
         sum_us += r->us;
         over17 += r->us > 16667, over34 += r->us > 33333, over50 += r->us > 50000;
         for (int k = 0; k < PROF_B_COUNT; k++)
-            b[k] += r->b[k], acc += r->b[k];
+            b[k] += r->b[k], acc += r->b[k], b1[k] += r->b1[k];
         guest += r->us > acc ? r->us - acc : 0;
         prof += r->prof;
         for (int k = 0; k < PX_COUNT; k++)
@@ -282,11 +293,21 @@ static void report(const char *why)
             ++window_no, why, mode_name(cfg.mode), mask_now(), nwin, 1e6 * n / sum_us,
             sum_us / n * ms, us[nwin / 2] * ms, us[(int)(n * 0.95) < nwin ? (int)(n * 0.95) : nwin - 1] * ms,
             us[(int)(n * 0.99) < nwin ? (int)(n * 0.99) : nwin - 1] * ms, us[nwin - 1] * ms, over17, over34, over50);
-    fprintf(stderr, "[prof] cpu ms/frame: guest %.2f", guest / n * ms);
+    fprintf(stderr, "[prof] core 0 ms/frame: guest %.2f", guest / n * ms);
     for (int k = 0; k < PROF_B_COUNT; k++)
-        fprintf(stderr, " %s %.2f", B_NAME[k], b[k] / n * ms);
+        if (b[k] > 0)
+            fprintf(stderr, " %s %.2f", B_NAME[k], b[k] / n * ms);
     fprintf(stderr, " | probe %.2f\n", prof / n * ms);
-    double wait = b[PROF_B_SWAP] + b[PROF_B_READ] + b[PROF_B_FINISH], frac = wait / sum_us;
+    if (b1[PROF_B_BUSY] > 0) {          /* the render thread: busy, idle, and inside busy */
+        double idle = sum_us > b1[PROF_B_BUSY] ? sum_us - b1[PROF_B_BUSY] : 0;
+        fprintf(stderr, "[prof] core 1 ms/frame: busy %.2f idle %.2f |", b1[PROF_B_BUSY] / n * ms, idle / n * ms);
+        for (int k = 0; k < PROF_B_COUNT; k++)
+            if (k != PROF_B_BUSY && b1[k] > 0)
+                fprintf(stderr, " %s %.2f", B_NAME[k], b1[k] / n * ms);
+        fprintf(stderr, "\n");
+    }
+    double wait = b[PROF_B_SWAP] + b[PROF_B_READ] + b[PROF_B_FINISH] + b1[PROF_B_SWAP] + b1[PROF_B_READ] + b1[PROF_B_FINISH],
+           frac = wait / sum_us;
     fprintf(stderr, "[prof] cpu waits on the gpu (swap+read+finish): %.2f ms = %.0f%% of the frame: %s\n", wait / n * ms,
             100.0 * frac, frac > 0.25 ? "GPU-bound likely" : frac < 0.10 ? "CPU-bound likely" : "mixed");
     fprintf(stderr, "[prof] scene/frame: draws %.0f verts %.0f tris %.0f (>25%% screen %.1f, near-clipped %.0f) texups %.1f (%.2f MB) | screens drawn:",

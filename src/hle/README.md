@@ -79,7 +79,7 @@ probe, arcade, SALU: 0 differ in every module (arcade MGameGL 23.1 M calls with
 
 ## Not Game HLE: the native `.bg` pictures (D14)
 
-`native_bg.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch
+`gfx_native.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch
 of `hle_10131000`: sr2-patcher's bgrow (both builds) skipped in the
 fast-inaccuracy builds (never in `GAMEHLE=check`). The first row hands the
 picture to `src/dx6` (`d3d_native_bg`), which composes it once per picture and
@@ -94,3 +94,21 @@ at 640x480: traces equal and every shot 0 px different from traces/gc_*; menus
 at 1280x720 and 1024x768 (SR2.CFG put by a test scenario) with a title shot:
 traces equal, the title RMSE 0.19 % / 0.38 % (368 / 1 388 pixels over 3 %, the
 GPU's filtering against the CPU Blt's), the other shots 0 px.
+
+## Not Game HLE: MGameGL's lighting on the render thread (D14)
+
+`MGameGL_hle.c` with `SR2_DEFER_LIGHT` (gfx_native.h): `hle_cce0` copies the
+list's 32-byte source vertices whole into the output array (unlit) and hands a
+snapshot of what 0x1000c5f0 / 0x1000c2d0 read (the light direction, the
+parameters at [BASE+0x129ac], MXCSR, the point lights' table, matrix, bounds)
+to `d3d_defer_light`. The draw (MGameD3D's strip method, FVF 0x1e2) whose
+vertices lie in that array and still equal their source (memcmp on core 0) is
+lit in its own copy by `light_vertex`, where the draw runs (the render
+thread: core 1 on the Vita), with the routines' single-precision operations in
+their order: the same bits. Not written any more: the lights' weights (+0x38),
+the turned normal at [BASE+0x12960], the vertex pointers at BASE+0x129a0.
+Switch: `defer_light` (options.txt / SR2_OPT_DEFER_LIGHT=0).
+
+Proof (Linux, build/linux_hle, 2026-11-04): arcade (with and without
+SR2_GFX_THREAD=1), SALU, probe, menus: traces equal to traces/gc_* and every
+shot 0 px different; the same with SR2_OPT_DEFER_LIGHT=0.

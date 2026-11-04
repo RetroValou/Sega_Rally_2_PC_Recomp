@@ -6,7 +6,7 @@
  * loop with it; what it computes is in the patcher's own notes (asm/README.md,
  * « bgrow.asm »). The C below is written from that description and the lift. */
 #include "hle_common.h"
-#include "native_bg.h"
+#include "gfx_native.h"
 
 /* a 565 pixel as XRGB8888, each field's high bits repeated into its low ones */
 static inline uint32_t px565(uint32_t p)
@@ -29,15 +29,17 @@ static int hle_10131000(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
 #ifdef SR2_NATIVE_BG
-    /* native (native_bg.h), whatever the sizes: the first row (edx at the
+    /* native (gfx_native.h), whatever the sizes: the first row (edx at the
      * lock's surface, the description's +0x24; the rows left at esp+0x14 are
      * the height then) hands the picture to src/dx6, every row advances ebx
      * by the row as the routine does; nothing written to the lock */
-    if (g_edx == MEM32(sp + 0x1c + 0x24))
-        d3d_native_bg(g_ebx, g_eax >> 1, MEM32(sp + 0x14), g_eax, 1);
-    g_ebx += g_eax;
-    g_esp = sp + 4;
-    return 1;
+    if (GFX_NATIVE_ON("native_bg")) {
+        if (g_edx == MEM32(sp + 0x1c + 0x24))
+            d3d_native_bg(g_ebx, g_eax >> 1, MEM32(sp + 0x14), g_eax, 1);
+        g_ebx += g_eax;
+        g_esp = sp + 4;
+        return 1;
+    }
 #endif
     const uint32_t eax = g_eax, ebx = g_ebx, edx = g_edx, desc = sp + 0x1c, n = eax >> 1;
     if (MEM32(desc + 0xc) != n)

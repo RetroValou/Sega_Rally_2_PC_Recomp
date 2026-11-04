@@ -22,8 +22,8 @@
 #error "the game HLE and the hot probe (hotprobe.h) are not built together"
 #endif
 
-/* sr2-patcher's bgrow in the exe: the native .bg picture (native_bg.h), not
- * a Game HLE routine and not in check builds */
+/* sr2-patcher's bgrow in the exe: the native .bg picture (gfx_native.h, not
+ * a Game HLE routine and not in check builds: gfx_native.h) */
 #ifndef SR2_GAME_HLE_CHECK
 #define SR2_HLE_BG_EXE(va) ((va) == 0x0063B030u)
 #else

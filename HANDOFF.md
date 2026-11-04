@@ -72,8 +72,9 @@ drawn natively in fast builds (sr2-patcher's bgrow composite skipped; Linux trac
 equal, shots 0 px at 640x480, RMSE ≤ 0.38 % at other sizes); the bench at the
 Vita's size. Then the vertices without copies (one loop per format; on the
 Vita written in vitaGL's scratch pool, drawn through buffer objects), the
-sound on core 2, `ux0:data/sr2/options.txt` switches (`sound`, `scratch`).
-Not run on the console. Session: study/log/2026-11-04.md.
+sound on core 2, MGameGL's vertex lighting on the render thread (same bits),
+the probe per core, `ux0:data/sr2/options.txt` switches (`sound`, `scratch`,
+`native_bg`, `defer_light`). Not run on the console. Session: study/log/2026-11-04.md.
 
 ## Next, in order
 

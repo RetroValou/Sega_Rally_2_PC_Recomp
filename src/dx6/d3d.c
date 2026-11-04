@@ -592,7 +592,7 @@ static void write_job(const void *data)
 
 /* The .bg pictures drawn natively (rules.md « Graphics that give up
  * authenticity », docs/design.md D14; only the fast-inaccuracy builds call
- * d3d_native_bg, from sr2-patcher's bgrow skipped: src/hle/native_bg.h).
+ * d3d_native_bg, from sr2-patcher's bgrow skipped: src/hle/gfx_native.h).
  * sr2-patcher draws a 640x480 picture into a locked back buffer of another
  * size by composing it on the CPU at the picture's scale (the picture in the
  * middle, side areas carrying a sliver of it, bands of its first and last
@@ -898,6 +898,7 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
  * the same arithmetic in the same order either way. */
 typedef struct {
     uint32_t prim, fvf, nv, ni, stride, pos, has_idx, tw, th;
+    uint32_t light;                     /* d3d_defer_light's generation to light the vertices with, or 0 */
     float vx, vy, vw, vh, clip[4];
     float wvp[16], wv[16], world[16];
     lightset lights;
@@ -934,6 +935,58 @@ static void shader_xform(const draw_job *j, hal_draw_state *s)
     }
 }
 #endif
+
+/* Lighting deferred to where the draws run (src/hle/gfx_native.h,
+ * d3d_defer_light; fast-inaccuracy builds only call it). The game's thread
+ * keeps the range of guest memory the vertex loop left unlit and where it
+ * copied it from (dl); the render thread keeps the lighting's inputs of the
+ * latest such loop (lcur), sent in order with the draws (light_job). A draw
+ * whose vertices lie in the range and still equal their source is lit in
+ * its own copy, before anything reads it; any other draw is left alone. */
+static struct { int on; uint32_t lo, hi, src, gen; } dl;
+static struct { uint32_t gen; void (*fn)(const void *, uint8_t *); uint8_t *snap; size_t cap; } lcur;
+typedef struct { uint32_t gen, n; void (*fn)(const void *, uint8_t *); } light_hdr;
+
+static void light_job(const void *data)
+{
+    const light_hdr *h = (const light_hdr *)data;
+    if (lcur.cap < h->n) {
+        free(lcur.snap);
+        lcur.snap = (uint8_t *)malloc(h->n);
+        lcur.cap = lcur.snap ? h->n : 0;
+    }
+    if (!lcur.snap) {
+        lcur.gen = 0;
+        return;
+    }
+    memcpy(lcur.snap, h + 1, h->n);
+    lcur.gen = h->gen, lcur.fn = h->fn;
+}
+
+int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
+                    const void *snap, uint32_t n)
+{
+    dl.on = 0;
+    if (hal_gfx_ready() || !fn || hi <= lo)
+        return 0;
+    once("vertices lit where the draws run (fast-inaccuracy: MGameGL's lighting deferred)");
+    light_hdr *h = (light_hdr *)hal_gfx_job_space(light_job, sizeof *h + n);
+    h->gen = ++dl.gen ? dl.gen : ++dl.gen, h->n = n, h->fn = fn;
+    memcpy(h + 1, snap, n);
+    hal_gfx_job_done();
+    dl.on = 1, dl.lo = lo, dl.hi = hi, dl.src = src;
+    return 1;
+}
+
+/* the deferred generation a draw of vbytes at verts gets, or 0 */
+static uint32_t light_of(uint32_t verts, size_t vbytes, uint32_t stride)
+{
+    if (!dl.on || stride != 32 || verts < dl.lo || verts + vbytes > dl.hi || ((verts - dl.lo) & 31))
+        return 0;
+    if (memcmp(hle_ptr(verts), hle_ptr(dl.src + (verts - dl.lo)), vbytes))
+        return 0;                       /* written since by someone else: as it is */
+    return dl.gen;
+}
 
 #ifdef SR2_FAST_INACCURACY
 /* the fast builds' vertices are their fields copied (the shader transforms):
@@ -982,6 +1035,13 @@ static void draw_run(const void *data)
     const uint8_t *raw = (const uint8_t *)(j + 1);
     const uint16_t *idx = j->has_idx ? (const uint16_t *)(raw + (size_t)j->nv * j->stride) : NULL;
     uint32_t fvf = j->fvf, pos = j->pos;
+    if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
+        PROF_BEGIN(t_light);
+        uint8_t *w = (uint8_t *)(uintptr_t)raw;
+        for (uint32_t i = 0; i < j->nv; i++)
+            lcur.fn(lcur.snap, w + (size_t)i * 32);
+        PROF_END(PROF_B_LIGHT, t_light);
+    }
     PROF_BEGIN(t_xform);
     uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
     uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
@@ -1072,6 +1132,7 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     draw_job *j = &hdr;
     j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = idx ? ni : 0, j->stride = stride, j->pos = pos;
     j->has_idx = idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+    j->light = light_of(verts, vbytes, stride);
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     if (pos == 0x2 && wvp_dirty) {

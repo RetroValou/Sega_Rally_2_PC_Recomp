@@ -167,7 +167,8 @@ frames (`interval`), each starting with `[prof]`:
 
 ```
 [prof] #3 (window) mode=none mask=0x0 frames=120 fps=23.41 | frame ms avg 42.7 p50 41.9 p95 55.2 p99 61.0 max 70.3 | over 16.7: 120, 33.3: 118, 50: 20
-[prof] cpu ms/frame: guest 18.20 xform 3.10 draw 2.20 clear 0.10 conv 1.40 texup 1.00 read 4.50 write 2.00 finish 0.00 blit 0.30 swap 9.10 | probe 0.40
+[prof] core 0 ms/frame: guest 18.20 conv 1.40 write 0.60 sleep 0.10 wait 2.00 | probe 0.40
+[prof] core 1 ms/frame: busy 9.90 idle 32.80 | xform 2.00 light 1.80 draw 1.20 conv 0.40 texup 1.00 blit 0.30 swap 3.10
 [prof] cpu waits on the gpu (swap+read+finish): 13.60 ms = 32% of the frame: GPU-bound likely
 [prof] scene/frame: draws 412 verts 5120 tris 1890 (>25% screen 6.0, near-clipped 12) texups 3.0 (0.04 MB) | screens drawn: all 3.41 blend 1.20 key 0.80 fog 2.10 tex 2.90 noz 0.30
 ```
@@ -177,8 +178,14 @@ frames (`interval`), each starting with `[prof]`:
 - **Frame**: the period between two presents, in wall-clock microseconds
   (`sceKernelGetProcessTimeWide`), with percentiles and the count of frames
   over 16.7, 33.3 and 50 ms. The time spent printing is never in a frame.
-- **cpu ms/frame**: where the CPU's time goes. `guest` is the rest: the lifted
-  game and win32hle (wall-clock, locks included). `xform` is `d3d_draw`'s
+- **core 0 / core 1 ms/frame** (per core since 2026-11-04; before, the
+  render thread's buckets were taken off the game's `guest`, which came out
+  too small): where each core's time goes, buckets with time only. Core 0 is
+  the game's thread: `guest` is the rest of its frame, the lifted game and
+  win32hle (wall-clock, locks included), `wait` its waits for the render
+  thread. Core 1 is the render thread: `busy` the time it carries out the
+  frame's list, `idle` the rest; inside `busy`, `light` the deferred lighting
+  (src/hle/gfx_native.h), and the buckets below. `xform` is `d3d_draw`'s
   vertex work, `draw` the GL state and submission, `conv` the CPU pixel
   conversions (textures, Lock, Unlock), `texup` the texture uploads, `read`
   `glReadPixels` of the 640x480 target (it waits for the GPU), `write` the

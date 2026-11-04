@@ -6,8 +6,10 @@
  *
  * What it measures (README of platform/vita, "Profiling"):
  * - the frame period, present to present, with min / avg / p50 / p95 / p99 / max;
- * - where the CPU's wall time goes, per frame, in buckets (PROF_B_*): the
- *   rest of the frame is "guest" (the lifted game and win32hle);
+ * - where the CPU's wall time goes, per frame, in buckets (PROF_B_*), kept
+ *   apart per core: the game's thread (core 0: the rest of its frame is
+ *   "guest", the lifted game and win32hle) and the others (core 1, the
+ *   render thread: its busy time and what it spent it on);
  * - what the scene asks of the GPU: draws, vertices, triangles, and the
  *   screen area submitted (in screens of 640x480: the overdraw), split by
  *   state (blended, colour-keyed, fogged, textured, no depth test);
@@ -31,6 +33,9 @@ enum {                                  /* where the CPU's time goes */
     PROF_B_SWAP,                        /* the swap: waits for a free buffer (GPU-bound) */
     PROF_B_SLEEP,                       /* the game's thread asleep: sched_yield, usleep (win32hle's waits, Sleep) */
     PROF_B_LOCK,                        /* the game's thread waiting for a mutex (win32hle's machine lock) */
+    PROF_B_LIGHT,                       /* deferred lighting (d3d_defer_light), where the draws run */
+    PROF_B_WAIT,                        /* the game's thread waiting for the render thread */
+    PROF_B_BUSY,                        /* the render thread carrying out a frame's list (the others inside it) */
     PROF_B_COUNT
 };
 

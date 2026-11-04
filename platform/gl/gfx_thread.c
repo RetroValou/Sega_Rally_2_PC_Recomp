@@ -25,6 +25,7 @@
 #include "gfx_gl.h"
 #include "gl_host.h"
 #include "hal.h"
+#include "prof.h"
 
 #ifndef SR2_GFX_THREAD_DEFAULT
 #define SR2_GFX_THREAD_DEFAULT 0
@@ -185,7 +186,9 @@ static void *render_thread(void *arg)
         int k = handed;
         handed = -1, drawing = 1;
         pthread_mutex_unlock(&lock);
+        PROF_BEGIN(t_busy);
         carry_out(&lists[k]);
+        PROF_END(PROF_B_BUSY, t_busy);
         doing_op = -1;
         lists_done++;
         pthread_mutex_lock(&lock);
@@ -224,6 +227,7 @@ static void hand_over(int wait)
 {
     struct timespec t0, t1;
     start();
+    PROF_BEGIN(t_wait);
     clock_gettime(CLOCK_MONOTONIC, &t0);
     pthread_mutex_lock(&lock);
     sr2_waiting_render = 1;
@@ -238,6 +242,7 @@ static void hand_over(int wait)
     pthread_mutex_unlock(&lock);
     clock_gettime(CLOCK_MONOTONIC, &t1);
     sr2_render_wait_us += (uint64_t)(((int64_t)t1.tv_sec - t0.tv_sec) * 1000000 + ((int64_t)t1.tv_nsec - t0.tv_nsec) / 1000);
+    PROF_END(PROF_B_WAIT, t_wait);
 }
 
 /* ---- hal.h ---- */

@@ -1,0 +1,45 @@
+/* gfx_native.h — graphics drawn natively instead of by the target's code
+ * (rules.md « Graphics that give up authenticity », docs/design.md D14), in
+ * the fast-inaccuracy builds only (never in check builds, SR2_GAME_HLE_CHECK).
+ * Each can be switched off at run time (hal_option: the Vita's options.txt,
+ * Linux's SR2_OPT_<NAME>=0), which runs the target's code instead.
+ *
+ * - native_bg: sr2-patcher's bgrow (the exe's 0x63b030, Title.dll's
+ *   0x10131000, at each row of a .bg picture's copy into the locked back
+ *   buffer) skipped; src/dx6 draws the picture as one textured quad at the
+ *   next Unlock of the target, at any picture size.
+ * - defer_light: MGameGL's vertex loop 0x1000cce0 copies the source vertices
+ *   unlit and hands the lighting's inputs to src/dx6; the render thread (core
+ *   1 on the Vita) lights the draw's own copy of those vertices, with the
+ *   same arithmetic, when the draw's vertices are still those copied. */
+#ifndef SR2_GFX_NATIVE_H
+#define SR2_GFX_NATIVE_H
+#include <stdint.h>
+#include "hal.h"
+#if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
+#define SR2_NATIVE_BG 1
+#define SR2_DEFER_LIGHT 1
+#endif
+
+/* an option read once (hal_option) */
+#define GFX_NATIVE_ON(name)                     \
+    ({                                          \
+        static int on_ = -1;                    \
+        if (on_ < 0)                            \
+            on_ = hal_option(name, 1) != 0;     \
+        on_;                                    \
+    })
+
+/* src/dx6/d3d.c: the picture at guest address src (565 rows of `stride`
+ * bytes, w x h), drawn at the next Unlock of the render target in place of
+ * what the lock's memory holds; blurred: the side bars carry the picture
+ * blurred and dimmed (Title.dll's screens), else its corner pixel (the
+ * exe's). */
+void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int blurred);
+/* src/dx6/d3d.c: the 32-byte vertices at [lo, hi) of guest memory are a copy
+ * of those at src, unlit; a later draw of a part of them still equal to src
+ * gets fn(snap, vertex) on each vertex of its own copy, where the draw runs.
+ * snap (n bytes) is copied. 0: not taken (no display): light them now. */
+int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
+                    const void *snap, uint32_t n);
+#endif

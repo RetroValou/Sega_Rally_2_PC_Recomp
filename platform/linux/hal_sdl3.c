@@ -32,6 +32,17 @@ static void SDLCALL audio_more(void *ud, SDL_AudioStream *s, int additional, int
     }
 }
 
+int hal_option(const char *name, int def)
+{
+    char key[64] = "SR2_OPT_";
+    size_t k = strlen(key);
+    for (; *name && k + 1 < sizeof key; name++)
+        key[k++] = (char)(*name >= 'a' && *name <= 'z' ? *name - 32 : *name);
+    key[k] = 0;
+    const char *v = getenv(key);
+    return v && *v ? atoi(v) : def;
+}
+
 /* the GL renderer's scratch memory (gl_host.h): none by default (client
  * arrays, as before); SR2_GL_SCRATCH=1 hands out a ring of host memory, which
  * runs the Vita's no-copy path of gfx_gl.c (the held draws keep pointers)

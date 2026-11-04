@@ -202,6 +202,11 @@ int sr2_vita_option(const char *name, int def)
     return def;
 }
 
+int hal_option(const char *name, int def)
+{
+    return sr2_vita_option(name, def);
+}
+
 /* gfx_gl.c's vertices and indices straight into vitaGL's scratch pool (the
  * memory it copies client arrays into, kept three frames): `scratch=0` in
  * options.txt draws from client arrays as before */
