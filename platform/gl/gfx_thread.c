@@ -483,6 +483,11 @@ static void prewarm_job(const void *data)
     gfxgl_prewarm();
 }
 
+int hal_gfx_direct(void)
+{
+    return gfxgl_direct();                      /* a setting fixed at start: any thread */
+}
+
 void hal_gfx_prewarm(void)
 {
     static int asked;

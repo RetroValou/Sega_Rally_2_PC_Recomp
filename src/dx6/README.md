@@ -47,6 +47,17 @@ made or released (a stage load). arcade: 60-180 KB a frame not copied,
 1 000-1 200 meshes a course; SALU 1 545 (2.9 MB kept); traces and shots equal
 to `freeze=0`. `SR2_FZ_HIDE=1` (a diagnostic) leaves the changed ones undrawn.
 
+The Vita's `msaa` option (2 or 4, 4 by default since 2026-11-05, owner; 0 as
+before): vitaGL's display multisampled, and a race's frames (a frame that
+starts by clearing the whole picture and follows one with 3D draws) drawn
+straight on the display, centred 1:1, without the framebuffer object and the
+present's blit; the menus and screens that draw over their former frame keep
+the object (the display's buffers alternate). A Lock of the target is then not
+read back (the game covers the whole picture: the .bg loader, the logos).
+Linux's `SR2_GL_DIRECT=1` runs the same path without multisampling for a test:
+menus 9/9 shots equal, races RMSE ≤ 0.26 % (the window's depth buffer), traces
+equal.
+
 The drawing programs (fast builds: one per case) made by a former start are
 made again at the first loading picture (`hal_gfx_prewarm`, from
 `d3d_native_bg`), not at their first draw: platform/gl keeps their list (the

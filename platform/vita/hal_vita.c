@@ -69,6 +69,13 @@ static void shader_cache_folders(void)
 void sr2_ui_progress(int done, int total);
 void sr2_ui_done(void);
 
+static int direct;                     /* hal_init: the msaa option */
+
+int gl_host_direct(void)
+{
+    return direct ? 2 : 0;                     /* multisampled */
+}
+
 const char *gl_host_shaders_marker(void)
 {
     return PORT_DIR "/shaders_" SR2_TITLE_ID ".ok";
@@ -95,7 +102,13 @@ int hal_init(const char *title)
     /* vitaGL's garbage collector thread on core 2 with the other threads
      * (cores.c): by default it may run on any core, the game's included */
     vglSetupGarbageCollector(0x10000100, SCE_KERNEL_CPU_MASK_USER_2);
-    vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    /* `msaa` (options.txt; owner, 2026-11-05: 4 first): the display's
+     * multisampling, the picture then drawn straight on it (gl_host_direct) */
+    const int msaa = sr2_vita_option("msaa", 4);
+    direct = msaa == 2 || msaa == 4;
+    vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024,
+                    msaa == 4 ? SCE_GXM_MULTISAMPLE_4X : msaa == 2 ? SCE_GXM_MULTISAMPLE_2X : SCE_GXM_MULTISAMPLE_NONE);
+    fprintf(stderr, "[hal] msaa %dx: %s\n", direct ? msaa : 0, direct ? "drawn straight on the display" : "through a framebuffer object");
     shader_cache_folders();
     /* the swap waits for the screen's refresh (owner, 2026-11-05: frames on
      * at even lengths, no tearing); the game's own 60 Hz gate then follows

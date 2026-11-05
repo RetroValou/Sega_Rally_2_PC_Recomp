@@ -9,6 +9,7 @@
 #define GFXGL_MAX_TEX 4096              /* texture ids 1..GFXGL_MAX_TEX-1 */
 
 int gfxgl_ready(void);
+int gfxgl_direct(void);
 void gfxgl_target(uint32_t w, uint32_t h);
 void gfxgl_texture(int id, int w, int h, const uint8_t *rgba);
 void gfxgl_texture_free(int id);

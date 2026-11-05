@@ -180,6 +180,16 @@ const char *gl_host_program_path(void)        /* gl_host.h: none unless SR2_PROG
     return p && *p ? p : NULL;
 }
 
+int gl_host_direct(void)                      /* gl_host.h: the framebuffer object, unless SR2_GL_DIRECT=1 (a test) */
+{
+    static int d = -1;
+    if (d < 0) {
+        const char *e = getenv("SR2_GL_DIRECT");
+        d = e && *e == '1';
+    }
+    return d;
+}
+
 const char *gl_host_shaders_marker(void)      /* gl_host.h: no start-up compilation here */
 {
     return NULL;
@@ -239,7 +249,7 @@ int hal_init(const char *title)
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1);
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
-    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 0);
+    SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, gl_host_direct() ? 24 : 0);   /* drawn on the window (a test): its own depth */
     window = SDL_CreateWindow(title, 640, 480, SDL_WINDOW_RESIZABLE | (headless ? 0 : SDL_WINDOW_OPENGL));
     const char *fake = getenv("SR2_FAKE_PAD");
     if (fake && *fake == '1') {                         /* a virtual gamepad, to test the joystick path */

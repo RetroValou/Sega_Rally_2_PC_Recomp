@@ -162,5 +162,8 @@ void hal_gfx_sync(void);
 /* the drawing programs a former start made, made now ahead of their first
  * draw (once; src/dx6 calls it at a loading picture, where the game waits) */
 void hal_gfx_prewarm(void);
+/* 1 when the picture is drawn straight on the display (the Vita's `msaa`):
+ * then a Lock of the target is not read back (hal_gfx_read gives black) */
+int hal_gfx_direct(void);
 
 #endif

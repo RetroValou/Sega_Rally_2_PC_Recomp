@@ -584,6 +584,10 @@ void d3d_surface_locked(uint32_t s)
         PROF_END(PROF_B_CONV, t_fill);
         return;
     } else {
+        if (hal_gfx_direct()) {                 /* drawn on the display (multisampled): not read back */
+            once("a Lock of the target: not read back (the picture is drawn on the display, msaa)");
+            return;
+        }
         /* SR2_LOCKLOG=1 (a diagnostic): each read back, its present and the
          * guest function that locked the target */
         static int lock_log = -1;

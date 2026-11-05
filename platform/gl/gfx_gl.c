@@ -293,6 +293,11 @@ static int current(void)
     return state == 1 && gl_host_current();
 }
 
+int gfxgl_direct(void)
+{
+    return gl_host_direct() == 2;               /* multisampled: no read back */
+}
+
 int gfxgl_ready(void)
 {
     return current() ? 0 : -1;
@@ -334,16 +339,55 @@ void gfxgl_texture_free(int id)
     }
 }
 
+/* Where the game's picture is drawn: the framebuffer object (then shown by
+ * the present's blit), or straight on the display (gl_host_direct: the Vita
+ * with multisampling), centred, 1:1, when the game's size fits in it; ox, oy
+ * its corner there (GL's, from the bottom left). Only a frame that starts by
+ * clearing the whole picture and follows one with 3D draws (a race) goes on
+ * the display: the display's buffers alternate, so a screen that draws over
+ * its former frame (the menus, the records) keeps the framebuffer object. The
+ * frame's choice is made at its first call (frame_mode: 0 undecided, 1 the
+ * object, 2 the display). */
+static int ox, oy, frame_mode, frame_3d, last_3d;
+static void frame_decide(int full_clear)
+{
+    if (frame_mode)
+        return;
+    frame_mode = gl_host_direct() && full_clear && last_3d ? 2 : 1;
+}
+
+static GLuint draw_fb(void)
+{
+    int ww = (int)tw, wh = (int)th;
+    if (!frame_mode)
+        frame_decide(0);
+    if (frame_mode == 2) {
+        gl_host_size(&ww, &wh);
+        if ((int)tw <= ww && (int)th <= wh) {
+            ox = (ww - (int)tw) / 2, oy = (wh - (int)th) / 2;
+            return 0;
+        }
+    }
+    ox = oy = 0;
+    return fbo;
+}
+
+static void bind_target(void)
+{
+    p_glBindFramebuffer(GL_FRAMEBUFFER, draw_fb());
+    glViewport(ox, oy, tw, th);
+}
+
 void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z)
 {
     FLUSH_HELD();
     if (!current())
         return;
     forget();
-    p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, tw, th);
+    frame_decide((flags & 1) && x1 <= 0 && y1 <= 0 && x2 >= (int)tw && y2 >= (int)th);
+    bind_target();
     glEnable(GL_SCISSOR_TEST);
-    glScissor(x1, th - y2, x2 - x1, y2 - y1);
+    glScissor(x1 + ox, (int)th - y2 + oy, x2 - x1, y2 - y1);
     glClearColor((float)(argb >> 16 & 255) / 255.0f, (float)(argb >> 8 & 255) / 255.0f, (float)(argb & 255) / 255.0f,
                  (float)(argb >> 24) / 255.0f);
     glClearDepth(z);
@@ -782,18 +826,22 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
 #endif
     int full = !gc.valid;
     if (full) {                         /* after anything else: the draw's whole state */
-        p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+        p_glBindFramebuffer(GL_FRAMEBUFFER, draw_fb());
         glEnable(GL_SCISSOR_TEST);
         for (int a = A_POS; a <= A_FOG; a++)
             p_glEnableVertexAttribArray((GLuint)a);
         gc.tex = 0;
         gc.valid = 1;
     }
-    if (full || gc.vp[0] || gc.vp[1] || gc.vp[2] != (int)tw || gc.vp[3] != (int)th) {
-        glViewport(0, 0, tw, th);
-        gc.vp[0] = gc.vp[1] = 0, gc.vp[2] = (int)tw, gc.vp[3] = (int)th;
+    if (full)
+        (void)draw_fb();                        /* ox, oy for this frame's target */
+    if (s->xform == 1)
+        frame_3d = 1;
+    if (full || gc.vp[0] != ox || gc.vp[1] != oy || gc.vp[2] != (int)tw || gc.vp[3] != (int)th) {
+        glViewport(ox, oy, tw, th);
+        gc.vp[0] = ox, gc.vp[1] = oy, gc.vp[2] = (int)tw, gc.vp[3] = (int)th;
     }
-    int sc[4] = { s->vp_x, (int)th - s->vp_y - s->vp_h, s->vp_w, s->vp_h };
+    int sc[4] = { s->vp_x + ox, (int)th - s->vp_y - s->vp_h + oy, s->vp_w, s->vp_h };
     if (PROF_ABL(PROF_ABL_TINY))
         sc[0] = sc[1] = 0, sc[2] = sc[3] = 1;
     if (full || memcmp(sc, gc.sc, sizeof sc)) {
@@ -1105,9 +1153,17 @@ void gfxgl_read(uint8_t *rgba)
         return;
     }
     forget();
-    p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+    const GLuint fb = draw_fb();
+    if (fb == 0 && gl_host_direct() == 2) {     /* (not in a menu: those frames keep the object) */     /* on the display, multisampled: not read back */
+        static int said;
+        if (!said++)
+            fprintf(stderr, "[gfx] the picture is drawn on the display: a read back gives black\n");
+        memset(rgba, 0, (size_t)tw * th * 4);
+        return;
+    }
+    p_glBindFramebuffer(GL_FRAMEBUFFER, fb);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
-    glReadPixels(0, 0, (GLsizei)tw, (GLsizei)th, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    glReadPixels(ox, oy, (GLsizei)tw, (GLsizei)th, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     /* GL's rows go up from the bottom: the caller's go down */
     static uint8_t *row;
     static size_t row_size;
@@ -1146,8 +1202,7 @@ void gfxgl_write(const uint8_t *rgba)
         glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
         glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, tw, th, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     }
-    p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
-    glViewport(0, 0, tw, th);
+    bind_target();
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -1181,6 +1236,22 @@ void gfxgl_present(void)
         PROF_END(PROF_B_FINISH, t_fin);
     }
 #endif
+    const int on_display = draw_fb() == 0;
+    last_3d = frame_3d, frame_3d = 0, frame_mode = 0;   /* the next frame decides again */
+    if (on_display) {                           /* drawn on the display: shown as it is */
+        PROF_BEGIN(t_swap0);
+        gl_host_swap();
+        PROF_END(PROF_B_SWAP, t_swap0);
+        int ww = (int)tw, wh = (int)th;         /* the next frame's bars black (the game clears its own part) */
+        gl_host_size(&ww, &wh);
+        p_glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glDisable(GL_SCISSOR_TEST);
+        glViewport(0, 0, ww, wh);
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+        forget();
+        return;
+    }
     PROF_BEGIN(t_blit);
     int ww = (int)tw, wh = (int)th;
     gl_host_size(&ww, &wh);

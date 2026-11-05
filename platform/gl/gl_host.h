@@ -42,6 +42,12 @@ const char *gl_host_program_path(void);
 /* the file that says every drawing program was made once with these shaders'
  * text (gfxgl_compile_all), or NULL: no such start-up step on this platform */
 const char *gl_host_shaders_marker(void);
+/* the picture drawn straight on the display (no framebuffer object, so that
+ * the display's multisampling applies; the Vita's `msaa` option), when the
+ * game's size fits in it: 2 multisampled (not read back), 1 not (a test:
+ * Linux's SR2_GL_DIRECT=1, read back from the display); 0: through the
+ * framebuffer object, as before */
+int gl_host_direct(void);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);
