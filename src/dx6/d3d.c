@@ -1163,7 +1163,7 @@ static struct {                                 /* the render thread */
     uint32_t vb, ib, v, i;
 } fz_store[FZ_IDS];
 static size_t fz_bytes;
-static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, ids; } fz_stat;
+static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids; } fz_stat;
 
 static int freeze_on(void)
 {
@@ -1222,6 +1222,11 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     e->last = fz_frame;
     if (e->mobile)
         return;
+    if (e->id && fz_dirty[e->id] == 2) {        /* no room for its copy: copied at every draw, as before */
+        fz_stat.full++;
+        e->id = 0, e->mobile = 1;
+        return;
+    }
     if (e->id && fz_dirty[e->id]) {             /* its bytes changed: not scenery, copied from now on */
         fz_stat.dirty++;
         e->id = 0, e->mobile = 1;
@@ -1259,7 +1264,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     if (j->fz_mode == 1) {                      /* keep a copy (within the budget) */
         uint8_t *c = fz_bytes + vb + ib <= (size_t)budget * 1024 ? (uint8_t *)malloc(vb + ib) : NULL;
         if (!c) {
-            fz_dirty[j->fz_id] = 1;             /* no room: the game's thread copies it as before */
+            fz_dirty[j->fz_id] = 2;             /* no room: the game's thread copies it as before */
             return raw;
         }
         memcpy(c, raw, vb + ib);
@@ -1626,9 +1631,9 @@ void d3d_present(void)
         vstat_frame();
 #ifdef SR2_FAST_INACCURACY
     if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
-        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%zu KB kept), %u found changed\n",
+        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room\n",
                 fz_frame, fz_stat.frozen_b / 600.0 / 1024, fz_stat.kept_b / 600.0 / 1024, fz_stat.copied_b / 600.0 / 1024,
-                fz_next - 1, fz_bytes / 1024, fz_stat.dirty);
+                fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full);
         fz_stat.frozen_b = fz_stat.kept_b = fz_stat.copied_b = 0;
     }
 #endif

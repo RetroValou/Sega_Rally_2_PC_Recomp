@@ -142,6 +142,15 @@ function either. Check: arcade 2 097 152 calls (46 203 declined), SALU
 1 048 576, 0 differ; GAMEHLE=1 probe, menus, arcade, SALU traces and shots
 equal, gate 1 24/24 (traces/m6_*).
 
+On the PS Vita, `e30_batch` puts four sphere centres at a time through the
+matrix on NEON (2026-11-05, owner), only where no denormal can arise (every
+factor zero or at least 2^-51, every translation zero or at least 2^-103:
+NEON flushes denormals where the scalar VFP keeps them); any other lane is the
+scalar code. The same multiplies and adds in the same order: the same bits.
+The diagnostics app (SR2_DIAG) computes each NEON lane again in scalar and logs
+« verdicts on NEON: N centres, D differ ». Linux has no NEON: there the scalar
+code runs (check arcade 0 differ, traces equal, traces/nn_*).
+
 ## Not Game HLE: the native `.bg` pictures (D14)
 
 `gfx_native.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch

@@ -936,3 +936,28 @@ traces/vita_probe_2026-11-05/run23 (+ run23_log, hot23.txt), race 2500-15000, tr
    call when nothing reads them); ~0.7-1 ms on all the lifted code; last (owner).
 Taken out of the plan (owner): the link order of the hot functions (B5) and not drawing
 the objects wholly in the fog.
+
+## run24 on the console (395cd69: frozen scenery, the pad, the grid pass, MGameD3D, the cache) ✅
+
+traces/vita_probe_2026-11-05/run24 (+ hot24.txt; the release's first start after it:
+rel395_log/), race 2500-15000, traces equal to run23:
+
+| | run23 | run24 |
+|---|---|---|
+| frame mean / p50 / p90 (ms) | 15.29 / 14.64 / 17.19 | 14.87 / 14.28 / 16.46 |
+| frames over 16.67 ms | 14.4 % | 8.7 % |
+| course 1 / 2 / 3 mean (ms), slow | 14.49 6.6 % / 14.72 10.8 % / 15.44 21.0 % | 14.36 5.0 % / 14.23 6.2 % / 15.01 14.6 % |
+
+- The grid pass (course 3) ~2.9 ms a call (run23 3.1): less than hoped; its own native
+  work ~2.1 ms a call (0.63 ms own at 0.3 calls a frame): to look at.
+- The release's first start: « vitaGL's shader cache: 181 folders made »; 22 programs made
+  at their first draw, 0.4-1 s each (a first start: the cache was empty). The second start
+  is the test of the cache (programs made ahead, a few ms each).
+- [freeze] on the Vita: 110-140 KB a frame drawn frozen; « found changed » counted in the
+  hundreds: the « no room » path (malloc or the 4 MB budget) was counted as a change and the
+  KB kept printed « zu » (newlib's printf has no %zu). Now apart (« without room ») and %u.
+- The shaders' load (owner: spread it, cores 1 and 2?): GL is the render thread's only
+  (vitaGL has one context); the compiler (SceShaccCg) could run on core 2 if our Vita
+  shaders were Cg compiled to GXP by us, with our own cache. First: the second start's log;
+  then, if a first start still hitches, draw a missing case with the main program (CPU
+  lighting) and make its program when core 1 is idle; core 2 only for a perfect first start.
