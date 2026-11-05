@@ -89,30 +89,75 @@ static void c_QueryPerformanceFrequency(void)
  * the times it would have seen spinning, a few fewer reads. The gate's
  * object is ecx there (registers are written out before an import), its last
  * time [+0x1c] and budget [+0x24] in QPF ticks, the steps of this frame ebx
- * (the gate's, 1 to 5). Not in lockstep: the exe reads the virtual clock. */
+ * (the gate's, 1 to 5). Not in lockstep: the exe reads the virtual clock.
+ *
+ * Never on a frame's first read (a new [+0x1c]): in a race that read is the
+ * catch-up test (0x42889e), and a sleep there that overshot the deadline
+ * would itself cost a catch-up step (2026-11-05). The spin's reads follow.
+ *
+ * The catch-up (owner, 2026-11-05: off on the Vita). When a frame took more
+ * than its budget, the gate runs up to 4 extra steps without drawing
+ * (0x4288a6: elapsed > steps * budget). With `catchup=0` (hal_option) a
+ * frame whose first read is late gets exactly its deadline: the test fails,
+ * and the spin's next read is past it. The time lost is taken out of the
+ * clock the game reads (clk_off), so the game slows down with the machine
+ * instead of skipping drawn frames: every step is drawn. That changes which
+ * steps are drawn (pacing is state: docs/game/runtime.md), so it stays on
+ * on Linux and in the tests; lockstep reads its own clock. */
 #define GATE_CLOCK_READ 0x004287A0u
-static void gate_sleep(uint64_t now)
+#ifdef __vita__
+#define CATCHUP_DEF 0
+#else
+#define CATCHUP_DEF 1
+#endif
+static uint64_t clk_off;                /* ticks taken out of the real clock */
+static unsigned gate_frames, late_frames;
+static int catchup = -1;
+static void catchup_report(void)
+{
+    if (gate_frames)
+        fprintf(stderr, "[harness] gate: %u frames, %u late at the catch-up test (%s), %.1f s taken out of the clock\n",
+                gate_frames, late_frames, catchup ? "caught up" : "held", (double)clk_off / QPF);
+}
+static uint64_t game_clock(void)
 {
     static int spin = -1;               /* SR2_GATE_SPIN=1: the game's own spin, for a comparison */
-    if (spin < 0)
+    static uint32_t frame = 1;          /* the last time of the frame whose first read was seen */
+    if (spin < 0) {
         spin = getenv("SR2_GATE_SPIN") && atoi(getenv("SR2_GATE_SPIN")) != 0;
-    if (spin || g_cur_func != GATE_CLOCK_READ || !g_ecx || g_ebx < 1 || g_ebx > 5)
-        return;
+        catchup = hal_option("catchup", CATCHUP_DEF) != 0;
+        if (!catchup)
+            fprintf(stderr, "[harness] catch-up off: a late frame slows the game instead of skipping draws\n");
+    }
+    uint64_t now = real_ticks() - clk_off;
+    if (g_cur_func != GATE_CLOCK_READ || !g_ecx || g_ebx < 1 || g_ebx > 5)
+        return now;
     uint32_t last = MEM32(g_ecx + 0x1c), budget = MEM32(g_ecx + 0x24);
     if (!budget || budget > QPF / 10)
-        return;
+        return now;
     uint32_t elapsed = (uint32_t)now - last, target = g_ebx * budget;
-    if (elapsed >= target || target - elapsed <= QPF / 2000)
-        return;
+    if (frame != last) {                /* the frame's first read */
+        frame = last;
+        gate_frames++;
+        if (elapsed <= target)
+            return now;
+        late_frames++;
+        if (catchup)
+            return now;
+        clk_off += elapsed - target;
+        return now - (elapsed - target);
+    }
+    if (spin || elapsed >= target || target - elapsed <= QPF / 2000)
+        return now;
     uint32_t us = (target - elapsed - QPF / 2000) / (QPF / 1000000);   /* to 0.5 ms before */
     hle_block_begin();
     usleep(us);
     hle_block_end();
+    return real_ticks() - clk_off;
 }
 static void c_QueryPerformanceCounter(void)
 {
-    gate_sleep(real_ticks());
-    uint64_t v = real_ticks();
+    uint64_t v = game_clock();
     if (A32(0)) {
         MEM32(A32(0)) = (uint32_t)v;
         MEM32(A32(0) + 4) = (uint32_t)(v >> 32);
@@ -374,6 +419,7 @@ static void take_shot(const char *name)
 static void on_exit_process(int code)
 {
     (void)code;
+    catchup_report();
     bench_close();
     sr2t_close(&T);
     dxrec_flush();
@@ -393,6 +439,7 @@ static void on_step(void)
     if (act & SR2T_ACT_SHOT)
         take_shot(shot);
     if (act & SR2T_ACT_QUIT) {
+        catchup_report();
         bench_close();
         sr2t_close(&T);
         dxrec_flush();

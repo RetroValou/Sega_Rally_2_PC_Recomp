@@ -70,7 +70,11 @@ a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 switches for paths written while the console was away (2026-11-04), all on
 by default: `sound` (the sound), `scratch` (vertices written straight into
 vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build
-misbehaves, to tell which.
+misbehaves, to tell which. `catchup` is **off** by default on the Vita
+(owner, 2026-11-05; `catchup=1` puts it back): the game's gate runs up to 4
+steps without drawing when a frame is late; without it every step is drawn
+and a slow frame slows the game instead (platform/common/harness.c). The
+log's last `[harness] gate:` line says how many frames were late.
 
 **Licence:** this binary links vitaGL, vitaShaRK (LGPL-3.0) and
 SceShaccCgExt (GPL-3.0), the owner's exception to rules.md #11: it is

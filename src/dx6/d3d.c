@@ -446,6 +446,50 @@ static int upload(uint32_t s)
     return (int)MEM32(s + S_HAL);
 }
 
+/* A texture written for the first time is sent at the end of its frame
+ * (d3d_present), not at its first draw (2026-11-05). The game writes a
+ * stage's textures in the last frames of its loading screen, then the
+ * target's loadhold patch keeps that screen up for 3 s: sent at the present,
+ * they are converted and uploaded by the render thread during that wait; at
+ * the first draw they all fell on the race's first frame, which on the Vita
+ * came up late with the countdown's « 3 » already playing. A texture drawn
+ * before the present is sent at that draw, as before; one written again
+ * after it is sent again at its next draw (S_DIRTY), as before. Measured on
+ * Linux over the arcade scenario: the textures alive at once 9.1 MB sent at
+ * the draw, 9.4 MB sent at the first write (each write: 471 uploads against
+ * 249, the stage's textures written several times; one per frame here). */
+#define PENDING_MAX 1024
+static uint32_t pending[PENDING_MAX];
+static int npending;
+
+static void pending_add(uint32_t s)
+{
+    for (int i = 0; i < npending; i++)
+        if (pending[i] == s)
+            return;
+    if (npending < PENDING_MAX)
+        pending[npending++] = s;
+}
+
+static void pending_drop(uint32_t s)
+{
+    for (int i = 0; i < npending; i++)
+        if (pending[i] == s) {
+            pending[i] = pending[--npending];
+            return;
+        }
+}
+
+static void pending_send(void)
+{
+    for (int i = 0; i < npending; i++) {
+        uint32_t s = pending[i];
+        if (!MEM32(s + S_HAL) && MEM32(s + S_DIRTY))
+            upload(s);
+    }
+    npending = 0;
+}
+
 /* the render target (the back buffer the device draws into) is the
  * platform's: a Lock reads it into the surface's memory at the surface's
  * format, an Unlock writes the memory back (the game puts its 2D
@@ -760,9 +804,11 @@ static void nbg_draw(void)
 
 void d3d_surface_written(uint32_t s)
 {
-    if (MEM32(s + S_CAPS) & DDSCAPS_TEXTURE)
+    if (MEM32(s + S_CAPS) & DDSCAPS_TEXTURE) {
         MEM32(s + S_DIRTY) = 1;
-    else if (is_target(s)) {
+        if (!MEM32(s + S_HAL))
+            pending_add(s);
+    } else if (is_target(s)) {
         if (hal_gfx_ready() || PROF_ABL(PROF_ABL_NOREADBACK))
             return;
         if (nbg.pending) {                      /* a .bg picture drawn natively: the lock's memory not uploaded */
@@ -811,6 +857,7 @@ void d3d_surface_written(uint32_t s)
 
 void d3d_surface_gone(uint32_t s)
 {
+    pending_drop(s);
     if (MEM32(s + S_HAL))
         hal_gfx_texture_free((int)MEM32(s + S_HAL));
     MEM32(s + S_HAL) = 0;
@@ -1209,6 +1256,7 @@ void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t
 
 void d3d_present(void)
 {
+    pending_send();
     hal_gfx_present();
     PROF_FRAME();
 }

@@ -130,6 +130,21 @@ kept; the Vita package +1.8 MB of code, to weigh on the console) and
 d3d_draw's header copied only up to its used lights (3.0 → 1.3 % of the
 game thread). The release with all of it is built, not on the card yet.
 Session: study/log/2026-11-04.md.
+**2026-11-05:** the game's own pacing read (owner: « the game adapts its fps
+to the load? »): the budget multiplier 0x4b2354 is 1 in a race under the
+oracle (dumped at steps 300-3000), so no 30 fps mode; what adapts is the
+gate's catch-up (≤ 4 undrawn steps when late). `catchup` (hal_option) off
+on the Vita by default: a late frame's first gate read answers its deadline,
+the time lost taken out of the game's clock. Found on the way: the gate's
+sleep (34efb22) could sleep on the catch-up test's read and its overshoot
+cost a catch-up step; a frame's first read never sleeps now. The countdown's
+« 3 » heard over the loading picture on the Vita: textures were sent at
+their first draw, so the stage's ~25 (PC count) fell on the race's first
+frame, after loadhold's 3 s wait; a texture written for the first time is
+now sent at its frame's present, during the loading screen (live texture
+peak 9.1 → 9.4 MB on Linux). Exact: probe 7/7, menus 9/9, arcade 5/5 (also
+with the render thread) traces and shots equal. Not yet seen on the console.
+Session: study/log/2026-11-05.md.
 
 ## Next, in order
 
