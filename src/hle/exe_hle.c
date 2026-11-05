@@ -1113,6 +1113,176 @@ static int hle_454500(void)
     return 1;
 }
 
+/* A method of a COM object, through icall_fn: the lifted code's RECOMP_ICALL
+ * on an unknown target would fail the same way. */
+static recomp_func_t icall_must(uint32_t va, uint32_t site)
+{
+    recomp_func_t f = icall_fn(va);
+    if (!f) {
+        fprintf(stderr, "[hle] exe: the indirect call at 0x%08x to 0x%08x has no target\n", site, va);
+        abort();
+    }
+    return f;
+}
+
+/* exe:0x46cfc0 (ecx an object, list, count, a third argument), thiscall ret
+ * 0xc, once a frame from the scene walk (0x47bff5, 0x47c035): count zero,
+ * nothing (eax 0, the flags of test eax, eax). Else [this+0x214] = 0,
+ * [this+0x9a80] = -1, then for each 20-byte entry of the list (its first
+ * word an item, then 16 bytes at +4): an item whose +0xc is not -1 and whose
+ * flag word [[this+0x18] + 4 * that] has bit 8 goes to 0x46d8f0 (thiscall
+ * this, item); any other to 0x46cdd0 (thiscall this, item), then the object
+ * [this+8]'s method +0x20 (it, the entry's +4), 0x4810b0 (thiscall the third
+ * argument, item) and the object [this]'s method +0x64 (it, [item]); the
+ * count in its argument slot decremented each time (dec: the carry as the
+ * last callee left it). Then 0x46cec0 (thiscall this). Registers at each call
+ * as the lifted code has them (the callees' own pushes are compared by the
+ * check); after the loop, as 0x46cec0 leaves them, edi, esi, ebp, ebx popped.
+ * (2026-11-05: the slow frames' per-object code; rules.md « Game HLE ».) */
+static int hle_46cfc0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t cnt = MEM32(sp + 8), edi0 = g_edi, self = g_ecx;
+    MEM32(sp - 4) = edi0;                       /* mov eax, [esp+8]; test eax, eax; push edi; mov edi, ecx */
+    g_eax = cnt;
+    hle_flags_test(cnt);
+    if (!cnt) {                                 /* je: pop edi; ret 0xc */
+        g_esp = sp + 0x10;
+        return 1;
+    }
+    MEM32(sp - 8) = g_ebx;                      /* push ebx; mov ebx, [esp+0xc]; push ebp; push esi */
+    MEM32(sp - 0xc) = g_ebp;
+    MEM32(sp - 0x10) = g_esi;
+    g_ebx = MEM32(sp + 4);
+    g_edi = self, g_esp = sp - 0x10;
+    hle_touch(self + 0x214, 4);
+    MEM32(self + 0x214) = 0;
+    hle_touch(self + 0x9A80, 4);
+    MEM32(self + 0x9A80) = 0xFFFFFFFFu;
+    for (;;) {
+        /* the registers as the callees left them (ebx, esi, edi, ebp: kept by them) */
+        const uint32_t edi = g_edi, esi = MEM32(g_ebx), item_c = MEM32(esi + 0xC), ebp = g_ebx + 4;
+        g_ebx += 0x14;
+        g_esi = esi, g_ebp = ebp, g_eax = item_c;
+        int special = 0;
+        if (item_c != 0xFFFFFFFFu) {
+            const uint32_t tab = MEM32(edi + 0x18);
+            g_ecx = tab;
+            special = (MEM8(tab + item_c * 4) & 8) != 0;
+        }
+        uint32_t e = g_esp;
+        if (special) {                          /* push esi; mov ecx, edi; call 0x46d8f0 */
+            MEM32(e - 4) = esi;
+            g_ecx = edi;
+            RECOMP_CALL_SITE(0x0046D007u);
+            call_at(e - 4, sub_0046D8F0);
+        } else {
+            MEM32(e - 4) = esi;                 /* push esi; mov ecx, edi; call 0x46cdd0 */
+            g_ecx = edi;
+            RECOMP_CALL_SITE(0x0046D011u);
+            call_at(e - 4, sub_0046CDD0);
+            const uint32_t obj = MEM32(g_edi + 8), vt = MEM32(obj);  /* push ebp; push eax; call [edx+0x20] */
+            e = g_esp;
+            MEM32(e - 4) = g_ebp, MEM32(e - 8) = obj;
+            g_eax = obj, g_edx = vt;
+            RECOMP_CALL_SITE(0x0046D01Bu);
+            call_at(e - 8, icall_must(MEM32(vt + 0x20), 0x0046D018u));
+            e = g_esp;                          /* mov ecx, [esp+0x1c]; push esi; call 0x4810b0 */
+            g_ecx = MEM32(e + 0x1C);
+            MEM32(e - 4) = g_esi;
+            RECOMP_CALL_SITE(0x0046D025u);
+            call_at(e - 4, sub_004810B0);
+            const uint32_t edx = MEM32(g_esi), o2 = MEM32(g_edi), vt2 = MEM32(o2);   /* push edx; push eax; call [ecx+0x64] */
+            e = g_esp;
+            MEM32(e - 4) = edx, MEM32(e - 8) = o2;
+            g_edx = edx, g_eax = o2, g_ecx = vt2;
+            RECOMP_CALL_SITE(0x0046D030u);
+            call_at(e - 8, icall_must(MEM32(vt2 + 0x64), 0x0046D02Du));
+        }
+        e = g_esp;                              /* dec dword [esp+0x18]; jne */
+        const uint32_t old = MEM32(e + 0x18);
+        MEM32(e + 0x18) = old - 1;
+        g_flag_k = FK_DEC, g_flag_a = old, g_flag_b = 1;
+        if (old == 1)
+            break;
+    }
+    g_ecx = g_edi;                              /* mov ecx, edi; call 0x46cec0 */
+    RECOMP_CALL_SITE(0x0046D03Du);
+    call_at(g_esp, sub_0046CEC0);
+    {                                           /* pop esi, ebp, ebx, edi; ret 0xc */
+        const uint32_t e = g_esp;
+        g_esi = MEM32(e), g_ebp = MEM32(e + 4), g_ebx = MEM32(e + 8), g_edi = MEM32(e + 0xC);
+        g_esp = e + 0x10 + 4 + 0xC;
+    }
+    return 1;
+}
+
+/* exe:0x45e2f0 (ecx an object), thiscall, a method (0x49db90): [this+0x5c] =
+ * [[this+0xc]+0x1c]; the 3D device [0x50b114]'s +0x100 on the sphere at
+ * this+0x50 with far 10000.0 (MGameGL's 0x10003e30); when visible, the
+ * device's +0x90, its +0xa0 (this+0x10), 0x46cef0 (thiscall [0x50b110],
+ * [this+0xc]) and its +0x98. The sphere test goes straight to MGameGL's
+ * routine as from 0x452af0 (not in check builds). ~30 calls a race frame.
+ * (2026-11-05: the slow frames' per-object code.) */
+static int hle_45e2f0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t self = g_ecx, dev = MEM32(0x50B114u), vt = MEM32(dev);
+    const recomp_func_t m100 = icall_fn(MEM32(vt + 0x100));
+    if (!m100)
+        return 0;                               /* before anything is written */
+    const uint32_t esi0 = g_esi;
+    MEM32(sp - 4) = esi0;                       /* push esi; mov esi, ecx */
+    const uint32_t ecx = MEM32(MEM32(self + 0xC) + 0x1C);
+    hle_touch(self + 0x5C, 4);
+    MEM32(self + 0x5C) = ecx;
+    MEM32(sp - 8) = 0x461C4000u;                /* push 10000.0; lea ecx, [esi+0x50]; push ecx; push eax */
+    MEM32(sp - 0xc) = self + 0x50;
+    MEM32(sp - 0x10) = dev;
+    g_esi = self, g_eax = dev, g_edx = vt, g_ecx = self + 0x50;
+    RECOMP_CALL_SITE(0x0045E313u);
+    MEM32(sp - 0x14) = RECOMP_RETADDR;
+    g_esp = sp - 0x14;
+    {
+        const uint32_t caller = g_cur_func;
+#ifdef SR2_HLE_DIRECT
+        if (!(m100 == sr2_hle_e30_lifted && sr2_hle_e30_native()))
+#endif
+            m100();
+        g_cur_func = caller;
+    }
+    hle_flags_test(g_eax);                      /* test eax, eax */
+    if (g_eax) {
+        uint32_t e = g_esp, d = MEM32(0x50B114u), v = MEM32(d);   /* push eax; call [edx+0x90] */
+        MEM32(e - 4) = d;
+        g_eax = d, g_edx = v;
+        RECOMP_CALL_SITE(0x0045E325u);
+        call_at(e - 4, icall_must(MEM32(v + 0x90), 0x0045E31Fu));
+        e = g_esp, d = MEM32(0x50B114u), v = MEM32(d);            /* lea edx, [esi+0x10]; push edx; push eax; call [ecx+0xa0] */
+        MEM32(e - 4) = g_esi + 0x10, MEM32(e - 8) = d;
+        g_eax = d, g_ecx = v, g_edx = g_esi + 0x10;
+        RECOMP_CALL_SITE(0x0045E337u);
+        call_at(e - 8, icall_must(MEM32(v + 0xA0), 0x0045E331u));
+        e = g_esp;                                                /* mov eax, [esi+0xc]; mov ecx, [0x50b110]; push eax; call */
+        g_eax = MEM32(g_esi + 0xC), g_ecx = MEM32(0x50B110u);
+        MEM32(e - 4) = g_eax;
+        RECOMP_CALL_SITE(0x0045E346u);
+        call_at(e - 4, sub_0046CEF0);
+        e = g_esp, d = MEM32(0x50B114u), v = MEM32(d);            /* push eax; call [ecx+0x98] */
+        MEM32(e - 4) = d;
+        g_eax = d, g_ecx = v;
+        RECOMP_CALL_SITE(0x0045E354u);
+        call_at(e - 4, icall_must(MEM32(v + 0x98), 0x0045E34Eu));
+    }
+    g_esi = MEM32(g_esp);                       /* pop esi; ret */
+    g_esp = g_esp + 8;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
@@ -1129,6 +1299,8 @@ static const hle_entry hle_table[] = {
     {0x00479850u, hle_479850, sub_00479850},
     {0x004798F0u, hle_4798f0, sub_004798F0},
     {0x00479990u, hle_479990, sub_00479990},
+    {0x0046CFC0u, hle_46cfc0, sub_0046CFC0},
+    {0x0045E2F0u, hle_45e2f0, sub_0045E2F0},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")

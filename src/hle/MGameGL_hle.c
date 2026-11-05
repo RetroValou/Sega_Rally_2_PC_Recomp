@@ -1121,6 +1121,66 @@ static int hle_d440(void)
     return 1;
 }
 
+/* MGameGL:0x1000db40 (this, mesh), stdcall 8: the device [0x1001274c]'s
+ * method +0x148 (stdcall: device, the matrix [0x10012c68]), then the mesh
+ * drawn by its type (+0x18): 0xa 0x1000d440, 0xb 0x1000d320, 1 0x1000d1f0,
+ * else 0x1000d290 (cdecl, the mesh). ~135 calls a race frame (~210 in the
+ * dense scenery's slow frames). Its frame: ebp at sp-4, the method's two
+ * arguments at sp-0x14 (esp at sp-0x14 after sub esp, 8 and add esp, -8),
+ * then the mesh 8 bytes below where the method left esp. Registers as the
+ * callees leave them, eax the mesh and edx its type when the draw is
+ * called, the flags of the last add esp, 8. A 0xa mesh goes straight to
+ * 0x1000d440's routine (hle_d440; the lifted function when it declines),
+ * without the lifted entry and the module's dispatcher. Writes only the
+ * stack. (2026-11-05: the slow frames draw more meshes; rules.md « Game HLE ».) */
+static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void))
+{
+    MEM32(s - 4) = RECOMP_RETADDR;
+    g_esp = s - 4;
+    const uint32_t caller = g_cur_func;
+#ifndef SR2_GAME_HLE_CHECK
+    if (!(native && native()))
+#else
+    (void)native;                               /* checked builds: through the lifted entry (its own check) */
+#endif
+        fn();
+    g_cur_func = caller;
+}
+
+static int hle_db40(void)
+{
+    const uint32_t B = BASE_MGameGL, sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t dev = MEM32(B + 0x1274Cu), vt = MEM32(dev), mat = MEM32(B + 0x12C68u);
+    recomp_func_t m148 = 0;
+    RECOMP_RESOLVE(MEM32(vt + 0x148u), m148);
+    if (!m148)
+        return 0;                               /* before anything is written */
+    MEM32(sp - 4) = g_ebp;                      /* push ebp; mov ebp, esp; sub esp, 8; add esp, -8 */
+    MEM32(sp - 0x10) = mat, MEM32(sp - 0x14) = dev;
+    g_ebp = sp - 4, g_eax = vt, g_edx = dev;
+    {
+        const uint32_t e = sp - 0xC;
+        g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFF8u, g_flag_cf = (uint32_t)(e + 0xFFFFFFF8u < e);
+    }
+    db40_call(sp - 0x14, m148, 0);
+    const uint32_t mesh = MEM32(sp + 8), type = MEM32(mesh + 0x18);
+    recomp_func_t fn = type == 0xA ? sub_1000D440 : type == 0xB ? sub_1000D320 : type == 1 ? sub_1000D1F0 : sub_1000D290;
+    const uint32_t e = g_esp, s = e - 8;        /* add esp, -8; mov [esp], eax; call */
+    MEM32(s) = mesh;
+    g_eax = mesh, g_edx = type;
+    g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFF8u, g_flag_cf = (uint32_t)(e + 0xFFFFFFF8u < e);
+    db40_call(s, fn, type == 0xA ? hle_d440 : 0);
+    {                                           /* add esp, 8; mov esp, ebp; pop ebp; ret 8 */
+        const uint32_t a = g_esp;
+        g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = 8, g_flag_cf = (uint32_t)(a + 8u < a);
+    }
+    g_ebp = MEM32(sp - 4);
+    g_esp = sp + 0xC;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
     {0x10003BF0u, hle_bf0, sub_10003BF0},
     {0x10003E30u, hle_e30, sub_10003E30},
@@ -1130,6 +1190,7 @@ static const hle_entry hle_table[] = {
     {0x1000C870u, hle_c870, sub_1000C870},
     {0x1000CCE0u, hle_cce0, sub_1000CCE0},
     {0x1000D440u, hle_d440, sub_1000D440},
+    {0x1000DB40u, hle_db40, sub_1000DB40},
 };
 
 HLE_DISPATCH(sr2_hle_MGameGL, "MGameGL")

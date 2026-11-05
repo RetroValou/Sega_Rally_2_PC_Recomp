@@ -75,7 +75,9 @@ static void options_template(void)
           "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n"
           "# uv_clamp=1         0: textures wrapped at a quad's border as the game asks (lines at tiles' and sprites' edges)\n"
           "# ckey_fix=1         0: the colour-keyed textures' dark halo at their edges, as before\n"
-          "# mipmaps=2          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n", f);
+          "# mipmaps=2          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
+          "# mip_bias=-10       their bias in tenths: lower is sharper (the blur further away)\n"
+          "# freeze_lit=0       1: the lit meshes frozen too (flickering models seen on the console)\n", f);
     fclose(f);
 }
 

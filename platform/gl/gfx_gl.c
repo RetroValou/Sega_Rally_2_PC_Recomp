@@ -69,7 +69,7 @@ static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (th
  * tex_keyonly, every texel opaque or (0,0,0,0): a colour-keyed texture of a
  * format without alpha, as src/dx6 converts it, which is therefore
  * premultiplied (case CKEY 3 below); tex_mip, its mipmaps were made */
-static uint8_t tex_keyonly[MAX_TEX], tex_mip[MAX_TEX];
+static uint8_t tex_keyonly[MAX_TEX], tex_mip[MAX_TEX], tex_uploads[MAX_TEX];
 
 /* The GL state a draw leaves, so that the next draw only sets what differs
  * (owner, 2026-11-02: vitaGL is the bottleneck at 16:9). The same state at
@@ -120,6 +120,21 @@ static int mip_mode(void)
         fprintf(stderr, "[gfx] mipmaps: %s\n", m == 2 ? "trilinear" : m == 1 ? "the nearest level" : "off (options)");
     }
     return m;
+}
+
+/* `mip_bias` (hal_option, in tenths, -10 by default; owner, 2026-11-05: « the
+ * mipmaps blur too near »): the level of detail's bias in the drawing
+ * programs (texture2D's third argument): -1.0 takes the next sharper level,
+ * so the blur starts twice as far. No effect on a texture without mipmaps. */
+static float mip_bias(void)
+{
+    static int b = 1000;
+    if (b == 1000) {
+        b = hal_option("mip_bias", -10);
+        b = b < -40 ? -40 : b > 40 ? 40 : b;
+        fprintf(stderr, "[gfx] mipmaps' bias %.1f\n", b / 10.0);
+    }
+    return (float)b / 10.0f;
 }
 
 /* `ckey_fix` (hal_option, 1 by default): a colour-keyed texture's edges
@@ -376,7 +391,12 @@ void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_
      * pictures), used when the game asks for a linear minification. A
      * colour-keyed texture is premultiplied (its keyed texels (0,0,0,0)), so
      * the levels' averages keep its colours (case CKEY 3 divides them back). */
-    if (mip_mode() && p_genmip && w > 1 && h > 1 && !(w & (w - 1)) && !(h & (h - 1))) {
+    /* only a texture's first upload: one the game rewrites (its pixels again
+     * under the same id) keeps no mipmaps, so the GPU's level making never
+     * runs in a race (2026-11-05: a suspect of the console's flickering) */
+    if (tex_uploads[id] < 255)
+        tex_uploads[id]++;
+    if (mip_mode() && p_genmip && tex_uploads[id] == 1 && w > 1 && h > 1 && !(w & (w - 1)) && !(h & (h - 1))) {
         p_genmip(GL_TEXTURE_2D);
         tex_mip[id] = 1;
     }
@@ -389,6 +409,7 @@ void gfxgl_texture_free(int id)
     if (id > 0 && id < MAX_TEX && textures[id] && current()) {
         glDeleteTextures(1, &textures[id]);
         textures[id] = 0;
+        tex_uploads[id] = 0;
         forget_texture(id);
     }
 }
@@ -583,7 +604,7 @@ static const char *FS_V =
     "  vec4 c = v_diff; vec4 sp = v_spec;\n"
     "#endif\n"
     "#if HAS_TEX\n"
-    "  vec4 t = texture2D(u_tex, v_uv);\n"
+    "  vec4 t = texture2D(u_tex, v_uv, MIPBIAS);\n"
     "#if CKEY == 1\n"
     "  if (t.a < 0.5 && t.r + t.g + t.b < 0.02) discard;\n"
     "#elif CKEY == 2\n"
@@ -706,10 +727,10 @@ static scene_prog *build_case(int key)
         return NULL;
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
-    char defs[224];
+    char defs[256];
     snprintf(defs, sizeof defs, "#define HAS_TEX %d\n#define CKEY %d\n#define TALPHA %d\n#define BCLASS %d\n"
-             "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n#define LIGHT %d\n", key & 1, key >> 1 & 3, key >> 3 & 1,
-             key >> 4 & 7, key >> 7 & 1, key >> 8 & 3, key >> 10 & 3, key >> 12 & 3);
+             "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n#define LIGHT %d\n#define MIPBIAS %.1f\n", key & 1, key >> 1 & 3,
+             key >> 3 & 1, key >> 4 & 7, key >> 7 & 1, key >> 8 & 3, key >> 10 & 3, key >> 12 & 3, mip_bias());
     GLuint vs = compile_checked(GL_VERTEX_SHADER, defs, VS_V), fs = vs ? compile_checked(GL_FRAGMENT_SHADER, defs, FS_V) : 0;
     GLint ok = 0;
     GLuint pr = 0;

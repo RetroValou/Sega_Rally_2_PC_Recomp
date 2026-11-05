@@ -59,8 +59,18 @@ The textures' edges and mipmaps (fast builds, on by default; owner 2026-11-05,
   colour by alpha: the filtered edge keeps the texel's colour instead of fading
   to black. Draws without the colour key are unchanged (keyed texels black).
 - `mipmaps` (2 trilinear, 1 the nearest level, 0 none): the levels made by
-  glGenerateMipmap for power-of-two textures, used when the game asks for a
-  linear minification; premultiplied keyed textures average without a halo.
+  glGenerateMipmap for power-of-two textures, at their first upload only (a
+  texture the game rewrites keeps none: no level making in a race), used when
+  the game asks for a linear minification; premultiplied keyed textures
+  average without a halo. `mip_bias` (tenths, -10 by default; owner: « blurred
+  too near »): texture2D's bias in the drawing programs, the blur twice as far.
+
+`freeze_lit` (fast builds, **off** by default): the lit meshes frozen too, keyed
+by their source in the model. The console showed that source is not always the
+model's own data: dozens of meshes found changed at one address in one frame (a
+buffer the game refills), each drawn a frame with vertices not its own
+(flickering models, 2 567 « found changed » in a session). A lit mesh is frozen
+only after 30 draws with the same source bytes (probation), which was not enough.
 
 The Vita's `msaa` option (2 or 4, 4 by default since 2026-11-05, owner; 0 as
 before): vitaGL's display multisampled, and a race's frames (a frame that

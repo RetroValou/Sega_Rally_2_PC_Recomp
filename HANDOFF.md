@@ -202,15 +202,25 @@ by default; Linux at 1280x720: traces equal, menus identical, race shots smoothe
 Linux: a console screenshot is needed. Diagnostics app: START+SELECT screenshots to
 ux0:data/sr2/port/screenshots/ (emptied at start). Harness: `SR2H_FULLSHOT=1` full-size shots.
 
-**State at the end:** sr2_diag (fast hot probe + bench, graphics fixes, screenshots) on the
-card as ux0:/sr2_diag.vpk (sha256 5f2358a2…, checked). The release is still dbbbff7's (owner:
-not rebuilt yet).
+**Night (owner: the slow frames' levers 1-3 if the picture is unchanged; then their console
+test):** 0x1000db40, exe 0x46cfc0 and 0x45e2f0 as Game HLE (25 of 30): Linux GAMEHLE=1 probe,
+menus, arcade, SALU traces equal to the exact build's, gate 1, arcade 1280x720 shots identical;
+check build exe 0 differ, MGameGL only ecx off by one (the check's double run of a draw).
+`freeze_lit` (lever 1) built, then **off by default**: on the console models and the crowd
+flickered (a lit mesh's source is sometimes a buffer the game refills: dozens of meshes at
+0x03afcba0). Mipmaps now at a texture's first upload only, `mip_bias` -1.0 (« blurred too
+near »). The bench pack is `champ10_1` (copied to the card's port/bench/). Details:
+study/vita-optimisation.md « The slow frames' levers 1-3 ».
 
-**Next, in order:** the owner runs the new sr2_diag: a bench (run30: graphics fixes' GPU cost
-against run29, traces equal) and by hand, with START+SELECT on the menu logo's lines; then
-the lit meshes' freeze (run29's first lever); the release when the owner asks; pcrecomp's
-lighter calls (B3, last). Kept as ideas, not to do now: the inexact vertex cache (risky),
-supersampling, Cg shaders compiled on core 2.
+**State at the end:** sr2_diag (fast hot probe + bench, the three routines, freeze_lit off,
+mipmaps first upload + bias, screenshots) on the card (sha256 a355c4a3…), bench = champ10_1.
+The release on the card is the owner's own build of 19:29 (freeze_lit on: flickers); rebuild
+it when asked.
+
+**Next, in order:** the owner's champ10_1 run → its hot profile (hot_now.py / hot_spikes.py on
+race windows) for the next HLE (5 slots left), the three new routines' gain (a routine without
+one is removed); whether the flickering is gone (else `mipmaps=0`, `buffers=3` to tell);
+pcrecomp's lighter calls (B3, last).
 
 ## Next, in order
 

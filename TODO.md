@@ -20,13 +20,12 @@ console: run27 (318f304), 14.28 ms a frame, 5.0 % over 16.67 ms
       ~+0.1 ms a race frame, traces equal (study/vita-optimisation.md « run28 »). The owner's eye
       on the picture still to report.
 - [x] 2b. run29 read (study/vita-optimisation.md « run29 »).
-- [ ] 2c. **The new sr2_diag on the console** (graphics fixes, screenshots; on the card):
-      the bench (run30) against run29 (`vita_bench.py diff`: the GPU's cost of mipmaps,
-      traces equal); by hand, START+SELECT on the menu logo's lines (ux0:data/sr2/port/
-      screenshots/), then explain them.
-- [ ] 2d. **The lit meshes' freeze** (run29's first lever, fast builds): with `light_shader`
-      the GPU lights, so freeze the lit meshes from their source data as the pre-lit ones
-      (vcopy, lcmp off core 0 in the dense slices). Measure with the bench.
+- [ ] 2c. **sr2_diag of the night on the console** (on the card, bench = champ10_1): the bench
+      run (hot profile of the 10-year championship's courses: the next HLE candidates, 5 slots
+      left; the gain of 0x1000db40, 0x46cfc0, 0x45e2f0); by hand: the flickering gone? (else
+      `mipmaps=0` then `buffers=3` in options.txt to tell), the mipmaps' blur with `mip_bias`.
+- [x] 2d. The lit meshes' freeze: built, off by default (flickering on the console: the lit
+      source is not always static; study/vita-optimisation.md « The slow frames' levers 1-3 »).
 - [ ] 3. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »;
       the owner's « last »): a lifted call stores and reloads the 8 registers and
       the flags every time; a patch in patches/pcrecomp/ (policy:

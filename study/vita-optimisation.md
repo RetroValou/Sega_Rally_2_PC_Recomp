@@ -1104,3 +1104,27 @@ alpha), `mipmaps` (2 trilinear). Checked on Linux, build/linux_fast (FAST=1 GAME
   a little softer.
 On the console: not run yet (sr2_diag of this evening on the card; the programs' list now has
 the five CKEY 3 cases, so the first start makes the programs again once).
+
+## The slow frames' levers 1-3 (2026-11-05 night, owner: « if the picture does not change »)
+
+1. **The lit meshes' freeze (`freeze_lit`): built, then turned off by default.** Keyed by the
+   lit mesh's source (dl.src) and frozen like the scenery. Linux 1280x720: traces equal, but one
+   shot 3 568 px off (s11000, 369 « found changed »): a 30-draw probation (the source's hash the
+   same each draw) brought the shots to identical. The owner's console run of it (release of
+   f99cf10+changes, 19:29): models and the crowd flickering; sr2.log 2 567 « found changed »,
+   dozens of different meshes (35-453 vertices) at one source address (0x03afcba0) in one frame:
+   the lit source is sometimes a buffer the game refills, not model data. Off (`freeze_lit=0`);
+   the lever needs a source known to be static (not found yet).
+2. **MGameGL 0x1000db40 as Game HLE** (the 23rd): the 0xa meshes straight to 0x1000d440's routine.
+3. **exe 0x46cfc0 and 0x45e2f0 as Game HLE** (the 24th and 25th: 25 of 30 used).
+Proofs (Linux, build/linux_fast GAMEHLE=1 FAST=1): probe, menus, arcade, SALU traces equal to the
+exact build's (traces/h3_* against traces/gc_*), gate 1 24/24; arcade at 1280x720 full shots
+identical to the build without them (gx3 against gx1). Check build (traces/hc3_*): exe 0 differ;
+MGameGL's printed differences are ecx off by one only, in 0x1000db40 and 0x1000d440 (a per-draw
+count the check's double run of the draw increments twice). Gains: to measure on the console
+(each routine stays only with one).
+
+Also (owner, same night): mipmaps made at a texture's first upload only (a texture rewritten in
+a race keeps none: vitaGL makes the levels with GPU transfers, a suspect of the flickering);
+`mip_bias` -1.0 by default (« blurred too near »). The bench package now plays `champ10_1`
+(the 10-year championship, its courses slow per the owner): its hot profile is the next HLE list.

@@ -1197,8 +1197,30 @@ void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1)
 typedef struct {
     uint32_t v, vb, i, ib, last;
     uint16_t id, seen;
-    uint8_t used, mobile;
+    uint8_t used, mobile, lit;
+    uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
 } fz_ent;
+
+/* a lit mesh is frozen only after FZ_LIT_PROBATION draws whose source bytes
+ * hashed the same each time (2026-11-05: lit meshes frozen after 3 draws,
+ * arcade at 1280x720: 369 found changed later, each drawn one frame with its
+ * former vertices, 3 568 pixels of one shot differing); one that changes on
+ * probation is never frozen. Costs a hash of its bytes per draw, on probation only. */
+#define FZ_LIT_PROBATION 30
+static uint64_t fz_hash(const uint8_t *p, size_t n)
+{
+    uint64_t h = 0xcbf29ce484222325ull ^ n;
+    size_t i = 0;
+    for (; i + 8 <= n; i += 8) {
+        uint64_t w;
+        memcpy(&w, p + i, 8);
+        h = (h ^ w) * 0x100000001b3ull;
+        h ^= h >> 29;
+    }
+    for (; i < n; i++)
+        h = (h ^ p[i]) * 0x100000001b3ull;
+    return h;
+}
 static fz_ent fz_tab[FZ_TAB];                   /* the game's thread */
 static uint32_t fz_frame, fz_next = 1, fz_epoch = 1;
 /* written by the render thread, read by the game's: the epoch (fz_reset's
@@ -1243,11 +1265,41 @@ static void fz_reset(void)                       /* the game's thread: a stage l
 }
 
 /* the game's thread: what to do with this draw (fz_mode, fz_id) */
+/* `freeze_lit` (hal_option, 1 by default; 2026-11-05, owner: the slow frames'
+ * first lever): the lit meshes frozen too. MGameGL's lighting is deferred to
+ * where the draw runs (d3d_defer_light): 0x1000cce0 copies each lit mesh's
+ * vertices unlit from the model's own data into its output array, then the
+ * draw takes them from there, every frame. Such a draw is keyed by its
+ * source in the model (dl.src), whose bytes are what the output array holds,
+ * and frozen as the pre-lit ones; the lighting is still done at each draw
+ * (by the GPU, or by the CPU on a copy of the frozen vertices), so the
+ * picture is the same. */
+/* Off by default (2026-11-05, the owner's console): the source of a lit mesh
+ * is not always the model's own data. In a race, dozens of different meshes
+ * (35 to 453 vertices) were found changed at one source address
+ * (0x03afcba0) in the same frame: a buffer the game refills; a frozen copy was
+ * then drawn one frame with vertices no longer its own (models flickering,
+ * 2 567 « found changed » in one session against 2-4 for the scenery alone). */
+static int freeze_lit_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("freeze_lit", 0) != 0;
+    return on;
+}
+
 static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
 {
     j->fz_mode = j->fz_id = 0;
-    if (!shint.v1 || j->light || !freeze_on() || verts < shint.v0 || verts + vb > shint.v1 ||
-        (ib && (idx < shint.i0 || idx + ib > shint.i1)))
+    j->fz_v = verts;
+    if (!freeze_on())
+        return;
+    if (j->light) {
+        if (!freeze_lit_on())
+            return;
+        verts = dl.src + (verts - dl.lo);       /* the model's vertices the output array's copy came from */
+        j->fz_v = verts;
+    } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1)))
         return;
     uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
     fz_ent *e = NULL, *spare = NULL;
@@ -1295,7 +1347,15 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         j->fz_mode = 2, j->fz_id = e->id;
         return;
     }
-    if (++e->seen >= 3 && fz_next < FZ_IDS) {
+    if (j->light) {                             /* a lit mesh: on probation first */
+        const uint64_t h = fz_hash((const uint8_t *)hle_ptr(verts), vb);
+        if (e->seen && h != e->h) {
+            e->mobile = 1;
+            return;
+        }
+        e->h = h, e->lit = 1;
+    }
+    if (++e->seen >= (j->light ? FZ_LIT_PROBATION : 3) && fz_next < FZ_IDS) {
         e->id = (uint16_t)fz_next++;
         j->fz_mode = 1, j->fz_id = e->id;
         fz_stat.ids++;
@@ -1381,6 +1441,17 @@ static void draw_run(const void *data)
     if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
 #endif
         PROF_BEGIN(t_light);
+#ifdef SR2_FAST_INACCURACY
+        if (raw != (const uint8_t *)j + j->hdr) {   /* a frozen copy (freeze_lit): lit in a copy of it */
+            static uint8_t lit_buf[65536 * 32 + 2 * 65536 * 3];
+            const size_t vb = (size_t)j->nv * 32, ib = j->has_idx ? (size_t)j->ni * 2 : 0;
+            if (vb + ib > sizeof lit_buf)
+                return;
+            memcpy(lit_buf, raw, vb + ib);
+            raw = lit_buf;
+            idx = j->has_idx ? (const uint16_t *)(raw + vb) : NULL;
+        }
+#endif
         uint8_t *w = (uint8_t *)(uintptr_t)raw;
         for (uint32_t i = 0; i < j->nv; i++)
             lcur.fn(lcur.snap, w + (size_t)i * 32);
@@ -1614,8 +1685,8 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
     j->hdr = (uint32_t)head;
 #ifdef SR2_FAST_INACCURACY
-    fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);
-    j->fz_v = verts, j->fz_i = idx, j->fz_epoch = fz_epoch;
+    fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
+    j->fz_i = idx, j->fz_epoch = fz_epoch;
     if (j->fz_mode == 3) {                      /* SR2_FZ_HIDE: not drawn */
         PROF_END(PROF_B_VCOPY, t_vcopy);
         return;
