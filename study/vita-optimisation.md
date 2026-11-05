@@ -900,3 +900,8 @@ Risk left: a mesh that changes in a way no Linux run showed is drawn stale for
 at most the verify period (~0.3 s), then corrected; never game state. Gain:
 the static share of core 0's copy (~0.5-0.7 ms) and core 1's conversion and
 upload of those vertices. A fast-inaccuracy switch, off until measured.
+
+**Built 2026-11-05** (the design above, simplified): 0x1000d440 HLE + `freeze` (src/dx6/README.md).
+Not the world-matrix test (MGameGL's world is model x view) nor the analysis/ exclusion
+list: a mesh found changed once is never frozen again (arcade: 3-5 of ~1 200 a course).
+Core 0 no longer copies 60-215 KB a race frame (Linux); the console's gain to measure.

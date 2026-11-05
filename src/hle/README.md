@@ -24,7 +24,7 @@ routine computes; no instruction of the game is copied here.
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
   two and every 2^20 calls: the game ends in `_exit`).
 
-Routines: 18 of 30. Each is provisional until the console measures its gain
+Routines: 19 of 30. Each is provisional until the console measures its gain
 (TODO.md M6 « Console tests waiting »); one without a gain is removed.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
@@ -94,6 +94,15 @@ The lighting's inputs also as GPU uniforms (`light_to_gpu`, the `light_shader`
 option of src/dx6/README.md): kinds 0x1000c850 and 0x1000c870, at most
 HAL_LIGHTS_MAX point lights on, the colour word's low bits clear, the mask the
 absolute value's; anything else is lit on the CPU as before.
+
+`MGameGL:0x1000d440` (19th, 2026-11-05): a type-0xa mesh's draw (from
+0x1000db40): its pre-lit branches (render flag 0x2000, or no lighting) run
+natively and name the draw's data to src/dx6 for the frozen scenery
+(`d3d_static_hint`); the lit branches are declined (lifted). The check build
+cannot compare it: its device call draws and counts (MGameD3D's draw counter
+[0x10012d64]) once for the routine and once for the lifted code, so ecx differs
+by one; proved by the traces instead: GAMEHLE=1 probe 7/7, menus 9/9, arcade
+5/5, SALU 5/5 shots and traces equal to traces/gc_*, gate 1 24/24 (traces/d4_*).
 
 ## Not Game HLE: the native `.bg` pictures (D14)
 

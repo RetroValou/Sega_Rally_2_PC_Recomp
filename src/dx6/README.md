@@ -35,6 +35,17 @@ attribute: 1 per vertex (arcade's shots against the CPU's: RMSE 0.02-0.04 %),
 2 the point lights per pixel, an enhancement (smoother on the cars: s11000
 0.52 %). Traces equal either way. A lit draw is drawn at once, not held for
 the texture sort; it needs `shader_variants` (its own program).
+`freeze` (fast builds, on by default; owner 2026-11-05: « the scenery never
+changes »): the draws MGameGL's 0x1000d440 makes from a model's own pre-lit
+data (`d3d_static_hint`) are frozen after three draws: the render thread keeps
+their vertices and indices (`freeze_kb`, 4 MB) and compares them with the
+game's memory at each draw; their later draws carry no vertices. One found
+changed is no scenery and is copied from then on (arcade: the countdown's
+sign, 16 vertices, positions and texture coordinates; one mesh of ~200
+vertices a course rewritten once at the start). Forgotten when a texture is
+made or released (a stage load). arcade: 60-180 KB a frame not copied,
+1 000-1 200 meshes a course; SALU 1 545 (2.9 MB kept); traces and shots equal
+to `freeze=0`. `SR2_FZ_HIDE=1` (a diagnostic) leaves the changed ones undrawn.
 
 In a test run DirectSound is answered "no device"
 (`platform/common/shims.c`), as in the oracle; when the game is played,

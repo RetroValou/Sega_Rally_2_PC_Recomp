@@ -44,7 +44,7 @@ int sr2_hle_exe(uint32_t va);                  /* src/hle/exe_hle.c */
 int sr2_hle_MGameGL(uint32_t va);              /* src/hle/MGameGL_hle.c, linked into the module */
 #define SR2_HLE_HAS(va)                                                                          \
     ((va) == 0x1000C5F0u || (va) == 0x1000C850u || (va) == 0x10003BF0u || (va) == 0x10003E30u || \
-     (va) == 0x1000C2D0u || (va) == 0x1000C870u || (va) == 0x1000CCE0u)
+     (va) == 0x1000C2D0u || (va) == 0x1000C870u || (va) == 0x1000CCE0u || (va) == 0x1000D440u)
 #define SR2_HLE_RUN(va) sr2_hle_MGameGL(va)
 #elif defined(SR2_HLE_MODULE_Title)
 int sr2_hle_Title(uint32_t va);                /* src/hle/Title_hle.c, linked into the module */

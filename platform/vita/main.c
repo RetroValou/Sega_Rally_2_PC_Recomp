@@ -66,7 +66,9 @@ static void options_template(void)
           "# shader_variants=1  0: one shader for every case (slower)\n"
           "# native_bg=1        0: the patcher's own .bg picture copy (slower)\n"
           "# defer_light=1      0: the lighting on the game's core (slower)\n"
-          "# light_shader=2     that lighting by the GPU, point lights per pixel (1: per vertex, 0: the CPU's)\n", f);
+          "# light_shader=2     that lighting by the GPU, point lights per pixel (1: per vertex, 0: the CPU's)\n"
+          "# freeze=1           0: the scenery's vertices copied at every draw (slower)\n"
+          "# freeze_kb=4096     the memory the frozen scenery may take\n", f);
     fclose(f);
 }
 

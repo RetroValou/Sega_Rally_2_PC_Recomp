@@ -41,6 +41,7 @@ extern int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, floa
 #if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
 #define SR2_NATIVE_BG 1
 #define SR2_DEFER_LIGHT 1
+#define SR2_FREEZE_SCENERY 1
 #endif
 
 /* an option read once (hal_option) */
@@ -64,6 +65,11 @@ void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int bl
  * snap (n bytes) is copied. to_gpu, when the `light_shader` option asks for
  * it: the same lighting as GPU uniforms (hal.h), 0 when it cannot be (fn then
  * lights on the CPU). 0: not taken (no display): light them now. */
+/* src/dx6/d3d.c: the draws made until the next call take their vertices from
+ * a model's own data, [v0, v1) and indices [i0, i1) (MGameGL 0x1000d440's
+ * pre-lit branch): the scenery may be frozen (`freeze`, d3d.c); 0, 0, 0, 0
+ * ends it */
+void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n);
 #endif

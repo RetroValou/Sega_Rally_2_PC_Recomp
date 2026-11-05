@@ -39,6 +39,9 @@ static uint32_t cur_vp, cur_tex;        /* viewport object, texture's surface */
 static uint32_t handle_surf[MAX_HANDLES];   /* TEXTUREHANDLE -> surface */
 
 static void mul(const float *a, const float *b, float *r);
+#ifdef SR2_FAST_INACCURACY
+static void fz_reset(void);              /* the frozen scenery forgotten (below) */
+#endif
 
 static void identity(float *m)
 {
@@ -441,6 +444,10 @@ static int upload(uint32_t s)
     const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
     if (!w || !h || w > 2048 || h > 2048 || !mem || (bpp != 2 && bpp != 4))
         return 0;
+#ifdef SR2_FAST_INACCURACY
+    if (!MEM32(s + S_HAL))
+        fz_reset();                             /* a texture made: a stage load, the frozen scenery forgotten */
+#endif
     int id = hal_gfx_texture_id((int)MEM32(s + S_HAL));
     MEM32(s + S_HAL) = (uint32_t)id;
     if (id > 0) {
@@ -871,6 +878,10 @@ void d3d_surface_written(uint32_t s)
 void d3d_surface_gone(uint32_t s)
 {
     pending_drop(s);
+#ifdef SR2_FAST_INACCURACY
+    if (MEM32(s + S_HAL))
+        fz_reset();                             /* a texture released: the same */
+#endif
     if (MEM32(s + S_HAL))
         hal_gfx_texture_free((int)MEM32(s + S_HAL));
     MEM32(s + S_HAL) = 0;
@@ -965,6 +976,8 @@ typedef struct {
     uint32_t prim, fvf, nv, ni, stride, pos, has_idx, tw, th;
     uint32_t hdr;                       /* this header's bytes in the job: the vertices follow */
     uint32_t light;                     /* d3d_defer_light's generation to light the vertices with, or 0 */
+    uint32_t fz_id, fz_mode;            /* the frozen scenery (below): 1 keep these vertices as fz_id, 2 draw fz_id's */
+    uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
     float vx, vy, vw, vh, clip[4];
     float wvp[16], wv[16], world[16];
     hal_draw_state s;
@@ -1113,11 +1126,184 @@ static void copy_all(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stri
 #undef COPY_CASE
 #endif
 
+/* The scenery frozen (fast-inaccuracy builds, the `freeze` option, on by
+ * default; owner, 2026-11-05: « the scenery never changes »). MGameGL's
+ * 0x1000d440 names the draws it makes from a model's own pre-lit data
+ * (d3d_static_hint, src/hle). Such a draw (its vertices and indices inside
+ * the named data, not lit here) drawn three times is frozen: the render thread keeps a copy of its vertices and indices, and
+ * its later draws carry no vertices (core 0 copies nothing). The render
+ * thread compares each frozen draw's copy with the game's memory before
+ * drawing it; a difference marks it (fz_dirty): it moves (an animated crowd),
+ * so it is no scenery and the game's thread copies it at every draw from
+ * then on. (Not the world matrix: MGameGL gives the device model x view as
+ * the world, which changes whenever the camera moves.) Everything is forgotten when a texture is
+ * made or released (a stage load). Picture only: the game's state is not
+ * touched (rules.md « Graphics that give up authenticity »). */
+static struct { uint32_t v0, v1, i0, i1; } shint;
+
+void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1)
+{
+    shint.v0 = v0, shint.v1 = v1, shint.i0 = i0, shint.i1 = i1;
+}
+
+#ifdef SR2_FAST_INACCURACY
+#define FZ_IDS 8192u
+#define FZ_TAB 16384u
+typedef struct {
+    uint32_t v, vb, i, ib, last;
+    uint16_t id, seen;
+    uint8_t used, mobile;
+} fz_ent;
+static fz_ent fz_tab[FZ_TAB];                   /* the game's thread */
+static uint32_t fz_frame, fz_next = 1;
+static volatile uint8_t fz_dirty[FZ_IDS];       /* written by the render thread, read by the game's */
+static struct {                                 /* the render thread */
+    uint8_t *raw;
+    uint32_t vb, ib, v, i;
+} fz_store[FZ_IDS];
+static size_t fz_bytes;
+static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, ids; } fz_stat;
+
+static int freeze_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("freeze", 1) != 0;
+    return on;
+}
+
+static void fz_reset_job(const void *data)       /* the render thread: every copy freed */
+{
+    (void)data;
+    for (uint32_t k = 1; k < FZ_IDS; k++) {
+        free(fz_store[k].raw);
+        fz_store[k].raw = NULL;
+        fz_dirty[k] = 0;
+    }
+    fz_bytes = 0;
+}
+
+static void fz_reset(void)                       /* the game's thread: a stage load */
+{
+    if (fz_next == 1)
+        return;
+    memset(fz_tab, 0, sizeof fz_tab);
+    fz_next = 1;
+    const uint8_t none = 0;
+    hal_gfx_job(fz_reset_job, &none, sizeof none);
+}
+
+/* the game's thread: what to do with this draw (fz_mode, fz_id) */
+static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
+{
+    j->fz_mode = j->fz_id = 0;
+    if (!shint.v1 || j->light || !freeze_on() || verts < shint.v0 || verts + vb > shint.v1 ||
+        (ib && (idx < shint.i0 || idx + ib > shint.i1)))
+        return;
+    uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
+    fz_ent *e = NULL, *spare = NULL;
+    for (uint32_t p = 0; p < 16; p++, k = (k + 1) & (FZ_TAB - 1)) {
+        fz_ent *t = &fz_tab[k];
+        if (t->used && t->v == verts && t->vb == vb && t->i == idx && t->ib == ib) {
+            e = t;
+            break;
+        }
+        if (!spare && (!t->used || (!t->id && fz_frame - t->last > 120)))
+            spare = t;
+    }
+    if (!e) {
+        if (!spare)
+            return;
+        memset(spare, 0, sizeof *spare);
+        e = spare;
+        e->used = 1, e->v = verts, e->vb = vb, e->i = idx, e->ib = ib;
+    }
+    e->last = fz_frame;
+    if (e->mobile)
+        return;
+    if (e->id && fz_dirty[e->id]) {             /* its bytes changed: not scenery, copied from now on */
+        fz_stat.dirty++;
+        e->id = 0, e->mobile = 1;
+        if (fz_stat.dirty <= 32)
+            fprintf(stderr, "[freeze] found changed at frame %u: %u vertices at 0x%08x, %u indices\n", fz_frame, vb / 32, verts, ib / 2);
+    }
+    if (e->mobile) {
+        static int hide = -1;                   /* SR2_FZ_HIDE=1 (a diagnostic): such draws not drawn, to see what they are */
+        if (hide < 0)
+            hide = getenv("SR2_FZ_HIDE") != NULL;
+        if (hide)
+            j->fz_mode = 3;
+        return;
+    }
+    if (e->id) {
+        j->fz_mode = 2, j->fz_id = e->id;
+        return;
+    }
+    if (++e->seen >= 3 && fz_next < FZ_IDS) {
+        e->id = (uint16_t)fz_next++;
+        fz_dirty[e->id] = 0;
+        j->fz_mode = 1, j->fz_id = e->id;
+        fz_stat.ids++;
+    }
+}
+
+/* the render thread: a draw's vertices and indices, from its job or its copy;
+ * NULL when the frozen copy is missing (dropped: drawn by its next copy) */
+static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
+{
+    static int budget = -1;
+    if (budget < 0)
+        budget = hal_option("freeze_kb", 4096);
+    const size_t vb = (size_t)j->nv * j->stride, ib = (size_t)j->ni * 2;
+    if (j->fz_mode == 1) {                      /* keep a copy (within the budget) */
+        uint8_t *c = fz_bytes + vb + ib <= (size_t)budget * 1024 ? (uint8_t *)malloc(vb + ib) : NULL;
+        if (!c) {
+            fz_dirty[j->fz_id] = 1;             /* no room: the game's thread copies it as before */
+            return raw;
+        }
+        memcpy(c, raw, vb + ib);
+        if (fz_store[j->fz_id].raw)
+            fz_bytes -= fz_store[j->fz_id].vb + fz_store[j->fz_id].ib, free(fz_store[j->fz_id].raw);
+        fz_store[j->fz_id].raw = c, fz_store[j->fz_id].vb = (uint32_t)vb, fz_store[j->fz_id].ib = (uint32_t)ib;
+        fz_store[j->fz_id].v = j->fz_v, fz_store[j->fz_id].i = j->fz_i;
+        fz_bytes += vb + ib;
+        return raw;
+    }
+    const uint8_t *c = fz_store[j->fz_id].raw;
+    if (!c || fz_store[j->fz_id].vb != vb || fz_store[j->fz_id].ib != ib)
+        return NULL;
+    /* still the game's bytes? (read while the game's thread may write them:
+     * a difference seen by mistake only makes it copied again) */
+    if (memcmp(c, hle_ptr(j->fz_v), vb) || (ib && memcmp(c + vb, hle_ptr(j->fz_i), ib))) {
+        if (!fz_dirty[j->fz_id] && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
+            const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
+            uint32_t np = 0, nc = 0, nt = 0;
+            for (size_t o = 0; o < vb; o += 32) {
+                np += memcmp(c + o, g + o, 12) != 0;
+                nc += memcmp(c + o + 16, g + o + 16, 8) != 0;
+                nt += memcmp(c + o + 24, g + o + 24, 8) != 0;
+            }
+            fprintf(stderr, "[freeze] %u vertices changed: positions %u, colours %u, texture coordinates %u; indices %s\n",
+                    (uint32_t)(vb / 32), np, nc, nt, ib && memcmp(c + vb, hle_ptr(j->fz_i), ib) ? "changed" : "same");
+        }
+        fz_dirty[j->fz_id] = 1;
+    }
+    return c;
+}
+#endif
+
 static void draw_run(const void *data)
 {
     static hal_vertex vbuf[65536];
     const draw_job *j = data;
     const uint8_t *raw = (const uint8_t *)j + j->hdr;
+#ifdef SR2_FAST_INACCURACY
+    if (j->fz_mode) {
+        raw = fz_raw(j, raw);
+        if (!raw)
+            return;
+    }
+#endif
     const uint16_t *idx = j->has_idx ? (const uint16_t *)(raw + (size_t)j->nv * j->stride) : NULL;
     uint32_t fvf = j->fvf, pos = j->pos;
 #ifdef SR2_FAST_INACCURACY
@@ -1370,6 +1556,27 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     PROF_BEGIN(t_vcopy);
     const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
     j->hdr = (uint32_t)head;
+#ifdef SR2_FAST_INACCURACY
+    fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);
+    j->fz_v = verts, j->fz_i = idx;
+    if (j->fz_mode == 3) {                      /* SR2_FZ_HIDE: not drawn */
+        PROF_END(PROF_B_VCOPY, t_vcopy);
+        return;
+    }
+    if (j->fz_mode == 2) {                      /* frozen: the header alone */
+        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
+        memcpy(fb, j, head);
+        PROF_END(PROF_B_VCOPY, t_vcopy);
+        hal_gfx_job_done();
+        fz_stat.frozen_b += vbytes + ibytes;
+        target_drawn();
+        return;
+    }
+    if (j->fz_mode)
+        fz_stat.kept_b += vbytes + ibytes;
+    else
+        fz_stat.copied_b += vbytes + ibytes;
+#endif
     uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + vbytes + ibytes);
     memcpy(buf, j, head);
     memcpy(buf + head, hle_ptr(verts), vbytes);
@@ -1416,6 +1623,14 @@ void d3d_present(void)
     }
     if (vst.on)
         vstat_frame();
+#ifdef SR2_FAST_INACCURACY
+    if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
+        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%zu KB kept), %u found changed\n",
+                fz_frame, fz_stat.frozen_b / 600.0 / 1024, fz_stat.kept_b / 600.0 / 1024, fz_stat.copied_b / 600.0 / 1024,
+                fz_next - 1, fz_bytes / 1024, fz_stat.dirty);
+        fz_stat.frozen_b = fz_stat.kept_b = fz_stat.copied_b = 0;
+    }
+#endif
     pending_send();
     hal_gfx_present();
     PROF_FRAME();
