@@ -895,6 +895,41 @@ static inline void gcall(uint32_t sp, uint32_t va)
     call_at(sp, icall_fn4(va));
 }
 
+/* 0x454360's result alone (out's three floats), for every item of the pass
+ * but its last: the same operations as hle_454360 (the float subtraction and
+ * addition, the floor, the chop to an integer, its low three bits, the double
+ * sums rounded to float), none of its stack slots or x87 pushes, which the
+ * last item's whole run leaves as the lifted code does (every item writes the
+ * same slots and goes as deep on the x87 stack). 0 when a case the routine
+ * handles otherwise could arise: the floor not rounding down, the precision
+ * exception unmasked, a value not finite or not within 2^31. */
+static int place_fast(uint32_t out, uint32_t q, uint32_t p)
+{
+    const uint16_t cw = g_fpu_cw;
+    if (!(cw & 0x20) || ((MEM32(0x4D0430u) >> 10) & 3) != 1)
+        return 0;
+    const float c = sse_f32(MEM32(0x49ACD0u));
+    float r[3];
+    for (int k = 0; k < 3; k++) {
+        const float d = (float)(sse_f32(MEM32(q + 4u * (uint32_t)k)) - sse_f32(MEM32(p + 4u * (uint32_t)k)));
+        const float v = (float)(80000.0f + d);
+        const double dv = v;
+        if (!(dv > -2147483000.0 && dv < 2147483000.0) || dv == 0.0)
+            return 0;                                   /* (a zero: floor keeps its sign) */
+        double fl = (double)(int32_t)dv;                /* floor */
+        if (fl > dv)
+            fl -= 1.0;
+        const double f = dv - fl, t = dv + (double)c;
+        if (!(t > -2147483648.0 && t < 2147483647.0))
+            return 0;
+        const int32_t i = (int32_t)t & 7;               /* chop, as __ftol */
+        r[k] = (float)(((double)i - (double)c) + f);
+    }
+    for (int k = 0; k < 3; k++)
+        hle_put_f32(out + 4u * (uint32_t)k, r[k]);
+    return 1;
+}
+
 /* exe:0x454500 (ecx the pass's object, count, index), thiscall ret 8: a pass
  * that draws `count` items (32 bytes each from [obj+0x20]) of the model
  * [[obj+0x18]+0xc] through the 3D device ([0x50b114]) as one batch (+0x68,
@@ -997,10 +1032,11 @@ static int hle_454500(void)
         MEM32(S - 4) = S + 0xc, MEM32(S - 8) = items + edi, MEM32(S - 0xc) = S + 0x6c, MEM32(S - 0x10) = RECOMP_RETADDR;
         g_eax = items + edi, g_ecx = obj, g_edx = items, g_ebx = ebx, g_edi = edi, g_esp = S - 0x10;
         flags_add(edi, items);
-        if (!hle_454360()) {
+        if (!(ebx > 1 && place_fast(S + 0x6c, items + edi, S + 0xc)) && !hle_454360()) {
             g_esp = S - 0xc;
             call_at(S - 0xc, sub_00454360);
         }
+        g_esp = S;
         /* the point plus the origin (0x46b6f0 inline) into S+0x1c */
         MEM32(S + 0x1c) = MEM32(S + 0xc), MEM32(S + 0x20) = MEM32(S + 0x10), MEM32(S + 0x24) = MEM32(S + 0x14);
         MEM32(S + 0x28) = MEM32(S + 0x18);

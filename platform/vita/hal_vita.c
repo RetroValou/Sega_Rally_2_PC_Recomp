@@ -82,6 +82,9 @@ int hal_init(const char *title)
     vglSetFragmentBufferSize(2048u * 1024u);
     vglSetUSSEBufferSize(128u * 1024u);
     vglSetParamBufferSize(16u * 1024u * 1024u);
+    /* vitaGL's garbage collector thread on core 2 with the other threads
+     * (cores.c): by default it may run on any core, the game's included */
+    vglSetupGarbageCollector(0x10000100, SCE_KERNEL_CPU_MASK_USER_2);
     vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     shader_cache_folders();
     /* the swap waits for the screen's refresh (owner, 2026-11-05: frames on

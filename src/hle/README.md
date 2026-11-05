@@ -151,6 +151,13 @@ The diagnostics app (SR2_DIAG) computes each NEON lane again in scalar and logs
 « verdicts on NEON: N centres, D differ ». Linux has no NEON: there the scalar
 code runs (check arcade 0 differ, traces equal, traces/nn_*).
 
+0x454500's items but the last get only 0x454360's result (`place_fast`: the
+same float and double operations, no stack slot or x87 push, which the last
+item's whole run leaves as the lifted code does), 2026-11-05: the console's
+run24 still put the pass at ~2.9 ms a call, most of it the faithful x87/stack
+work of ~220 calls of 0x454360. Check arcade 2 186 calls of 0x454500, 0 differ;
+GAMEHLE=1 traces and shots equal, gate 1 (traces/gf_*).
+
 ## Not Game HLE: the native `.bg` pictures (D14)
 
 `gfx_native.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch

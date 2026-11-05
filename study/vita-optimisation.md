@@ -961,3 +961,21 @@ rel395_log/), race 2500-15000, traces equal to run23:
   shaders were Cg compiled to GXP by us, with our own cache. First: the second start's log;
   then, if a first start still hitches, draw a missing case with the main program (CPU
   lighting) and make its program when core 1 is idle; core 2 only for a perfect first start.
+
+## vitaGL's levers, read (owner, 2026-11-05; vitaGL unchanged)
+
+- Its garbage collector thread had affinity 0 (any core, the game's included): now on
+  core 2 (vglSetupGarbageCollector, hal_vita.c).
+- The shader compiler runs at SHARK_OPT_UNSAFE (-Ofast): a lower level may compile
+  faster; the GPU is not the bound. To measure.
+- vglGetShaderBinary / vglShaderGxpBinary: the GXP binaries of our ~25 programs can be
+  dumped once on a console and shipped in the vpk (app0:shaders/, built, not committed:
+  the console's compiler made them), loaded at start in milliseconds; a program whose
+  source hash differs, or one not shipped, is compiled and cached as now. The plan for
+  the stall at a first start (owner's « precompiled in the vpk »).
+- MSAA: only on the display's render target (vglInit*), not on framebuffer objects. Our
+  picture goes through an FBO (readbacks, sizes): MSAA needs drawing the race straight
+  to the display (4:3 too: a centred viewport and scissor), the FBO kept for the menus.
+- Anisotropic filtering: accepted and ignored (1x). Mipmaps: supported
+  (glGenerateMipmap): less shimmer on far textures, an enhancement to try.
+- Supersampling: our FBO at a larger size, downscaled at the blit: GPU fill to measure.
