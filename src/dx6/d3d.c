@@ -1233,7 +1233,31 @@ static struct {                                 /* the render thread */
     uint32_t vb, ib, v, i;
 } fz_store[FZ_IDS];
 static size_t fz_bytes;
-static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids; } fz_stat;
+static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids, banned; } fz_stat;
+
+/* The lit meshes' sources (freeze_lit): an address seen with two sizes is a
+ * buffer the game refills with several meshes (the console, 2026-11-05: dozens
+ * at 0x03afcba0 in one frame), never frozen from then on; a model's own data
+ * has one size per address. Forgotten at a stage load. */
+#define FZ_SRC 8192u
+static struct { uint32_t a, vb; uint8_t used, banned; } fz_src[FZ_SRC];
+
+static int fz_src_banned(uint32_t a, uint32_t vb)
+{
+    uint32_t k = (a * 2654435761u >> 13) & (FZ_SRC - 1);
+    for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_SRC - 1)) {
+        if (!fz_src[k].used) {
+            fz_src[k].used = 1, fz_src[k].a = a, fz_src[k].vb = vb;
+            return 0;
+        }
+        if (fz_src[k].a == a) {
+            if (fz_src[k].vb != vb && !fz_src[k].banned)
+                fz_src[k].banned = 1, fz_stat.banned++;
+            return fz_src[k].banned;
+        }
+    }
+    return 1;                                   /* the table crowded: not frozen */
+}
 
 static int freeze_on(void)
 {
@@ -1258,6 +1282,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
     if (fz_next == 1)
         return;
     memset(fz_tab, 0, sizeof fz_tab);
+    memset(fz_src, 0, sizeof fz_src);
     fz_next = 1;
     fz_epoch = fz_epoch % 0x7FFFu + 1;
     const uint8_t none = 0;
@@ -1274,17 +1299,23 @@ static void fz_reset(void)                       /* the game's thread: a stage l
  * and frozen as the pre-lit ones; the lighting is still done at each draw
  * (by the GPU, or by the CPU on a copy of the frozen vertices), so the
  * picture is the same. */
-/* Off by default (2026-11-05, the owner's console): the source of a lit mesh
- * is not always the model's own data. In a race, dozens of different meshes
- * (35 to 453 vertices) were found changed at one source address
- * (0x03afcba0) in the same frame: a buffer the game refills; a frozen copy was
- * then drawn one frame with vertices no longer its own (models flickering,
- * 2 567 « found changed » in one session against 2-4 for the scenery alone). */
+/* WARNING (2026-11-05, the owner's console): the source of a lit mesh is
+ * not always the model's own data. In a race, dozens of different meshes (35
+ * to 453 vertices) were found changed at one source address (0x03afcba0) in
+ * the same frame: a buffer the game refills; a frozen copy was then drawn one
+ * frame with vertices no longer its own (models and the crowd flickering,
+ * 2 567 « found changed » in one session against 2-4 for the scenery alone).
+ * Since then a source address seen with two sizes is banned (fz_src_banned);
+ * with it, Linux: arcade at 1280x720 and champ10_1 shots identical to
+ * freeze_lit=0, arcade 6 found changed (5 without), traces equal. On again by
+ * default (owner, 2026-11-05). If models flicker again: `freeze_lit=0`, and
+ * look at sr2.log's [freeze] « found changed » lines (several sizes at one
+ * address means another refilled buffer the ban does not catch). */
 static int freeze_lit_on(void)
 {
     static int on = -1;
     if (on < 0)
-        on = hal_option("freeze_lit", 0) != 0;
+        on = hal_option("freeze_lit", 1) != 0;
     return on;
 }
 
@@ -1294,11 +1325,13 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     j->fz_v = verts;
     if (!freeze_on())
         return;
+    int lit_banned = 0;
     if (j->light) {
         if (!freeze_lit_on())
             return;
         verts = dl.src + (verts - dl.lo);       /* the model's vertices the output array's copy came from */
         j->fz_v = verts;
+        lit_banned = fz_src_banned(verts, vb);
     } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1)))
         return;
     uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
@@ -1311,6 +1344,11 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         }
         if (!spare && (!t->used || (!t->id && fz_frame - t->last > 120)))
             spare = t;
+    }
+    if (lit_banned) {                           /* a refilled buffer: copied at every draw, its frozen copy dropped */
+        if (e)
+            e->id = 0, e->mobile = 1;
+        return;
     }
     if (!e) {
         if (!spare)
@@ -1755,9 +1793,9 @@ void d3d_present(void)
 #ifdef SR2_FAST_INACCURACY
     if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
         PROF_WROTE();
-        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room\n",
+        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room, %u lit sources banned\n",
                 fz_frame, fz_stat.frozen_b / 600.0 / 1024, fz_stat.kept_b / 600.0 / 1024, fz_stat.copied_b / 600.0 / 1024,
-                fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full);
+                fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full, fz_stat.banned);
         fz_stat.frozen_b = fz_stat.kept_b = fz_stat.copied_b = 0;
     }
 #endif

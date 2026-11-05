@@ -1128,3 +1128,46 @@ Also (owner, same night): mipmaps made at a texture's first upload only (a textu
 a race keeps none: vitaGL makes the levels with GPU transfers, a suspect of the flickering);
 `mip_bias` -1.0 by default (« blurred too near »). The bench package now plays `champ10_1`
 (the 10-year championship, its courses slow per the owner): its hot profile is the next HLE list.
+
+## freeze_lit back on, with the sources' ban (2026-11-05 night) ✅ on Linux
+
+The owner confirmed the flickering gone with freeze_lit off. A source address seen with two
+sizes is now banned (fz_src_banned); with it, `SR2_OPT_FREEZE_LIT=1`: arcade 1280x720 full shots
+identical to freeze_lit=0 (traces/gx5_arcade720 against gx6_arcade720, same binary), champ10_1
+6/6 shots identical (fz5_champ10_1 against fz0_champ10_1), SALU trace equal; arcade 6 « found
+changed » (5 without), 103 lit sources banned. On by default (owner), with a warning in
+src/dx6/README.md and options.txt.
+
+Found on the way: in champ10_1 the scenery's freeze (pre-lit, on since 2026-11-05) finds 1 793
+meshes changed **without** freeze_lit, 1 791 of them colours only (12 vertices median, 902 max):
+the championship's courses rewrite some pre-lit vertex colours (exe 0x4810b0 / 0x491670 below,
+a colour blend: 🔶). Each such mesh is drawn one frame with its former colours, then copied. Not
+seen by the owner; to fix (the same ban does not catch it: same size).
+
+## champ10_1 on the console (sr2_diag a355c4a3, run1) ✅
+
+traces/vita_probe_2026-11-05/champ_run1 (+ _sr2.log, _hot.txt). 24 211 frames, 25.2 ms a frame
+(draw 17.8, gate 6.6); 76 % of frames over 16.67 ms. By 1000 steps: 13-43 ms. Hot windows (own
+ms a frame, the gate's harness apart; load windows 1-5, 22-23, 36-37, 51-52, 76, 81-83 left out):
+
+| courses (windows) | guest ms | what dominates (own ms a frame) |
+|---|---|---|
+| lit (4-15, 77-80) | 18-28 | MGameGL lighting: 0x1000c700 1.3-6.3, 0x1000cce0 1-2.4, 0x1000c840/c830 0.6-1.7, 0x1000c2d0 1.3-2.5 |
+| (7-15, 26-34, 59-62, 77-78) | 11-28 | exe 0x4810b0 1.5-4.6 and 0x491670 1.6-4.8 (1 021 calls a frame) |
+| (53-75) | 19-25 | exe 0x454cf0 1.4-1.8 + 0x454360 1-1.4; MGameGL 0x10003a80 ~1 and 0x1009808c ~1 |
+| (24-35) | 8-12 | exe 0x4770b0 / 0x477600 ~0.5 / 0.35, 0x452570 |
+| 60-61, 71-72 | — | 0x4287a0: the bench's lockstep clock spin (not the game) |
+
+What they are (static look, MGameGL and exe bytes, 🔶 until checked):
+- MGameGL 0x1000c700: c5f0's colour (normal · light, the same SSE steps) and a second term
+  (normal · [0x10012880] + [0x100113d0], × [esi+0x2c], + [esi+0x20], max [0x100129d0]) packed at
+  +0x14. Called per vertex by 0x1000c830 (c700) and 0x1000c840 (c700 then c2d0) through
+  0x1000cce0's [BASE+0x129e8]: kinds the cce0 routine declines, so the whole vertex loop runs
+  lifted on core 0, and outside the deferred lighting (core 1 / GPU).
+- exe 0x491670: (c0, c1, t) the RGB of c1 - c0 per channel × t (cvtsi2ss, cvtss2si), added to
+  c0, packed. Pure. Called ~16 times per object by 0x4810b0 (thiscall, 13 x87 instructions),
+  itself per object from 0x46cfc0 (whose drop left the traces equal, 2026-11-02: graphics only).
+- exe 0x454cf0: 1 070 bytes, 42 x87, 18 indirect calls, from 0x454357; a grid pass like
+  0x454500 (already HLE), calling 0x454360 (HLE).
+- MGameGL 0x10003a80: `jmp 0x1009800f`, sr2-patcher's code (its .sr2 section, MIT): the
+  projection (x87, 0x1009808c) of the widescreen patch.

@@ -212,15 +212,20 @@ flickered (a lit mesh's source is sometimes a buffer the game refills: dozens of
 near »). The bench pack is `champ10_1` (copied to the card's port/bench/). Details:
 study/vita-optimisation.md « The slow frames' levers 1-3 ».
 
-**State at the end:** sr2_diag (fast hot probe + bench, the three routines, freeze_lit off,
-mipmaps first upload + bias, screenshots) on the card (sha256 a355c4a3…), bench = champ10_1.
-The release on the card is the owner's own build of 19:29 (freeze_lit on: flickers); rebuild
-it when asked.
+**Later:** the owner confirmed the flickering gone (freeze_lit off). freeze_lit back on by
+default (owner) with a ban of lit source addresses seen with two sizes: Linux shots identical
+(arcade 1280x720, champ10_1), traces equal; a warning in src/dx6/README.md and options.txt.
+champ10_1 console run read (25.2 ms a frame; study/vita-optimisation.md « champ10_1 on the
+console »): its hot code is MGameGL's other lighting kinds (0x1000c700 via c830/c840: cce0's
+routine declines them), exe 0x4810b0 + 0x491670 (a colour blend per object), exe 0x454cf0 (a
+second grid pass), sr2-patcher's projection (MGameGL 0x10003a80 → 0x1009800f). Found: the
+scenery's freeze sees 1 791 colour-only changes in champ10_1 (one stale frame each): to fix.
 
-**Next, in order:** the owner's champ10_1 run → its hot profile (hot_now.py / hot_spikes.py on
-race windows) for the next HLE (5 slots left), the three new routines' gain (a routine without
-one is removed); whether the flickering is gone (else `mipmaps=0`, `buffers=3` to tell);
-pcrecomp's lighter calls (B3, last).
+**State at the end:** the card has sr2_diag a355c4a3 (freeze_lit off) and the bench champ10_1;
+freeze_lit on is in the tree, not on the card.
+
+**Next, in order:** the owner's choice among the champ10_1 candidates (5 HLE slots left); the
+scenery freeze's colour-only changes; pcrecomp's lighter calls (B3, last).
 
 ## Next, in order
 

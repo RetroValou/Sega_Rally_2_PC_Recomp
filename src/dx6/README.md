@@ -65,12 +65,16 @@ The textures' edges and mipmaps (fast builds, on by default; owner 2026-11-05,
   average without a halo. `mip_bias` (tenths, -10 by default; owner: « blurred
   too near »): texture2D's bias in the drawing programs, the blur twice as far.
 
-`freeze_lit` (fast builds, **off** by default): the lit meshes frozen too, keyed
-by their source in the model. The console showed that source is not always the
-model's own data: dozens of meshes found changed at one address in one frame (a
-buffer the game refills), each drawn a frame with vertices not its own
-(flickering models, 2 567 « found changed » in a session). A lit mesh is frozen
-only after 30 draws with the same source bytes (probation), which was not enough.
+`freeze_lit` (fast builds, on by default since 2026-11-05 night, owner): the lit
+meshes frozen too, keyed by their source in the model. **Warning:** the console
+showed that source is not always the model's own data: dozens of meshes found
+changed at one address in one frame (a buffer the game refills), each drawn a frame
+with vertices not its own (flickering models and crowd, 2 567 « found changed » in a
+session). Two guards since: a lit mesh is frozen only after 30 draws with the same
+source bytes (probation), and a source address seen with two sizes is banned for
+the stage (`fz_src_banned`; « lit sources banned » in the [freeze] line). Linux with
+both: arcade 1280x720 and champ10_1 shots identical to `freeze_lit=0`, traces equal.
+If models flicker again: `freeze_lit=0`.
 
 The Vita's `msaa` option (2 or 4, 4 by default since 2026-11-05, owner; 0 as
 before): vitaGL's display multisampled, and a race's frames (a frame that
