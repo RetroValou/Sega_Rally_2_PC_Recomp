@@ -68,7 +68,8 @@ static void options_template(void)
           "# defer_light=1      0: the lighting on the game's core (slower)\n"
           "# light_shader=2     that lighting by the GPU, point lights per pixel (1: per vertex, 0: the CPU's)\n"
           "# freeze=1           0: the scenery's vertices copied at every draw (slower)\n"
-          "# freeze_kb=4096     the memory the frozen scenery may take\n", f);
+          "# freeze_kb=4096     the memory the frozen scenery may take\n"
+          "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n", f);
     fclose(f);
 }
 

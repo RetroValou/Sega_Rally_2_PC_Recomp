@@ -905,3 +905,25 @@ upload of those vertices. A fast-inaccuracy switch, off until measured.
 Not the world-matrix test (MGameGL's world is model x view) nor the analysis/ exclusion
 list: a mesh found changed once is never frozen again (arcade: 3-5 of ~1 200 a course).
 Core 0 no longer copies 60-215 KB a race frame (Linux); the console's gain to measure.
+
+## run23 on the console (85970cb: 0x452570's batch, light_shader 2) ✅
+
+traces/vita_probe_2026-11-05/run23 (+ run23_log, hot23.txt), race 2500-15000, traces equal to run22:
+
+| | run22 | run23 |
+|---|---|---|
+| frame mean / p50 / p90 (ms) | 15.38 / 14.95 / 17.37 | 15.29 / 14.64 / 17.19 |
+| frames over 16.67 ms | 16.6 % | 14.4 % |
+| exe 0x452570 own (ms) | 1.09 | 0.73 |
+| core 1 busy / its lighting (ms) | ~6.3 / 1.2-2.0 | ~5.0 / 0.03 |
+
+- The batch: −0.36 ms of 0x452570 (estimated 0.4-0.6). The GPU lighting: core 1
+  −1.3 ms, the GPU still not the bound (swap 0.55 ms).
+- ❗ A 4.5 s stall at the race's start (frame ~1419, « the game has waited 3000 ms;
+  carrying out: job »): the render thread compiling the new programs (the lit
+  cases 0x2531…, made at their first draw; vitaGL compiles at run time). Its
+  max frame 1 164 ms is that. vitaGL keeps compiled shaders on the card: to see
+  whether the next start still stalls. If it does: make the light programs at
+  the loading screen.
+- The screen refreshes at 59.9401 Hz (sr2.log): the game's 60.000 Hz gate shows
+  one picture twice every ~17 s with vsync on.

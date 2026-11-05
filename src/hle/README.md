@@ -24,7 +24,7 @@ routine computes; no instruction of the game is copied here.
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
   two and every 2^20 calls: the game ends in `_exit`).
 
-Routines: 19 of 30. Each is provisional until the console measures its gain
+Routines: 20 of 30. Each is provisional until the console measures its gain
 (TODO.md M6 « Console tests waiting »); one without a gain is removed.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
@@ -103,6 +103,19 @@ cannot compare it: its device call draws and counts (MGameD3D's draw counter
 [0x10012d64]) once for the routine and once for the lifted code, so ecx differs
 by one; proved by the traces instead: GAMEHLE=1 probe 7/7, menus 9/9, arcade
 5/5, SALU 5/5 shots and traces equal to traces/gc_*, gate 1 24/24 (traces/d4_*).
+
+`MGInput:0x10008630` (20th, 2026-11-05, owner: « the pad can be made better
+than the game's »): an input action's update without a source (with one, the
+device's poll: declined, lifted): the value over its range scaled to
+-10000..10000, the dead zone and saturation, the press counter and the
+press/repeat/release event (src/hle/MGInput_hle.c says each field). Check:
+menus 262 185, arcade 1 048 617, SALU 524 329 computed calls, 0 differ;
+GAMEHLE=1 probe, menus, arcade, SALU traces and shots equal, gate 1 24/24
+(traces/pd_*). The test scenarios drive keys, not an analog stick: the scaling
+between the dead zone and full travel is checked only as far as they reach it.
+`pad_curve` (hal_option, percent, 100 by default = the game's): the analog
+value's response curve; another value changes the game's input
+(rules.md « Enhancements »: never in a parity run).
 
 ## Not Game HLE: the native `.bg` pictures (D14)
 
