@@ -24,7 +24,7 @@ routine computes; no instruction of the game is copied here.
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
   two and every 2^20 calls: the game ends in `_exit`).
 
-Routines: 20 of 30. Each is provisional until the console measures its gain
+Routines: 21 of 30. Each is provisional until the console measures its gain
 (TODO.md M6 « Console tests waiting »); one without a gain is removed.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
@@ -116,6 +116,20 @@ between the dead zone and full travel is checked only as far as they reach it.
 `pad_curve` (hal_option, percent, 100 by default = the game's): the analog
 value's response curve; another value changes the game's input
 (rules.md « Enhancements »: never in a parity run).
+
+`exe:0x454500` (21st, 2026-11-05, owner: « the grid pass of course 2 »): the
+whole pass (src/hle/exe_hle.c says each step): ~220 items a frame on arcade's
+second course, put on the 8-unit grid by 0x454360's routine, tested by the
+device's +0x100 (MGameGL's routine), appended by +0x70 (MGameGL 0x1000e710,
+lifted) into one batch; the vector helpers 0x46b6f0/0x46b730 and the length
+0x46b7a0 inline. The console's run23 put the pass at 3.1 ms a frame there, of
+which 0x454360 1.32 ms (~6 µs a call: libm's floor/trunc and the 64-bit
+conversion are library calls on the Cortex-A9). With it, `hle_round_cw` /
+`hle_st0_to_i64` give the x87 rounding and fistp's chop by the hardware's
+32-bit conversion when |v| < 2^31 (the same results; -0.0, NaN and the rest
+through pcrecomp's helpers). Check: arcade 2 186 calls of 0x454500, 0 differ
+(and every other routine 0 differ); GAMEHLE=1 probe 7/7, menus 9/9, arcade 5/5,
+SALU 5/5 shots and traces equal to gc_*, gate 1 24/24 (traces/gr_*).
 
 ## Not Game HLE: the native `.bg` pictures (D14)
 

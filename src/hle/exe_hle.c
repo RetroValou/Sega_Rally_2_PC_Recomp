@@ -623,6 +623,35 @@ static int bg_63b030(void)
 }
 #endif
 
+/* x87 rounding of a double to an integral value under the control word's
+ * rounding (fp_round_cw's answer), and fistp's chop to 64 bits
+ * (fp_st0_to_i64's): the same results, without libm's floor/trunc and the
+ * 64-bit conversion (library calls on the Cortex-A9) when |v| < 2^31: the
+ * hardware's conversion to 32 bits chops, the rest follows from it. -0.0 and
+ * the other cases go to the general helpers. */
+static inline double hle_round_cw(double v, uint16_t cw)
+{
+    const int rc = (cw >> 10) & 3;
+    if (rc != 0 && v > -2147483648.0 && v < 2147483647.0 && v != 0.0) {
+        const double t = (double)(int32_t)v;        /* toward zero */
+        if (rc == 3 || t == v)
+            return t == 0.0 ? (v < 0 ? -0.0 : 0.0) : t;
+        if (rc == 1)                                /* down */
+            return v < 0 ? t - 1.0 : (t == 0.0 ? 0.0 : t);
+        return v > 0 ? t + 1.0 : (t == 0.0 ? -0.0 : t);   /* up */
+    }
+    return fp_round_cw(v, cw);
+}
+
+static inline int64_t hle_st0_to_i64(double v0, int64_t shadow, uint16_t cw)
+{
+    if (v0 == (double)shadow)
+        return shadow;
+    if (((cw >> 10) & 3) == 3 && v0 > -2147483648.0 && v0 < 2147483647.0)
+        return (int64_t)(int32_t)v0;                /* chop */
+    return fp_st0_to_i64(v0, shadow, cw);
+}
+
 /* exe:0x488a77, the library's floor (cdecl, a double at [esp+4], the result
  * in st0): the control word set from [0x4d0430] (0x173f, round down) by
  * _ctrlfp 0x48bca8 (mask 0xffff), the value rounded by __frnd 0x48bb35
@@ -663,7 +692,7 @@ static int hle_488a77(void)
     /* call __frnd: push ebp, ecx, ecx; fld; frndint; fstp [ebp-8]; fld */
     MEM32(E - 0x20) = RECOMP_RETADDR, MEM32(E - 0x24) = E - 4, MEM32(E - 0x28) = w1, MEM32(E - 0x2c) = w1;
     fp_push_impl(g_st, &g_fp_top, x);
-    g_st[0] = fp_round_cw(g_st[0], g_fpu_cw);
+    g_st[0] = hle_round_cw(g_st[0], g_fpu_cw);
     const double r = fp_pop_impl(g_st, &g_fp_top);
     memcpy((void *)ADDR(E - 0x2c), &r, 8);
     fp_push_impl(g_st, &g_fp_top, r);
@@ -718,7 +747,7 @@ static void ftol_at(uint32_t sp)
     MEM32(sp - 4) = g_ebp;
     MEM16(sp - 6) = cw;
     MEM16(sp - 8) = chop;
-    const int64_t q = fp_st0_to_i64(g_st[0], g_st_i64[0], chop);
+    const int64_t q = hle_st0_to_i64(g_st[0], g_st_i64[0], chop);
     (void)fp_pop_impl(g_st, &g_fp_top);
     MEM64(sp - 0x10) = (uint64_t)q;
     g_flag_a = g_flag_b = (uint32_t)((cw >> 8) | 0xCu) << 24, g_flag_cf = 0, g_flag_k = FK_NARROW(FK_TEST, 24);
@@ -827,12 +856,231 @@ static int hle_454360(void)
     return 1;
 }
 
+
+/* a few indirect-call targets kept (RECOMP_ICALL's lookup), while the modules
+ * stay as they are (sr2_modules_gen): 0x454500 calls ten methods */
+static recomp_func_t icall_fn4(uint32_t va)
+{
+    static uint32_t c_va[16], c_gen[16];
+    static recomp_func_t c_fn[16];
+    const unsigned k = (va >> 2) & 15;
+    if (c_fn[k] && c_va[k] == va && c_gen[k] == sr2_modules_gen)
+        return c_fn[k];
+    recomp_func_t f = recomp_lookup_manual(va);
+    if (!f)
+        f = recomp_lookup(va);
+    if (!f)
+        f = recomp_lookup_import(va);
+    c_va[k] = va, c_gen[k] = sr2_modules_gen, c_fn[k] = f;
+    return f;
+}
+
+static inline void flags_add(uint32_t a, uint32_t b)
+{
+    g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = b, g_flag_cf = (uint32_t)(a + b < a);
+}
+
+static inline void flags_cmp(uint32_t a, uint32_t b)
+{
+    g_flag_k = FK_CMP, g_flag_a = a, g_flag_b = b, g_flag_cf = (uint32_t)(a < b);
+}
+
+/* a guest call whose arguments are on the stack down to sp (its return slot
+ * at sp - 4); the registers set by the caller */
+static inline void gcall(uint32_t sp, recomp_func_t fn)
+{
+    call_at(sp, fn);
+}
+
+/* exe:0x454500 (ecx the pass's object, count, index), thiscall ret 8: a pass
+ * that draws `count` items (32 bytes each from [obj+0x20]) of the model
+ * [[obj+0x18]+0xc] through the 3D device ([0x50b114]) as one batch (+0x68,
+ * +0x70 per item, +0x6c), each item put on an 8-unit grid around a point
+ * (0x454360, routine above) and tested by the device's +0x100 (radius 0.03,
+ * far 10000). Before it: the 2D device ([0x50b118]) +0xac/+0xe8/+0xf0/+0xfc/
+ * +0xe4, the texture (+0x54), the origin (0x411690 or [obj+0x14], then
+ * 0x4544c0, then plus [obj+0x38+16 index]); after it +0xfc again. Every step
+ * as the lifted code makes it: the same calls with the same registers, the
+ * frame's slots, the vector helpers 0x46b6f0/0x46b730 and the length 0x46b7a0
+ * (its x87 pushes) inline, the sphere test by MGameGL's routine when it is the
+ * device's method. The arcade's second course: ~220 items a frame, 3.1 ms on
+ * the console with the per-item calls (run23). */
+static int hle_454500(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t count = MEM32(E + 4), index = MEM32(E + 8), obj = g_ecx;
+    const uint32_t ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
+    const uint32_t L = E - 0x70;                    /* esp after sub esp, 0x70 */
+    if ((int32_t)count <= 0 || !MEM32(0x4E67E4u)) {
+        if ((int32_t)count > 0)
+            hle_flags_test(0);                      /* test eax, eax on [0x4e67e4] */
+        else
+            hle_flags_test(count);                  /* test ebx, ebx */
+        MEM32(L - 4) = ebx0, MEM32(L - 8) = esi0;
+        g_ebx = ebx0, g_esi = esi0;
+        if ((int32_t)count > 0)
+            g_eax = 0;                              /* mov eax, [0x4e67e4] */
+        flags_add(L, 0x70);                         /* pop esi; pop ebx; add esp, 0x70 */
+        g_esp = E + 0xc;
+        return 1;
+    }
+    /* every method, looked up before anything is written */
+    const uint32_t d2 = MEM32(0x50B118u), v2 = MEM32(d2), d3 = MEM32(0x50B114u), v3 = MEM32(d3);
+    recomp_func_t m_ac = icall_fn4(MEM32(v2 + 0xac)), m_e8 = icall_fn4(MEM32(v2 + 0xe8)), m_f0 = icall_fn4(MEM32(v2 + 0xf0));
+    recomp_func_t m_fc = icall_fn4(MEM32(v2 + 0xfc)), m_e4 = icall_fn4(MEM32(v2 + 0xe4));
+    recomp_func_t m_54 = icall_fn4(MEM32(v3 + 0x54)), m_68 = icall_fn4(MEM32(v3 + 0x68)), m_70 = icall_fn4(MEM32(v3 + 0x70));
+    recomp_func_t m_6c = icall_fn4(MEM32(v3 + 0x6c)), m_100 = icall_fn4(MEM32(v3 + 0x100));
+    if (!m_ac || !m_e8 || !m_f0 || !m_fc || !m_e4 || !m_54 || !m_68 || !m_70 || !m_6c || !m_100)
+        return 0;
+    MEM32(L - 4) = ebx0, MEM32(L - 8) = esi0, MEM32(L - 0xc) = edi0;  /* push ebx, esi, edi */
+    const uint32_t S = L - 0xc;
+    g_ebx = count, g_esi = obj, g_edi = edi0;
+    hle_flags_test(MEM32(0x4E67E4u));               /* test eax, eax */
+    /* the 2D device's state: (dev, [obj+0x58]) +0xac; (dev, 0) +0xe8; (dev, 1) +0xf0; (dev, 0) +0xfc; (dev, 0) +0xe4 */
+    MEM32(S - 4) = MEM32(obj + 0x58), MEM32(S - 8) = d2;
+    g_eax = d2, g_ecx = v2, g_edx = MEM32(obj + 0x58);
+    gcall(S - 8, m_ac);
+    MEM32(S - 4) = 0, MEM32(S - 8) = d2, g_eax = d2, g_ecx = v2;
+    gcall(S - 8, m_e8);
+    MEM32(S - 4) = 1, MEM32(S - 8) = d2, g_eax = d2, g_edx = v2;
+    gcall(S - 8, m_f0);
+    MEM32(S - 4) = 0, MEM32(S - 8) = d2, g_eax = d2, g_ecx = v2;
+    gcall(S - 8, m_fc);
+    MEM32(S - 4) = 0, MEM32(S - 8) = d2, g_eax = d2, g_edx = v2;
+    gcall(S - 8, m_e4);
+    const uint32_t tex = MEM32(MEM32(obj + 0x18) + 0x10);
+    MEM32(S - 4) = tex, MEM32(S - 8) = d3, g_eax = d3, g_ecx = v3, g_edx = tex;
+    gcall(S - 8, m_54);
+    /* the origin */
+    MEM32(S + 0xc) = 0, MEM32(S + 0x10) = 0, MEM32(S + 0x14) = 0x40A00000u;
+    g_edi = index;
+    const uint32_t mode = MEM32(MEM32(0x50B108u) + 0x38);
+    uint32_t org;
+    if (mode == 5 || mode == 6) {
+        flags_cmp(mode, mode == 5 ? 5 : 6);
+        MEM32(S - 4) = mode == 5 ? index : MEM32(0x4D6E08u);
+        g_eax = mode, g_ecx = MEM32(0x4E67E4u);
+        gcall(S - 4, sub_00411690);
+        org = g_eax;
+    } else {
+        flags_cmp(mode, 6);
+        g_edx = MEM32(obj + 0x14);
+        org = MEM32(g_edx);
+    }
+    MEM32(S - 4) = org, MEM32(S - 8) = S + 0xc;
+    g_eax = S + 0xc, g_ecx = obj;
+    gcall(S - 8, sub_004544C0);
+    /* plus the index's offset (0x46b6f0 inline) */
+    g_edi = index << 4;
+    const uint32_t off = g_edi + obj + 0x38;
+    for (int k = 0; k < 4; k++)
+        MEM32(S + 0x3c + 4u * (uint32_t)k) = MEM32(off + 4u * (uint32_t)k);
+    MEM32(S - 4) = S + 0x3c, MEM32(S - 8) = S + 0xc, MEM32(S - 0xc) = S + 0xc, MEM32(S - 0x10) = RECOMP_RETADDR;
+    vec3_at(S - 0x10, 0);
+    for (uint32_t a = 0x58; a <= 0x74; a += 4)
+        if (a != 0x68)
+            MEM32(S + a) = 0;
+    g_eax = d3, g_ecx = v3;
+    flags_add(S - 0xc, 0xc);
+    MEM32(S - 4) = d3;
+    gcall(S - 4, m_68);                             /* the batch opened */
+    const uint32_t items = MEM32(obj + 0x20), model = MEM32(MEM32(obj + 0x18) + 0xc);
+    const recomp_func_t e30_native_ok = (m_100 == sr2_hle_e30_lifted) ? (recomp_func_t)1 : 0;
+    uint32_t ebx = count, edi = 0;
+    for (;;) {
+        /* 0x454360 (out S+0x6c, the item, the origin S+0xc) */
+        MEM32(S - 4) = S + 0xc, MEM32(S - 8) = items + edi, MEM32(S - 0xc) = S + 0x6c, MEM32(S - 0x10) = RECOMP_RETADDR;
+        g_eax = items + edi, g_ecx = obj, g_edx = items, g_ebx = ebx, g_edi = edi, g_esp = S - 0x10;
+        flags_add(edi, items);
+        if (!hle_454360()) {
+            g_esp = S - 0xc;
+            call_at(S - 0xc, sub_00454360);
+        }
+        /* the point plus the origin (0x46b6f0 inline) into S+0x1c */
+        MEM32(S + 0x1c) = MEM32(S + 0xc), MEM32(S + 0x20) = MEM32(S + 0x10), MEM32(S + 0x24) = MEM32(S + 0x14);
+        MEM32(S + 0x28) = MEM32(S + 0x18);
+        MEM32(S - 4) = S + 0x1c, MEM32(S - 8) = S + 0x6c, MEM32(S - 0xc) = S + 0x1c, MEM32(S - 0x10) = RECOMP_RETADDR;
+        vec3_at(S - 0x10, 0);
+        /* the sphere (x, y, z, 0.03) at S+0x4c, tested with far 10000 */
+        const uint32_t sx = MEM32(S + 0x1c), sy = MEM32(S + 0x20), sz = MEM32(S + 0x24);
+        flags_add(S - 0xc, 0xc);
+        MEM32(S + 0x4c) = sx, MEM32(S + 0x54) = sz, MEM32(S + 0x58) = MEM32(S + 0x28);
+        MEM32(S - 4) = 0x461C4000u, MEM32(S - 8) = S + 0x4c;
+        MEM32(S + 0x50) = sy, MEM32(S + 0x58) = 0x3CF5C28Fu;
+        MEM32(S - 0xc) = d3, MEM32(S - 0x10) = RECOMP_RETADDR;
+        g_eax = d3, g_ecx = v3, g_edx = S + 0x4c, g_esp = S - 0x10;
+        {
+            const uint32_t caller = g_cur_func;
+#ifdef SR2_HLE_DIRECT
+            if (!(e30_native_ok && sr2_hle_e30_native()))
+#endif
+                m_100();
+            g_cur_func = caller;
+        }
+        if (g_eax) {
+            /* the sphere minus the offset (0x46b730 inline) into S+0x2c, its copy at S+0x5c, its length (0x46b7a0) */
+            const uint32_t o0 = MEM32(S + 0x3c), o1 = MEM32(S + 0x40), o2 = MEM32(S + 0x44), o3 = MEM32(S + 0x48);
+            MEM32(S + 0x2c) = o0, MEM32(S + 0x30) = o1, MEM32(S + 0x34) = o2;
+            MEM32(S - 4) = S + 0x2c, MEM32(S + 0x38) = o3, MEM32(S - 8) = S + 0x4c, MEM32(S - 0xc) = S + 0x2c;
+            MEM32(S - 0x10) = RECOMP_RETADDR;
+            vec3_at(S - 0x10, 1);
+            const uint32_t w0 = MEM32(S + 0x2c), w1 = MEM32(S + 0x30), w2 = MEM32(S + 0x34), w3 = MEM32(S + 0x38);
+            MEM32(S + 0x60) = w1, MEM32(S + 0x5c) = w0;
+            MEM32(S - 0x10) = S + 0x5c;
+            MEM32(S + 0x64) = w2, MEM32(S + 0x68) = w3;
+            MEM32(S - 0x14) = RECOMP_RETADDR;
+            {                                       /* 0x46b7a0: fld, fmul st0 x3, fxch st2, faddp, faddp, fsqrt */
+                const double x = sse_f32(w0), y = sse_f32(w1), z = sse_f32(w2);
+                fp_push_impl(g_st, &g_fp_top, x);
+                g_st[0] = g_st[0] * g_st[0];
+                fp_push_impl(g_st, &g_fp_top, y);
+                g_st[0] = g_st[0] * g_st[0];
+                fp_push_impl(g_st, &g_fp_top, z);
+                g_st[0] = g_st[0] * g_st[0];
+                double t = g_st[0];
+                g_st[0] = g_st[2], g_st[2] = t;
+                int64_t ti = g_st_i64[0];
+                g_st_i64[0] = g_st_i64[2], g_st_i64[2] = ti;
+                g_st[1] = g_st[1] + g_st[0];
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                g_st[1] = g_st[1] + g_st[0];
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                g_st[0] = sqrt(g_st[0]);
+                (void)fp_pop_impl(g_st, &g_fp_top);  /* the caller's fstp st(0) */
+            }
+            g_eax = d3, g_ecx = v3;
+            flags_add(S - 0x10, 0x10);
+            MEM32(S - 4) = S + 0x4c, MEM32(S - 8) = model, MEM32(S - 0xc) = d3;
+            g_edx = model;
+            gcall(S - 0xc, m_70);
+        }
+        const uint32_t cf = (uint32_t)(edi + 0x20u < edi);
+        edi += 0x20;
+        g_flag_k = FK_DEC, g_flag_a = ebx, g_flag_b = 1, g_flag_cf = cf;   /* dec ebx */
+        if (!--ebx)
+            break;
+    }
+    g_ebx = 0, g_edi = edi;
+    g_eax = d3, g_ecx = v3;
+    MEM32(S - 4) = d3;
+    gcall(S - 4, m_6c);                             /* the batch drawn */
+    MEM32(S - 4) = 1, MEM32(S - 8) = d2, g_eax = d2, g_edx = v2;
+    gcall(S - 8, m_fc);
+    g_edi = edi0, g_esi = esi0, g_ebx = ebx0;        /* pop edi, esi, ebx */
+    flags_add(L, 0x70);
+    g_esp = E + 0xc;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
 #endif
     {0x00452570u, hle_452570, sub_00452570},
     {0x00454360u, hle_454360, sub_00454360},
+    {0x00454500u, hle_454500, sub_00454500},
     {0x00488A77u, hle_488a77, sub_00488A77},
     {0x00452AF0u, hle_452af0, sub_00452AF0},
     {0x00477700u, hle_477700, sub_00477700},
