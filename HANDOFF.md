@@ -221,11 +221,22 @@ routine declines them), exe 0x4810b0 + 0x491670 (a colour blend per object), exe
 second grid pass), sr2-patcher's projection (MGameGL 0x10003a80 → 0x1009800f). Found: the
 scenery's freeze sees 1 791 colour-only changes in champ10_1 (one stale frame each): to fix.
 
-**State at the end:** the card has sr2_diag a355c4a3 (freeze_lit off) and the bench champ10_1;
-freeze_lit on is in the tree, not on the card.
+**Night, continued (owner):** the Game HLE limit is 50 (rules.md, D13). The four champ10_1
+candidates done: MGameGL 0x1000c700 (+ cce0's kinds c830/c840, deferred to core 1), exe 0x491670
++ 0x4810b0, exe 0x454cf0, MGameGL 0x10003a80 (sr2-patcher's projection): 30 of 50. Linux: traces
+equal (probe, menus, arcade, SALU to the exact build; champ10_1 to the fast build without them),
+gate 1, shots identical; the check now counts differences per routine (0 for the new ones but
+the known ecx draw counts and 0x46cfc0's double run). study/vita-optimisation.md « The
+championship's four candidates ».
 
-**Next, in order:** the owner's choice among the champ10_1 candidates (5 HLE slots left); the
-scenery freeze's colour-only changes; pcrecomp's lighter calls (B3, last).
+**State at the end:** build/vita_pkg/sr2_diag.vpk (sha256 95b3f08f…) and sr2.vpk (release,
+9ac74289…) built from this tree; **not on the card** (it was not mounted). The card's bench is
+champ10_1.
+
+**Next, in order:** copy both packages to the card (sha256); the owner's champ10_1 bench → the
+four routines' gains (each kept only with one); the scenery freeze's colour-only changes in
+champ10_1 (now made by 0x4810b0: a frozen mesh faded is drawn a frame late); pcrecomp's lighter
+calls (B3, last).
 
 ## Next, in order
 

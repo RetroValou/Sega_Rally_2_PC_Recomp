@@ -704,6 +704,107 @@ static void c810_at(uint32_t sp)
     g_flag_k = FK_ADD, g_flag_a = sp - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(sp < sp - 8);
 }
 
+/* MGameGL:0x1000c700 (vertex, out), cdecl: two packed colours of the vertex.
+ * The first as 0x1000c5f0's (the normal (+0xc..+0x14) dotted with [BASE +
+ * 0x1288c], plus the parameters' +0x34, masked by BASE + 0x113c0's first word,
+ * minus +0xc, times +0x1c, broadcast, plus the four bases +0x0, floored by
+ * +0x10, three converted and packed with +0x30) at out+0x10; the second (the
+ * normal dotted with [BASE + 0x12880], plus BASE + 0x113d0's float, times the
+ * parameters' +0x2c, broadcast, plus +0x20's four, floored by BASE + 0x129d0's
+ * four, three converted and packed) at out+0x14. The parameters at [BASE +
+ * 0x129ac]. Leaves xmm0 the first's four lanes, xmm1/xmm2 its lanes 1/2 then
+ * lane 0, xmm4 the second's four, xmm5/xmm6 its lanes 1/2 in all four; eax the
+ * second colour (the flags of its last or), ecx its third channel, edx +0x30;
+ * ebx and esi pushed and popped. Through 0x1000c830 (alone) and 0x1000c840
+ * (then 0x1000c2d0), the vertex loop's lighting in the 10-year championship's
+ * lit courses (2026-11-05: 887 calls a frame, up to 6.3 ms on the console). */
+static void c700_at(uint32_t sp)
+{
+    const uint32_t B = BASE_MGameGL, v = MEM32(sp + 4), out = MEM32(sp + 8);
+    MEM32(sp - 4) = g_ebx, MEM32(sp - 8) = g_esi;  /* push ebx; push esi */
+    const uint32_t l = MEM32(B + 0x1288Cu), l2 = MEM32(B + 0x12880u), q = MEM32(B + 0x129ACu);
+    const float nx = hle_f32(v + 0xc), ny = hle_f32(v + 0x10), nz = hle_f32(v + 0x14);
+    float x0 = nx * hle_f32(l);
+    const float x1 = ny * hle_f32(l + 4), x2 = nz * hle_f32(l + 8);
+    float y4 = nx * hle_f32(l2);
+    const float y5 = ny * hle_f32(l2 + 4), y6 = nz * hle_f32(l2 + 8);
+    x0 = x0 + x1;
+    y4 = y4 + y5;
+    x0 = x0 + x2;
+    y4 = y4 + y6;
+    x0 = x0 + hle_f32(q + 0x34);
+    uint32_t u;
+    memcpy(&u, &x0, 4);
+    u &= MEM32(B + 0x113C0u);                    /* andps: lanes 1-3 are 0 after movss */
+    memcpy(&x0, &u, 4);
+    x0 = x0 - hle_f32(q + 0xc);
+    x0 = x0 * hle_f32(q + 0x1c);
+    xmm_t r, t;
+    for (int k = 0; k < 4; k++) {
+        const float a = (float)(x0 + hle_f32(q + 4u * (uint32_t)k));
+        r.f32[k] = (float)sse_maxf(a, hle_f32(q + 0x10 + 4u * (uint32_t)k));
+    }
+    y4 = y4 + hle_f32(B + 0x113D0u);
+    y4 = y4 * hle_f32(q + 0x2c);
+    for (int k = 0; k < 4; k++) {
+        const float a = (float)(y4 + hle_f32(q + 0x20 + 4u * (uint32_t)k));
+        t.f32[k] = (float)sse_maxf(a, hle_f32(B + 0x129D0u + 4u * (uint32_t)k));
+    }
+    const uint32_t edx = MEM32(q + 0x30);
+    const uint32_t a = (uint32_t)hle_cvt_i32((double)r.f32[0]), b = (uint32_t)hle_cvt_i32((double)r.f32[1]);
+    const uint32_t c = (uint32_t)hle_cvt_i32((double)r.f32[2]);
+    const uint32_t d = (uint32_t)hle_cvt_i32((double)t.f32[0]), e = (uint32_t)hle_cvt_i32((double)t.f32[1]);
+    const uint32_t f = (uint32_t)hle_cvt_i32((double)t.f32[2]);
+    const uint32_t col = (a << 16) | (c | edx) | (b << 8), spec = (d << 16) | f | (e << 8);
+    hle_touch(out + 0x10, 8);
+    MEM32(out + 0x10) = col, MEM32(out + 0x14) = spec;
+    g_xmm[0] = r;
+    g_xmm[1].u32[0] = r.u32[1], g_xmm[1].u32[1] = r.u32[0], g_xmm[1].u32[2] = r.u32[0], g_xmm[1].u32[3] = r.u32[0];
+    g_xmm[2].u32[0] = r.u32[2], g_xmm[2].u32[1] = r.u32[0], g_xmm[2].u32[2] = r.u32[0], g_xmm[2].u32[3] = r.u32[0];
+    g_xmm[4] = t;
+    for (int k = 0; k < 4; k++)
+        g_xmm[5].u32[k] = t.u32[1], g_xmm[6].u32[k] = t.u32[2];
+    g_eax = spec, g_ecx = f, g_edx = edx;        /* esi, ebx popped back */
+    hle_flags_test(spec);                        /* or eax, ebx */
+}
+
+static int hle_c700(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    c700_at(sp);
+    g_esp = sp + 4;
+    return 1;
+}
+
+/* MGameGL:0x1000c830 / 0x1000c840 (esi the source, edi the copy; reached
+ * only from 0x1000cce0's call, not in the table): 0x1000c700 (esi, edi), and
+ * for c840 then 0x1000c2d0 on the same pair; flags of `add esp, 8` */
+static void c830_at(uint32_t sp)
+{
+    MEM32(sp - 4) = g_edi, MEM32(sp - 8) = g_esi;  /* push edi; push esi; call */
+    MEM32(sp - 0xc) = RECOMP_RETADDR;
+    c700_at(sp - 0xc);
+    g_flag_k = FK_ADD, g_flag_a = sp - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(sp < sp - 8);
+}
+
+static void c840_at(uint32_t sp)
+{
+    MEM32(sp - 4) = g_edi, MEM32(sp - 8) = g_esi;
+    MEM32(sp - 0xc) = RECOMP_RETADDR;
+    c700_at(sp - 0xc);
+    c2d0_at(sp - 0xc);
+    g_flag_k = FK_ADD, g_flag_a = sp - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(sp < sp - 8);
+}
+
+/* the vertex loop's lighting kinds (0x1000cce0's routine at [BASE + 0x129e8]):
+ * 1 c850, 2 c870, 3 c810, 4 c830, 5 c840; the point lights (c2d0) in 2, 3, 5 */
+static inline int kind_lights(int kind)
+{
+    return kind == 2 || kind == 3 || kind == 5;
+}
+
 #ifdef SR2_DEFER_LIGHT
 /* ---- the vertex loop's lighting on the render thread (gfx_native.h,
  * rules.md « Graphics that give up authenticity »): 0x1000cce0 copies its
@@ -720,6 +821,9 @@ typedef struct {
     float l[3], zero, k1;
     uint32_t mask;
     uint8_t q[0x38], nbuf[16], mat[0x40], lo4[16], hi4[16];
+    float l2[3], k2;                            /* 0x1000c700's second term: [BASE + 0x12880], BASE + 0x113d0 */
+    uint32_t mask2;                             /* its mask, BASE + 0x113c0 */
+    uint8_t smin[16];                           /* its floor, BASE + 0x129d0 */
     uint8_t lights[];                           /* nl x 64 */
 } lsnap;
 
@@ -772,6 +876,42 @@ static uint32_t c5f0_pure(const lsnap *S, const uint8_t *v)
     const uint32_t a = (uint32_t)cvt_m((double)r[0], S->mxcsr), b = (uint32_t)cvt_m((double)r[1], S->mxcsr);
     const uint32_t c = (uint32_t)cvt_m((double)r[2], S->mxcsr);
     return (a << 16) | (c | su(S->q, 0x30)) | (b << 8);
+}
+
+/* 0x1000c700's two colours (above), from the snapshot */
+static void c700_pure(const lsnap *S, const uint8_t *v, uint32_t *col, uint32_t *spec)
+{
+    const float nx = sf(v, 0xc), ny = sf(v, 0x10), nz = sf(v, 0x14);
+    float x0 = nx * S->l[0];
+    const float x1 = ny * S->l[1], x2 = nz * S->l[2];
+    float y4 = nx * S->l2[0];
+    const float y5 = ny * S->l2[1], y6 = nz * S->l2[2];
+    x0 = x0 + x1;
+    y4 = y4 + y5;
+    x0 = x0 + x2;
+    y4 = y4 + y6;
+    x0 = x0 + sf(S->q, 0x34);
+    uint32_t u;
+    memcpy(&u, &x0, 4);
+    u &= S->mask2;
+    memcpy(&x0, &u, 4);
+    x0 = x0 - sf(S->q, 0xc);
+    x0 = x0 * sf(S->q, 0x1c);
+    y4 = y4 + S->k2;
+    y4 = y4 * sf(S->q, 0x2c);
+    float r[3], t[3];
+    for (int k = 0; k < 3; k++) {
+        const float a = (float)(x0 + sf(S->q, 4u * (uint32_t)k));
+        r[k] = (float)sse_maxf(a, sf(S->q, 0x10 + 4u * (uint32_t)k));
+        const float b = (float)(y4 + sf(S->q, 0x20 + 4u * (uint32_t)k));
+        t[k] = (float)sse_maxf(b, sf(S->smin, 4u * (uint32_t)k));
+    }
+    const uint32_t a = (uint32_t)cvt_m((double)r[0], S->mxcsr), b = (uint32_t)cvt_m((double)r[1], S->mxcsr);
+    const uint32_t c = (uint32_t)cvt_m((double)r[2], S->mxcsr);
+    const uint32_t d = (uint32_t)cvt_m((double)t[0], S->mxcsr), e = (uint32_t)cvt_m((double)t[1], S->mxcsr);
+    const uint32_t f = (uint32_t)cvt_m((double)t[2], S->mxcsr);
+    *col = (a << 16) | (c | su(S->q, 0x30)) | (b << 8);
+    *spec = (d << 16) | f | (e << 8);
 }
 
 static inline void hsum0(xmm_t *v)              /* hsum3's lane 0 alone */
@@ -902,12 +1042,17 @@ static void light_vertex(const void *snap, uint8_t *v)
     const lsnap *S = (const lsnap *)snap;
     uint8_t src[32];
     memcpy(src, v, 32);
-    if (S->kind != 3) {                         /* 0x1000c850 / c870: c5f0's colour, then 0 */
+    if (S->kind == 4 || S->kind == 5) {         /* 0x1000c830 / c840: c700's two colours */
+        uint32_t col, spec;
+        c700_pure(S, src, &col, &spec);
+        memcpy(v + 0x10, &col, 4);
+        memcpy(v + 0x14, &spec, 4);
+    } else if (S->kind != 3) {                  /* 0x1000c850 / c870: c5f0's colour, then 0 */
         const uint32_t col = c5f0_pure(S, src), zero = 0;
         memcpy(v + 0x10, &col, 4);
         memcpy(v + 0x14, &zero, 4);
     }                                           /* c810: the source's colours, already there */
-    if (S->kind != 1)
+    if (kind_lights((int)S->kind))
         c2d0_pure(S, src, v);
 }
 
@@ -961,7 +1106,7 @@ static const lsnap *light_snapshot(int kind, uint32_t *size)
     lsnap *S = (lsnap *)buf;
     S->kind = (uint32_t)kind, S->mxcsr = g_mxcsr;
     S->f58 = MEM32(B + 0x12958u), S->f54 = MEM32(B + 0x12954u);
-    S->nl = kind != 1 && S->f58 ? MEM32(B + 0x1295Cu) : 0;
+    S->nl = kind_lights(kind) && S->f58 ? MEM32(B + 0x1295Cu) : 0;
     if (S->nl > 64)
         return NULL;
     const uint32_t l = MEM32(B + 0x1288Cu), q = MEM32(B + 0x129ACu);
@@ -971,7 +1116,13 @@ static const lsnap *light_snapshot(int kind, uint32_t *size)
     S->zero = hle_f32(B + 0x129A8u), S->k1 = hle_f32(B + 0x11390u);
     memcpy(S->lo4, (const void *)ADDR(B + 0x12990u), 16);
     memcpy(S->hi4, (const void *)ADDR(B + 0x11380u), 16);
-    if (kind != 1 && S->f58) {
+    if (kind == 4 || kind == 5) {
+        const uint32_t l2 = MEM32(B + 0x12880u);
+        S->l2[0] = hle_f32(l2), S->l2[1] = hle_f32(l2 + 4), S->l2[2] = hle_f32(l2 + 8);
+        S->k2 = hle_f32(B + 0x113D0u), S->mask2 = MEM32(B + 0x113C0u);
+        memcpy(S->smin, (const void *)ADDR(B + 0x129D0u), 16);
+    }
+    if (kind_lights(kind) && S->f58) {
         memcpy(S->mat, (const void *)ADDR(MEM32(B + 0x12C68u)), sizeof S->mat);
         memcpy(S->nbuf, (const void *)ADDR(MEM32(B + 0x12960u)), sizeof S->nbuf);
         memcpy(S->lights, (const void *)ADDR(MEM32(B + 0x12964u)), 64u * S->nl);
@@ -985,7 +1136,7 @@ static const lsnap *light_snapshot(int kind, uint32_t *size)
  * 32 bytes each from [list]) its first 16 bytes and +0x18..+0x1f copied to
  * the output array at [BASE + 0x12920], then the lighting routine at
  * [BASE + 0x129e8] called on the pair (esi source, edi copy). Run here when
- * that routine is 0x1000c850, 0x1000c870 or 0x1000c810 (called natively:
+ * that routine is 0x1000c850, 0x1000c870, 0x1000c810, 0x1000c830 or 0x1000c840 (called natively:
  * the indirect call's dispatch was most of the loop's cost); any other, an
  * empty list, or lights the lifted code alone handles, declined. */
 static int hle_cce0(void)
@@ -994,9 +1145,10 @@ static int hle_cce0(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
     const uint32_t list = MEM32(sp + 4), fn = MEM32(B + 0x129E8u);
-    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : 0;
+    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : fn == B + 0xC830u ? 4 :
+                     fn == B + 0xC840u ? 5 : 0;
     uint32_t n = MEM32(list + 0xc);
-    if (!kind || !n || (kind != 1 && !c2d0_ok()))
+    if (!kind || !n || (kind_lights(kind) && !c2d0_ok()))
         return 0;
     const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
 #ifdef SR2_DEFER_LIGHT
@@ -1036,8 +1188,12 @@ static int hle_cce0(void)
             hle_flags_test(0);
         } else if (kind == 2)
             c870_at(call_sp);
-        else
+        else if (kind == 3)
             c810_at(call_sp);
+        else if (kind == 4)
+            c830_at(call_sp);
+        else
+            c840_at(call_sp);
         const uint32_t cf = (uint32_t)(esi + 0x20 < esi);
         edi += 0x20, esi += 0x20;
         if (!--n) {
@@ -1181,11 +1337,111 @@ static int hle_db40(void)
     return 1;
 }
 
+/* MGameGL:0x10003a80 (a1, out, in), stdcall 0xc: not the game's code but
+ * sr2-patcher's widescreen projection (its .sr2 section at BASE + 0x98000 =
+ * X, MIT; asm/wide.asm): its entry jumps to the patch, which locates itself
+ * (0x1009801e: ebx X, ebp BASE), calls the original projection 0x10003a88
+ * (eax in, ecx out: SSE with rcpss, left to its lifted code for the
+ * estimate's bits) and keeps out's two words at X+0x718; then the screen's
+ * size from the module cached at X+0x7c8 (+0x123fc, +0x12400, fild, as floats
+ * at X+0x7cc, X+0x7d0), and when the width is above the float at X+0x7a8
+ * (0x10098070: fcomp, sahf, jbe) out is moved to the wider screen with three
+ * factors (0x1009808c: s0 = h / [X+0x7ac], s1 = (w - h * [X+0x7b4]) *
+ * [X+0x7b8], s2 = (w / [X+0x7a8]) / s0, on the stack): x = (x - cx) * s2 + (cx -
+ * s1) / s0, y = (y - cy) * s2 + cy / s0 (cx, cy at BASE + 0x128d0/0x128cc).
+ * Then its log (0x100985d0), off: cmp [X+0x702], 0. Declined while the module
+ * is not cached (the first call, an import call) or the log is on. Every
+ * stack slot as the patch leaves it, the x87 through the runtime's own
+ * primitives, eax RECOMP_RETADDR when moved (0x1009808c pops its return
+ * address) or as fnstsw leaves it, ecx out, the flags of that cmp.
+ * ~110 calls a frame in the 10-year championship's longest course (2026-11-05:
+ * ~2 ms a frame on the console with 0x1009808c). */
+static int hle_3a80(void)
+{
+    const uint32_t B = BASE_MGameGL, X = B + 0x98000u, sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t h = MEM32(X + 0x7C8u);
+    if (!h || MEM32(X + 0x702u))
+        return 0;
+    const uint32_t a1 = MEM32(sp + 4), out = MEM32(sp + 8), in = MEM32(sp + 0xc);
+    const uint32_t ebx0 = g_ebx, ebp0 = g_ebp;
+    MEM32(sp - 4) = ebx0, MEM32(sp - 8) = ebp0;  /* push ebx; push ebp */
+    MEM32(sp - 0xc) = RECOMP_RETADDR;           /* call 0x1009801e; its call 0x10098023 */
+    MEM32(sp - 0x10) = X + 0x23u;
+    g_ebx = X, g_ebp = B;
+    MEM32(sp - 0xc) = in, MEM32(sp - 0x10) = out, MEM32(sp - 0x14) = a1;   /* the three arguments again */
+    g_eax = in, g_ecx = out, g_edx = B + 0x3A88u;
+    MEM32(sp - 0x18) = RECOMP_RETADDR;          /* call edx: the original projection */
+    g_esp = sp - 0x18;
+    hle_touch(out, 8);                          /* written by it (out may be the input: the check puts it back) */
+    {
+        const uint32_t caller = g_cur_func;
+        sub_10003A88();
+        g_cur_func = caller;
+    }
+    g_ecx = out;
+    hle_touch(X + 0x718u, 8);
+    MEM32(X + 0x718u) = MEM32(out), MEM32(X + 0x71Cu) = MEM32(out + 4);
+    MEM32(sp - 0xc) = RECOMP_RETADDR, MEM32(sp - 0x10) = RECOMP_RETADDR;   /* call 0x10098070; call 0x10098033 */
+    hle_touch(X + 0x7CCu, 8);
+    fp_push_impl(g_st, &g_fp_top, (double)(int32_t)MEM32(h + 0x123FCu));
+    hle_put_f32(X + 0x7CCu, (float)fp_pop_impl(g_st, &g_fp_top));
+    fp_push_impl(g_st, &g_fp_top, (double)(int32_t)MEM32(h + 0x12400u));
+    hle_put_f32(X + 0x7D0u, (float)fp_pop_impl(g_st, &g_fp_top));
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(X + 0x7CCu));
+    const int c = FPU_CMP(g_st[0], (double)hle_f32(X + 0x7A8u));
+    fp_pop_impl(g_st, &g_fp_top);
+    g_eax = (h & 0xFFFF0000u) | (c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u);
+    if (c == 1) {                               /* wider than the original: moved */
+        MEM32(sp - 0xc) = RECOMP_RETADDR;       /* call 0x1009808c: pop eax; sub esp, 0xc */
+        g_eax = RECOMP_RETADDR;
+        const uint32_t f = sp - 0x14;
+        fp_push_impl(g_st, &g_fp_top, (double)hle_f32(X + 0x7D0u));
+        g_st[0] /= (double)hle_f32(X + 0x7ACu);
+        hle_put_f32(f, (float)g_st[0]);         /* fst [esp]: s0 */
+        fp_push_impl(g_st, &g_fp_top, (double)hle_f32(X + 0x7D0u));
+        g_st[0] *= (double)hle_f32(X + 0x7B4u);
+        g_st[0] = (double)hle_f32(X + 0x7CCu) - g_st[0];
+        g_st[0] *= (double)hle_f32(X + 0x7B8u);
+        hle_put_f32(f + 4, (float)fp_pop_impl(g_st, &g_fp_top));   /* s1 */
+        fp_push_impl(g_st, &g_fp_top, (double)hle_f32(X + 0x7CCu));
+        g_st[0] /= (double)hle_f32(X + 0x7A8u);
+        {
+            const double v = fp_pop_impl(g_st, &g_fp_top);   /* fdivrp st(1) */
+            g_st[0] = v / g_st[0];
+        }
+        hle_put_f32(f + 8, (float)fp_pop_impl(g_st, &g_fp_top));   /* s2 */
+        for (int k = 0; k < 2; k++) {
+            const uint32_t o = out + 4u * (uint32_t)k, cxy = B + (k ? 0x128CCu : 0x128D0u);
+            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(o));
+            g_st[0] -= (double)hle_f32(cxy);
+            g_st[0] *= (double)hle_f32(f + 8);
+            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(cxy));
+            if (!k)
+                g_st[0] -= (double)hle_f32(f + 4);
+            g_st[0] /= (double)hle_f32(f);
+            {
+                const double v = fp_pop_impl(g_st, &g_fp_top);   /* faddp st(1) */
+                g_st[0] += v;
+            }
+            hle_put_f32(o, (float)fp_pop_impl(g_st, &g_fp_top));
+        }
+    }
+    MEM32(sp - 0xc) = RECOMP_RETADDR;           /* call 0x100985d0: its log off */
+    g_flag_k = FK_CMP, g_flag_a = 0, g_flag_b = 0, g_flag_cf = 0;
+    g_ebp = ebp0, g_ebx = ebx0;                 /* pop ebp; pop ebx; ret 0xc */
+    g_esp = sp + 0x10;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
+    {0x10003A80u, hle_3a80, sub_10003A80},
     {0x10003BF0u, hle_bf0, sub_10003BF0},
     {0x10003E30u, hle_e30, sub_10003E30},
     {0x1000C2D0u, hle_c2d0, sub_1000C2D0},
     {0x1000C5F0u, hle_c5f0, sub_1000C5F0},
+    {0x1000C700u, hle_c700, sub_1000C700},
     {0x1000C850u, hle_c850, sub_1000C850},
     {0x1000C870u, hle_c870, sub_1000C870},
     {0x1000CCE0u, hle_cce0, sub_1000CCE0},

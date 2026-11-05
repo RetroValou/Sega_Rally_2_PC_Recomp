@@ -198,7 +198,7 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
     int name(uint32_t va)                                                                   \
     {                                                                                       \
         static int busy;                                                                    \
-        static uint64_t n_calls, n_declined, n_bad, n_each[32];                             \
+        static uint64_t n_calls, n_declined, n_bad, n_each[32], n_bad_each[32];                             \
         if (busy)                                                                           \
             return 0;                                                                       \
         const hle_entry *e = 0;                                                             \
@@ -227,18 +227,20 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
         busy = 0;                                                                           \
         hle_save(&l, sp);                                                                   \
         const int same_regs = hle_same(&h, &l);                                             \
-        const int same_mem = hle_tover || hle_touch_same(module, va, same_regs && n_bad < 10); \
+        const int show = n_bad_each[ei & 31] < 3;   /* the first differences of each routine */ \
+        const int same_mem = hle_tover || hle_touch_same(module, va, same_regs && show);    \
         int bad = !same_regs || !same_mem;                                                  \
-        if (!same_regs && n_bad < 10)                                                       \
+        if (!same_regs && show)                                                             \
             hle_differ(module, va, &h, &l);                                                 \
         if (bad)                                                                            \
-            n_bad++;                                                                        \
+            n_bad++, n_bad_each[ei & 31]++;                                                 \
         if (bad || !(n_calls & (n_calls - 1)) || !(n_calls & 0xfffff)) {                    \
             fprintf(stderr, "[hle] %s check: %llu calls, %llu declined, %llu differ;", module, \
                     (unsigned long long)n_calls, (unsigned long long)n_declined,            \
                     (unsigned long long)n_bad);                                             \
             for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0] && i < 32; i++) \
-                fprintf(stderr, " 0x%08x %llu", hle_table[i].va, (unsigned long long)n_each[i]); \
+                fprintf(stderr, " 0x%08x %llu/%llu", hle_table[i].va, (unsigned long long)n_each[i], \
+                        (unsigned long long)n_bad_each[i]);                                 \
             fprintf(stderr, "\n");                                                          \
         }                                                                                   \
         return 1;                                   /* the lifted code's state is kept */   \

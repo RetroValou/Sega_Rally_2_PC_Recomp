@@ -1283,6 +1283,544 @@ static int hle_45e2f0(void)
     return 1;
 }
 
+/* fnstsw ax after an x87 compare, as the lift writes it: ax's C0/C2/C3 bits
+ * (less 0x0100, equal 0x4000, unordered 0x4500), the TOP field left zero */
+static inline uint32_t fnstsw_ax(uint32_t eax, double a, double b)
+{
+    const int c = FPU_CMP(a, b);
+    return (eax & 0xFFFF0000u) | (c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u);
+}
+
+/* exe:0x491670 (c0, c1, t), cdecl: the two packed colours' red, green and
+ * blue fields (c & 0xff0000, 0xff00, 0xff), c1's minus c0's converted to
+ * float (cvtsi2ss: exact, under 2^24), times t, back to integers (cvtss2si),
+ * added to c0's fields, masked and packed. ebx, esi, edi pushed and popped;
+ * eax the result (the flags of its last or), ecx the blue field, edx the
+ * red's scaled difference; xmm0-2's lane 0 the three products (cvtsi2ss and
+ * mulss leave lanes 1-3). ~1 000 calls a frame in the 10-year championship's
+ * courses (2026-11-05, console: up to 4.8 ms a frame). */
+static void cblend_at(uint32_t sp)
+{
+    const uint32_t a = MEM32(sp + 4), b = MEM32(sp + 8);
+    const float t = hle_f32(sp + 0xc);
+    MEM32(sp - 4) = g_ebx, MEM32(sp - 8) = g_esi, MEM32(sp - 0xc) = g_edi;   /* push ebx, esi, edi */
+    const uint32_t r0 = a & 0xFF0000u, g0 = a & 0xFF00u, b0 = a & 0xFFu;
+    const int32_t dr = (int32_t)((b & 0xFF0000u) - r0), dg = (int32_t)((b & 0xFF00u) - g0), db = (int32_t)((b & 0xFFu) - b0);
+    const float pr = (float)dr * t, pg = (float)dg * t, pb = (float)db * t;
+    g_xmm[0].f32[0] = pr, g_xmm[1].f32[0] = pg, g_xmm[2].f32[0] = pb;
+    const uint32_t er = (uint32_t)hle_cvt_i32((double)pr), eg = (uint32_t)hle_cvt_i32((double)pg);
+    const uint32_t eb = (uint32_t)hle_cvt_i32((double)pb);
+    const uint32_t r = ((r0 + er) & 0xFF0000u) | ((g0 + eg) & 0xFF00u) | ((b0 + eb) & 0xFFu);
+    g_eax = r, g_ecx = (b0 + eb) & 0xFFu, g_edx = er;
+    hle_flags_test(r);                          /* or eax, ecx */
+}
+
+static int hle_491670(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    cblend_at(sp);
+    g_esp = sp + 4;
+    return 1;
+}
+
+/* exe:0x4810b0 (ecx an object, item), thiscall ret 4, per object from
+ * 0x46cfc0: an object's vertex colours faded between two colour sets.
+ * [0x553510] zero: nothing. Else [this+0xe4] = 0; d = (float)([this+0xd4] -
+ * [item+0x70]) into the argument's slot, |d| (0x46b650, x87) against the float
+ * at 0x495314: above it, a counter [this+0xd0] below [0x5b9584] with
+ * [item+0x74] zero is incremented and the flag set to 1, else nothing more
+ * (the x87 value popped). Then [item+0x70] = [this+0xd4], [item+0x74] = the
+ * flag; |d| equal to the float at 0x4952f4 (or unordered): done. Else, the
+ * mesh [[item]] (its vertices [mesh], count [mesh+0xc]): t = [this+0xd4]
+ * equal to 0x495314's float with bit 4 of [[this+0xc4]]: each vertex's +0x14
+ * set to 0x505050; otherwise each vertex's colour (+0x10) = 0x491670(the
+ * colour set [this+0xd8]'s, [this+0xdc]'s, both rebased by [mesh] - [this],
+ * t) | 0xff000000. The pushed ecx slot holds [this+0xd4] (popped into ecx);
+ * eax as fnstsw leaves it on the early paths; the x87 two deep. Declines a
+ * mesh of no vertex (the lifted loop would run 2^32 times). Writes the
+ * object's +0xd0/+0xe4, the item's +0x70/+0x74 and the mesh's vertices. */
+static int hle_4810b0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t self = g_ecx, item = MEM32(sp + 4), on = MEM32(0x553510u);
+    if (on) {                                   /* the mesh's count, checked before anything is written */
+        const float d4 = hle_f32(self + 0xD4);
+        const float df = (float)((double)d4 - (double)hle_f32(item + 0x70));
+        const double ad = fabs((double)df);
+        if (!(ad == (double)hle_f32(0x4952F4u)) && ad == ad && MEM32(MEM32(item) + 0xC) == 0)
+            return 0;
+    }
+    const uint32_t ecx0 = g_ecx, ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi;
+    MEM32(sp - 4) = ecx0, MEM32(sp - 8) = ebx0, MEM32(sp - 0xc) = ebp0, MEM32(sp - 0x10) = esi0, MEM32(sp - 0x14) = edi0;
+    g_eax = on;
+    if (!on) {                                  /* je: the pops; ret 4 */
+        hle_flags_test(0);
+        g_esp = sp + 8;
+        return 1;
+    }
+    const uint32_t d4u = MEM32(self + 0xD4);
+    const float d4 = hle_f32(self + 0xD4);
+    hle_touch(self + 0xE4, 4);
+    MEM32(self + 0xE4) = 0;
+    MEM32(sp - 4) = d4u;                        /* mov [esp+0x10], eax */
+    const float df = (float)((double)d4 - (double)hle_f32(item + 0x70));
+    hle_put_f32(sp + 4, df);                    /* fstp [esp+0x18]: the argument's slot */
+    uint32_t dfu;
+    memcpy(&dfu, &df, 4);
+    MEM32(sp - 0x18) = dfu, MEM32(sp - 0x1c) = RECOMP_RETADDR;   /* push ecx; call 0x46b650 (fld; fabs; ret) */
+    const double ad = fabs((double)df), c1 = (double)hle_f32(0x495314u);
+    uint32_t eax = fnstsw_ax(d4u, c1, ad);     /* fld c1; fcomp st(1); add esp, 4; xor ecx, ecx; fnstsw ax */
+    uint32_t ecx = 0;
+    if (eax & 0x100u) {                         /* c1 below |d| */
+        const uint32_t cnt = MEM32(self + 0xD0), lim = MEM32(0x5B9584u);
+        eax = cnt;
+        int stop = lim <= cnt;
+        if (stop) {
+            g_flag_k = FK_CMP, g_flag_a = lim, g_flag_b = cnt, g_flag_cf = (uint32_t)(lim < cnt);
+        } else {
+            ecx = MEM32(item + 0x74);
+            if (ecx) {
+                hle_flags_test(ecx);
+                stop = 1;
+            }
+        }
+        if (stop) {                             /* fstp st(0); the pops; ret 4 */
+            hle_x87_clear_from(6);
+            g_eax = eax, g_ecx = MEM32(sp - 4), g_esp = sp + 8;
+            return 1;
+        }
+        g_flag_k = FK_INC, g_flag_a = cnt, g_flag_b = 1, g_flag_cf = (uint32_t)(lim < cnt);   /* inc eax: the cmp's carry */
+        eax = cnt + 1, ecx = 1;
+        hle_touch(self + 0xD0, 4);
+        MEM32(self + 0xD0) = eax;
+    } else {
+        g_flag_k = FK_NARROW(FK_TEST, 24), g_flag_a = ((eax >> 8) & 0xFFu) << 24, g_flag_b = 1u << 24, g_flag_cf = 0;
+    }
+    const double c2 = (double)hle_f32(0x4952F4u);   /* fcomp [0x4952f4] */
+    g_edx = d4u;
+    hle_touch(item + 0x70, 8);
+    MEM32(item + 0x70) = d4u, MEM32(item + 0x74) = ecx;
+    eax = fnstsw_ax(eax, ad, c2);
+    hle_x87_clear_from(6);                      /* two deep, balanced */
+    if (eax & 0x4000u) {                        /* test ah, 0x40; jne: done */
+        g_flag_k = FK_NARROW(FK_TEST, 24), g_flag_a = ((eax >> 8) & 0xFFu) << 24, g_flag_b = 0x40u << 24, g_flag_cf = 0;
+        g_eax = eax, g_ecx = MEM32(sp - 4), g_esp = sp + 8;
+        return 1;
+    }
+    const uint32_t mesh = MEM32(item), verts = MEM32(mesh), base = MEM32(self);
+    MEM32(sp - 4) = d4u;                        /* fld [esi+0xd4]; fst [esp+0x10] (the same bits) */
+    const uint32_t delta = verts - base;
+    uint32_t cA = MEM32(self + 0xD8) + delta, cB = MEM32(self + 0xDC) + delta;
+    uint32_t n = MEM32(mesh + 0xC);
+    eax = fnstsw_ax(delta, (double)d4, c1);    /* fcomp [0x495314]; ...; fnstsw ax */
+    hle_touch(verts, n * 32u);
+    if ((eax & 0x4000u) && (MEM8(MEM32(self + 0xC4)) & 4)) {   /* t equal to c1, the flag bit: +0x14 = 0x505050 */
+        uint32_t a = verts + 0x14;
+        for (;;) {
+            MEM32(a) = 0x505050u;
+            const uint32_t cf = (uint32_t)(a + 0x20u < a);
+            a += 0x20;
+            if (!--n) {
+                g_flag_k = FK_DEC, g_flag_a = 1, g_flag_b = 1, g_flag_cf = cf;
+                break;
+            }
+        }
+        g_eax = a, g_ecx = MEM32(sp - 4), g_edx = MEM32(self + 0xDC) + delta;
+        g_ebx = ebx0, g_ebp = ebp0, g_esi = esi0, g_edi = edi0;
+        g_esp = sp + 8;
+        return 1;
+    }
+    uint32_t dst = verts + 0x10;                /* add ebx, 0x10; lea esi, [ecx+0x10]; lea edi, [edx+0x10] */
+    cA += 0x10, cB += 0x10;
+    const uint32_t s = sp - 0x14;               /* the loop's esp */
+    for (;;) {
+        const uint32_t ca = MEM32(cA), cb = MEM32(cB);
+        MEM32(s - 4) = d4u, MEM32(s - 8) = cb, MEM32(s - 0xc) = ca, MEM32(s - 0x10) = RECOMP_RETADDR;
+        g_ebx = dst, g_esi = cA, g_edi = cB, g_ebp = n;
+        cblend_at(s - 0x10);
+        const uint32_t col = g_eax | 0xFF000000u;
+        MEM32(dst) = col;
+        const uint32_t cf = (uint32_t)(dst + 0x20u < dst);
+        cA += 0x20, cB += 0x20, dst += 0x20;
+        if (!--n) {
+            g_flag_k = FK_DEC, g_flag_a = 1, g_flag_b = 1, g_flag_cf = cf;
+            g_eax = col;
+            break;
+        }
+    }
+    g_ecx = MEM32(sp - 4);                      /* pop edi, esi, ebp, ebx, ecx; ret 4 */
+    g_ebx = ebx0, g_ebp = ebp0, g_esi = esi0, g_edi = edi0;
+    g_esp = sp + 8;
+    return 1;
+}
+
+/* exe:0x454cf0 (ecx a pass's object, count, index), thiscall ret 8, from the
+ * pass's caller near 0x454357: up to `count` (capped by 0x12b and the item
+ * table) items of 0x60 bytes at [obj+0x24] + 16 (index + 4), each a point and
+ * a direction: the vector and its length (0x46b730, 0x46b7c0) against the
+ * float at 0x49b6bc; the 3D device ([0x50b114]) projects it (+0xe8), its depth
+ * against 0x4953b0's float; with the [[0x50b108]+0x44] & 6 bits, its
+ * visibility (+0xf8, radius 0.03); its length (0x46b7a0), +0x78; far ones
+ * (+0x90, +0x88 the index's colour at obj+0x1ac+64 index, +0xe8, +0x78, +0x98)
+ * or near ones (+0xe8, +0x78); a texture by distance ([[obj+0x1c]] +0x3c or
+ * the table by 0x46b660); sizes from +0x44 and +0x40; a screen distance through
+ * 0x46b580 and 0x46b5a0; three XYZRHW vertices of 0x20 bytes written to
+ * [[obj+0x1c]+8]. When some were written: 0x46bd40 (thiscall [0x50b110], -1),
+ * the 2D device ([0x50b118]) +0xe8, +0xf0, +0xe4, +0x124, +0x94 (8, 0x1c4) and
+ * +0xb8 (the texture, the vertices, their count). Every step as the lifted
+ * code makes it: registers at each call, the frame's slots, the x87 pushes and
+ * pops through the runtime's own primitives, eax as each fnstsw leaves it;
+ * the indirect calls' targets looked up once (icall_fn). The flags of the
+ * final add esp, 0x6c. The 10-year championship's longest course: ~1.6 ms of
+ * own time a frame on the console (2026-11-05, hot windows 53-75). */
+#define P_PUSH(v) do { const uint32_t _v = (uint32_t)(v); g_esp -= 4; MEM32(g_esp) = _v; } while (0)
+#define P_AT(o) (g_esp + (uint32_t)(o))
+#define P_FLD(a) fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a))
+#define P_FPOP() fp_pop_impl(g_st, &g_fp_top)
+#define P_FSTP(a) do { const uint32_t _a = (a); const float _v = (float)P_FPOP(); hle_put_f32(_a, _v); } while (0)
+#define P_FSW(c) (g_eax = (g_eax & 0xFFFF0000u) | ((c) == 2 ? 0x4500u : (c) < 0 ? 0x0100u : (c) == 0 ? 0x4000u : 0u))
+#define P_ICALL(off, site) call_at(g_esp, icall_must(MEM32(MEM32(MEM32(0x50B114u)) + (off)), (site)))
+static int hle_454cf0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    g_esp = sp - 0x6C;                           /* sub esp, 0x6c; push ebp; mov ebp, ecx */
+    P_PUSH(g_ebp);
+    g_ebp = g_ecx;
+    g_ecx = MEM32(P_AT(0x74));                   /* count */
+    P_PUSH(g_esi);
+    P_PUSH(g_edi);
+    if ((int32_t)g_ecx > 0) {
+        g_edi = MEM32(P_AT(0x80));               /* index */
+        g_eax = MEM32(g_ebp + g_edi * 4 + 0x22C);
+        if (!g_eax) {
+            g_eax = MEM32(g_ebp + g_edi * 4 + 0x23C) * g_ecx;   /* imul eax, ecx */
+            MEM32(P_AT(0x7C)) = (int32_t)g_eax >= 0x12C ? 0x12Bu : g_eax;
+            g_edx = MEM32(0x50B108u);
+            g_eax = MEM32(g_ebp + 0x24);
+            g_ecx = MEM32(g_ebp + 0x1C);
+            P_PUSH(g_ebx);
+            MEM32(P_AT(0x5C)) = 0, MEM32(P_AT(0x60)) = 0, MEM32(P_AT(0x64)) = 0;
+            MEM32(P_AT(0x2C)) = 0, MEM32(P_AT(0x30)) = 0, MEM32(P_AT(0x34)) = 0;
+            MEM32(P_AT(0x3C)) = 0, MEM32(P_AT(0x40)) = 0, MEM32(P_AT(0x44)) = 0;
+            g_ebx = MEM32(g_edx + 0x44) & 6;
+            g_esi = MEM32(g_ecx + 8);
+            g_edi = ((g_edi + 4) << 4) + g_eax;
+            MEM32(P_AT(0x28)) = g_ebx;
+            MEM32(P_AT(0x24)) = 0;
+            for (;;) {                           /* L_454da9: one item */
+                g_eax = g_edi;
+                g_ecx = MEM32(g_eax);
+                g_edx = MEM32(g_eax + 4);
+                MEM32(P_AT(0x4C)) = g_ecx;
+                g_ecx = MEM32(g_eax + 8);
+                MEM32(P_AT(0x50)) = g_edx;
+                g_edx = MEM32(g_eax + 0xC);
+                MEM32(P_AT(0x54)) = g_ecx;
+                g_ecx = P_AT(0x4C);
+                P_PUSH(g_ecx);
+                g_eax = g_edi - 0x20;
+                MEM32(P_AT(0x5C)) = g_edx;
+                P_PUSH(g_eax);
+                g_edx = P_AT(0x54);
+                P_PUSH(g_edx);
+                RECOMP_CALL_SITE(0x00454DD9u);
+                call_at(g_esp, sub_0046B730);
+                g_ecx = MEM32(P_AT(0x5C));
+                g_eax = MEM32(P_AT(0x58));
+                g_edx = MEM32(P_AT(0x60));
+                MEM32(P_AT(0x6C)) = g_ecx;
+                MEM32(P_AT(0x68)) = g_eax;
+                g_eax = MEM32(P_AT(0x64));
+                g_ecx = P_AT(0x68);
+                P_PUSH(g_ecx);
+                MEM32(P_AT(0x74)) = g_edx;
+                MEM32(P_AT(0x78)) = g_eax;
+                RECOMP_CALL_SITE(0x00454E03u);
+                call_at(g_esp, sub_0046B7C0);
+                int c = FPU_CMP(g_st[0], (double)hle_f32(0x49B6BCu));   /* fcomp [0x49b6bc] */
+                P_FPOP();
+                g_esp += 0x10;
+                P_FSW(c);
+                if (!((g_eax >> 8) & 0x41u))     /* test ah, 0x41; je: the next item */
+                    goto next;
+                g_ecx = MEM32(0x50B114u);
+                g_edx = MEM32(g_ecx);
+                g_eax = g_edi - 0x20;
+                P_PUSH(g_eax);
+                g_eax = P_AT(0x30);
+                P_PUSH(g_eax);
+                P_PUSH(g_ecx);
+                RECOMP_CALL_SITE(0x00454E2Fu);
+                call_at(g_esp, icall_must(MEM32(g_edx + 0xE8), 0x00454E29u));
+                P_FLD(P_AT(0x34));
+                c = FPU_CMP(g_st[0], (double)hle_f32(0x4953B0u));
+                P_FPOP();
+                P_FSW(c);
+                if ((g_eax >> 8) & 1u)           /* test ah, 1; jne: the next item */
+                    goto next;
+                if (g_ebx) {                     /* the visibility test */
+                    g_edx = MEM32(P_AT(0x30));
+                    g_eax = MEM32(P_AT(0x34));
+                    g_ecx = MEM32(P_AT(0x2C));
+                    MEM32(P_AT(0x70)) = g_edx;
+                    MEM32(P_AT(0x74)) = g_eax;
+                    g_eax = MEM32(0x50B114u);
+                    g_edx = P_AT(0x6C);
+                    P_PUSH(g_edx);
+                    MEM32(P_AT(0x70)) = g_ecx;
+                    MEM32(P_AT(0x7C)) = 0x3CF5C28Fu;
+                    g_ecx = MEM32(g_eax);
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454E7Bu);
+                    call_at(g_esp, icall_must(MEM32(g_ecx + 0xF8), 0x00454E75u));
+                    if (!g_eax)
+                        goto next;
+                }
+                g_eax = P_AT(0x2C);              /* L_454e83 */
+                P_PUSH(g_eax);
+                RECOMP_CALL_SITE(0x00454E8Du);
+                call_at(g_esp, sub_0046B7A0);
+                P_FSTP(P_AT(0x18));
+                g_eax = MEM32(0x50B114u);
+                g_ecx = MEM32(g_eax);
+                g_esp += 4;
+                g_edx = P_AT(0x2C);
+                P_PUSH(g_edx);
+                g_edx = P_AT(0x30);
+                P_PUSH(g_edx);
+                P_PUSH(g_eax);
+                RECOMP_CALL_SITE(0x00454EA9u);
+                call_at(g_esp, icall_must(MEM32(g_ecx + 0x78), 0x00454EA6u));
+                P_FLD(P_AT(0x14));
+                c = FPU_CMP(g_st[0], (double)hle_f32(0x49D2B8u));
+                P_FPOP();
+                P_FSW(c);
+                const int far = (g_eax >> 8) & 1u;
+                g_eax = MEM32(0x50B114u);
+                g_ecx = MEM32(g_eax);
+                if (far) {                       /* L_454ec1 */
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454EC8u);
+                    call_at(g_esp, icall_must(MEM32(g_ecx + 0x90), 0x00454EC2u));
+                    g_ecx = MEM32(P_AT(0x84));
+                    g_eax = MEM32(0x50B114u);
+                    g_edx = MEM32(g_eax);
+                    g_ecx = (g_ecx << 6) + g_ebp + 0x1AC;
+                    P_PUSH(g_ecx);
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454EE8u);
+                    call_at(g_esp, icall_must(MEM32(g_edx + 0x88), 0x00454EE2u));
+                    g_eax = MEM32(0x50B114u);
+                    g_edx = MEM32(g_eax);
+                    P_PUSH(g_edi);
+                    g_ecx = P_AT(0x40);
+                    P_PUSH(g_ecx);
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454EFCu);
+                    call_at(g_esp, icall_must(MEM32(g_edx + 0xE8), 0x00454EF6u));
+                    g_eax = MEM32(0x50B114u);
+                    g_edx = MEM32(g_eax);
+                    g_ecx = P_AT(0x3C);
+                    P_PUSH(g_ecx);
+                    g_ecx = P_AT(0x40);
+                    P_PUSH(g_ecx);
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454F11u);
+                    call_at(g_esp, icall_must(MEM32(g_edx + 0x78), 0x00454F0Eu));
+                    g_eax = MEM32(0x50B114u);
+                    g_edx = MEM32(g_eax);
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454F1Fu);
+                    call_at(g_esp, icall_must(MEM32(g_edx + 0x98), 0x00454F19u));
+                } else {                         /* L_454f21 */
+                    P_PUSH(g_edi);
+                    g_edx = P_AT(0x40);
+                    P_PUSH(g_edx);
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454F2Eu);
+                    call_at(g_esp, icall_must(MEM32(g_ecx + 0xE8), 0x00454F28u));
+                    g_eax = MEM32(0x50B114u);
+                    g_ecx = MEM32(g_eax);
+                    g_edx = P_AT(0x3C);
+                    P_PUSH(g_edx);
+                    g_edx = P_AT(0x40);
+                    P_PUSH(g_edx);
+                    P_PUSH(g_eax);
+                    RECOMP_CALL_SITE(0x00454F43u);
+                    call_at(g_esp, icall_must(MEM32(g_ecx + 0x78), 0x00454F40u));
+                }
+                P_FLD(0x495368u);                /* L_454f43 */
+                g_ebx = MEM32(g_ebp + 0x1C);
+                c = FPU_CMP(g_st[0], (double)hle_f32(P_AT(0x14)));
+                P_FPOP();
+                P_FSW(c);
+                if ((g_eax >> 8) & 1u) {
+                    g_eax = MEM32(g_ebx);
+                    g_ebx = MEM32(g_eax + 0x3C);
+                } else {
+                    g_ecx = MEM32(P_AT(0x14));
+                    P_PUSH(g_ecx);
+                    RECOMP_CALL_SITE(0x00454F68u);
+                    call_at(g_esp, sub_0046B660);
+                    g_edx = MEM32(g_ebx);
+                    g_ebx = MEM32(g_edx + g_eax * 4);
+                    g_esp += 4;
+                }
+                P_FLD(P_AT(0x34));               /* L_454f70 */
+                g_st[0] -= (double)hle_f32(0x495314u);
+                hle_put_f32(P_AT(0x10), (float)g_st[0]);
+                c = FPU_CMP(g_st[0], (double)hle_f32(0x49533Cu));
+                P_FPOP();
+                P_FSW(c);
+                if ((g_eax >> 8) & 1u)
+                    MEM32(P_AT(0x10)) = 0x3DCCCCCDu;
+                g_edx = MEM32(P_AT(0x10));
+                g_eax = MEM32(0x50B114u);
+                g_ecx = MEM32(g_eax);
+                P_PUSH(g_edx);
+                P_PUSH(g_eax);
+                RECOMP_CALL_SITE(0x00454FA3u);
+                call_at(g_esp, icall_must(MEM32(g_ecx + 0x44), 0x00454FA0u));
+                P_FSTP(P_AT(0x20));
+                g_edx = MEM32(P_AT(0x10));
+                g_eax = MEM32(0x50B114u);
+                g_ecx = MEM32(g_eax);
+                P_PUSH(g_edx);
+                P_PUSH(g_eax);
+                RECOMP_CALL_SITE(0x00454FB7u);
+                call_at(g_esp, icall_must(MEM32(g_ecx + 0x40), 0x00454FB4u));
+                P_FSTP(P_AT(0x10));
+                P_FLD(P_AT(0x2C));
+                P_PUSH(g_ecx);
+                g_st[0] -= (double)hle_f32(P_AT(0x40));
+                P_FSTP(P_AT(0x20));
+                P_FLD(P_AT(0x34));
+                g_st[0] -= (double)hle_f32(P_AT(0x44));
+                hle_put_f32(P_AT(0x1C), (float)g_st[0]);
+                g_st[0] *= (double)hle_f32(P_AT(0x1C));
+                P_FLD(P_AT(0x20));
+                g_st[0] *= (double)hle_f32(P_AT(0x20));
+                {
+                    const double v = P_FPOP();   /* faddp st(1) */
+                    g_st[0] += v;
+                }
+                P_FSTP(P_AT(0));
+                RECOMP_CALL_SITE(0x00454FEAu);
+                call_at(g_esp, sub_0046B580);
+                P_FSTP(P_AT(0));
+                RECOMP_CALL_SITE(0x00454FF2u);
+                call_at(g_esp, sub_0046B5A0);
+                P_FLD(P_AT(0x18));
+                g_esp += 4;
+                c = FPU_CMP(g_st[0], (double)hle_f32(0x49D2B8u));
+                P_FPOP();
+                P_FSW(c);
+                if ((g_eax >> 8) & 1u)
+                    g_st[0] += g_st[0];          /* fadd st(0), st(0) */
+                g_eax = MEM32(P_AT(0x3C));       /* L_455008: the three vertices */
+                fp_push_impl(g_st, &g_fp_top, g_st[0]);   /* fld st(0) */
+                g_st[0] *= (double)hle_f32(P_AT(0x18));
+                hle_touch(g_esi, 0x60);
+                g_edx = MEM32(P_AT(0x10));
+                MEM32(g_esi) = g_eax;
+                g_ecx = MEM32(P_AT(0x40));
+                g_eax = MEM32(P_AT(0x20));
+                MEM32(g_esi + 0xC) = g_eax;
+                g_eax = MEM32(P_AT(0x10));
+                MEM32(g_esi + 4) = g_ecx;
+                MEM32(g_esi + 8) = g_edx;
+                MEM32(g_esi + 0x10) = g_ebx;
+                g_ecx = MEM32(P_AT(0x2C));
+                MEM32(g_esi + 0x20) = g_ecx;
+                g_edx = MEM32(P_AT(0x30));
+                g_ecx = MEM32(P_AT(0x20));
+                MEM32(g_esi + 0x28) = g_eax;
+                MEM32(g_esi + 0x24) = g_edx;
+                MEM32(g_esi + 0x30) = g_ebx;
+                MEM32(g_esi + 0x2C) = g_ecx;
+                g_st[0] += (double)hle_f32(P_AT(0x2C));
+                g_edx = g_eax;
+                g_eax = g_ecx;
+                P_FSTP(g_esi + 0x40);
+                g_esi += 0x60;
+                g_st[0] *= (double)hle_f32(P_AT(0x1C));
+                g_st[0] = (double)hle_f32(P_AT(0x30)) - g_st[0];
+                MEM32(g_esi - 0x14) = g_eax;
+                g_eax = MEM32(P_AT(0x24));
+                MEM32(g_esi - 0x10) = g_ebx;
+                P_FSTP(g_esi - 0x1C);
+                g_ebx = MEM32(P_AT(0x28));
+                MEM32(g_esi - 0x18) = g_edx;
+                g_eax += 3;
+                MEM32(P_AT(0x24)) = g_eax;
+next:                                            /* L_45507c */
+                g_eax = MEM32(P_AT(0x80)) - 1;
+                g_edi += 0x60;
+                MEM32(P_AT(0x80)) = g_eax;
+                if (!g_eax)
+                    break;
+            }
+            g_esi = MEM32(P_AT(0x24));           /* the vertices' count */
+            g_ebx = MEM32(g_esp);                /* pop ebx */
+            g_esp += 4;
+            if (g_esi) {
+                g_ecx = MEM32(0x50B110u);
+                P_PUSH(0xFFFFFFFFu);
+                RECOMP_CALL_SITE(0x004550AAu);
+                call_at(g_esp, sub_0046BD40);
+                static const struct { uint32_t off, n, a1, a2, site; } D2[] = {
+                    {0xE8, 1, 1, 0, 0x004550B4u}, {0xF0, 1, 0, 0, 0x004550C4u}, {0xE4, 1, 0, 0, 0x004550D4u},
+                    {0x124, 1, 0, 0, 0x004550E4u}};
+                for (unsigned k = 0; k < sizeof D2 / sizeof D2[0]; k++) {
+                    g_eax = MEM32(0x50B118u);
+                    const uint32_t vt = MEM32(g_eax);
+                    if (k & 1)
+                        g_edx = vt;
+                    else
+                        g_ecx = vt;
+                    P_PUSH(D2[k].a1);
+                    P_PUSH(g_eax);
+                    call_at(g_esp, icall_must(MEM32(vt + D2[k].off), D2[k].site));
+                }
+                g_eax = MEM32(0x50B118u);
+                g_ecx = MEM32(g_eax);
+                P_PUSH(8);
+                P_PUSH(0x1C4u);
+                P_PUSH(g_eax);
+                call_at(g_esp, icall_must(MEM32(g_ecx + 0x94), 0x004550F9u));
+                g_ecx = MEM32(MEM32(g_ebp + 0x1C) + 8);
+                g_eax = MEM32(0x50B118u);
+                g_edx = MEM32(g_eax);
+                P_PUSH(g_esi);
+                P_PUSH(g_ecx);
+                P_PUSH(g_eax);
+                call_at(g_esp, icall_must(MEM32(g_edx + 0xB8), 0x0045510Fu));
+            }
+        }
+    }
+    {                                            /* L_455115: pop edi, esi, ebp; add esp, 0x6c; ret 8 */
+        const uint32_t e = g_esp;
+        g_edi = MEM32(e), g_esi = MEM32(e + 4), g_ebp = MEM32(e + 8);
+        const uint32_t a = e + 0xC;
+        g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = 0x6C, g_flag_cf = (uint32_t)(a + 0x6Cu < a);
+        g_esp = a + 0x6C + 4 + 8;
+    }
+    return 1;
+}
+#undef P_PUSH
+#undef P_AT
+#undef P_FLD
+#undef P_FPOP
+#undef P_FSTP
+#undef P_FSW
+#undef P_ICALL
+
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
@@ -1301,6 +1839,9 @@ static const hle_entry hle_table[] = {
     {0x00479990u, hle_479990, sub_00479990},
     {0x0046CFC0u, hle_46cfc0, sub_0046CFC0},
     {0x0045E2F0u, hle_45e2f0, sub_0045E2F0},
+    {0x00491670u, hle_491670, sub_00491670},
+    {0x004810B0u, hle_4810b0, sub_004810B0},
+    {0x00454CF0u, hle_454cf0, sub_00454CF0},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")

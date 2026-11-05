@@ -1171,3 +1171,26 @@ What they are (static look, MGameGL and exe bytes, 🔶 until checked):
   0x454500 (already HLE), calling 0x454360 (HLE).
 - MGameGL 0x10003a80: `jmp 0x1009800f`, sr2-patcher's code (its .sr2 section, MIT): the
   projection (x87, 0x1009808c) of the widescreen patch.
+
+## The championship's four candidates as Game HLE (2026-11-05/06 night) ✅ on Linux
+
+Owner: the limit raised to 50 (rules.md, D13, src/hle), the four in order. 30 of 50 used.
+1. MGameGL 0x1000c700 (+ 0x1000cce0's routine takes the kinds c830/c840; in fast builds they are
+   deferred to the draw: core 1, the CPU's lighting there, the GPU's shader not taking the
+   second term).
+2. exe 0x491670 (the colour blend) and 0x4810b0 (the per-object fade).
+3. exe 0x454cf0 (the screen-space sprites pass; every step as the lifted code, its 15+ indirect
+   calls' targets cached).
+4. MGameGL 0x10003a80: sr2-patcher's widescreen projection (the original 0x10003a88 left lifted).
+Proofs (build/linux_fast GAMEHLE=1 FAST=1): probe, menus, arcade, SALU traces equal to the exact
+build's (traces/h4_*), gate 1 24/24; champ10_1 trace equal to the fast build without them over
+24 373 steps and 6/6 shots identical (h4_champ10_1 against fz5_champ10_1); arcade 1280x720 5/5
+full shots identical (gx7 against gx5). Check build, now counting differences per routine:
+c700, cce0 0 differ (champ10_1 580 563 / 1.83 M calls); exe 0x491670, 0x4810b0, 0x454cf0, 0x45e2f0
+0; 0x46cfc0's differences (xmm lane 0) are the check's double run (its callee 0x4810b0 rewrites the
+items it reads); 0x10003a80 first differed in xmm0/1 at every call: the check's own (out is also
+the input, written by the lifted 0x10003a88 before the routine named it: hle_touch moved before
+the call); rerun (traces/hc7_champ10_1): 0x10003a80 4 455 572 calls, 0 differ. 0x454cf0's
+differences are ecx off by one only (0x17c/0x17d: the 2D device's draw count, as 0x1000db40's).
+Gains: to measure on the console (champ10_1 bench). Packages: build/vita_pkg sr2_diag.vpk
+(95b3f08f…) and sr2.vpk (9ac74289…, release, LTO); the card was not mounted, not copied.

@@ -232,10 +232,10 @@ what is known about the game, with its proof, is in `docs/game/`.
   how it was checked), it brings a real, measured gain, and it is compiled
   only into `--fast-inaccuracy` builds. Exact builds and every parity check
   keep the target's code. Such a path is not a « Game HLE » routine (it does
-  not leave memory as the lifted code would) and does not count among its 30.
+  not leave memory as the lifted code would) and does not count among its 50.
 - **Game HLE (owner, 2026-11-03, on the model of daytona-arcade-recomp's
-  « Coprocessor HLE »; the limit raised from 20 to 30 by the owner,
-  2026-11-05).** At most **30** very hot routines of the game's x86
+  « Coprocessor HLE »; the limit raised from 20 to 30, then to 50, by
+  the owner, 2026-11-05).** At most **50** very hot routines of the game's x86
   code may run as C written from our own analysis of what they compute, in
   `src/hle/` (the forced header `game_hle.h` lists their entries; the list,
   what each computes and its proofs: `src/hle/README.md`). They are compiled
