@@ -148,7 +148,7 @@ The owner's console run of the hot-probe bench (run15, traces/vita_probe_2026-11
 race 19.18 → 17.79 ms a frame against run13 (the 2026-11-04 diag, without the hot
 probe's own cost), traces equal; core 1 idle 22 of 29 ms; top own times per frame
 MGameGL 0x10003e30 1.30 ms (HLE), exe 0x452570 1.28 ms (1 call: next HLE candidate),
-DrawIndexedPrimitive 2.04, PeekMessageA 0.46 → PCR-39 (window scans bounded).
+DrawIndexedPrimitive 2.04, PeekMessageA 0.46 → PCR-39 (window scans bounded; but run16, the same build again, shows PeekMessageA at 0.02 ms: the cost is real on Linux's perf, not stable on the console; PCR-39's gain is 0 to 0.4 ms). run15/run16 (same build): 17.79 / 17.25 ms, the console's noise ~3 %.
 The countdown's « 3 » is the game's own timing: played at step 1418 while the
 loading picture is still up, the race fading in from black two steps later
 (lockstep shots); on the Vita the gap is longer, the first race frames being
