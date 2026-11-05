@@ -6,6 +6,7 @@
 #include <string.h>
 #include <psp2/audioout.h>
 #include <psp2/ctrl.h>
+#include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
@@ -33,12 +34,14 @@ int hal_init(const char *title)
     vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
     /* the swap waits for the screen's refresh (owner, 2026-11-05: frames on
      * at even lengths, no tearing); the game's own 60 Hz gate then follows
-     * the screen's ~59.94 Hz through the render thread. `vsync=0` in
+     * the screen's rate (logged below) through the render thread. `vsync=0` in
      * options.txt: as before (a frame over 16.7 ms then shows at once
      * instead of waiting a refresh) */
     const int vsync = sr2_vita_option("vsync", 1) != 0;
     vglWaitVblankStart(vsync ? GL_TRUE : GL_FALSE);
-    fprintf(stderr, "[hal] vsync %s\n", vsync ? "on" : "off (options.txt)");
+    float hz = 0;
+    sceDisplayGetRefreshRate(&hz);      /* the screen's own rate (the game's gate runs at 60.000) */
+    fprintf(stderr, "[hal] vsync %s, the screen refreshes at %.4f Hz\n", vsync ? "on" : "off (options.txt)", hz);
     gl_ready = 1;
     fprintf(stderr, "[hal] vitaGL: %s\n", (const char *)glGetString(GL_VERSION));
     /* what is left once newlib's heap (main.c) and vitaGL are made: the

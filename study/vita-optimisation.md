@@ -740,3 +740,100 @@ core 0 is the game's own code (rec/vcopy are the copies a deferred draw
 needs). Lifted code cannot run on two cores at once (one machine lock), so
 offloading more means HLE of pure readers from a snapshot (C2), limited by
 the 20 slots.
+
+## The draws' vertices frame to frame, the HLE reviewed, what more HLE or the GPU could take (2026-11-05)
+
+**What d3d_draw copies, and how much of it is unchanged** ✅ (Linux, build/linux_fast
+= FAST=1 GAMEHLE=1, `arcade` at 640x480, `SR2_VSTAT=1`: src/dx6/d3d.c hashes every
+draw's vertices and indices per address and size, a line every 600 presents;
+traces/vstat_arcade, its trace identical to traces/gc_arcade over 16 418 steps).
+In a race, a frame draws 70-200 times, 135-260 KB of vertices and 20-36 KB of
+indices (the console's vcopy 0.9 ms is that copy). Of those bytes:
+
+| what | unchanged since the last draw at that address and size |
+|---|---|
+| all vertices, first course (frames 1800-10200) | 78-88 % (and drawn the frame before: the same) |
+| all vertices, second course (frames 10800-15600) | 65-80 % |
+| pre-lit vertices (FVF 0x1e2) | 69-93 % |
+| screen-space vertices (0x1c4: HUD, 2D) | 16-45 % |
+| indices | 95-100 % |
+| vertices lit where drawn (defer_light): the draw's copy | 59-78 % (one output array, several meshes a frame) |
+| ... and their source (MGameGL's model data) | 89-99 % |
+
+So most of what core 0 copies each frame is the same as last frame. A cache cannot
+save core 0 that work exactly: to know the bytes are unchanged it must read them
+(a hash or a compare costs about what the copy does), the lifted code's stores have
+no write tracking, and the game rewrites the rest each frame. What it can do:
+- exact: nothing worth it on core 0; on core 1, the unchanged meshes kept in GPU
+  buffers instead of converted and uploaded each frame (core 1 and bandwidth only);
+- fast-inaccuracy, D14 (the picture only): a draw whose (address, size) has hashed
+  the same N frames running and is drawn once a frame sends only its address;
+  core 1 reads guest memory itself a frame later and keeps its GPU copy if equal.
+  When the game rewrote it meanwhile, that mesh shows a frame early or torn for
+  one frame; never game state, and the guest window is always mapped. Gain on
+  core 0: the static share of vcopy, ~0.5-0.7 ms a race frame (estimated).
+
+**The HLE code reviewed** (src/hle, game_hle.h, gfx_native.h, d3d.c's defer path):
+- 🔶 The 18 routines still cost 2.59 ms of own time a race frame (run22): exe
+  0x452570 1.09 ms is the 1 420 sphere verdicts (e30_verdict), ~0.77 µs = ~340
+  cycles each for 12 multiplies, 12 adds and a few compares: each call reloads
+  every global (the matrix pointer, the planes, the near distance, the overlap
+  test) through a function pointer the compiler cannot inline. A batch form
+  (one call for the whole list, the matrix and planes loaded once, the same
+  float operations) stays within the rule (no new slot); estimated −0.4 to −0.6 ms.
+- 🔶 The dispatcher (HLE_DISPATCH) is a linear search of the module's table at each
+  entry (12 in the exe); a switch would do. Small (a few thousand entries a frame).
+- 🔶 icall_fn (exe_hle.c) is a one-entry cache shared by the +0x100 and +0x28
+  lookups: 0x452570 misses it 3-4 times a frame. Small.
+- ✅ The defer_light path of hle_cce0 returns without setting eax, ecx, edx, the
+  flags and xmm0-7 as the lifted loop would (D14, never in check builds). Its six
+  call sites (MGameGL 0x1000d36d … 0x1000d4d1, `call [0x10012a04]`) overwrite
+  eax/edx and the flags before reading them (lifted code read); ecx and xmm not
+  followed to their next write ❓ (traces equal, so no reader seen in the scenarios).
+- 🔶 Core 0 goes three times over the deferred vertices: hle_cce0's memmove into the
+  output array, d3d_draw's copy, light_still's memcmp against the source (lcmp
+  0.25 ms). The source is 89-99 % unchanged; with the D14 scheme above the last
+  two could go for the stable meshes.
+- 🔶 cvt_m (the deferred lighting on core 1) calls libm's nearbyint per channel;
+  hle_cvt_i32's add-and-subtract trick would do in MXCSR's default mode (core 1 only).
+- ✅ The published pointers (sr2_hle_e30_*) are compared against the current lookup
+  before use, so an unloaded or moved MGameGL cannot be called through them.
+
+**If everything were HLE** ✅ (counts from the lift and run22): the lift holds
+20 496 functions (exe 4 208, the 30 DLLs the rest); a race samples 899 of them
+(exe 710, MGameGL 82, MGameD3D 60, MGInput 32). Core 0's race frame (15.4 ms)
+is 12.5 ms of guest code and 2.9 ms of native imports. Outside the 18 routines
+(2.6 ms), the guest's own time is flat:
+
+| next functions not yet HLE | their own time a race frame |
+|---|---|
+| 2 (MGameD3D 0x10005170, MGInput 0x10008630) | 0.55 ms |
+| 10 | 1.84 ms |
+| 20 | 3.00 ms |
+| 50 | 5.24 ms |
+| 100 | 7.13 ms |
+| 300 | 9.36 ms |
+
+The routines done so far took 40-70 % off what they replaced. At ~60 %: the 2
+slots left ~0.3 ms, 20 more ~1.8 ms, 100 more ~4.3 ms, all ~880 ~6 ms (15.4 →
+~9.5 ms): rewriting the game's race code by hand, months, and against the rule's
+20. Worth doing: the 2 last slots on MGameD3D's draw chain (0x10005170 /
+0x1000517a / 0x10005dd0, 126 calls a frame, 0.70 ms own together: ~5.5 µs of
+wrapper per draw) and MGInput's pad update (0x10007106 / 0x10008630 /
+0x100056c0, ~0.6 ms incl a frame); then the general levers (B5 link order, B3
+lighter calls), which act on all 12.5 ms at once.
+
+**What the GPU could take** 🔶: only work whose result the game does not read.
+- Already there in fast builds: the vertex transform, fog, the texture blend and
+  colour key.
+- The vertex lighting (MGameGL's directional colour and point lights, 1.4 ms on
+  core 1 today) as a vertex shader: frees core 1, not core 0 (the copies stay),
+  and the picture is no longer bit-equal (D14, measured "close").
+- The unchanged meshes as GPU buffers (above): core 1 and bandwidth.
+- Exe 0x454500's grid pass (second course only, 1 call a frame there, ~1 ms incl
+  with 0x454360's HLE): its points wrapped to an 8-unit grid could be placed by a
+  vertex shader in one draw, under D14, if a static look shows it writes no
+  game state.
+- Not the culling (0x452570's sphere tests): the game reads the verdicts at once;
+  not the particles (the RNG); not the scene walk itself.
+What stays on core 0 is the game's own code, which the GPU cannot run.
