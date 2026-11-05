@@ -144,6 +144,11 @@ frame, after loadhold's 3 s wait; a texture written for the first time is
 now sent at its frame's present, during the loading screen (live texture
 peak 9.1 → 9.4 MB on Linux). Exact: probe 7/7, menus 9/9, arcade 5/5 (also
 with the render thread) traces and shots equal. Not yet seen on the console.
+The owner's console run of the hot-probe bench (run15, traces/vita_probe_2026-11-05):
+race 19.18 → 17.79 ms a frame against run13 (the 2026-11-04 diag, without the hot
+probe's own cost), traces equal; core 1 idle 22 of 29 ms; top own times per frame
+MGameGL 0x10003e30 1.30 ms (HLE), exe 0x452570 1.28 ms (1 call: next HLE candidate),
+DrawIndexedPrimitive 2.04, PeekMessageA 0.46 → PCR-39 (window scans bounded).
 Session: study/log/2026-11-05.md.
 
 ## Next, in order
