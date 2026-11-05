@@ -31,7 +31,14 @@ int hal_init(const char *title)
     vglSetUSSEBufferSize(128u * 1024u);
     vglSetParamBufferSize(16u * 1024u * 1024u);
     vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
-    vglWaitVblankStart(GL_FALSE);
+    /* the swap waits for the screen's refresh (owner, 2026-11-05: frames on
+     * at even lengths, no tearing); the game's own 60 Hz gate then follows
+     * the screen's ~59.94 Hz through the render thread. `vsync=0` in
+     * options.txt: as before (a frame over 16.7 ms then shows at once
+     * instead of waiting a refresh) */
+    const int vsync = sr2_vita_option("vsync", 1) != 0;
+    vglWaitVblankStart(vsync ? GL_TRUE : GL_FALSE);
+    fprintf(stderr, "[hal] vsync %s\n", vsync ? "on" : "off (options.txt)");
     gl_ready = 1;
     fprintf(stderr, "[hal] vitaGL: %s\n", (const char *)glGetString(GL_VERSION));
     /* what is left once newlib's heap (main.c) and vitaGL are made: the

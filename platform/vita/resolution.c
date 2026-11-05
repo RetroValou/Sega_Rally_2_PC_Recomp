@@ -10,8 +10,8 @@
  * names after its first 0, 0 pair, and the aspect names (4:3, 16:10, 16:9,
  * 21:9, 32:9) in its code. Here those copies, in guest memory once mapped
  * (the files stay as they are), become 640x480, 800x600, the two Vita
- * sizes; the 4:3 group holds the 4:3 one, every wide group the 16:9 one,
- * all named 16:9. A [Display] Resolution in SR2.CFG that is neither Vita
+ * sizes; the five aspect groups alternate 4:3 and 16:9 (GROUPS_VITA below),
+ * named so. A [Display] Resolution in SR2.CFG that is neither Vita
  * size becomes the 16:9 one at start (main.c; the bench's own SR2.CFG too,
  * bench.c, once its files are in place: no build draws at a size the
  * screen scales, 2026-11-04). An enhancement of this platform: the Vita runs in the
@@ -28,10 +28,16 @@
 static const uint32_t STOCK[6] = { 640, 480, 800, 600, 1024, 768 };
 static const uint32_t GROUPS_FULL[10] = { 0, 5, 5, 7, 12, 8, 20, 4, 24, 3 };
 static const char NAMES_FULL[] = "4\0" "3\0" "16\0" "10\0" "16\0" "9\0" "21\0" "9\0" "32\0" "9";
-static const char NAMES_VITA[sizeof NAMES_FULL] = "4\0" "3\0" "16\0" "9\0" "16\0" "9\0" "16\0" "9\0" "16\0" "9";
+static const char NAMES_VITA[sizeof NAMES_FULL] = "4\0" "3\0" "16\0" "9\0" "4\0" "3\0" "16\0" "9\0" "4\0" "3";
 
 static const uint32_t TABLE[10] = { 640, 480, 800, 600, VITA_43_W, VITA_SCREEN_H, VITA_SCREEN_W, VITA_SCREEN_H, 0, 0 };
-static const uint32_t GROUPS_VITA[10] = { 2, 1, 3, 1, 3, 1, 3, 1, 3, 1 };   /* 4:3 entry 2, the rest entry 3 */
+/* The page's ASPECT RATIO row has five places whatever the groups say (the
+ * count is a constant in resolution.asm, lifted as such): the groups
+ * alternate, 4:3, 16:9, 4:3, 16:9, 4:3, so each press left or right turns
+ * the aspect over (but at the row's two ends). With the four wide groups
+ * all 16:9 (until 2026-11-05) a press right could leave the shown value as
+ * it was, and coming back to 4:3 took as many presses left (the owner). */
+static const uint32_t GROUPS_VITA[10] = { 2, 1, 3, 1, 2, 1, 3, 1, 2, 1 };   /* 4:3 entry 2, 16:9 entry 3, alternating */
 
 /* the first table in [p, p + n), or NULL; its entry count in *entries */
 static uint8_t *find_table(uint8_t *p, uint32_t n, uint32_t *entries)

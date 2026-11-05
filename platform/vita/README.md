@@ -67,7 +67,7 @@ loading, course cards) are one quad per picture at any size (docs/design.md D14)
 a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 `bench/bench.txt`) stays silent, as every test run: the oracle has no audio.
 
-**options.txt** (`ux0:data/sr2/port/options.txt`, optional, `name=0|1` a line):
+**options.txt** (`ux0:data/sr2/port/options.txt`, `name=0|1` a line; written at the first start when missing, every switch commented out at its default, so it changes nothing until a line is uncommented; `vsync` on by default since 2026-11-05):
 switches for paths written while the console was away (2026-11-04), all on
 by default: `sound` (the sound), `scratch` (vertices written straight into
 vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build

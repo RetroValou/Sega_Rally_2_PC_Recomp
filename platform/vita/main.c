@@ -42,11 +42,39 @@ static int tls_per_thread(void)
     return tls_probe == 1;
 }
 
+/* port/options.txt written once when it is not there (owner, 2026-11-05):
+ * every switch, commented out, at its default (hal_vita.c reads the lines
+ * `name=value`; a `#` line is ignored), so the file changes nothing until a
+ * line is uncommented. An existing file is never touched. */
+static void options_template(void)
+{
+    FILE *f = fopen(PORT_DIR "/options.txt", "rb");
+    if (f) {
+        fclose(f);
+        return;
+    }
+    if (!(f = fopen(PORT_DIR "/options.txt", "wb")))
+        return;
+    fputs("# SEGA Rally 2 (PS Vita) - switches, read at start. Remove the # of a line to use it.\n"
+          "# Each is shown at its default.\n"
+          "#\n"
+          "# vsync=1            the picture waits for the screen's refresh (0: no wait, may tear)\n"
+          "# catchup=0          1: the game's own catch-up (skips drawn frames when late)\n"
+          "# sound=1            0: no sound\n"
+          "# scratch=1          0: vertices as client arrays (slower)\n"
+          "# sema=1             0: plain sleeps between the game and render threads\n"
+          "# shader_variants=1  0: one shader for every case (slower)\n"
+          "# native_bg=1        0: the patcher's own .bg picture copy (slower)\n"
+          "# defer_light=1      0: the lighting on the game's core (slower)\n", f);
+    fclose(f);
+}
+
 int main(void)
 {
     /* the folder and the log first, so that a missing game says so */
     sceIoMkdir(GAME_DIR, 0777);
     sceIoMkdir(PORT_DIR, 0777);
+    options_template();
     if (!freopen(PORT_DIR "/sr2.log", "w", stderr))
         sceKernelExitProcess(1);
     setvbuf(stderr, NULL, _IOLBF, 0);
