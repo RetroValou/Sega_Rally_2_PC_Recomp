@@ -22,12 +22,16 @@
  * about to call is that lifted function, its routine is called straight
  * away, without the lifted function's entry and the module's dispatcher
  * (the same state either way: the entry only hands the registers over).
- * Set by the routine itself; not in check builds, where every call goes
- * through the dispatcher to be checked. */
-#if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
+ * Set by the routine itself. In check builds too: exe 0x452570, which runs
+ * them, is checked whole against its lifted code. */
+#if defined(SR2_GAME_HLE)
 #define SR2_HLE_DIRECT 1
 extern void (*sr2_hle_e30_lifted)(void);
 extern int (*sr2_hle_e30_native)(void);
+/* the same test's verdict alone (0, 1, 2) on the sphere at p with that far,
+ * nothing of the machine written; *reached: it got to the side planes
+ * (0x10003bf0's call); -1 when the scratch overlaps the sphere or the matrix */
+extern int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
 #endif
 #if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
 #define SR2_NATIVE_BG 1

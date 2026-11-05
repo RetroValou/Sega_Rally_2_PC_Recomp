@@ -35,6 +35,8 @@ typedef struct sr2hp_rec {              /* one lifted function, per module */
     uint32_t calls;
     uint32_t self, incl, stamp;         /* the sampler's */
     uint32_t calls_seen;                /* calls at the sampler's last report */
+    uint32_t fself, fincl, fmark;       /* the sampler's, in the frame being drawn */
+    uint32_t sself, sincl;              /* summed over the slow frames of the window */
 #ifdef SR2FX
     uint64_t reads, writes;             /* its own accesses, outside its thread's stack */
     uint64_t stack_writes;
@@ -51,6 +53,10 @@ typedef struct sr2hp_rec {              /* one lifted function, per module */
     uint8_t eax_nseen;
 #endif
 } sr2hp_rec;
+
+/* the game's thread at each drawn frame's end: its time (hotprobe.c sorts
+ * the frame's samples into the slow frames' profile when it was slow) */
+void sr2hp_frame_end(uint32_t us);
 
 typedef struct sr2hp_ctx {              /* per guest thread, found through g_recomp_probe_ctx */
     uint32_t depth;                     /* first: host_lite.c reads it (PCR-30) */

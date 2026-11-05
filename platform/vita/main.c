@@ -53,7 +53,8 @@ int main(void)
 #ifndef SR2_BUILD_KIND
 #define SR2_BUILD_KIND "make"
 #endif
-    fprintf(stderr, "[sr2] PS Vita build " SR2_BUILD_KIND ", " __DATE__ " " __TIME__ "\n");
+    extern const char sr2_build_stamp[];   /* written at each link (Makefile: stamp.c) */
+    fprintf(stderr, "[sr2] PS Vita build " SR2_BUILD_KIND ", %s\n", sr2_build_stamp);
     if (chdir(GAME_DIR)) {
         fprintf(stderr, "[sr2] chdir %s failed\n", GAME_DIR);
         sceKernelExitProcess(1);

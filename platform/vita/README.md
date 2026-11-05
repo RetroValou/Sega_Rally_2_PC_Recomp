@@ -37,6 +37,7 @@ differs by at most a few dozen pixels (TODO.md M6).
 | `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
 | `bench.c` | `BENCH=1` (`--bench`): a scenario replayed in lockstep and timed (« The bench ») |
 | `prof_wrap.c` | `PROF=1` (`--diagnostics`): the game thread's sleep and lock time |
+| `stamp.sh` | the link's time and commit (`+changes` for an uncommitted tree), sr2.log's first line |
 | `elf_room.sh`, `pad.c` | vita-elf-create needs 3.4 KB after the code segment: when the data segment starts too close, the link is redone with 8 KB of padding |
 | `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/common`, the `.vpk`; flag files rebuild what an option change reaches |
 

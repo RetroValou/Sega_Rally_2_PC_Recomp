@@ -174,11 +174,64 @@ static int hle_bf0(void)
  * [BASE + 0x1292c]; 0 when its nearest z is at or past `far` or its farthest
  * z at or before the near distance [BASE + 0x128e0], else 0x10003bf0 on it.
  * ret 0xc. 1 010 calls a frame. */
+#ifdef SR2_HLE_DIRECT
+/* 0x10003e30's verdict without its state (gfx_native.h): the same float
+ * operations in the same order as hle_e30 and bf0_at; comiss as C compares
+ * (`jae` taken: a >= b; `jbe`/`ja` not taken: !(a > b); `jb`: a < b or
+ * unordered), NaN included */
+static int e30_verdict(uint32_t p, float far, int *reached)
+{
+    const uint32_t o = MEM32(BASE_MGameGL + 0x1292Cu), m = MEM32(BASE_MGameGL + 0x12C68u);
+    *reached = 0;
+    if (!(o + 16 <= p || p + 16 <= o) || !(o + 16 <= m || m + 64 <= o))
+        return -1;
+    const float px = hle_f32(p), py = hle_f32(p + 4), pz = hle_f32(p + 8);
+    float v[4];
+    for (int k = 0; k < 4; k++) {
+        const uint32_t c = 4u * (uint32_t)k;
+        float a = (float)(px * hle_f32(m + c));
+        float b = (float)(py * hle_f32(m + 0x10 + c));
+        float d = (float)(pz * hle_f32(m + 0x20 + c));
+        a = (float)(a + hle_f32(m + 0x30 + c));
+        b = (float)(b + d);
+        v[k] = (float)(a + b);
+    }
+    const float r = hle_f32(p + 0xc), nearz = hle_f32(BASE_MGameGL + 0x128E0u);
+    const float x1 = v[2] - r, x0 = v[2] + r;
+    if (x1 >= far || !(x0 > nearz))
+        return 0;
+    *reached = 1;
+    const float x = v[0], y = v[1], z = v[2], k0 = hle_f32(BASE_MGameGL + 0x12940u);
+    uint32_t pl;
+    if (x > k0) {
+        pl = MEM32(BASE_MGameGL + 0x1289Cu);
+        if (x - r * hle_f32(pl) >= z * hle_f32(pl + 4))
+            return 0;
+    } else {
+        pl = MEM32(BASE_MGameGL + 0x128A0u);
+        if (!(x + r * hle_f32(pl) > z * hle_f32(pl + 4)))
+            return 0;
+    }
+    if (y >= k0) {
+        pl = MEM32(BASE_MGameGL + 0x12898u);
+        if (y - r * hle_f32(pl) >= z * hle_f32(pl + 4))
+            return 0;
+    } else {
+        pl = MEM32(BASE_MGameGL + 0x12894u);
+        if (!(y + r * hle_f32(pl) > z * hle_f32(pl + 4)))
+            return 0;
+    }
+    const float zn = z - r;
+    return (zn < nearz || zn != zn) ? 2 : 1;
+}
+#endif
+
 static int hle_e30(void)
 {
     const uint32_t sp = g_esp;
 #ifdef SR2_HLE_DIRECT
-    sr2_hle_e30_lifted = sub_10003E30, sr2_hle_e30_native = hle_e30;   /* for exe 0x452af0 (gfx_native.h) */
+    sr2_hle_e30_lifted = sub_10003E30, sr2_hle_e30_native = hle_e30;   /* for exe 0x452af0, 0x452570 (gfx_native.h) */
+    sr2_hle_e30_verdict = e30_verdict;
 #endif
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;

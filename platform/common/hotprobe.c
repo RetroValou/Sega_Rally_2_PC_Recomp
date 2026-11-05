@@ -7,6 +7,9 @@
  *     W <no> <seconds> <samples> <idle> <render_wait> <thread samples...>
  *     T <module> <va> <calls in the window> <self samples> <incl samples>
  *     H <samples> <import>         time inside an import, by name
+ *     S <frames> <slow frames> <threshold us> <samples in slow frames>
+ *     s <module> <va> <self> <incl>   the same counts over the slow frames only
+ *     h <samples> <import>            and the imports' (study/tools/hot_spikes.py)
  *   hotprobe_fx.txt (SR2FX_OUT)  SR2FX: the whole run, rewritten each window
  *     (format: study/tools/hot_report.py, which reads both)
  *
@@ -39,6 +42,69 @@ static uint32_t nctx;
 static struct { const char *name; uint32_t n; } hosts[HOSTS];
 static uint32_t samples, idle, render_wait, stamp;
 
+/* The slow frames (2026-11-05, owner: « catch the heavy moments »): the
+ * samples of the frame being drawn kept apart (fself, fincl, fhost), and at
+ * its end, which the game's thread only announces (sr2hp_frame_end: a count
+ * and a time), added to the slow frames' profile when the frame took more
+ * than SR2HP_SPIKE_US (default 16 667: a 60 Hz frame). All on the sampler's
+ * thread, nothing more on the game's. */
+#define FTOUCH 8192
+static sr2hp_rec *ftouched[FTOUCH];
+static uint32_t nftouched, fmark = 1, fsamples;
+static struct { const char *name; uint32_t n, f; } shosts[HOSTS];
+static volatile uint32_t frame_seq, frame_us;
+static uint32_t frame_seen, frames, slow_frames, slow_samples, spike_us = 16667;
+
+void sr2hp_frame_end(uint32_t us)
+{
+    frame_us = us;
+    __sync_synchronize();
+    frame_seq++;
+}
+
+static void frame_close(void)                   /* the sampler: the frame that just ended */
+{
+    const int slow = frame_us > spike_us;
+    frames++;
+    if (slow)
+        slow_frames++, slow_samples += fsamples;
+    for (uint32_t i = 0; i < nftouched; i++) {
+        sr2hp_rec *r = ftouched[i];
+        if (slow)
+            r->sself += r->fself, r->sincl += r->fincl;
+        r->fself = r->fincl = 0;
+    }
+    for (int i = 0; i < HOSTS && shosts[i].name; i++) {
+        if (slow)
+            shosts[i].n += shosts[i].f;
+        shosts[i].f = 0;
+    }
+    nftouched = 0, fsamples = 0, fmark++;
+}
+
+static void ftouch(sr2hp_rec *r)
+{
+    if (r->fmark != fmark) {
+        r->fmark = fmark;
+        if (nftouched < FTOUCH)
+            ftouched[nftouched++] = r;
+    }
+}
+
+static void shost_count(const char *name)
+{
+    for (int i = 0; i < HOSTS; i++) {
+        if (shosts[i].name == name) {
+            shosts[i].f++;
+            return;
+        }
+        if (!shosts[i].name) {
+            shosts[i].name = name, shosts[i].f = 1;
+            return;
+        }
+    }
+}
+
 static void host_count(const char *name)
 {
     for (int i = 0; i < HOSTS; i++) {
@@ -55,6 +121,10 @@ static void host_count(const char *name)
 
 __attribute__((unused)) static void sample(void)
 {
+    if (frame_seq != frame_seen) {
+        frame_seen = frame_seq;
+        frame_close();
+    }
     samples++;
     if (sr2_waiting_render) {
         render_wait++;
@@ -66,6 +136,7 @@ __attribute__((unused)) static void sample(void)
         return;
     }
     c->samples++;
+    fsamples++;
     uint32_t d = c->depth;
     const char *host = g_recomp_probe_host;
     int in_host = host && g_recomp_probe_host_depth == d;
@@ -75,12 +146,12 @@ __attribute__((unused)) static void sample(void)
     for (uint32_t i = 0; i < d; i++) {
         sr2hp_rec *r = c->stack[i];
         if (r && r->stamp != stamp)
-            r->stamp = stamp, r->incl++;
+            r->stamp = stamp, r->incl++, r->fincl++, ftouch(r);
     }
     if (in_host)
-        host_count(host);
+        host_count(host), shost_count(host);
     else if (d && c->stack[d - 1])
-        c->stack[d - 1]->self++;
+        c->stack[d - 1]->self++, c->stack[d - 1]->fself++, ftouch(c->stack[d - 1]);
 }
 
 static int by_incl(const void *a, const void *b)
@@ -111,6 +182,13 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
             fprintf(f, "T %s 0x%08x %u %u %u\n", list[i]->mod, list[i]->va, list[i]->calls - list[i]->calls_seen, list[i]->self, list[i]->incl);
         for (int i = 0; i < HOSTS && hosts[i].name; i++)
             fprintf(f, "H %u %s\n", hosts[i].n, hosts[i].name);
+        fprintf(f, "S %u %u %u %u\n", frames, slow_frames, spike_us, slow_samples);
+        for (sr2hp_rec *r = recs; r; r = r->next)
+            if (r->sself || r->sincl)
+                fprintf(f, "s %s 0x%08x %u %u\n", r->mod, r->va, r->sself, r->sincl);
+        for (int i = 0; i < HOSTS && shosts[i].name; i++)
+            if (shosts[i].n)
+                fprintf(f, "h %u %s\n", shosts[i].n, shosts[i].name);
         fclose(f);
     }
     double pct = samples ? 100.0 / samples : 0;
@@ -118,8 +196,13 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
     for (uint32_t i = 0; i < n && i < 15; i++)
         fprintf(stderr, "[hot] incl %5.1f%% self %5.1f%%  %-12s 0x%08x  %u calls\n", list[i]->incl * pct, list[i]->self * pct, list[i]->mod, list[i]->va,
                 list[i]->calls - list[i]->calls_seen);
+    if (frames)
+        fprintf(stderr, "[hot] window %u: %u of %u frames over %u us (%u samples in them)\n", window, slow_frames, frames, spike_us, slow_samples);
     for (sr2hp_rec *r = recs; r; r = r->next)
-        r->calls_seen = r->calls, r->self = r->incl = 0;
+        r->calls_seen = r->calls, r->self = r->incl = 0, r->sself = r->sincl = 0;
+    for (int i = 0; i < HOSTS; i++)
+        shosts[i].n = 0;
+    frames = slow_frames = slow_samples = 0;
     for (uint32_t i = 0; i < nctx; i++)
         ctxs[i]->samples = 0;
     memset(hosts, 0, sizeof hosts);
@@ -153,11 +236,14 @@ static void *run(void *arg)
 
 void sr2hp_start(void)
 {
+    const char *spk = getenv("SR2HP_SPIKE_US");
+    if (spk && atoi(spk) > 0)
+        spike_us = (uint32_t)atoi(spk);
     const char *sec = getenv("SR2_SAMPLE_SECONDS");
     unsigned period = sec && atoi(sec) > 0 ? (unsigned)atoi(sec) : 10;
     pthread_t t;
     if (pthread_create(&t, NULL, run, (void *)(uintptr_t)period) == 0)
-        fprintf(stderr, "[hot] the lift's shadow stacks sampled every millisecond, a window every %u s\n", period);
+        fprintf(stderr, "[hot] the lift's shadow stacks sampled every millisecond, a window every %u s; slow frames over %u us profiled apart\n", period, spike_us);
 }
 
 #ifndef SR2FX

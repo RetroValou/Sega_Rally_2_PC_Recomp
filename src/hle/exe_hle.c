@@ -342,6 +342,7 @@ extern uint32_t sr2_modules_gen;               /* platform/common/modules.c */
 #ifdef SR2_HLE_DIRECT
 void (*sr2_hle_e30_lifted)(void);              /* MGameGL's sphere test, published (gfx_native.h) */
 int (*sr2_hle_e30_native)(void);
+int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
 #endif
 
 static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
@@ -442,9 +443,60 @@ static int hle_452570(void)
         goto out;
     }
     edi = 0;
+#ifdef SR2_HLE_DIRECT
+    /* The loop in one go (2026-11-05): every entry tested but the last with
+     * a model gets only its verdict (MGameGL's test without its state,
+     * gfx_native.h) and its table slot; the last runs the whole way below,
+     * leaving the registers, flags, xmm, frames and scratch as the lifted
+     * loop does (each call wrote the same places). The one slot only some
+     * calls write, 0x10003bf0's return address, is written when an earlier
+     * test got that far. Only when the device's +0x100 is MGameGL's lifted
+     * test and the table cannot overlap what the loop reads; else as before. */
+    uint32_t last = 0xFFFFFFFFu;
+    int batch = 0, reached_any = 0;
+    {
+        const uint32_t n = MEM32(0x505208u), ents = MEM32(list + 4), tab = MEM32(0x4D6A40u);
+        const uint32_t t0 = tab + 8, t1 = t0 + 4u * n, e1 = ents + 0x18u * n;
+        const uint32_t obj = MEM32(0x50B114u);
+#define SR2_OUTSIDE(a, n_) ((a) + (n_) <= t0 || (a) >= t1)
+        if (sr2_hle_e30_verdict && n < 0x10000u && t1 > t0 && (e1 <= t0 || ents >= t1) &&
+            SR2_OUTSIDE(0x505208u, 4) && SR2_OUTSIDE(list + 4, 4) && SR2_OUTSIDE(0x4D6A40u, 4) &&
+            SR2_OUTSIDE(0x50B114u, 4) && SR2_OUTSIDE(obj, 4) && SR2_OUTSIDE(MEM32(obj), 0x104) &&
+            icall_fn(MEM32(MEM32(obj) + 0x100)) == sr2_hle_e30_lifted) {
+            for (uint32_t i = 0; i < n; i++)
+                if (MEM32(ents + 0x18u * i + 0x14))
+                    last = i;
+            batch = last != 0xFFFFFFFFu;
+            if (batch) {
+                static int told;
+                if (!told++)
+                    fprintf(stderr, "[hle] exe 0x452570: the visibility loop in one go (all but its last test as verdicts)\n");
+                hle_touch(t0, 4u * n);
+            }
+        }
+#undef SR2_OUTSIDE
+    }
+#endif
     do {
         ecx = MEM32(list + 4) + edi;
         eax = MEM32(ecx + 0x14);
+#ifdef SR2_HLE_DIRECT
+        if (eax && batch && esi != last) {
+            int reached;
+            const int v = sr2_hle_e30_verdict(ecx, 75.0f, &reached);
+            if (v >= 0) {
+                const uint32_t tab = MEM32(0x4D6A40u);
+                MEM32(tab + esi * 4 + 8) = v ? MEM32(ecx + 0x10) : 0;
+                reached_any |= reached;
+                ebx++;
+                eax = MEM32(0x505208u);
+                esi++, edi += 0x18;
+                continue;
+            }
+        }
+        if (eax && batch && esi == last && reached_any)
+            MEM32(fp - 0x20) = RECOMP_RETADDR;      /* an earlier test's call of 0x10003bf0 */
+#endif
         if (eax) {
             MEM32(fp - 4) = esi;                /* push esi; call 0x452af0 */
             MEM32(fp - 8) = RECOMP_RETADDR;

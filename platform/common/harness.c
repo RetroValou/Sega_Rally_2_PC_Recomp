@@ -33,6 +33,7 @@
 #include "sr2trace.h"
 #ifdef SR2_HOTPROBE
 void sr2hp_dump(void);                  /* hotprobe.c */
+void sr2hp_frame_end(uint32_t us);      /* hotprobe.c: the slow frames' profile */
 #endif
 
 extern void (*dx6_now)(uint32_t *step, uint32_t *frame);   /* src/dx6/dxrec.c */
@@ -139,6 +140,9 @@ static uint64_t game_clock(void)
     if (frame != last) {                /* the frame's first read */
         frame = last;
         gate_frames++;
+#ifdef SR2_HOTPROBE
+        sr2hp_frame_end(elapsed / (QPF / 1000000));    /* since the gate let the last one go: its work */
+#endif
         if (elapsed <= target)
             return now;
         late_frames++;
@@ -263,6 +267,9 @@ static void bench_frame(void)                  /* at a frame's entry: the frame 
                 (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3], (unsigned long long)v[4]);
         for (int i = 0; i < 5; i++)
             b_sum[i] += v[i], b_win[i] += v[i];
+#ifdef SR2_HOTPROBE
+        sr2hp_frame_end((uint32_t)(v[0] + v[1] + v[2]));   /* the frame's own work, the harness's apart */
+#endif
         b_n++;
         if (++b_wn == 600) {
             char what[64];

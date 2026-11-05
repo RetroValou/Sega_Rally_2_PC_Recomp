@@ -124,9 +124,11 @@ all: $(OUT)/sr2.vpk
 # no room at its end (elf_room.sh)
 LINK := $(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(PROFLD) $(ARCH) -O2
 $(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o
-	$(LINK) -o $@ $(OBJS) $(LIBS)
+	sh stamp.sh $(ROOT) > $(OBJ)/stamp.c
+	$(CC) -c $(ARCH) $(OBJ)/stamp.c -o $(OBJ)/stamp.o
+	$(LINK) -o $@ $(OBJS) $(OBJ)/stamp.o $(LIBS)
 	sh elf_room.sh $@ $(PREFIX)readelf || { echo "[vita] no room after the code segment: linked again with 8 KB of padding"; \
-	  $(LINK) -Wl,--undefined=sr2_elf_pad -o $@ $(OBJS) $(OBJ)/pad.o $(LIBS) && sh elf_room.sh $@ $(PREFIX)readelf; }
+	  $(LINK) -Wl,--undefined=sr2_elf_pad -o $@ $(OBJS) $(OBJ)/stamp.o $(OBJ)/pad.o $(LIBS) && sh elf_room.sh $@ $(PREFIX)readelf; }
 $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
