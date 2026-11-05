@@ -32,7 +32,7 @@ differs by at most a few dozen pixels (TODO.md M6).
 | `vita.h` | the game's folder (`ux0:data/sr2`), the screen's size, the functions the files share |
 | `main.c` | starts in the game's folder, stderr to `sr2.log` there, the newlib heap (192 MB) and an 8 MB main stack, the clocks |
 | `hal_vita.c` | the console's controls as one game pad (XInput), vitaGL's context for `platform/gl/gfx_gl.c` |
-| `resolution.c` | the game at the screen's size: 960x544 (16:9) or 724x544 (4:3) only |
+| `resolution.c` | the game at the screen's size: 960x544 (16:9) or 720x540 (4:3, exactly) only |
 | `cores.c` | the game's thread on user core 0, the render thread (`platform/gl/gfx_thread.c`: every vitaGL call, and `src/dx6`'s vertex transform) on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
 | `bench.c` | `BENCH=1` (`--bench`): a scenario replayed in lockstep and timed (« The bench ») |
@@ -56,7 +56,7 @@ before the GL state cache): a step 4.24 ms, the drawing 19.09 ms, a frame
 study/vita-optimisation.md.
 
 **Resolution:** the game draws at the screen's size, 960x544 for 16:9 or
-724x544 for 4:3, the only two sizes in Options → Graphic Settings
+720x540 for 4:3 (exactly 4:3: 724x544 lost the countdown), the only two sizes in Options → Graphic Settings
 (`resolution.c` rewrites the patch's size tables in guest memory, the files
 unchanged; SR2.CFG's `[Display] Resolution` becomes 960X544 at start when it
 is neither, the bench's own SR2.CFG included since 2026-11-04: no build draws

@@ -16,7 +16,11 @@
  * (resolution.c: the only two sizes offered) */
 #define VITA_SCREEN_W 960
 #define VITA_SCREEN_H 544
-#define VITA_43_W 724                   /* 544 * 4 / 3, made even */
+/* the 4:3 size: exactly 4:3 (2026-11-05). 724x544 (544 * 4 / 3, made even)
+ * is a little narrower than 4:3, and the game left things out at it: the
+ * countdown's 3, 2, 1 (Linux, the Vita's tables, the exact build) */
+#define VITA_43_W 720
+#define VITA_43_H 540
 
 /* resolution.c */
 void sr2_vita_resolutions_exe(uint32_t base, uint32_t span);

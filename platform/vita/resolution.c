@@ -1,6 +1,6 @@
 /* resolution.c — the PS Vita draws at its own screen's size (owner,
  * 2026-11-02): VITA_SCREEN_W x VITA_SCREEN_H for 16:9, VITA_43_W x
- * VITA_SCREEN_H for 4:3, and only those two to choose from.
+ * VITA_43_H for 4:3, and only those two to choose from.
  *
  * The target's resolution patch (sr2-patcher 0.9.1: resolution.asm in
  * Options.dll, wide.asm in the exe) keeps its sizes as data in the writable
@@ -30,7 +30,7 @@ static const uint32_t GROUPS_FULL[10] = { 0, 5, 5, 7, 12, 8, 20, 4, 24, 3 };
 static const char NAMES_FULL[] = "4\0" "3\0" "16\0" "10\0" "16\0" "9\0" "21\0" "9\0" "32\0" "9";
 static const char NAMES_VITA[sizeof NAMES_FULL] = "4\0" "3\0" "16\0" "9\0" "4\0" "3\0" "16\0" "9\0" "4\0" "3";
 
-static const uint32_t TABLE[10] = { 640, 480, 800, 600, VITA_43_W, VITA_SCREEN_H, VITA_SCREEN_W, VITA_SCREEN_H, 0, 0 };
+static const uint32_t TABLE[10] = { 640, 480, 800, 600, VITA_43_W, VITA_43_H, VITA_SCREEN_W, VITA_SCREEN_H, 0, 0 };
 /* The page's ASPECT RATIO row has five places whatever the groups say (the
  * count is a constant in resolution.asm, lifted as such): the groups
  * alternate, 4:3, 16:9, 4:3, 16:9, 4:3, so each press left or right turns
@@ -63,7 +63,7 @@ void sr2_vita_resolutions_exe(uint32_t base, uint32_t span)
         return;
     }
     memcpy(t, TABLE, sizeof TABLE);
-    fprintf(stderr, "[res] exe: %u sizes -> 640x480, 800x600, %ux%u, %ux%u\n", entries, VITA_43_W, VITA_SCREEN_H,
+    fprintf(stderr, "[res] exe: %u sizes -> 640x480, 800x600, %ux%u, %ux%u\n", entries, VITA_43_W, VITA_43_H,
             VITA_SCREEN_W, VITA_SCREEN_H);
 }
 
@@ -82,7 +82,7 @@ static void options(uint32_t base, uint32_t span)
     for (uint32_t k = 0; k < entries; k++)
         old_len += strlen((const char *)old_names + old_len) + 1;
     char text[64];
-    int len = snprintf(text, sizeof text, "640X480%c800X600%c%uX%u%c%uX%u", 0, 0, VITA_43_W, VITA_SCREEN_H, 0,
+    int len = snprintf(text, sizeof text, "640X480%c800X600%c%uX%u%c%uX%u", 0, 0, VITA_43_W, VITA_43_H, 0,
                        VITA_SCREEN_W, VITA_SCREEN_H) + 1;
     size_t room = (size_t)(old_names + old_len - names);
     if (len <= 0 || (size_t)len > room) {
@@ -99,7 +99,7 @@ static void options(uint32_t base, uint32_t span)
     memcpy(names, text, (size_t)len);
     if (aspect)
         memcpy(aspect, NAMES_VITA, sizeof NAMES_VITA);
-    fprintf(stderr, "[res] Options.dll: 4:3 = %ux%u, 16:9 = %ux%u%s\n", VITA_43_W, VITA_SCREEN_H, VITA_SCREEN_W,
+    fprintf(stderr, "[res] Options.dll: 4:3 = %ux%u, 16:9 = %ux%u%s\n", VITA_43_W, VITA_43_H, VITA_SCREEN_W,
             VITA_SCREEN_H, aspect ? "" : " (the aspect names not found: shown as the patch has them)");
 }
 
@@ -122,7 +122,7 @@ static int is_vita_size(const char *v, size_t n)
 {
     char a[16], b[16];
     snprintf(a, sizeof a, "%ux%u", VITA_SCREEN_W, VITA_SCREEN_H);
-    snprintf(b, sizeof b, "%ux%u", VITA_43_W, VITA_SCREEN_H);
+    snprintf(b, sizeof b, "%ux%u", VITA_43_W, VITA_43_H);
     return (n == strlen(a) && !strncasecmp(v, a, n)) || (n == strlen(b) && !strncasecmp(v, b, n));
 }
 
@@ -158,7 +158,10 @@ void sr2_vita_cfg_resolution(const char *path)
         return;
     }
     char size[16];
-    snprintf(size, sizeof size, "%uX%u", VITA_SCREEN_W, VITA_SCREEN_H);
+    if (val && vl == 7 && !strncasecmp(val, "724x544", 7))   /* the 4:3 size before 2026-11-05: still 4:3 */
+        snprintf(size, sizeof size, "%uX%u", VITA_43_W, VITA_43_H);
+    else
+        snprintf(size, sizeof size, "%uX%u", VITA_SCREEN_W, VITA_SCREEN_H);
     if ((f = fopen(path, "wb"))) {
         if (val) {                              /* the value replaced */
             fwrite(text, 1, (size_t)(val - text), f);
