@@ -12,6 +12,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "gl_host.h"
 #include "gfx_gl.h"
 #include "hal.h"
@@ -545,20 +546,64 @@ static GLuint compile_checked(GLenum kind, const char *defs, const char *body)
     return ok ? sh : 0;
 }
 
-static const scene_prog *program_for(const hal_draw_state *s, int t)
+/* the cases made so far, kept from one start to the next in the platform's
+ * file (gl_host_program_path): read once, a new one appended */
+static uint8_t listed[1 << 14];
+static int list_read;
+
+static int program_list(int *keys, int max)
 {
-    static int on = -1;
-    if (on < 0)
-        on = hal_option("shader_variants", 1) != 0;
-    if (!on)
-        return &mainp;
-    const int key = case_of(s, t);
+    const char *path = gl_host_program_path();
+    FILE *f = path ? fopen(path, "r") : NULL;
+    int n = 0;
+    unsigned k;
+    list_read = 1;
+    if (!f)
+        return 0;
+    static uint8_t seen[1 << 14];
+    memset(seen, 0, sizeof seen);
+    while (n < max && fscanf(f, "%x", &k) == 1)
+        if (k < sizeof listed && !seen[k]) {
+            seen[k] = listed[k] = 1;
+            keys[n++] = (int)k;
+        }
+    fclose(f);
+    return n;
+}
+
+static void program_made(int key)
+{
+    const char *path = gl_host_program_path();
+    if (!path || key < 0 || key >= (int)sizeof listed)
+        return;
+    if (!list_read) {
+        int tmp[256];
+        program_list(tmp, 256);
+    }
+    if (listed[key])
+        return;
+    listed[key] = 1;
+    FILE *f = fopen(path, "a");
+    if (f) {
+        fprintf(f, "%x\n", key);
+        fclose(f);
+    }
+}
+
+/* the program of one case (its key, case_of), made now and kept: NULL when it
+ * does not build. Each made is timed (sr2.log: a program vitaGL had in its
+ * shader cache on the card takes a few milliseconds, one compiled hundreds)
+ * and noted for the next start (program_made). */
+static scene_prog *build_case(int key)
+{
     scene_prog *P = variants[key];
     if (P)
-        return P->p ? P : &mainp;
+        return P->p ? P : NULL;
     P = variants[key] = (scene_prog *)calloc(1, sizeof *P);
     if (!P)
-        return &mainp;
+        return NULL;
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
     char defs[224];
     snprintf(defs, sizeof defs, "#define HAS_TEX %d\n#define CKEY %d\n#define TALPHA %d\n#define BCLASS %d\n"
              "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n#define LIGHT %d\n", key & 1, key >> 1 & 3, key >> 3 & 1,
@@ -581,19 +626,66 @@ static const scene_prog *program_for(const hal_draw_state *s, int t)
     }
     if (!ok) {
         fprintf(stderr, "[gfx] the program of case 0x%03x did not build: the main program draws it\n", key);
-        return &mainp;
+        return NULL;
     }
     uniforms_of(P, pr);
+    clock_gettime(CLOCK_MONOTONIC, &t1);
     static int made;
+    const long ms = (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
     if (++made <= 64)
-        fprintf(stderr, "[gfx] program for case 0x%03x made (%d so far)\n", key, made);
+        fprintf(stderr, "[gfx] program for case 0x%03x made in %ld ms (%d so far)\n", key, ms, made);
+    program_made(key);
     return P;
+}
+
+static int variants_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("shader_variants", 1) != 0;
+    return on;
+}
+
+static const scene_prog *program_for(const hal_draw_state *s, int t)
+{
+    if (!variants_on())
+        return &mainp;
+    const scene_prog *P = build_case(case_of(s, t));
+    return P ? P : &mainp;
+}
+
+/* the programs a former start made (program_list), made now: at the
+ * first loading picture (hal_gfx_prewarm), on the thread that draws */
+void gfxgl_prewarm(void)
+{
+    static int done;
+    if (done || !current() || !variants_on())
+        return;
+    done = 1;
+    int keys[256];
+    const int n = program_list(keys, 256);
+    int made = 0;
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < n; i++)
+        if (keys[i] >= 0 && keys[i] < (int)(sizeof variants / sizeof variants[0]) && !variants[keys[i]]) {
+            build_case(keys[i]);
+            made++;
+        }
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    if (n)
+        fprintf(stderr, "[gfx] %d programs made ahead of their first draw (%d listed), %ld ms\n", made, n,
+                (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L);
 }
 #else
 static const scene_prog *program_for(const hal_draw_state *s, int t)
 {
     (void)s, (void)t;
     return &mainp;
+}
+
+void gfxgl_prewarm(void)
+{
 }
 #endif
 

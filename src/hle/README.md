@@ -24,7 +24,7 @@ routine computes; no instruction of the game is copied here.
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
   two and every 2^20 calls: the game ends in `_exit`).
 
-Routines: 21 of 30. Each is provisional until the console measures its gain
+Routines: 22 of 30. Each is provisional until the console measures its gain
 (TODO.md M6 « Console tests waiting »); one without a gain is removed.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
@@ -130,6 +130,17 @@ conversion are library calls on the Cortex-A9). With it, `hle_round_cw` /
 through pcrecomp's helpers). Check: arcade 2 186 calls of 0x454500, 0 differ
 (and every other routine 0 differ); GAMEHLE=1 probe 7/7, menus 9/9, arcade 5/5,
 SALU 5/5 shots and traces equal to gc_*, gate 1 24/24 (traces/gr_*).
+
+`MGameD3D:0x10005170` (22nd, 2026-11-05): the indexed draw through sr2-patcher's
+hook (src/hle/MGameD3D_hle.c): the 3D draws (no overlay, no debug text, no 2D
+rescale) go straight to the original code's DrawIndexedPrimitive call; the rest
+declined. The device's method is a host function: looked up right before each
+call, never kept (win32hle's shim_entry learns which shim from the lookup; a
+kept pointer called the last one looked up, SetTransform: the first try crashed
+at the first 3D draw, found by its core dump). exe_hle.c's caches keep no host
+function either. Check: arcade 2 097 152 calls (46 203 declined), SALU
+1 048 576, 0 differ; GAMEHLE=1 probe, menus, arcade, SALU traces and shots
+equal, gate 1 24/24 (traces/m6_*).
 
 ## Not Game HLE: the native `.bg` pictures (D14)
 

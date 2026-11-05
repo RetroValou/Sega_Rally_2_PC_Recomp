@@ -35,6 +35,10 @@ void *gl_host_scratch(size_t size);
 enum { GL_HOST_GAME, GL_HOST_RENDER };
 void gl_host_wait(int who, unsigned us);
 void gl_host_wake(int who);
+/* the file where gfx_gl.c keeps the drawing programs made, from one start to
+ * the next (the Vita: one per app in the port's folder; Linux: SR2_PROGRAM_LIST
+ * or none), or NULL */
+const char *gl_host_program_path(void);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);

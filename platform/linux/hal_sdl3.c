@@ -174,6 +174,12 @@ void *gl_host_proc(const char *name)
     return (void *)SDL_GL_GetProcAddress(name);
 }
 
+const char *gl_host_program_path(void)        /* gl_host.h: none unless SR2_PROGRAM_LIST */
+{
+    const char *p = getenv("SR2_PROGRAM_LIST");
+    return p && *p ? p : NULL;
+}
+
 const char *gl_host_shader_head(void)
 {
     return ctx_es ? "#version 100\nprecision highp float;\n" : "#version 120\n";

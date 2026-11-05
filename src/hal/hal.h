@@ -159,5 +159,8 @@ void hal_gfx_job_done(void);
  * draws on a thread of its own is a frame late otherwise): before a
  * screenshot */
 void hal_gfx_sync(void);
+/* the drawing programs a former start made, made now ahead of their first
+ * draw (once; src/dx6 calls it at a loading picture, where the game waits) */
+void hal_gfx_prewarm(void);
 
 #endif

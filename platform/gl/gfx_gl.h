@@ -18,5 +18,6 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
 void gfxgl_read(uint8_t *rgba);
 void gfxgl_write(const uint8_t *rgba);
 void gfxgl_present(void);
+void gfxgl_prewarm(void);
 
 #endif

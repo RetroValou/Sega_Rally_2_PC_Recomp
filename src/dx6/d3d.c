@@ -779,6 +779,7 @@ static void nbg_compose(const uint8_t *src, uint32_t w, uint32_t h, uint32_t str
 
 void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int blurred)
 {
+    hal_gfx_prewarm();                          /* a loading picture: the programs of a former start made now */
     if (hal_gfx_ready() || !w || !h || w > 2048 || h > 2048 || stride < 2 * w)
         return;
     const uint8_t *p = (const uint8_t *)hle_ptr(src);

@@ -6,6 +6,7 @@
 #include <string.h>
 #include <psp2/audioout.h>
 #include <psp2/ctrl.h>
+#include <psp2/io/stat.h>
 #include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
 #include <psp2/kernel/threadmgr.h>
@@ -17,6 +18,56 @@
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
 static SceCtrlData pad;                 /* the last read, for hal_pad_state */
 static int gl_ready;
+
+#ifndef SR2_TITLE_ID
+#define SR2_TITLE_ID "SRCH00002"
+#endif
+
+/* vitaGL's shader cache (HAVE_SHADER_CACHE): ux0:data/shader_cache/<title>/v2/
+ * {v,f}/00..FF, one folder per first byte of a shader's hash, which vitaGL
+ * makes only at its very first start (v/00 missing). A first start cut short
+ * leaves folders missing, and a shader whose folder is missing is compiled
+ * again at every start (on the owner's card f/4B..FF: a 4.5 s stall at each
+ * race start, run23). Each missing folder is made here, once per app (a
+ * marker file after), without touching vitaGL: ~0.2 s a folder on a slow card,
+ * paid only at the start that finds them missing. */
+static void shader_cache_folders(void)
+{
+    static const char marker[] = PORT_DIR "/shader_cache_" SR2_TITLE_ID ".ok";
+    SceIoStat st;
+    if (sceIoGetstat(marker, &st) >= 0)
+        return;
+    char path[96];
+    int made = 0, failed = 0;
+    static const char *const parents[] = { "ux0:data/shader_cache", "ux0:data/shader_cache/" SR2_TITLE_ID,
+                                           "ux0:data/shader_cache/" SR2_TITLE_ID "/v2",
+                                           "ux0:data/shader_cache/" SR2_TITLE_ID "/v2/v",
+                                           "ux0:data/shader_cache/" SR2_TITLE_ID "/v2/f" };
+    for (unsigned k = 0; k < sizeof parents / sizeof parents[0]; k++)
+        if (sceIoGetstat(parents[k], &st) < 0)
+            sceIoMkdir(parents[k], 0777);
+    for (int kind = 0; kind < 2; kind++)
+        for (int i = 0; i < 256; i++) {
+            snprintf(path, sizeof path, "ux0:data/shader_cache/" SR2_TITLE_ID "/v2/%c/%02X", kind ? 'f' : 'v', i);
+            if (sceIoGetstat(path, &st) >= 0)
+                continue;
+            if (sceIoMkdir(path, 0777) >= 0)
+                made++;
+            else
+                failed++;
+        }
+    fprintf(stderr, "[hal] vitaGL's shader cache: %d folders made, %d could not be (first start of this app)\n", made, failed);
+    if (!failed) {
+        FILE *f = fopen(marker, "w");
+        if (f)
+            fclose(f);
+    }
+}
+
+const char *gl_host_program_path(void)
+{
+    return PORT_DIR "/programs_" SR2_TITLE_ID ".txt";
+}
 
 int hal_init(const char *title)
 {
@@ -32,6 +83,7 @@ int hal_init(const char *title)
     vglSetUSSEBufferSize(128u * 1024u);
     vglSetParamBufferSize(16u * 1024u * 1024u);
     vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    shader_cache_folders();
     /* the swap waits for the screen's refresh (owner, 2026-11-05: frames on
      * at even lengths, no tearing); the game's own 60 Hz gate then follows
      * the screen's rate (logged below) through the render thread. `vsync=0` in

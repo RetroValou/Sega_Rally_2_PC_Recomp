@@ -477,6 +477,21 @@ void sr2_gfx_stall_check(void)
     gl_host_thread_report();
 }
 
+static void prewarm_job(const void *data)
+{
+    (void)data;
+    gfxgl_prewarm();
+}
+
+void hal_gfx_prewarm(void)
+{
+    static int asked;
+    if (asked++)
+        return;
+    const uint8_t none = 0;
+    hal_gfx_job(prewarm_job, &none, sizeof none);   /* where the picture calls are carried out */
+}
+
 void hal_gfx_sync(void)
 {
     if (use_thread() && ready != -2)

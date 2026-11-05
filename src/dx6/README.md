@@ -47,6 +47,18 @@ made or released (a stage load). arcade: 60-180 KB a frame not copied,
 1 000-1 200 meshes a course; SALU 1 545 (2.9 MB kept); traces and shots equal
 to `freeze=0`. `SR2_FZ_HIDE=1` (a diagnostic) leaves the changed ones undrawn.
 
+The drawing programs (fast builds: one per case) made by a former start are
+made again at the first loading picture (`hal_gfx_prewarm`, from
+`d3d_native_bg`), not at their first draw: platform/gl keeps their list (the
+Vita: `ux0:data/sr2/port/programs_<title>.txt`; Linux `SR2_PROGRAM_LIST`) and
+logs each one made with its time. On the Vita, hal_vita.c also makes the
+folders missing from vitaGL's shader cache once per app (a marker file), so
+that vitaGL keeps every compiled shader: vitaGL makes them only at its very
+first start, and the owner's card lacked f/4B..FF (a 4.5 s stall at every race
+start, run23). vitaGL is not changed. Linux arcade twice with a list: the
+second start makes 20 of 23 programs ahead (the 3 others before the first
+loading picture), traces and shots equal.
+
 In a test run DirectSound is answered "no device"
 (`platform/common/shims.c`), as in the oracle; when the game is played,
 `dsound.c`. DirectPlay (network) is M7.

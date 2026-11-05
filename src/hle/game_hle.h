@@ -46,6 +46,10 @@ int sr2_hle_MGameGL(uint32_t va);              /* src/hle/MGameGL_hle.c, linked 
     ((va) == 0x1000C5F0u || (va) == 0x1000C850u || (va) == 0x10003BF0u || (va) == 0x10003E30u || \
      (va) == 0x1000C2D0u || (va) == 0x1000C870u || (va) == 0x1000CCE0u || (va) == 0x1000D440u)
 #define SR2_HLE_RUN(va) sr2_hle_MGameGL(va)
+#elif defined(SR2_HLE_MODULE_MGameD3D)
+int sr2_hle_MGameD3D(uint32_t va);             /* src/hle/MGameD3D_hle.c, linked into the module */
+#define SR2_HLE_HAS(va) ((va) == 0x10005170u)
+#define SR2_HLE_RUN(va) sr2_hle_MGameD3D(va)
 #elif defined(SR2_HLE_MODULE_MGInput)
 int sr2_hle_MGInput(uint32_t va);              /* src/hle/MGInput_hle.c, linked into the module */
 #define SR2_HLE_HAS(va) ((va) == 0x10008630u)

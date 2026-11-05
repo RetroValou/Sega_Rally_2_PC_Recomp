@@ -356,7 +356,8 @@ static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
     if (!f)
         f = recomp_lookup(va);
     if (!f)
-        f = recomp_lookup_import(va);
+        return recomp_lookup_import(va);        /* a host function: never kept (win32hle's shim_entry
+                                                   is told which by the lookup itself) */
     c_va = va, c_gen = sr2_modules_gen, c_fn = f;
     return f;
 }
@@ -870,7 +871,7 @@ static recomp_func_t icall_fn4(uint32_t va)
     if (!f)
         f = recomp_lookup(va);
     if (!f)
-        f = recomp_lookup_import(va);
+        return recomp_lookup_import(va);        /* a host function: never kept (as icall_fn) */
     c_va[k] = va, c_gen[k] = sr2_modules_gen, c_fn[k] = f;
     return f;
 }
@@ -885,11 +886,13 @@ static inline void flags_cmp(uint32_t a, uint32_t b)
     g_flag_k = FK_CMP, g_flag_a = a, g_flag_b = b, g_flag_cf = (uint32_t)(a < b);
 }
 
-/* a guest call whose arguments are on the stack down to sp (its return slot
- * at sp - 4); the registers set by the caller */
-static inline void gcall(uint32_t sp, recomp_func_t fn)
+/* a guest call through a method's address whose arguments are on the stack
+ * down to sp (its return slot at sp - 4), looked up right before it (a host
+ * function is named to win32hle's shim_entry by its lookup); the registers set
+ * by the caller */
+static inline void gcall(uint32_t sp, uint32_t va)
 {
-    call_at(sp, fn);
+    call_at(sp, icall_fn4(va));
 }
 
 /* exe:0x454500 (ecx the pass's object, count, index), thiscall ret 8: a pass
@@ -928,11 +931,11 @@ static int hle_454500(void)
     }
     /* every method, looked up before anything is written */
     const uint32_t d2 = MEM32(0x50B118u), v2 = MEM32(d2), d3 = MEM32(0x50B114u), v3 = MEM32(d3);
-    recomp_func_t m_ac = icall_fn4(MEM32(v2 + 0xac)), m_e8 = icall_fn4(MEM32(v2 + 0xe8)), m_f0 = icall_fn4(MEM32(v2 + 0xf0));
-    recomp_func_t m_fc = icall_fn4(MEM32(v2 + 0xfc)), m_e4 = icall_fn4(MEM32(v2 + 0xe4));
-    recomp_func_t m_54 = icall_fn4(MEM32(v3 + 0x54)), m_68 = icall_fn4(MEM32(v3 + 0x68)), m_70 = icall_fn4(MEM32(v3 + 0x70));
-    recomp_func_t m_6c = icall_fn4(MEM32(v3 + 0x6c)), m_100 = icall_fn4(MEM32(v3 + 0x100));
-    if (!m_ac || !m_e8 || !m_f0 || !m_fc || !m_e4 || !m_54 || !m_68 || !m_70 || !m_6c || !m_100)
+    const uint32_t m_ac = MEM32(v2 + 0xac), m_e8 = MEM32(v2 + 0xe8), m_f0 = MEM32(v2 + 0xf0), m_fc = MEM32(v2 + 0xfc);
+    const uint32_t m_e4 = MEM32(v2 + 0xe4), m_54 = MEM32(v3 + 0x54), m_68 = MEM32(v3 + 0x68), m_70 = MEM32(v3 + 0x70);
+    const uint32_t m_6c = MEM32(v3 + 0x6c), m_100 = MEM32(v3 + 0x100);
+    if (!icall_fn4(m_ac) || !icall_fn4(m_e8) || !icall_fn4(m_f0) || !icall_fn4(m_fc) || !icall_fn4(m_e4) ||
+        !icall_fn4(m_54) || !icall_fn4(m_68) || !icall_fn4(m_70) || !icall_fn4(m_6c) || !icall_fn4(m_100))
         return 0;
     MEM32(L - 4) = ebx0, MEM32(L - 8) = esi0, MEM32(L - 0xc) = edi0;  /* push ebx, esi, edi */
     const uint32_t S = L - 0xc;
@@ -962,7 +965,7 @@ static int hle_454500(void)
         flags_cmp(mode, mode == 5 ? 5 : 6);
         MEM32(S - 4) = mode == 5 ? index : MEM32(0x4D6E08u);
         g_eax = mode, g_ecx = MEM32(0x4E67E4u);
-        gcall(S - 4, sub_00411690);
+        call_at(S - 4, sub_00411690);
         org = g_eax;
     } else {
         flags_cmp(mode, 6);
@@ -971,7 +974,7 @@ static int hle_454500(void)
     }
     MEM32(S - 4) = org, MEM32(S - 8) = S + 0xc;
     g_eax = S + 0xc, g_ecx = obj;
-    gcall(S - 8, sub_004544C0);
+    call_at(S - 8, sub_004544C0);
     /* plus the index's offset (0x46b6f0 inline) */
     g_edi = index << 4;
     const uint32_t off = g_edi + obj + 0x38;
@@ -987,7 +990,7 @@ static int hle_454500(void)
     MEM32(S - 4) = d3;
     gcall(S - 4, m_68);                             /* the batch opened */
     const uint32_t items = MEM32(obj + 0x20), model = MEM32(MEM32(obj + 0x18) + 0xc);
-    const recomp_func_t e30_native_ok = (m_100 == sr2_hle_e30_lifted) ? (recomp_func_t)1 : 0;
+    const int e30_native_ok = icall_fn4(m_100) == sr2_hle_e30_lifted;
     uint32_t ebx = count, edi = 0;
     for (;;) {
         /* 0x454360 (out S+0x6c, the item, the origin S+0xc) */
@@ -1016,7 +1019,7 @@ static int hle_454500(void)
 #ifdef SR2_HLE_DIRECT
             if (!(e30_native_ok && sr2_hle_e30_native()))
 #endif
-                m_100();
+                icall_fn4(m_100)();
             g_cur_func = caller;
         }
         if (g_eax) {
