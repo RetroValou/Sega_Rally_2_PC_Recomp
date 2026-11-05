@@ -666,3 +666,77 @@ From traces/vita_crash_2026-11-04/sr2.log (bench arcade, 960x544, native `.bg`):
   measured apart: a probe bucket around d3d_native_bg is the next step.
 - ❓ The owner saw the title under 30 fps: run11's 37.3 ms is 27 fps; this
   run's steady title is 36 fps with the bench. To measure on the release.
+
+## Where core 0 goes, and why frames slip (run21/run22, 2026-11-05) ✅
+
+The owner's console runs of the hot-probe bench, sr2_diag of bfc4b7e
+(18 HLE routines, vsync on), `arcade`, 960x544: run21 and run22, traces
+equal to each other and to run20 over every step (copies in
+traces/vita_probe_2026-11-05/run21, run22, hotprobe_run22.txt, run22_log/).
+Figures: race steps 2500-15000, the bench's frame (pre + gate + draw, the
+harness apart), `vita_bench.py report`, `hot_now.py`/`hot_spikes.py` on
+windows 6-37, the per-core lines of sr2.log.
+
+| run | mean | p50 | p90 | p99 | > 16.67 ms | > 20 ms |
+|---|---|---|---|---|---|---|
+| run18 | 16.25 | 16.00 | 18.43 | 22.87 | 36.8 % | 4.8 % |
+| run20 | 15.67 | 15.41 | 17.81 | 21.79 | 24.5 % | 2.6 % |
+| run21 | 15.27 | 14.87 | 17.22 | 21.29 | 15.6 % | 1.4 % |
+| run22 | 15.38 | 14.95 | 17.37 | 21.08 | 16.6 % | 1.6 % |
+
+- ✅ **Core 0 is the only bound in a race.** Core 1 (render thread) is busy
+  ~6.5 ms of a ~22 ms diag frame (xform 1.8, draw 1.8, light 1.4, blit 0.2,
+  swap 0.5), idle the rest; the game thread waits for it 0.02 ms a frame.
+  The GPU is not the bound (swap 0.5 ms in a race; the 15 ms swaps of the
+  menus are vsync's wait at 60 fps). Clocks already at their maximum
+  (arm 444, bus 222, gpu 222, xbar 166 MHz).
+- ✅ **The frame, core 0, mean 15.4 ms:** the step (`0x470fd0`, 3 calls a frame
+  from the gate, one of them a step) 4.35 ms incl, very steady (gate p95 4.33);
+  the drawing walk (`0x470ff0` → `0x418b00`) ~9 ms incl, which carries the
+  variation; pre 0.8. In the walk: MGameGL 0x1000db40 → 0x1000d440 (draw a mesh,
+  119 calls) 3.2 incl, of which DrawIndexedPrimitive's native front end 2.0
+  (rec 0.5, vcopy 0.9: one memcpy of ~200 KB of vertices a frame, lcmp 0.25);
+  exe 0x47bed0 3.15 incl; 0x46cfc0 1.31; 0x452570 1.24 (HLE); 0x454500 0.96.
+- ✅ **The profile is flat.** Own time: the hottest lifted function is 1.09 ms
+  (0x452570, already HLE); the top 20 make ~6 ms, the rest a tail of ~900
+  functions. At least 7 200 lifted calls a frame (only the sampled ones count).
+  No single routine left whose rewrite would save more than ~1 ms; 2 HLE
+  slots of 20 remain.
+- ✅ **Slow frames are where the scenery is dense, not random.** By 250-step
+  bucket the draw walk goes from 8-9 ms to 12-13.6 ms (steps 6000, 8250,
+  10000, 13250, 13750, 14500: 58-82 % of the frames over 16.67 ms), while
+  the step stays at ~4 ms. Between them, sections under 1 % slow. So the
+  stutter the owner sees is sustained (~50 fps for a few seconds in the dense
+  places), and a cut of ~3 ms in the walk would remove most of it.
+- ✅ **The frames over 25 ms are the diagnostics' own:** 92 of 119 are exactly
+  120 frames apart (the [prof] window report, frame mod 120 = 9/12/15). Not
+  in the release. ReadFile/CreateFileA appear only in windows 16 and 28 (the
+  stage changes of `arcade`): no file streaming in a race.
+- 🔶 **Code layout.** The hot set is small but scattered: 94 % of the own
+  samples are in 200 functions, 690 KB of ARM code, spread over 18.5 MB of
+  the 40.8 MB of text (168 4 KB pages, 71 64 KB pages; `nm` of
+  build/vita_fast_release/sr2.elf). The flat profile with no hot spot fits
+  instruction-cache and TLB misses. B5 (a link order putting the hot functions
+  together) is exact and cheap; its gain is a guess until measured.
+- 🔶 **Calls.** Each lifted call writes the 8 registers and the flags out and
+  reads them back, saves g_cur_func and pushes a dummy return (B3): ~40
+  instructions, so ~0.7-1 ms a frame at 7 200+ calls. Exact; a lifter change.
+- ❓ 60.000 Hz against the screen's ~59.94: with vsync on, one picture shown
+  twice every ~17 s (the gate's deadline runs on the clock, not on vblank).
+
+What would make the picture steady, by cost:
+1. A fixed 30 fps mode (an option, off by default: rules.md « Enhancements »):
+   two steps per drawn frame, the game's own catch-up path at a fixed count.
+   Core 0: 2 × (4.35 + 0.8) + ~9-13.6 ≈ 19-24 ms of a 33.3 ms budget: no
+   slipped frame even in the dense sections. Changes the state as the
+   original's catch-up does (which steps are drawn), so never in parity runs.
+2. The link order of the hot functions (B5), measured with the bench.
+3. The lifted call without the full spill (B3): every function gains a little.
+4. The last 2 HLE slots on what grows in the dense sections (to find: a
+   hot-probe of the dense buckets alone, steps 10000-10250 and 13250-14000).
+5. Gate on vblank when vsync is on (the doubled picture every ~17 s).
+Moving work to core 1 has run out of native work to move: what is left on
+core 0 is the game's own code (rec/vcopy are the copies a deferred draw
+needs). Lifted code cannot run on two cores at once (one machine lock), so
+offloading more means HLE of pure readers from a snapshot (C2), limited by
+the 20 slots.
