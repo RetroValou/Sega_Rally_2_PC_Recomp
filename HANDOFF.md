@@ -161,7 +161,7 @@ exe 0x452af0 calls MGameGL's 0x10003e30 routine directly (no lifted entry, no
 dispatcher; ~1 500 a frame); the library's floor 0x488a77 as the 17th HLE routine
 (check: arcade 2.1 M, SALU 60 k calls, 0 differ); sceClibMemcpy was already
 VitaSDK's memcpy (memmove, memset too): nothing to do. GAMEHLE=1 probe, menus,
-arcade, SALU traces and shots equal, gate 1. Console gains not measured yet.
+arcade, SALU traces and shots equal, gate 1. Console gains not measured yet. VitaSDK stays a prerequisite installed by hand (owner, 2026-11-05: as in daytona-arcade-recomp); README.md says so.
 Session: study/log/2026-11-05.md.
 
 ## Next, in order

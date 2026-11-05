@@ -54,6 +54,16 @@ system packages `setup.py` lists (Xvfb, ImageMagick, ffmpeg, mingw-w64,
 CMake, Ninja, a C compiler). Wine is **not** needed on the system: a pinned
 portable build is installed into `extern/wine/`.
 
+**PS Vita build**, after the steps above (`scripts/build.py` has lifted the
+game): `extern/venv/bin/python scripts/build_vita.py --release --fast-inaccuracy`
+gives `build/vita_pkg/sr2.vpk`. Prerequisite, installed by hand once:
+[VitaSDK](https://vitasdk.org) with taiHEN (`vdpm install taihen`), in
+`$VITASDK` or `/usr/local/vitasdk`. vitaGL and its libraries are fetched at
+pinned commits and built by the script itself (`scripts/setup_vita.py`).
+Without `--fast-inaccuracy` the build is the exact one (no game HLE, no
+speed paths). On the console: `ur0:data/libshacccg.suprx` and the game's
+folder in `ux0:data/sr2/` (`platform/vita/README.md`).
+
 ## Where things are
 
 | | |
