@@ -1,7 +1,7 @@
 # src/hle — the game's hot routines as C (fast-inaccuracy builds only)
 
 rules.md « Game HLE », docs/design.md D13 (owner, 2026-11-03, on the model of
-daytona-arcade-recomp's coprocessor HLE): at most **20** routines; compiled only
+daytona-arcade-recomp's coprocessor HLE; 30 since 2026-11-05, owner, was 20): at most **30** routines; compiled only
 into the fast-inaccuracy builds; each checked call by call against its lifted
 code before it ships, and kept only with a measured gain. Written from what each
 routine computes; no instruction of the game is copied here.
@@ -24,7 +24,7 @@ routine computes; no instruction of the game is copied here.
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
   two and every 2^20 calls: the game ends in `_exit`).
 
-Routines: 18 of 20. Each is provisional until the console measures its gain
+Routines: 18 of 30. Each is provisional until the console measures its gain
 (TODO.md M6 « Console tests waiting »); one without a gain is removed.
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
@@ -90,7 +90,7 @@ screen size by the patcher's own description (the picture, side areas of its
 blurred and dimmed sliver in Title, of its corner pixel in the exe, bands of its
 first and last rows) into a texture, drawn as one quad stretched over the
 target at the lock's Unlock; the lock's memory is not written or uploaded.
-Rules.md « Graphics that give up authenticity »; it does not count among the 20.
+Rules.md « Graphics that give up authenticity »; it does not count among the 30.
 
 Proof (Linux, build/linux vs build/linux_hle, 2026-11-04): menus, probe, arcade
 at 640x480: traces equal and every shot 0 px different from traces/gc_*; menus

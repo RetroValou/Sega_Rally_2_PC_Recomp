@@ -701,7 +701,7 @@ windows 6-37, the per-core lines of sr2.log.
   (0x452570, already HLE); the top 20 make ~6 ms, the rest a tail of ~900
   functions. At least 7 200 lifted calls a frame (only the sampled ones count).
   No single routine left whose rewrite would save more than ~1 ms; 2 HLE
-  slots of 20 remain.
+  slots of 20 remained (12 of 30 since the owner raised the limit, same day).
 - ✅ **Slow frames are where the scenery is dense, not random.** By 250-step
   bucket the draw walk goes from 8-9 ms to 12-13.6 ms (steps 6000, 8250,
   10000, 13250, 13750, 14500: 58-82 % of the frames over 16.67 ms), while
@@ -739,7 +739,7 @@ Moving work to core 1 has run out of native work to move: what is left on
 core 0 is the game's own code (rec/vcopy are the copies a deferred draw
 needs). Lifted code cannot run on two cores at once (one machine lock), so
 offloading more means HLE of pure readers from a snapshot (C2), limited by
-the 20 slots.
+the 20 slots (30 since the owner's raise, same day).
 
 ## The draws' vertices frame to frame, the HLE reviewed, what more HLE or the GPU could take (2026-11-05)
 
@@ -837,3 +837,8 @@ lighter calls), which act on all 12.5 ms at once.
 - Not the culling (0x452570's sphere tests): the game reads the verdicts at once;
   not the particles (the RNG); not the scene walk itself.
 What stays on core 0 is the game's own code, which the GPU cannot run.
+
+**The limit raised to 30** (owner, 2026-11-05): rules.md « Game HLE », design D13,
+src/hle/README.md, game_hle.h. 18 used, 12 left. With the table above (~60 % of each
+replaced function's own time): the next 12 candidates' own time is ~2.2 ms, so ~1.3 ms
+to win, on top of the batch form of 0x452570's verdicts (no slot).
