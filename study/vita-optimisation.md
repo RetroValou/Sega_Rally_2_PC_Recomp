@@ -927,3 +927,12 @@ traces/vita_probe_2026-11-05/run23 (+ run23_log, hot23.txt), race 2500-15000, tr
   the loading screen.
 - The screen refreshes at 59.9401 Hz (sr2.log): the game's 60.000 Hz gate shows
   one picture twice every ~17 s with vsync on.
+
+## The plan from here (owner, 2026-11-05)
+
+1. NEON for the batch of sphere verdicts (exe 0x452570 → MGameGL e30_batch): four at a
+   time, scalar when an input is denormal (NEON flushes them); ~0.3-0.4 ms estimated.
+2. pcrecomp: lighter calls (B3: the registers and flags not stored and loaded at every
+   call when nothing reads them); ~0.7-1 ms on all the lifted code; last (owner).
+Taken out of the plan (owner): the link order of the hot functions (B5) and not drawing
+the objects wholly in the fog.
