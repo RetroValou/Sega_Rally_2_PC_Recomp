@@ -979,3 +979,12 @@ rel395_log/), race 2500-15000, traces equal to run23:
 - Anisotropic filtering: accepted and ignored (1x). Mipmaps: supported
   (glGenerateMipmap): less shimmer on far textures, an enhancement to try.
 - Supersampling: our FBO at a larger size, downscaled at the blit: GPU fill to measure.
+
+## run27 on the console (318f304: NEON, the grid pass's fast placement, vitaGL's GC on core 2) ✅
+
+traces/vita_probe_2026-11-05/run27 (+ run27_log, hot27.txt), race 2500-15000, traces equal
+to run25: mean 14.86 → 14.28 ms, p50 14.27 → 13.80, p90 16.44 → 16.03, frames over 16.67 ms
+8.5 → 5.0 % (run22 this morning: 15.38 ms, 16.6 %). Course 3 (the grid pass) 14.98 → 13.81 ms,
+slow frames 14.0 → 3.4 %. NEON: 2 097 152+ centres, 0 differ from the scalar code. [freeze]:
+2 found changed, 0 without room, ≤ 1.2 MB kept. Shaders: the start-up step had run (marker
+17:44); this start made 21 programs ahead in 320 ms. run26 is empty (a start cut short).

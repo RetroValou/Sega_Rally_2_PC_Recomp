@@ -106,6 +106,11 @@ int hal_init(const char *title)
      * multisampling, the picture then drawn straight on it (gl_host_direct) */
     const int msaa = sr2_vita_option("msaa", 4);
     direct = msaa == 2 || msaa == 4;
+    /* `buffers` (owner, 2026-11-05: 2): the display's buffers, 2 (at most one
+     * picture waiting for the screen: less latency) or 3 (vitaGL's default) */
+    const int buffers = sr2_vita_option("buffers", 2) == 3 ? 3 : 2;
+    vglSetDisplayBufferCount(buffers);
+    fprintf(stderr, "[hal] %d display buffers\n", buffers);
     vglInitExtended(0, VITA_SCREEN_W, VITA_SCREEN_H, 16 * 1024 * 1024,
                     msaa == 4 ? SCE_GXM_MULTISAMPLE_4X : msaa == 2 ? SCE_GXM_MULTISAMPLE_2X : SCE_GXM_MULTISAMPLE_NONE);
     fprintf(stderr, "[hal] msaa %dx: %s\n", direct ? msaa : 0, direct ? "drawn straight on the display" : "through a framebuffer object");
