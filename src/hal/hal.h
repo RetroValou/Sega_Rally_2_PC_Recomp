@@ -91,7 +91,35 @@ typedef struct {
      *   xtl[3], 2z - 1) times 1/w (w = rhw; 1 when it is 0), w and fog 1/rhw */
     uint8_t xform;
     float xr[4][4], xfog[4], xtl[4];
+    const struct hal_light *light;      /* the colours made by the GPU (below), or NULL */
 } hal_draw_state;
+
+/* MGameGL's vertex lighting made by the GPU (fast-inaccuracy builds, the
+ * `light_shader` option; src/hle/MGameGL_hle.c's routines 0x1000c5f0 and
+ * 0x1000c2d0 as uniforms), on a draw with xform 1 whose vertices carry
+ * their normal apart. Colours on the game's 0..255 scale, in float (no
+ * rounding to bytes between the two lightings).
+ * The directional colour, per channel k (0 red, 1 green, 2 blue):
+ *   v = (|dot(normal, dir) + q[0]| - q[1]) q[2];  c_k = max(v + base_k, minv_k)
+ * then, with point lights (n > 0), p = x m[0] + y m[1] + z m[2] + m[3] and
+ * the normal turned by m's rows 0-2 (rot_normal) or nfix; for each light i,
+ * d = p - lp_i, d2 = |d|^2: lit when d2 < lr_i[0] and, for a cone (lf_i[0]),
+ * dot(d, ld_i) > zero; weight w = k1 - lr_i[1] d2, times (zero - dot(d, n) /
+ * |d|) when it faces (lf_i[1]; none when dot(d, n) >= zero); the colour gets
+ * w lc_i (lf_i[2]), the second colour w lr_i[2] lc_i (lf_i[3]); each colour
+ * that got some clamped to [lo, hi]. mode 1: all per vertex; 2: the point
+ * lights per pixel (an enhancement: smoother than the game's). */
+#define HAL_LIGHTS_MAX 8
+typedef struct hal_light {
+    uint8_t mode, rot_normal, n;
+    float dir[4], q[4];                 /* q[3]: the colour's alpha, 0..1 */
+    float base[4], minv[4], lo[4], hi[4];
+    float m[4][4], nfix[4];
+    float zero, k1;
+    float lp[HAL_LIGHTS_MAX][4], ld[HAL_LIGHTS_MAX][4], lc[HAL_LIGHTS_MAX][4];
+    float lr[HAL_LIGHTS_MAX][4], lf[HAL_LIGHTS_MAX][4];
+    const float *normals;               /* three floats a vertex, the draw's own */
+} hal_light;
 
 /* 0 on success; without a display the hal_gfx_* calls do nothing */
 int hal_gfx_ready(void);

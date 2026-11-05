@@ -66,10 +66,11 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z);
 void d3d_surface_locked(uint32_t surface);
 void d3d_surface_written(uint32_t surface);
+struct hal_light;                       /* src/hal/hal.h */
 /* graphics drawn natively (src/hle/gfx_native.h; fast-inaccuracy builds only call them) */
 void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int blurred);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    const void *snap, uint32_t n);
+                    int (*to_gpu)(const void *snap, struct hal_light *out), const void *snap, uint32_t n);
 void d3d_surface_gone(uint32_t surface);
 void d3d_present(void);
 uint32_t fvf_size(uint32_t fvf);

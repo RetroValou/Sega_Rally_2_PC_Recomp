@@ -32,6 +32,11 @@ extern int (*sr2_hle_e30_native)(void);
  * nothing of the machine written; *reached: it got to the side planes
  * (0x10003bf0's call); -1 when the scratch overlaps the sphere or the matrix */
 extern int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
+/* the verdicts of the entries [0, last) of exe 0x452570's list at ents (24
+ * bytes each) with a model, into its table at tab (+8 + 4i); the matrix and
+ * planes read once; -1 when the table could overlap what is read (nothing
+ * written); *count the entries tested, *reached one got to the side planes */
+extern int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
 #endif
 #if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
 #define SR2_NATIVE_BG 1
@@ -56,7 +61,9 @@ void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int bl
 /* src/dx6/d3d.c: the 32-byte vertices at [lo, hi) of guest memory are a copy
  * of those at src, unlit; a later draw of a part of them still equal to src
  * gets fn(snap, vertex) on each vertex of its own copy, where the draw runs.
- * snap (n bytes) is copied. 0: not taken (no display): light them now. */
+ * snap (n bytes) is copied. to_gpu, when the `light_shader` option asks for
+ * it: the same lighting as GPU uniforms (hal.h), 0 when it cannot be (fn then
+ * lights on the CPU). 0: not taken (no display): light them now. */
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    const void *snap, uint32_t n);
+                    int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n);
 #endif

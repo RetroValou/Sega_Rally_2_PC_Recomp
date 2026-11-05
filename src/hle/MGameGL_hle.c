@@ -224,6 +224,72 @@ static int e30_verdict(uint32_t p, float far, int *reached)
     const float zn = z - r;
     return (zn < nearz || zn != zn) ? 2 : 1;
 }
+
+/* exe 0x452570's loop in one call (gfx_native.h): for the entries [0, last)
+ * of the list at ents (24 bytes each) with a model (+0x14), the verdict of
+ * e30_verdict and the table slot tab + 8 + 4i (the entry's +0x10, or 0). The
+ * matrix, the four planes and the two floats are read once: every other
+ * read of e30_verdict is of the entry, and the table is the only memory
+ * written, so this holds only when the table cannot overlap any of them (else
+ * -1, nothing written). *count: the entries tested; *reached: one of them got
+ * to the side planes. The same float operations in the same order. */
+static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count)
+{
+    const uint32_t B = BASE_MGameGL, o = MEM32(B + 0x1292Cu), m = MEM32(B + 0x12C68u);
+    const uint32_t t0 = tab + 8, t1 = t0 + 4u * last, e1 = ents + 0x18u * last;
+    const uint32_t px1 = MEM32(B + 0x1289Cu), px0 = MEM32(B + 0x128A0u), py1 = MEM32(B + 0x12898u), py0 = MEM32(B + 0x12894u);
+#define E30_APART(a, n_, b, m_) ((a) + (n_) <= (b) || (b) + (m_) <= (a))
+    *reached = 0, *count = 0;
+    if (!last)
+        return 0;
+    if (!E30_APART(t0, 4u * last, m, 64) || !E30_APART(t0, 4u * last, B + 0x12890u, 0x120u) ||   /* the globals read */
+        !E30_APART(t0, 4u * last, B + 0x12C68u, 4) || !E30_APART(t0, 4u * last, px1, 8) ||
+        !E30_APART(t0, 4u * last, px0, 8) || !E30_APART(t0, 4u * last, py1, 8) || !E30_APART(t0, 4u * last, py0, 8) ||
+        !E30_APART(t0, 4u * last, ents, 0x18u * last) || !E30_APART(o, 16, ents, 0x18u * last) || !E30_APART(o, 16, m, 64) ||
+        t1 < t0 || e1 < ents)
+        return -1;
+#undef E30_APART
+    float M[16];
+    for (int k = 0; k < 16; k++)
+        M[k] = hle_f32(m + 4u * (uint32_t)k);
+    const float nearz = hle_f32(B + 0x128E0u), k0 = hle_f32(B + 0x12940u);
+    const float ax1 = hle_f32(px1), bx1 = hle_f32(px1 + 4), ax0 = hle_f32(px0), bx0 = hle_f32(px0 + 4);
+    const float ay1 = hle_f32(py1), by1 = hle_f32(py1 + 4), ay0 = hle_f32(py0), by0 = hle_f32(py0 + 4);
+    uint32_t n = 0;
+    int got = 0;
+    for (uint32_t i = 0; i < last; i++) {
+        const uint32_t p = ents + 0x18u * i;
+        if (!MEM32(p + 0x14))
+            continue;
+        n++;
+        const float px = hle_f32(p), py = hle_f32(p + 4), pz = hle_f32(p + 8);
+        float v[3];
+        for (int k = 0; k < 3; k++) {                   /* lane 3 (w) is not read by the verdict */
+            float a = (float)(px * M[k]);
+            float b = (float)(py * M[4 + k]);
+            float d = (float)(pz * M[8 + k]);
+            a = (float)(a + M[12 + k]);
+            b = (float)(b + d);
+            v[k] = (float)(a + b);
+        }
+        const float r = hle_f32(p + 0xc);
+        int verdict = 0;
+        if (!(v[2] - r >= far) && v[2] + r > nearz) {
+            got = 1;
+            const float x = v[0], y = v[1], z = v[2];
+            int in = x > k0 ? !(x - r * ax1 >= z * bx1) : (x + r * ax0 > z * bx0);
+            if (in)
+                in = y >= k0 ? !(y - r * ay1 >= z * by1) : (y + r * ay0 > z * by0);
+            if (in) {
+                const float zn = z - r;
+                verdict = (zn < nearz || zn != zn) ? 2 : 1;
+            }
+        }
+        MEM32(t0 + 4u * i) = verdict ? MEM32(p + 0x10) : 0;
+    }
+    *reached = got, *count = n;
+    return 0;
+}
 #endif
 
 static int hle_e30(void)
@@ -231,7 +297,7 @@ static int hle_e30(void)
     const uint32_t sp = g_esp;
 #ifdef SR2_HLE_DIRECT
     sr2_hle_e30_lifted = sub_10003E30, sr2_hle_e30_native = hle_e30;   /* for exe 0x452af0, 0x452570 (gfx_native.h) */
-    sr2_hle_e30_verdict = e30_verdict;
+    sr2_hle_e30_verdict = e30_verdict, sr2_hle_e30_batch = e30_batch;
 #endif
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
@@ -744,6 +810,48 @@ static void light_vertex(const void *snap, uint8_t *v)
         c2d0_pure(S, src, v);
 }
 
+/* the snapshot as the GPU's lighting (hal.h hal_light), 0 when the GPU cannot
+ * make it: 0x1000c810's colours from the source (kind 3), an alpha word with
+ * other bits than the alpha, a mask other than the absolute value's, more
+ * point lights on than HAL_LIGHTS_MAX */
+static int light_to_gpu(const void *snap, hal_light *L)
+{
+    const lsnap *S = (const lsnap *)snap;
+    const uint32_t q30 = su(S->q, 0x30);
+    if ((S->kind != 1 && S->kind != 2) || (q30 & 0x00FFFFFFu) || S->mask != 0x7FFFFFFFu)
+        return 0;
+    L->dir[0] = S->l[0], L->dir[1] = S->l[1], L->dir[2] = S->l[2], L->dir[3] = 0;
+    L->q[0] = sf(S->q, 0x34), L->q[1] = sf(S->q, 0xc), L->q[2] = sf(S->q, 0x1c), L->q[3] = (float)(q30 >> 24) / 255.0f;
+    for (int k = 0; k < 4; k++) {
+        L->base[k] = sf(S->q, 4u * (uint32_t)k), L->minv[k] = sf(S->q, 0x10 + 4u * (uint32_t)k);
+        L->lo[k] = sf(S->lo4, 4u * (uint32_t)k), L->hi[k] = sf(S->hi4, 4u * (uint32_t)k);
+        L->nfix[k] = sf(S->nbuf, 4u * (uint32_t)k);
+        for (int c = 0; c < 4; c++)
+            L->m[k][c] = sf(S->mat, 16u * (uint32_t)k + 4u * (uint32_t)c);
+    }
+    L->zero = S->zero, L->k1 = S->k1, L->rot_normal = S->f54 != 0;
+    uint32_t n = 0;
+    if (S->kind == 2 && S->f58)
+        for (uint32_t i = 0; i < S->nl; i++) {
+            const uint8_t *P = S->lights + 64u * i;
+            const uint32_t fl = su(P, 0x1c);
+            if (fl & 0x80000000u)
+                continue;                       /* off: weight zero */
+            if (n == HAL_LIGHTS_MAX)
+                return 0;
+            for (int k = 0; k < 4; k++) {
+                L->lp[n][k] = sf(P, 4u * (uint32_t)k), L->ld[n][k] = sf(P, 0x10 + 4u * (uint32_t)k);
+                L->lc[n][k] = sf(P, 0x20 + 4u * (uint32_t)k);
+            }
+            L->lr[n][0] = sf(P, 0x30), L->lr[n][1] = sf(P, 0x34), L->lr[n][2] = sf(P, 0x2c), L->lr[n][3] = 0;
+            L->lf[n][0] = (fl & 8) ? 1.0f : 0.0f, L->lf[n][1] = (fl & 4) ? 1.0f : 0.0f;
+            L->lf[n][2] = (fl & 1) ? 1.0f : 0.0f, L->lf[n][3] = (fl & 2) ? 1.0f : 0.0f;
+            n++;
+        }
+    L->n = (uint8_t)n;
+    return 1;
+}
+
 /* the snapshot of what the lighting reads now; NULL when it cannot be taken */
 static const lsnap *light_snapshot(int kind, uint32_t *size)
 {
@@ -797,7 +905,7 @@ static int hle_cce0(void)
         const uint32_t src = MEM32(list), out = MEM32(B + 0x12920u);
         if (S && n <= 0x10000u) {
             memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
-            if (d3d_defer_light(out, out + n * 32, src, light_vertex, S, sz)) {
+            if (d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, S, sz)) {
                 MEM32(sp - 4) = ebp0;           /* the frame's pushes, as the routine leaves them */
                 MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
                 g_esp = sp + 4;

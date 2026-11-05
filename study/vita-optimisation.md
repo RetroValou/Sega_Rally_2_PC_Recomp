@@ -772,6 +772,15 @@ no write tracking, and the game rewrites the rest each frame. What it can do:
   When the game rewrote it meanwhile, that mesh shows a frame early or torn for
   one frame; never game state, and the guest window is always mapped. Gain on
   core 0: the static share of vcopy, ~0.5-0.7 ms a race frame (estimated).
+  **An idea kept, not applied (owner, 2026-11-05: too much risk).** Its risks:
+  a mesh read by core 1 while core 0 rewrites it (a frame early, or torn
+  across old and new vertices: ARM orders no memory between cores); an
+  address the game's allocator gives to something else after the mesh was
+  trusted (a frame of nonsense triangles, worst at a stage load); none of it
+  reproducible, so not provable by the deterministic shots. If ever done:
+  an options.txt switch off by default, everything invalidated at loads and
+  when a draw's texture, format or index count changes, and core 1 counting
+  how often what it read differs from its copy.
 
 **The HLE code reviewed** (src/hle, game_hle.h, gfx_native.h, d3d.c's defer path):
 - 🔶 The 18 routines still cost 2.59 ms of own time a race frame (run22): exe
@@ -842,3 +851,51 @@ What stays on core 0 is the game's own code, which the GPU cannot run.
 src/hle/README.md, game_hle.h. 18 used, 12 left. With the table above (~60 % of each
 replaced function's own time): the next 12 candidates' own time is ~2.2 ms, so ~1.3 ms
 to win, on top of the batch form of 0x452570's verdicts (no slot).
+
+## Done 2026-11-05 (owner: « point 2, the lighting as a shader »)
+
+- ✅ exe 0x452570's verdicts in one call (src/hle/README.md): exact, checked (0 differ),
+  traces and shots equal; the console's gain to measure (estimated −0.4 to −0.6 ms).
+- ✅ `light_shader` (src/dx6/README.md): MGameGL's lighting by the GPU, 1 per vertex
+  (RMSE 0.02-0.04 % against the CPU's on arcade's shots), 2 point lights per pixel
+  (an enhancement; the cars a little smoother). Off by default until the console
+  shows its cost: it moves ~1.4 ms off core 1 (not the bound) and adds fragment
+  work at 2. vitaGL's handling of the uniform arrays and the loop is not seen yet.
+
+## Frozen models: what the code shows, and a design (owner: « detect the 3D models
+## that do not move and freeze them at each race load ») 🔶
+
+What draws the meshes: MGameGL 0x1000db40 (119 a frame) sets the matrix (device
++0x148) and calls, by the mesh's type (+0x18), 0x1000d440 (0xa), 0x1000d320 (0xb),
+0x1000d1f0 (1) or 0x1000d290. 0x1000d440: with the lights off ([0x10012958] zero)
+the draw is given **the mesh's own vertices** ([mesh+0], the model's data as
+loaded); with them on, 0x1000cce0 (via [0x10012a04]) writes the lit copy into the
+one output array [0x10012920] and that is drawn. Then the device's +0xc4 (MGameD3D,
+the patcher's hook, then DrawIndexedPrimitive) with (vertices, count +0xc,
+indices +4, index count +0x10). So the pre-lit scenery is drawn straight from its
+model data, which matches SR2_VSTAT: the pre-lit vertices 69-93 % unchanged, the
+indices 95-100 %, the lit sources 89-99 %.
+
+A design, not built (the same kind of risk as the inexact cache, but bounded):
+1. 0x1000d440 as a Game HLE routine (it is short: flags, two stores, the call
+   through [0x10012a04], the device call), leaving the machine as its lifted code
+   does, which also names the draw for d3d: « the mesh at M, its vertices V, n,
+   its indices I, ni, from the model's data » (only on the lights-off branch).
+2. src/dx6 freezes such a mesh at its first draw after a race's load: one copy
+   made on core 0 then, uploaded once by core 1 into a GPU buffer kept for the
+   race; the later draws of (M, V, n, I, ni) send only that key: no vcopy, no
+   conversion, no upload. Every frozen mesh is dropped at each stage load
+   (a texture flood / the loading screen's present, or the game's load
+   function's entry through the harness's watch map).
+3. Core 1, idle 16 ms a race frame, hashes a slice of the frozen meshes' guest
+   memory each frame (e.g. 128 KB: all of them within ~20 frames) and unfreezes a
+   mesh whose bytes changed; reading while core 0 writes can only cause a false
+   change, which unfreezes (the safe side). The drawing never reads live memory.
+4. « Fixed values in the code »: from Linux runs of every course in the exact
+   build (deterministic), the meshes that ever changed, named by their model
+   file and offset (the heap moves, a file offset does not; addresses and sizes
+   only, rules.md #9), into an exclusion list in analysis/; those never freeze.
+Risk left: a mesh that changes in a way no Linux run showed is drawn stale for
+at most the verify period (~0.3 s), then corrected; never game state. Gain:
+the static share of core 0's copy (~0.5-0.7 ms) and core 1's conversion and
+upload of those vertices. A fast-inaccuracy switch, off until measured.

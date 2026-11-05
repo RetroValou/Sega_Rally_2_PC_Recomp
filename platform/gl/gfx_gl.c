@@ -28,6 +28,7 @@
     X(PFNGLGETPROGRAMINFOLOGPROC, glGetProgramInfoLog) X(PFNGLUSEPROGRAMPROC, glUseProgram) \
     X(PFNGLGETUNIFORMLOCATIONPROC, glGetUniformLocation) X(PFNGLUNIFORM1IPROC, glUniform1i) \
     X(PFNGLUNIFORM1FPROC, glUniform1f) X(PFNGLUNIFORM2FPROC, glUniform2f) X(PFNGLUNIFORM4FPROC, glUniform4f) \
+    X(PFNGLUNIFORM4FVPROC, glUniform4fv) \
     X(PFNGLENABLEVERTEXATTRIBARRAYPROC, glEnableVertexAttribArray) \
     X(PFNGLDISABLEVERTEXATTRIBARRAYPROC, glDisableVertexAttribArray) \
     X(PFNGLVERTEXATTRIBPOINTERPROC, glVertexAttribPointer) \
@@ -75,7 +76,9 @@ static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (th
  * parameters belong to the texture: kept per texture, forgotten when it is
  * uploaded or released. */
 enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE,
-       U_XMODE, U_XR0, U_XR1, U_XR2, U_XR3, U_XFOG, U_XTL, U_N };
+       U_XMODE, U_XR0, U_XR1, U_XR2, U_XR3, U_XFOG, U_XTL,
+       U_LDIR, U_LQ, U_LBASE, U_LMIN, U_LLO, U_LHI, U_LM0, U_LM1, U_LM2, U_LM3, U_LNFIX, U_LK, U_N };
+enum { L_P, L_D, L_C, L_R, L_F, L_N };                     /* the point lights' uniform arrays */
 static struct {
     int valid;
     GLuint tex;
@@ -85,12 +88,14 @@ static struct {
 } gc;
 static const char *const U_NAME[U_N] = { "u_has_tex", "u_tex_alpha", "u_blend", "u_ckey", "u_spec", "u_fog",
                                          "u_fog_color", "u_fog_range", "u_xmode", "u_xr0", "u_xr1", "u_xr2",
-                                         "u_xr3", "u_xfog", "u_xtl" };
+                                         "u_xr3", "u_xfog", "u_xtl", "u_ldir", "u_lq", "u_lbase", "u_lmin",
+                                         "u_llo", "u_lhi", "u_lm0", "u_lm1", "u_lm2", "u_lm3", "u_lnfix", "u_lk" };
+static const char *const L_NAME[L_N] = { "u_lp", "u_ld", "u_lc", "u_lr", "u_lf" };
 /* a program of the scene and its uniforms: their places (-1: not in it) and
  * the values each was last given (a program keeps its own) */
 typedef struct {
     GLuint p;
-    GLint tex, loc[U_N];
+    GLint tex, loc[U_N], larr[L_N];
     uint8_t ok[U_N];
     float v[U_N][4];
 } scene_prog;
@@ -135,7 +140,7 @@ static void set_u(int which, int n, float a, float b, float c, float d)
         p_glUniform4f(loc, a, b, c, d);
 }
 
-enum { A_POS, A_DIFF, A_SPEC, A_UV, A_FOG };
+enum { A_POS, A_DIFF, A_SPEC, A_UV, A_FOG, A_NRM };
 
 static const char *VS =
     "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv; attribute float a_fog;\n"
@@ -235,6 +240,8 @@ static void uniforms_of(scene_prog *P, GLuint prog)
     P->tex = p_glGetUniformLocation(prog, "u_tex");
     for (int k = 0; k < U_N; k++)
         P->loc[k] = p_glGetUniformLocation(prog, U_NAME[k]);
+    for (int k = 0; k < L_N; k++)
+        P->larr[k] = p_glGetUniformLocation(prog, L_NAME[k]);
 }
 
 /* the main program's uniforms (looked up again by the probe's "nodiscard" ablation) */
@@ -400,10 +407,42 @@ hal_vertex *gfxgl_vertex_space(int nv)
  * ones: the same picture with fewer instructions per fragment and vertex.
  * Made the first time a case is drawn; one that does not compile falls back
  * to the main program (as does `shader_variants=0`, hal_option). */
+/* MGameGL's vertex lighting (LIGHT 1 per vertex, 2 the point lights per
+ * pixel; hal.h hal_light says what each uniform holds), in both stages */
+static const char *LIGHT_FN =
+    "#if LIGHT\n"
+    "uniform vec4 u_llo, u_lhi, u_lk;\n"
+    "uniform vec4 u_lp[8], u_ld[8], u_lc[8], u_lr[8], u_lf[8];\n"
+    "void points(vec3 p, vec3 nb, inout vec3 c0, out vec3 c1) {\n"
+    "  vec3 s0 = vec3(0.0), s1 = vec3(0.0); float a0 = 0.0, a1 = 0.0;\n"
+    "  for (int i = 0; i < 8; i++) {\n"
+    "    if (float(i) < u_lk.w) {\n"
+    "      vec3 d = p - u_lp[i].xyz; float d2 = dot(d, d); float w = 0.0;\n"
+    "      if (d2 < u_lr[i].x && (u_lf[i].x < 0.5 || dot(d, u_ld[i].xyz) > u_lk.x)) {\n"
+    "        w = u_lk.y - u_lr[i].y * d2;\n"
+    "        if (u_lf[i].y > 0.5) { float e = dot(d, nb); w = e < u_lk.x ? w * (u_lk.x - e * inversesqrt(d2)) : 0.0; }\n"
+    "      }\n"
+    "      if (w != 0.0) {\n"
+    "        s0 += w * u_lc[i].rgb * u_lf[i].z; a0 = max(a0, u_lf[i].z);\n"
+    "        s1 += w * u_lr[i].z * u_lc[i].rgb * u_lf[i].w; a1 = max(a1, u_lf[i].w);\n"
+    "      }\n"
+    "    }\n"
+    "  }\n"
+    "  if (a0 > 0.5) c0 = clamp(c0 + s0, u_llo.rgb, u_lhi.rgb);\n"
+    "  c1 = a1 > 0.5 ? clamp(s1, u_llo.rgb, u_lhi.rgb) : vec3(0.0);\n"
+    "}\n"
+    "#endif\n"
+    "#if LIGHT == 2\n"
+    "varying vec3 v_lp; varying vec3 v_ln;\n"
+    "#endif\n";
 static const char *VS_V =
     "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv; attribute float a_fog;\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
     "uniform vec4 u_xr0, u_xr1, u_xr2, u_xr3, u_xfog, u_xtl;\n"
+    "#if LIGHT\n"
+    "attribute vec3 a_nrm;\n"
+    "uniform vec4 u_ldir, u_lq, u_lbase, u_lmin, u_lm0, u_lm1, u_lm2, u_lm3, u_lnfix;\n"
+    "#endif\n"
     "void main() {\n"
     "#if XMODE == 2\n"
     "    float w = a_pos.w != 0.0 ? 1.0 / a_pos.w : 1.0;\n"
@@ -415,13 +454,35 @@ static const char *VS_V =
     "#else\n"
     "    gl_Position = a_pos; v_fog = a_fog;\n"
     "#endif\n"
-    "    v_diff = a_diff.bgra; v_spec = a_spec.bgra; v_uv = a_uv;\n"
+    "    v_uv = a_uv;\n"
+    "#if LIGHT\n"
+    "    float x = abs(a_nrm.x * u_ldir.x + a_nrm.y * u_ldir.y + a_nrm.z * u_ldir.z + u_lq.x);\n"
+    "    x = (x - u_lq.y) * u_lq.z;\n"
+    "    vec3 dc = max(vec3(x) + u_lbase.rgb, u_lmin.rgb);\n"
+    "    vec3 p = a_pos.x * u_lm0.xyz + a_pos.y * u_lm1.xyz + a_pos.z * u_lm2.xyz + u_lm3.xyz;\n"
+    "    vec3 nb = u_lk.z > 0.5 ? a_nrm.x * u_lm0.xyz + a_nrm.y * u_lm1.xyz + a_nrm.z * u_lm2.xyz : u_lnfix.xyz;\n"
+    "#if LIGHT == 1\n"
+    "    vec3 c1 = vec3(0.0);\n"
+    "    if (u_lk.w > 0.5) points(p, nb, dc, c1);\n"
+    "    v_diff = vec4(clamp(dc / 255.0, 0.0, 1.0), u_lq.w); v_spec = vec4(clamp(c1 / 255.0, 0.0, 1.0), 0.0);\n"
+    "#else\n"
+    "    v_diff = vec4(dc, u_lq.w); v_spec = vec4(0.0); v_lp = p; v_ln = nb;\n"
+    "#endif\n"
+    "#else\n"
+    "    v_diff = a_diff.bgra; v_spec = a_spec.bgra;\n"
+    "#endif\n"
     "}\n";
 static const char *FS_V =
     "uniform sampler2D u_tex; uniform vec4 u_fog_color; uniform vec2 u_fog_range;\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
     "void main() {\n"
-    "  vec4 c = v_diff;\n"
+    "#if LIGHT == 2\n"
+    "  vec3 dc = v_diff.rgb, c1 = vec3(0.0);\n"
+    "  if (u_lk.w > 0.5) points(v_lp, v_ln, dc, c1);\n"
+    "  vec4 c = vec4(clamp(dc / 255.0, 0.0, 1.0), v_diff.a); vec4 sp = vec4(clamp(c1 / 255.0, 0.0, 1.0), 0.0);\n"
+    "#else\n"
+    "  vec4 c = v_diff; vec4 sp = v_spec;\n"
+    "#endif\n"
     "#if HAS_TEX\n"
     "  vec4 t = texture2D(u_tex, v_uv);\n"
     "#if CKEY == 1\n"
@@ -449,17 +510,17 @@ static const char *FS_V =
     "#endif\n"
     "#endif\n"
     "#if SPEC\n"
-    "  c.rgb = min(c.rgb + v_spec.rgb, 1.0);\n"
+    "  c.rgb = min(c.rgb + sp.rgb, 1.0);\n"
     "#endif\n"
     "#if FOG == 1\n"
     "  c.rgb = mix(u_fog_color.rgb, c.rgb, clamp((u_fog_range.y - v_fog) / (u_fog_range.y - u_fog_range.x), 0.0, 1.0));\n"
     "#elif FOG == 2\n"
-    "  c.rgb = mix(u_fog_color.rgb, c.rgb, v_spec.a);\n"
+    "  c.rgb = mix(u_fog_color.rgb, c.rgb, sp.a);\n"
     "#endif\n"
     "  gl_FragColor = c;\n"
     "}\n";
 
-static scene_prog *variants[1 << 12];
+static scene_prog *variants[1 << 14];
 
 /* a draw's case: its bits, the same decisions as the main program's tests */
 static int case_of(const hal_draw_state *s, int t)
@@ -470,15 +531,15 @@ static int case_of(const hal_draw_state *s, int t)
     const int fog = PROF_ABL(PROF_ABL_NOFOG) ? 0 : s->fog > 2 ? 2 : s->fog;
     const int xmode = s->xform > 2 ? 2 : s->xform;
     return (t ? 1 : 0) | ckey << 1 | (t && tex_alpha[t] ? 1 : 0) << 3 | (t ? bclass : 0) << 4 |
-           (s->specular ? 1 : 0) << 7 | fog << 8 | xmode << 10;
+           (s->specular ? 1 : 0) << 7 | fog << 8 | xmode << 10 | (s->light && xmode == 1 ? s->light->mode & 3 : 0) << 12;
 }
 
 static GLuint compile_checked(GLenum kind, const char *defs, const char *body)
 {
-    const char *src[3] = { gl_host_shader_head(), defs, body };
+    const char *src[4] = { gl_host_shader_head(), defs, LIGHT_FN, body };
     GLuint sh = p_glCreateShader(kind);
     GLint ok = 0;
-    p_glShaderSource(sh, 3, src, NULL);
+    p_glShaderSource(sh, 4, src, NULL);
     p_glCompileShader(sh);
     p_glGetShaderiv(sh, GL_COMPILE_STATUS, &ok);
     return ok ? sh : 0;
@@ -498,10 +559,10 @@ static const scene_prog *program_for(const hal_draw_state *s, int t)
     P = variants[key] = (scene_prog *)calloc(1, sizeof *P);
     if (!P)
         return &mainp;
-    char defs[160];
+    char defs[224];
     snprintf(defs, sizeof defs, "#define HAS_TEX %d\n#define CKEY %d\n#define TALPHA %d\n#define BCLASS %d\n"
-             "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n", key & 1, key >> 1 & 3, key >> 3 & 1, key >> 4 & 7,
-             key >> 7 & 1, key >> 8 & 3, key >> 10 & 3);
+             "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n#define LIGHT %d\n", key & 1, key >> 1 & 3, key >> 3 & 1,
+             key >> 4 & 7, key >> 7 & 1, key >> 8 & 3, key >> 10 & 3, key >> 12 & 3);
     GLuint vs = compile_checked(GL_VERTEX_SHADER, defs, VS_V), fs = vs ? compile_checked(GL_FRAGMENT_SHADER, defs, FS_V) : 0;
     GLint ok = 0;
     GLuint pr = 0;
@@ -514,6 +575,7 @@ static const scene_prog *program_for(const hal_draw_state *s, int t)
         p_glBindAttribLocation(pr, A_SPEC, "a_spec");
         p_glBindAttribLocation(pr, A_UV, "a_uv");
         p_glBindAttribLocation(pr, A_FOG, "a_fog");
+        p_glBindAttribLocation(pr, A_NRM, "a_nrm");
         p_glLinkProgram(pr);
         p_glGetProgramiv(pr, GL_LINK_STATUS, &ok);
     }
@@ -617,6 +679,34 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         set_u(U_XFOG, 4, s->xfog[0], s->xfog[1], s->xfog[2], s->xfog[3]);
     } else if (s->xform == 2)
         set_u(U_XTL, 4, s->xtl[0], s->xtl[1], s->xtl[2], s->xtl[3]);
+    /* MGameGL's lighting by the GPU (hal.h hal_light): only a program of its
+     * own case has it; the normals follow the vertices (a sixth attribute) */
+    const hal_light *L = s->light && s->xform == 1 ? s->light : NULL;
+    if (L && P == &mainp) {
+        static int said;
+        if (!said++)
+            fprintf(stderr, "[gfx] a lit draw without its program (shader_variants=0, or it did not build): colours wrong\n");
+        L = NULL;
+    }
+    if (L) {
+        set_u(U_LDIR, 4, L->dir[0], L->dir[1], L->dir[2], 0);
+        set_u(U_LQ, 4, L->q[0], L->q[1], L->q[2], L->q[3]);
+        set_u(U_LBASE, 4, L->base[0], L->base[1], L->base[2], L->base[3]);
+        set_u(U_LMIN, 4, L->minv[0], L->minv[1], L->minv[2], L->minv[3]);
+        set_u(U_LLO, 4, L->lo[0], L->lo[1], L->lo[2], L->lo[3]);
+        set_u(U_LHI, 4, L->hi[0], L->hi[1], L->hi[2], L->hi[3]);
+        for (int r = 0; r < 4; r++)
+            set_u(U_LM0 + r, 4, L->m[r][0], L->m[r][1], L->m[r][2], L->m[r][3]);
+        set_u(U_LNFIX, 4, L->nfix[0], L->nfix[1], L->nfix[2], L->nfix[3]);
+        set_u(U_LK, 4, L->zero, L->k1, L->rot_normal ? 1.0f : 0.0f, (float)L->n);
+        if (L->n) {
+            const float *arr[L_N] = { &L->lp[0][0], &L->ld[0][0], &L->lc[0][0], &L->lr[0][0], &L->lf[0][0] };
+            for (int k = 0; k < L_N; k++)
+                if (P->larr[k] >= 0)
+                    p_glUniform4fv(P->larr[k], HAL_LIGHTS_MAX, arr[k]);
+        }
+        p_glEnableVertexAttribArray(A_NRM);
+    }
     int blend = s->blend && !PROF_ABL(PROF_ABL_NOBLEND);
     if (full || gc.blend != blend) {
         if (blend)
@@ -680,6 +770,9 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, OFF(u));
         p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *v, OFF(fog));
 #undef OFF
+        if (L)                                  /* in the same memory, after the vertices */
+            p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
+                                    (const void *)((const char *)L->normals - (const char *)v));
         glBindBuffer(GL_ARRAY_BUFFER, 0);       /* the attributes keep it; other draws use client arrays */
         if (idx) {
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib);
@@ -688,6 +781,8 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         } else
             glDrawArrays(MODE[prim], 0, nv);
+        if (L)
+            p_glDisableVertexAttribArray(A_NRM);
         return;
     }
 #else
@@ -698,10 +793,14 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->specular);
     p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, &v->u);
     p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *v, &v->fog);
+    if (L)
+        p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), L->normals);
     if (idx)
         glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
     else
         glDrawArrays(MODE[prim], 0, nv);
+    if (L)
+        p_glDisableVertexAttribArray(A_NRM);
 }
 
 /* a draw's vertices in the space just given out: its indices copied into the
@@ -787,7 +886,7 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     int mapped = map_draw(v, &idx, ni);
-    if (!sortable(s) || nv <= 0) {
+    if (!sortable(s) || nv <= 0 || s->light) {     /* lit by the GPU: its lighting and normals are for now */
         flush_held();
         draw_now(s, prim, v, nv, idx, ni, mapped);
         return;

@@ -80,6 +80,21 @@ probe, arcade, SALU: 0 differ in every module (arcade MGameGL 23.1 M calls with
 126 976, 10 013, 279 121; the exe's 2.1 M and 0.5 M). GAMEHLE=1: probe 7/7, arcade
 5/5, SALU 5/5, menus 9/9 shots and the four traces equal to traces/gc_*.
 
+The visibility loop's verdicts in one call (2026-11-05, MGameGL's `e30_batch`,
+gfx_native.h `sr2_hle_e30_batch`): exe 0x452570 hands every entry before the
+last with a model to one routine that reads the matrix, the four planes and the
+two floats once (the per-entry `e30_verdict` reread them through a call the
+compiler could not inline: ~340 cycles a test on the console, run22), the same
+float operations; refused (-1, the per-entry path) when the table could overlap
+any of them. Check: arcade 13 376 calls of 0x452570, SALU 7 501, 0 differ;
+GAMEHLE=1 probe 7/7, menus 9/9, arcade 5/5, SALU shots and traces equal, gate 1
+24/24 (traces/b5_*). Console gain: not measured yet.
+
+The lighting's inputs also as GPU uniforms (`light_to_gpu`, the `light_shader`
+option of src/dx6/README.md): kinds 0x1000c850 and 0x1000c870, at most
+HAL_LIGHTS_MAX point lights on, the colour word's low bits clear, the mask the
+absolute value's; anything else is lit on the CPU as before.
+
 ## Not Game HLE: the native `.bg` pictures (D14)
 
 `gfx_native.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch

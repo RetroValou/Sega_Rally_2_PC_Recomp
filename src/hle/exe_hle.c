@@ -343,6 +343,7 @@ extern uint32_t sr2_modules_gen;               /* platform/common/modules.c */
 void (*sr2_hle_e30_lifted)(void);              /* MGameGL's sphere test, published (gfx_native.h) */
 int (*sr2_hle_e30_native)(void);
 int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
+int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
 #endif
 
 static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
@@ -466,7 +467,7 @@ static int hle_452570(void)
             for (uint32_t i = 0; i < n; i++)
                 if (MEM32(ents + 0x18u * i + 0x14))
                     last = i;
-            batch = last != 0xFFFFFFFFu;
+            batch = last != 0xFFFFFFFFu ? (sr2_hle_e30_batch ? 2 : 1) : 0;
             if (batch) {
                 static int told;
                 if (!told++)
@@ -481,6 +482,16 @@ static int hle_452570(void)
         ecx = MEM32(list + 4) + edi;
         eax = MEM32(ecx + 0x14);
 #ifdef SR2_HLE_DIRECT
+        if (batch == 2 && esi == 0) {         /* every entry before the last in one call (MGameGL's e30_batch) */
+            uint32_t cnt;
+            int reached;
+            if (sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(0x4D6A40u), 75.0f, &reached, &cnt) == 0) {
+                reached_any = reached, ebx = cnt;
+                esi = last, edi = 0x18u * last;
+                ecx = MEM32(list + 4) + edi;
+                eax = MEM32(ecx + 0x14);
+            }
+        }
         if (eax && batch && esi != last) {
             int reached;
             const int v = sr2_hle_e30_verdict(ecx, 75.0f, &reached);

@@ -1010,8 +1010,18 @@ static void shader_xform(const draw_job *j, hal_draw_state *s)
  * whose vertices lie in the range and still equal their source is lit in
  * its own copy, before anything reads it; any other draw is left alone. */
 static struct { int on; uint32_t lo, hi, src, gen; } dl;
-static struct { uint32_t gen; void (*fn)(const void *, uint8_t *); uint8_t *snap; size_t cap; } lcur;
-typedef struct { uint32_t gen, n; void (*fn)(const void *, uint8_t *); } light_hdr;
+static struct {
+    uint32_t gen;
+    void (*fn)(const void *, uint8_t *);
+    int (*to_gpu)(const void *, hal_light *);
+    uint8_t *snap;
+    size_t cap;
+} lcur;
+typedef struct {
+    uint32_t gen, n;
+    void (*fn)(const void *, uint8_t *);
+    int (*to_gpu)(const void *, hal_light *);
+} light_hdr;
 
 static void light_job(const void *data)
 {
@@ -1026,18 +1036,18 @@ static void light_job(const void *data)
         return;
     }
     memcpy(lcur.snap, h + 1, h->n);
-    lcur.gen = h->gen, lcur.fn = h->fn;
+    lcur.gen = h->gen, lcur.fn = h->fn, lcur.to_gpu = h->to_gpu;
 }
 
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    const void *snap, uint32_t n)
+                    int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n)
 {
     dl.on = 0;
     if (hal_gfx_ready() || !fn || hi <= lo)
         return 0;
     once("vertices lit where the draws run (fast-inaccuracy: MGameGL's lighting deferred)");
     light_hdr *h = (light_hdr *)hal_gfx_job_space(light_job, sizeof *h + n);
-    h->gen = ++dl.gen ? dl.gen : ++dl.gen, h->n = n, h->fn = fn;
+    h->gen = ++dl.gen ? dl.gen : ++dl.gen, h->n = n, h->fn = fn, h->to_gpu = to_gpu;
     memcpy(h + 1, snap, n);
     hal_gfx_job_done();
     dl.on = 1, dl.lo = lo, dl.hi = hi, dl.src = src;
@@ -1110,7 +1120,24 @@ static void draw_run(const void *data)
     const uint8_t *raw = (const uint8_t *)j + j->hdr;
     const uint16_t *idx = j->has_idx ? (const uint16_t *)(raw + (size_t)j->nv * j->stride) : NULL;
     uint32_t fvf = j->fvf, pos = j->pos;
+#ifdef SR2_FAST_INACCURACY
+    /* `light_shader` (hal_option; owner, 2026-11-05: the lighting as a shader,
+     * to improve the picture a little): 1 the GPU lights each vertex, 2 the
+     * point lights per pixel; 0 the CPU here, as the game's arithmetic */
+    static int gpu_light = -1;
+    static hal_light glight;
+    static float nrm_buf[65536 * 3];
+    if (gpu_light < 0) {
+        gpu_light = hal_option("light_shader", 0);
+        if (gpu_light < 0 || gpu_light > 2)
+            gpu_light = 0;
+    }
+    const int on_gpu = gpu_light && j->light && j->light == lcur.gen && pos == 0x2 && j->stride == 32 &&
+                       (fvf & 0x40) && lcur.to_gpu && lcur.to_gpu(lcur.snap, &glight);
+    if (j->light && j->light == lcur.gen && !on_gpu) {
+#else
     if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
+#endif
         PROF_BEGIN(t_light);
         uint8_t *w = (uint8_t *)(uintptr_t)raw;
         for (uint32_t i = 0; i < j->nv; i++)
@@ -1122,12 +1149,29 @@ static void draw_run(const void *data)
     uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
     /* the platform's vertex memory when it gives one (the Vita: the GPU's own,
      * no copy after this one), else ours */
+#ifdef SR2_FAST_INACCURACY
+    /* with the GPU's lighting, each vertex's normal (the unlit copy's +0xc)
+     * follows the vertices in the same memory (one buffer on the Vita) */
+    const int extra = on_gpu ? (int)(((size_t)j->nv * 3 * sizeof(float) + sizeof(hal_vertex) - 1) / sizeof(hal_vertex)) : 0;
+    hal_vertex *v = hal_gfx_vertex_space((int)j->nv + extra);
+    if (!v)
+        v = vbuf;
+    hal_draw_state st = j->s;
+    shader_xform(j, &st);
+    if (on_gpu) {
+        float *n = v == vbuf ? nrm_buf : (float *)(void *)(v + j->nv);
+        for (uint32_t i = 0; i < j->nv; i++)
+            memcpy(n + 3 * i, raw + (size_t)i * 32 + 0xc, 3 * sizeof(float));
+        glight.mode = (uint8_t)gpu_light, glight.normals = n;
+        st.light = &glight;
+        once("vertex lighting by the GPU (light_shader)");
+    }
+#else
     hal_vertex *v = hal_gfx_vertex_space((int)j->nv);
     if (!v)
         v = vbuf;
+#endif
 #ifdef SR2_FAST_INACCURACY
-    hal_draw_state st = j->s;
-    shader_xform(j, &st);
     const hal_draw_state *ds = &st;
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
         copy_all(v, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);

@@ -65,7 +65,8 @@ static void options_template(void)
           "# sema=1             0: plain sleeps between the game and render threads\n"
           "# shader_variants=1  0: one shader for every case (slower)\n"
           "# native_bg=1        0: the patcher's own .bg picture copy (slower)\n"
-          "# defer_light=1      0: the lighting on the game's core (slower)\n", f);
+          "# defer_light=1      0: the lighting on the game's core (slower)\n"
+          "# light_shader=0     1: that lighting by the GPU; 2: its point lights per pixel (smoother)\n", f);
     fclose(f);
 }
 
