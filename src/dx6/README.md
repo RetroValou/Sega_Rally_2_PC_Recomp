@@ -28,7 +28,7 @@ vertex format, draw sr2-patcher's `.bg` pictures as one quad
 (`d3d_native_bg`), and light MGameGL's vertices in the draw's own copy
 (`d3d_defer_light`); `platform/gl` sorts opaque draws by texture and
 compiles one program per drawing case. Switches: `hal_option`.
-`light_shader` (fast builds, off by default; owner 2026-11-05): that
+`light_shader` (fast builds; 2 by default, the owner's choice of 2026-11-05): that
 lighting made by the GPU instead, from the routines' inputs as uniforms
 (`hal_light`, src/hal/hal.h) and each vertex's normal as a sixth
 attribute: 1 per vertex (arcade's shots against the CPU's: RMSE 0.02-0.04 %),

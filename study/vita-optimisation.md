@@ -858,8 +858,9 @@ to win, on top of the batch form of 0x452570's verdicts (no slot).
   traces and shots equal; the console's gain to measure (estimated −0.4 to −0.6 ms).
 - ✅ `light_shader` (src/dx6/README.md): MGameGL's lighting by the GPU, 1 per vertex
   (RMSE 0.02-0.04 % against the CPU's on arcade's shots), 2 point lights per pixel
-  (an enhancement; the cars a little smoother). Off by default until the console
-  shows its cost: it moves ~1.4 ms off core 1 (not the bound) and adds fragment
+  (an enhancement; the cars a little smoother). 2 by default in fast builds (owner,
+  2026-11-05, against « enhancements off by default »: exact builds and parity checks
+  never have it); the console's cost still to measure: it moves ~1.4 ms off core 1 (not the bound) and adds fragment
   work at 2. vitaGL's handling of the uniform arrays and the loop is not seen yet.
 
 ## Frozen models: what the code shows, and a design (owner: « detect the 3D models

@@ -66,7 +66,7 @@ static void options_template(void)
           "# shader_variants=1  0: one shader for every case (slower)\n"
           "# native_bg=1        0: the patcher's own .bg picture copy (slower)\n"
           "# defer_light=1      0: the lighting on the game's core (slower)\n"
-          "# light_shader=0     1: that lighting by the GPU; 2: its point lights per pixel (smoother)\n", f);
+          "# light_shader=2     that lighting by the GPU, point lights per pixel (1: per vertex, 0: the CPU's)\n", f);
     fclose(f);
 }
 

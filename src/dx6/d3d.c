@@ -1123,12 +1123,13 @@ static void draw_run(const void *data)
 #ifdef SR2_FAST_INACCURACY
     /* `light_shader` (hal_option; owner, 2026-11-05: the lighting as a shader,
      * to improve the picture a little): 1 the GPU lights each vertex, 2 the
-     * point lights per pixel; 0 the CPU here, as the game's arithmetic */
+     * point lights per pixel (the default: owner, 2026-11-05); 0 the CPU
+     * here, as the game's arithmetic */
     static int gpu_light = -1;
     static hal_light glight;
     static float nrm_buf[65536 * 3];
     if (gpu_light < 0) {
-        gpu_light = hal_option("light_shader", 0);
+        gpu_light = hal_option("light_shader", 2);
         if (gpu_light < 0 || gpu_light > 2)
             gpu_light = 0;
     }
