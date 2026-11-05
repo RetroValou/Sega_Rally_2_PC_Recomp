@@ -16,6 +16,19 @@
 #define SR2_GFX_NATIVE_H
 #include <stdint.h>
 #include "hal.h"
+
+/* MGameGL's sphere test 0x10003e30, published by its module for exe 0x452af0
+ * (exe_hle.c), which calls it ~1 500 times a frame: when the method it is
+ * about to call is that lifted function, its routine is called straight
+ * away, without the lifted function's entry and the module's dispatcher
+ * (the same state either way: the entry only hands the registers over).
+ * Set by the routine itself; not in check builds, where every call goes
+ * through the dispatcher to be checked. */
+#if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
+#define SR2_HLE_DIRECT 1
+extern void (*sr2_hle_e30_lifted)(void);
+extern int (*sr2_hle_e30_native)(void);
+#endif
 #if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
 #define SR2_NATIVE_BG 1
 #define SR2_DEFER_LIGHT 1

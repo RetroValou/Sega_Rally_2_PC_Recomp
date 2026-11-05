@@ -339,6 +339,10 @@ static int hle_4798f0(void) { return rot_at(0, 4, 0); }
  * indirect call's target looked up once and kept while the modules stay
  * as they are (sr2_modules_gen): the lookup was most of the cost. */
 extern uint32_t sr2_modules_gen;               /* platform/common/modules.c */
+#ifdef SR2_HLE_DIRECT
+void (*sr2_hle_e30_lifted)(void);              /* MGameGL's sphere test, published (gfx_native.h) */
+int (*sr2_hle_e30_native)(void);
+#endif
 
 static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
 {
@@ -372,7 +376,10 @@ static int hle_452af0(void)
     MEM32(sp - 0x14) = RECOMP_RETADDR;          /* the call */
     g_eax = obj, g_ecx = vt, g_esi = entry, g_esp = sp - 0x14;
     const uint32_t caller = g_cur_func;
-    fn();
+#ifdef SR2_HLE_DIRECT
+    if (!(fn == sr2_hle_e30_lifted && sr2_hle_e30_native()))   /* its routine straight away, or the call */
+#endif
+        fn();
     g_cur_func = caller;
     const uint32_t r = g_eax, tab = MEM32(0x4D6A40u);
     hle_flags_test(r);                          /* test eax, eax */
@@ -553,11 +560,78 @@ static int bg_63b030(void)
 }
 #endif
 
+/* exe:0x488a77, the library's floor (cdecl, a double at [esp+4], the result
+ * in st0): the control word set from [0x4d0430] (0x173f, round down) by
+ * _ctrlfp 0x48bca8 (mask 0xffff), the value rounded by __frnd 0x48bb35
+ * (frndint), compared with the argument, the control word put back by
+ * _ctrlfp. The common path only: a NaN or infinity (the exponent all ones)
+ * and an inexact result with the precision exception unmasked in the old
+ * control word (bit 0x20 of it clear: _except1) are declined. Everything as
+ * the lifted code leaves it, in its order: the three frames' stack slots,
+ * the x87 pushes and pops (the window's slots), eax the control word the
+ * second _ctrlfp found, ecx the last word it wrote, the flags of its `or`.
+ * ~220 calls a race frame (console hot probe run15: 0.61 ms with its callees). */
+static int hle_488a77(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t xlo = MEM32(E + 4), xhi = MEM32(E + 8);
+    const uint16_t cw0 = g_fpu_cw;
+    if ((xhi & 0x7FF00000u) == 0x7FF00000u || !(cw0 & 0x20))
+        return 0;
+    double x;
+    memcpy(&x, (const void *)ADDR(E + 4), 8);
+    const uint32_t C = MEM32(0x4D0430u), ecx0 = g_ecx;
+    /* push ebp, ecx, ecx, ebx, esi; push 0xffff, [0x4d0430]; call _ctrlfp */
+    MEM32(E - 4) = g_ebp, MEM32(E - 8) = ecx0, MEM32(E - 0xc) = ecx0;
+    MEM32(E - 0x10) = g_ebx, MEM32(E - 0x14) = g_esi;
+    MEM32(E - 0x18) = 0xFFFFu, MEM32(E - 0x1c) = C, MEM32(E - 0x20) = RECOMP_RETADDR;
+    MEM32(E - 0x24) = E - 4;
+    MEM32(E - 0x28) = (ecx0 & 0xFFFF0000u) | cw0;           /* push ecx; fnstcw [ebp-4] */
+    const uint32_t w1 = (ecx0 & 0xFFFF0000u) | (C & 0xFFFFu);
+    MEM32(E - 0x18) = w1;                                    /* the mask's slot: the new word */
+    g_fpu_cw = (uint16_t)w1;
+    const uint32_t old = (uint32_t)(int32_t)(int16_t)cw0;   /* eax, then ebx */
+    /* fld x; pop ecx; mov ebx, eax; ...; pop ecx; push ecx; push ecx; fstp [esp] */
+    fp_push_impl(g_st, &g_fp_top, x);
+    (void)fp_pop_impl(g_st, &g_fp_top);
+    memcpy((void *)ADDR(E - 0x1c), &x, 8);
+    /* call __frnd: push ebp, ecx, ecx; fld; frndint; fstp [ebp-8]; fld */
+    MEM32(E - 0x20) = RECOMP_RETADDR, MEM32(E - 0x24) = E - 4, MEM32(E - 0x28) = w1, MEM32(E - 0x2c) = w1;
+    fp_push_impl(g_st, &g_fp_top, x);
+    g_st[0] = fp_round_cw(g_st[0], g_fpu_cw);
+    const double r = fp_pop_impl(g_st, &g_fp_top);
+    memcpy((void *)ADDR(E - 0x2c), &r, 8);
+    fp_push_impl(g_st, &g_fp_top, r);
+    /* fstp [ebp-8]; fld [ebp-8]; fcomp x; pop ecx, ecx: x's two words */
+    (void)fp_pop_impl(g_st, &g_fp_top);
+    memcpy((void *)ADDR(E - 0xc), &r, 8);
+    fp_push_impl(g_st, &g_fp_top, r);
+    (void)fp_pop_impl(g_st, &g_fp_top);
+    /* equal, or inexact with PM masked: push esi, ebx; call _ctrlfp */
+    MEM32(E - 0x18) = 0xFFFFu, MEM32(E - 0x1c) = old, MEM32(E - 0x20) = RECOMP_RETADDR;
+    MEM32(E - 0x24) = E - 4;
+    MEM32(E - 0x28) = (xhi & 0xFFFF0000u) | g_fpu_cw;       /* push ecx (x's high word); fnstcw */
+    const uint32_t w2 = (xhi & 0xFFFF0000u) | cw0;
+    MEM32(E - 0x18) = w2;
+    const uint32_t found = (uint32_t)(int32_t)(int16_t)g_fpu_cw;
+    g_fpu_cw = cw0;
+    hle_flags_test(w2);                                      /* or ecx, eax */
+    /* fld [ebp-8]; pop ecx, ecx; pop esi, ebx; leave; ret */
+    fp_push_impl(g_st, &g_fp_top, r);
+    (void)xlo;
+    g_eax = found, g_ecx = w2;
+    g_esp = E + 4;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
 #endif
     {0x00452570u, hle_452570, sub_00452570},
+    {0x00488A77u, hle_488a77, sub_00488A77},
     {0x00452AF0u, hle_452af0, sub_00452AF0},
     {0x00477700u, hle_477700, sub_00477700},
     {0x00478390u, hle_478390, sub_00478390},

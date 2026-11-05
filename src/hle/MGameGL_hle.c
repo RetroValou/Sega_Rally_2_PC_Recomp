@@ -177,6 +177,9 @@ static int hle_bf0(void)
 static int hle_e30(void)
 {
     const uint32_t sp = g_esp;
+#ifdef SR2_HLE_DIRECT
+    sr2_hle_e30_lifted = sub_10003E30, sr2_hle_e30_native = hle_e30;   /* for exe 0x452af0 (gfx_native.h) */
+#endif
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
     const uint32_t o = MEM32(BASE_MGameGL + 0x1292Cu), p = MEM32(sp + 8), m = MEM32(BASE_MGameGL + 0x12C68u);

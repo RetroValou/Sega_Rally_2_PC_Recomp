@@ -156,7 +156,12 @@ heavier. A pass over the Vita code: the host's own C (src/dx6, platform,
 win32hle, the DLLs' glue) at -O2 -fno-strict-aliasing on the Vita (HOSTOPT;
 Linux keeps -O1, checked with HOSTOPT=-O2: probe, menus, arcade, SALU gate 1
 24/24, traces and shots equal); fill() row by row; the texture conversion's
-16 MB static buffer grown on demand.
+16 MB static buffer grown on demand. Then (owner: « the 3 optimisations »):
+exe 0x452af0 calls MGameGL's 0x10003e30 routine directly (no lifted entry, no
+dispatcher; ~1 500 a frame); the library's floor 0x488a77 as the 17th HLE routine
+(check: arcade 2.1 M, SALU 60 k calls, 0 differ); sceClibMemcpy was already
+VitaSDK's memcpy (memmove, memset too): nothing to do. GAMEHLE=1 probe, menus,
+arcade, SALU traces and shots equal, gate 1. Console gains not measured yet.
 Session: study/log/2026-11-05.md.
 
 ## Next, in order
