@@ -678,11 +678,150 @@ static int hle_488a77(void)
     return 1;
 }
 
+/* exe:0x46b6f0 / 0x46b730 (out, a, b): out = a + b / a - b, three floats in
+ * SSE (movss, addss/subss), all three computed before any store; xmm0-2 the
+ * results (upper lanes zero), eax/ecx/edx the three pointers. `sp` holds the
+ * return address. Not routines of their own: called by 0x454360's below. */
+static void vec3_at(uint32_t sp, int sub)
+{
+    const uint32_t o = MEM32(sp + 4), a = MEM32(sp + 8), b = MEM32(sp + 0xc);
+    for (int k = 0; k < 3; k++) {
+        xmm_t x;
+        memset(&x, 0, sizeof x);
+        const float u = sse_f32(MEM32(a + 4u * (uint32_t)k)), v = sse_f32(MEM32(b + 4u * (uint32_t)k));
+        x.f32[0] = sub ? (float)(u - v) : (float)(u + v);
+        g_xmm[k] = x;
+    }
+    MEM32(o) = g_xmm[0].u32[0], MEM32(o + 4) = g_xmm[1].u32[0], MEM32(o + 8) = g_xmm[2].u32[0];
+    g_eax = o, g_ecx = a, g_edx = b;
+}
+
+/* exe:0x488630, the library's __ftol (`sp` holds the return address): st0
+ * popped into a 64-bit integer with the control word's rounding set to
+ * chop for the store, the word put back; eax:edx the integer. Its frame: ebp
+ * at sp-4, the word at sp-6, the chopping word at sp-8, the integer at
+ * sp-0x10; the flags of `or ah, 0xc`. */
+static void ftol_at(uint32_t sp)
+{
+    const uint16_t cw = g_fpu_cw, chop = (uint16_t)(cw | 0x0C00u);
+    MEM32(sp - 4) = g_ebp;
+    MEM16(sp - 6) = cw;
+    MEM16(sp - 8) = chop;
+    const int64_t q = fp_st0_to_i64(g_st[0], g_st_i64[0], chop);
+    (void)fp_pop_impl(g_st, &g_fp_top);
+    MEM64(sp - 0x10) = (uint64_t)q;
+    g_flag_a = g_flag_b = (uint32_t)((cw >> 8) | 0xCu) << 24, g_flag_cf = 0, g_flag_k = FK_NARROW(FK_TEST, 24);
+    g_eax = (uint32_t)(uint64_t)q, g_edx = (uint32_t)((uint64_t)q >> 32);
+}
+
+/* a call of the floor (0x488a77) whose return address goes at sp: its
+ * routine, or the lifted function when the routine declines */
+static void floor_at(uint32_t sp)
+{
+    MEM32(sp) = RECOMP_RETADDR;
+    g_esp = sp;
+    if (!hle_488a77()) {
+        g_esp = sp + 4;
+        call_at(sp + 4, sub_00488A77);
+    }
+}
+
+/* exe:0x454360 (out, q, p; stdcall, ret 0xc): a point of the pass 0x454500
+ * draws (~230 a call, 0.3 calls a frame: the slow frames' first cause in the
+ * console's run20) put on an 8-unit grid. d = q - p (0x46b730), v = d +
+ * (80000, 80000, 80000) (0x46b6f0, the floats at its frame's bottom); per
+ * axis: f = v - floor(v) (the library floor, x87 double), i = __ftol(v + c)
+ * & 7 with c the float at 0x49acd0, out = (float)((i - c) + f). Every stack
+ * slot the function and its four callees write, in their order; the x87
+ * pushes and pops; eax the last `& 7`, edx the last __ftol's high word, ecx
+ * the last floor's, xmm0-2 the add's; the flags of the final add esp, 0x30.
+ * The floor's routine runs where it would be called (or its lifted code). */
+static int hle_454360(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t S = E - 0x30, esi0 = g_esi, p = MEM32(E + 0xc), q = MEM32(E + 8);
+    const float c = sse_f32(MEM32(0x49ACD0u));
+    /* the point's four words at S+0x10, the pushes, the constant vector at S */
+    const uint32_t p0 = MEM32(p), p1 = MEM32(p + 4);        /* the reads between the writes, in their order */
+    MEM32(S + 0x10) = p0;
+    const uint32_t p2 = MEM32(p + 8);
+    MEM32(S + 0x14) = p1;
+    const uint32_t p3 = MEM32(p + 0xc);
+    MEM32(S - 4) = esi0;
+    MEM32(S + 0x18) = p2;
+    MEM32(S - 8) = S + 0x10;
+    MEM32(S + 0x1c) = p3;
+    MEM32(S - 0xc) = q;
+    MEM32(S - 0x10) = S + 0x10;
+    MEM32(S) = MEM32(S + 4) = MEM32(S + 8) = 0x479C4000u;
+    MEM32(S - 0x14) = RECOMP_RETADDR;                        /* call 0x46b730: d = q - p at S+0x10 */
+    vec3_at(S - 0x14, 1);
+    MEM32(S + 0x20) = MEM32(S + 0x10), MEM32(S + 0x24) = MEM32(S + 0x14), MEM32(S + 0x28) = MEM32(S + 0x18);
+    MEM32(S - 0x14) = S + 0x20;
+    MEM32(S + 0x2c) = MEM32(S + 0x1c);
+    MEM32(S - 0x18) = S, MEM32(S - 0x1c) = S;
+    MEM32(S - 0x20) = RECOMP_RETADDR;                        /* call 0x46b6f0: v = k + d at S */
+    vec3_at(S - 0x20, 0);
+    /* x: fld v0; fstp qword [S-0xc]; v0's bits over the third argument's slot */
+    const uint32_t v0b = MEM32(S);
+    fp_push_impl(g_st, &g_fp_top, (double)sse_f32(v0b));
+    {
+        const double t = fp_pop_impl(g_st, &g_fp_top);
+        memcpy((void *)ADDR(S - 0xc), &t, 8);
+    }
+    MEM32(S + 0x3c) = v0b;
+    g_ecx = v0b;
+    hle_touch(MEM32(E + 4), 12);
+    uint32_t out = 0;
+    for (int k = 0; k < 3; k++) {
+        const uint32_t sp = k < 2 ? S - 0xc : S - 4;          /* esp at the axis's ftol: after add esp, 8 for z */
+        if (k > 0) {                                         /* fld v_k; fstp qword [S-0xc] */
+            fp_push_impl(g_st, &g_fp_top, (double)sse_f32(MEM32(S + 4u * (uint32_t)k)));
+            const double t = fp_pop_impl(g_st, &g_fp_top);
+            memcpy((void *)ADDR(S - 0xc), &t, 8);
+        }
+        floor_at(S - 0x10);                                  /* floor(v_k) */
+        g_st[0] = (double)sse_f32(MEM32(S + 0x3c)) - g_st[0]; /* fsubr: v_k - floor */
+        fp_push_impl(g_st, &g_fp_top, (double)sse_f32(MEM32(S + 4u * (uint32_t)k)));
+        g_st[0] += (double)c;
+        MEM32(sp - 4) = RECOMP_RETADDR;                      /* call __ftol */
+        ftol_at(sp - 4);
+        if (k == 0) {
+            out = MEM32(S + 0x34);                           /* mov esi, [esp+0x40] */
+            g_esi = out;
+            g_edx = MEM32(S + 4);
+        }
+        g_eax &= 7;
+        hle_flags_test(g_eax);
+        MEM32(S + 0x3c) = g_eax;
+        fp_push_impl(g_st, &g_fp_top, (double)(int32_t)g_eax);
+        if (k == 0)
+            MEM32(S + 0x3c) = g_edx;
+        else if (k == 1) {
+            g_eax = MEM32(S + 8);
+            MEM32(S + 0x3c) = g_eax;
+        }
+        g_st[0] -= (double)c;
+        g_st[0] += g_st[1];
+        const float r = (float)fp_pop_impl(g_st, &g_fp_top);
+        memcpy((void *)ADDR(out + 4u * (uint32_t)k), &r, 4);
+        if (k == 2)
+            g_esi = esi0;                                    /* pop esi before the last fstp st(0) */
+        (void)fp_pop_impl(g_st, &g_fp_top);                  /* fstp st(0) */
+    }
+    g_flag_a = S, g_flag_b = 0x30, g_flag_cf = (uint32_t)(S + 0x30u < S), g_flag_k = FK_ADD;
+    g_esp = E + 0x10;
+    return 1;
+}
+
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
 #endif
     {0x00452570u, hle_452570, sub_00452570},
+    {0x00454360u, hle_454360, sub_00454360},
     {0x00488A77u, hle_488a77, sub_00488A77},
     {0x00452AF0u, hle_452af0, sub_00452AF0},
     {0x00477700u, hle_477700, sub_00477700},
