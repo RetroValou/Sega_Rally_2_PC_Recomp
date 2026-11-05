@@ -117,6 +117,13 @@ its context.
 - [ ] **(M6) Console tests waiting** (owner without time for the Vita, 2026-11-03;
       copy the packages to the card first, `ux0:data/sr2/port/sr2.log` back after each run,
       before the next start overwrites it):
+  0. **2026-11-05, b845b69 on the card** (ux0:/sr2.vpk release 14:58, ux0:/sr2_diag.vpk
+     hot probe + bench 15:06, sha256 checked): (a) sr2_diag as is → run23: 0x452570's
+     batch against run22 (`vita_bench.py diff`), and sr2.log's `[hal] vsync on, the screen
+     refreshes at … Hz`; (b) `light_shader=2` in ux0:data/sr2/port/options.txt, sr2_diag
+     again → run24: the GPU lighting's cost, and whether vitaGL builds its programs
+     (`[gfx] program for case 0x2…` lines, no `did not build`); (c) the release with
+     `light_shader=2`, by eye: the cars' lighting.
   1. ✅ done 2026-11-03 (run7: study/vita-optimisation.md « The console's hot profile »).
      `build/vita_hot_bench/sr2.vpk` (SRCH40002, hot probe + bench, normal accuracy,
      with the stretch fix): arcade alone → `bench/out_arcade/runN` and
