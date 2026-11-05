@@ -212,9 +212,15 @@ static void fill(uint32_t s, int32_t x1, int32_t y1, int32_t x2, int32_t y2, uin
 {
     uint32_t bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
     uint8_t *mem = (uint8_t *)hle_ptr(MEM32(s + S_MEM));
-    for (int32_t y = y1; y < y2 && mem; y++)
-        for (int32_t x = x1; x < x2; x++)
-            memcpy(mem + (uint32_t)y * pitch + (uint32_t)x * bpp, &color, bpp);
+    if (!mem || x2 <= x1 || y2 <= y1)
+        return;
+    /* the first row pixel by pixel, the others copies of it (the same bytes) */
+    uint8_t *first = mem + (uint32_t)y1 * pitch + (uint32_t)x1 * bpp;
+    size_t row = (size_t)(x2 - x1) * bpp;
+    for (int32_t x = x1; x < x2; x++)
+        memcpy(first + (uint32_t)(x - x1) * bpp, &color, bpp);
+    for (int32_t y = y1 + 1; y < y2; y++)
+        memcpy(mem + (uint32_t)y * pitch + (uint32_t)x1 * bpp, first, row);
 }
 
 static void clamp_rect(uint32_t s, uint32_t r, int32_t *x1, int32_t *y1, int32_t *x2, int32_t *y2)

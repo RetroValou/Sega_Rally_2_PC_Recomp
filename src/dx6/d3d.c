@@ -390,9 +390,22 @@ typedef struct { int32_t id; uint32_t w, h, bpp, pitch, rm, gm, bm, am, ck, lo, 
 
 static void tex_job(const void *data)
 {
-    static uint8_t rgba[2048 * 2048 * 4] __attribute__((aligned(16)));
+    /* the RGBA8 texels, grown to the largest texture seen (was a fixed 16 MB
+     * array for the 2048x2048 limit: memory the Vita's game never uses) */
+    static uint8_t *rgba;
+    static size_t rgba_cap;
     static lut_cache luts;
     const tex_hdr *j = (const tex_hdr *)data;
+    size_t need = (size_t)j->w * j->h * 4;
+    if (need > rgba_cap) {
+        free(rgba);
+        rgba = (uint8_t *)malloc(need);
+        rgba_cap = rgba ? need : 0;
+        if (!rgba) {
+            fprintf(stderr, "[d3d] out of memory for a %ux%u texture: not uploaded\n", (unsigned)j->w, (unsigned)j->h);
+            return;
+        }
+    }
     const uint8_t *mem = (const uint8_t *)(j + 1);
     const uint32_t w = j->w, h = j->h, bpp = j->bpp, pitch = j->pitch, ck = j->ck, lo = j->lo, hi = j->hi;
     const uint32_t rm = j->rm, gm = j->gm, bm = j->bm, am = j->am;

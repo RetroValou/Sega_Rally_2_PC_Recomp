@@ -33,6 +33,9 @@ override GUEST += $(FAST_DEF)
 #   LIFTOPT (default -O1), LIFTDEF=-DRECOMP_LOCAL_REGS (registers as locals,
 #   pcrecomp PCR-23); a build of its own: make OUT=../../build/linux_fast ...
 LIFTOPT ?= -O1
+# the host's own C: -O1 here (the tests' build); the PS Vita's is -O2
+# -fno-strict-aliasing, checked with HOSTOPT='-O2 -fno-strict-aliasing'
+HOSTOPT ?= -O1
 LIFTDEF ?= -DRECOMP_LOOKUP_INLINE   # the dispatch cache read in the lift (pcrecomp PCR-38)
 # the per-function probes (platform/common/hotprobe.h; scripts/build_hotprobe.py
 # builds them, each in its own OUT): HOTPROBE=1 where the time goes; FX=1 also
@@ -85,7 +88,7 @@ $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(if 
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(PROBE_LIFT) $(if $(call GHLE_MOD,$(1)),$(call GHLE_LIFT,$(1))) -DSR2HP_MODULE=\"$(1)\" -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O1 $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(HOSTOPT) $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(GHLE_H) $(RT_H) Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
@@ -116,9 +119,9 @@ $(OBJ)/static_mods.c: Makefile
 	  for m in $(DLLS); do echo "    { \"$$m\", mod_init_$$m, mod_lookup_$$m },"; done; \
 	  echo '    { 0, 0, 0 } };'; } > $@
 $(OBJ)/static_mods.o: $(OBJ)/static_mods.c
-	$(CC) -O1 -c $< -o $@
+	$(CC) $(HOSTOPT) -c $< -o $@
 $(OBJ)/modules_static.o: $(COMMON)/modules.c Makefile $(RT_H) $(wildcard $(HLE)/*.h)
-	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -DSR2_STATIC_MODS -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) -DSR2_STATIC_MODS -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 STATIC_OBJS := $(filter-out $(OBJ)/modules.o,$(OBJS)) $(OBJ)/modules_static.o $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
 static: $(SDL3)/sdl3.pc $(OUT)/sr2_static
 $(OUT)/sr2_static: $(STATIC_OBJS)
@@ -134,29 +137,29 @@ $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(GHLE_H) $(RT_H) Makefile
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -w $(FP) -DHLE_NO_TTF $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+	$(CC) $(HOSTOPT) -w $(FP) -DHLE_NO_TTF $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
 
 $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FAST_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 $(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 
 $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra -I$(ROOT)/src/trace -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra -I$(ROOT)/src/trace -c $< -o $@
 
 $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)
-	$(CC) -O1 -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 
 clean:
 	rm -rf $(OBJ) $(OUT)/sr2 $(OUT)/mods

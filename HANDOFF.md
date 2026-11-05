@@ -149,6 +149,14 @@ race 19.18 → 17.79 ms a frame against run13 (the 2026-11-04 diag, without the 
 probe's own cost), traces equal; core 1 idle 22 of 29 ms; top own times per frame
 MGameGL 0x10003e30 1.30 ms (HLE), exe 0x452570 1.28 ms (1 call: next HLE candidate),
 DrawIndexedPrimitive 2.04, PeekMessageA 0.46 → PCR-39 (window scans bounded).
+The countdown's « 3 » is the game's own timing: played at step 1418 while the
+loading picture is still up, the race fading in from black two steps later
+(lockstep shots); on the Vita the gap is longer, the first race frames being
+heavier. A pass over the Vita code: the host's own C (src/dx6, platform,
+win32hle, the DLLs' glue) at -O2 -fno-strict-aliasing on the Vita (HOSTOPT;
+Linux keeps -O1, checked with HOSTOPT=-O2: probe, menus, arcade, SALU gate 1
+24/24, traces and shots equal); fill() row by row; the texture conversion's
+16 MB static buffer grown on demand.
 Session: study/log/2026-11-05.md.
 
 ## Next, in order

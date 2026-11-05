@@ -69,6 +69,10 @@ LIFTFP  := $(FP) -fno-math-errno
 # A/B builds side by side, each in its own output folder (the lift is recompiled):
 #   make -C platform/vita -j8 LIFTOPT=-O2 OUT=../../build/vita_O2
 LIFTOPT ?= -O2
+# the host's own C (src/dx6, platform, win32hle, the DLLs' glue): -O2 since
+# 2026-11-05 (was -O1); no strict aliasing, as it reads guest memory through
+# casts. Same results: no floating-point option changes with it.
+HOSTOPT ?= -O2 -fno-strict-aliasing
 # registers as locals and plain memory accesses in the lift (pcrecomp PCR-23,
 # PCR-24): parity checked on Linux with -O2 (2026-11-01: probe, SALU with
 # gate 1, menus equal to their baselines, build/linux_fast)
@@ -145,9 +149,9 @@ $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $
 $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(OUT)/mods.flag $(if $(call GHLE_MOD,$(1)),$(GHLE_H) $(OUT)/lift.flag)
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT) $(if $(call GHLE_MOD,$(1)),$(call GHLE_LIFT,$(1))) -DSR2HP_MODULE=\"$(1)\" -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
+$(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O1 $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
@@ -168,9 +172,9 @@ $(OBJ)/static_mods.c: Makefile
 $(OBJ)/static_mods.o: $(OBJ)/static_mods.c
 	$(CC) -O1 $(ARCH) -c $< -o $@
 
-$(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
+$(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h) $(OUT)/host.flag
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -w $(ARCH) $(FP) $(GUEST) -DHLE_NO_TTF $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -w $(ARCH) $(FP) $(GUEST) -DHLE_NO_TTF $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
 # switches as files that change only when their flags do, so that a change
 # of options rebuilds what they reach and nothing else: the probe's (every
@@ -178,6 +182,9 @@ $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 $(OUT)/prof.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(PROF_DEF)' | cmp -s - $@ || echo '$(PROF_DEF)' > $@
+$(OUT)/host.flag: FORCE
+	@mkdir -p $(OUT)
+	@echo '$(HOSTOPT)' | cmp -s - $@ || echo '$(HOSTOPT)' > $@
 $(OUT)/lift.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF)' > $@
@@ -186,36 +193,36 @@ $(OUT)/mods.flag: FORCE
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' > $@
 FORCE:
 
-SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/platform/gl/gl_host.h $(OUT)/prof.flag vita.h
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/platform/gl/gl_host.h $(OUT)/prof.flag $(OUT)/host.flag vita.h
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
 $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) -I$(ROOT)/src/trace -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) -I$(ROOT)/src/trace -c $< -o $@
 $(OBJ)/gfx_gl.o: $(ROOT)/platform/gl/gfx_gl.c $(ROOT)/platform/gl/gfx_gl.h $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
 # the render thread on by default: every vitaGL call on core 1 (cores.c)
 $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl.h $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -DSR2_GFX_THREAD_DEFAULT=1 -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -DSR2_GFX_THREAD_DEFAULT=1 -c $< -o $@
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
 $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -c $< -o $@
 
 $(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
 $(OBJ)/vgl_log.o: vgl_log.c
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) -c $< -o $@
 $(OBJ)/prof_wrap.o: prof_wrap.c $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O1 -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
 
 clean:
 	rm -rf $(OUT)
