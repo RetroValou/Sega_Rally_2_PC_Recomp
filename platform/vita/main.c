@@ -72,7 +72,10 @@ static void options_template(void)
           "# (ux0:data/sr2/port/programs_<title>.txt: the drawing programs made ahead at the first loading picture)\n"
           "# msaa=4             the display's multisampling (2, 4; 0: none, drawn through a texture as before)\n"
           "# buffers=2          the display's buffers: 2 (less latency) or 3 (vitaGL's default)\n"
-          "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n", f);
+          "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n"
+          "# uv_clamp=1         0: textures wrapped at a quad's border as the game asks (lines at tiles' and sprites' edges)\n"
+          "# ckey_fix=1         0: the colour-keyed textures' dark halo at their edges, as before\n"
+          "# mipmaps=2          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n", f);
     fclose(f);
 }
 

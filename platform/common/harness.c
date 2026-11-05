@@ -419,6 +419,26 @@ static void take_shot(const char *name)
         return;
     }
     hal_gfx_sync();                     /* a render thread's picture is a frame late otherwise */
+    /* SR2H_FULLSHOT=1 (a diagnostic): the picture also at the size the game
+     * draws it, read from the render target (<name>_full.ppm in the run's
+     * folder): run.py's shot is the 640x480 window, which scales a larger
+     * picture down (2026-11-05: the seams of the menus' tiles at 1280x720) */
+    static int full = -1;
+    if (full < 0)
+        full = getenv("SR2H_FULLSHOT") && atoi(getenv("SR2H_FULLSHOT")) != 0;
+    if (full && hal_gfx_w && hal_gfx_h) {
+        const uint32_t w = hal_gfx_w, h = hal_gfx_h;
+        uint8_t *px = (uint8_t *)malloc((size_t)w * h * 4);
+        snprintf(req, sizeof req, "%s/%s_full.ppm", T.outdir, name);
+        if (px && (f = fopen(req, "wb"))) {
+            hal_gfx_read(px);
+            fprintf(f, "P6\n%u %u\n255\n", w, h);
+            for (size_t k = 0; k < (size_t)w * h; k++)
+                fwrite(px + 4 * k, 1, 3, f);
+            fclose(f);
+        }
+        free(px);
+    }
     snprintf(req, sizeof req, "%s/shot.req", T.outdir);
     if (!(f = fopen(req, "w")))
         return;

@@ -36,6 +36,9 @@ HOTPROBE ?= 0
 PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX)
 # the diagnostics app (a probe of either kind): src/hle's self-checks on the console
 DIAG_DEF := $(if $(filter 1,$(PROF) $(HOTPROBE)),-DSR2_DIAG)
+# the diagnostics app (any measuring kind: its own title ID, build_vita.py):
+# START+SELECT screenshots (hal_vita.c)
+DIAGAPP_DEF := $(if $(filter 1,$(PROF) $(HOTPROBE) $(BENCH) $(GPUPROF)),-DSR2_DIAG_APP)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
 # the probe's header is in every lifted function (its record's layout): a
 # change rebuilds the lifts (2026-11-05: a stale lift's smaller records
@@ -226,7 +229,7 @@ $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omi
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
 $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' $(DIAGAPP_DEF) -c $< -o $@
 
 $(OBJ)/imgui/%.o: $(IMGUI)/%.cpp
 	@mkdir -p $(dir $@)

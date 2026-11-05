@@ -17,6 +17,7 @@
 #include "vita.h"
 
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
+static unsigned pad_hidden;             /* buttons kept from the game (the screenshot's START+SELECT) */
 static SceCtrlData pad;                 /* the last read, for hal_pad_state */
 static int gl_ready;
 
@@ -65,6 +66,109 @@ static void shader_cache_folders(void)
     }
 }
 
+#ifdef SR2_DIAG_APP
+/* Screenshots (the diagnostics app only; owner, 2026-11-05): START and
+ * SELECT pressed together write the picture on the screen (the display's
+ * buffer, as shown: msaa resolved, any size) to
+ * ux0:data/sr2/port/screenshots/shot_NNNN.bmp; they accumulate during a run
+ * and the folder is emptied at each start of the app. The game does not see
+ * that START and SELECT press. The copy is made on the game's thread (its
+ * frame is marked as a diagnostic's for the bench and the probe), the file
+ * written by a thread on core 2. */
+#include <pthread.h>
+#include <psp2/io/dirent.h>
+#include <psp2/io/fcntl.h>
+#define SHOT_DIR PORT_DIR "/screenshots"
+
+typedef struct {
+    uint8_t *bgr;                       /* bottom-up rows of w * 3 bytes, padded to 4 */
+    uint32_t w, h, row;
+    char path[96];
+} shot_job;
+
+static void *shot_write(void *arg)
+{
+    shot_job *j = (shot_job *)arg;
+    FILE *f = fopen(j->path, "wb");
+    if (f) {
+        const uint32_t data = j->row * j->h, file = 54 + data;
+        uint8_t hd[54] = { 'B', 'M' };
+        const uint32_t v[] = { file, 0, 54, 40, j->w, j->h };
+        for (int k = 0; k < 6; k++)
+            memcpy(hd + 2 + 4 * k, &v[k], 4);
+        hd[26] = 1, hd[28] = 24;        /* planes, bits per pixel */
+        memcpy(hd + 34, &data, 4);
+        fwrite(hd, 1, sizeof hd, f);
+        fwrite(j->bgr, 1, data, f);
+        fclose(f);
+        fprintf(stderr, "[shot] %s (%ux%u)\n", j->path, (unsigned)j->w, (unsigned)j->h);
+    } else
+        fprintf(stderr, "[shot] cannot write %s\n", j->path);
+    free(j->bgr);
+    free(j);
+    return NULL;
+}
+
+static void shot_take(void)
+{
+    static unsigned n;
+    SceDisplayFrameBuf fb;
+    memset(&fb, 0, sizeof fb);
+    fb.size = sizeof fb;
+    if (sceDisplayGetFrameBuf(&fb, SCE_DISPLAY_SETBUF_NEXTFRAME) < 0 || !fb.base || !fb.width || !fb.height) {
+        fprintf(stderr, "[shot] no display buffer\n");
+        return;
+    }
+    shot_job *j = (shot_job *)calloc(1, sizeof *j);
+    if (!j)
+        return;
+    j->w = fb.width, j->h = fb.height, j->row = (fb.width * 3 + 3) & ~3u;
+    j->bgr = (uint8_t *)malloc((size_t)j->row * j->h);
+    if (!j->bgr) {
+        free(j);
+        return;
+    }
+    PROF_WROTE();
+    const uint32_t *src = (const uint32_t *)fb.base;     /* A8B8G8R8: bytes R, G, B, A */
+    for (uint32_t y = 0; y < j->h; y++) {
+        const uint32_t *r = src + (size_t)y * fb.pitch;
+        uint8_t *o = j->bgr + (size_t)(j->h - 1 - y) * j->row;
+        for (uint32_t x = 0; x < j->w; x++, o += 3) {
+            const uint32_t px = r[x];
+            o[0] = (uint8_t)(px >> 16), o[1] = (uint8_t)(px >> 8), o[2] = (uint8_t)px;
+        }
+    }
+    SceIoStat st;
+    do                                  /* the next free number (the folder is emptied at start) */
+        snprintf(j->path, sizeof j->path, SHOT_DIR "/shot_%04u.bmp", ++n);
+    while (sceIoGetstat(j->path, &st) >= 0 && n < 9999);
+    pthread_t t;
+    if (pthread_create(&t, NULL, shot_write, j) == 0)
+        pthread_detach(t);
+    else
+        shot_write(j);
+}
+
+/* at start: the folder made, the former run's shot_*.bmp removed (only ours) */
+static void shot_folder_clear(void)
+{
+    sceIoMkdir(SHOT_DIR, 0777);
+    SceUID d = sceIoDopen(SHOT_DIR);
+    int removed = 0;
+    if (d >= 0) {
+        SceIoDirent e;
+        char path[sizeof SHOT_DIR + 260];
+        while (memset(&e, 0, sizeof e), sceIoDread(d, &e) > 0)
+            if (!strncmp(e.d_name, "shot_", 5) && strstr(e.d_name, ".bmp")) {
+                snprintf(path, sizeof path, SHOT_DIR "/%s", e.d_name);
+                removed += sceIoRemove(path) >= 0;
+            }
+        sceIoDclose(d);
+    }
+    fprintf(stderr, "[shot] START+SELECT: a screenshot to " SHOT_DIR " (%d of the last run's removed)\n", removed);
+}
+#endif
+
 /* ui.cpp: « Loading shaders... » and its bar (Dear ImGui) */
 void sr2_ui_progress(int done, int total);
 void sr2_ui_done(void);
@@ -90,6 +194,9 @@ int hal_init(const char *title)
 {
     (void)title;
     sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG_WIDE);
+#ifdef SR2_DIAG_APP
+    shot_folder_clear();
+#endif
     /* vitaGL with its shader compiler on the console (needs the user's
      * ur0:data/libshacccg.suprx); buffer sizes as the owner's
      * daytona-arcade-recomp sets them */
@@ -145,6 +252,16 @@ void hal_pump(void)
 {
     memset(&pad, 0, sizeof pad);
     sceCtrlPeekBufferPositive(0, &pad, 1);
+#ifdef SR2_DIAG_APP
+    {
+        const unsigned both = SCE_CTRL_START | SCE_CTRL_SELECT;
+        if ((pad.buttons & both) == both && !pad_hidden) {
+            pad_hidden = both;          /* hidden from the game until both are up */
+            shot_take();
+        } else if (pad_hidden && !(pad.buttons & both))
+            pad_hidden = 0;
+    }
+#endif
     /* no keys: the console's controls are the game pad below; as keys too,
      * circle would be escape (the race's pause) as well as B (handbrake) */
 #ifdef SR2_PROF
@@ -154,6 +271,8 @@ void hal_pump(void)
     static unsigned prev;
     static int used;
     unsigned pressed = pad.buttons & ~prev;
+    if (pad_hidden)                     /* START+SELECT, the screenshot's: no report */
+        used = 1;
     if (pad.buttons & SCE_CTRL_SELECT) {
         if (pressed & SCE_CTRL_RIGHT)
             sr2_prof_next_mode(1), used = 1;
@@ -238,17 +357,18 @@ int hal_pad_state(int i, hal_pad *out)
         return 0;
     memset(out, 0, sizeof *out);
     stick_extents(&pad);
-    int up = !!(pad.buttons & SCE_CTRL_UP), down = !!(pad.buttons & SCE_CTRL_DOWN);
-    int left = !!(pad.buttons & SCE_CTRL_LEFT), right = !!(pad.buttons & SCE_CTRL_RIGHT);
+    const unsigned buttons = pad.buttons & ~pad_hidden;
+    int up = !!(buttons & SCE_CTRL_UP), down = !!(buttons & SCE_CTRL_DOWN);
+    int left = !!(buttons & SCE_CTRL_LEFT), right = !!(buttons & SCE_CTRL_RIGHT);
     out->axis[0] = left != right ? (left ? -32768 : 32767) : stick(pad.lx);
     out->axis[1] = stick(pad.ly);
     int ry = (int)pad.ry - 128;                 /* up is negative */
     int16_t gas = pedal(-ry), brake = pedal(ry);
-    out->axis[2] = pad.buttons & SCE_CTRL_RTRIGGER ? 32767 : gas;
-    out->axis[5] = pad.buttons & SCE_CTRL_LTRIGGER ? 32767 : brake;
+    out->axis[2] = buttons & SCE_CTRL_RTRIGGER ? 32767 : gas;
+    out->axis[5] = buttons & SCE_CTRL_LTRIGGER ? 32767 : brake;
     /* the right stick is the pedals only: not passed on as a stick */
     for (int b = 0; b < 10; b++)
-        out->button[b] = BUTTONS[b] && (pad.buttons & BUTTONS[b]) ? 1 : 0;
+        out->button[b] = BUTTONS[b] && (buttons & BUTTONS[b]) ? 1 : 0;
     out->hat = HAT[1 - up + down][1 - left + right];
     return 1;
 }

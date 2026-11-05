@@ -71,7 +71,14 @@ a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 switches for paths written while the console was away (2026-11-04), all on
 by default: `sound` (the sound), `scratch` (vertices written straight into
 vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build
-misbehaves, to tell which. `catchup` is **off** by default on the Vita
+misbehaves, to tell which. Picture switches of the fast builds (owner, 2026-11-05, on by default there,
+never in exact builds or parity checks): `uv_clamp` (a draw whose texture
+coordinates stay within [0, 1] is clamped at the edge: no line from the
+texture's opposite side at quads' borders when the picture is larger than
+640x480), `ckey_fix` (colour-keyed textures are premultiplied as converted:
+the shader divides by alpha, no dark halo at their edges), `mipmaps` (2
+trilinear, 1 nearest level, 0 none; power-of-two textures only).
+`catchup` is **off** by default on the Vita
 (owner, 2026-11-05; `catchup=1` puts it back): the game's gate runs up to 4
 steps without drawing when a frame is late; without it every step is drawn
 and a slow frame slows the game instead (platform/common/harness.c). The
@@ -156,6 +163,15 @@ where it first differs, as information. Between two Vita builds, `diff`
 compares the traces: an exact optimisation keeps them equal.
 `study/tools/arm_static.py` counts, without the console, what the ARM code of
 chosen functions does (memmove of the x87 stack, global registers, VFP).
+
+## Screenshots (the diagnostics app)
+
+In the diagnostics app (any measuring build, SRCH90002), START and SELECT pressed
+together write the picture on the screen to
+`ux0:data/sr2/port/screenshots/shot_NNNN.bmp` (the display's buffer as shown, 24-bit
+BMP; `[shot]` lines in sr2.log). They accumulate during a run; the folder's `shot_*.bmp`
+are removed at each start of the app. The game does not see that START+SELECT press;
+the frame of the copy is marked as a diagnostic's (bench `diag` column).
 
 ## When it freezes
 

@@ -65,6 +65,11 @@ static GLint u_blit_tex;
 #define MAX_TEX GFXGL_MAX_TEX
 static GLuint textures[MAX_TEX];        /* hal id -> GL name; id 0 unused */
 static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (the format has alpha) */
+/* fast builds (2026-11-05, owner: the menus' and the scenery's edges):
+ * tex_keyonly, every texel opaque or (0,0,0,0): a colour-keyed texture of a
+ * format without alpha, as src/dx6 converts it, which is therefore
+ * premultiplied (case CKEY 3 below); tex_mip, its mipmaps were made */
+static uint8_t tex_keyonly[MAX_TEX], tex_mip[MAX_TEX];
 
 /* The GL state a draw leaves, so that the next draw only sets what differs
  * (owner, 2026-11-02: vitaGL is the bottleneck at 16:9). The same state at
@@ -103,6 +108,30 @@ typedef struct {
 static scene_prog mainp;                                    /* the one program with every case */
 static const scene_prog *cur_p;                             /* the one in use */
 static int16_t tex_param[MAX_TEX][3];                       /* mag, min, wrap: -1 unknown */
+#ifdef SR2_FAST_INACCURACY
+typedef void (*genmip_fn)(GLenum);
+static genmip_fn p_genmip;                                  /* glGenerateMipmap, when the context has it */
+static int mip_mode(void)
+{
+    static int m = -1;
+    if (m < 0) {
+        m = hal_option("mipmaps", 2);
+        m = m < 0 || m > 2 ? 0 : m;
+        fprintf(stderr, "[gfx] mipmaps: %s\n", m == 2 ? "trilinear" : m == 1 ? "the nearest level" : "off (options)");
+    }
+    return m;
+}
+
+/* `ckey_fix` (hal_option, 1 by default): a colour-keyed texture's edges
+ * without the dark halo (case CKEY 3) */
+static int ckey_fix(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("ckey_fix", 1) != 0;
+    return on;
+}
+#endif
 
 /* the held opaque draws (SR2_FAST_INACCURACY), drawn before anything else */
 #ifdef SR2_FAST_INACCURACY
@@ -264,6 +293,11 @@ static int current(void)
 #define LOAD(type, name) if (!(*(void **)&p_##name = gl_host_proc(#name))) { fprintf(stderr, "[gfx] no %s\n", #name); return 0; }
         GL_FUNCS(LOAD)
         fprintf(stderr, "[gfx] %s, %s\n", (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER));
+#ifdef SR2_FAST_INACCURACY
+        *(void **)&p_genmip = gl_host_proc("glGenerateMipmap");     /* optional: no mipmaps without it */
+        if (!p_genmip)
+            fprintf(stderr, "[gfx] no glGenerateMipmap: no mipmaps\n");
+#endif
         prog = program(VS, FS);
         blit_prog = program(BLIT_VS, BLIT_FS);
         main_uniforms();
@@ -319,14 +353,34 @@ void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_
         return;
     if (!textures[id])
         glGenTextures(1, &textures[id]);
-    int alpha = 0;
-    for (int i = 0; i < w * h && !alpha; i++)
-        alpha = rgba[4 * i + 3] != 255;
+    int alpha = 0, keyonly = 1;
+    for (int i = 0; i < w * h; i++) {
+        const uint8_t *px = rgba + 4 * i;
+        if (px[3] != 255) {
+            alpha = 1;
+            if (px[3] || px[0] || px[1] || px[2])
+                keyonly = 0;
+        }
+    }
     tex_alpha[id] = (uint8_t)alpha;
+    tex_keyonly[id] = (uint8_t)(alpha && keyonly);
     forget_texture(id);
     glBindTexture(GL_TEXTURE_2D, textures[id]);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
+    tex_mip[id] = 0;
+#ifdef SR2_FAST_INACCURACY
+    /* `mipmaps` (hal_option; owner, 2026-11-05; 2 by default: trilinear, 1 the
+     * nearest level, 0 none): the smaller levels made by the GPU's library
+     * for the textures with power-of-two sides (the game's; not the .bg
+     * pictures), used when the game asks for a linear minification. A
+     * colour-keyed texture is premultiplied (its keyed texels (0,0,0,0)), so
+     * the levels' averages keep its colours (case CKEY 3 divides them back). */
+    if (mip_mode() && p_genmip && w > 1 && h > 1 && !(w & (w - 1)) && !(h & (h - 1))) {
+        p_genmip(GL_TEXTURE_2D);
+        tex_mip[id] = 1;
+    }
+#endif
 }
 
 void gfxgl_texture_free(int id)
@@ -534,6 +588,9 @@ static const char *FS_V =
     "  if (t.a < 0.5 && t.r + t.g + t.b < 0.02) discard;\n"
     "#elif CKEY == 2\n"
     "  if (t.a < 0.5 && t.r + t.g + t.b < 0.02) t.a = 0.0;\n"
+    "#elif CKEY == 3\n"
+    "  if (t.a < 0.5) discard;\n"
+    "  t.rgb /= t.a;\n"
     "#endif\n"
     "#if TALPHA\n"
     "  float ta = t.a;\n"
@@ -572,7 +629,7 @@ static int case_of(const hal_draw_state *s, int t)
 {
     const int b = s->tex_blend;
     const int bclass = b <= 1 || b == 7 ? 0 : b == 2 ? 1 : b == 3 ? 2 : b == 4 ? 3 : b >= 8 ? 4 : 5;
-    const int ckey = t && s->colorkey ? (PROF_ABL(PROF_ABL_NODISCARD) ? 2 : 1) : 0;
+    const int ckey = t && s->colorkey ? (PROF_ABL(PROF_ABL_NODISCARD) ? 2 : tex_keyonly[t] && ckey_fix() ? 3 : 1) : 0;
     const int fog = PROF_ABL(PROF_ABL_NOFOG) ? 0 : s->fog > 2 ? 2 : s->fog;
     const int xmode = s->xform > 2 ? 2 : s->xform;
     return (t ? 1 : 0) | ckey << 1 | (t && tex_alpha[t] ? 1 : 0) << 3 | (t ? bclass : 0) << 4 |
@@ -694,7 +751,9 @@ static scene_prog *build_case(int key)
  * first start makes (gfxgl_compile_all); any other is made at its first draw */
 static const uint16_t KNOWN_CASES[] = { 0x001, 0x24b1, 0x2531, 0x2539, 0x25b1, 0x25bb, 0x431, 0x4b1, 0x4b9, 0x500, 0x531,
                                         0x539, 0x53b, 0x580, 0x5b1, 0x5b9, 0x5bb, 0x800, 0x839, 0x83b, 0x880, 0x8b1,
-                                        0x8b9, 0x8bb };
+                                        0x8b9, 0x8bb,
+                                        /* the colour-keyed cases with the edges' fix (CKEY 3, 2026-11-05) */
+                                        0x53f, 0x5bf, 0x83f, 0x8bf, 0x25bf };
 
 static uint32_t shaders_hash(void)
 {
@@ -874,6 +933,10 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         }
         int16_t mag = s->tex_linear_mag && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
         int16_t min = s->tex_linear_min && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
+#ifdef SR2_FAST_INACCURACY
+        if (tex_mip[t] && min == GL_LINEAR)
+            min = mip_mode() == 2 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST;
+#endif
         int16_t wrap = s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE;
         int16_t *tp = tex_param[t];
         if (tp[0] != mag)

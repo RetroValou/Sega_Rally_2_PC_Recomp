@@ -1035,3 +1035,72 @@ p99, with and without the frames a diagnostic slowed, the slowest 250-step slice
   millisecond of the next frame), shown by `hot_spikes.py` next to the average frame's calls.
   Then: more calls in a slow frame = more objects drawn (the dense sections: a draw-distance or
   per-object cost lever), the same calls = each costs more (a routine to rewrite).
+
+## run29 on the console (the tail probe, `buffers` 2) ✅
+
+traces/vita_probe_2026-11-05/run29 (+ run29_log, hot29.txt), sr2_diag of 123dd8a's tree
+(« 95255b9+changes » in sr2.log: built before the commit), race 2500-15000, traces equal to
+run28. sr2.log: `[hal] 2 display buffers`, msaa 4x straight on the display; options.txt had
+no line set (no `[opt]` line).
+
+| | run28 (3 buffers) | run29 (2 buffers) |
+|---|---|---|
+| frame mean / p50 / p95 (ms) | 14.36 / 13.88 / 16.77 | 14.44 / 13.84 / 16.68 |
+| render wait mean (ms) | 0.05 | 0.05 |
+| over 16.67 ms without diag frames / p99 | 4.7 % / 18.34 | 4.2 % / 18.10 |
+| diag frames | 312 (inferred) | 124 (the `diag` column) |
+
+- `buffers=2` changes nothing measurable in lockstep (render wait 0.05 ms either way); its
+  point is one frame less of latency in play, which the bench does not see. Kept at 2.
+- **What the slow frames are** (run29, race 2500-15000, diag frames out, 512 of 12 364):
+  - 489 are the drawing: draw median 12.6 ms against 9.5 in the other frames, gate 4.0
+    against 3.6. They are just over: **median 0.6 ms over 16.67, p75 1.2, p90 2.2**. A cut of
+    ~1 ms in the dense slices would remove more than half of them, ~2 ms about nine in ten.
+  - 23 are in the gate, of which the long ones are the bench's own clock: at a few points the
+    game re-bases its frame timer and the gate's spin (`0x4287a0`, QueryPerformanceCounter)
+    then reads the lockstep clock one tick at a time through a whole budget (166 666 reads at
+    10 MHz, ~175 ms on the console: steps 7987, 8303, 13516, 13787; hot window 20: 23 812
+    calls of 0x4287a0 per slow frame). In play the spin waits on the real clock: not a cost of
+    the game. Others are stage loads (5974-6156 with a 1.34 s frame, 10911-11093).
+- **The hot probe's calls (`c` lines, new):** in a slow frame the game draws **~50 % more
+  meshes**: MGameGL 0x1000db40 / 0x1000d440 and MGameD3D 0x10005170 194-219 calls against
+  132-141 (windows 5-14, 17-26); MGameGL 0x1000fa80, 0x1000cbe0, 0x1000c850 alike. The cost
+  per call is about the same. So the slow frames are the dense scenery's object count, not a
+  routine that gets dearer. Per extra mesh ~40 µs of core 0: the draw chain (db40 → d440 →
+  5170 → DrawIndexedPrimitive's native front end: rec, vcopy, lcmp) ~10-15 µs, and the scene
+  walk's per-object code (exe 0x47bed0 +1.6 ms incl in a slow frame, 0x46cfc0 +0.7,
+  0x45e2f0 +0.35, the visibility loop 0x452570 +0.4-1.3 own).
+- **Where to cut, by what a slow frame adds** (each 🔶 until measured):
+  1. The lit meshes' copies. With `light_shader` the GPU lights the vertices, yet core 0 still
+     copies each lit mesh into MGameGL's output array (hle_cce0's memmove), then into the
+     draw (vcopy: 67-177 KB a frame in run29's [freeze] lines, more on course 2) and compares
+     it with its source (lcmp 0.2-0.5 ms). The source is the model's own data (89-99 %
+     unchanged): freezing the lit meshes as the pre-lit ones are (their source, not the
+     output array) would take vcopy and lcmp off core 0 for most of them: ~0.5-1 ms a frame,
+     more in the dense slices where the count grows. Fast builds, picture only.
+  2. The draw chain per mesh: MGameGL 0x1000db40 as Game HLE (it picks the mesh type, sets
+     the matrix and calls d440: lifted-call overhead ~200 calls a slow frame), and the
+     DrawIndexedPrimitive front end's `rec` (0.36-0.41 ms). 8 HLE slots left.
+  3. The scene walk's per-object code: exe 0x46cfc0 (shown removable with equal traces,
+     2026-11-02: graphics only) and 0x45e2f0 as HLE; 0x47bed0's own time.
+  4. General: pcrecomp's lighter calls (B3), every lifted call cheaper.
+  5. The bench: mark the frames in which the gate spun more than a few reads (a `spin`
+     column) so its re-bases stop counting as slow frames.
+
+## The textures' edges and mipmaps (fast builds, 2026-11-05 evening) ✅ on Linux
+
+Owner: lines on the borders of transparent textures, a dark halo at keyed edges, lines on a
+menu logo; mipmaps wanted. Built (src/dx6/README.md « The textures' edges and mipmaps »):
+`uv_clamp`, `ckey_fix` (keyed textures are premultiplied as converted: the shader divides by
+alpha), `mipmaps` (2 trilinear). Checked on Linux, build/linux_fast (FAST=1 GAMEHLE=1), at
+1280x720 (build/res_test scenarios), full-size shots (harness `SR2H_FULLSHOT=1`, new):
+- menus (traces/gx0_menus720 → gx1_menus720): trace equal, 11/11 full shots **identical**:
+  the menus' pictures do not go through these paths on Linux (the .bg pictures are one quad
+  already clamped; the backgrounds are written through the back buffer). The owner's lines
+  on a menu logo on the Vita are **not explained yet**: a console screenshot is needed.
+- arcade (traces/gx0_arcade720 → gx1_arcade720): trace equal over 16 417 steps (picture
+  only); full shots RMSE 2.2-5.7 % (mipmaps: distant textures smoother); by eye: the stray
+  red texels on the trees' borders gone, distant fences and grass less noisy, keyed edges
+  a little softer.
+On the console: not run yet (sr2_diag of this evening on the card; the programs' list now has
+the five CKEY 3 cases, so the first start makes the programs again once).

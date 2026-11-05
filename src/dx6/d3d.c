@@ -1130,6 +1130,34 @@ static inline __attribute__((always_inline)) void copy_fields(hal_vertex *o, con
     }
 }
 
+/* `uv_clamp` (hal_option, 1 by default; owner, 2026-11-05): a draw whose
+ * texture coordinates all lie within [0, 1] samples its texture clamped to
+ * the edge instead of wrapped (Direct3D's default address mode, which the
+ * game leaves on). Drawn larger than the game's 640x480 (the Vita's sizes),
+ * bilinear filtering at such a quad's border mixed in the texels of its
+ * opposite side: a line at the seams of the menus' tiled pictures and on the
+ * borders of the scenery's sprites. At 640x480 the samples fall on texel
+ * centres and both modes give the same picture. Picture only. */
+static int uv_clamp_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("uv_clamp", 1) != 0;
+    return on;
+}
+
+static int uv_inside(const uint8_t *p, uint32_t nv, uint32_t stride)
+{
+    const float lo = -1.0f / 1024.0f, hi = 1.0f + 1.0f / 1024.0f;
+    for (uint32_t i = 0; i < nv; i++, p += stride) {
+        float uv[2];
+        memcpy(uv, p, sizeof uv);
+        if (!(uv[0] >= lo && uv[0] <= hi && uv[1] >= lo && uv[1] <= hi))     /* NaN: outside */
+            return 0;
+    }
+    return 1;
+}
+
 #define COPY_CASE(k) \
     case k: copy_fields(o, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot); break
 static void copy_all(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stride, uint32_t fvf, uint32_t pos,
@@ -1372,6 +1400,8 @@ static void draw_run(const void *data)
         v = vbuf;
     hal_draw_state st = j->s;
     shader_xform(j, &st);
+    if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() && uv_inside(raw + off_tex, j->nv, j->stride))
+        st.tex_wrap = 0;
     if (on_gpu) {
         float *n = v == vbuf ? nrm_buf : (float *)(void *)(v + j->nv);
         for (uint32_t i = 0; i < j->nv; i++)

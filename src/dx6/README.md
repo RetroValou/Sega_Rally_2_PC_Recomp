@@ -47,6 +47,21 @@ made or released (a stage load). arcade: 60-180 KB a frame not copied,
 1 000-1 200 meshes a course; SALU 1 545 (2.9 MB kept); traces and shots equal
 to `freeze=0`. `SR2_FZ_HIDE=1` (a diagnostic) leaves the changed ones undrawn.
 
+The textures' edges and mipmaps (fast builds, on by default; owner 2026-11-05,
+« lines on the edges of transparent textures, a dark halo »; picture only):
+- `uv_clamp`: a draw whose texture coordinates all lie within [0, 1] (to 1/1024)
+  is sampled clamped to the edge instead of wrapped (Direct3D's default address
+  mode, which the game leaves on); larger than 640x480, bilinear filtering at
+  such a quad's border mixed in the texels of its opposite side (d3d.c draw_run).
+- `ckey_fix`: a colour-keyed texture of a format without alpha is converted with
+  its keyed texels (0,0,0,0) and every other opaque, i.e. premultiplied; its draws
+  (case CKEY 3 of platform/gl/gfx_gl.c) discard below alpha 0.5 and divide the
+  colour by alpha: the filtered edge keeps the texel's colour instead of fading
+  to black. Draws without the colour key are unchanged (keyed texels black).
+- `mipmaps` (2 trilinear, 1 the nearest level, 0 none): the levels made by
+  glGenerateMipmap for power-of-two textures, used when the game asks for a
+  linear minification; premultiplied keyed textures average without a halo.
+
 The Vita's `msaa` option (2 or 4, 4 by default since 2026-11-05, owner; 0 as
 before): vitaGL's display multisampled, and a race's frames (a frame that
 starts by clearing the whole picture and follows one with 3D draws) drawn

@@ -191,16 +191,26 @@ kept out of the hot probe's slow profile and flagged in bench.csv (`diag`); the 
 calls per function in slow frames (`c` lines, hot_spikes.py shows them); `vita_bench.py
 report/diff` print a `tail:` block. `buffers` compiles (declared in vitaGL.h).
 
-**State at the end:** the diagnostics package (fast hot probe + bench, `buffers` 2 by default,
-the option fix, the tail probe) built and on the card as ux0:/sr2_diag.vpk (sha256 34f10751…,
-checked). **The release is not rebuilt** (owner: not yet): ux0:/sr2.vpk is still dbbbff7's.
+**Later the same evening:** run29 read (the tail probe, `buffers` 2): `buffers` changes
+nothing in lockstep; slow frames are the dense scenery drawing ~50 % more meshes (calls
+194-219 against 132-141, same cost per call), median 0.6 ms over budget, p90 2.2; the ~175 ms
+gate frames are the bench's lockstep clock (the gate's spin reads it a tick at a time after a
+timer re-base), not the game. Levers ranked in study/vita-optimisation.md « run29 » (the lit
+meshes' copies first). Graphics (owner): `uv_clamp`, `ckey_fix`, `mipmaps` in fast builds, on
+by default; Linux at 1280x720: traces equal, menus identical, race shots smoother (same file,
+« The textures' edges and mipmaps »). The owner's lines on a menu logo are not reproduced on
+Linux: a console screenshot is needed. Diagnostics app: START+SELECT screenshots to
+ux0:data/sr2/port/screenshots/ (emptied at start). Harness: `SR2H_FULLSHOT=1` full-size shots.
 
-**Next, in order:** the owner runs the new sr2_diag on `arcade` (bench) → run29: `vita_bench.py
-diff run28 run29` (buffers 2: render wait, frame; traces equal), `tail:` without diag frames,
-`hot_spikes.py` on race windows only (no ReadFile: exclude the stage-load windows) to see if the
-slow frames draw more objects (calls up) or pay more per object; then the release when the
-owner asks; then pcrecomp's lighter calls (B3, last, owner). Kept as ideas, not to do now: the
-inexact vertex cache (risky), mipmaps, supersampling, Cg shaders compiled on core 2.
+**State at the end:** sr2_diag (fast hot probe + bench, graphics fixes, screenshots) on the
+card as ux0:/sr2_diag.vpk (sha256 5f2358a2…, checked). The release is still dbbbff7's (owner:
+not rebuilt yet).
+
+**Next, in order:** the owner runs the new sr2_diag: a bench (run30: graphics fixes' GPU cost
+against run29, traces equal) and by hand, with START+SELECT on the menu logo's lines; then
+the lit meshes' freeze (run29's first lever); the release when the owner asks; pcrecomp's
+lighter calls (B3, last). Kept as ideas, not to do now: the inexact vertex cache (risky),
+supersampling, Cg shaders compiled on core 2.
 
 ## Next, in order
 
