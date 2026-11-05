@@ -181,9 +181,33 @@ void gl_host_size(int *w, int *h)
     *w = VITA_SCREEN_W, *h = VITA_SCREEN_H;
 }
 
+/* vitaGL's own memory (owner, 2026-11-05: how much room for larger
+ * textures?). sceKernelGetFreeMemorySize says little once vitaGL has taken
+ * the rest of the memory for its pools; vglMemFree says what is left in
+ * them. At the first present, then every 1 800 (~30 s), with the lowest
+ * seen since the start. The render thread's: vitaGL's allocator is its. */
+static void mem_report(void)
+{
+    static unsigned presents;
+    static size_t low[3] = { (size_t)-1, (size_t)-1, (size_t)-1 };
+    static const vglMemType KIND[3] = { VGL_MEM_VRAM, VGL_MEM_RAM, VGL_MEM_PHYCONT };
+    size_t f[3];
+    for (int k = 0; k < 3; k++) {
+        f[k] = vglMemFree(KIND[k]);
+        if (f[k] < low[k])
+            low[k] = f[k];
+    }
+    if (presents++ % 1800)
+        return;
+    fprintf(stderr, "[mem] vitaGL free: vram %.1f of %.1f MB, ram %.1f of %.1f MB, phycont %.1f of %.1f MB | lowest vram %.1f ram %.1f phycont %.1f\n",
+            f[0] / 1048576.0, vglMemTotal(VGL_MEM_VRAM) / 1048576.0, f[1] / 1048576.0, vglMemTotal(VGL_MEM_RAM) / 1048576.0,
+            f[2] / 1048576.0, vglMemTotal(VGL_MEM_PHYCONT) / 1048576.0, low[0] / 1048576.0, low[1] / 1048576.0, low[2] / 1048576.0);
+}
+
 void gl_host_swap(void)
 {
     vglSwapBuffers(GL_FALSE);
+    mem_report();
 }
 
 /* ux0:data/sr2/port/options.txt, lines `name=0` or `name=1`: switches for the
