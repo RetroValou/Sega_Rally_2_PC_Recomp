@@ -550,6 +550,7 @@ static GLuint compile_checked(GLenum kind, const char *defs, const char *body)
  * file (gl_host_program_path): read once, a new one appended */
 static uint8_t listed[1 << 14];
 static int list_read;
+static int cache_expected;                      /* the marker matched: programs should come from the cache */
 
 static int program_list(int *keys, int max)
 {
@@ -634,8 +635,33 @@ static scene_prog *build_case(int key)
     const long ms = (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L;
     if (++made <= 64)
         fprintf(stderr, "[gfx] program for case 0x%03x made in %ld ms (%d so far)\n", key, ms, made);
+    if (cache_expected && ms > 150) {           /* compiled, not loaded: the platform's cache lost it */
+        const char *mark = gl_host_shaders_marker();
+        if (mark && !remove(mark))
+            fprintf(stderr, "[gfx] the shader cache had lost case 0x%03x: every program made again at the next start\n", key);
+        cache_expected = 0;
+    }
     program_made(key);
     return P;
+}
+
+/* the drawing cases of the game's screens and races (fast builds), as the
+ * console's runs listed them (programs_<title>.txt, 2026-11-05): the programs a
+ * first start makes (gfxgl_compile_all); any other is made at its first draw */
+static const uint16_t KNOWN_CASES[] = { 0x001, 0x24b1, 0x2531, 0x2539, 0x25b1, 0x25bb, 0x431, 0x4b1, 0x4b9, 0x500, 0x531,
+                                        0x539, 0x53b, 0x580, 0x5b1, 0x5b9, 0x5bb, 0x800, 0x839, 0x83b, 0x880, 0x8b1,
+                                        0x8b9, 0x8bb };
+
+static uint32_t shaders_hash(void)
+{
+    const char *parts[] = { gl_host_shader_head(), LIGHT_FN, VS_V, FS_V };
+    uint32_t h = 2166136261u;
+    for (unsigned i = 0; i < sizeof parts / sizeof parts[0]; i++)
+        for (const char *c = parts[i]; *c; c++)
+            h = (h ^ (uint8_t)*c) * 16777619u;
+    for (unsigned i = 0; i < sizeof KNOWN_CASES / sizeof KNOWN_CASES[0]; i++)
+        h = (h ^ KNOWN_CASES[i]) * 16777619u;
+    return h;
 }
 
 static int variants_on(void)
@@ -656,6 +682,56 @@ static const scene_prog *program_for(const hal_draw_state *s, int t)
 
 /* the programs a former start made (program_list), made now: at the
  * first loading picture (hal_gfx_prewarm), on the thread that draws */
+int gfxgl_compile_all(void (*progress)(int done, int total))
+{
+    const char *mark = gl_host_shaders_marker();
+    if (!mark || !current() || !variants_on())
+        return 0;
+    const uint32_t h = shaders_hash();
+    unsigned have = 0;
+    FILE *f = fopen(mark, "r");
+    if (f) {
+        if (fscanf(f, "%x", &have) != 1)
+            have = 0;
+        fclose(f);
+    }
+    if (f && have == h) {
+        cache_expected = 1;
+        return 0;
+    }
+    int keys[256 + sizeof KNOWN_CASES / sizeof KNOWN_CASES[0]], n = 0;
+    for (unsigned i = 0; i < sizeof KNOWN_CASES / sizeof KNOWN_CASES[0]; i++)
+        keys[n++] = KNOWN_CASES[i];
+    int listed[256];
+    const int m = program_list(listed, 256);    /* and the ones a former start drew */
+    for (int i = 0; i < m; i++) {
+        int dup = 0;
+        for (int k = 0; k < n; k++)
+            dup |= keys[k] == listed[i];
+        if (!dup)
+            keys[n++] = listed[i];
+    }
+    fprintf(stderr, "[gfx] the drawing programs made once (%s): %d\n", f ? "the shaders changed" : "first start", n);
+    struct timespec t0, t1;
+    clock_gettime(CLOCK_MONOTONIC, &t0);
+    for (int i = 0; i < n; i++) {
+        if (progress)
+            progress(i, n);
+        build_case(keys[i]);
+    }
+    if (progress)
+        progress(n, n);
+    forget();
+    clock_gettime(CLOCK_MONOTONIC, &t1);
+    fprintf(stderr, "[gfx] %d programs made in %ld ms\n", n, (t1.tv_sec - t0.tv_sec) * 1000L + (t1.tv_nsec - t0.tv_nsec) / 1000000L);
+    if ((f = fopen(mark, "w"))) {
+        fprintf(f, "%08x\n", h);
+        fclose(f);
+    }
+    cache_expected = 1;
+    return 1;
+}
+
 void gfxgl_prewarm(void)
 {
     static int done;
@@ -686,6 +762,12 @@ static const scene_prog *program_for(const hal_draw_state *s, int t)
 
 void gfxgl_prewarm(void)
 {
+}
+
+int gfxgl_compile_all(void (*progress)(int done, int total))
+{
+    (void)progress;
+    return 0;
 }
 #endif
 

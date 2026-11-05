@@ -51,6 +51,13 @@ PINS = {
                "dca4b9d143290d78ec043131a19be36c78cdc7b5"),  # 2026-10-07
 }
 
+# Dear ImGui (MIT): the PS Vita's own screens (platform/vita/ui.cpp: the shader
+# compilation's progress at a first start); sources only, compiled by
+# platform/vita/Makefile. The same commit as daytona-arcade-recomp's menu.
+IMGUI = ("https://github.com/ocornut/imgui.git", "f1cc2ae15e53a861a874c3034aae6798fde194ab")  # v1.92.9b
+IMGUI_DEST = ROOT / "extern" / "imgui"
+
+
 # vitaGL's make flags, chosen for platform/gl/gfx_gl.c (what it calls and what it
 # never calls). Each one checked against the code; the reason beside it.
 PROFILES = {
@@ -234,6 +241,14 @@ def main() -> int:
     stamp = json.loads(stamp_file.read_text()) if stamp_file.is_file() else None
     want = wanted(args.profile)
     have = (prefix / "lib" / "libvitaGL.a").is_file()
+    if not args.check:
+        try:
+            if git_head(IMGUI_DEST) != IMGUI[1]:
+                say(f"fetch Dear ImGui {IMGUI[1][:8]}")
+            fetch("imgui", IMGUI[0], IMGUI[1], IMGUI_DEST)
+        except (SetupError, subprocess.CalledProcessError) as e:
+            say(f"failed: {e}")
+            return 1
     if args.check:
         if have and stamp == want:
             say(f"ok: vitaGL {want['pins']['vitaGL'][:8]}, profile {args.profile}, in {prefix}")

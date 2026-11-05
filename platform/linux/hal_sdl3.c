@@ -180,6 +180,11 @@ const char *gl_host_program_path(void)        /* gl_host.h: none unless SR2_PROG
     return p && *p ? p : NULL;
 }
 
+const char *gl_host_shaders_marker(void)      /* gl_host.h: no start-up compilation here */
+{
+    return NULL;
+}
+
 const char *gl_host_shader_head(void)
 {
     return ctx_es ? "#version 100\nprecision highp float;\n" : "#version 120\n";

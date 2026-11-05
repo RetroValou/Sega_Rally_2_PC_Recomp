@@ -19,5 +19,11 @@ void gfxgl_read(uint8_t *rgba);
 void gfxgl_write(const uint8_t *rgba);
 void gfxgl_present(void);
 void gfxgl_prewarm(void);
+/* at a first start (gl_host_shaders_marker missing, or written for other
+ * shaders' text): every known drawing program made now, progress(done, total)
+ * after each (a screen of the platform's), then the marker written; 1 when it
+ * ran. Later, a program the platform's shader cache had lost (made slowly)
+ * removes the marker, so that the next start makes them all again. */
+int gfxgl_compile_all(void (*progress)(int done, int total));
 
 #endif

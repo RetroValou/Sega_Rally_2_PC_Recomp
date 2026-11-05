@@ -15,6 +15,7 @@ ROOT    := ../..
 VITASDK ?= /usr/local/vitasdk
 PREFIX  := $(VITASDK)/bin/arm-vita-eabi-
 CC      := $(PREFIX)gcc
+CXX     := $(PREFIX)g++
 LD      := $(PREFIX)ld
 OBJCOPY := $(PREFIX)objcopy
 PCR     := $(ROOT)/extern/pcrecomp/runtime
@@ -120,6 +121,11 @@ OBJS     += $(if $(PROBE_DEF),$(OBJ)/hotprobe.o)
 OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS     += $(if $(filter 1,$(GPUPROF)),$(OBJ)/vgl_log.o)
+# the Vita's own screens (ui.cpp) on Dear ImGui (extern/imgui, scripts/setup_vita.py)
+IMGUI    := $(ROOT)/extern/imgui
+IMGUI_O  := $(OBJ)/imgui/imgui.o $(OBJ)/imgui/imgui_draw.o $(OBJ)/imgui/imgui_tables.o $(OBJ)/imgui/imgui_widgets.o
+OBJS     += $(OBJ)/ui.o $(IMGUI_O)
+UI_CXX   := -std=gnu++17 $(HOSTOPT) $(ARCH) -fno-exceptions -fno-rtti -fno-threadsafe-statics -DIMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
 WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
 VGLWRAP  := -Wl,--wrap=sceClibPrintf
 PROFLD   := $(if $(PROF_DEF),$(WRAPS)) $(if $(filter 1,$(GPUPROF)),$(VGLWRAP))
@@ -140,7 +146,7 @@ $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
 $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 	$(VITASDK)/bin/vita-mksfoex -s TITLE_ID=$(TITLE_ID) -d ATTRIBUTE2=12 "$(TITLE)" $(OUT)/param.sfo
-	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< $@
+	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< -a $(IMGUI)/LICENSE.txt=licenses/imgui.txt $@
 
 # the exe's lift
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(OUT)/lift.flag $(if $(GHLE_DEF),$(GHLE_H))
@@ -221,6 +227,13 @@ $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omi
 $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' -c $< -o $@
+
+$(OBJ)/imgui/%.o: $(IMGUI)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(UI_CXX) -w -I$(IMGUI) -c $< -o $@
+$(OBJ)/ui.o: ui.cpp $(IMGUI)/imgui.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(UI_CXX) -Wall -Wextra $(VGL_INC) -I$(IMGUI) -c $< -o $@
 
 $(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
 	@mkdir -p $(dir $@)

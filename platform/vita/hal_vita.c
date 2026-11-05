@@ -12,6 +12,7 @@
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
 #include "gl_host.h"
+#include "gfx_gl.h"
 #include "prof.h"
 #include "vita.h"
 
@@ -64,6 +65,15 @@ static void shader_cache_folders(void)
     }
 }
 
+/* ui.cpp: « Loading shaders... » and its bar (Dear ImGui) */
+void sr2_ui_progress(int done, int total);
+void sr2_ui_done(void);
+
+const char *gl_host_shaders_marker(void)
+{
+    return PORT_DIR "/shaders_" SR2_TITLE_ID ".ok";
+}
+
 const char *gl_host_program_path(void)
 {
     return PORT_DIR "/programs_" SR2_TITLE_ID ".txt";
@@ -105,6 +115,11 @@ int hal_init(const char *title)
     if (sceKernelGetFreeMemorySize(&fm) >= 0)
         fprintf(stderr, "[hal] free memory: main %d KB, cdram %d KB, phycont %d KB\n", fm.size_user >> 10,
                 fm.size_cdram >> 10, fm.size_phycont >> 10);
+    /* a first start, or shaders changed by an update: every drawing program
+     * made now, once, with a progress screen (vitaGL then keeps them in its
+     * cache on the card) */
+    if (gfxgl_compile_all(sr2_ui_progress))
+        sr2_ui_done();
     return 0;
 }
 

@@ -978,6 +978,7 @@ typedef struct {
     uint32_t hdr;                       /* this header's bytes in the job: the vertices follow */
     uint32_t light;                     /* d3d_defer_light's generation to light the vertices with, or 0 */
     uint32_t fz_id, fz_mode;            /* the frozen scenery (below): 1 keep these vertices as fz_id, 2 draw fz_id's */
+    uint32_t fz_epoch;                  /* the stage the id belongs to (fz_reset) */
     uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
     float vx, vy, vw, vh, clip[4];
     float wvp[16], wv[16], world[16];
@@ -1156,8 +1157,12 @@ typedef struct {
     uint8_t used, mobile;
 } fz_ent;
 static fz_ent fz_tab[FZ_TAB];                   /* the game's thread */
-static uint32_t fz_frame, fz_next = 1;
-static volatile uint8_t fz_dirty[FZ_IDS];       /* written by the render thread, read by the game's */
+static uint32_t fz_frame, fz_next = 1, fz_epoch = 1;
+/* written by the render thread, read by the game's: the epoch (fz_reset's
+ * count) of the mark, bit 15 when it is « no room »; a mark of another epoch
+ * is stale (the render thread is a frame late: it may mark an id of the stage
+ * before after the game's thread gave the number to another mesh) */
+static volatile uint16_t fz_dirty[FZ_IDS];
 static struct {                                 /* the render thread */
     uint8_t *raw;
     uint32_t vb, ib, v, i;
@@ -1179,7 +1184,6 @@ static void fz_reset_job(const void *data)       /* the render thread: every cop
     for (uint32_t k = 1; k < FZ_IDS; k++) {
         free(fz_store[k].raw);
         fz_store[k].raw = NULL;
-        fz_dirty[k] = 0;
     }
     fz_bytes = 0;
 }
@@ -1190,6 +1194,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
         return;
     memset(fz_tab, 0, sizeof fz_tab);
     fz_next = 1;
+    fz_epoch = fz_epoch % 0x7FFFu + 1;
     const uint8_t none = 0;
     hal_gfx_job(fz_reset_job, &none, sizeof none);
 }
@@ -1222,12 +1227,14 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     e->last = fz_frame;
     if (e->mobile)
         return;
-    if (e->id && fz_dirty[e->id] == 2) {        /* no room for its copy: copied at every draw, as before */
+    const uint16_t mark = e->id ? fz_dirty[e->id] : 0;
+    const int marked = e->id && (mark & 0x7FFFu) == fz_epoch;
+    if (marked && (mark & 0x8000u)) {           /* no room for its copy: copied at every draw, as before */
         fz_stat.full++;
         e->id = 0, e->mobile = 1;
         return;
     }
-    if (e->id && fz_dirty[e->id]) {             /* its bytes changed: not scenery, copied from now on */
+    if (marked) {                               /* its bytes changed: not scenery, copied from now on */
         fz_stat.dirty++;
         e->id = 0, e->mobile = 1;
         if (fz_stat.dirty <= 32)
@@ -1247,7 +1254,6 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     }
     if (++e->seen >= 3 && fz_next < FZ_IDS) {
         e->id = (uint16_t)fz_next++;
-        fz_dirty[e->id] = 0;
         j->fz_mode = 1, j->fz_id = e->id;
         fz_stat.ids++;
     }
@@ -1264,7 +1270,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     if (j->fz_mode == 1) {                      /* keep a copy (within the budget) */
         uint8_t *c = fz_bytes + vb + ib <= (size_t)budget * 1024 ? (uint8_t *)malloc(vb + ib) : NULL;
         if (!c) {
-            fz_dirty[j->fz_id] = 2;             /* no room: the game's thread copies it as before */
+            fz_dirty[j->fz_id] = (uint16_t)(j->fz_epoch | 0x8000u);   /* no room: the game's thread copies it as before */
             return raw;
         }
         memcpy(c, raw, vb + ib);
@@ -1281,7 +1287,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     /* still the game's bytes? (read while the game's thread may write them:
      * a difference seen by mistake only makes it copied again) */
     if (memcmp(c, hle_ptr(j->fz_v), vb) || (ib && memcmp(c + vb, hle_ptr(j->fz_i), ib))) {
-        if (!fz_dirty[j->fz_id] && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
+        if ((fz_dirty[j->fz_id] & 0x7FFFu) != j->fz_epoch && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
             const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
             uint32_t np = 0, nc = 0, nt = 0;
             for (size_t o = 0; o < vb; o += 32) {
@@ -1292,7 +1298,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
             fprintf(stderr, "[freeze] %u vertices changed: positions %u, colours %u, texture coordinates %u; indices %s\n",
                     (uint32_t)(vb / 32), np, nc, nt, ib && memcmp(c + vb, hle_ptr(j->fz_i), ib) ? "changed" : "same");
         }
-        fz_dirty[j->fz_id] = 1;
+        fz_dirty[j->fz_id] = (uint16_t)j->fz_epoch;
     }
     return c;
 }
@@ -1564,7 +1570,7 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     j->hdr = (uint32_t)head;
 #ifdef SR2_FAST_INACCURACY
     fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);
-    j->fz_v = verts, j->fz_i = idx;
+    j->fz_v = verts, j->fz_i = idx, j->fz_epoch = fz_epoch;
     if (j->fz_mode == 3) {                      /* SR2_FZ_HIDE: not drawn */
         PROF_END(PROF_B_VCOPY, t_vcopy);
         return;

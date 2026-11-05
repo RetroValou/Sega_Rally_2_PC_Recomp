@@ -39,6 +39,9 @@ void gl_host_wake(int who);
  * the next (the Vita: one per app in the port's folder; Linux: SR2_PROGRAM_LIST
  * or none), or NULL */
 const char *gl_host_program_path(void);
+/* the file that says every drawing program was made once with these shaders'
+ * text (gfxgl_compile_all), or NULL: no such start-up step on this platform */
+const char *gl_host_shaders_marker(void);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);
