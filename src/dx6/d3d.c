@@ -39,6 +39,7 @@ static uint32_t cur_vp, cur_tex;        /* viewport object, texture's surface */
 static uint32_t handle_surf[MAX_HANDLES];   /* TEXTUREHANDLE -> surface */
 
 static void mul(const float *a, const float *b, float *r);
+static uint32_t presents;
 #ifdef SR2_FAST_INACCURACY
 static void fz_reset(void);              /* the frozen scenery forgotten (below) */
 #endif
@@ -583,6 +584,16 @@ void d3d_surface_locked(uint32_t s)
         PROF_END(PROF_B_CONV, t_fill);
         return;
     } else {
+        /* SR2_LOCKLOG=1 (a diagnostic): each read back, its present and the
+         * guest function that locked the target */
+        static int lock_log = -1;
+        static uint32_t reads;
+        if (lock_log < 0)
+            lock_log = getenv("SR2_LOCKLOG") != NULL;
+        if (lock_log) {
+            extern uint32_t g_cur_func;
+            fprintf(stderr, "[lock] read back #%u at present %u, locked by guest 0x%08x\n", ++reads, presents, g_cur_func);
+        }
         PROF_BEGIN(t_read);
         hal_gfx_read(target);
         PROF_END(PROF_B_READ, t_read);
@@ -1628,6 +1639,7 @@ void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t
 
 void d3d_present(void)
 {
+    presents++;
     static int vstat_asked;
     if (!vstat_asked) {
         const char *e = getenv("SR2_VSTAT");
