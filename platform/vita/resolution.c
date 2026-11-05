@@ -31,12 +31,12 @@ static const char NAMES_FULL[] = "4\0" "3\0" "16\0" "10\0" "16\0" "9\0" "21\0" "
 static const char NAMES_VITA[sizeof NAMES_FULL] = "4\0" "3\0" "16\0" "9\0" "4\0" "3\0" "16\0" "9\0" "4\0" "3";
 
 static const uint32_t TABLE[10] = { 640, 480, 800, 600, VITA_43_W, VITA_43_H, VITA_SCREEN_W, VITA_SCREEN_H, 0, 0 };
-/* The page's ASPECT RATIO row has five places whatever the groups say (the
- * count is a constant in resolution.asm, lifted as such): the groups
- * alternate, 4:3, 16:9, 4:3, 16:9, 4:3, so each press left or right turns
- * the aspect over (but at the row's two ends). With the four wide groups
- * all 16:9 (until 2026-11-05) a press right could leave the shown value as
- * it was, and coming back to 4:3 took as many presses left (the owner). */
+/* The page's ASPECT RATIO row: two places, 4:3 and 16:9 (the count, a
+ * patch site, set to 2 in options() below). The five groups alternate
+ * 4:3, 16:9, 4:3, 16:9, 4:3 all the same, so that each press still turns
+ * the aspect over if the count could not be set. With the four wide groups
+ * all 16:9 (until 2026-11-05) coming back to 4:3 took as many presses left
+ * as had gone right (the owner). */
 static const uint32_t GROUPS_VITA[10] = { 2, 1, 3, 1, 2, 1, 3, 1, 2, 1 };   /* 4:3 entry 2, 16:9 entry 3, alternating */
 
 /* the first table in [p, p + n), or NULL; its entry count in *entries */
@@ -93,14 +93,26 @@ static void options(uint32_t base, uint32_t span)
     for (uint8_t *q = t - 40 - sizeof NAMES_FULL; q >= img && !aspect; q--)
         if (!memcmp(q, NAMES_FULL, sizeof NAMES_FULL))
             aspect = q;
+    /* the row's five places down to two (owner, 2026-11-05): resolution.asm's
+     * init writes the count with `mov dword [esi + 0x74], 5` at 0x1015431A;
+     * its immediate is a patch site (analysis/Options/patch_sites.txt, pcrecomp
+     * PCR-40), which the lifted code reads from memory: 2 here */
+    static const uint8_t COUNT_INSN[7] = { 0xC7, 0x46, 0x74, 0x05, 0x00, 0x00, 0x00 };
+    const uint32_t count_at = 0x1015431Au - 0x10000000u;
+    int two = 0;
+    if (count_at + sizeof COUNT_INSN <= span && !memcmp(img + count_at, COUNT_INSN, sizeof COUNT_INSN)) {
+        img[count_at + 3] = 2;
+        two = 1;
+    }
     memcpy(t - 40, GROUPS_VITA, sizeof GROUPS_VITA);
     memcpy(t, TABLE, sizeof TABLE);
     memset(names, 0, room);
     memcpy(names, text, (size_t)len);
     if (aspect)
         memcpy(aspect, NAMES_VITA, sizeof NAMES_VITA);
-    fprintf(stderr, "[res] Options.dll: 4:3 = %ux%u, 16:9 = %ux%u%s\n", VITA_43_W, VITA_43_H, VITA_SCREEN_W,
-            VITA_SCREEN_H, aspect ? "" : " (the aspect names not found: shown as the patch has them)");
+    fprintf(stderr, "[res] Options.dll: 4:3 = %ux%u, 16:9 = %ux%u, %s%s\n", VITA_43_W, VITA_43_H, VITA_SCREEN_W,
+            VITA_SCREEN_H, two ? "two aspects" : "five aspects (the count's instruction not as expected)",
+            aspect ? "" : " (the aspect names not found: shown as the patch has them)");
 }
 
 void sr2_vita_module_mapped(const char *stem, uint32_t base, uint32_t span)

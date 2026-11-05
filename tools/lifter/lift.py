@@ -9,6 +9,7 @@ pcrecomp, pinned by scripts/setup.py, with our patches from patches/pcrecomp/).
 Input: the module in games/Raw_Comparison/ (the recompilation target,
 rules.md #12) and analysis/<module>/ only (rules.md #29):
   - seeds.txt: entry points the scans cannot find (C++ exception tables);
+  - patch_sites.txt: imm32 fields the port writes at run time, read from memory;
   - functions.txt, when the module has one: the verified function entries;
     a jump to one of them is lifted as a tail call of its body (PCR-9).
 A DLL is lifted with `--reloc-symbol BASE_<name>` (PCR-13, design D12):
@@ -67,6 +68,9 @@ def main() -> int:
         extra += ["--seed-functions", str(seeds)]
     if catalog.exists():
         extra += ["--tail-call-starts", str(catalog)]
+    patch_sites = ana / "patch_sites.txt"      # immediates the port writes at run time (PCR-40)
+    if patch_sites.exists():
+        extra += ["--patch-sites", str(patch_sites)]
     (out / "lift").mkdir(parents=True, exist_ok=True)
     t0 = time.time()
     with open(out / "lift.log", "w") as log:
