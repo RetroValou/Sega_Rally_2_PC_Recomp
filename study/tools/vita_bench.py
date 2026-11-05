@@ -164,11 +164,65 @@ def table(heads: list[str], cols: list[list[tuple[float, float, float]]]) -> Non
         print(f"{name:<14}" + "".join(f"{c[i][0]:>12.2f}{c[i][1]:>8.2f}{c[i][2]:>8.2f}" for c in cols))
 
 
+SLOW_US = 16667                                 # a 60 Hz frame
+
+
+def tail(run: Path, lo: int, hi: int) -> list[str]:
+    """The slow frames (pre + gate + draw over 16.67 ms): how many, with and
+    without the frames a diagnostic's writing slowed, and the 250-step slices
+    where they bunch. A bench.csv from 2026-11-05 evening on says which frames
+    a diagnostic wrote in (its `diag` column); for an older one they are
+    inferred: the frame numbers modulo 120 (the [prof] window) at which slow
+    frames bunch, three times what an even spread gives."""
+    with open(run / "bench.csv") as f:
+        head = f.readline().strip().split(",")
+        ix = {c: head.index(c) for c in head}
+        rows = []
+        for line in f:
+            p = line.strip().split(",")
+            if len(p) == len(head) and lo <= int(p[ix["step"]]) <= hi:
+                us = int(p[ix["pre_us"]]) + int(p[ix["gate_us"]]) + int(p[ix["draw_us"]])
+                d = int(p[ix["diag"]]) if "diag" in ix else -1
+                rows.append((int(p[ix["frame"]]), int(p[ix["step"]]), us, d))
+    if not rows:
+        return []
+    how = "the diag column"
+    if rows[0][3] < 0:
+        slow_mods: dict[int, int] = {}
+        for fr, _, us, _ in rows:
+            if us > SLOW_US:
+                slow_mods[fr % 120] = slow_mods.get(fr % 120, 0) + 1
+        nslow = sum(slow_mods.values())
+        bad = {m for m, c in slow_mods.items() if c >= 3 * max(1, nslow / 120) and c >= 10}
+        rows = [(fr, st, us, 1 if fr % 120 in bad else 0) for fr, st, us, _ in rows]
+        how = f"inferred, frames mod 120 in {sorted(bad)}"
+    out = []
+    for name, sel in (("all frames", rows), ("without diag frames", [r for r in rows if not r[3]])):
+        v = sorted(r[2] for r in sel)
+        n = len(v)
+        if not n:
+            continue
+        over = sum(x > SLOW_US for x in v)
+        out.append(f"{name:<20} {n:>6}  p90 {v[int(n * .9)] / 1e3:6.2f}  p99 {v[min(n - 1, int(n * .99))] / 1e3:6.2f} ms"
+                   f"  over 16.67 ms {100 * over / n:5.1f} %  over 20 ms {100 * sum(x > 20000 for x in v) / n:5.2f} %")
+    keep = [r for r in rows if not r[3]]
+    buckets: dict[int, list[int]] = {}
+    for _, st, us, _ in keep:
+        buckets.setdefault(st // 250 * 250, []).append(us)
+    worst = sorted(buckets.items(), key=lambda kv: -sum(x > SLOW_US for x in kv[1]) / len(kv[1]))[:6]
+    out.append(f"diag frames: {sum(r[3] for r in rows)} ({how})")
+    out.append("slowest 250-step slices (step: % over 16.67, mean ms): " + "  ".join(
+        f"{k}: {100 * sum(x > SLOW_US for x in vs) / len(vs):.0f} % {sum(vs) / len(vs) / 1e3:.1f}" for k, vs in worst))
+    return out
+
+
 def report(args) -> int:
     run = Path(args.run)
     rows = read_csv(run, args.lo, args.hi)
     print(f"[vita_bench] {run}: {len(rows)} frames timed (steps {args.lo}-{args.hi if args.hi < 1 << 30 else 'end'})")
     table([run.name], [stats(rows)])
+    for line in tail(run, args.lo, args.hi):
+        print("tail:", line)
     if (run / "bench.txt").exists():
         print("console summary:", (run / "bench.txt").read_text().strip())
     print("trace:", against_oracle(run, args.scenario))
@@ -183,6 +237,9 @@ def diff(args) -> int:
     table(["A", "B"], [sa, sb])
     print(f"{'B / A mean':<14}" + "".join(
         f"{name} {sb[i][0] / sa[i][0]:.3f}  " if sa[i][0] else f"{name} -  " for i, name in enumerate(NAMES + ("total",))))
+    for tag, run in (("A", a), ("B", b)):
+        for line in tail(run, args.lo, args.hi):
+            print(f"tail {tag}:", line)
     _, ta = read_trace(a / "trace.txt")
     _, tb = read_trace(b / "trace.txt")
     d = first_diff(ta, tb)

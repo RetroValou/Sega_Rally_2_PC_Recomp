@@ -1653,6 +1653,7 @@ void d3d_present(void)
         vstat_frame();
 #ifdef SR2_FAST_INACCURACY
     if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
+        PROF_WROTE();
         fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room\n",
                 fz_frame, fz_stat.frozen_b / 600.0 / 1024, fz_stat.kept_b / 600.0 / 1024, fz_stat.copied_b / 600.0 / 1024,
                 fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full);

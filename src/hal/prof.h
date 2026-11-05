@@ -71,6 +71,11 @@ void sr2_prof_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int n
 void sr2_prof_texture(int w, int h);    /* a texture uploaded */
 int sr2_prof_cfg_int(const char *key, int dflt);
 int sr2_prof_main_thread(void);         /* the caller is the thread that ran sr2_prof_init (the game's) */
+void sr2_prof_wrote(void);              /* a diagnostic wrote to the log or the card in this frame */
+/* how many times (platform/common/prof.c): the hot probe and the bench mark the
+ * frames a diagnostic's own writing slowed (2026-11-05: the [prof] report made
+ * most of the slow frames of runs 27 and 28) */
+extern volatile uint32_t sr2_prof_writes;
 
 #define PROF_BEGIN(t)       uint64_t t = sr2_prof_now()
 #define PROF_END(b, t)      sr2_prof_add((b), (t))
@@ -78,6 +83,7 @@ int sr2_prof_main_thread(void);         /* the caller is the thread that ran sr2
 #define PROF_FRAME()        sr2_prof_frame()
 #define PROF_DRAW(s, prim, v, nv, idx, ni)  sr2_prof_draw((s), (prim), (v), (nv), (idx), (ni))
 #define PROF_TEXTURE(w, h)  sr2_prof_texture((w), (h))
+#define PROF_WROTE()        sr2_prof_wrote()
 #else
 #define PROF_BEGIN(t)       ((void)0)
 #define PROF_END(b, t)      ((void)0)
@@ -85,6 +91,7 @@ int sr2_prof_main_thread(void);         /* the caller is the thread that ran sr2
 #define PROF_FRAME()        ((void)0)
 #define PROF_DRAW(s, prim, v, nv, idx, ni)  ((void)0)
 #define PROF_TEXTURE(w, h)  ((void)0)
+#define PROF_WROTE()        ((void)0)
 #endif
 
 #endif

@@ -67,7 +67,7 @@ loading, course cards) are one quad per picture at any size (docs/design.md D14)
 a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 `bench/bench.txt`) stays silent, as every test run: the oracle has no audio.
 
-**options.txt** (`ux0:data/sr2/port/options.txt`, `name=0|1` a line; written at the first start when missing, every switch commented out at its default, so it changes nothing until a line is uncommented; `vsync` on by default since 2026-11-05):
+**options.txt** (`ux0:data/sr2/port/options.txt`, `name=value` a line, spaces allowed, `#` a comment; written at the first start when missing, every switch commented out at its default, so it changes nothing until a line is uncommented; `vsync` on by default since 2026-11-05; each line set is written to sr2.log as `[opt] options.txt: ...`; until 2026-11-05 evening only the file's first 1 023 bytes were read, so `buffers` and `pad_curve` uncommented in place were ignored):
 switches for paths written while the console was away (2026-11-04), all on
 by default: `sound` (the sound), `scratch` (vertices written straight into
 vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build
@@ -138,7 +138,8 @@ mutable files are set aside as `<name>.play` and put back at the end, or at
 the next start after a crash (`bench/swapped.txt`). Each run writes
 `ux0:data/sr2/port/bench/out_<scenario>/runN/`: `trace.txt`, `events.txt`,
 `bench.csv` (per frame: pre, gate, draw and the wait for the render thread,
-in µs), `bench.txt`; `[bench]` lines every 600 frames in `sr2.log`. On the PC:
+in µs; `diag` 1 when a diagnostic wrote during the frame, since 2026-11-05
+evening), `bench.txt`; `[bench]` lines every 600 frames in `sr2.log`. On the PC:
 
 ```bash
 extern/venv/bin/python study/tools/vita_bench.py report RUN --from 2000 --to 16000
@@ -146,7 +147,10 @@ extern/venv/bin/python study/tools/vita_bench.py diff RUN_A RUN_B --from 2000
 ```
 
 `gate` is the step (and the Present and the gate's spin, a read or two in
-lockstep), `draw` the drawing walk `0x63b9f5` and the rest of the frame. The
+lockstep), `draw` the drawing walk `0x63b9f5` and the rest of the frame.
+`report` and `diff` end with a `tail:` block: the frames over 16.67 and 20 ms,
+p90 and p99, with and without the frames a diagnostic's writing slowed (the
+`diag` column; inferred for older runs), and the slowest 250-step slices. The
 trace does not equal the oracle's (portable float mode, D10): `report` says
 where it first differs, as information. Between two Vita builds, `diff`
 compares the traces: an exact optimisation keeps them equal.
@@ -166,7 +170,8 @@ empty file `ux0:data/sr2/port/gfx_thread.off` runs without the render thread.
 `scripts/build_vita.py --hotprobe` adds to `--diagnostics` a counter and a shadow
 call stack in every lifted function, sampled from core 2:
 `ux0:data/sr2/port/hotprobe.txt` gets a window every 10 s, `[hot]` lines in `sr2.log`
-the top of each. On the PC:
+the top of each. The frames over 16.67 ms are profiled apart (`study/tools/hot_spikes.py`),
+with each function's calls in them; frames in which a diagnostic wrote are kept out. On the PC:
 `extern/venv/bin/python study/tools/hot_report.py time --hot hotprobe.txt --windows N-M`.
 The results and what they mean: study/vita-optimisation.md A3.
 

@@ -308,26 +308,61 @@ void gl_host_swap(void)
     mem_report();
 }
 
-/* ux0:data/sr2/port/options.txt, lines `name=0` or `name=1`: switches for the
- * paths not yet run on the console, read once (owner away, 2026-11-04). An
- * option not named there is `def`. */
+/* ux0:data/sr2/port/options.txt, lines `name=value` (spaces allowed around
+ * the name and the `=`; `#` lines are comments): the port's switches, read
+ * once, at the first call (main's thread, before the render thread exists).
+ * An option not named there is `def`; when named twice, the first counts.
+ * The whole file is read: until 2026-11-05 only its first 1 023 bytes were,
+ * and main.c's own template is 1 273, so `buffers=` and `pad_curve=`
+ * uncommented in place were silently ignored. Each line set is said in
+ * sr2.log. */
+static const char *opt_line_end(const char *l)
+{
+    while (*l && *l != '\n' && *l != '\r')
+        l++;
+    return l;
+}
+
 int sr2_vita_option(const char *name, int def)
 {
-    static char text[1024];
+    static char *text;
     static int loaded;
     if (!loaded) {
         loaded = 1;
         FILE *f = fopen(PORT_DIR "/options.txt", "rb");
         if (f) {
-            size_t n = fread(text, 1, sizeof text - 1, f);
-            text[n] = 0;
+            long n = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+            if (n > 0 && n < (1 << 20) && fseek(f, 0, SEEK_SET) == 0 && (text = (char *)malloc((size_t)n + 1))) {
+                size_t got = fread(text, 1, (size_t)n, f);
+                text[got] = 0;
+            }
             fclose(f);
         }
+        for (const char *l = text; l && *l;) {
+            const char *p = l, *e = opt_line_end(l);
+            while (*p == ' ' || *p == '\t')
+                p++;
+            if (p < e && *p != '#')
+                fprintf(stderr, "[opt] options.txt: %.*s\n", (int)(e - p), p);
+            l = *e ? e + 1 : e;
+        }
     }
+    if (!text)
+        return def;
     size_t len = strlen(name);
-    for (const char *l = text; *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : l + strlen(l))
-        if (!strncmp(l, name, len) && l[len] == '=')
-            return atoi(l + len + 1);
+    for (const char *l = text; *l;) {
+        const char *p = l, *e = opt_line_end(l);
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (!strncmp(p, name, len)) {
+            const char *q = p + len;
+            while (*q == ' ' || *q == '\t')
+                q++;
+            if (*q == '=')
+                return atoi(q + 1);
+        }
+        l = *e ? e + 1 : e;
+    }
     return def;
 }
 

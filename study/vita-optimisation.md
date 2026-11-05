@@ -988,3 +988,50 @@ to run25: mean 14.86 → 14.28 ms, p50 14.27 → 13.80, p90 16.44 → 16.03, fra
 slow frames 14.0 → 3.4 %. NEON: 2 097 152+ centres, 0 differ from the scalar code. [freeze]:
 2 found changed, 0 without room, ≤ 1.2 MB kept. Shaders: the start-up step had run (marker
 17:44); this start made 21 programs ahead in 320 ms. run26 is empty (a start cut short).
+
+## run28 on the console (dbbbff7: MSAA 4x, race drawn straight on the display) ✅
+
+traces/vita_probe_2026-11-05/run28 (+ run28_log, hot28.txt), sr2_diag (fast hot probe + bench),
+race 2500-15000, traces equal to run27 over every step (`vita_bench.py diff`). sr2.log: « msaa 4x:
+drawn straight on the display », vsync on, 59.9401 Hz. `buffers` was not in this build (3 display
+buffers, vitaGL's default).
+
+| | run27 | run28 (MSAA 4x) |
+|---|---|---|
+| frame mean / p50 / p95 (ms) | 14.28 / 13.80 / 16.67 | 14.36 / 13.88 / 16.77 |
+| draw mean (ms) | 9.59 | 9.69 |
+| frames over 16.67 ms, all / without diag frames | 5.0 % / 4.2 % | 5.5 % / 4.7 % |
+| p99 without diag frames (ms) | 18.22 | 18.34 |
+
+- MSAA 4x costs ~0.1 ms a race frame and ~0.5 point of slow frames: at the edge of one run's
+  noise (run21 and run22, one build, differ by 0.11 ms). The GPU is still not the bound in a race.
+- The owner's eye on the picture: to report.
+
+## The slow frames' tail, read again (run27/run28, 2026-11-05 evening) ✅
+
+`vita_bench.py report/diff` now print a `tail:` block (frames over 16.67 ms and 20 ms, p90,
+p99, with and without the frames a diagnostic slowed, the slowest 250-step slices).
+
+- **A third of the slow frames above 20 ms were the diagnostics' own.** Slow frames bunch at
+  frame numbers 9, 12 and 15 modulo 120 (the [prof] window: its report's synchronous writes to
+  sr2.log), 312 frames of 12 489. Without them: 4.2 % (run27) / 4.7 % (run28) over 16.67 ms,
+  0.3 % over 20 ms, p99 ~18.3 ms instead of ~23.4. So the release's tail is smaller than the
+  diag bench says, and the hot probe's slow-frame profile was polluted: in windows holding a
+  stage load, `surf::Blt` (the present, where PROF_FRAME reports) and ReadFile/CreateFileA
+  dominated it.
+- **The real tail is the drawing, in the dense scenery.** Slow frames without the diag ones:
+  draw median 12.6 ms against 9.5 in the others; the step (gate) median 4.0 ms, as in the others
+  (only ~40 slow frames have a gate over 6 ms). Slices: steps 10000 (47-54 % slow), 8250
+  (35-37 %), 3250 (22-28 %), then 6000, 13250, 13750. Race windows only (no stage load):
+  what grows is spread over the scene walk: exe 0x452570 (+0.3-0.8 ms own, the visibility
+  verdicts), 0x47bed0 (+1.45 ms incl), 0x46cfc0 (+0.6 incl), MGameGL 0x1000d440 / MGameD3D
+  0x10005170 (+0.4-0.6 incl), DrawIndexedPrimitive (+0.3). No single routine: more objects
+  seem to pass the culling there (🔶: the probe did not count calls in slow frames).
+- **Built for the next run (sr2_diag of this evening):** the frames in which a diagnostic wrote
+  are marked (prof.c's `sr2_prof_writes`: the [prof] report, its CSV, the [freeze] line; the hot
+  probe's own window report) and kept out of the slow frames' profile (the S line's 5th field
+  counts them) and flagged in bench.csv (`diag` column); the hot probe counts each function's
+  calls in the slow frames (`c` lines; sampler side, from the functions it has seen run, up to a
+  millisecond of the next frame), shown by `hot_spikes.py` next to the average frame's calls.
+  Then: more calls in a slow frame = more objects drawn (the dense sections: a draw-distance or
+  per-object cost lever), the same calls = each costs more (a routine to rewrite).

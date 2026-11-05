@@ -260,10 +260,18 @@ static const char *mode_name(int mode)
     return mode ? ABL_NAME[mode - 1] : "none";
 }
 
+volatile uint32_t sr2_prof_writes;
+
+void sr2_prof_wrote(void)
+{
+    sr2_prof_writes++;
+}
+
 static void report(const char *why)
 {
     if (nwin <= 0)
         return;
+    sr2_prof_writes++;
     uint32_t *us = (uint32_t *)malloc((size_t)nwin * sizeof *us);
     double sum_us = 0, b[PROF_B_COUNT] = { 0 }, b1[PROF_B_COUNT] = { 0 }, guest = 0, prof = 0, px[PX_COUNT] = { 0 };
     double draws = 0, verts = 0, tris = 0, big = 0, nearclip = 0, texups = 0, texbytes = 0, steps = 0, step_us = 0, step_n = 0;
@@ -334,6 +342,7 @@ static void csv_flush(void)
     FILE *f = fopen(name, "w");
     if (!f)
         return;
+    sr2_prof_writes++;
     fprintf(f, "frame,mode,us,guest");
     for (int k = 0; k < PROF_B_COUNT; k++)
         fprintf(f, ",%s", B_NAME[k]);

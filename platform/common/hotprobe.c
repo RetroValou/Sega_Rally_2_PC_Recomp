@@ -7,9 +7,10 @@
  *     W <no> <seconds> <samples> <idle> <render_wait> <thread samples...>
  *     T <module> <va> <calls in the window> <self samples> <incl samples>
  *     H <samples> <import>         time inside an import, by name
- *     S <frames> <slow frames> <threshold us> <samples in slow frames>
+ *     S <frames> <slow frames> <threshold us> <samples in slow frames> <diag frames>
  *     s <module> <va> <self> <incl>   the same counts over the slow frames only
  *     h <samples> <import>            and the imports' (study/tools/hot_spikes.py)
+ *     c <module> <va> <calls>         calls made in the slow frames (2026-11-05)
  *   hotprobe_fx.txt (SR2FX_OUT)  SR2FX: the whole run, rewritten each window
  *     (format: study/tools/hot_report.py, which reads both)
  *
@@ -52,11 +53,55 @@ static uint32_t samples, idle, render_wait, stamp;
 static sr2hp_rec *ftouched[FTOUCH];
 static uint32_t nftouched, fmark = 1, fsamples;
 static struct { const char *name; uint32_t n, f; } shosts[HOSTS];
-static volatile uint32_t frame_seq, frame_us;
-static uint32_t frame_seen, frames, slow_frames, slow_samples, spike_us = 16667;
+static volatile uint32_t frame_seq, frame_us, frame_diag;
+static uint32_t frame_seen, frames, slow_frames, slow_samples, diag_frames, spike_us = 16667;
+
+/* The diagnostics' own writes (2026-11-05): a frame in which the [prof]
+ * report, a [freeze] line or this probe's window report was written holds
+ * that writing's time (runs 27 and 28: most slow frames 120 frames apart).
+ * Such a frame is counted apart (diag_frames) and kept out of the slow
+ * frames' profile. prof.c counts its writes (absent without PROF=1); this
+ * file counts its reports. */
+extern volatile uint32_t sr2_prof_writes __attribute__((weak));
+static volatile uint32_t hp_reports;
+
+/* The calls made in the slow frames (2026-11-05: are the slow frames slow by
+ * drawing more, or by each call costing more?). The sampler keeps the
+ * functions it has seen run (act, by first sample) and, at each frame's end,
+ * how many calls each made since the last; added up over the slow frames.
+ * A frame's end is seen up to a millisecond late, so a few calls of the next
+ * frame may count in it. */
+#define ACT_MAX 16384
+static sr2hp_rec *act[ACT_MAX];
+static uint32_t act_prev[ACT_MAX], act_slow[ACT_MAX], nact;
+static uint8_t *act_in;                         /* by record id: in act */
+static uint32_t act_in_cap;
+
+static void act_add(sr2hp_rec *r)
+{
+    if (r->id >= act_in_cap) {
+        uint32_t cap = act_in_cap ? act_in_cap : 4096;
+        while (cap <= r->id)
+            cap *= 2;
+        uint8_t *p = (uint8_t *)realloc(act_in, cap);
+        if (!p)
+            return;
+        memset(p + act_in_cap, 0, cap - act_in_cap);
+        act_in = p, act_in_cap = cap;
+    }
+    if (act_in[r->id] || nact >= ACT_MAX)
+        return;
+    act_in[r->id] = 1;
+    act[nact] = r, act_prev[nact] = r->calls, act_slow[nact] = 0;
+    nact++;
+}
 
 void sr2hp_frame_end(uint32_t us)
 {
+    static uint32_t seen;
+    const uint32_t w = (&sr2_prof_writes ? sr2_prof_writes : 0) + hp_reports;
+    frame_diag = w != seen;
+    seen = w;
     frame_us = us;
     __sync_synchronize();
     frame_seq++;
@@ -64,10 +109,19 @@ void sr2hp_frame_end(uint32_t us)
 
 static void frame_close(void)                   /* the sampler: the frame that just ended */
 {
-    const int slow = frame_us > spike_us;
+    const int diag = frame_diag != 0;
+    const int slow = !diag && frame_us > spike_us;
     frames++;
+    if (diag)
+        diag_frames++;
     if (slow)
         slow_frames++, slow_samples += fsamples;
+    for (uint32_t i = 0; i < nact; i++) {
+        const uint32_t c = act[i]->calls;
+        if (slow)
+            act_slow[i] += c - act_prev[i];
+        act_prev[i] = c;
+    }
     for (uint32_t i = 0; i < nftouched; i++) {
         sr2hp_rec *r = ftouched[i];
         if (slow)
@@ -86,6 +140,8 @@ static void ftouch(sr2hp_rec *r)
 {
     if (r->fmark != fmark) {
         r->fmark = fmark;
+        if (r->id < act_in_cap ? !act_in[r->id] : 1)
+            act_add(r);
         if (nftouched < FTOUCH)
             ftouched[nftouched++] = r;
     }
@@ -182,10 +238,13 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
             fprintf(f, "T %s 0x%08x %u %u %u\n", list[i]->mod, list[i]->va, list[i]->calls - list[i]->calls_seen, list[i]->self, list[i]->incl);
         for (int i = 0; i < HOSTS && hosts[i].name; i++)
             fprintf(f, "H %u %s\n", hosts[i].n, hosts[i].name);
-        fprintf(f, "S %u %u %u %u\n", frames, slow_frames, spike_us, slow_samples);
+        fprintf(f, "S %u %u %u %u %u\n", frames, slow_frames, spike_us, slow_samples, diag_frames);
         for (sr2hp_rec *r = recs; r; r = r->next)
             if (r->sself || r->sincl)
                 fprintf(f, "s %s 0x%08x %u %u\n", r->mod, r->va, r->sself, r->sincl);
+        for (uint32_t i = 0; i < nact; i++)
+            if (act_slow[i])
+                fprintf(f, "c %s 0x%08x %u\n", act[i]->mod, act[i]->va, act_slow[i]);
         for (int i = 0; i < HOSTS && shosts[i].name; i++)
             if (shosts[i].n)
                 fprintf(f, "h %u %s\n", shosts[i].n, shosts[i].name);
@@ -197,12 +256,16 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
         fprintf(stderr, "[hot] incl %5.1f%% self %5.1f%%  %-12s 0x%08x  %u calls\n", list[i]->incl * pct, list[i]->self * pct, list[i]->mod, list[i]->va,
                 list[i]->calls - list[i]->calls_seen);
     if (frames)
-        fprintf(stderr, "[hot] window %u: %u of %u frames over %u us (%u samples in them)\n", window, slow_frames, frames, spike_us, slow_samples);
+        fprintf(stderr, "[hot] window %u: %u of %u frames over %u us (%u samples in them); %u frames with a diagnostic's writing, apart\n", window,
+                slow_frames, frames, spike_us, slow_samples, diag_frames);
+    hp_reports++;                       /* this report's writing: the frame it falls in is marked */
     for (sr2hp_rec *r = recs; r; r = r->next)
         r->calls_seen = r->calls, r->self = r->incl = 0, r->sself = r->sincl = 0;
     for (int i = 0; i < HOSTS; i++)
         shosts[i].n = 0;
-    frames = slow_frames = slow_samples = 0;
+    frames = slow_frames = slow_samples = diag_frames = 0;
+    for (uint32_t i = 0; i < nact; i++)
+        act_slow[i] = 0;
     for (uint32_t i = 0; i < nctx; i++)
         ctxs[i]->samples = 0;
     memset(hosts, 0, sizeof hosts);

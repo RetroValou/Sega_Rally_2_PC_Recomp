@@ -7,6 +7,31 @@ study/findings.md § Finished TODO items). Each phase ends on the replay
 gates; the hook and run.py are frozen during a phase and re-qualified
 (`tests/oracle/qualify.py`) after a change.
 
+## NEXT SESSION — do these first, in order (owner, 2026-11-05 evening)
+
+State: HANDOFF.md « Where the session of 2026-11-05 ended ». Last race bench on the
+console: run27 (318f304), 14.28 ms a frame, 5.0 % over 16.67 ms
+(traces/vita_probe_2026-11-05/run27).
+
+- [x] 1. **Compile the `buffers` option** (2026-11-05 evening): declared in vitaGL.h, compiles;
+      in the diagnostics package (on the card, sha256 checked). The release is not rebuilt
+      (owner: later): `scripts/build_vita.py --fast-inaccuracy --release` when asked.
+- [x] 2. **The owner's MSAA run** read: run28 (traces/vita_probe_2026-11-05/run28), MSAA 4x
+      ~+0.1 ms a race frame, traces equal (study/vita-optimisation.md « run28 »). The owner's eye
+      on the picture still to report.
+- [ ] 2b. **run29 with the new sr2_diag** (`buffers` 2, the options fix, the tail probe):
+      `vita_bench.py diff run28 run29 --from 2500 --to 15000` (its `tail:` block), sr2.log's
+      `[opt]` and `[hal] 2 display buffers` lines, `hot_spikes.py` on race windows (calls in the
+      slow frames against the average); write it in study/vita-optimisation.md and HANDOFF.
+- [ ] 3. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »;
+      the owner's « last »): a lifted call stores and reloads the 8 registers and
+      the flags every time; a patch in patches/pcrecomp/ (policy:
+      patches/modification_pc_recomp.md), relift, difftest, probe/menus/arcade/
+      SALU traces and gate 1, then the console's bench.
+- Ideas kept, not to do unless asked: the inexact vertex cache (too risky,
+  owner), mipmaps, supersampling, Cg shaders compiled on core 2 (vitaGL's
+  levers: study/vita-optimisation.md « vitaGL's levers »).
+
 ## M5 — Linux playable
 
 - [x] Sound: DirectSound natively (`src/dx6/dsound.c` on `hal_audio_open`,

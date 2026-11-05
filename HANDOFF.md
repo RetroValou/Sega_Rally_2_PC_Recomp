@@ -177,16 +177,30 @@ whole + programs made at start-up once with « Loading shaders... » (Dear ImGui
 MSAA 4x with race frames drawn straight on the display (dbbbff7; menus keep the FBO). 22 of 30
 Game HLE routines used. Analyses: why the picture is read back (the .bg loader's lock only).
 
-**State at the end:** the packages of dbbbff7 (MSAA) are on the card (sha256 checked by the
-owner), **not run yet**. `buffers` (display buffers, 2 by default) is written in
-platform/vita/hal_vita.c and main.c's template but **not compiled** (the Bash check failed at
-the end of the session): first thing, check `vglSetDisplayBufferCount` is declared in
-extern/vitagl/install/include/vitaGL.h (else declare it), compile, test, rebuild both packages.
+**Evening (after the owner's run28):** run28 read (dbbbff7, MSAA 4x straight on the display):
+traces equal to run27, 14.28 → 14.36 ms a race frame, slow frames 5.0 → 5.5 %: MSAA costs
+~0.1 ms, at the edge of one run's noise (study/vita-optimisation.md « run28 »). The slow-frame
+tail read again (same file, « The slow frames' tail »): a third of the frames over 20 ms were
+the diagnostics' own ([prof] report, frames 9/12/15 mod 120); without them 4.2-4.7 % over
+16.67 ms, p99 ~18.3 ms; the real tail is the drawing in dense scenery (draw median 12.6 vs 9.5 ms,
+the step unchanged), spread over the scene walk, no single routine. Fixed: options.txt was read
+to 1 023 bytes, the template is 1 273 (`buffers`, `pad_curve` uncommented in place were
+ignored); now the whole file, spaces allowed, each line set logged `[opt]`. Added for the tail:
+frames a diagnostic wrote in are marked (prof.c `sr2_prof_writes`, the hot probe's report),
+kept out of the hot probe's slow profile and flagged in bench.csv (`diag`); the probe counts
+calls per function in slow frames (`c` lines, hot_spikes.py shows them); `vita_bench.py
+report/diff` print a `tail:` block. `buffers` compiles (declared in vitaGL.h).
 
-**Next, in order:** read the owner's MSAA run (sr2.log « msaa 4x », shots by eye, the bench
-against run27: the MSAA's GPU cost and the blit saved); `buffers=2` (latency; the bench's
-render wait); then pcrecomp's lighter calls (B3, last, owner). Kept as ideas, not to do now:
-the inexact vertex cache (risky), mipmaps, supersampling, Cg shaders compiled on core 2.
+**State at the end:** the diagnostics package (fast hot probe + bench, `buffers` 2 by default,
+the option fix, the tail probe) built and on the card as ux0:/sr2_diag.vpk (sha256 34f10751…,
+checked). **The release is not rebuilt** (owner: not yet): ux0:/sr2.vpk is still dbbbff7's.
+
+**Next, in order:** the owner runs the new sr2_diag on `arcade` (bench) → run29: `vita_bench.py
+diff run28 run29` (buffers 2: render wait, frame; traces equal), `tail:` without diag frames,
+`hot_spikes.py` on race windows only (no ReadFile: exclude the stage-load windows) to see if the
+slow frames draw more objects (calls up) or pay more per object; then the release when the
+owner asks; then pcrecomp's lighter calls (B3, last, owner). Kept as ideas, not to do now: the
+inexact vertex cache (risky), mipmaps, supersampling, Cg shaders compiled on core 2.
 
 ## Next, in order
 

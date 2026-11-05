@@ -35,6 +35,8 @@
 void sr2hp_dump(void);                  /* hotprobe.c */
 void sr2hp_frame_end(uint32_t us);      /* hotprobe.c: the slow frames' profile */
 #endif
+/* prof.c's count of the diagnostics' own writes (absent without PROF=1) */
+extern volatile uint32_t sr2_prof_writes __attribute__((weak));
 
 extern void (*dx6_now)(uint32_t *step, uint32_t *frame);   /* src/dx6/dxrec.c */
 void dxrec_flush(void);
@@ -260,11 +262,17 @@ static void bench_line(FILE *f, const char *what, const uint64_t *s, uint32_t n)
 static void bench_frame(void)                  /* at a frame's entry: the frame before is complete */
 {
     uint64_t t = now_us(), w = sr2_render_wait_us;
+    /* diag: a diagnostic wrote during the frame ([prof] report, [freeze]
+     * line, a CSV): its time is in the frame, a slow frame of the probe's own */
+    static uint32_t writes_seen;
+    const uint32_t writes = &sr2_prof_writes ? sr2_prof_writes : 0;
+    const int diag = writes != writes_seen;
+    writes_seen = writes;
     if (b_frame && b_step > b_frame && b_draw > b_step) {
         uint64_t gate = b_draw - b_step, h = b_harness < gate ? b_harness : gate;
         uint64_t v[5] = { b_step - b_frame, gate - h, t - b_draw, w - b_wait, h };
-        fprintf(bench_csv, "%u,%u,%llu,%llu,%llu,%llu,%llu\n", n_frames - 1, T.frame, (unsigned long long)v[0],
-                (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3], (unsigned long long)v[4]);
+        fprintf(bench_csv, "%u,%u,%llu,%llu,%llu,%llu,%llu,%d\n", n_frames - 1, T.frame, (unsigned long long)v[0],
+                (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3], (unsigned long long)v[4], diag);
         for (int i = 0; i < 5; i++)
             b_sum[i] += v[i], b_win[i] += v[i];
 #ifdef SR2_HOTPROBE
@@ -557,7 +565,7 @@ void sr2_harness_start(void)
         setvbuf(T.trace, NULL, _IOFBF, 1 << 20);
         fflush(T.events);
         setvbuf(T.events, NULL, _IOFBF, 1 << 20);
-        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us\n");
+        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag\n");
         watch(DRAW_ADDR);
     }
     for (int i = 0; i < T.ncounters; i++)
