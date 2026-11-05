@@ -45,6 +45,10 @@ HOTPROBE ?= 0
 FX ?= 0
 PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX) $(if $(filter 1,$(FX)),-DSR2FX)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
+# the probe's header is in every lifted function (its record's layout): a
+# change rebuilds the lifts (2026-11-05: a stale lift's smaller records
+# under a new hotprobe.c crashed the console's sampler)
+PROBE_H := $(if $(filter 1,$(HOTPROBE)),$(COMMON)/hotprobe.h)
 # the game's hot routines run natively (src/hle, rules.md « Game HLE »; a build
 # of its own OUT): GAMEHLE=1 the routines, GAMEHLE=check each call run both
 # ways and compared (the lifted result kept, "[hle] exe check:" at exit)
@@ -83,7 +87,7 @@ $(OUT)/sr2: $(OBJS)
 
 define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
-$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(if $(call GHLE_MOD,$(1)),$(GHLE_H))
+$(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(PROBE_H) $(COMMON)/module_base.h $(if $(call GHLE_MOD,$(1)),$(GHLE_H))
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(PROBE_LIFT) $(if $(call GHLE_MOD,$(1)),$(call GHLE_LIFT,$(1))) -DSR2HP_MODULE=\"$(1)\" -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
@@ -127,7 +131,7 @@ static: $(SDL3)/sdl3.pc $(OUT)/sr2_static
 $(OUT)/sr2_static: $(STATIC_OBJS)
 	$(CC) -o $@ $^ $(LIBS)
 
-$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(if $(GHLE_DEF),$(GHLE_H))
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(if $(GHLE_DEF),$(GHLE_H))
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(call GHLE_LIFT,exe) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
