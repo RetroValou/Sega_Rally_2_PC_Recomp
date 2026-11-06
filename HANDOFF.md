@@ -202,7 +202,9 @@ columns of bench.csv, `vita_bench.py work RUN` (slices, 0x4810b0 cold/warm ns a 
 fit of the frame time). Linux champ10_1 (build/linux_fast_work, SR2H_BENCH=1, traces/wk_champ10_1): trace and
 6/6 shots equal to h4; course 1 (steps 2000-3999) fades ~4 300-4 900 vertices a frame, and its frozen draws
 fall 158 → 50 a frame while the bytes copied for the render thread go 63 → 257 KB (the fades unfreeze the
-scenery: TODO 3). The console package: build_vita.py --fast-inaccuracy --release --bench (no hot probe).
+scenery: TODO 3). The console package: build_vita.py --fast-inaccuracy --diagnostics --bench (fast + release + bench is refused
+by build_vita.py; the light prof probe, no hot probe), on the card as ux0:/sr2_diag.vpk 3840a265… (sha256
+checked). Next: the owner's champ10_1 bench (run4), `vita_bench.py work run4 --from 1500 --to 24300`.
 
 ## Where the session of 2026-11-05 ended (read this first)
 
