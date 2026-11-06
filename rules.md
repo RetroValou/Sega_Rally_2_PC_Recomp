@@ -249,6 +249,21 @@ what is known about the game, with its proof, is in `docs/game/`.
   and stays only with a measured gain (on the Vita, or the PC pinned to one
   core when the Vita cannot separate it); a routine without one is removed.
   It is an exception to « Platform seam » above, for speed only.
+- **Game HLE off core 0 (owner, 2026-11-06).** Every Game HLE routine, new or
+  already written, is examined for moving its work off the game's thread
+  (core 0 on the PS Vita): to the render thread (core 1) first, for
+  graphics work, else to a thread on core 2. It may move only when the game
+  does not wait for it: it returns nothing its caller reads, or a fixed
+  value, and the registers, flags and memory core 0 reads after it can be
+  left without the moved work (what that work writes is read only by the
+  draw on the render thread, or by a reader that first waits for it).
+  Core 0 then keeps the fixed part and a snapshot of the work's inputs,
+  taken before the game can change them; the moved part computes the same
+  bits, checked as the routine itself is (traces and shots equal with it
+  on, `defer_light` is the model). The lifted code and the guest machine
+  (registers, memory bus, x87 window) stay on core 0: work that calls back
+  into lifted code cannot move. Each routine's core and the reason:
+  `src/hle/README.md` « Which core ».
 - **Floating point:** the game stores only `float`; differences come from x87
   intermediates, a handful of transcendental instructions and the SSE
   estimates. x87 code is `double` rounded at every store (53-bit, what Wine

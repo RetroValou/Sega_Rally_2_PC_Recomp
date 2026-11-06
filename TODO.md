@@ -34,6 +34,10 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       champ10_1 on Linux: « found changed » back near 0, shots and trace equal.
 - [ ] 4. **Next HLE candidates** from the champ10_1 profile (20 slots left), by measured weight;
       the lit kinds c830/c840 on the GPU (the shader's second term, D14) if core 1 shows.
+- [ ] 4b. **exe 0x4810b0's fade loop to core 1** (rules.md « Game HLE off core 0 »; the pass
+      of 2026-11-06, src/hle/README.md « Which core »): the vertex colours made at the draw
+      from a snapshot, as `defer_light`; first prove no core-0 reader of them before the draw,
+      and weigh it from item 1. Do it with item 3. Every new HLE routine gets the same review.
 - [ ] 5. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »; the owner's
       « last »): a lifted call stores and reloads the 8 registers and the flags every time; a
       patch in patches/pcrecomp/ (policy: patches/modification_pc_recomp.md), relift, difftest,

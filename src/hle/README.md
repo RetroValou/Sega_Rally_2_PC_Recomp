@@ -166,6 +166,47 @@ run24 still put the pass at ~2.9 ms a call, most of it the faithful x87/stack
 work of ~220 calls of 0x454360. Check arcade 2 186 calls of 0x454500, 0 differ;
 GAMEHLE=1 traces and shots equal, gate 1 (traces/gf_*).
 
+## Which core (rules.md « Game HLE off core 0 », owner 2026-11-06)
+
+The routines run where their lifted function is called: the game's thread,
+core 0 on the Vita. Work moves to the render thread (core 1, graphics) or a
+thread on core 2 only when the game does not wait for it. The pass of
+2026-11-06 over the 31 entries of `game_hle.h` (read from the code above and its callers):
+
+| routine | core | why |
+|---|---|---|
+| exe 0x478390, 0x4785a0 | 0 | eax the triangle found, read by the caller at once |
+| exe 0x477700, 0x479990, 0x454360 | 0 | their outputs (normal and height, point, grid point) read by the caller at once |
+| exe 0x4797b0, 0x479850, 0x4798f0 | 0 | the matrix at [0x54de20], read by the next 0x479990 call |
+| exe 0x488a77 (floor), 0x491670 | 0 | st0 / eax: the value is the result |
+| MGameGL 0x10003e30, 0x10003bf0, 0x10003a80 | 0 | the verdict / the projected point, read at once |
+| exe 0x452af0 | 0 | the verdict into the table at [0x4d6a40]+8, read by 0x452570's draw call on core 0 |
+| MGInput 0x10008630 | 0 | the pad action, read by the game logic |
+| exe 0x452570, 0x46cfc0, 0x45e2f0, 0x454500, 0x454cf0; MGameGL 0x1000db40, 0x1000d440 | 0 | they call lifted code (game methods, the devices' methods, MGameGL's lifted draws), which only the game's thread runs |
+| MGameD3D 0x10005170 | 0 → 1 already | its DrawIndexedPrimitive is src/dx6's, whose job is carried out by the render thread; core 0 keeps the vertices' copy, which the frozen scenery removes for static meshes |
+| MGameGL 0x1000cce0 with 0x1000c5f0, 0x1000c850, 0x1000c870, 0x1000c2d0, 0x1000c810, 0x1000c700 (kinds c830/c840) | 1 already | `defer_light` (D14 below): core 0 copies the vertices and snapshots the lights; lit where the draw runs. Called alone (not from cce0's loop) 0x1000c5f0 and 0x1000c2d0 stay on 0: the caller reads the colour |
+| Title 0x10131000 | 1 already | fast builds take the native `.bg` path (D14 below): the picture composed by a render-thread job; the routine's own copy runs only in check builds |
+| **exe 0x4810b0** | **0, candidate for 1** | see below |
+
+Core 2: no routine qualifies today; every non-graphics routine's result is
+read at once by the game. Core 2 has no job queue for this (it holds the
+sound, the sampler, vitaGL's GC); the first routine that qualifies brings one.
+
+**exe 0x4810b0, the vertex-colour fade.** Its caller (0x46cfc0) reloads eax,
+ecx, edx from memory right after it, and nothing returns; the routine's
+cheap part (the object's +0xd0/+0xe4, the item's +0x70/+0x74, the flags, the
+last vertex's stack slots) stays on core 0. Its loop (one 0x491670 blend per
+vertex, ~60 meshes × 16 vertices a frame in the championship; 0x491670 was up
+to 4.8 ms a frame on the console before its HLE) only writes the mesh's
+vertex colours (+0x10), which src/dx6 reads when the mesh is drawn. It could
+be done at the draw on core 1, from a snapshot (the two colour sets, t, the
+mesh), as `defer_light` does. Before doing it: (1) prove no core-0 reader of
+those colours between the fade and the draw besides src/dx6 (static xrefs of
+the vertex arrays, then a check run); (2) its weight on the console from the
+champ10_1 bench (TODO.md « NEXT SESSION » 1); (3) it meets TODO item 3 (the
+freeze unfrozen by these fades): with the colours made at the draw, the
+frozen mesh can stay frozen and take t instead.
+
 ## Not Game HLE: the native `.bg` pictures (D14)
 
 `gfx_native.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch
