@@ -20,8 +20,8 @@ console: run27 (318f304), 14.28 ms a frame, 5.0 % over 16.67 ms
       ~+0.1 ms a race frame, traces equal (study/vita-optimisation.md « run28 »). The owner's eye
       on the picture still to report.
 - [x] 2b. run29 read (study/vita-optimisation.md « run29 »).
-- [ ] 2c. **Copy build/vita_pkg/sr2_diag.vpk and sr2.vpk to the card** (sha256 in HANDOFF),
-      then the owner's champ10_1 bench: the gains of the 30 routines' newest (0x1000c700,
+- [ ] 2c. (both packages on the card since 2026-11-06, sha256 checked) **The owner's champ10_1
+      bench**: the gains of the 30 routines' newest (0x1000c700,
       0x491670, 0x4810b0, 0x454cf0, 0x10003a80; one without a gain is removed).
 - [ ] 2e. The scenery freeze in champ10_1: 1 791 colour-only changes (0x4810b0's fades), each a
       frame late: unfreeze a mesh whose colours a fade writes (or hint the fade's meshes).

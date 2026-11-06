@@ -230,8 +230,8 @@ the known ecx draw counts and 0x46cfc0's double run). study/vita-optimisation.md
 championship's four candidates ».
 
 **State at the end:** build/vita_pkg/sr2_diag.vpk (sha256 95b3f08f…) and sr2.vpk (release,
-9ac74289…) built from this tree; **not on the card** (it was not mounted). The card's bench is
-champ10_1.
+9ac74289…) built from this tree, copied to the card (ux0:/sr2_diag.vpk, ux0:/sr2.vpk; sha256
+checked, 2026-11-06). The card's bench is champ10_1.
 
 **Next, in order:** copy both packages to the card (sha256); the owner's champ10_1 bench → the
 four routines' gains (each kept only with one); the scenery freeze's colour-only changes in
