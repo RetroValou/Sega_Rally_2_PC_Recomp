@@ -70,6 +70,10 @@ void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int bl
  * pre-lit branch): the scenery may be frozen (`freeze`, d3d.c); 0, 0, 0, 0
  * ends it */
 void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
+/* src/dx6/d3d.c: the n 32-byte vertices at verts were recoloured (exe
+ * 0x4810b0's fades): a frozen mesh stays frozen, its colours sent with its
+ * next draw */
+void d3d_fade_hint(uint32_t verts, uint32_t n);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n);
 #endif

@@ -208,6 +208,13 @@ checked). run4 read (study/vita-optimisation.md « champ10_1 run4 »): 0x4810b0 
 ~4.5 ms in course 1; the fades break the scenery freeze (frozen draws 170 → 45-65, bytes copied ×3, ~3-4 ms,
 lasting after the fades); course 2's sprite pass ~5-7 ms. Next, in order: TODO 3 (freeze vs fades), 0x4810b0's
 loop, 0x454cf0's items, 0x1000d440's lit branch.
+Done: the freeze and the fades (TODO 3). exe 0x4810b0's routine names each mesh it recolours
+(d3d_fade_hint); a frozen faded mesh stays frozen, its next draw carries its colours (fz_mode 4: 8 bytes a
+vertex into the frozen copy), the render thread's comparison leaves a faded mesh's colours out, and a
+colours-only difference resends them instead of banning the mesh. Linux (build/linux_fast_work, champ10_1,
+traces/fd_champ10_1): « found changed » 1 668 → 30, course 1 frozen draws 50 → 117-123 a frame and bytes
+copied 258 → 127-141 KB; 18000-22999 copied 141-203 → 94-142 KB. Trace equal, 6/6 shots; probe, menus,
+arcade, SALU traces equal, shots equal to h4, gate 1 24/24 (traces/fd_*).
 
 ## Where the session of 2026-11-05 ended (read this first)
 

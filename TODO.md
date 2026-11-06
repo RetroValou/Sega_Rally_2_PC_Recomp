@@ -28,7 +28,10 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       shared sources), the mipmaps' blur with `mip_bias` -1.0 (tune if asked), the textures'
       edges (`uv_clamp`, `ckey_fix`). The menu logo's lines are not explained yet: a
       START+SELECT screenshot of them (ux0:data/sr2/port/screenshots/) is needed.
-- [ ] 3. (2026-11-06, run4: the first lever of the slow courses: the fades take the frozen draws from 170 to
+- [x] 3. (done 2026-11-06 on Linux: d3d_fade_hint, fz_mode 4; champ10_1 « found changed » 1 668 → 30, course 1's
+      frozen draws 50 → 117-123 and bytes copied 258 → 127-141 KB a frame (the PC's counts); traces and shots
+      equal; the console's measure waits. Left: steps 9000-10999 copy ~170-200 KB with ~52 frozen, not the fades.)
+      (2026-11-06, run4: the first lever of the slow courses: the fades take the frozen draws from 170 to
       45-65 a frame and the bytes copied from ~60-100 KB to 200-300 KB, ~3-4 ms; a changed mesh is never
       frozen again, so it lasts after the fades: study/vita-optimisation.md « champ10_1 run4 ».)
       **The scenery freeze in champ10_1**: 1 791 colour-only changes (exe 0x4810b0's fades

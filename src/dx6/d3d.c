@@ -995,7 +995,9 @@ typedef struct {
     uint32_t prim, fvf, nv, ni, stride, pos, has_idx, tw, th;
     uint32_t hdr;                       /* this header's bytes in the job: the vertices follow */
     uint32_t light;                     /* d3d_defer_light's generation to light the vertices with, or 0 */
-    uint32_t fz_id, fz_mode;            /* the frozen scenery (below): 1 keep these vertices as fz_id, 2 draw fz_id's */
+    uint32_t fz_id, fz_mode;            /* the frozen scenery (below): 1 keep these vertices as fz_id, 2 draw fz_id's,
+                                           4 the same with new colours (8 bytes a vertex follow the header) */
+    uint32_t fz_fade;                   /* a mesh exe 0x4810b0 recolours: its colours left out of the comparison */
     uint32_t fz_epoch;                  /* the stage the id belongs to (fz_reset) */
     uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
     float vx, vy, vw, vh, clip[4];
@@ -1194,6 +1196,8 @@ void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1)
     shint.v0 = v0, shint.v1 = v1, shint.i0 = i0, shint.i1 = i1;
 }
 
+void d3d_fade_hint(uint32_t verts, uint32_t n);
+
 #ifdef SR2_FAST_INACCURACY
 #define FZ_IDS 8192u
 #define FZ_TAB 16384u
@@ -1201,8 +1205,64 @@ typedef struct {
     uint32_t v, vb, i, ib, last;
     uint16_t id, seen;
     uint8_t used, mobile, lit;
+    uint32_t cgen;                              /* the fade generation its frozen copy's colours are of */
     uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
 } fz_ent;
+
+/* The fades (2026-11-06, the console's run4: exe 0x4810b0 recolours ~6 000
+ * vertices a frame on the championship's first course; each such mesh was
+ * found changed and never frozen again: the frozen draws fell from 170 to
+ * 45-65 a frame and the bytes copied for the render thread tripled, lasting
+ * after the fades). 0x4810b0's routine names each mesh it recolours
+ * (d3d_fade_hint); such a mesh stays frozen: its draws after a fade carry
+ * its colours (8 bytes a vertex, fz_mode 4) into the frozen copy, and the
+ * render thread's comparison leaves its colours out. The game's thread only;
+ * forgotten at a stage load. */
+#define FZ_FADE 4096u
+static struct { uint32_t v, n, gen; } fz_fade[FZ_FADE];
+
+static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
+{
+    uint32_t k = (v * 2654435761u >> 11) & (FZ_FADE - 1);
+    for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_FADE - 1)) {
+        if (fz_fade[k].v == v) {
+            if (add)
+                fz_fade[k].n = n, fz_fade[k].gen++;
+            return vb <= fz_fade[k].n * 32u ? &fz_fade[k].gen : NULL;
+        }
+        if (!fz_fade[k].v) {
+            if (!add)
+                return NULL;
+            fz_fade[k].v = v, fz_fade[k].n = n, fz_fade[k].gen = 1;
+            return &fz_fade[k].gen;
+        }
+    }
+    return NULL;                                /* crowded: such a mesh is found changed, as before */
+}
+
+/* the hash of a probation without the colours (bytes 16-23 of each 32-byte vertex) */
+static uint64_t fz_hash_nocol(const uint8_t *p, size_t n)
+{
+    uint64_t h = 0xcbf29ce484222325ull ^ n;
+    for (size_t o = 0; o + 32 <= n; o += 32) {
+        uint64_t w[3];
+        memcpy(&w[0], p + o, 8), memcpy(&w[1], p + o + 8, 8), memcpy(&w[2], p + o + 24, 8);
+        for (int k = 0; k < 3; k++) {
+            h = (h ^ w[k]) * 0x100000001b3ull;
+            h ^= h >> 29;
+        }
+    }
+    return h;
+}
+
+/* the same bytes but the colours? (the render thread's comparison of a faded mesh) */
+static int same_nocol(const uint8_t *a, const uint8_t *b, size_t n)
+{
+    for (size_t o = 0; o + 32 <= n; o += 32)
+        if (memcmp(a + o, b + o, 16) || memcmp(a + o + 24, b + o + 24, 8))
+            return 0;
+    return 1;
+}
 
 /* a lit mesh is frozen only after FZ_LIT_PROBATION draws whose source bytes
  * hashed the same each time (2026-11-05: lit meshes frozen after 3 draws,
@@ -1227,7 +1287,8 @@ static uint64_t fz_hash(const uint8_t *p, size_t n)
 static fz_ent fz_tab[FZ_TAB];                   /* the game's thread */
 static uint32_t fz_frame, fz_next = 1, fz_epoch = 1;
 /* written by the render thread, read by the game's: the epoch (fz_reset's
- * count) of the mark, bit 15 when it is « no room »; a mark of another epoch
+ * count) of the mark, bit 15 when it is « no room », bit 14 when only the
+ * colours differed (a faded mesh: its colours sent again); a mark of another epoch
  * is stale (the render thread is a frame late: it may mark an id of the stage
  * before after the game's thread gave the number to another mesh) */
 static volatile uint16_t fz_dirty[FZ_IDS];
@@ -1286,8 +1347,9 @@ static void fz_reset(void)                       /* the game's thread: a stage l
         return;
     memset(fz_tab, 0, sizeof fz_tab);
     memset(fz_src, 0, sizeof fz_src);
+    memset(fz_fade, 0, sizeof fz_fade);
     fz_next = 1;
-    fz_epoch = fz_epoch % 0x7FFFu + 1;
+    fz_epoch = fz_epoch % 0x3FFFu + 1;
     const uint8_t none = 0;
     hal_gfx_job(fz_reset_job, &none, sizeof none);
 }
@@ -1324,7 +1386,7 @@ static int freeze_lit_on(void)
 
 static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
 {
-    j->fz_mode = j->fz_id = 0;
+    j->fz_mode = j->fz_id = j->fz_fade = 0;
     j->fz_v = verts;
     if (!freeze_on())
         return;
@@ -1363,8 +1425,15 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     e->last = fz_frame;
     if (e->mobile)
         return;
+    const uint32_t *fg = j->stride == 32 ? fade_gen(verts, vb, 0, 0) : NULL;
+    j->fz_fade = fg != NULL;
     const uint16_t mark = e->id ? fz_dirty[e->id] : 0;
-    const int marked = e->id && (mark & 0x7FFFu) == fz_epoch;
+    int marked = e->id && (mark & 0x3FFFu) == fz_epoch;
+    if (marked && fg && (mark & 0x4000u)) {    /* a faded mesh's colours only: sent again, still frozen */
+        fz_dirty[e->id] = 0;
+        e->cgen = 0;
+        marked = 0;
+    }
     if (marked && (mark & 0x8000u)) {           /* no room for its copy: copied at every draw, as before */
         fz_stat.full++;
         e->id = 0, e->mobile = 1;
@@ -1386,10 +1455,12 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     }
     if (e->id) {
         j->fz_mode = 2, j->fz_id = e->id;
+        if (fg && e->cgen != *fg)
+            j->fz_mode = 4, e->cgen = *fg;
         return;
     }
     if (j->light) {                             /* a lit mesh: on probation first */
-        const uint64_t h = fz_hash((const uint8_t *)hle_ptr(verts), vb);
+        const uint64_t h = fg ? fz_hash_nocol((const uint8_t *)hle_ptr(verts), vb) : fz_hash((const uint8_t *)hle_ptr(verts), vb);
         if (e->seen && h != e->h) {
             e->mobile = 1;
             return;
@@ -1398,6 +1469,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     }
     if (++e->seen >= (j->light ? FZ_LIT_PROBATION : 3) && fz_next < FZ_IDS) {
         e->id = (uint16_t)fz_next++;
+        e->cgen = fg ? *fg : 0;
         j->fz_mode = 1, j->fz_id = e->id;
         fz_stat.ids++;
     }
@@ -1425,13 +1497,22 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
         fz_bytes += vb + ib;
         return raw;
     }
-    const uint8_t *c = fz_store[j->fz_id].raw;
+    uint8_t *c = fz_store[j->fz_id].raw;
     if (!c || fz_store[j->fz_id].vb != vb || fz_store[j->fz_id].ib != ib)
         return NULL;
+    if (j->fz_mode == 4)                        /* a faded mesh's new colours into its copy */
+        for (uint32_t k = 0; k < j->nv; k++)
+            memcpy(c + (size_t)k * 32 + 16, raw + (size_t)k * 8, 8);
     /* still the game's bytes? (read while the game's thread may write them:
-     * a difference seen by mistake only makes it copied again) */
-    if (memcmp(c, hle_ptr(j->fz_v), vb) || (ib && memcmp(c + vb, hle_ptr(j->fz_i), ib))) {
-        if ((fz_dirty[j->fz_id] & 0x7FFFu) != j->fz_epoch && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
+     * a difference seen by mistake only makes it copied again); a faded
+     * mesh's colours left out (the game may have faded it again since) */
+    if (j->fz_fade ? !same_nocol(c, hle_ptr(j->fz_v), vb) || (ib && memcmp(c + vb, hle_ptr(j->fz_i), ib))
+                   : memcmp(c, hle_ptr(j->fz_v), vb) || (ib && memcmp(c + vb, hle_ptr(j->fz_i), ib))) {
+        if (j->stride == 32 && !(ib && memcmp(c + vb, hle_ptr(j->fz_i), ib)) && same_nocol(c, hle_ptr(j->fz_v), vb)) {
+            fz_dirty[j->fz_id] = (uint16_t)(j->fz_epoch | 0x4000u);   /* colours only: a faded mesh gets them again */
+            return c;
+        }
+        if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
             const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
             uint32_t np = 0, nc = 0, nt = 0;
             for (size_t o = 0; o < vb; o += 32) {
@@ -1447,6 +1528,17 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     return c;
 }
 #endif
+
+/* exe 0x4810b0's routine: the n 32-byte vertices at verts were recoloured (the fades, above) */
+void d3d_fade_hint(uint32_t verts, uint32_t n)
+{
+#ifdef SR2_FAST_INACCURACY
+    if (freeze_on() && verts && n)
+        (void)fade_gen(verts, 0, 1, n);
+#else
+    (void)verts, (void)n;
+#endif
+}
 
 static void draw_run(const void *data)
 {
@@ -1732,6 +1824,20 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     j->fz_i = idx, j->fz_epoch = fz_epoch;
     if (j->fz_mode == 3) {                      /* SR2_FZ_HIDE: not drawn */
         PROF_END(PROF_B_VCOPY, t_vcopy);
+        return;
+    }
+    if (j->fz_mode == 4) {                      /* frozen, with a fade's new colours */
+        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head + (size_t)nv * 8);
+        memcpy(fb, j, head);
+        const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
+        for (uint32_t k = 0; k < nv; k++)
+            memcpy(fb + head + (size_t)k * 8, g + (size_t)k * 32 + 16, 8);
+        PROF_END(PROF_B_VCOPY, t_vcopy);
+        hal_gfx_job_done();
+        WORK_ADD(WK_DRAW_FROZEN, 1);
+        WORK_ADD(WK_COPY_BYTES, nv * 8);
+        fz_stat.frozen_b += vbytes + ibytes;
+        target_drawn();
         return;
     }
     if (j->fz_mode == 2) {                      /* frozen: the header alone */
