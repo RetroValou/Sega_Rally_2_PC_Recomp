@@ -49,6 +49,7 @@ PROBE_H := $(if $(filter 1,$(HOTPROBE)),$(COMMON)/hotprobe.h)
 # frame timed; it needs the entry probe in the exe's lift (WATCH below)
 BENCH    ?= 0
 BENCH_DEF := $(if $(filter 1,$(BENCH)),-DSR2_BENCH)
+WORK_DEF  := $(if $(filter 1,$(BENCH)),-DSR2_WORK)   # src/hal/work.h: per-frame work counters in bench.csv
 # FAST=1: the fast-inaccuracy build (scripts/build_vita.py --fast-inaccuracy):
 # SR2_FAST_INACCURACY, for speed paths that give up exactness (today the
 # opaque draws sorted by texture, platform/gl/gfx_gl.c); always in its own
@@ -113,7 +114,7 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF) $(BENCH_DEF)
+INC      := $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o \
@@ -157,7 +158,7 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(OUT)/lift.flag $(if $(GHLE_DEF
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(call GHLE_LIFT,exe) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 
 # each DLL's lift: one relocatable object, its symbols local but its init and
 # lookup (as platform/linux's `make static`)
@@ -171,7 +172,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(DIAG_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(DIAG_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	$(LD) -r -o $$@.tmp $$^
 	$(OBJCOPY) --localize-hidden --redefine-sym mod_init=mod_init_$(1) --redefine-sym mod_lookup=mod_lookup_$(1) $$@.tmp $$@

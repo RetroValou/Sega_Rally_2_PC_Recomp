@@ -29,6 +29,11 @@ GUEST ?=
 FAST ?= 0
 FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
 override GUEST += $(FAST_DEF)
+# WORK=1: per-frame work counters as columns of the bench's bench.csv
+# (src/hal/work.h, SR2H_BENCH=1; TODO 4c); the Vita's BENCH=1 has them
+WORK ?= 0
+WORK_DEF := $(if $(filter 1,$(WORK)),-DSR2_WORK)
+override GUEST += $(WORK_DEF)
 # the lift's own options (speed; parity checked by the traces):
 #   LIFTOPT (default -O1), LIFTDEF=-DRECOMP_LOCAL_REGS (registers as locals,
 #   pcrecomp PCR-23); a build of its own: make OUT=../../build/linux_fast ...
@@ -95,7 +100,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	$(CC) -std=gnu11 $(HOSTOPT) $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(GHLE_H) $(RT_H) Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	@mkdir -p $$(dir $$@)
 	$(CC) -shared -o $$@ $$^ -lm

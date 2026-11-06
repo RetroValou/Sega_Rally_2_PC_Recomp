@@ -7,6 +7,10 @@ lockstep, every drawn frame timed (platform/vita/bench.c, harness.c).
     extern/venv/bin/python study/tools/vita_bench.py report RUN [--from N] [--to M]
         RUN: a copy of ux0:data/sr2/port/bench/out_<scenario>/runK
     extern/venv/bin/python study/tools/vita_bench.py diff RUN_A RUN_B [--from N] [--to M]
+    extern/venv/bin/python study/tools/vita_bench.py work RUN [--from N] [--to M] [--slice S]
+        the per-frame work counters (src/hal/work.h, bench builds since 2026-11-06):
+        the work per slice, 0x4810b0's cold/warm time a vertex, the frame time
+        fitted on the counters (µs per unit)
 
 The build: scripts/build_vita.py --bench (also with --hotprobe, which then
 writes its hotprobe.txt over the same steps).
@@ -247,6 +251,88 @@ def diff(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- work
+# the per-frame work counters (src/hal/work.h; bench builds since 2026-11-06)
+FIT = (("fade_verts", 1, "faded vertex"), ("draws", 1, "draw"), ("draw_verts", 1, "drawn vertex"),
+       ("copy_bytes", 1024, "KB copied"), ("lit_verts", 1, "lit vertex"), ("mesh_lit", 1, "lit mesh (lifted)"),
+       ("tex_bytes", 1024, "KB of texture"), ("blt_pixels", 1024, "K Blt pixels"), ("vis_entries", 1, "visibility entry"),
+       ("sprite_items", 1, "sprite item"), ("grid_items", 1, "grid item"))
+SHOW = ("fade_verts", "draws", "draw_frozen", "draw_verts", "copy_bytes", "lit_verts", "mesh_lit", "tex_bytes",
+        "blt_pixels", "sprite_items", "grid_items")
+
+
+def solve(a: list[list[float]], b: list[float]) -> list[float]:
+    """least squares by the normal equations, Gaussian elimination (no numpy in the venv)"""
+    n = len(a[0])
+    m = [[sum(r[i] * r[j] for r in a) for j in range(n)] + [sum(r[i] * y for r, y in zip(a, b))] for i in range(n)]
+    for i in range(n):
+        m[i][i] += 1e-9 * (m[i][i] or 1.0)      # a column that is always zero
+        p = max(range(i, n), key=lambda k: abs(m[k][i]))
+        m[i], m[p] = m[p], m[i]
+        for k in range(n):
+            if k != i and m[i][i]:
+                f = m[k][i] / m[i][i]
+                m[k] = [x - f * y for x, y in zip(m[k], m[i])]
+    return [m[i][n] / m[i][i] if m[i][i] else 0.0 for i in range(n)]
+
+
+def work(args) -> int:
+    run = Path(args.run)
+    with open(run / "bench.csv") as f:
+        head = f.readline().strip().split(",")
+        if "fade_verts" not in head:
+            print("no work columns: a bench built before 2026-11-06 (src/hal/work.h)")
+            return 1
+        col = {c: i for i, c in enumerate(head)}
+        rows = []
+        for line in f:
+            p = line.strip().split(",")
+            if len(p) != len(head) or not (args.lo <= int(p[col["step"]]) <= args.hi) or int(p[col["diag"]]):
+                continue
+            r = {c: int(p[i]) for c, i in col.items()}
+            r["ms"] = (r["pre_us"] + r["gate_us"] + r["draw_us"]) / 1e3
+            if r["ms"] < 100:                   # loads and the bench clock's spin out
+                rows.append(r)
+    if not rows:
+        print("no frame in range")
+        return 1
+    print(f"{len(rows)} frames (diag frames and frames over 100 ms left out)\n")
+    print("per slice of", args.slice, "steps: frame ms, share over 16.67 ms, mean work a frame")
+    print("| steps | ms | >16.67 | " + " | ".join(SHOW) + " |")
+    print("|--:|--:|--:|" + "--:|" * len(SHOW))
+    sl: dict[int, list[dict]] = {}
+    for r in rows:
+        sl.setdefault(r["step"] // args.slice, []).append(r)
+    for k in sorted(sl):
+        g = sl[k]
+        n = len(g)
+        print(f"| {k * args.slice} | {sum(r['ms'] for r in g) / n:.2f} | {100 * sum(r['ms'] > 16.67 for r in g) / n:.0f} % | "
+              + " | ".join(f"{sum(r[c] for r in g) / n:.0f}" for c in SHOW) + " |")
+    s = [r for r in rows if r["fade_sverts"]]
+    if s:
+        sv = sum(r["fade_sverts"] for r in s)
+        cold = sum(r["fade_cold_ns"] for r in s) / sv
+        hot = sum(r["fade_hot_ns"] for r in s) / sv
+        print(f"\n0x4810b0, sampled fades: {sv} vertices; {cold:.0f} ns a vertex as the game runs it, {hot:.0f} ns "
+              f"again at once (warm): {100 * (cold - hot) / cold if cold else 0:.0f} % of it is the cache")
+    names = [c for c, _, _ in FIT if any(r[c] for r in rows)]
+    a = [[1.0] + [r[c] / dict((x, d) for x, d, _ in FIT)[c] for c in names] for r in rows]
+    b = [r["ms"] for r in rows]
+    w = solve(a, b)
+    pred = [sum(x * y for x, y in zip(row, w)) for row in a]
+    mean = sum(b) / len(b)
+    r2 = 1 - sum((y - q) ** 2 for y, q in zip(b, pred)) / max(1e-9, sum((y - mean) ** 2 for y in b))
+    print(f"\nframe ms fitted on the counters (least squares, R² {r2:.2f}): {w[0]:.2f} ms fixed, then a unit's cost")
+    print("| per | µs | mean a frame | ms a frame |\n|---|--:|--:|--:|")
+    unit = {c: (d, t) for c, d, t in FIT}
+    for c, k in zip(names, w[1:]):
+        m = sum(r[c] for r in rows) / len(rows) / unit[c][0]
+        print(f"| {unit[c][1]} | {k * 1e3:.3f} | {m:.1f} | {k * m:.2f} |")
+    print("(the counters move together, e.g. draws with their vertices and bytes: read the costs as a hint;"
+          " the slices above are the facts)")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -264,6 +350,12 @@ def main() -> int:
         q.add_argument("--from", dest="lo", type=int, default=0, help="first step counted")
         q.add_argument("--to", dest="hi", type=int, default=1 << 30, help="last step counted")
         q.set_defaults(fn=fn)
+    q = sub.add_parser("work", help="the per-frame work counters of a bench built since 2026-11-06")
+    q.add_argument("run")
+    q.add_argument("--from", dest="lo", type=int, default=0)
+    q.add_argument("--to", dest="hi", type=int, default=1 << 30)
+    q.add_argument("--slice", type=int, default=1000, help="steps a slice")
+    q.set_defaults(fn=work)
     p.set_defaults(fn=pack)
     args = ap.parse_args()
     return args.fn(args)

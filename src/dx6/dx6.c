@@ -22,6 +22,7 @@
 #include "win32hle.h"
 #include "hal.h"
 #include "dx6.h"
+#include "work.h"
 
 #define DD_OK 0u
 #define E_NOINTERFACE 0x80004002u
@@ -307,6 +308,7 @@ static void surf_Blt(void)                               /* (this, dst rect, src
     }
     int32_t x1, y1, x2, y2;
     clamp_rect(d, dr, &x1, &y1, &x2, &y2);
+    WORK_ADD(WK_BLT_PIXELS, x2 > x1 && y2 > y1 ? (uint32_t)(x2 - x1) * (uint32_t)(y2 - y1) : 0);
     if (flags & 0x400) {                                 /* DDBLT_COLORFILL */
         fill(d, x1, y1, x2, y2, fx ? MEM32(fx + 0x50) : 0);
         d3d_surface_written(d);

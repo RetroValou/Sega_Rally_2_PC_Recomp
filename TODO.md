@@ -42,7 +42,8 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       2000-3999); exe 0x4547b0 new HLE with `place_fast` (~1.2 ms); exe 0x454cf0's items but the
       last without the x87/stack emulation, its helpers inline (~1.5-2 ms); exe 0x45d4a0 new HLE
       (0.5-0.9 ms). Then a release bench of champ10_1 (does only the loading lag?).
-- [ ] 4c. **A work probe for the lagging courses** (2026-11-06, owner: find why course 1, steps
+- [ ] 4c. (2026-11-06: built, src/hal/work.h; `vita_bench.py work RUN`; Linux champ10_1 traces/wk_champ10_1:
+      trace and 6/6 shots equal; the console's run waits) **A work probe for the lagging courses** (2026-11-06, owner: find why course 1, steps
       2000-3999, is slow). Known from run3 (hot windows 7-12 against 20-30): +8.6 ms of guest a frame,
       of which 0x4810b0 +3.4, ~60 % more meshes drawn (200 against 127 draws: the draw chain and
       DrawIndexedPrimitive's front end +1.1, Blt +0.5), the rest a tail. Unknown: how much work a

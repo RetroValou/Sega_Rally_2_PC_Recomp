@@ -31,6 +31,7 @@
 #include "win32hle.h"
 #include "hal.h"
 #include "sr2trace.h"
+#include "work.h"
 #ifdef SR2_HOTPROBE
 void sr2hp_dump(void);                  /* hotprobe.c */
 void sr2hp_frame_end(uint32_t us);      /* hotprobe.c: the slow frames' profile */
@@ -250,6 +251,16 @@ static uint64_t now_us(void)
     return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
 }
 
+#ifdef SR2_WORK
+uint32_t sr2_work[WK_COUNT];                    /* src/hal/work.h: one frame's work, a line of bench.csv */
+uint64_t sr2_work_ns(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+}
+#endif
+
 static void bench_line(FILE *f, const char *what, const uint64_t *s, uint32_t n)
 {
     if (!n)
@@ -271,8 +282,13 @@ static void bench_frame(void)                  /* at a frame's entry: the frame 
     if (b_frame && b_step > b_frame && b_draw > b_step) {
         uint64_t gate = b_draw - b_step, h = b_harness < gate ? b_harness : gate;
         uint64_t v[5] = { b_step - b_frame, gate - h, t - b_draw, w - b_wait, h };
-        fprintf(bench_csv, "%u,%u,%llu,%llu,%llu,%llu,%llu,%d\n", n_frames - 1, T.frame, (unsigned long long)v[0],
+        fprintf(bench_csv, "%u,%u,%llu,%llu,%llu,%llu,%llu,%d", n_frames - 1, T.frame, (unsigned long long)v[0],
                 (unsigned long long)v[1], (unsigned long long)v[2], (unsigned long long)v[3], (unsigned long long)v[4], diag);
+#ifdef SR2_WORK
+        for (int i = 0; i < WK_COUNT; i++)
+            fprintf(bench_csv, ",%u", sr2_work[i]);
+#endif
+        fputc('\n', bench_csv);
         for (int i = 0; i < 5; i++)
             b_sum[i] += v[i], b_win[i] += v[i];
 #ifdef SR2_HOTPROBE
@@ -287,6 +303,9 @@ static void bench_frame(void)                  /* at a frame's entry: the frame 
             b_wn = 0;
         }
     }
+#ifdef SR2_WORK
+    memset(sr2_work, 0, sizeof sr2_work);   /* the next frame's */
+#endif
     b_frame = now_us();                     /* the line's own write is in no part */
     b_step = b_draw = b_harness = 0;
     b_wait = w;
@@ -585,7 +604,11 @@ void sr2_harness_start(void)
         setvbuf(T.trace, NULL, _IOFBF, 1 << 20);
         fflush(T.events);
         setvbuf(T.events, NULL, _IOFBF, 1 << 20);
+#ifdef SR2_WORK
+        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag," WK_NAMES "\n");
+#else
         fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag\n");
+#endif
         watch(DRAW_ADDR);
     }
     for (int i = 0; i < T.ncounters; i++)

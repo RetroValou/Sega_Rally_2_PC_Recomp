@@ -28,6 +28,7 @@
 #include "win32hle.h"
 #include "hal.h"
 #include "prof.h"
+#include "work.h"
 #include "dx6.h"
 #include "d3d_math.h"
 
@@ -455,6 +456,8 @@ static int upload(uint32_t s)
         PROF_BEGIN(t_up);
         size_t n = (size_t)pitch * (h - 1) + (size_t)w * bpp;   /* the rows' bytes, the last one's without its pad */
         tex_hdr *j = (tex_hdr *)hal_gfx_job_space(tex_job, sizeof *j + n);
+        WORK_ADD(WK_TEX_UPLOADS, 1);
+        WORK_ADD(WK_TEX_BYTES, n);
         j->id = id, j->w = w, j->h = h, j->bpp = bpp, j->pitch = pitch;
         j->rm = MEM32(s + S_RMASK), j->gm = MEM32(s + S_RMASK + 4), j->bm = MEM32(s + S_RMASK + 8), j->am = MEM32(s + S_RMASK + 12);
         j->ck = MEM32(s + S_CK), j->lo = MEM32(s + S_CK_LO), j->hi = MEM32(s + S_CK_HI);
@@ -1687,6 +1690,8 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     if (!nv || nv > 65536 || !verts || hal_gfx_ready())
         return;
     PROF_BEGIN(t_rec);
+    WORK_ADD(WK_DRAWS, 1);
+    WORK_ADD(WK_DRAW_VERTS, nv);
     uint32_t pos = fvf & 0xe, stride = fvf_size(fvf);
     if (pos != 0x2 && pos != 0x4) {
         once("a vertex format without XYZ or XYZRHW: not drawn");
@@ -1734,6 +1739,7 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
         memcpy(fb, j, head);
         PROF_END(PROF_B_VCOPY, t_vcopy);
         hal_gfx_job_done();
+        WORK_ADD(WK_DRAW_FROZEN, 1);
         fz_stat.frozen_b += vbytes + ibytes;
         target_drawn();
         return;
@@ -1744,6 +1750,8 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
         fz_stat.copied_b += vbytes + ibytes;
 #endif
     uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + vbytes + ibytes);
+    WORK_ADD(WK_COPY_BYTES, vbytes + ibytes);
+    WORK_ADD(WK_DRAW_LIT, j->light != 0);
     memcpy(buf, j, head);
     memcpy(buf + head, hle_ptr(verts), vbytes);
     if (ibytes)

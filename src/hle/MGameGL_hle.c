@@ -10,6 +10,7 @@
  * leaves are written back as the lifted code leaves them. */
 #include "hle_common.h"
 #include "gfx_native.h"
+#include "work.h"
 
 /* MGameGL:0x1000c5f0 (vertex) -> a packed colour, 0x00RRGGBB-like: a lit
  * intensity per channel. The vertex's normal (+0xc, +0x10, +0x14) dotted with
@@ -1148,6 +1149,7 @@ static int hle_cce0(void)
     const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : fn == B + 0xC830u ? 4 :
                      fn == B + 0xC840u ? 5 : 0;
     uint32_t n = MEM32(list + 0xc);
+    WORK_ADD(WK_LIT_VERTS, n);
     if (!kind || !n || (kind_lights(kind) && !c2d0_ok()))
         return 0;
     const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
@@ -1225,8 +1227,11 @@ static int hle_d440(void)
         return 0;
     const uint32_t fl = MEM32(B + 0x12910u), mesh = MEM32(sp + 4);
     const int direct = (fl & 0x2000u) || (!(fl & 1u) && !(fl & 0x80u) && !MEM32(B + 0x12958u));
-    if (!direct)
+    if (!direct) {
+        WORK_ADD(WK_MESH_LIT, 1);
         return 0;                               /* the lit branches: the lifted code */
+    }
+    WORK_ADD(WK_MESH_PRELIT, 1);
     const uint32_t n = MEM32(mesh + 0xc);
     recomp_func_t fn = 0;
     const uint32_t dev = MEM32(B + 0x1274Cu);

@@ -14,6 +14,7 @@
 #include <math.h>
 #include "hle_common.h"
 #include "gfx_native.h"
+#include "work.h"
 
 /* exe:0x478390 (node, point) -> the node's first triangle holding the point
  * on the x/z plane, or 0. 28.75 % of a race on the console (2026-11-02), 31
@@ -440,6 +441,7 @@ static int hle_452570(void)
         goto out;
     }
     eax = MEM32(0x505208u), ebx = 0, esi = 0;
+    WORK_ADD(WK_VIS_ENTRIES, (int32_t)eax > 0 ? eax : 0);
     if ((int32_t)eax <= 0) {
         hle_flags_test(eax);
         goto out;
@@ -1025,6 +1027,7 @@ static int hle_454500(void)
     MEM32(S - 4) = d3;
     gcall(S - 4, m_68);                             /* the batch opened */
     const uint32_t items = MEM32(obj + 0x20), model = MEM32(MEM32(obj + 0x18) + 0xc);
+    WORK_ADD(WK_GRID_ITEMS, count);
     const int e30_native_ok = icall_fn4(m_100) == sr2_hle_e30_lifted;
     uint32_t ebx = count, edi = 0;
     for (;;) {
@@ -1265,6 +1268,7 @@ static int hle_4547b0(void)
         uint32_t n = (int32_t)prod >= 0x12c ? 0x12bu : prod;
         MEM32(L + 0x5c) = changed;
         MEM32(obj + idx * 4u + 0x30) = n;
+        WORK_ADD(WK_GRID_ITEMS, n);
         uint32_t esi = MEM32(obj + 0x24);
         g_edx = changed;
         hle_touch(esi, 0x60u * (n & 0xFFFFu));
@@ -1727,6 +1731,10 @@ static inline uint32_t cblend_value(uint32_t a, uint32_t b, float t)
     return ((r0 + er) & 0xFF0000u) | ((g0 + eg) & 0xFF00u) | ((b0 + eb) & 0xFFu);
 }
 
+#ifdef SR2_WORK
+uint32_t sr2_work_scratch[4096];                 /* 0x4810b0's warm re-run writes here, never guest memory */
+#endif
+
 static int hle_491670(void)
 {
     const uint32_t sp = g_esp;
@@ -1759,6 +1767,7 @@ static int hle_4810b0(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
     const uint32_t self = g_ecx, item = MEM32(sp + 4), on = MEM32(0x553510u);
+    WORK_ADD(WK_FADE_CALLS, 1);
     if (on) {                                   /* the mesh's count, checked before anything is written */
         const float d4 = hle_f32(self + 0xD4);
         const float df = (float)((double)d4 - (double)hle_f32(item + 0x70));
@@ -1830,6 +1839,8 @@ static int hle_4810b0(void)
     uint32_t n = MEM32(mesh + 0xC);
     eax = fnstsw_ax(delta, (double)d4, c1);    /* fcomp [0x495314]; ...; fnstsw ax */
     hle_touch(verts, n * 32u);
+    WORK_ADD(WK_FADES, 1);
+    WORK_ADD(WK_FADE_VERTS, n);
     if ((eax & 0x4000u) && (MEM8(MEM32(self + 0xC4)) & 4)) {   /* t equal to c1, the flag bit: +0x14 = 0x505050 */
         uint32_t a = verts + 0x14;
         for (;;) {
@@ -1851,10 +1862,27 @@ static int hle_4810b0(void)
     const uint32_t s = sp - 0x14;               /* the loop's esp */
     if (!((g_mxcsr >> 13) & 3)) {               /* every vertex but the last: its colour only (2026-11-06) */
         const float t = hle_f32(self + 0xD4);
+#ifdef SR2_WORK
+        static uint32_t tick;                   /* 1 fade in 16 of 16 vertices or more: timed, then again warm */
+        const int samp = n >= 16 && n <= 4097 && !(++tick & 15);
+        const uint32_t cA0 = cA, cB0 = cB, n0 = n;
+        const uint64_t t0 = samp ? sr2_work_ns() : 0;
+#endif
         for (; n > 1; n--) {
             MEM32(dst) = cblend_value(MEM32(cA), MEM32(cB), t) | 0xFF000000u;
             cA += 0x20, cB += 0x20, dst += 0x20;
         }
+#ifdef SR2_WORK
+        if (samp) {
+            const uint64_t t1 = sr2_work_ns();
+            for (uint32_t k = 0, a = cA0, b = cB0; k + 1 < n0; k++, a += 0x20, b += 0x20)
+                sr2_work_scratch[k] = cblend_value(MEM32(a), MEM32(b), t) | 0xFF000000u;
+            const uint64_t t2 = sr2_work_ns();
+            WORK_ADD(WK_FADE_SVERTS, n0 - 1);
+            WORK_ADD(WK_FADE_COLD_NS, t1 - t0);
+            WORK_ADD(WK_FADE_HOT_NS, t2 - t1);
+        }
+#endif
     }
     for (;;) {
         const uint32_t ca = MEM32(cA), cb = MEM32(cB);
@@ -1912,6 +1940,7 @@ static int hle_454cf0(void)
     P_PUSH(g_ebp);
     g_ebp = g_ecx;
     g_ecx = MEM32(P_AT(0x74));                   /* count */
+    WORK_ADD(WK_SPRITE_ITEMS, (int32_t)g_ecx > 0 ? g_ecx : 0);
     P_PUSH(g_esi);
     P_PUSH(g_edi);
     if ((int32_t)g_ecx > 0) {
