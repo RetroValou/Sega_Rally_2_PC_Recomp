@@ -37,7 +37,7 @@
 #if defined(SR2_HLE_MODULE_exe)
 int sr2_hle_exe(uint32_t va);                  /* src/hle/exe_hle.c */
 #define SR2_HLE_HAS(va)                                                              \
-    ((va) == 0x00452570u || (va) == 0x00452AF0u || (va) == 0x00454360u || (va) == 0x00454500u || (va) == 0x00478390u || (va) == 0x00477700u || (va) == 0x004785A0u || (va) == 0x004797B0u || \
+    ((va) == 0x00452570u || (va) == 0x00452AF0u || (va) == 0x00454360u || (va) == 0x00454500u || (va) == 0x004547B0u || (va) == 0x0045D4A0u || (va) == 0x00478390u || (va) == 0x00477700u || (va) == 0x004785A0u || (va) == 0x004797B0u || \
      (va) == 0x00479850u || (va) == 0x004798F0u || (va) == 0x00479990u || (va) == 0x00488A77u || (va) == 0x0046CFC0u || \
      (va) == 0x0045E2F0u || (va) == 0x00491670u || (va) == 0x004810B0u || \
      (va) == 0x00454CF0u || SR2_HLE_BG_EXE(va))

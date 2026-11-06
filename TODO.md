@@ -35,7 +35,8 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       champ10_1 on Linux: « found changed » back near 0, shots and trace equal.
 - [ ] 4. **Next HLE candidates** from the champ10_1 profile (20 slots left), by measured weight;
       the lit kinds c830/c840 on the GPU (the shader's second term, D14) if core 1 shows.
-- [ ] 4a. **The two lagging courses of champ10_1** (2026-11-06, study/vita-optimisation.md
+- [ ] 4a. (2026-11-06: the four done and tested on Linux; the console's bench of them waits: packages on
+      the card.) **The two lagging courses of champ10_1** (2026-11-06, study/vita-optimisation.md
       « champ10_1 run2 »), in order: exe 0x4810b0 an exact faster loop (3.9-5.5 ms of the steps
       2000-3999); exe 0x4547b0 new HLE with `place_fast` (~1.2 ms); exe 0x454cf0's items but the
       last without the x87/stack emulation, its helpers inline (~1.5-2 ms); exe 0x45d4a0 new HLE

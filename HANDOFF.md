@@ -183,6 +183,12 @@ an exact faster loop first. The ranked plan: TODO 4a, study/vita-optimisation.md
 Then (owner: one routine at a time, implemented and tested, the console test at the end):
 1. exe 0x4810b0's fast loop (every vertex but the last its colour only): check champ10_1 0 differ,
    GAMEHLE=1 champ10_1 trace and 6/6 shots equal (traces/f1_, fc1_champ10_1). Console: not yet.
+2. exe 0x4547b0 new (the second grid pass, place_fast for all but the last item); 3. exe 0x454cf0's
+   six helpers inline; 4. exe 0x45d4a0 new. 32 of 50 routines. Check champ10_1/arcade/SALU 0 differ
+   (0x4547b0's 64-byte block first differed in the check: the device's +0x8c rewrites the source in
+   place, the check's second run copied the rewritten one; proved by a probe, fixed by naming it to
+   hle_touch). GAMEHLE=1: probe, menus, arcade, SALU traces equal to gc_*, shots equal to h4_*, gate 1
+   24/24, champ10_1 trace equal and 6/6 shots (traces/f5_*, fc5_*, f4_champ10_1).
 
 ## Where the session of 2026-11-05 ended (read this first)
 
