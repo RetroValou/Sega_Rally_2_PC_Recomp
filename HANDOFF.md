@@ -219,6 +219,9 @@ Then 0x4810b0's loop without compare or branch (cblend_fast: the rounding by a d
 2^52, |t| <= 100; 400 M random cases equal to cblend_value) and the three streams prefetched 4 vertices
 ahead: check champ10_1 1 026 580 calls 0 differ; champ10_1, arcade, SALU traces and shots equal to h4,
 gate 1 (traces/pf_*, pfc_champ10_1).
+Packages of 347f14a on the card (sha256 checked): ux0:/sr2.vpk 4f39045e… (release) and ux0:/sr2_diag.vpk
+49c31043… (fast, light prof probe, bench + work counters). Next: the owner's champ10_1 run5, `vita_bench.py diff
+champ_run4 run5` and `work run5`; then TODO 4a (0x454cf0's items), 0x1000d440's lit branch.
 
 ## Where the session of 2026-11-05 ended (read this first)
 
