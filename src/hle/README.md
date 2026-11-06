@@ -207,6 +207,14 @@ champ10_1 bench (TODO.md « NEXT SESSION » 1); (3) it meets TODO item 3 (the
 freeze unfrozen by these fades): with the colours made at the draw, the
 frozen mesh can stay frozen and take t instead.
 
+Measured 2026-11-06 (study/vita-optimisation.md « champ10_1 run2 »): 3.9-5.5 ms
+of core 0 a frame on the console in the course of steps 2000-3999, the largest
+single cost left; 71 vertices a fade on average. Its colours are read on core 0
+too: 0x1000cce0 copies them for the lit draws (a third of the faded meshes'
+draws), 0x1000d290 (lifted) in 175 draws. So the move to core 1 covers only
+the pre-lit draws, with the fade made on core 0 before the other reads; an
+exact faster loop on core 0 comes first.
+
 ## Not Game HLE: the native `.bg` pictures (D14)
 
 `gfx_native.h`, with `exe_hle.c`'s `bg_63b030` and `Title_hle.c`'s native branch

@@ -1194,3 +1194,53 @@ the call); rerun (traces/hc7_champ10_1): 0x10003a80 4 455 572 calls, 0 differ. 0
 differences are ecx off by one only (0x17c/0x17d: the 2D device's draw count, as 0x1000db40's).
 Gains: to measure on the console (champ10_1 bench). Packages: build/vita_pkg sr2_diag.vpk
 (95b3f08f…) and sr2.vpk (9ac74289…, release, LTO); the card was not mounted, not copied.
+
+## champ10_1 run2 on the console, and what still lags (2026-11-06) ✅
+
+The owner's bench of sr2_diag 95b3f08f (the five championship routines in), copied to
+traces/vita_probe_2026-11-06/ (champ_run2, sr2.log, hotprobe.txt; hot_run2.txt its last run).
+`vita_bench.py diff champ_run1 champ_run2 --from 1500 --to 24300`: traces equal (first
+difference at step 24 374, the end); **25.73 → 21.72 ms a frame** (draw 18.40 → 14.43, gate 6.55
+→ 6.52); over 16.67 ms 76.4 → 56.9 %. Hot probe build: the release is faster by an amount not
+measured (the probe's counting is inside `guest`).
+
+By 1000 steps (bench.csv, diag frames out): the lag is **two courses**, not the loads:
+
+| steps | mean ms | over 16.67 | hot windows | core 0's top own ms a frame (probe) |
+|---|---|---|---|---|
+| 2000-3999 | 27.6-28.3 | 99-100 % | 6-13 | exe 0x4810b0 **3.9-5.5** (HLE), 0x452570 1.1, 0x47bed0 0.5 |
+| 16000-22999 | 24-38 | 72-100 % | 47-67 | exe 0x454cf0 1.9 (HLE), 0x454360 1.2 (HLE, 250 calls at 4.8 µs), 0x452570 1.2, MGameGL 0x10003a80 0.7 (HLE, 388 calls), exe 0x45d4a0 0.5, 0x46b7a0 0.34 |
+| the others | 12.6-18.5 | 1-51 % | 20-44 | flat: 0x452570 1.2-1.6, then < 0.7 each |
+
+The frames over 100 ms at 18000-21000 (windows 54, 63) are the bench's lockstep clock spin
+(0x4287a0, 63 000 calls a frame there: study above, « What the slow frames are »), not the game.
+Core 1 has room: idle 11-17 ms a frame in both courses (sr2.log [prof] core 1).
+
+**exe 0x4810b0** (the candidate of src/hle/README.md « Which core »). Measured on Linux with a
+temporary count (build/linux_fast, champ10_1, traces/fs_champ10_1: trace equal to h4_champ10_1):
+995 k calls, 213 k of them fade (21 %), **15.1 M vertices, 71 a fade** (8 to 2 047; most 16-128),
+3 649 distinct meshes. The faded meshes' draws: MGameGL 0x1000d440's pre-lit branch 526 k (src/dx6
+reads the colours, on core 0 for the copy or the freeze's compare), its lit branch 248 k (0x1000cce0
+copies the 32-byte vertices on core 0, then the lighting), 0x1000d290 175 (lifted). So the
+colours are read on core 0 in a third of the draws: moving the loop to core 1 needs the fade made
+on core 0 before those reads (cce0, d290) and at the draw for the pre-lit ones. On the console
+it costs ~1 µs a vertex: the routine copies the lifted loop's stack and register traffic for every
+vertex, three conversions through `double` each. Plan: first an exact faster loop on core 0 (only
+the last vertex leaves the stack slots and registers, the conversions in `float` on the VFP's
+round-to-nearest, the colour sets read once), then the core-1 move for the pre-lit draws if
+course 2000-3999 still lags.
+
+**Course 16000-22999**, new and reworked routines, by core-0 time to win (probe ms a frame):
+1. exe **0x4547b0** (new): the second grid pass, the sibling of 0x454500; its ~250 calls of
+   0x454360 a frame run the faithful routine (4.8 µs each). The same `place_fast` (items but the
+   last get only the result): ~1.2 ms.
+2. exe **0x454cf0** (HLE, 1.9 ms own, 3.9 incl): the items but the last without the x87/stack
+   emulation, calling MGameGL 0x10003a80's projection and the sphere test natively, and the
+   vector helpers 0x46b7a0, 0x46b730, 0x46b7c0, 0x46b660, 0x46b580, 0x46b5a0 inline (~0.8 ms of
+   them a frame): ~1.5-2 ms.
+3. exe **0x45d4a0** (new): 5 calls a frame, a loop of 128 items each through the 3D device's
+   +0x90, +0xa8, +0xe8 (the projection), +0xf8, +0x1c, +0x98: 0.5 ms own, 0.9 incl.
+4. exe 0x452570 (HLE, 1.1-1.6 ms in every course, ~0.85 µs a visibility entry): after the above.
+Champagn 0x10006e10 (0.8 ms own, 2.2 incl, windows 68-70) is the end screen, not a race.
+Expected: course 2000-3999 ~22 → ~18 ms of guest a frame, course 16000-22999 ~20 → ~16
+(probe build); whether only the loads lag then is for the release bench to say.

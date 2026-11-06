@@ -174,6 +174,13 @@ draw and Title's `.bg` already run on core 1; every other routine's result is re
 calls lifted code, so stays on core 0; one candidate, exe 0x4810b0's colour-fade loop (TODO 4b,
 with item 3). Nothing qualifies for core 2. No code changed.
 
+Then the owner's champ10_1 console bench (sr2_diag 95b3f08f, traces/vita_probe_2026-11-06):
+25.73 → 21.72 ms a frame, traces equal. The lag left is two courses (steps 2000-3999: exe 0x4810b0
+3.9-5.5 ms; 16000-22999: 0x454cf0, 0x454360 through the new candidate 0x4547b0, 0x10003a80,
+0x45d4a0); the >100 ms frames there are the bench's clock spin. 0x4810b0 on Linux: 71 vertices a
+fade; its colours are also read on core 0 (cce0's copy, d290), so core 1 takes only part of it:
+an exact faster loop first. The ranked plan: TODO 4a, study/vita-optimisation.md « champ10_1 run2 ».
+
 ## Where the session of 2026-11-05 ended (read this first)
 
 The Vita's race, `arcade` bench 2500-15000: run22 (morning) 15.38 ms a frame, 16.6 % over

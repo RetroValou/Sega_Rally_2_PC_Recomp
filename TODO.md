@@ -15,7 +15,8 @@ ux0:/sr2.vpk (9ac74289…, release); the bench is `champ10_1` (port/bench/bench.
 Game HLE routines. Last benches: arcade run29 14.44 ms a frame (traces/vita_probe_2026-11-05/run29),
 champ10_1 champ_run1 25.2 ms (before the five newest routines).
 
-- [ ] 1. **Read the owner's champ10_1 bench** of sr2_diag 95b3f08f (copy
+- [x] 1. (2026-11-06: run2 read, 25.73 → 21.72 ms, traces equal; study/vita-optimisation.md « champ10_1 run2 ».
+      Per-routine removal: none, each new routine below its run1 cost.) **Read the owner's champ10_1 bench** of sr2_diag 95b3f08f (copy
       `ux0:data/sr2/port/bench/out_champ10_1/runN`, `sr2.log`, `hotprobe.txt` to
       traces/vita_probe_2026-11-06/): `vita_bench.py diff champ_run1 runN --from 1500 --to 24300`
       (traces must be equal), the per-window profile (load windows out: those with
@@ -34,6 +35,11 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       champ10_1 on Linux: « found changed » back near 0, shots and trace equal.
 - [ ] 4. **Next HLE candidates** from the champ10_1 profile (20 slots left), by measured weight;
       the lit kinds c830/c840 on the GPU (the shader's second term, D14) if core 1 shows.
+- [ ] 4a. **The two lagging courses of champ10_1** (2026-11-06, study/vita-optimisation.md
+      « champ10_1 run2 »), in order: exe 0x4810b0 an exact faster loop (3.9-5.5 ms of the steps
+      2000-3999); exe 0x4547b0 new HLE with `place_fast` (~1.2 ms); exe 0x454cf0's items but the
+      last without the x87/stack emulation, its helpers inline (~1.5-2 ms); exe 0x45d4a0 new HLE
+      (0.5-0.9 ms). Then a release bench of champ10_1 (does only the loading lag?).
 - [ ] 4b. **exe 0x4810b0's fade loop to core 1** (rules.md « Game HLE off core 0 »; the pass
       of 2026-11-06, src/hle/README.md « Which core »): the vertex colours made at the draw
       from a snapshot, as `defer_light`; first prove no core-0 reader of them before the draw,
