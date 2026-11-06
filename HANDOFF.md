@@ -233,7 +233,7 @@ championship's four candidates ».
 9ac74289…) built from this tree, copied to the card (ux0:/sr2_diag.vpk, ux0:/sr2.vpk; sha256
 checked, 2026-11-06). The card's bench is champ10_1.
 
-**Next, in order:** copy both packages to the card (sha256); the owner's champ10_1 bench → the
+**Next, in order** (the full list: TODO.md « NEXT SESSION », written at the session's end, 2026-11-06): the owner's champ10_1 bench → the
 four routines' gains (each kept only with one); the scenery freeze's colour-only changes in
 champ10_1 (now made by 0x4810b0: a frozen mesh faded is drawn a frame late); pcrecomp's lighter
 calls (B3, last).

@@ -7,34 +7,45 @@ study/findings.md § Finished TODO items). Each phase ends on the replay
 gates; the hook and run.py are frozen during a phase and re-qualified
 (`tests/oracle/qualify.py`) after a change.
 
-## NEXT SESSION — do these first, in order (owner, 2026-11-05 evening)
+## NEXT SESSION — do these first, in order (owner, 2026-11-06, end of the session)
 
-State: HANDOFF.md « Where the session of 2026-11-05 ended ». Last race bench on the
-console: run27 (318f304), 14.28 ms a frame, 5.0 % over 16.67 ms
-(traces/vita_probe_2026-11-05/run27).
+State: HANDOFF.md « Where the session of 2026-11-05 ended » (commits up to c950259).
+On the card (sha256 checked): ux0:/sr2_diag.vpk (95b3f08f…, fast hot probe + bench) and
+ux0:/sr2.vpk (9ac74289…, release); the bench is `champ10_1` (port/bench/bench.txt). 30 of 50
+Game HLE routines. Last benches: arcade run29 14.44 ms a frame (traces/vita_probe_2026-11-05/run29),
+champ10_1 champ_run1 25.2 ms (before the five newest routines).
 
-- [x] 1. **Compile the `buffers` option** (2026-11-05 evening): declared in vitaGL.h, compiles;
-      in the diagnostics package (on the card, sha256 checked). The release is not rebuilt
-      (owner: later): `scripts/build_vita.py --fast-inaccuracy --release` when asked.
-- [x] 2. **The owner's MSAA run** read: run28 (traces/vita_probe_2026-11-05/run28), MSAA 4x
-      ~+0.1 ms a race frame, traces equal (study/vita-optimisation.md « run28 »). The owner's eye
-      on the picture still to report.
-- [x] 2b. run29 read (study/vita-optimisation.md « run29 »).
-- [ ] 2c. (both packages on the card since 2026-11-06, sha256 checked) **The owner's champ10_1
-      bench**: the gains of the 30 routines' newest (0x1000c700,
-      0x491670, 0x4810b0, 0x454cf0, 0x10003a80; one without a gain is removed).
-- [ ] 2e. The scenery freeze in champ10_1: 1 791 colour-only changes (0x4810b0's fades), each a
-      frame late: unfreeze a mesh whose colours a fade writes (or hint the fade's meshes).
-- [x] 2d. The lit meshes' freeze: built, off by default (flickering on the console: the lit
-      source is not always static; study/vita-optimisation.md « The slow frames' levers 1-3 »).
-- [ ] 3. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »;
-      the owner's « last »): a lifted call stores and reloads the 8 registers and
-      the flags every time; a patch in patches/pcrecomp/ (policy:
-      patches/modification_pc_recomp.md), relift, difftest, probe/menus/arcade/
-      SALU traces and gate 1, then the console's bench.
-- Ideas kept, not to do unless asked: the inexact vertex cache (too risky,
-  owner), mipmaps, supersampling, Cg shaders compiled on core 2 (vitaGL's
-  levers: study/vita-optimisation.md « vitaGL's levers »).
+- [ ] 1. **Read the owner's champ10_1 bench** of sr2_diag 95b3f08f (copy
+      `ux0:data/sr2/port/bench/out_champ10_1/runN`, `sr2.log`, `hotprobe.txt` to
+      traces/vita_probe_2026-11-06/): `vita_bench.py diff champ_run1 runN --from 1500 --to 24300`
+      (traces must be equal), the per-window profile (load windows out: those with
+      ReadFile/CreateFileA; the scratchpad aggregation of 2026-11-05 is easy to redo), and each
+      new routine's own time against champ_run1: MGameGL 0x1000c700 (+ cce0's c830/c840),
+      exe 0x491670, 0x4810b0, 0x454cf0, MGameGL 0x10003a80. **A routine without a measured gain
+      is removed** (rules.md « Game HLE »). Write it in study/vita-optimisation.md and HANDOFF.
+- [ ] 2. **The owner's eye**: no flickering with `freeze_lit=1` (on again, with the ban of
+      shared sources), the mipmaps' blur with `mip_bias` -1.0 (tune if asked), the textures'
+      edges (`uv_clamp`, `ckey_fix`). The menu logo's lines are not explained yet: a
+      START+SELECT screenshot of them (ux0:data/sr2/port/screenshots/) is needed.
+- [ ] 3. **The scenery freeze in champ10_1**: 1 791 colour-only changes (exe 0x4810b0's fades
+      rewrite pre-lit vertex colours), each such mesh drawn one frame with its former colours.
+      Lead: 0x4810b0's routine knows the mesh it fades ([[item]]): tell src/dx6 to unfreeze
+      that mesh (or never freeze it), as d3d_static_hint does for 0x1000d440. Check with
+      champ10_1 on Linux: « found changed » back near 0, shots and trace equal.
+- [ ] 4. **Next HLE candidates** from the champ10_1 profile (20 slots left), by measured weight;
+      the lit kinds c830/c840 on the GPU (the shader's second term, D14) if core 1 shows.
+- [ ] 5. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »; the owner's
+      « last »): a lifted call stores and reloads the 8 registers and the flags every time; a
+      patch in patches/pcrecomp/ (policy: patches/modification_pc_recomp.md), relift, difftest,
+      probe/menus/arcade/SALU traces and gate 1, then the console's bench.
+- Done in the session of 2026-11-05/06 (details: study/vita-optimisation.md, HANDOFF): options.txt
+  read whole; the slow-frame tail probe (`diag` column, `c` lines, `tail:`); MSAA run28, buffers
+  run29; texture edges (`uv_clamp`, `ckey_fix`) and mipmaps (first upload only, `mip_bias`);
+  START+SELECT screenshots in the diagnostics app; Game HLE 0x1000db40, 0x46cfc0, 0x45e2f0;
+  `freeze_lit` (off, then on with the source ban); the limit at 50 and the five championship
+  routines; the check build's per-routine counts.
+- Ideas kept, not to do unless asked: the inexact vertex cache (too risky, owner), supersampling,
+  Cg shaders compiled on core 2 (study/vita-optimisation.md « vitaGL's levers »).
 
 ## M5 — Linux playable
 
