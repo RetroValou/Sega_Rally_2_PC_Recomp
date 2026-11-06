@@ -1315,6 +1315,35 @@ static void cblend_at(uint32_t sp)
     hle_flags_test(r);                          /* or eax, ecx */
 }
 
+/* cvtss2si of a float in MXCSR's default rounding (nearest, ties to even),
+ * without the double: the hardware's chop, then the fraction (exact in float
+ * when |v| < 2^31) decides; anything else through hle_cvt_i32. All 2^32
+ * floats equal to hle_cvt_i32 (2026-11-06, the PC, mode 0). */
+static inline int32_t hle_cvtf_rne(float v)
+{
+    if (v > -2147483648.0f && v < 2147483648.0f) {
+        const int32_t t = (int32_t)v;
+        const float f = v - (float)t;
+        if (f > 0.5f || (f == 0.5f && (t & 1)))
+            return t + 1;
+        if (f < -0.5f || (f == -0.5f && (t & 1)))
+            return t - 1;
+        return t;
+    }
+    return hle_cvt_i32((double)v);
+}
+
+/* 0x491670's colour alone (no register, flag or stack slot), MXCSR's
+ * rounding mode 0 only */
+static inline uint32_t cblend_value(uint32_t a, uint32_t b, float t)
+{
+    const uint32_t r0 = a & 0xFF0000u, g0 = a & 0xFF00u, b0 = a & 0xFFu;
+    const int32_t dr = (int32_t)((b & 0xFF0000u) - r0), dg = (int32_t)((b & 0xFF00u) - g0), db = (int32_t)((b & 0xFFu) - b0);
+    const uint32_t er = (uint32_t)hle_cvtf_rne((float)dr * t), eg = (uint32_t)hle_cvtf_rne((float)dg * t);
+    const uint32_t eb = (uint32_t)hle_cvtf_rne((float)db * t);
+    return ((r0 + er) & 0xFF0000u) | ((g0 + eg) & 0xFF00u) | ((b0 + eb) & 0xFFu);
+}
+
 static int hle_491670(void)
 {
     const uint32_t sp = g_esp;
@@ -1437,6 +1466,13 @@ static int hle_4810b0(void)
     uint32_t dst = verts + 0x10;                /* add ebx, 0x10; lea esi, [ecx+0x10]; lea edi, [edx+0x10] */
     cA += 0x10, cB += 0x10;
     const uint32_t s = sp - 0x14;               /* the loop's esp */
+    if (!((g_mxcsr >> 13) & 3)) {               /* every vertex but the last: its colour only (2026-11-06) */
+        const float t = hle_f32(self + 0xD4);
+        for (; n > 1; n--) {
+            MEM32(dst) = cblend_value(MEM32(cA), MEM32(cB), t) | 0xFF000000u;
+            cA += 0x20, cB += 0x20, dst += 0x20;
+        }
+    }
     for (;;) {
         const uint32_t ca = MEM32(cA), cb = MEM32(cB);
         MEM32(s - 4) = d4u, MEM32(s - 8) = cb, MEM32(s - 0xc) = ca, MEM32(s - 0x10) = RECOMP_RETADDR;

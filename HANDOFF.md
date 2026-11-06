@@ -180,6 +180,9 @@ Then the owner's champ10_1 console bench (sr2_diag 95b3f08f, traces/vita_probe_2
 0x45d4a0); the >100 ms frames there are the bench's clock spin. 0x4810b0 on Linux: 71 vertices a
 fade; its colours are also read on core 0 (cce0's copy, d290), so core 1 takes only part of it:
 an exact faster loop first. The ranked plan: TODO 4a, study/vita-optimisation.md « champ10_1 run2 ».
+Then (owner: one routine at a time, implemented and tested, the console test at the end):
+1. exe 0x4810b0's fast loop (every vertex but the last its colour only): check champ10_1 0 differ,
+   GAMEHLE=1 champ10_1 trace and 6/6 shots equal (traces/f1_, fc1_champ10_1). Console: not yet.
 
 ## Where the session of 2026-11-05 ended (read this first)
 
