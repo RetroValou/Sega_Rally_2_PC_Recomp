@@ -1267,3 +1267,35 @@ frame of up to hundreds of vertices, three 32-byte-strided streams (the two colo
 vertices): each vertex misses the cache three times (~1 µs a vertex on the console). Next: prefetch
 ahead in its loop (exact), then the move to core 1 for the pre-lit draws (src/hle/README.md « Which
 core »). 0x45d4a0 has no measured gain, and no loss: kept (owner, 2026-11-06: removed only when slower).
+
+## champ10_1 run4: the work probe on the console (2026-11-06) ✅
+
+sr2_diag 3840a265 (749e45d, fast, light prof probe, bench, work counters: src/hal/work.h),
+traces/vita_probe_2026-11-06/champ_run4 (+ run4_sr2.log). Traces equal to run3; 19.50 ms a frame (the
+hot probe's own cost gone, not a code gain), 46 % of frames over 16.67 ms. `vita_bench.py work`:
+
+| steps | ms | >16.67 | faded vertices | draws | frozen draws | KB copied | lit meshes | sprite items |
+|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| 1000 | 15.8 | 29 % | 0 | 203 | 172 | 62 | 184 | 0 |
+| 2000-3999 (course 1) | 24.9 / 24.0 | 100 / 93 % | 6 018 / 5 098 | 196 / 209 | 63 / 67 | 293 / 289 | 206 / 177 | 0 |
+| 12000-15999 | 14.0-15.1 | 1-17 % | 0-200 | 94-103 | 65-78 | 88-100 | 139-149 | 0 |
+| 16000-17999 | 19.0 / 21.3 | 72 / 100 % | 0 | 139 / 137 | 87 / 98 | 92 / 97 | 121 / 141 | 193 / 224 |
+| 18000-20999 | 25.4 / 25.0 / 23.5 | 99-100 % | 1 801 / 8 / 317 | 124-148 | 56 / 52 / 44 | 201 / 214 / 185 | 134-171 | 217-249 |
+
+- **0x4810b0: 753 ns a vertex** as the game runs it, 364 ns again at once warm: half of it is the cache,
+  and even warm it is ~160 cycles a vertex. 6 000 vertices a frame in course 1: **~4.5 ms**.
+- **The fades break the scenery freeze.** Where they run (course 1, then 18000-20999) the frozen draws
+  fall from 170 to 45-65 and the bytes copied for the render thread rise from ~60-100 KB to 200-300 KB a
+  frame; and they stay broken after the fades stop (19000: 8 faded vertices, 214 KB copied, 25 ms): a
+  mesh found changed is never frozen again. sr2.log: 2 308 « found changed », 146 « without room »,
+  99 lit sources banned. Slices with the same draws but 2-3× the bytes cost ~3-4 ms more (19000 against
+  17000: +117 KB, +3.7 ms). Fitted cost: 16 µs a KB copied (the counters move together: a hint).
+- Course 2 (16000-22999) adds ~220-270 sprite items (0x454cf0) a frame: ~5-7 ms over the 14-15 ms of
+  12000-15999 with the same draws (the fit's 26 µs an item is inflated by the course's other costs).
+- Lit meshes (MGameGL 0x1000d440's lit branch, lifted): ~23 µs each by the fit, 120-200 a frame.
+
+Order of work this gives: (1) the freeze and the fades (TODO 3): a faded mesh keeps its frozen copy,
+its colours sent to it instead of the mesh being banned, which also brings the core-1 idea (TODO 4b) in
+at no extra risk of a stale reader for the frozen draws; (2) 0x4810b0's loop (prefetch; its warm cost);
+(3) course 2's sprite pass (0x454cf0's items but the last without the emulation); (4) 0x1000d440's lit
+branch as HLE.

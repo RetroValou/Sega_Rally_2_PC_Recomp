@@ -204,7 +204,10 @@ fit of the frame time). Linux champ10_1 (build/linux_fast_work, SR2H_BENCH=1, tr
 fall 158 → 50 a frame while the bytes copied for the render thread go 63 → 257 KB (the fades unfreeze the
 scenery: TODO 3). The console package: build_vita.py --fast-inaccuracy --diagnostics --bench (fast + release + bench is refused
 by build_vita.py; the light prof probe, no hot probe), on the card as ux0:/sr2_diag.vpk 3840a265… (sha256
-checked). Next: the owner's champ10_1 bench (run4), `vita_bench.py work run4 --from 1500 --to 24300`.
+checked). run4 read (study/vita-optimisation.md « champ10_1 run4 »): 0x4810b0 753 ns a vertex (half cache),
+~4.5 ms in course 1; the fades break the scenery freeze (frozen draws 170 → 45-65, bytes copied ×3, ~3-4 ms,
+lasting after the fades); course 2's sprite pass ~5-7 ms. Next, in order: TODO 3 (freeze vs fades), 0x4810b0's
+loop, 0x454cf0's items, 0x1000d440's lit branch.
 
 ## Where the session of 2026-11-05 ended (read this first)
 
