@@ -189,6 +189,8 @@ Then (owner: one routine at a time, implemented and tested, the console test at 
    place, the check's second run copied the rewritten one; proved by a probe, fixed by naming it to
    hle_touch). GAMEHLE=1: probe, menus, arcade, SALU traces equal to gc_*, shots equal to h4_*, gate 1
    24/24, champ10_1 trace equal and 6/6 shots (traces/f5_*, fc5_*, f4_champ10_1).
+Packages of f15ea49 on the card (sha256 checked): ux0:/sr2_diag.vpk 9fd17ba4… (fast, hot probe, bench
+champ10_1) and ux0:/sr2.vpk f8dfbdb9… (release, LTO). Next: the owner's champ10_1 bench (run3) against run2.
 
 ## Where the session of 2026-11-05 ended (read this first)
 
