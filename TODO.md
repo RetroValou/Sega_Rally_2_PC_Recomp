@@ -42,10 +42,31 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       2000-3999); exe 0x4547b0 new HLE with `place_fast` (~1.2 ms); exe 0x454cf0's items but the
       last without the x87/stack emulation, its helpers inline (~1.5-2 ms); exe 0x45d4a0 new HLE
       (0.5-0.9 ms). Then a release bench of champ10_1 (does only the loading lag?).
+- [ ] 4c. **A work probe for the lagging courses** (2026-11-06, owner: find why course 1, steps
+      2000-3999, is slow). Known from run3 (hot windows 7-12 against 20-30): +8.6 ms of guest a frame,
+      of which 0x4810b0 +3.4, ~60 % more meshes drawn (200 against 127 draws: the draw chain and
+      DrawIndexedPrimitive's front end +1.1, Blt +0.5), the rest a tail. Unknown: how much work a
+      frame does (vertices faded, copied, lit) and whether it is memory-bound. The probe:
+      (a) per-frame work counters as columns of bench.csv (diagnostics app, no hot probe, so at
+      release speed): 0x4810b0 fades and vertices; mesh draws by path (pre-lit, lit, frozen hits,
+      « found changed »); DrawIndexedPrimitive calls, vertices, indices, bytes copied (vcopy);
+      lit vertices (cce0 by kind); texture uploads and bytes; Blt pixels; 0x452570 entries,
+      0x454cf0 / 0x4547b0 items. vita_bench.py fits frame time against them: µs per unit on the
+      console, and which counter the slow frames follow.
+      (b) cold/hot timing of 0x4810b0, sampled (1 fade in 64): the loop timed as it runs, then the
+      same blends again into a scratch buffer (no guest write) and timed: the ratio says how much of
+      it is cache misses (prefetch and core 1 help only then).
+      Then the choice between 0x4810b0's prefetch, its core-1 move (4b) and cutting the draw chain.
 - [ ] 4b. **exe 0x4810b0's fade loop to core 1** (rules.md « Game HLE off core 0 »; the pass
       of 2026-11-06, src/hle/README.md « Which core »): the vertex colours made at the draw
       from a snapshot, as `defer_light`; first prove no core-0 reader of them before the draw,
       and weigh it from item 1. Do it with item 3. Every new HLE routine gets the same review.
+      Weighed 2026-11-06 (owner: keep the idea): ~2.5-3 ms of core 0 in course 1 (the lit third
+      still faded on core 0 before cce0's copy); core 1 has 11-17 ms free. Risks, all picture-only
+      (traces stay equal): a core-0 reader not seen by the count (only 0x1000db40's draws were
+      counted) sees old colours; the colour sets read a frame late by core 1 (prove them constant,
+      or snapshot them: the same memory traffic); the freeze and defer_light interplay (flicker);
+      D14 applies (fast builds, shots). Exact prefetch first.
 - [ ] 5. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »; the owner's
       « last »): a lifted call stores and reloads the 8 registers and the flags every time; a
       patch in patches/pcrecomp/ (policy: patches/modification_pc_recomp.md), relift, difftest,

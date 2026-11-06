@@ -195,6 +195,8 @@ run3 read (study/vita-optimisation.md « champ10_1 run3 »): 21.72 → 20.77 ms 
 courses −1.5 to −2.7 ms but still 100 % over 16.67 ms. 0x4547b0 −1.2 ms, 0x454cf0 −0.45, 0x4810b0 only −0.8
 (memory-bound: three strided streams), 0x45d4a0 no measured gain: kept (owner, 2026-11-06: a routine is removed only when it makes the game slower;
 rules.md « Game HLE »). Next: 0x4810b0 prefetch, then core 1.
+Owner: the core-1 move kept as an idea (TODO 4b, its risks); first a work probe for course 1 (TODO 4c:
+per-frame work counters in bench.csv, cold/hot timing of 0x4810b0).
 
 ## Where the session of 2026-11-05 ended (read this first)
 
