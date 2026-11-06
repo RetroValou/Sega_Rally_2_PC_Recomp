@@ -215,6 +215,10 @@ colours-only difference resends them instead of banning the mesh. Linux (build/l
 traces/fd_champ10_1): « found changed » 1 668 → 30, course 1 frozen draws 50 → 117-123 a frame and bytes
 copied 258 → 127-141 KB; 18000-22999 copied 141-203 → 94-142 KB. Trace equal, 6/6 shots; probe, menus,
 arcade, SALU traces equal, shots equal to h4, gate 1 24/24 (traces/fd_*).
+Then 0x4810b0's loop without compare or branch (cblend_fast: the rounding by a double addition of 1.5 x
+2^52, |t| <= 100; 400 M random cases equal to cblend_value) and the three streams prefetched 4 vertices
+ahead: check champ10_1 1 026 580 calls 0 differ; champ10_1, arcade, SALU traces and shots equal to h4,
+gate 1 (traces/pf_*, pfc_champ10_1).
 
 ## Where the session of 2026-11-05 ended (read this first)
 
