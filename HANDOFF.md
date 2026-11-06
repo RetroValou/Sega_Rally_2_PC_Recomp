@@ -193,7 +193,8 @@ Packages of f15ea49 on the card (sha256 checked): ux0:/sr2_diag.vpk 9fd17ba4… 
 champ10_1) and ux0:/sr2.vpk f8dfbdb9… (release, LTO). Next: the owner's champ10_1 bench (run3) against run2.
 run3 read (study/vita-optimisation.md « champ10_1 run3 »): 21.72 → 20.77 ms a frame, traces equal; the two
 courses −1.5 to −2.7 ms but still 100 % over 16.67 ms. 0x4547b0 −1.2 ms, 0x454cf0 −0.45, 0x4810b0 only −0.8
-(memory-bound: three strided streams), 0x45d4a0 no measured gain (to remove). Next: 0x4810b0 prefetch, then core 1.
+(memory-bound: three strided streams), 0x45d4a0 no measured gain: kept (owner, 2026-11-06: a routine is removed only when it makes the game slower;
+rules.md « Game HLE »). Next: 0x4810b0 prefetch, then core 1.
 
 ## Where the session of 2026-11-05 ended (read this first)
 

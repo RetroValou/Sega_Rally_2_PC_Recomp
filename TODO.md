@@ -22,8 +22,8 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       (traces must be equal), the per-window profile (load windows out: those with
       ReadFile/CreateFileA; the scratchpad aggregation of 2026-11-05 is easy to redo), and each
       new routine's own time against champ_run1: MGameGL 0x1000c700 (+ cce0's c830/c840),
-      exe 0x491670, 0x4810b0, 0x454cf0, MGameGL 0x10003a80. **A routine without a measured gain
-      is removed** (rules.md « Game HLE »). Write it in study/vita-optimisation.md and HANDOFF.
+      exe 0x491670, 0x4810b0, 0x454cf0, MGameGL 0x10003a80. A routine is removed only when it
+      makes the game slower (rules.md « Game HLE », owner 2026-11-06). Write it in study/vita-optimisation.md and HANDOFF.
 - [ ] 2. **The owner's eye**: no flickering with `freeze_lit=1` (on again, with the ban of
       shared sources), the mipmaps' blur with `mip_bias` -1.0 (tune if asked), the textures'
       edges (`uv_clamp`, `ckey_fix`). The menu logo's lines are not explained yet: a
@@ -198,7 +198,7 @@ its context.
   5a. ✅ done 2026-11-03 (run9: title 140 → 36 ms, race 24.6 → 23.0 ms; study/vita-optimisation.md).
       ux0:/sr2_diag.vpk (SRCH90002, 8814c6c: 16 HLE routines, GPU profile) on arcade:
       run9, against run8 (traces/vita_gpu_2026-11-03): the HLE's gain on the race and
-      the title (rules.md « Game HLE »: a routine without a gain is removed).
+      the title (rules.md « Game HLE »: since 2026-11-06 removed only when slower).
   5b. ✅ measured 2026-11-04 (run11: race 22.98 → 22.10 ms, render wait 2.80 → 2.01;
       title 36.2 → 37.3; picture by eye still to report). ux0:/sr2_diag.vpk of 1614a71 (the vertex transform in the shader) on arcade: run10
       against run9 (traces/vita_hle_2026-11-03): render wait and the race frame; the

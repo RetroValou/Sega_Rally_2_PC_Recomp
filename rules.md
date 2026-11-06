@@ -246,8 +246,10 @@ what is known about the game, with its proof, is in `docs/game/`.
   memory it writes and the x87 window as its lifted code does, may decline
   (the lifted code runs), is checked call by call against its lifted code
   (`GAMEHLE=check`: no difference over `arcade` and `SALU`) before it ships,
-  and stays only with a measured gain (on the Vita, or the PC pinned to one
-  core when the Vita cannot separate it); a routine without one is removed.
+  and is measured (on the Vita, or the PC pinned to one core when the Vita
+  cannot separate it): it stays even when its gain is small or within the
+  noise, and is removed only when it makes the game slower (owner,
+  2026-11-06; until then a routine without a measured gain was removed).
   It is an exception to « Platform seam » above, for speed only.
 - **Game HLE off core 0 (owner, 2026-11-06).** Every Game HLE routine, new or
   already written, is examined for moving its work off the game's thread

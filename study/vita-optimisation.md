@@ -1266,4 +1266,4 @@ Per routine (hot probe, own/incl ms a frame, the same windows by content):
 frame of up to hundreds of vertices, three 32-byte-strided streams (the two colour sets and the
 vertices): each vertex misses the cache three times (~1 µs a vertex on the console). Next: prefetch
 ahead in its loop (exact), then the move to core 1 for the pre-lit draws (src/hle/README.md « Which
-core »). 0x45d4a0 has no measured gain: to remove (rules.md « Game HLE »).
+core »). 0x45d4a0 has no measured gain, and no loss: kept (owner, 2026-11-06: removed only when slower).

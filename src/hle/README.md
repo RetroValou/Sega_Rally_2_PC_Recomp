@@ -3,7 +3,8 @@
 rules.md « Game HLE », docs/design.md D13 (owner, 2026-11-03, on the model of
 daytona-arcade-recomp's coprocessor HLE; 30 since 2026-11-05, owner, was 20; 50 the same night, owner): at most **50** routines; compiled only
 into the fast-inaccuracy builds; each checked call by call against its lifted
-code before it ships, and kept only with a measured gain. Written from what each
+code before it ships, and kept unless the console measures it slower (owner,
+2026-11-06: a small or unmeasurable gain is enough). Written from what each
 routine computes; no instruction of the game is copied here.
 
 - `game_hle.h`: forced into the exe's lift (`-include`) with `SR2_GAME_HLE`. It
