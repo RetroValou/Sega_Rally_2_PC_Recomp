@@ -1244,3 +1244,26 @@ course 2000-3999 still lags.
 Champagn 0x10006e10 (0.8 ms own, 2.2 incl, windows 68-70) is the end screen, not a race.
 Expected: course 2000-3999 ~22 → ~18 ms of guest a frame, course 16000-22999 ~20 → ~16
 (probe build); whether only the loads lag then is for the release bench to say.
+
+## champ10_1 run3: the round of 2026-11-06 on the console ✅
+
+sr2_diag 9fd17ba4 (f15ea49, hot probe + bench), traces/vita_probe_2026-11-06/champ_run3 (+ run3_sr2.log,
+run3_hotprobe.txt, hot_run3.txt). `vita_bench.py diff champ_run2 champ_run3 --from 1500 --to 24300`:
+traces equal over every step; **21.72 → 20.77 ms a frame** (gate 6.52 → 5.94, draw 14.43 → 14.07);
+over 16.67 ms 56.9 → 55.3 %. The two lagging courses: steps 2000-3999 28.3/27.6 → 26.5/25.2 ms,
+16000-22999 −1.5 to −2.7 ms a slice; both still 100 % over 16.67 ms.
+
+Per routine (hot probe, own/incl ms a frame, the same windows by content):
+
+| routine | run2 | run3 | gain |
+|---|---|---|---|
+| exe 0x4810b0 (fast loop), steps 2000-3999 | 4.69 (46.7 µs a call) | 3.91 (38.3 µs) | −0.8 |
+| exe 0x4547b0 (new) incl, with its 0x454360 calls | 1.59 | 0.38 | **−1.2** |
+| exe 0x454cf0 incl (helpers inline) | 3.86 | 3.41 | −0.45 |
+| exe 0x45d4a0 (new) incl | 0.90 | 0.85 | −0.05: within the noise (~3 %) |
+
+0x4810b0 barely moved without the per-vertex emulation: its cost is not the code. ~20 fades a
+frame of up to hundreds of vertices, three 32-byte-strided streams (the two colour sets and the
+vertices): each vertex misses the cache three times (~1 µs a vertex on the console). Next: prefetch
+ahead in its loop (exact), then the move to core 1 for the pre-lit draws (src/hle/README.md « Which
+core »). 0x45d4a0 has no measured gain: to remove (rules.md « Game HLE »).
