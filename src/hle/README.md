@@ -23,7 +23,9 @@ routine computes; no instruction of the game is copied here.
   the lifted code and compares registers, flags, MXCSR, the x87 window, the xmm
   registers and the frames' memory; the lifted result is kept;
   `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
-  two and every 2^20 calls: the game ends in `_exit`).
+  two and every 2^20 calls: the game ends in `_exit`), per routine `calls/differ`
+  and, when some differ in ecx alone, `(ecx only N)` (the draw counter of a
+  routine whose device call the check runs twice, 0x1000d440 / 0x1000db40).
 
 Routines: 32 of 50. Each is provisional until the console measures its gain
 (TODO.md « NEXT SESSION »); one is removed only when it makes the game slower
@@ -31,8 +33,8 @@ Routines: 32 of 50. Each is provisional until the console measures its gain
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
 (`GAMEHLE=check` for the check); the Vita's `FAST=1`
-(`scripts/build_vita.py --fast-inaccuracy`). Not with the hot probe, which owns
-the same hook.
+(`scripts/build_vita.py --fast-inaccuracy`). The hot probe builds with them
+(`--hotprobe --fast-inaccuracy`: `SR2_HLE_AFTER_PROBE`, the probe's entry first).
 
 ## The routines
 
@@ -100,7 +102,7 @@ compiler could not inline: ~340 cycles a test on the console, run22), the same
 float operations; refused (-1, the per-entry path) when the table could overlap
 any of them. Check: arcade 13 376 calls of 0x452570, SALU 7 501, 0 differ;
 GAMEHLE=1 probe 7/7, menus 9/9, arcade 5/5, SALU shots and traces equal, gate 1
-24/24 (traces/b5_*). Console gain: not measured yet.
+24/24 (traces/b5_*). Console (run23, with the light shader): 0x452570 1.09 → 0.73 ms a frame.
 
 The lighting's inputs also as GPU uniforms (`light_to_gpu`, the `light_shader`
 option of src/dx6/README.md): kinds 0x1000c850 and 0x1000c870, at most

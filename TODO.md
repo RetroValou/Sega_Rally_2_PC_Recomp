@@ -9,7 +9,7 @@ after a change.
 
 ## NEXT SESSION — the PS Vita's speed (2026-11-07)
 
-State: HANDOFF.md « 2026-11-07 ». On the card (sha256 checked): ux0:/sr2.vpk
+State: HANDOFF.md « Where the last session ended ». On the card (sha256 checked): ux0:/sr2.vpk
 (ab5c9fe5…, release, fast) and ux0:/sr2_diag.vpk (3785a10d…, fast, light prof probe,
 bench + work counters), both of 2c365ce; the bench is `champ10_1`. 32 of 50 Game HLE
 routines. Last bench: champ10_1 run6 18.35 ms a frame, 42.9 % over 16.67 ms
@@ -24,8 +24,8 @@ routines. Last bench: champ10_1 run6 18.35 ms a frame, 42.9 % over 16.67 ms
       0x1000d440's lit branches (lit meshes: run6's `mesh_lit` was counted twice).
 - [ ] 2. **A hot-probe bench of the current build** (`build_vita.py --hotprobe
       --fast-inaccuracy --bench`): per-function own time and calls in the slow frames
-      (`hot_spikes.py`). The sampler's [sample] lines charge the last lifted function
-      entered, not own time (study/vita-optimisation.md « champ10_1 run6 »).
+      (`hot_spikes.py`). It also settles MGameD3D 0x10005dd0: 1.64 ms a frame in run6's
+      sampler, 0.20 ms own in run3's hot probe ❓ (study/vita-optimisation.md « champ10_1 run6 »).
 - [ ] 3. **The heavy frames left** (study/vita-optimisation.md « champ10_1 run6 »), in order:
   - [ ] a. Course 2's sprite pass, exact on core 0: exe 0x454cf0's items but the last
         without the x87/stack emulation; MGameGL 0x10003a80/0x10003a88's projection batched

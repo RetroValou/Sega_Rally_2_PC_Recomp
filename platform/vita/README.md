@@ -15,17 +15,20 @@ one's reason in the script) into `extern/vitagl/install/` (once; afterwards a
 check). Local changes to those sources go in `patches/vitagl/<name>-*.patch`.
 
 ```bash
-extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy                          # to play: build/vita_fast, SRCH80002
-extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy --diagnostics --bench    # runs alone, timed: build/vita_fast_diag_bench, SRCH20002
-extern/venv/bin/python scripts/build_vita.py                                            # exact: build/vita, SRCH00002
+extern/venv/bin/python scripts/build_vita.py --release --fast-inaccuracy            # to play: build/vita_pkg/sr2.vpk
+extern/venv/bin/python scripts/build_vita.py --diagnostics --fast-inaccuracy --bench # timed bench: build/vita_pkg/sr2_diag.vpk
+extern/venv/bin/python scripts/build_vita.py --hotprobe --fast-inaccuracy --bench    # the same with every function's time
 ```
 
-The other kinds (`--diagnostics`, `--release`, `--hotprobe`, `--bench` on its
-own) are listed by `build_vita.py --help`. Each kind has its own output
-folder and title ID, so they install side by side. `--fast-inaccuracy`
-(rules.md: what could change accuracy) sorts the opaque draws by texture
-(`platform/gl/gfx_gl.c`): the game's state is unchanged, a race picture
-differs by at most a few dozen pixels (TODO.md M6).
+There are only two apps on the console (owner, 2026-11-03): **release**
+(SRCH00002, `sr2.vpk`: no probe, link-time optimisation) and **diagnostics**
+(SRCH90002, `sr2_diag.vpk`: anything that measures: `--diagnostics`,
+`--hotprobe`, `--bench`, `--gpu-profile`); a new build replaces the previous
+one of its kind. Each kind keeps its objects in its own folder under `build/`
+(`build_vita.py --help`). Without `--fast-inaccuracy` the build is the exact
+one; with it (rules.md « --fast-inaccuracy », D13, D14): the Game HLE
+(src/hle/), the lighting and vertex transform on the render thread, the frozen
+scenery, the picture options of `options.txt` (src/dx6/README.md).
 
 | File | What |
 |---|---|
@@ -133,8 +136,8 @@ seen lo..hi`), to check the stick's travel.
 To compare two builds on the same steps, not on two races played by hand:
 
 ```bash
-extern/venv/bin/python scripts/build_vita.py --bench               # build/vita_bench, SRCH50002 (with --hotprobe: SRCH40002)
-extern/venv/bin/python study/tools/vita_bench.py pack arcade        # build/vita_bench_pack/bench/
+extern/venv/bin/python scripts/build_vita.py --diagnostics --fast-inaccuracy --bench   # the diagnostics app (SRCH90002)
+extern/venv/bin/python study/tools/vita_bench.py pack champ10_1     # build/vita_bench_pack/bench/
 ```
 
 Copy `build/vita_bench_pack/bench/` to `ux0:data/sr2/port/bench/` and start the
@@ -151,7 +154,13 @@ evening), `bench.txt`; `[bench]` lines every 600 frames in `sr2.log`. On the PC:
 ```bash
 extern/venv/bin/python study/tools/vita_bench.py report RUN --from 2000 --to 16000
 extern/venv/bin/python study/tools/vita_bench.py diff RUN_A RUN_B --from 2000
+extern/venv/bin/python study/tools/vita_bench.py work RUN    # the work counters, by slice and fitted
 ```
+
+A bench build also writes per-frame work counters as more columns of `bench.csv`
+(`src/hal/work.h`: faded vertices, draws, frozen draws, bytes copied, lit meshes,
+sprite and grid items…); `work` sums them per 1 000 steps and fits the frame time
+on them.
 
 `gate` is the step (and the Present and the gate's spin, a read or two in
 lockstep), `draw` the drawing walk `0x63b9f5` and the rest of the frame.
@@ -189,7 +198,7 @@ call stack in every lifted function, sampled from core 2:
 the top of each. The frames over 16.67 ms are profiled apart (`study/tools/hot_spikes.py`),
 with each function's calls in them; frames in which a diagnostic wrote are kept out. On the PC:
 `extern/venv/bin/python study/tools/hot_report.py time --hot hotprobe.txt --windows N-M`.
-The results and what they mean: study/vita-optimisation.md A3.
+The method: study/vita-optimisation-early.md A3; the results: study/vita-optimisation.md.
 
 ## Profiling
 

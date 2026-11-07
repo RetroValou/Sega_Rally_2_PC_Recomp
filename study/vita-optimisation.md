@@ -56,8 +56,9 @@ courses are not (run6: course 1 ~20 ms, course 2 21-23.6 ms). Left: TODO.md « N
   flags gain nothing while the render wait is near 0.
 - `freeze_lit` without the ban of refilled sources made models and the crowd flicker
   (« The slow frames' levers 1-3 »).
-- The sampler's [sample] lines charge the last lifted function entered, not own time
-  (« champ10_1 run6 »); bench.csv's `mesh_lit` counted lit meshes twice before 2c365ce.
+- bench.csv's `mesh_lit` counted lit meshes twice before 2c365ce. (A claim that the sampler
+  charges the last lifted function entered, written in « champ10_1 run6 », was wrong:
+  calls put g_cur_func back.)
 
 ## The console's hot profile of 2026-11-03 (run7) ✅
 
@@ -873,12 +874,14 @@ not the game); its median is +1.3 ms over the flat sections (3.65): some step wo
 
 **The sampler, per course** (sr2.log's [sample] blocks mapped to the [bench] step lines; ms a frame,
 heavy section against the flat steps 4200-15000; the frame gate 0x4287f0 and the clock spin 0x4287a0
-left out: the harness). **Caveat found today:** the sampler reads `g_cur_func`, set at a lifted
-function's entry and never put back at its return, so a sample is charged to *the last lifted
-function entered*: work a caller (or an HLE routine's host code) does after a callee returns lands on
-the callee. MGameD3D 0x10005dd0 is a 30-byte SetTransform(WORLD) wrapper (device +0x64); its 1.64 ms
-is the draw after it (the HLE 0x10005170 / src/dx6 DrawIndexedPrimitive: copy, freeze comparison).
-The hot probe (run3) charges it 0.20 ms own. Read the table as « where the time goes », not as own time.
+left out: the harness). A sample is the innermost lifted function running (`g_cur_func`, put back
+by every call at its return), host code it calls included. MGameD3D 0x10005dd0 is a 30-byte
+SetTransform(WORLD) wrapper (device +0x64, src/dx6 dev_SetTransform: a 64-byte copy); its 1.64 ms
+here against 0.20 ms own (+0.06 SetTransform) in run3's hot probe is not explained ❓. **Corrected
+2026-11-07, later:** this paragraph first said the sampler never puts g_cur_func back at a return
+and charges the last function entered, and read 0x10005dd0's share as the draw after it: wrong
+(pcrecomp's RECOMP_CALL and RECOMP_ICALL restore it, and so does every HLE routine's call). The
+« draw submission » rows below add 0x10005dd0 to 0x10005170 on that wrong reading.
 
 | course 1 (1800-3699) | ms | flat | | course 2 (15600-22699) | ms | flat |
 |---|--:|--:|---|---|--:|--:|
@@ -929,7 +932,7 @@ item 27 µs.
 
 Core 2 takes nothing here: everything left is graphics (core 1) or read at once by the game.
 Before writing code: a hot-probe bench of 347f14a (per-function own and calls in the slow frames;
-the last, run3, predates the freeze fix), since the sampler's attribution is skewed (above).
+the last, run3, predates the freeze fix), which also settles 0x10005dd0 (above) ❓.
 
 **Then (2026-11-07, owner):** `freeze_kb` 8192 by default (d3d.c, options.txt's template,
 src/dx6/README.md; the owner: « the impact is positive »). MGameGL 0x1000d440's lit branches as Game
