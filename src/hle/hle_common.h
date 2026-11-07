@@ -166,6 +166,15 @@ static int hle_same(const hle_machine *h, const hle_machine *l)
            !memcmp(h->mem, l->mem, sizeof h->mem);
 }
 
+/* a difference in ecx alone (a routine whose device call counts draws:
+ * the check's two runs count twice, README.md « 0x1000d440 ») */
+static int hle_ecx_only(const hle_machine *h, const hle_machine *l)
+{
+    hle_machine t = *h;
+    t.r[1] = l->r[1];
+    return hle_same(&t, l);
+}
+
 static void hle_differ(const char *module, uint32_t va, const hle_machine *h, const hle_machine *l)
 {
     static const char *rn[8] = {"eax", "ecx", "edx", "ebx", "esp", "esi", "edi", "ebp"};
@@ -198,7 +207,7 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
     int name(uint32_t va)                                                                   \
     {                                                                                       \
         static int busy;                                                                    \
-        static uint64_t n_calls, n_declined, n_bad, n_each[32], n_bad_each[32];                             \
+        static uint64_t n_calls, n_declined, n_bad, n_each[32], n_bad_each[32], n_ecx_each[32];          \
         if (busy)                                                                           \
             return 0;                                                                       \
         const hle_entry *e = 0;                                                             \
@@ -234,13 +243,16 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
             hle_differ(module, va, &h, &l);                                                 \
         if (bad)                                                                            \
             n_bad++, n_bad_each[ei & 31]++;                                                 \
+        if (bad && same_mem && hle_ecx_only(&h, &l))                                        \
+            n_ecx_each[ei & 31]++;                                                          \
         if (bad || !(n_calls & (n_calls - 1)) || !(n_calls & 0xfffff)) {                    \
             fprintf(stderr, "[hle] %s check: %llu calls, %llu declined, %llu differ;", module, \
                     (unsigned long long)n_calls, (unsigned long long)n_declined,            \
                     (unsigned long long)n_bad);                                             \
             for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0] && i < 32; i++) \
-                fprintf(stderr, " 0x%08x %llu/%llu", hle_table[i].va, (unsigned long long)n_each[i], \
-                        (unsigned long long)n_bad_each[i]);                                 \
+                fprintf(stderr, n_ecx_each[i] ? " 0x%08x %llu/%llu (ecx only %llu)" : " 0x%08x %llu/%llu", \
+                        hle_table[i].va, (unsigned long long)n_each[i],                     \
+                        (unsigned long long)n_bad_each[i], (unsigned long long)n_ecx_each[i]); \
             fprintf(stderr, "\n");                                                          \
         }                                                                                   \
         return 1;                                   /* the lifted code's state is kept */   \

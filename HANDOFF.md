@@ -234,6 +234,10 @@ wrapper) shows the draw after it; read [sample] as « where », not own time. Th
 step ~10 800 (146 « without room », the `freeze_kb` cap 4096). Ranked: 0x454cf0's items exact (then
 maybe its vertex fill on core 1), `freeze_kb=8192` console run, 0x4810b0's pre-lit part on core 1
 (4b), 0x1000d440's lit branch HLE. Core 2 takes nothing. A hot-probe bench of 347f14a first.
+Then (owner): `freeze_kb` 8192 by default; MGameGL 0x1000d440's lit branches as HLE (same slot):
+check champ10_1 3.75 M calls, differences ecx alone (new `ecx only` count in the check report);
+GAMEHLE=1 champ10_1/arcade/SALU/probe/menus traces and shots identical, gate 1 (traces/lc2_, lw_, lf_*).
+bench.csv's `mesh_lit` was double before this change. Next: the Vita packages, the owner's run7.
 
 ## Where the session of 2026-11-05 ended (read this first)
 

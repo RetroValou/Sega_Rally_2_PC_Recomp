@@ -1481,7 +1481,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
 {
     static int budget = -1;
     if (budget < 0)
-        budget = hal_option("freeze_kb", 4096);
+        budget = hal_option("freeze_kb", 8192);
     const size_t vb = (size_t)j->nv * j->stride, ib = (size_t)j->ni * 2;
     if (j->fz_mode == 1) {                      /* keep a copy (within the budget) */
         uint8_t *c = fz_bytes + vb + ib <= (size_t)budget * 1024 ? (uint8_t *)malloc(vb + ib) : NULL;

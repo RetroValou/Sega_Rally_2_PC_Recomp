@@ -1209,17 +1209,30 @@ static int hle_cce0(void)
 }
 
 /* MGameGL:0x1000d440 (mesh), cdecl: draws a mesh of type 0xa (from
- * 0x1000db40): [0x10012c14] = mesh; the render flags [0x10012910]: bit 0x2000,
- * or neither bit 1 nor 0x80 with the lighting off ([0x10012958] zero, then
- * [0x100129ac] = [0x100128f0]): the mesh's own vertices ([mesh]); otherwise
- * lit by 0x1000cce0 into [0x10012920] (declined here: the lifted code). Then
- * [0x10012918] = the vertex count (+0xc), [0x10012914] = the index count
+ * 0x1000db40): [0x10012c14] = mesh; by the render flags [0x10012910]:
+ *  - bit 0x2000, or neither bit 1 nor 0x80 with the lighting off
+ *    ([0x10012958] zero, then [0x100129ac] = [0x100128f0]): the mesh's own
+ *    vertices ([mesh]), the pre-lit branch;
+ *  - the lit branches, the vertices lit into [0x10012920] by the routine at
+ *    [0x10012a04] (0x1000cce0 or 0x1000cd30; cdecl, the mesh), called after
+ *    `add esp, -8; mov [esp], mesh`, then `add esp, 8`:
+ *    L1 neither bit 1 nor 0x80, the lighting on: [0x100129ac] = [0x100128f0],
+ *       eax that value, edx [0x10012958];
+ *    L2 bit 0x80 (not 1): [0x100129e0] = eax = [mesh + 8];
+ *    L3 bit 1: 0x1000c180 (cdecl, the mesh: the light block at [0x100128f0])
+ *       first, then [0x100129ac] = eax = [0x100128f0].
+ * Then [0x10012918] = the vertex count (+0xc), [0x10012914] = the index count
  * (+0x10), and when the count is not zero the device [0x1001274c]'s +0xc4
  * (stdcall: device, vertices, count, indices (+4), index count). Its frame:
- * ebp at sp-4, ebx at sp-0x24, the call's five arguments below. Registers
- * and flags after the call as the device's method leaves them, ebx from its
- * slot, ebp popped. The pre-lit branch names the draw's data to src/dx6
- * (d3d_static_hint), for the scenery's freezing. */
+ * ebp at sp-4, ebx at sp-0x24, the calls' arguments below. Registers and
+ * flags after a call as the callee leaves them, ebx from its slot, ebp
+ * popped. The pre-lit branch names the draw's data to src/dx6
+ * (d3d_static_hint), for the scenery's freezing; a lit draw's source is
+ * named by defer_light. 0x1000cce0 is called through its routine (hle_cce0,
+ * the lifted function when it declines), the others through their lifted
+ * entries. (Lit branches 2026-11-07: ~150-200 lit meshes a slow frame of
+ * champ10_1, study/vita-optimisation.md « champ10_1 run6 ».) */
+static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void));
 static int hle_d440(void)
 {
     const uint32_t B = BASE_MGameGL, sp = g_esp;
@@ -1227,11 +1240,25 @@ static int hle_d440(void)
         return 0;
     const uint32_t fl = MEM32(B + 0x12910u), mesh = MEM32(sp + 4);
     const int direct = (fl & 0x2000u) || (!(fl & 1u) && !(fl & 0x80u) && !MEM32(B + 0x12958u));
-    if (!direct) {
+    const int br = direct ? 0 : (fl & 1u) ? 3 : (fl & 0x80u) ? 2 : 1;
+    recomp_func_t lf = 0;
+    int (*lnat)(void) = 0;
+    if (br) {
+        const uint32_t t = MEM32(B + 0x12A04u);
+        if (br == 3) {                          /* 0x1000c180 writes [0x100128f0]'s block: not over the pointer */
+            const uint32_t blk = MEM32(B + 0x128F0u);
+            if (blk + 0x38u > B + 0x12A04u && blk < B + 0x12A08u)
+                return 0;
+        }
+        if (t == B + 0xCCE0u)
+            lf = sub_1000CCE0, lnat = hle_cce0;
+        else
+            RECOMP_RESOLVE(t, lf);
+        if (!lf)
+            return 0;                           /* before anything is written */
         WORK_ADD(WK_MESH_LIT, 1);
-        return 0;                               /* the lit branches: the lifted code */
-    }
-    WORK_ADD(WK_MESH_PRELIT, 1);
+    } else
+        WORK_ADD(WK_MESH_PRELIT, 1);
     const uint32_t n = MEM32(mesh + 0xc);
     recomp_func_t fn = 0;
     const uint32_t dev = MEM32(B + 0x1274Cu);
@@ -1245,17 +1272,53 @@ static int hle_d440(void)
     MEM32(sp - 0x24) = g_ebx;
     hle_touch(B + 0x12C14u, 4);
     MEM32(B + 0x12C14u) = mesh;
-    if (!(fl & 0x2000u)) {
-        hle_touch(B + 0x129ACu, 4);
-        MEM32(B + 0x129ACu) = MEM32(B + 0x128F0u);
+    uint32_t verts;
+    if (br) {
+        const uint32_t e = sp - 0x24, s = e - 8; /* add esp, -8; mov [esp], ebx; call */
+        g_ebx = mesh, g_ebp = sp - 4;
+        if (br == 1) {
+            const uint32_t v = MEM32(B + 0x128F0u);
+            g_edx = MEM32(B + 0x12958u);
+            hle_touch(B + 0x129ACu, 4);
+            MEM32(B + 0x129ACu) = v;
+            g_eax = v;
+        } else if (br == 2) {
+            g_eax = MEM32(mesh + 8);
+            hle_touch(B + 0x129E0u, 4);
+            MEM32(B + 0x129E0u) = g_eax;
+        } else
+            g_eax = fl;
+        MEM32(s) = mesh;
+        g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFF8u, g_flag_cf = (uint32_t)(e + 0xFFFFFFF8u < e);
+        if (br == 3) {
+            db40_call(s, sub_1000C180, 0);      /* esp back at s (cdecl) */
+            const uint32_t v = MEM32(B + 0x128F0u);
+            MEM32(s) = mesh;
+            hle_touch(B + 0x129ACu, 4);
+            MEM32(B + 0x129ACu) = v;
+            g_eax = v;
+        }
+        db40_call(s, lf, lnat);
+        {                                       /* add esp, 8 */
+            const uint32_t a = g_esp;
+            g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = 8, g_flag_cf = (uint32_t)(a + 8u < a);
+        }
+        verts = MEM32(B + 0x12920u);
+    } else {
+        if (!(fl & 0x2000u)) {
+            hle_touch(B + 0x129ACu, 4);
+            MEM32(B + 0x129ACu) = MEM32(B + 0x128F0u);
+        }
+        verts = MEM32(mesh);
     }
-    const uint32_t verts = MEM32(mesh), idx = MEM32(mesh + 4), ni = MEM32(mesh + 0x10);
+    const uint32_t idx = MEM32(mesh + 4), ni = MEM32(mesh + 0x10);
     hle_touch(B + 0x12914u, 8);
     MEM32(B + 0x12918u) = n;
     MEM32(B + 0x12914u) = ni;
     if (!n) {
         g_eax = idx, g_ecx = verts, g_edx = ni, g_ebx = MEM32(sp - 0x24);
         hle_flags_test(0);                      /* test ebx, ebx */
+        g_ebp = MEM32(sp - 4);
         g_esp = sp + 4;                         /* mov esp, ebp; pop ebp; ret */
         return 1;
     }
@@ -1268,13 +1331,15 @@ static int hle_d440(void)
         g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFECu, g_flag_cf = (uint32_t)(e + 0xFFFFFFECu < e);
     }
 #ifdef SR2_FREEZE_SCENERY
-    d3d_static_hint(verts, verts + 32u * n, idx, idx + 2u * ni);
+    if (!br)
+        d3d_static_hint(verts, verts + 32u * n, idx, idx + 2u * ni);
 #endif
     const uint32_t caller = g_cur_func;
     fn();
     g_cur_func = caller;
 #ifdef SR2_FREEZE_SCENERY
-    d3d_static_hint(0, 0, 0, 0);
+    if (!br)
+        d3d_static_hint(0, 0, 0, 0);
 #endif
     g_ebx = MEM32(g_esp);                       /* mov ebx, [esp] */
     g_ebp = MEM32(sp - 4);

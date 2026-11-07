@@ -1391,3 +1391,13 @@ item 27 µs.
 Core 2 takes nothing here: everything left is graphics (core 1) or read at once by the game.
 Before writing code: a hot-probe bench of 347f14a (per-function own and calls in the slow frames;
 the last, run3, predates the freeze fix), since the sampler's attribution is skewed (above).
+
+**Then (2026-11-07, owner):** `freeze_kb` 8192 by default (d3d.c, options.txt's template,
+src/dx6/README.md; the owner: « the impact is positive »). MGameGL 0x1000d440's lit branches as Game
+HLE (no new slot: the same routine, 32 of 50): check champ10_1 every difference ecx alone, GAMEHLE=1
+traces and shots identical (src/hle/README.md). Correction to the tables above: bench.csv's
+`mesh_lit` counted each lit mesh twice until this change (champ10_1 has ~1.21 M lit draws, not
+2.42 M); the « lit meshes » columns and the fit's 29 µs a lit mesh read as half the meshes at twice
+the cost (~59 µs each: the lighting copy, its snapshot, the draw that cannot freeze). Expected gain
+of the HLE alone: small (the branch's own lifted code and two indirect calls, ~0.1-0.3 ms a slow
+frame); the console's run says.

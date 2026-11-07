@@ -38,7 +38,7 @@ the texture sort; it needs `shader_variants` (its own program).
 `freeze` (fast builds, on by default; owner 2026-11-05: « the scenery never
 changes »): the draws MGameGL's 0x1000d440 makes from a model's own pre-lit
 data (`d3d_static_hint`) are frozen after three draws: the render thread keeps
-their vertices and indices (`freeze_kb`, 4 MB) and compares them with the
+their vertices and indices (`freeze_kb`, 8 MB) and compares them with the
 game's memory at each draw; their later draws carry no vertices. One found
 changed is no scenery and is copied from then on (arcade: the countdown's
 sign, 16 vertices, positions and texture coordinates; one mesh of ~200
