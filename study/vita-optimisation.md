@@ -1299,3 +1299,95 @@ its colours sent to it instead of the mesh being banned, which also brings the c
 at no extra risk of a stale reader for the frozen draws; (2) 0x4810b0's loop (prefetch; its warm cost);
 (3) course 2's sprite pass (0x454cf0's items but the last without the emulation); (4) 0x1000d440's lit
 branch as HLE.
+
+## champ10_1 run6: the heavy frames on core 0, and what can move (2026-11-07) ✅
+
+sr2_diag 49c31043 (347f14a: freeze vs fades, 0x4810b0 cblend_fast + prefetch; fast, light prof
+probe, sampler, bench + work counters), traces/vita_probe_2026-11-07/champ_run6 (+ run6_sr2.log). run5
+on the card is empty (an aborted start). Traces equal to run4 over every step.
+
+| | run4 | run6 |
+|---|--:|--:|
+| ms a frame (1500-24300) | 19.50 | 18.35 |
+| over 16.67 ms (no diag frames) | 46.0 % | 42.9 % |
+| course 1 (2000 / 3000) | 24.9 / 24.0 ms | 19.7 / 20.0 ms |
+| course 1 frozen draws, KB copied | 63-67, 289-293 | 145-147, 140-161 |
+| 18000-20999 | 25.4 / 25.0 / 23.5 | 23.5 / 23.6 / 22.5 |
+| « found changed » | 2 308 | 32 |
+| 0x4810b0, ns a vertex (cold / warm) | 753 / 364 | 305 / 184 |
+
+The freeze fix holds on the console (course 1 −4 to −5 ms). Still slow: course 1 (89 % of frames over
+16.67 ms) and course 2 (steps 16000-22999, 72-100 %).
+
+**Slow frames (> 17 ms) against fast ones, per course** (bench.csv, diag frames out; ms of core 0
+without the harness):
+
+| | frames | total | step (gate) | draw | faded v. | draws | frozen | KB copied | lit meshes | sprite items |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| course 1 > 17 | 1 824 | 20.3 | 3.9 | 15.6 | 5 784 | 210 | 154 | 147 | 201 | 0 |
+| course 1 ≤ 16.67 | 296 | 15.9 | 3.6 | 11.6 | 1 333 | 184 | 134 | 104 | 145 | 0 |
+| course 2 > 17 | 6 296 | 25.0 | 7.1 (median 4.9-5.0) | 17.2 | 635 | 163 | 103 | 117 | 147 | 216 |
+| course 2 ≤ 16.67 | 476 | 13.3 | 2.9 | 9.7 | 78 | 101 | 43 | 65 | 66 | 112 |
+
+Course 2's gate mean is the bench's lockstep clock spin (0x4287a0, 1.3 ms a frame in the sampler there,
+not the game); its median is +1.3 ms over the flat sections (3.65): some step work grows there too ❓.
+
+**The sampler, per course** (sr2.log's [sample] blocks mapped to the [bench] step lines; ms a frame,
+heavy section against the flat steps 4200-15000; the frame gate 0x4287f0 and the clock spin 0x4287a0
+left out: the harness). **Caveat found today:** the sampler reads `g_cur_func`, set at a lifted
+function's entry and never put back at its return, so a sample is charged to *the last lifted
+function entered*: work a caller (or an HLE routine's host code) does after a callee returns lands on
+the callee. MGameD3D 0x10005dd0 is a 30-byte SetTransform(WORLD) wrapper (device +0x64); its 1.64 ms
+is the draw after it (the HLE 0x10005170 / src/dx6 DrawIndexedPrimitive: copy, freeze comparison).
+The hot probe (run3) charges it 0.20 ms own. Read the table as « where the time goes », not as own time.
+
+| course 1 (1800-3699) | ms | flat | | course 2 (15600-22699) | ms | flat |
+|---|--:|--:|---|---|--:|--:|
+| draw submission (0x10005170 + the 0x10005dd0 tail) | 4.49 | 2.56 | | 0x454cf0 sprite pass (HLE) | 1.77 | 0 |
+| exe 0x4810b0 fades (HLE) | 1.66 | 0.19 | | draw submission | 2.73 | 2.56 |
+| exe 0x452570 visibility (HLE) | 1.35 | 1.53 | | exe 0x452570 | 1.52 | 1.53 |
+| exe 0x47bed0 scene walk | 0.61 | 0.25 | | MGameGL 0x10003a80 + a88 projection | 0.76 | 0 |
+| exe 0x478390, 0x46cfc0 (HLE) | 0.79 | 0.47 | | exe 0x45d4a0 (HLE) | 0.54 | 0 |
+| MGameD3D 0x10005360 | 0.35 | 0.21 | | MGameGL 0x1000fa80 | 0.43 | 0.14 |
+| MGameGL 0x1000cce0, 0x1000db40 | 0.54 | 0.31 | | exe 0x4547b0 (HLE) | 0.36 | 0 |
+| core 0 vcopy / rec ([prof]) | 1.19 / 0.71 | 0.69 / 0.42 | | 0x47af90, 0x47b030, 0x45a310, 0x46d240 | 0.72 | 0.04 |
+| | | | | MGameGL 0x1000c2d0, 0x1000f1d0, 0x10003e30 | 0.62 | 0.03 |
+
+Core 1 in the same windows ([prof], frame incl. the harness ~28-31 ms): busy 15.9 ms in course 1
+(light 4.2, xform 3.4, draw 3.1), 12.0 in course 2; **idle 12-18 ms a frame**. The work fit
+(R² 0.76): a draw 16 µs, a KB copied 14 µs, a lit mesh 29 µs (lifted 0x1000d440 branch), a sprite
+item 27 µs.
+
+**Each heavy element: rewrite, core 1, core 2** (rules.md « Game HLE », « Game HLE off core 0 »,
+« Graphics that give up authenticity »):
+
+1. **Course 2's sprite pass** (0x454cf0 + 0x45d4a0 + 0x4547b0 + the projection + its MGameGL/exe
+   helpers, ~4.5-5 ms, the largest). *Rewrite* (exact, core 0): 0x454cf0's items but the last
+   without the x87/stack emulation (TODO 4a, est. 1.5-2 ms) and the projection batched (NEON as
+   0x452570's verdicts; sr2-patcher's three factors). *Core 1*: not as it stands — it calls the
+   2D device (lifted) and MGameD3D counts its draws. A later form: the HLE builds the sprites'
+   vertices and hands them to src/dx6 directly (as 0x10005170 does), the projection and vertex
+   fill done at the draw on core 1 from a snapshot (camera, items, factors) — allowed only if no
+   core-0 reader of those vertices, registers and the draw counter left as the lifted code, and the
+   pass draws no RNG (state at 0x4cdc20: a trace would show it) ❓. Core 2: no (it is graphics).
+2. **The draw submission** (0x10005170 / src/dx6 front end, ~2 ms over the flat sections in course 1,
+   ~4.5 total). It is the snapshot core 1 needs, so it cannot move; it shrinks by copying less:
+   the freeze is full from step ~10 800 (146 meshes « without room », 4 095 KB kept, the cap) and
+   99 lit sources banned. First a console run with `freeze_kb=8192` in options.txt (the cap is
+   that option, d3d.c fz_decide, default 4096; memory read from [mem]); then a recycled store
+   (meshes not drawn for long given back), the lit sources' ban by mesh instead of by address.
+   Exact, picture-neutral.
+3. **exe 0x4810b0** (1.66 ms in course 1, was 4.5). *Core 1* (TODO 4b): the pre-lit two thirds
+   at the draw from a snapshot, ~1 ms; the lit third stays (cce0 copies the colours on core 0).
+   Same bits, so nothing to see. *Rewrite*: NEON is single-precision; the double rounding of
+   cblend_fast would need a proof of equality over every (colour, t) before a float form.
+4. **Lit meshes** (MGameGL 0x1000d440's lit branch, lifted, +56 a slow frame in course 1, +81 in
+   course 2; ~1-2 ms by the fit). *Rewrite* as HLE (TODO, 32 of 50 used); the lighting itself is
+   already on core 1 (defer_light); the copy stays on core 0.
+5. **Course 2's step** (+1.3 ms median): game logic, core 0 only; which function is ❓ (0x45a310 /
+   0x45a4e0 calls double): a hot-probe run of this build first.
+6. **exe 0x452570** (1.35-1.5 ms): the same in every section, not a heavy-frame cause.
+
+Core 2 takes nothing here: everything left is graphics (core 1) or read at once by the game.
+Before writing code: a hot-probe bench of 347f14a (per-function own and calls in the slow frames;
+the last, run3, predates the freeze fix), since the sampler's attribution is skewed (above).

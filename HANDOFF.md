@@ -223,6 +223,18 @@ Packages of 347f14a on the card (sha256 checked): ux0:/sr2.vpk 4f39045e… (rele
 49c31043… (fast, light prof probe, bench + work counters). Next: the owner's champ10_1 run5, `vita_bench.py diff
 champ_run4 run5` and `work run5`; then TODO 4a (0x454cf0's items), 0x1000d440's lit branch.
 
+**2026-11-07:** the owner's run6 read (run5 on the card is empty; traces/vita_probe_2026-11-07,
+study/vita-optimisation.md « champ10_1 run6 »): traces equal to run4; 19.50 → 18.35 ms a frame, over
+16.67 ms 46.0 → 42.9 %; course 1 24.9/24.0 → 19.7/20.0 ms (frozen draws 63 → 146, « found changed »
+2 308 → 32: the freeze fix holds on the console), 0x4810b0 753 → 305 ns a vertex. Heavy frames left:
+course 1 (draw submission ~4.5 ms, fades 1.7) and course 2 (the sprite pass family ~4.5-5 ms, +1.3 ms
+of step ❓). Core 1 idle 12-18 ms a frame there. Found: the sampler charges a sample to the last lifted
+function *entered* (g_cur_func never put back at return), so MGameD3D 0x10005dd0 (SetTransform
+wrapper) shows the draw after it; read [sample] as « where », not own time. The freeze is full from
+step ~10 800 (146 « without room », the `freeze_kb` cap 4096). Ranked: 0x454cf0's items exact (then
+maybe its vertex fill on core 1), `freeze_kb=8192` console run, 0x4810b0's pre-lit part on core 1
+(4b), 0x1000d440's lit branch HLE. Core 2 takes nothing. A hot-probe bench of 347f14a first.
+
 ## Where the session of 2026-11-05 ended (read this first)
 
 The Vita's race, `arcade` bench 2500-15000: run22 (morning) 15.38 ms a frame, 16.6 % over

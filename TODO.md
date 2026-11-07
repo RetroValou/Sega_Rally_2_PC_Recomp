@@ -64,6 +64,11 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       same blends again into a scratch buffer (no guest write) and timed: the ratio says how much of
       it is cache misses (prefetch and core 1 help only then).
       Then the choice between 0x4810b0's prefetch, its core-1 move (4b) and cutting the draw chain.
+- [ ] 4d. (2026-11-07, run6: study/vita-optimisation.md « champ10_1 run6 ») **The heavy frames left**,
+      in order: a hot-probe bench of 347f14a (the sampler's attribution is skewed); course 2's sprite
+      pass exact (0x454cf0's items, the projection batched), then its vertex fill on core 1 if no
+      core-0 reader and no RNG; `freeze_kb=8192` on the console (146 meshes « without room »);
+      4b below; 0x1000d440's lit branch as HLE; course 2's +1.3 ms of step ❓.
 - [ ] 4b. **exe 0x4810b0's fade loop to core 1** (rules.md « Game HLE off core 0 »; the pass
       of 2026-11-06, src/hle/README.md « Which core »): the vertex colours made at the draw
       from a snapshot, as `defer_light`; first prove no core-0 reader of them before the draw,
