@@ -237,7 +237,9 @@ maybe its vertex fill on core 1), `freeze_kb=8192` console run, 0x4810b0's pre-l
 Then (owner): `freeze_kb` 8192 by default; MGameGL 0x1000d440's lit branches as HLE (same slot):
 check champ10_1 3.75 M calls, differences ecx alone (new `ecx only` count in the check report);
 GAMEHLE=1 champ10_1/arcade/SALU/probe/menus traces and shots identical, gate 1 (traces/lc2_, lw_, lf_*).
-bench.csv's `mesh_lit` was double before this change. Next: the Vita packages, the owner's run7.
+bench.csv's `mesh_lit` was double before this change. Packages of 2c365ce on the card (sha256 checked):
+ux0:/sr2.vpk ab5c9fe5… (release, fast) and ux0:/sr2_diag.vpk 3785a10d… (fast, light prof probe, bench +
+work counters). Next: the owner's champ10_1 run7, `vita_bench.py diff champ_run6 run7`.
 
 ## Where the session of 2026-11-05 ended (read this first)
 
