@@ -1,0 +1,50 @@
+# Game HLE registry (rules.md « Readable layer » 4, docs/readable-layer.md §6).
+# One [[routine]] per shim = per entry address of game_hle.h. The cap of 50
+# counts these. game_hle.h's lists and src/hle/README.md's table are generated
+# from this file (tools/hle/gen_registry.py, not written yet: the first task).
+#
+# SEED: three entries filled from src/hle/README.md as of 2026-11-07, to fix
+# the schema. The other 29 are to be filled from game_hle.h and the README,
+# one by one, nothing invented: an unknown field stays "" or ❓.
+
+[[routine]]
+key      = "exe_478390"
+va       = 0x478390
+module   = "exe"
+name     = ""            # not promoted to symbols.toml yet
+what     = "node's first triangle holding a point on the x/z plane, or 0"
+inlines  = [0x478350]
+kernel   = ""
+core     = 0
+core_why = "eax the triangle found, read by the caller at once"
+declines = "first stack word is not a guest return address"
+check    = "probe 8192, arcade >262144, SALU >131072 calls: 0 declined, 0 differ (2026-11-03)"
+gain     = "28.75 % of a race on the console (2026-11-02, before PCR-32); ~2.8 ms a frame later 🔶"
+
+[[routine]]
+key      = "exe_479990"
+va       = 0x479990
+module   = "exe"
+name     = ""
+what     = "point through the matrix at [0x54de20] (3x3 then translation), outputs as floats"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "outputs (point) read by the caller at once"
+declines = ""
+check    = "arcade >153308 calls, SALU >144798: 0 differ"
+gain     = ""
+
+[[routine]]
+key      = "exe_4810b0"
+va       = 0x4810b0
+module   = "exe"
+name     = ""
+what     = "vertex colours of an object faded between two colour sets by [this+0xd4]"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "candidate for core 1 (pre-lit draws only); core 0 readers: 0x1000cce0 and 0x1000d290 (src/hle/README.md « Which core »)"
+declines = ""
+check    = "champ10_1 1 026 580 calls, 0 differ (2026-11-06)"
+gain     = "3.9-5.5 ms a frame on the console, steps 2000-3999, before its fast loop"

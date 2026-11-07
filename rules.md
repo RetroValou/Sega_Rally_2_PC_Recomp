@@ -17,9 +17,13 @@ what is known about the game, with its proof, is in `docs/game/`.
 - **Same behaviour, not same bytes.** Success is the recompiled game
   behaving like the patched game under Wine (traces, times, pictures).
   Reproducing the unpatched original byte for byte is not a goal.
-- **Static recompilation for portability, not a readable decompilation.**
-  The generated C exists to be compiled and run on other platforms; it is
-  never cleaned up for reading.
+- **Static recompilation for portability; the generated C is never cleaned
+  up for reading.** It exists to be compiled and run on other platforms.
+  Since 2026-11-07 (owner) a second, hand-written layer sits beside it, the
+  **readable layer** (« Readable layer » below, D15): our own typed C for the
+  routines that matter for speed and for the PS Vita's cores, checked
+  against the lifted code. It replaces nothing: the lifted code stays the
+  reference and the fallback.
 
 ---
 
@@ -29,6 +33,8 @@ what is known about the game, with its proof, is in `docs/game/`.
    "what not to re-propose" section), `TODO.md` (what remains),
    `study/wip.md` (tasks started and not finished), `docs/design.md`, and the page of
    `docs/game/` that covers the task. Say which section a decision rests on.
+   For work on a routine of the readable layer, also `docs/readable-layer.md`
+   and the routine's line in `analysis/hle/registry.toml`.
 2. **A rule in the way is a reason to stop and ask,** not to work around it.
    The legal rules (8 to 11) are never traded against speed.
 3. **Never modify the owner's material**: the disc images in `games/ISO/`,
@@ -266,6 +272,55 @@ what is known about the game, with its proof, is in `docs/game/`.
   (registers, memory bus, x87 window) stay on core 0: work that calls back
   into lifted code cannot move. Each routine's core and the reason:
   `src/hle/README.md` « Which core ».
+- **Readable layer (owner, 2026-11-07; D15, `docs/readable-layer.md`).** A Game
+  HLE routine is split in two. The **kernel** (`src/game/`) is readable C on
+  typed structs (`src/game/types.h`): named arguments, named fields, no guest
+  register, flag, stack slot or x87 state, no `MEM32`. It computes what the
+  routine computes and nothing else. The **shim** (`src/hle/`, what exists
+  today) keeps the contract of « Game HLE » above (registers, flags, frame
+  slots, x87 window as the lifted code leaves them) and calls the kernel.
+  Rules of the layer:
+  1. **Names and types first.** A kernel is written only over structs and
+     names promoted to `analysis/` (`structs.toml`, `symbols.toml`, rule 13:
+     ✅ with proof). `types.h` is generated from them
+     (`tools/structs/gen_types.py`, `offsetof` asserts); never hand-edited.
+  2. **The shim is the contract, the kernel is the content.** A kernel counts
+     as correct when its shim passes `GAMEHLE=check` (0 differ over `arcade`,
+     `SALU` and, for championship code, `champ10_1`), then the traces and gate 1.
+     Nothing else is a proof. A kernel never replaces its lifted function in
+     an exact build or a parity check.
+  3. **The cap of 50 counts shims** (entry addresses in the registry). A
+     kernel shared by several shims, or a helper inlined in a kernel, adds
+     nothing. Moving a routine's logic into a kernel is not a new routine.
+  4. **The registry is the list.** `analysis/hle/registry.toml` holds every
+     routine: address, module, name, kernel, core and why, what it declines,
+     check result with date and commit, measured gain. `game_hle.h`'s address
+     lists and the table of `src/hle/README.md` are generated from it
+     (`tools/hle/gen_registry.py`; CI fails when they differ). A routine not
+     in the registry is not shipped.
+  5. **Legal, unchanged and stricter in practice (rules 8 to 10).** A kernel
+     is written from a written specification of what the routine computes
+     (`docs/game/`, with ✅ proofs and the addresses read), never from
+     Ghidra's pseudo-C or a listing pasted, paraphrased line by line or
+     « cleaned up ». No table, string or constant array of the game is copied;
+     data is read from the guest at run time. Ghidra output stays out of the
+     tree. The number of readable kernels is not capped by rule 3, but each
+     one widens what the repository reproduces of the game: **the owner
+     decides knowingly how far it goes** (not a lawyer's opinion; ask one
+     before any public release of `src/game/`).
+  6. **Leaves first, one routine per commit.** Bottom-up: a kernel is written
+     after those of the routines it calls. Each commit: spec in `docs/game/`,
+     structs/names in `analysis/`, kernel, shim calling it, check result in
+     the registry, `HANDOFF.md`.
+  7. **Moving a kernel off core 0 needs three proofs, in this order**: (a) its
+     read set and write set, measured over `arcade` with opponents and
+     `SALU`, and where each is read afterwards; (b) no RNG draw (state
+     `0x4cdc20`, `docs/game/runtime.md`) in it or in what it calls, unless
+     the number and order of draws is proven independent of the data
+     (`study/questions.md` #4 is open for the AI code); (c) the join point:
+     the caller's first read of its output. The join waits on the sema
+     (`options.txt` `sema`), never on `pthread_cond` (HANDOFF.md « What not
+     to re-propose »). Core 0 keeps the shim and a snapshot of the inputs.
 - **Floating point:** the game stores only `float`; differences come from x87
   intermediates, a handful of transcendental instructions and the SSE
   estimates. x87 code is `double` rounded at every store (53-bit, what Wine

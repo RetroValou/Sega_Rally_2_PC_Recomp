@@ -1,0 +1,115 @@
+# The readable layer (D15, owner 2026-11-07)
+
+Binding with rules.md « Readable layer ». Goal: the routines that decide the
+PS Vita's speed exist as readable, typed, testable C, and the ones that can
+leave core 0 are movable, without losing the parity the lifted code gives.
+
+## 1. Three tiers
+
+| Tier | Where | What | Readable | Reference |
+|---|---|---|---|---|
+| Lifted | `generated/` (ignored) | every function, pcrecomp's output | no, never | the target |
+| Shim | `src/hle/<module>_hle.c` | D13's contract: args from the guest stack/registers, frame slots, flags, x87 window, registers as the lifted code leaves them; calls the kernel | no (ABI by design) | the lifted function (`GAMEHLE=check`) |
+| Kernel | `src/game/*.c` | what the routine computes, on typed structs | yes | its shim's check |
+
+A routine without a kernel is a shim only (today's 32): it stays as it is until
+it is worth a kernel. A kernel is never reached except through its shim.
+
+## 2. What a kernel looks like
+
+- Signature in the game's terms: `const tri_t *terrain_find_tri(const node_t *node, const vec3 *p)`, not `(void)` reading `g_esp`.
+- Types from `types.h`. Guest pointers inside a struct are `u32` guest addresses
+  (the guest has 32-bit addresses; the host may be 64-bit and the Vita's guest
+  memory is not at the guest's addresses): read them with `GP(T, addr)` (one
+  macro, `ADDR()` underneath). A kernel never stores a host pointer in guest memory.
+- No `g_*` machine variable, no `MEM32`, no `RECOMP_*`, no x87 helper. Floating
+  point as the shim's contract needs it (`double` rounded at each store where the
+  lifted code does: rules.md « Floating point »); if the kernel must do the
+  x87's operations in a given order to get the same bits, it says so in a comment,
+  once, at that line.
+- Pure when it can be: inputs by value or `const`, one output struct. Writes to
+  the guest only through the pointers it is given. A kernel that cannot be pure
+  says what it reads and writes in its header (this is the read/write set of
+  rules.md « Readable layer » 7a).
+- Header comment: entry address and module, one line of what it computes, the
+  spec page (`docs/game/…`), registry key.
+
+## 3. What a shim looks like after
+
+```c
+/* exe:0x478390 — registry exe_478390 */
+static int hle_478390(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR) return 0;
+    const node_t *node = GP(node_t, MEM32(sp + 4));
+    const vec3   *p    = GP(vec3,   MEM32(sp + 8));
+    const tri_t  *hit  = terrain_find_tri(node, p);     /* the kernel */
+    hle_abi_478390(sp, hit);   /* frame slots, flags, x87 zeroing: kept as today */
+    return 1;
+}
+```
+
+The ABI part stays ugly and is isolated in `hle_abi_*`: what the lifted code
+leaves in its frame and flags for the caller to (possibly) read. When the
+`GAMEHLE=check` build shows a given slot is never read, dropping it is a
+fast-inaccuracy decision (rules.md), not a cleanup.
+
+## 4. Names and types (rule 13 applies)
+
+- `analysis/<module>/structs.toml`: `[[struct]] name, size, proof` and
+  `[[field]] offset, type, name, proof`. ✅ only, each with its proof (the xref,
+  the trace, the check). 🔶 and ❓ stay in `study/`.
+- `analysis/<module>/symbols.toml` already holds function names (17 for the exe
+  on 2026-11-07, of 3 442 functions): a kernel's function gets its name there
+  first.
+- Names are ours, for what the code does (symbols.toml's header).
+- `tools/structs/gen_types.py` → `src/game/types.h` with
+  `_Static_assert(offsetof(T, f) == 0x..)` for every field. CI regenerates and diffs.
+
+## 5. Order of work
+
+1. Registry and generator (§6): makes the existing 32 visible, changes no behaviour.
+2. Structs of the objects the shims already touch (the node, triangle, vertex,
+   matrix at `0x54de20`, the car, the scene list): the offsets are already in
+   `src/hle/` comments and `docs/game/`.
+3. Kernels, leaves first: `0x479990` (point through the matrix), `0x4797b0`,
+   `0x479850`, `0x4798f0` (rotations), `0x477700` (normal), then `0x478390`
+   and `0x4785a0` (the triangle walk), then their callers.
+4. The AI: first identified (`study/questions.md` #4: `0x404e1c`, `0x4063b0`,
+   `0x414963` are 🔶, RNG consumers), measured (hot probe: own time per step
+   with opponents; the console is the judge, not the PC), and only then
+   written. If it is small in the console's profile, it stays as it is.
+
+## 6. The registry
+
+`analysis/hle/registry.toml`, one `[[routine]]` per shim:
+
+```toml
+[[routine]]
+key     = "exe_478390"
+va      = 0x478390
+module  = "exe"
+name    = "terrain_find_tri"          # symbols.toml name once promoted
+what    = "first triangle of a node holding a point on the x/z plane, or 0"
+inlines = [0x478350]                  # callees folded in, not counted
+kernel  = ""                          # src/game function, "" = shim only
+core    = 0
+core_why = "eax read by the caller at once"
+declines = "return address not a guest one"
+check   = "arcade >262144 calls, SALU >131072: 0 declined, 0 differ (2026-11-03)"
+gain    = "console: 28.75 % of a race before PCR-32 (2026-11-02)"
+```
+
+`tools/hle/gen_registry.py` writes the address lists of `game_hle.h`, the
+table of `src/hle/README.md` (one short line per routine, link to the registry
+for the rest) and the « N of 50 » count. `--check` for CI.
+
+## 7. Done means
+
+A kernel is done when: its shim passes `GAMEHLE=check` with 0 differ on the
+scenarios its routine runs in (`arcade`, `SALU`; `champ10_1` for the
+championship's code); `GAMEHLE=1` traces and shots equal the exact build's on
+probe, menus, arcade, SALU; gate 1 24/24; its registry line is updated; the
+Vita is measured when the routine is on the console's hot list (a kernel that
+makes the game slower is reverted, as a shim is: rules.md « Game HLE »).

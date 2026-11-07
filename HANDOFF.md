@@ -11,8 +11,8 @@ found, wrong turns included: `study/findings.md` (the narrative of
 Static recompilation of the **patched** European Pentium III build
 (`games/Raw_Comparison/`: sr2-patcher 0.9.1, its default patches but the
 exclusions of `manifest/raw-comparison.toml` since 2026-11-01, no diagnostic) for **the same behaviour**
-as that game under Wine; portable output, not readable source; Linux
-first. design D1, D7, D8. Decisions: D1, D8, D9 (pcrecomp, with our
+as that game under Wine; portable output (the lifted C is not readable;
+the readable layer, D15, is hand-written beside it); Linux first. design D1, D7, D8. Decisions: D1, D8, D9 (pcrecomp, with our
 patches `patches/pcrecomp/`, kept local), D10 (53-bit `double` + libm),
 D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game HLE),
 D14 (graphics that give up authenticity). The network waits for M7
@@ -138,7 +138,11 @@ heavy frames (course 2's sprite pass first).
 
 - Recompiling the unpatched `.bak` originals (D1).
 - Reimplementing the Musashi COM servers natively (D2).
-- A readable or manual decompilation (not the goal).
+- A readable decompilation **of the whole game, or replacing the lifted code**
+  (not the goal). Reversed in part on 2026-11-07 (owner): a readable layer of
+  kernels beside the lifted code, for the hot and the multi-core routines
+  (D15, docs/readable-layer.md). What stays out: readable code for cold code,
+  and any kernel not checked against its lifted function.
 - A second patched copy of the game (rule 31); a run slot links to the
   files, it copies none but the mutable ones.
 - One run at a time: slots exist (run.py --slots).
