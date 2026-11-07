@@ -816,7 +816,7 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       counted) sees old colours; the colour sets read a frame late by core 1 (prove them constant,
       or snapshot them: the same memory traffic); the freeze and defer_light interplay (flicker);
       D14 applies (fast builds, shots). Exact prefetch first.
-- [ ] 5. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »; the owner's
+- [ ] 5. **pcrecomp: lighter calls** (B3, study/vita-optimisation-early.md « B. »; the owner's
       « last »): a lifted call stores and reloads the 8 registers and the flags every time; a
       patch in patches/pcrecomp/ (policy: patches/modification_pc_recomp.md), relift, difftest,
       probe/menus/arcade/SALU traces and gate 1, then the console's bench.

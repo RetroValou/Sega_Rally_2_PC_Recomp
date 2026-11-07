@@ -1,524 +1,63 @@
-# PS Vita: ideas to make the static recompilation fast enough
-
-Ideas, not decisions (owner's request, 2026-11-01). Each says what it
-gains, what it costs, and whether it keeps the game exact. Nothing here is
-done unless marked so; the plan of record is TODO.md « NEXT SESSION ». Sources: our
-own Vita profiles (study/wip.md « PS Vita », `traces/vita_prof_2026-11-01_fast.log`),
-our lift (pcrecomp's `recomp_types.h`, the generated C), and what the
-owner's daytona-arcade-recomp did on the same console
-(its Vita README, its GEO_ASYNC and build_vita there).
-
-**The plan to follow is section « Planned optimisations », measured on the
-console on 2026-11-02.** The sections after it are the older ideas it draws on.
-
-## The plan of 2026-11-03 (after PCR-32/33, at 960x544)
-
-Measured (✅ `vita_bench.py`, `traces/vita_bench_fast/run5`, arcade in lockstep,
-960x544, race 2500-15000): pre 0.8, step 4.7, **drawing 19.5**, render wait 0.03 ms a
-frame. In normal pacing 🔶 a frame ≈ 20.3 / (1 − 4.7/16.7) ≈ 28 ms, ~35 fps. The
-section below (12.4 ms a step, 81 ms a frame) predates PCR-32: its ranking is stale,
-the drawing is now the larger part. 60 fps needs step + drawing under 16.7 ms.
-
-1. **Measure.** The title with the diag package's `[prof]` buckets (conv, texup,
-   write, read) after the stretch fix; the race with `--hotprobe --bench` (the walk's
-   functions on the same steps: `0x63b9f5`, `MGameGL:0x1000db40`, `0x452570`,
-   `0x46cfc0`...); a hand-played race with the diag package, whose `[prof]` says
-   whether the game waits for the GPU outside lockstep (owner: CPU not always 100 %).
-2. **Title and menus, exact:** the back buffer's conversion word-wise or NEON, the
-   2 MB `written` copy avoided, the stretch on the GPU only if the guest never
-   reads the back buffer back.
-3. **The race's drawing, by the new ranking:** HLE of the 3-5 dearest (exact, a
-   design change first); behind `--fast-inaccuracy` the graphics-only functions
-   shown removable (`0x452570`, `0x46cfc0`, ~4.8 ms) on another core, `db40` dropped
-   in the race; free and exact: `--release` (LTO, never measured on the console),
-   the hot functions linked together.
-   **Done on the PC (2026-11-03, owner: daytona's model, limit 20):** the game HLE
-   (rules.md « Game HLE », src/hle/README.md): exe `0x478390`, `0x477700`, `0x4785a0`;
-   MGameGL `0x1000c5f0`, `0x1000c850`, `0x10003e30`, `0x10003bf0`; each checked call by
-   call against the lift (0 differ over arcade and SALU) and the traces equal with it
-   on. The hot list behind the choice: `study/tools/hot_split.py` (the old console
-   profile split between the step and the drawing, scaled to the bench) 🔶. And
-   src/dx6's two conversions (the back buffer's, the textures') now on the render
-   thread. All waiting for the console (TODO.md M6 « Console tests waiting »).
-4. **GPU, only if 1 says so:** vitaGL's vertex copies (interleaved attributes),
-   724x544, vsync.
-5. **`float` x87** (inexact, behind the flag) if 3 falls short.
-
-## Planned optimisations (console, race, 2026-11-02)
-
-Source: `scripts/build_vita.py --hotprobe`, the owner's race with opponents, 14
-windows of 10 s (1 724 frames, 115 041 samples; `traces/vita_hot_2026-11-02/`),
-read with `study/tools/hot_report.py`. Effects and drops: PC, SALU (one car) and
-`arcade` (with opponents). The probe's own cost is not isolated: a step reads
-18.2–19.8 ms under it against 18.2 ms in the last run without it, another race.
-
-**Rule (rules.md, owner, 2026-11-02):** whatever could change accuracy goes behind
-`--fast-inaccuracy`. Here: step 3 (drawing code moved or dropped, shown equal only on
-replays) and step 5 (`float` x87, fewer steps a frame). Steps 1 and 2 stay in the
-normal build only if they keep the same results by construction and pass their checks.
-
-### What a race frame is
-
-| ms per frame | | |
-|--:|---|---|
-| **81.2** | a frame (12.3 fps) | 4.3–5 steps, the catch-up saturated |
-| **57.2** | the steps | about 12.4 ms a step, for 16.7 ms |
-| 31.8 | of which `0x479040` and what it calls | 136 calls a frame: a family of queries on what lies under an object (🔶 from its reads; ❓ exactly what) |
-| **23.35** | of which **`0x478390` alone** | **28.75 % of all time**, 122 calls a frame, 191 µs a call |
-| 16.9 | `0x442730`, one per step | game update; it reaches sound calls but holds much else, and calls the family too |
-| **17.7** | the drawing walk `0x63b9f5` | once a frame |
-| 7.3 | of which `MGameGL:0x1000db40` | 117 calls a frame |
-| 3.0 | input `0x4522a0` | MGInput, per step |
-| 8.5 | `src/dx6` and vitaGL | on core 1, outside the frame; the game waits for it 0 % of a race |
-| 0.0 | guest sound | the Vita has no sound yet; 0.72 % on the PC with sound forced |
-
-By module: exe 65.1 ms, MGameGL 7.4, MGInput 2.9, MGameD3D 1.2 (own time). 576
-functions run, 22 408 calls a frame; the top 10 hold 48 % of the time, the top 50
-73 %: unlike daytona's flat profile, **a few routines are worth rewriting**.
-
-The catch-up explains the leverage: with S the step and D the rest, a frame holds
-about n = D / (16.7 − S) steps. S = 12.4 and D = 24 give 5.6, capped at 5 (measured
-4.3–5). **A millisecond off the step counts several times.** Estimates below use
-this model: 🔶, each to be measured.
-
-The owner's idea, leaving the game's thread, has a measured answer: **little can
-leave as it is, and most of the time is not graphics.** The step is 70 % of the
-frame and cannot move; the walk (22 %) is entangled with the game.
-
-### 1. The x87 stack without shifting (lift, exact, about a day)
-
-`fp_push_impl` and `fp_pop_impl` (pcrecomp `recomp_types.h`) move all of `g_st[8]`
-and `g_st_i64[8]` at each `fld` and `fstp`: 14 values of 8 bytes in global memory, a
-vector move on the PC and a loop on the Cortex-A9. This is the likely reason
-`0x478390` costs 24× its PC time (8 µs a call there). Change: `_st` a pointer sliding
-over a larger buffer (a push decrements it, a pop increments it and zeroes the slot
-now at `st[7]`, as today); the shadow alike, or kept only where `fild qword` needs it.
-`host_lite.c`'s register save must follow the pointer. A local pcrecomp patch.
-Gain: not known, the first thing to measure; the exe has 19 548 x87 instructions of
-290 127. Check: difftest, probe, SALU with gate 1, menus; then `--hotprobe`.
-
-**Measured on the console (2026-11-02, PCR-32, ✅ `vita_bench.py diff`, `arcade` in
-lockstep, frames 2500–15000, 12 489 frames, one run each, `traces/vita_bench_pcr32/`
-run2 before, run3 after):** the step (`gate`) 12.92 → **4.32 ms** mean (p95 17.69 →
-5.11), ×0.335; draw 22.23 → 19.53; a frame without the bench's writes 35.93 → 24.63 ms.
-The traces of both runs are equal over every step: exact on the ARM as on the PC.
-The drawing walk is now the larger half. In normal pacing 🔶 (model above, S = 4.3,
-D ≈ 20.3): a frame ≈ D / (1 − S/16.7) ≈ 27 ms, about 36 fps; to measure with a race.
-
-### 2. `0x478390` and its family natively (HLE, exact, days; a design change first)
-
-`0x478390` is the best candidate there is. Measured with opponents: no write outside
-the stack, no RNG, no import, stack and x87 balanced, 451 guest reads a call. It only
-hands back an answer, in eax and in its caller's frame. Rewritten in C with values in
-locals and the same `double` arithmetic, results stay bit-equal, as daytona's HLE
-(≤ 10 routines, each kept only with a measured gain). Its answer is awaited: this is
-for **speed, not for another core**.
-Then, by their own time: `0x477700` 2.60 ms, `0x004036e0` 2.57, `0x004785a0` 1.96,
-`0x00479990` 1.87. Reassess after step 1.
-Gain 🔶: `0x478390` three times faster is −15.6 ms a frame directly, S ≈ 9.0, about 3
-steps, **~52 ms, 19 fps**. Check: level 2 per function (`tests/emu`), then every trace.
-Needs first: docs/design.md (HLE of game code), `study/tools/card.py exe 0x478390`.
-
-### 3. Drawing code on another core (the owner's idea; only after 1 and 2)
-
-| Function | ms per frame | Dropped, SALU | Dropped, `arcade` | Reading |
-|---|--:|---|---|---|
-| `exe:0x00452570` (with `0x452af0`, 1 022 calls a frame) | 3.1 | equal | **equal** | candidate |
-| `exe:0x0046cfc0` | 1.7 | equal | **equal** | candidate |
-| `exe:0x0047bed0` | 4.0 | equal | differs at step 1483 | its writes are read by `0x47ad20`, `0x453fb0`, `0x47b530` |
-| `exe:0x00418b00` | 16.8 | not run | differs at step 1419 | |
-| `exe:0x00470ff0` | 16.9 | differs at step 1336 | not run | |
-| `MGameGL:0x1000db40` | 7.3 | equal | the game **ends at step 1418** | it also serves the loading: to retry dropped in the race only |
-| control `exe:0x00424e90` | 1.5 | differs at step 2053 | not run | RNG, as expected |
-
-So **4.8 ms are shown removable today**, in two replays, on `rng` and the cars. Both
-have their return ignored by every caller. To really move them: freeze what they read
-(`0x452570` reads 79 150 distinct words, 73 340 of which the game rewrites; `0x46cfc0`
-334 238 and 40 946: words over the whole race, the per-frame size is to measure), run
-them at a place that keeps order. `SALU` alone was misleading: `0x47bed0` passed there
-and failed with opponents; **a drop counts only on `arcade` too**, and on the demos.
-Gain 🔶: D 24 → 19, with step 2: ~42 ms, 24 fps. Next: which reads make `0x47bed0`
-diverge; `db40` dropped in the race only (a `from step` for `SR2FX_DROP`).
-The whole walk off the thread would need a rewrite (C2 below), at ~26 ms a frame on
-its core with `src/dx6`: **38 fps at best**.
-
-### 4. Smaller, exact, by measured weight
-
-- **Code layout** (B5): the hot list now exists; link the top 50 functions together.
-  Cheap; gain unknown on a 32 KB instruction cache.
-- **MGInput** 2.9 ms: `0x10007106`, `0x10008630` (754 calls a frame) run per step for
-  a state read once. An HLE candidate at the end of the list.
-- **Indirect calls and calls** (B2, B3): 22 408 calls a frame is not a large count;
-  behind 1 and 2.
-
-### 5. If that is not enough
-
-- **`float` x87** (E): the A9's VFP is much faster in single precision. Inexact,
-  replays "close" (D10). The largest global lever left, and only if 1 and 2 fall short.
-- **At most one or two steps a frame** (G): a player's option, the game slows down.
-
-### Not worth doing now
-
-- **Sound on another core**: nothing to gain in guest code (0.72 % on the PC, its
-  mixing already ours); C3 when the Vita has sound. `0x442730` is not a sound routine
-  though it reaches sound calls (2026-11-02: it was first read as one).
-- **`0x478390` on another core**: every caller reads its answer.
-
-### Where this leads
-
-| After | S | D | steps | frame | fps |
-|---|--:|--:|--:|--:|--:|
-| today, measured | 12.4 | 24 | 4.3–5 | 81 ms | 12.3 |
-| `0x478390` ÷ 3 🔶 | 9.0 | 24 | 3.1 | 52 ms | 19 |
-| + step 3's 4.8 ms 🔶 | 9.0 | 19 | 2.5 | 42 ms | 24 |
-| 30 fps needs 🔶 | ≤ 7 | ≤ 19 | 2 | 33 ms | 30 |
-
-60 fps needs S + D under 16.7 ms: not in sight without step 5.
-
-## Where the time goes (measured, race, 2026-11-01)
-
-| | per drawn frame |
-|---|---|
-| one simulation step (the game's logic: physics, AI, the scene update) | 18.5–18.9 ms for a 16.7 ms budget |
-| steps per drawn frame | 3.6–5 (the gate catches up, up to 4 extra) |
-| the game's thread, all guest code | 55–68 ms |
-| our rendering (`src/dx6` transforms + vitaGL draws) | 8–9 ms |
-| GPU wait | ~0 (CPU-bound) |
-| result | 12–14 fps |
-
-What it says:
-
-(The "one step" figure below is the gap between two steps: under the 2026-11-02 probe
-a step proper is ~12.4 ms; the gap holds what lies between them too.)
-
-1. **The step is the problem.** Above 16.7 ms a step, the gate runs up to 5
-   steps per frame and the frame rate collapses (a death spiral). Below
-   ~13 ms the game would run one step per frame. Every idea is judged by
-   what it takes off the step first.
-2. **Drawing is ~10–15 % of a race frame today.** Moving it to another core
-   is worth it, but only pays fully once the step fits its budget: then a
-   frame is one step plus the drawing, and the drawing decides 60 fps.
-3. **We do not know which guest functions are hot.** "Guest 60 ms" is one
-   number. The first task is a per-function profile (A1).
-
-## What daytona did, and what carries over
-
-| daytona-arcade-recomp | here |
-|---|---|
-| Per-core accounting, `perf.log`, block counters per CPU (`--i960-profile`, `--sharc-profile`) | we have frame-level `PROF=1` only: A1 |
-| `--fast-inaccuracy`: checks once per block instead of per instruction, direct RAM access instead of the bus, chunk chaining | B2–B4 (exact) and E (inexact) |
-| LTO (`--release`) so generated code inlines the runtime's small accessors | done: `scripts/build_vita.py --release` (not measured yet) |
-| Geometry on core 1, one frame late, from a snapshot taken at vblank; game-visible state unchanged | C1 at the D3D boundary; C2 (the owner's idea) for the game's own drawing code |
-| Sound worker on core 2 | C3 when the Vita has sound |
-| HLE of at most ten very hot coprocessor routines, each kept only with a measured gain | B6 (the CRT), D (game functions) |
-| Code layout from a profile (chunks cut by measured transfers) | B5 |
-| Pinned vitaGL with release flags (`NO_DEBUG`, shader and layout caches, speed hacks) | F |
-| At most one emulated frame per present: the game slows down instead of skipping | G |
-
-## A. Measure first
-
-**A1. A sampling profiler of guest functions** (superseded by A3). *Done 2026-11-01:*
-`platform/common/sampler.c` (on in `--diagnostics`, `SR2_SAMPLE=1` on Linux),
-the time the game waits for the render thread counted apart, a total per
-module; first PC reading (SALU, llvmpipe): ~49 % waiting for the render
-thread (the PC's GPU is software), exe ~15 %, MGameD3D ~8.5 %, MGameGL ~7 %,
-MGAudio ~18 % (likely the shared-`g_cur_func` bias). The console's reading is
-the one that counts. A thread on core 2 reads
-`g_cur_func` (set by every lifted function's `RECOMP_ENTER`) about a
-thousand times a second and counts per function and per module; the
-report goes to `sr2.log` every few seconds with the hottest 30. It costs
-the game thread nothing (one store it already does) and says where the
-55–68 ms go. Exact: it only reads. Caveat: `g_cur_func` is the innermost
-lifted function, so a library routine (memcpy) shows as itself, which is
-what we want. Cost: ~half a day. **Do this before anything in B–E.**
-
-**A3. Per-function probes, time and effects.** *Done 2026-11-02* (owner: find
-the hot graphics and sound code that could leave the game's thread, as
-daytona's HLE list). `platform/common/hotprobe.h` / `.c` (pcrecomp PCR-30),
-`scripts/build_hotprobe.py`, `scripts/build_vita.py --hotprobe`,
-`tools/lifter/probe_effects.py`, `study/tools/hot_report.py`. Two builds:
-- **Time** (console and PC): a counter and a shadow call stack in every lifted
-  function, sampled from another thread: each function's own time, its time
-  with its callees, and each import's. Replaces A1's `g_cur_func` and its two
-  biases (per guest thread; a thread asleep counts as idle). Its cost on the
-  console is not measured yet.
-- **Effects** (PC only, shadow memory): every guest access noted. For a chosen
-  root and all it calls: who outside reads what it wrote, writes to its caller's
-  frame, RNG use, imports reached, eax at return and whether callers read it
-  (static, from the listing of each call site the run took), stack and x87
-  balance, words read (what a snapshot would hold) and how many of them the game
-  rewrites ("live").
-- **Drop**: `SR2FX_DROP=module:va:pop:eax` skips a function and emulates its
-  `ret`: the measurement of "the game does not need this".
-
-Neither probe changes the game: probe and SALU equal their baselines under
-each, gate 1 met, every guest access noted (2026-11-02).
-
-Measured on the PC only (SALU, 2026-11-02, the time build at the Vita's lift
-options). Percentages of the samples minus idle and `surf::Blt` (the present,
-64 % of all samples here because GL is llvmpipe: meaningless for the console):
-
-| | % | |
-|---|--:|---|
-| `dev::DrawIndexedPrimitive` (our transform and GL) | 50.4 | import |
-| `0x470ff0` root tree, with callees and imports | 80.7 | |
-| `0x47bed0` (in that tree) | 40.5 | |
-| `0x46cfc0` (in `0x47bed0`) | 27.6 | |
-| `0x452570` | 14.1 | its callee `0x452af0`: 6.7 % alone, ~6 300 calls a frame |
-| `0x470fd0` the simulation step, per step about 0.5 ms | 6.8 | |
-
-On the PC with one car, the draw walk costs several times the step. **The console
-says the opposite** (section « Planned optimisations »): opponents, and x87 code
-far slower there. These PC percentages rank nothing for the console.
-
-**Which can be removed** (superseded by the table with `arcade` in « Planned
-optimisations »: SALU in lockstep, the function dropped, trace of
-`rng`, `car0a`, `car0b` over 12 111 steps, against the baseline):
-
-| Dropped | Trace | Effects probe says |
-|---|---|---|
-| `exe:0x424e90` (control: the particle update, draws the RNG) | **differs at step 2053** (`car0a`, `rng`) | RNG 395 102, blocked ✓ |
-| `exe:0x470ff0` the whole tree | **differs at step 1336** (`car0a`, `rng`) | RNG 0 but read by the step's code; it also runs in menus |
-| `exe:0x47bed0` | equal | two reader pairs outside the graphics code: `0x47b470` → `0x47ad20`, `0x4784b0` (237 897 reads), ❓ |
-| `exe:0x46cfc0` | equal | readers all graphics; return ignored |
-| `exe:0x452570` | equal | readers all graphics; return ignored |
-| `MGameGL:0x1000db40` | equal | readers all graphics; always returns 0 |
-
-🔶 Limits: one replay; the trace holds the RNG and the car, not all memory, so
-"equal" says the race plays the same, not that no other state moved; gate 1 stays
-met even for the two that diverge (a drop test must compare the **trace**, never the
-gate alone). The dropped code runs at its place: it is **not** yet shown to run
-*later or elsewhere*, which also needs its inputs frozen (the "live" words:
-208 958 for the whole tree, 114 for `0x47bed0`, 1 274 for `0x46cfc0`).
-
-**Sound** (a race with `SR2_FORCE_SOUND=1`, SDL's dummy driver): the guest's
-MGSound, MGAudio and MStream are 0.72 % of all samples, and their mixing is ours
-already (`src/dx6/dsound.c`, its own thread). Below the update `0x442730` the game
-makes ~18 buffer calls a frame, among them `GetCurrentPosition` and `GetStatus`,
-whose answers it reads. The Vita has no sound yet to measure.
-
-**A4. The bench and the static count.** *Done 2026-11-02* (owner: measure the
-current ARM code and its slowness on the same steps every time; the game need not
-match the PC exactly). `scripts/build_vita.py --bench`, `platform/vita/bench.c`,
-`study/tools/vita_bench.py` (pack, report, diff), `study/tools/arm_static.py`;
-platform/vita/README.md « The bench ». A scenario in lockstep: no catch-up, so
-two linear figures per frame (the step, the drawing) instead of a frame rate
-that the catch-up bends; the same steps from one build to the next, and the two
-Vita traces compared (an exact change leaves them equal on ARM). On Linux
-(probe, the bench on): the trace equal to the oracle's over 2 400 steps, so the
-timing does not move the game. Console: not run yet.
-First static count (`arm_static.py --hot traces/vita_hot_2026-11-02/hotprobe.txt
---top 15`, build/vita): the 15 hottest functions make 1 203 calls, **846 of them
-`memmove`** (the x87 stack shifted: two per push or pop), 698 references to
-`g_st`/`g_st_i64`; `0x478390` 52 memmove for 32 f64 operations. Each lifted
-indirect call also writes the `g_icall_*` trace ring (4 stores, 216 references
-in these 15): a debug aid of pcrecomp's runtime, in the normal build too.
-`g_mem_base` is read once per function and the guest address folded into ARM's
-`[base, index]` addressing: a flat guest memory would gain at most a register.
-
-**A2. Split the frame**: step, the game's draw walk (`0x470ff0` and the HUD),
-our `src/dx6`, vitaGL, present, each timed by `PROF=1`; tells how much C1/C2
-can win.
-
-## B. The lift and the runtime, exact (the parity of the traces holds)
-
-Each is checked on Linux first: probe, SALU (gate 1), menus equal their
-baselines, as PCR-23/24/27 were.
-
-**B1. Already done (2026-11-01):** `-O2`, registers as locals (PCR-23),
-memory without `volatile` (PCR-24), 32-bit division when the dividend fits
-(PCR-27; the Cortex-A9 has no integer divide): a step 37 → 18.7 ms.
-
-**B2. Indirect calls.** The exe has ~5 000 `RECOMP_ICALL`/`ITAIL` sites, and
-the game is C++ (vtables everywhere). Each one writes a four-word trace ring,
-then binary-searches the module's table (`own()`, ~12 compares over ~3 000
-entries), through `sr2_lookup_any` for another module. Ideas:
-- the trace ring off outside diagnostics builds;
-- a per-site cache (last VA, last function): a vtable call site nearly
-  always sees the same few targets;
-- a dense table per module indexed by `(va - base) >> 4` (entries are
-  16-byte aligned more often than not; collisions fall back to the search).
-Exact. Expected: large in the C++ object updates (to be measured by A1).
-
-**B3. Calls.** Every lifted call pushes a dummy return address, writes the
-flags and the eight registers out to globals and reads them back
-(`RECOMP_CALL` with `RECOMP_LOCAL_REGS`). A calling convention that passes
-the registers in C arguments, or spills only those the callee reads, is a
-lifter change (pcrecomp patch) with a large gain on small functions
-(getters, vector ops). Exact. Cost: days; the lifter tests (difftest,
-level 1, the scenarios) cover it.
-
-**B4. Guest memory base.** On the Vita every guest access adds `g_mem_base`,
-a global load (`ADDR` with the guest window, PCR-20). If the window were a
-static array (its address a link-time constant) the compiler would fold
-it into the addressing. Exact; small per access, but there are billions.
-
-**B5. Code layout.** The eboot is 28 MB of code for a 32 KB instruction
-cache and a shared L2: the hot path is spread over the whole binary.
-`-ffunction-sections` is there already; a linker order file built from A1's
-hot list puts the hot functions together, and cold modules could be built
-`-Os`. Exact (where code sits, not what it does), as daytona's SHARC layout.
-
-**B6. The C runtime natively.** `analysis/exe/library.txt` lists 239 MSVC
-CRT functions of the exe (memcpy, memset, strlen, `_ftol`, the math
-helpers…), each with its proof; the screen DLLs carry their own copies.
-Lifted, a `memcpy` is a byte loop in emulated registers; native, NEON.
-Replacing them by native code with the same results (the guest's calling
-convention kept, registers it leaves as the CRT does) is exact for the
-integer ones; `_ftol` and the math ones must give the same bits (D10).
-Check: level 2 (`tests/emu`) per function, then the scenarios. Likely one
-of the best gains for the cost, if A1 shows them hot.
-
-## C. Other cores (the owner's idea)
-
-Today: the game's thread on core 0 alone, every other thread on core 2,
-core 1 free (`platform/vita/cores.c`). The lifted code runs under
-win32hle's single machine lock (one guest thread at a time, registers in
-globals), so **two pieces of guest code cannot run at once** without
-changing the runtime. That decides what can move.
-
-**C1. Rendering at the D3D boundary (no guest code moves).** *Done
-2026-11-01, with the vertex transform:* `platform/gl/gfx_thread.c` (a render
-thread owns the GL context: every vitaGL call on core 1, `cores.c`) and
-`hal_gfx_job` (`src/dx6/d3d.c`'s transform, lighting and clipping run there
-from a copy of what they read). Linux, `SR2_GFX_THREAD=1`: probe and menus
-equal their baselines, their 16 shots pixel-identical to the drawing on the
-game's thread. Not yet run on the console. `src/dx6`
-already turns the game's calls into neutral commands (`src/hal`). They go
-into a frame's command list; a render thread on core 1 owns the GL context
-and does what `d3d.c` and vitaGL do now: transforms, lighting, fog,
-clipping, texture conversion, submission, present. One frame late, as
-daytona's geometry: the game draws frame N+1 while core 1 renders N.
-Synchronisation only where the game reads the picture back (Lock of the
-back buffer: menus, Title; few in a race) and at present. The game's state
-cannot change (no guest code moved): exact. Gain: the 8–9 ms of our
-rendering plus vitaGL's own CPU work, off core 0. Cost: a week; the
-riskiest part is the readbacks.
-
-**C2. The game's own drawing code on core 1 (HLE).** The guest's draw walk
-(the scene tree's draw `0x470ff0`, MGameGL's transforms, the HUD) is
-lifted code on core 0 today. To run it elsewhere it must stop being guest
-code: rewrite it in native C (HLE) that reads the game's objects and emits
-`src/hal` commands, from a **snapshot** of what it reads taken at the end
-of the step, while core 0 runs the next step. Constraints:
-- **It must not write game state.** It does, in at least one place: the
-  particle update `0x424e90` draws from the shared RNG once per drawn frame
-  (docs/game/runtime.md « Frame pacing changes the state »). Everything on a
-  drawn frame that touches the RNG, counters or caches stays on the game's
-  thread and in order; only pure readers move. Finding them is a static
-  study (Ghidra, `study/ghidra/`) plus a check: the traces must not change.
-- **What it reads must be copied** (car states, the scene tree, matrices,
-  textures' handles): the size of that snapshot decides whether it pays.
-- **It is a design change** (rules.md: the generated code is the game; HLE
-  of game code is not in design.md): D10's portable mode or a new mode,
-  written into docs/design.md first.
-Gain: the guest's draw time (unknown: A2) plus C1's. Cost: weeks, and a
-second implementation of the game's rendering to keep equal. Worth it
-only after the step fits its budget (section « Where the time goes »).
-
-**C3. Sound mixing on core 2** (`src/dx6/dsound.c`'s mixer is already the
-platform's audio thread: pin it), once `hal_audio_open` exists on the Vita.
-
-## D. Hot game functions natively (HLE), the daytona way
-
-Daytona's rule: at most ten routines, each replaced only with a measured
-gain, each checked to give the same results. Here: A1's top functions of
-the step (likely vector/matrix maths in MGameGL and the exe, collision,
-the car physics' inner loops) rewritten in C from what they compute, with
-NEON where the results stay bit-equal. Check: level 2 per function
-(`tests/emu`, Unicorn), then the replays (gate 1 in the parity build on
-Linux). A design change like C2 (HLE of game code), but local and
-verifiable one function at a time.
-
-## E. The fast-inaccuracy build (`scripts/build_vita.py --fast-inaccuracy`)
-
-`SR2_FAST_INACCURACY` is defined in every file and does nothing yet. What
-could go behind it, each giving up exactness on purpose (replays measured
-"close" by `tests/oracle/replay_metrics.py`, D10):
-- x87 code in `float` instead of `double` (the A9's VFP is much faster in
-  single precision, and NEON only does single);
-- the SSE scalar and packed ops on NEON vectors (`rcpss`/`rsqrtss` as
-  NEON's own estimates);
-- `-ffast-math` on the lift only (reassociation, no NaN/Inf care);
-- no `g_cur_func`/`RECOMP_ENTER` bookkeeping, no flag spill at calls;
-- the lockstep checks daytona dropped per instruction have no equivalent
-  here (we have no per-instruction check), so the gain comes from the
-  maths above.
-Only after A1 shows the floating point hot.
-
-## F. vitaGL
-
-Pin it (daytona's setup_vitagl: fixed commits, built into
-`extern/`) and take its release flags where our renderer allows: `NO_DEBUG`,
-the shader cache and the vertex layout cache are safe; daytona refused
-`DRAW_SPEEDHACK`, and our renderer uses a framebuffer object and
-`glReadPixels` (readbacks), which some speed hacks assume absent: check
-each against `platform/gl/gfx_gl.c`. Also: no readback at all in a race
-(already true), textures written in place instead of `glTexImage2D`
-re-uploads.
-
-## G. When the Vita cannot keep up
-
-The original catches up to 5 steps per drawn frame; on a slow machine this
-is the death spiral we see. Daytona runs at most one emulated frame per
-present: the game slows down instead. Here that is a change of pacing,
-which changes the game's state (docs/game/runtime.md), so an
-**enhancement** (off by default, rules.md « Enhancements »): a cap of one
-or two steps per drawn frame. At 18.7 ms a step plus ~10 ms of drawing it
-would give ~35 smooth frames a second at ~60 % speed instead of 12–14
-jerky ones at full speed. Cheap (the gate's `cmp ebx, 5` at `0x4288b0`,
-or the lockstep clock's logic natively); it buys playability, not speed.
-
-## Order
-
-Section « Planned optimisations ».
-
-Every exact change is checked on Linux by the traces before the console;
-every inexact one is a design decision first (docs/design.md, D10).
-
-## vitaGL's build options, read against our calls (2026-11-03)
-
-Read in `extern/vitagl/src/vitaGL` (pin dca4b9d1) against what
-`platform/gl/gfx_gl.c` calls: two GLSL programs, client-side vertex
-arrays (five `glVertexAttribPointer` per draw, no VBO), 16-bit indices,
-an FBO at the game's size blitted to the screen, `glReadPixels` on a
-back buffer Lock. Today's profile: `NO_DEBUG HAVE_VERTEX_LAYOUT_CACHE
-HAVE_SHADER_CACHE TEXTURES_SPEEDHACK INDICES_SPEEDHACK`, vitaGL itself at
-`-O3 -ffast-math`.
-
-What frames the choice ✅ (run5): the game waits 0.03 ms a frame for the
-render thread. Every option that only saves CPU time inside vitaGL saves
-it on core 1, which is not the bound; it gains nothing per frame until
-core 0 gets faster. Only GPU-side options, or a measurement, matter now.
-
-| Option | What it does (source) | For us |
-|---|---|---|
-| `HAVE_PROFILING` | logs « ms spent waiting for GPU » (gxm.c:784, 949) | **diag build**: says whether the GPU bounds the frame, the owner's question 🔶 |
-| `SAMPLERS_SPEEDHACK` | drops a null test per texture unit per draw (custom_shaders.c:810) | safe (our programs bind every sampler they declare), tiny, core 1 only |
-| `CIRCULAR_POOL_SPEEDHACK` | one vertex pool instead of one per display buffer (vgl.c:138) | core 1 only; risk: a pool reused while the GPU still reads it |
-| `INDICES_DRAW_SPEEDHACK` | indices given to the GPU as is, not copied (draw.c:28) | **unsafe**: our indices live in the command list (plain malloc, reused next frame), not GPU-mapped memory |
-| `DRAW_SPEEDHACK=1/2` | vertices given to the GPU as is (=2: above 32 KiB) | same reason: unsafe; =1 also drops the layout cache |
-| `BUFFERS_SPEEDHACK` | glBufferSubData without reallocation | not used (no VBO) |
-| `READBACKS_SPEEDHACK` | glReadPixels without finishing the scene (framebuffers.c:684) | **wrong picture**: a Lock reads what is drawn so far |
-| `DISABLE_W_CLAMPING` | GPU's W clamp off (gxm.c:433) | GPU-side, tiny; changes clipping of near vertices: fast-inaccuracy only, untested |
-| `NO_TILE_CLIPPER` | no region clip for the scissor (gxm.c:700) | the game's scissor is needed: no |
-| `HAVE_SINGLE_THREADED_GC` | the garbage collector in the swap, not a thread | one thread less; neutral |
-| `MATH_SPEEDHACK`, `HAVE_WVP_ON_GPU`, `NO_TEX_COMBINER`, `DISABLE_FFP_MULTITEXTURE`, `HAVE_FIXED_ATTRIBUTES` | fixed-function or matrix stack paths | not used (own shaders, pre-transformed vertices) |
-| `PRIMITIVES_SPEEDHACK`, `HAVE_UNFLIPPED_FBOS` | already left out | reasons above (setup_vita.py) |
-
-Worth more than any flag, not done 🔶:
-- **the FBO → screen blit**: a full-screen pass at 960x544 every frame on
-  the GPU; drawing straight into the display buffer when the game's size
-  equals the screen's would remove it (a change in gfx_gl.c, not a flag);
-- **the vertex copies**: vitaGL copies every draw's vertices and indices
-  into its pool (custom_shaders.c:80-97, draw.c:67); writing the command
-  list's vertices into vitaGL's GPU-mapped memory directly would make
-  `INDICES_DRAW_SPEEDHACK`/`DRAW_SPEEDHACK=2` safe and save one copy, on
-  core 1 only.
-
-Plan: a `--profile` with `HAVE_PROFILING` for the diag package first; if
-the GPU waits, the blit next; `SAMPLERS_SPEEDHACK` can join the release
-profile at no risk but gains nothing measurable now.
+# PS Vita: making the static recompilation fast enough
+
+What was measured on the console, what each change gained, and what is left.
+The plan of record is TODO.md « NEXT SESSION »; the Game HLE routines, their
+proofs and their cores are in src/hle/README.md. The early plans and ideas
+(2026-11-01 to 11-03: « Planned optimisations », the lettered ideas A-G
+(« B. » the lift's own costs), « vitaGL's build options ») are in
+study/vita-optimisation-early.md. Each section below is dated and says how it
+was measured; ✅ measured on the console, 🔶 on Linux only.
+
+## Where it stands (2026-11-07)
+
+**The race frame on the console** (bench, lockstep, ms a frame of core 0 without the
+harness; every run's trace equal to the one before):
+
+| run | build | arcade, steps 2500-15000 | over 16.67 ms |
+|---|---|--:|--:|
+| 2026-11-02 | first console build | 81 | |
+| pcr32 / pcr33 run4 | x87 stack without shifting, PCR-33 | 24.63 / 24.12 | |
+| run9 / run11 | 16 HLE routines; vertex transform on the GPU | 22.97 / 22.10 | |
+| run18 / run20 | -O2, direct calls; 0x454360 | 16.25 / 15.67 | 37 / 24 % |
+| run23 / run24 | 0x452570 batched, light shader; frozen scenery, pad, grid pass | 15.29 / 14.87 | 14.4 / 8.7 % |
+| run27 / run28 / run29 | NEON verdicts, place_fast, GC on core 2; MSAA 4x; tail probe | 14.28 / 14.36 / 14.44 | 5.0 / 5.5 / – % |
+
+| run | build | champ10_1, steps 1500-24300 | over 16.67 ms |
+|---|---|--:|--:|
+| champ_run1 / run2 | before / after the championship's five routines | 25.2 / 21.72 | 76 / 57 % |
+| run3 | 0x4810b0 loop, 0x4547b0, 0x454cf0 inline, 0x45d4a0 | 20.77 | 55 % |
+| run4 | work counters (no code gain) | 19.50 | 46 % |
+| run6 | freeze vs fades, 0x4810b0 cblend_fast + prefetch | 18.35 | 43 % |
+
+**Done, by kind** (details in the dated sections and src/hle/README.md):
+- The lift: the x87 stack without shifting (PCR-32), the icall ring off, cold paths
+  (PCR-33), -O2, direct calls (PCR-39), the lookup cache (PCR-37/38).
+- Game HLE: 32 of 50 routines (fast builds only), each checked call by call.
+- Core 1 (the render thread): every vitaGL call, the vertex transform (shader), the
+  lighting (`defer_light`, `light_shader`), the textures' and back buffer's conversion,
+  the title's `.bg`. Core 2: sound, the sampler, vitaGL's GC.
+- Copies cut: frozen scenery (`freeze`, `freeze_lit`, the fades' colours resent;
+  `freeze_kb` 8 MB since 2026-11-07).
+- Picture options (fast builds): MSAA 4x on the display, mipmaps, `uv_clamp`, `ckey_fix`;
+  the shader cache made whole with « Loading shaders... » at a first start.
+
+**Where it binds now:** core 0 alone; core 1 has 12-18 ms free in the slow sections, the
+GPU waits little. arcade is near 60 fps (5 % of frames late); champ10_1's two dense
+courses are not (run6: course 1 ~20 ms, course 2 21-23.6 ms). Left: TODO.md « NEXT SESSION ».
+
+**Measured and not to re-propose** (each in its section):
+- A vertex cache for the draw's copy: the vertices are 65-88 % unchanged frame to frame,
+  but no exact cache saves core 0 that copy (« The draws' vertices frame to frame »);
+  the inexact one is too risky (owner).
+- `buffers` 2 changes nothing in lockstep (run29); MSAA costs ~0.1 ms (run28).
+- The link order of the hot functions and not drawing objects wholly in the fog: taken
+  out by the owner (« The plan from here »).
+- The GPU is not the bound (run8: 0.45 ms of wait a race frame); vitaGL's core-1-only
+  flags gain nothing while the render wait is near 0.
+- `freeze_lit` without the ban of refilled sources made models and the crowd flicker
+  (« The slow frames' levers 1-3 »).
+- The sampler's [sample] lines charge the last lifted function entered, not own time
+  (« champ10_1 run6 »); bench.csv's `mesh_lit` counted lit meshes twice before 2c365ce.
 
 ## The console's hot profile of 2026-11-03 (run7) ✅
 
@@ -626,7 +165,7 @@ picture by eye: not yet reported by the owner ❓. run10 (22:53) stopped at step
 ## The changes of 2026-11-04 (owner away; not run on the console) 🔶
 
 Each checked on Linux (traces equal to traces/gc_*, shots 0 px or as said);
-their gain on the Vita is ❓ until the bench (TODO.md M6 5c). Each can be
+their gain on the Vita is ❓ until the bench (the 2026-11-04 test list, now in study/findings.md). Each can be
 switched off in ux0:data/sr2/options.txt.
 
 | change | where | core | Linux check | switch |
@@ -1294,8 +833,8 @@ hot probe's own cost gone, not a code gain), 46 % of frames over 16.67 ms. `vita
   12000-15999 with the same draws (the fit's 26 µs an item is inflated by the course's other costs).
 - Lit meshes (MGameGL 0x1000d440's lit branch, lifted): ~23 µs each by the fit, 120-200 a frame.
 
-Order of work this gives: (1) the freeze and the fades (TODO 3): a faded mesh keeps its frozen copy,
-its colours sent to it instead of the mesh being banned, which also brings the core-1 idea (TODO 4b) in
+Order of work this gives: (1) the freeze and the fades (done 2026-11-06): a faded mesh keeps its frozen copy,
+its colours sent to it instead of the mesh being banned, which also brings the core-1 idea (TODO.md « NEXT SESSION » 3b) in
 at no extra risk of a stale reader for the frozen draws; (2) 0x4810b0's loop (prefetch; its warm cost);
 (3) course 2's sprite pass (0x454cf0's items but the last without the emulation); (4) 0x1000d440's lit
 branch as HLE.
@@ -1363,7 +902,7 @@ item 27 µs.
 
 1. **Course 2's sprite pass** (0x454cf0 + 0x45d4a0 + 0x4547b0 + the projection + its MGameGL/exe
    helpers, ~4.5-5 ms, the largest). *Rewrite* (exact, core 0): 0x454cf0's items but the last
-   without the x87/stack emulation (TODO 4a, est. 1.5-2 ms) and the projection batched (NEON as
+   without the x87/stack emulation (TODO.md « NEXT SESSION » 3a, est. 1.5-2 ms) and the projection batched (NEON as
    0x452570's verdicts; sr2-patcher's three factors). *Core 1*: not as it stands — it calls the
    2D device (lifted) and MGameD3D counts its draws. A later form: the HLE builds the sprites'
    vertices and hands them to src/dx6 directly (as 0x10005170 does), the projection and vertex
@@ -1377,12 +916,12 @@ item 27 µs.
    that option, d3d.c fz_decide, default 4096; memory read from [mem]); then a recycled store
    (meshes not drawn for long given back), the lit sources' ban by mesh instead of by address.
    Exact, picture-neutral.
-3. **exe 0x4810b0** (1.66 ms in course 1, was 4.5). *Core 1* (TODO 4b): the pre-lit two thirds
+3. **exe 0x4810b0** (1.66 ms in course 1, was 4.5). *Core 1* (TODO.md « NEXT SESSION » 3b): the pre-lit two thirds
    at the draw from a snapshot, ~1 ms; the lit third stays (cce0 copies the colours on core 0).
    Same bits, so nothing to see. *Rewrite*: NEON is single-precision; the double rounding of
    cblend_fast would need a proof of equality over every (colour, t) before a float form.
 4. **Lit meshes** (MGameGL 0x1000d440's lit branch, lifted, +56 a slow frame in course 1, +81 in
-   course 2; ~1-2 ms by the fit). *Rewrite* as HLE (TODO, 32 of 50 used); the lighting itself is
+   course 2; ~1-2 ms by the fit). *Rewrite* as HLE (done 2026-11-07, same slot); the lighting itself is
    already on core 1 (defer_light); the copy stays on core 0.
 5. **Course 2's step** (+1.3 ms median): game logic, core 0 only; which function is ❓ (0x45a310 /
    0x45a4e0 calls double): a hot-probe run of this build first.

@@ -43,7 +43,7 @@ routines. Last bench: champ10_1 run6 18.35 ms a frame, 42.9 % over 16.67 ms
         a mesh refused for room tried again later instead of copied for good; the lit
         sources' ban by mesh rather than by address.
   - [ ] d. Course 2's step, +1.3 ms a frame ❓: which function (item 2).
-- [ ] 4. **pcrecomp: lighter calls** (B3, study/vita-optimisation.md « B. »; the owner's
+- [ ] 4. **pcrecomp: lighter calls** (B3, study/vita-optimisation-early.md « B. »; the owner's
       « last »): a lifted call stores and reloads the 8 registers and the flags every time; a
       patch in patches/pcrecomp/ (policy: patches/modification_pc_recomp.md), relift, difftest,
       probe/menus/arcade/SALU traces and gate 1, then the console's bench.
