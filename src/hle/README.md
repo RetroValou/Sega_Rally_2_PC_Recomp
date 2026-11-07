@@ -26,7 +26,8 @@ routine computes; no instruction of the game is copied here.
   two and every 2^20 calls: the game ends in `_exit`).
 
 Routines: 32 of 50. Each is provisional until the console measures its gain
-(TODO.md M6 « Console tests waiting »); one without a gain is removed.
+(TODO.md « NEXT SESSION »); one is removed only when it makes the game slower
+(rules.md « Game HLE », owner 2026-11-06).
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
 (`GAMEHLE=check` for the check); the Vita's `FAST=1`
@@ -227,11 +228,12 @@ be done at the draw on core 1, from a snapshot (the two colour sets, t, the
 mesh), as `defer_light` does. Before doing it: (1) prove no core-0 reader of
 those colours between the fade and the draw besides src/dx6 (static xrefs of
 the vertex arrays, then a check run); (2) its weight on the console from the
-champ10_1 bench (TODO.md « NEXT SESSION » 1); (3) it meets TODO item 3 (the
-freeze unfrozen by these fades): with the colours made at the draw, the
+champ10_1 bench (measured: below); (3) it meets the freeze unfrozen by these
+fades (fixed 2026-11-06, d3d_fade_hint): with the colours made at the draw, the
 frozen mesh can stay frozen and take t instead.
 
-Measured 2026-11-06 (study/vita-optimisation.md « champ10_1 run2 »): 3.9-5.5 ms
+Measured 2026-11-06 (study/vita-optimisation.md « champ10_1 run2 »; now TODO.md
+« NEXT SESSION » 3b): 3.9-5.5 ms
 of core 0 a frame on the console in the course of steps 2000-3999, the largest
 single cost left; 71 vertices a fade on average. Its colours are read on core 0
 too: 0x1000cce0 copies them for the lit draws (a third of the faded meshes'

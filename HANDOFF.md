@@ -240,6 +240,9 @@ GAMEHLE=1 champ10_1/arcade/SALU/probe/menus traces and shots identical, gate 1 (
 bench.csv's `mesh_lit` was double before this change. Packages of 2c365ce on the card (sha256 checked):
 ux0:/sr2.vpk ab5c9fe5… (release, fast) and ux0:/sr2_diag.vpk 3785a10d… (fast, light prof probe, bench +
 work counters). Next: the owner's champ10_1 run7, `vita_bench.py diff champ_run6 run7`.
+TODO.md cleaned (owner): finished and superseded items (M5, M2's leftovers, the NEXT SESSION list of
+2026-11-06, M6's Vita items) moved as they stood to study/findings.md « Finished TODO items: M5, M2's
+leftovers, the Vita's items to 2026-11-07 »; the open ones rewritten (NEXT SESSION 1-5, M6's Vita list).
 
 ## Where the session of 2026-11-05 ended (read this first)
 

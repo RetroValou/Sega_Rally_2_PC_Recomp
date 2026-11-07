@@ -2,7 +2,7 @@
 
 Ideas, not decisions (owner's request, 2026-11-01). Each says what it
 gains, what it costs, and whether it keeps the game exact. Nothing here is
-done unless marked so; the plan of record is TODO.md « M6 ». Sources: our
+done unless marked so; the plan of record is TODO.md « NEXT SESSION ». Sources: our
 own Vita profiles (study/wip.md « PS Vita », `traces/vita_prof_2026-11-01_fast.log`),
 our lift (pcrecomp's `recomp_types.h`, the generated C), and what the
 owner's daytona-arcade-recomp did on the same console
