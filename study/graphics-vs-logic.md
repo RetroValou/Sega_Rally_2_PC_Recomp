@@ -39,10 +39,41 @@ The frame side's heaviest roots (console, incl ms): the main loop 0x427940 22.5 
 0x63b9f5 → 0x418b00 12.6 → 0x471080 9.2 → 0x47bed0 3.1 → 0x46cfc0 1.5; MGameGL 0x1000db40 2.6
 (mesh_draw); MGameD3D 0x10005170 2.0; exe 0x452570 1.4; 0x47b610 0.8; 0x454cf0 0.8; 0x45e2f0 0.5.
 
-## Pass 2 (to do): which of them the game does not read
+## Pass 2: who reads the frame side's writes (2026-11-09, night) ✅
 
-For each frame-side root above 0.1 ms, the effects probe (SR2FX, build_hotprobe.py --fx; roots
-by hot_report.py) says who reads what it writes and whether it draws the RNG; then a drop run on
-arcade (opponents) and SALU, the trace compared (never gate 1 alone). The frame-side functions
-whose writes only graphics code reads are the graphics set; the rest of 0x47bed0's subtree is to
-split (which of its callees write what 0x453fb0, 0x47b530 and 0x47ad20 read).
+The effects probe (build/linux_fx, exact build; SR2FX_ROOTS = the frame side's heaviest roots plus
+two controls, the step 0x470fd0 and the particle update 0x424e90) over arcade, all 16 417 frames
+(traces/fxm_arcade: fx.txt, roots.txt; trace equal to its exact baseline). The probe now also notes
+each escape's 16-byte block (A lines). `study/tools/mixed.py traces/fxm_arcade/fx.txt
+traces/tg_*/hotprobe_tag.txt` (traces/fxm_arcade/mixed.md) classes each escape by its reader's
+side (pass 1's tags).
+
+| root | escapes | read by step-only code | by code of both sides | by the frame side | |
+|---|--:|--:|--:|--:|---|
+| 0x63b9f5 the draw walk | 2.04 M | 1.43 M | 0.60 M | 16 k | mixed |
+| 0x47bed0 the scene walk | 2.54 M | 0.30 M | 2.03 M | 0.21 M | mixed |
+| 0x46cfc0 object items | 1.83 M | 0 | 1.72 M | 0.11 M | mixed (both-side MGameGL lighting reads) |
+| 0x452570 scenery list | 0.37 M | 28 k | 0.17 M | 0.17 M | mixed |
+| 0x4036e0 | 4.20 M | 3.83 M | 0.34 M | 28 k | mixed: terrain queries read by the step |
+| 0x449db0 | 140.6 M | 2.99 M | 1.31 M | 136.3 M | mixed; draws the RNG (129 k) |
+| 0x453d20 | 2.97 M | 3 k | 2.94 M | 20 k | mixed; draws the RNG (3.9 M) |
+| 0x425170 | 4.55 M | 90 k | 0.17 M | 4.29 M | mixed: the particles |
+| 0x47c050, MGameGL 0x1000db40, MGameD3D 0x10005170 | | 0 | 0 | all | frame only |
+| 0x4810b0 (fades), 0x45d4a0 | 0 | | | | no escape |
+
+The bridges, writer → step-side reader (where; reads over the race):
+- **0x418f30 → 0x457c50**, one 16-byte block at **0x4d6dd0** (533 k): a global the drawing writes
+  and the step reads ❓ (a frame counter, the camera, a « drawn » flag? docs/game/runtime.md: pacing
+  is state).
+- **0x47b470 → 0x47ad20, 0x453fb0, 0x47b530**, a heap object (~315 k): the scene walk's known bridge.
+- **0x44c430 → 0x449db0** (a heap object, 119 k); 0x449db0 itself draws the RNG.
+- **0x425170 → 0x424e90**, the particles' block (90 k): what the frame side writes into the
+  particles is read by their update, which draws the RNG: the pacing dependency of
+  docs/game/runtime.md « Frame pacing changes the state », located.
+- **0x4036e0 → the terrain (0x477700, 0x477830, 0x479040, 0x4784b0) → 0x44d370** (step, ~1.7 M):
+  ground queries made from the frame side, their answers read by the step.
+- **0x452af0 (visibility verdicts) → 0x63b030** (24 k) and → MGameGL's lighting.
+
+Next: for each bridge, a static reading of writer and reader (what the block is), then decide per
+root: graphics only after the bridge is split off (the bridge kept on core 0, the rest moved), or
+logic. Pure graphics already: 0x47c050, MGameGL 0x1000db40, MGameD3D 0x10005170, 0x4810b0, 0x45d4a0.

@@ -74,6 +74,12 @@ void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
  * 0x4810b0's fades): a frozen mesh stays frozen, its colours sent with its
  * next draw */
 void d3d_fade_hint(uint32_t verts, uint32_t n);
+/* src/dx6/d3d/freeze.c: the n 32-byte vertices at verts are to take src/game/color.c's
+ * mesh_color_fade(from, to, t), made where they are drawn; 1 taken (their colours are left
+ * unwritten until a reader on the game's thread makes them, d3d_fade_flush), 0 not */
+int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float t);
+/* the handed-over fades of the meshes meeting [lo, hi) made in guest memory now */
+void d3d_fade_flush(uint32_t lo, uint32_t hi);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n);
 #endif

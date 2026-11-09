@@ -67,7 +67,7 @@ Routines: **36 of 80** (the game's 33, sr2-patcher's 3). One line each; the rest
 | entry | name | what it computes | shim | spec | kernel | core |
 |---|---|---|---|---|---|---|
 | `exe:0x488a77` | `crt_floor` | the library's floor: st0 = floor of the double argument, the control word put back | [exe/crt.c](exe/crt.c) | [exe/crt.md](../../docs/game/hle/exe/crt.md) | — | 0 |
-| `exe:0x4810b0` | `object_color_fade` | an object's vertex colours faded between two colour sets by [this+0xd4] | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | `src/game/color.c:mesh_color_fade` | 0 |
+| `exe:0x4810b0` | `object_color_fade` | an object's vertex colours faded between two colour sets by [this+0xd4] | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | `src/game/color.c:mesh_color_fade` | 1 |
 | `exe:0x491670` | `color_lerp` | two packed colours blended by t, per RGB field | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | `src/game/color.c:color_lerp_steps` | 0 |
 | `exe:0x454360` | `grid_snap_point` | a point of the grid pass put on the 8-unit grid | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
 | `exe:0x454500` | `grid_pass` | the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
@@ -142,7 +142,6 @@ callers), kept in the registry's `core` and `core_why`:
 | `exe:0x479850` | 0 (game thread) | the matrix, read by the next 0x479990 call |
 | `exe:0x4798f0` | 0 (game thread) | the matrix, read by the next 0x479990 call |
 | `exe:0x479990` | 0 (game thread) | its outputs (the point) read by the caller at once |
-| `exe:0x4810b0` | 0 (game thread) | candidate for core 1 (pre-lit draws only); core 0 readers: 0x1000cce0 and 0x1000d290 (docs/game/hle/exe/fade.md) |
 | `exe:0x488a77` | 0 (game thread) | st0 is the result |
 | `exe:0x491670` | 0 (game thread) | eax is the result |
 | `MGameGL:0x10003a80` | 0 (game thread) | the projected point, read at once |
@@ -152,6 +151,7 @@ callers), kept in the registry's `core` and `core_why`:
 | `MGameGL:0x1000d440` | 0 (game thread) | calls lifted code (MGameGL's lifted draws) |
 | `MGameGL:0x1000db40` | 0 (game thread) | calls lifted code (MGameGL's lifted draws) |
 | `MGInput:0x10008630` | 0 (game thread) | the pad action, read by the game logic |
+| `exe:0x4810b0` | 1 (render thread) | fast builds: its colours handed to src/dx6 (d3d_fade_defer) and made by the render thread in a frozen mesh's copy (62 % of champ10_1's fades); made on core 0 first for any reader there (a draw not frozen, MGameGL's lit path and lifted draw paths: d3d_fade_flush). docs/game/hle/exe/fade.md « On core 1 » |
 | `MGameGL:0x1000c2d0` | 1 (render thread) | from the vertex loop: defer_light; called alone it stays on core 0 (the caller reads the colour) |
 | `MGameGL:0x1000c700` | 1 (render thread) | kinds 0x1000c830/0x1000c840 of the vertex loop deferred to the draw |
 | `MGameGL:0x1000c850` | 1 (render thread) | from the vertex loop: defer_light, lit where the draw runs |

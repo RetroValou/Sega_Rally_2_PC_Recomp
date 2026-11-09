@@ -66,6 +66,60 @@ static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
     return NULL;                                /* crowded: such a mesh is found changed, as before */
 }
 
+/* The fades made where the frozen copies are (owner, 2026-11-09: « everything graphic on core 1,
+ * less to send »). exe 0x4810b0's routine hands a fade over (d3d_fade_defer) instead of writing
+ * the mesh's colours: the guest's colours of that mesh are then stale, and the true ones are
+ * mesh_color_fade(from, to, t) (src/game/color.c). A frozen mesh's draw sends those parameters
+ * (fz_mode 5, a header alone) and the render thread makes the colours in its copy; any reader on
+ * the game's thread makes them first in guest memory (d3d_fade_flush: a draw not frozen, a
+ * mesh newly frozen, MGameGL's lit path and its lifted draw paths, a stage load). The same
+ * colours, the same arithmetic, made elsewhere: the picture is the same (study/
+ * vita-optimisation.md « Why champ10_1's first race is heavier »). `fade_defer=0` turns it off.
+ * The two colour sets are read by the render thread from guest memory: the game does not
+ * rewrite them during a stage (measured: fd_stat.sets_changed). */
+#define GUEST_PTR(a) ((void *)hle_ptr(a))   /* what src/game/game.h's GUEST() reads through */
+#include "../../game/color.c"
+
+#define FD_MAX 2048u
+typedef struct { uint32_t v, from, to, n; float t; } fd_ent;
+static fd_ent fd_list[FD_MAX];                  /* the game's thread: meshes whose guest colours are stale */
+static uint32_t fd_n;
+static struct { uint32_t deferred, flushed, sent; } fd_stat;
+
+static int fade_defer_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("fade_defer", 1) != 0;
+    return on;
+}
+
+static fd_ent *fd_find(uint32_t v)
+{
+    for (uint32_t i = 0; i < fd_n; i++)
+        if (fd_list[i].v == v)
+            return &fd_list[i];
+    return NULL;
+}
+
+/* the colours made in guest memory now, the mesh no longer stale */
+static void fd_apply(fd_ent *e)
+{
+    mesh_color_fade(GUEST_W(mesh_vertex, e->v), GUEST(mesh_vertex, e->from), GUEST(mesh_vertex, e->to), e->n, e->t);
+    fd_stat.flushed++;
+    *e = fd_list[--fd_n];
+}
+
+/* every stale mesh whose vertices meet [lo, hi) made now (the game's thread) */
+void d3d_fade_flush(uint32_t lo, uint32_t hi)
+{
+    for (uint32_t i = 0; i < fd_n;)
+        if (fd_list[i].v < hi && fd_list[i].v + fd_list[i].n * 32u > lo)
+            fd_apply(&fd_list[i]);              /* the last entry moved here: look at i again */
+        else
+            i++;
+}
+
 /* the hash of a probation without the colours (bytes 16-23 of each 32-byte vertex) */
 static uint64_t fz_hash_nocol(const uint8_t *p, size_t n)
 {
@@ -169,6 +223,7 @@ static void fz_reset_job(const void *data)       /* the render thread: every cop
 
 static void fz_reset(void)                       /* the game's thread: a stage load */
 {
+    d3d_fade_flush(0, 0xFFFFFFFFu);
     if (fz_next == 1)
         return;
     memset(fz_tab, 0, sizeof fz_tab);
@@ -331,6 +386,8 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     if (j->fz_mode == 4)                        /* a faded mesh's new colours into its copy */
         for (uint32_t k = 0; k < j->nv; k++)
             memcpy(c + (size_t)k * 32 + 16, raw + (size_t)k * 8, 8);
+    else if (j->fz_mode == 5)                   /* a fade handed over: its colours made here, in the copy */
+        mesh_color_fade((mesh_vertex *)(void *)c, GUEST(mesh_vertex, j->fd_from), GUEST(mesh_vertex, j->fd_to), j->nv, j->fd_t);
     /* still the game's bytes? (read while the game's thread may write them:
      * a difference seen by mistake only makes it copied again); a faded
      * mesh's colours left out (the game may have faded it again since) */
@@ -354,6 +411,37 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
         fz_dirty[j->fz_id] = (uint16_t)j->fz_epoch;
     }
     return c;
+}
+#endif
+
+/* exe 0x4810b0's routine: the n 32-byte vertices at verts are to take mesh_color_fade(from, to,
+ * t) (from and to the colour sets' vertex arrays, 32 bytes a vertex); 1 taken (the routine leaves
+ * the colours unwritten), 0 not (it writes them, as before) */
+int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float t)
+{
+#ifdef SR2_FAST_INACCURACY
+    if (!freeze_on() || !fade_defer_on() || !n || n > 0x10000u || !(fabsf(t) <= 100.0f))
+        return 0;
+    fd_ent *e = fd_find(verts);
+    if (!e) {
+        if (fd_n == FD_MAX)
+            return 0;
+        e = &fd_list[fd_n++];
+    }
+    e->v = verts, e->from = from, e->to = to, e->n = n, e->t = t;
+    (void)fade_gen(verts, 0, 1, n);            /* a new colour generation for the frozen copies */
+    fd_stat.deferred++;
+    return 1;
+#else
+    (void)verts, (void)from, (void)to, (void)n, (void)t;
+    return 0;
+#endif
+}
+
+#ifndef SR2_FAST_INACCURACY
+void d3d_fade_flush(uint32_t lo, uint32_t hi)
+{
+    (void)lo, (void)hi;
 }
 #endif
 

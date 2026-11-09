@@ -352,8 +352,11 @@ typedef struct {
     uint32_t hdr;                       /* this header's bytes in the job: the vertices follow */
     uint32_t light;                     /* d3d_defer_light's generation to light the vertices with, or 0 */
     uint32_t fz_id, fz_mode;            /* the frozen scenery (below): 1 keep these vertices as fz_id, 2 draw fz_id's,
-                                           4 the same with new colours (8 bytes a vertex follow the header) */
+                                           4 the same with new colours (8 bytes a vertex follow the header),
+                                           5 the same with a fade's parameters (the colours made there) */
     uint32_t fz_fade;                   /* a mesh exe 0x4810b0 recolours: its colours left out of the comparison */
+    uint32_t fd_from, fd_to;            /* fz_mode 5: the fade's colour sets (guest), its t: the colours made in the copy */
+    float fd_t;
     uint32_t fz_epoch;                  /* the stage the id belongs to (fz_reset) */
     uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
     float vx, vy, vw, vh, clip[4];
@@ -656,6 +659,25 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 #ifdef SR2_FAST_INACCURACY
     fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
     j->fz_i = idx, j->fz_epoch = fz_epoch;
+    if (fd_n && j->stride == 32) {              /* a mesh whose fade was handed over (d3d_fade_defer) */
+        fd_ent *fd = fd_find(verts);
+        const int whole = fd && vbytes <= (size_t)fd->n * 32;
+        if (whole && j->fz_mode == 4)          /* frozen, its colours to make: its parameters sent instead */
+            j->fz_mode = 5, j->fd_from = fd->from, j->fd_to = fd->to, j->fd_t = fd->t;
+        else if (!(whole && j->fz_mode == 2))  /* anything else reads the guest's colours: made now */
+            d3d_fade_flush(verts, verts + (uint32_t)vbytes);
+    }
+    if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
+        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
+        memcpy(fb, j, head);
+        PROF_END(PROF_B_VCOPY, t_vcopy);
+        hal_gfx_job_done();
+        WORK_ADD(WK_DRAW_FROZEN, 1);
+        fz_stat.frozen_b += vbytes + ibytes;
+        fd_stat.sent++;
+        target_drawn();
+        return;
+    }
     if (j->fz_mode == 3) {                      /* SR2_FZ_HIDE: not drawn */
         PROF_END(PROF_B_VCOPY, t_vcopy);
         return;
@@ -749,9 +771,10 @@ void d3d_present(void)
 #ifdef SR2_FAST_INACCURACY
     if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
         PROF_WROTE();
-        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room, %u lit sources banned\n",
+        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room, %u lit sources banned | fades handed over %u, made here %u, sent %u\n",
                 fz_frame, fz_stat.frozen_b / 600.0 / 1024, fz_stat.kept_b / 600.0 / 1024, fz_stat.copied_b / 600.0 / 1024,
-                fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full, fz_stat.banned);
+                fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full, fz_stat.banned, fd_stat.deferred,
+                fd_stat.flushed, fd_stat.sent);
         fz_stat.frozen_b = fz_stat.kept_b = fz_stat.copied_b = 0;
     }
 #endif

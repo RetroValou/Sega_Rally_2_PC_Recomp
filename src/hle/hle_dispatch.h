@@ -16,7 +16,6 @@ typedef struct {
     uint32_t va;
     int (*native)(void);                        /* 1: done, the machine as the lifted code leaves it; 0: declined */
     void (*lifted)(void);
-    int trace_only;                             /* HLE_TRACE_ONLY: the check build runs it natively only (below) */
 } hle_entry;
 
 /* A routine whose native code calls lifted code that writes state hle_touch
@@ -26,7 +25,17 @@ typedef struct {
  * at step 2233, then stalled at 5958; the lifted code run twice differs as well,
  * traces/kxc_*). Its proof is the fast build's traces and shots against the exact
  * build's, and gate 1 (docs/readable-layer.md §7). */
-#define HLE_TRACE_ONLY 1
+static inline int hle_trace_only(uint32_t va)
+{
+#ifdef HLE_TRACE_ONLY_VAS                       /* the module's list, before it includes this file */
+    static const uint32_t list[] = {HLE_TRACE_ONLY_VAS};
+    for (unsigned i = 0; i < sizeof list / sizeof list[0]; i++)
+        if (list[i] == va)
+            return 1;
+#endif
+    (void)va;
+    return 0;
+}
 
 #ifndef SR2_GAME_HLE_CHECK
 /* a routine names the memory it writes outside the stack before writing it
@@ -183,7 +192,7 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
             return 0;                                                                       \
         ++n_calls;                                                                          \
         n_each[ei % HLE_CHECK_MAX]++;                                                                  \
-        if (e->trace_only)                          /* not checked: run natively, counted */ \
+        if (hle_trace_only(va))                     /* not checked: run natively, counted */ \
             return e->native();                                                             \
         const uint32_t sp = g_esp;                                                          \
         hle_machine in, h, l;                                                               \

@@ -12,6 +12,9 @@
  *
  * SR2_GAME_HLE_CHECK: each call checked against the lifted code (hle_common.h). */
 #include <math.h>
+/* run natively only by the check build (src/hle/hle_dispatch.h hle_trace_only): their native
+ * code calls lifted code whose writes the check cannot undo (the terrain's caller) */
+#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u
 #include "hle_common.h"
 #include "gfx_native.h"
 #include "work.h"
@@ -44,9 +47,9 @@ static const hle_entry hle_table[] = {
     {0x00477700u, hle_477700, sub_00477700},
     {0x00478390u, hle_478390, sub_00478390},
     {0x004785A0u, hle_4785a0, sub_004785A0},
-    {0x004784B0u, hle_4784b0, sub_004784B0, HLE_TRACE_ONLY},
-    {0x00477830u, hle_477830, sub_00477830, HLE_TRACE_ONLY},
-    {0x00479040u, hle_479040, sub_00479040, HLE_TRACE_ONLY},
+    {0x004784B0u, hle_4784b0, sub_004784B0},
+    {0x00477830u, hle_477830, sub_00477830},
+    {0x00479040u, hle_479040, sub_00479040},
     {0x004797B0u, hle_4797b0, sub_004797B0},
     {0x00479850u, hle_479850, sub_00479850},
     {0x004798F0u, hle_4798f0, sub_004798F0},

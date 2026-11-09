@@ -20,6 +20,9 @@ static int hle_cce0(void)
                      fn == B + 0xC840u ? 5 : 0;
     uint32_t n = MEM32(list + 0xc);
     WORK_ADD(WK_LIT_VERTS, n);
+#ifdef SR2_FREEZE_SCENERY
+    d3d_fade_flush(MEM32(list), MEM32(list) + 32u * n);   /* a handed-over fade (exe 0x4810b0) made first: read here */
+#endif
     if (!kind || !n || (kind_lights(kind) && !c2d0_ok()))
         return 0;
     const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
@@ -262,6 +265,10 @@ static int hle_db40(void)
     db40_call(sp - 0x14, m148, 0);
     const uint32_t mesh = MEM32(sp + 8), type = MEM32(mesh + 0x18);
     recomp_func_t fn = type == 0xA ? sub_1000D440 : type == 0xB ? sub_1000D320 : type == 1 ? sub_1000D1F0 : sub_1000D290;
+#ifdef SR2_FREEZE_SCENERY
+    if (type != 0xA)
+        d3d_fade_flush(0, 0xFFFFFFFFu);        /* lifted draw paths read the colours: every handed-over fade made */
+#endif
     const uint32_t e = g_esp, s = e - 8;        /* add esp, -8; mov [esp], eax; call */
     MEM32(s) = mesh;
     g_eax = mesh, g_edx = type;

@@ -170,6 +170,18 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - Mixed functions (owner: frame-side code whose writes the step reads, « both graphics and logic »):
   the effects probe now records each escape's 16-byte block (A lines); build/linux_fx being built.
 
+- Heavy maps, lever 1 done on Linux: exe 0x4810b0's fades made on the render thread for frozen
+  meshes (d3d_fade_defer/flush, fz_mode 5; 63 % of champ10_1's fades), traces and shots identical,
+  gate 1, check clean (docs/game/hle/exe/fade.md « On core 1 »). Console: to measure.
+- Mixed functions, pass 2 (study/graphics-vs-logic.md): the frame side's roots are mostly mixed;
+  the bridges named (0x418f30 → 0x457c50 via 0x4d6dd0, 0x47b470 → the step, 0x425170 → the
+  particles, 0x4036e0's terrain queries, 0x44c430 → 0x449db0). study/tools/mixed.py.
+- Lever 4 studied (scratch study, to fold into docs/game/hle/exe/sprites.md when written): every
+  per-item device method of 0x454cf0 can run natively, exactly; the state caches and the draw stay.
+- traces/kdc_arcade and kdc_replay_salu held another session's check logs (wine.log.gz, kept);
+  this session's validation overwrote their trace.txt, run.json, events.txt and shots, and its own
+  files are now in traces/kd2c_*.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

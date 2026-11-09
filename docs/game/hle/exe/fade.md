@@ -35,6 +35,23 @@ What the routines compute ([how to read these pages](../README.md)).
 Which core: of the current kernels only `mesh_color_fade` may leave core 0 (nothing it writes
 is read by its caller); the matrix and terrain kernels' answers are read at once.
 
+## On core 1 (2026-11-09, fast builds) ✅ on Linux
+
+exe 0x4810b0's routine hands the fade over (src/dx6 d3d_fade_defer: the mesh, its two colour
+sets, t) instead of writing the colours; the mesh's guest colours stay stale until a reader on the
+game's thread asks (d3d_fade_flush): a draw that is not frozen or that freezes the mesh, a draw
+that meets the mesh partly, MGameGL 0x1000cce0 (the lit path reads +0x10/+0x14, there the normal's
+y and z), MGameGL 0x1000db40 before its lifted paths (0x1000d320, 0x1000d1f0, 0x1000d290), the
+routine's own flagged path (+0x14 = 0x505050), a stage load. A frozen mesh's draw sends the
+parameters (fz_mode 5) and the render thread makes the colours in its copy with mesh_color_fade:
+no colour crosses from core 0 to core 1 (before: 8 bytes a vertex, fz_mode 4). The colour sets are
+read by the render thread from guest memory (the game does not rewrite them in a stage; a frozen
+copy's comparison would see it). `fade_defer=0` in options.txt turns it off.
+Proof: fast build probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_* /
+lw_champ10_1, gate 1 24/24 (traces/kdf_*); check arcade, SALU 0 differ, champ10_1 trace identical
+to rg_champ10_1 (traces/kd2c_*). champ10_1: 228 612 fades handed over, 143 531 (63 %) made on
+core 1, 87 450 made on core 0 for a reader there. Console: to measure.
+
 ## Notes and earlier checks
 
 **exe 0x4810b0, the vertex-colour fade, and core 1** (from src/hle/README.md « Which core », 2026-11-06). Its caller (0x46cfc0) reloads eax,
