@@ -67,6 +67,12 @@ function over 9 Linux/Vita configurations, or a check run):
   the vpk. Not shipped yet: math-neon, vitaGL/vitaShaRK (LGPL), SceShaccCgExt (GPL)
   notices — the owner's call before any public vpk.
 - References to the owner's other recompilation project removed.
+- Long files split where they hold separate subsystems, in place (the file includes its
+  parts, one translation unit, the same objects: 18 compared over 6 Linux/Vita builds):
+  `src/dx6/d3d.c` 1 919 → 745 lines (`d3d/`: lighting, surfaces, native_bg, defer_light,
+  freeze, vstat), `src/dx6/dx6.c` 1 172 → 237 (`com/`: surface, direct3d, ddraw),
+  `platform/gl/gfx_gl.c` 1 372 → 896 (`gfx_gl/`: programs, batch). Not split: the test
+  hook (requalification), sr2trace.c (shared with the hook), the files under ~700 lines.
 - analysis/exe/symbols.toml had 0x4fda28 twice (`sector_times_ms`, `result_sectors`):
   merged into `result_sectors` with both proofs.
 - Cleanup pass (owner): docs condensed; measurements, run numbers and owner/date
