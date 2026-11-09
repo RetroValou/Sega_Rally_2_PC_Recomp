@@ -100,6 +100,9 @@ function over 9 Linux/Vita configurations, or a check run):
 - Kernels `ground_find_triangle` (0x478390) and `ground_walk_triangle` (0x4785a0) in
   `src/game/terrain.c` (kernels follow guest pointers with `GUEST()`): check 0 differ,
   fast traces and shots identical, gate 1 (traces/kwc_*, kwf_*).
+- Vita defaults (owner, 2026-11-09, while the console's speed is short): `msaa` 0 (was
+  4) and `mipmaps` 0 (was 2; the PC keeps 2, its fast baselines' shots are taken so).
+  options.txt `msaa=4` / `mipmaps=2` put them back.
 - The terrain's caller native: exe 0x479040 `ground_contact`, 0x4784b0
   `ground_locate_triangle`, 0x477830 `ground_contact_from_triangle` (36 of 80), calling
   the terrain's shims straight away. Fast build traces and shots identical, gate 1

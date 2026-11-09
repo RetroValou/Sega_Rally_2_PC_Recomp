@@ -70,12 +70,12 @@ static void options_template(void)
           "# freeze=1           0: the scenery's vertices copied at every draw (slower)\n"
           "# freeze_kb=8192     the memory the frozen scenery may take\n"
           "# (ux0:data/sr2/port/programs_<title>.txt: the drawing programs made ahead at the first loading picture)\n"
-          "# msaa=4             the display's multisampling (2, 4; 0: none, drawn through a texture as before)\n"
+          "# msaa=0             the display's multisampling: 2 or 4 (0: none, drawn through a texture)\n"
           "# buffers=2          the display's buffers: 2 (less latency) or 3 (vitaGL's default)\n"
           "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n"
           "# uv_clamp=1         0: textures wrapped at a quad's border as the game asks (lines at tiles' and sprites' edges)\n"
           "# ckey_fix=1         0: the colour-keyed textures' dark halo at their edges, as before\n"
-          "# mipmaps=2          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
+          "# mipmaps=0          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
           "# mip_bias=-10       their bias in tenths: lower is sharper (the blur further away)\n"
           "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n", f);
     fclose(f);

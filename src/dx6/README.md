@@ -59,7 +59,8 @@ The textures' edges and mipmaps (fast builds, on by default; owner 2026-11-05,
   (case CKEY 3 of platform/gl/gfx_gl.c) discard below alpha 0.5 and divide the
   colour by alpha: the filtered edge keeps the texel's colour instead of fading
   to black. Draws without the colour key are unchanged (keyed texels black).
-- `mipmaps` (2 trilinear, 1 the nearest level, 0 none): the levels made by
+- `mipmaps` (2 trilinear, 1 the nearest level, 0 none; 2 by default on the PC, 0 on
+  the Vita since 2026-11-09 while its speed is short): the levels made by
   glGenerateMipmap for power-of-two textures, at their first upload only (a
   texture the game rewrites keeps none: no level making in a race), used when
   the game asks for a linear minification; premultiplied keyed textures
@@ -77,8 +78,8 @@ the stage (`fz_src_banned`; « lit sources banned » in the [freeze] line). Linu
 both: arcade 1280x720 and champ10_1 shots identical to `freeze_lit=0`, traces equal.
 If models flicker again: `freeze_lit=0`.
 
-The Vita's `msaa` option (2 or 4, 4 by default since 2026-11-05, owner; 0 as
-before): vitaGL's display multisampled, and a race's frames (a frame that
+The Vita's `msaa` option (2 or 4; 0 by default since 2026-11-09 while the console's
+speed is short, 4 from 2026-11-05): vitaGL's display multisampled, and a race's frames (a frame that
 starts by clearing the whole picture and follows one with 3D draws) drawn
 straight on the display, centred 1:1, without the framebuffer object and the
 present's blit; the menus and screens that draw over their former frame keep

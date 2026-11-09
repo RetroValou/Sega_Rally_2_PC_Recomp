@@ -207,9 +207,10 @@ int hal_init(const char *title)
     /* vitaGL's garbage collector thread on core 2 with the other threads
      * (cores.c): by default it may run on any core, the game's included */
     vglSetupGarbageCollector(0x10000100, SCE_KERNEL_CPU_MASK_USER_2);
-    /* `msaa` (options.txt; 4 first): the display's
-     * multisampling, the picture then drawn straight on it (gl_host_direct) */
-    const int msaa = sr2_vita_option("msaa", 4);
+    /* `msaa` (options.txt): the display's multisampling (2, 4), the picture
+     * then drawn straight on it (gl_host_direct); 0 by default while the
+     * console's speed is short (owner, 2026-11-09) */
+    const int msaa = sr2_vita_option("msaa", 0);
     direct = msaa == 2 || msaa == 4;
     /* `buffers` (2): the display's buffers, 2 (at most one
      * picture waiting for the screen: less latency) or 3 (vitaGL's default) */

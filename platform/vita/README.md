@@ -80,7 +80,9 @@ coordinates stay within [0, 1] is clamped at the edge: no line from the
 texture's opposite side at quads' borders when the picture is larger than
 640x480), `ckey_fix` (colour-keyed textures are premultiplied as converted:
 the shader divides by alpha, no dark halo at their edges), `mipmaps` (2
-trilinear, 1 nearest level, 0 none; power-of-two textures only).
+trilinear, 1 nearest level, 0 none; power-of-two textures only; **0 by default on
+the Vita** while its speed is short, owner 2026-11-09). `msaa` (2 or 4) is **0 by
+default** for the same reason.
 `catchup` is **off** by default on the Vita
 (`catchup=1` puts it back): the game's gate runs up to 4
 steps without drawing when a frame is late; without it every step is drawn

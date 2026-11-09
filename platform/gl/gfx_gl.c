@@ -109,13 +109,20 @@ static scene_prog mainp;                                    /* the one program w
 static const scene_prog *cur_p;                             /* the one in use */
 static int16_t tex_param[MAX_TEX][3];                       /* mag, min, wrap: -1 unknown */
 #ifdef SR2_FAST_INACCURACY
+/* off by default on the Vita while its speed is short (owner, 2026-11-09); the
+ * PC keeps trilinear (its fast baselines' shots are taken so) */
+#ifdef __vita__
+#define SR2_MIPMAPS_DEFAULT 0
+#else
+#define SR2_MIPMAPS_DEFAULT 2
+#endif
 typedef void (*genmip_fn)(GLenum);
 static genmip_fn p_genmip;                                  /* glGenerateMipmap, when the context has it */
 static int mip_mode(void)
 {
     static int m = -1;
     if (m < 0) {
-        m = hal_option("mipmaps", 2);
+        m = hal_option("mipmaps", SR2_MIPMAPS_DEFAULT);
         m = m < 0 || m > 2 ? 0 : m;
         fprintf(stderr, "[gfx] mipmaps: %s\n", m == 2 ? "trilinear" : m == 1 ? "the nearest level" : "off (options)");
     }
