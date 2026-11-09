@@ -32,6 +32,15 @@ The collision ground: which triangle of the course holds a point, the walk from 
 
 **Gain**: ARM, static: 1 980 instructions, 63 calls lifted → 268, 3
 
+Kernel (2026-11-09): `ground_triangle_normal` in `src/game/terrain.c`, over
+`triangle_corners` and `point3` (analysis/exe/structs.toml). It returns the
+normal, the height, and the two rounded edge components and |n|² the target
+keeps in its frame (the shim writes them). The shim declines when a corner or
+the point overlaps the frame or the output: the target reads them after
+writing those. Check arcade, SALU, probe 0 declined, 0 differ (traces/knc_*); fast
+build probe, menus, arcade, SALU traces and shots identical to traces/lf_*, gate 1
+24/24 (traces/knf_*).
+
 ## Notes and earlier checks
 
 Check of `0x478390` (2026-11-03, `GAMEHLE=check` with the Vita's lift options):

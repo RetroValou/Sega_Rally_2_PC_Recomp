@@ -4,6 +4,8 @@
  * Part of exe_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
 
+#include "../../game/terrain.c"  /* the kernels (readable layer) */
+
 /* exe:0x478390 (node, point) -> the node's first triangle holding the point
  * on the x/z plane, or 0. First 0x478350 (node, point): the point within the node's
  * circle (centre +0x40/+0x48, radius +0x4c). Then the node's triangles (count
@@ -91,40 +93,29 @@ static int hle_477700(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
     const uint32_t out = MEM32(sp + 4), tri = MEM32(sp + 8), pt = MEM32(sp + 0xc);
-    const uint32_t a = MEM32(tri), b = MEM32(tri + 4), c = MEM32(tri + 8);
+    const triangle_corners *T = GP(triangle_corners, tri);
+    const uint32_t a = T->a, b = T->b, c = T->c;
+    /* the kernel reads every input first; the lifted code reads the corners and
+     * the point after writing its frame and the normal: decline when they overlap */
+    for (int i = 0; i < 4; i++) {
+        const uint32_t q = i == 0 ? a : i == 1 ? b : i == 2 ? c : pt;
+        if (!(q + 12 <= sp - 0x24 || q >= sp) || !(q + 12 <= out + 8 || q >= out + 0x18))
+            return 0;
+    }
+    const triangle_normal r = ground_triangle_normal(GP(point3, a), GP(point3, b), GP(point3, c), GP(point3, pt),
+                                                     hle_f32(0x495314u), hle_f32(0x4952F4u));
     MEM32(sp - 0x14) = g_esi;                   /* sub esp, 0x10; push esi, edi, ecx */
     MEM32(sp - 0x18) = g_edi;
-    const double u0 = hle_f(b) - hle_f(a), u1 = hle_f(b + 4) - hle_f(a + 4), u2 = hle_f(b + 8) - hle_f(a + 8);
-    const float w0f = (float)(hle_f(a) - hle_f(c)), w1f = (float)(hle_f(a + 4) - hle_f(c + 4));
-    hle_put_f32(sp - 0x10, w0f);
-    hle_put_f32(sp - 0xc, w1f);
-    const double w2 = hle_f(a + 8) - hle_f(c + 8);
-    float nx = (float)(u2 * (double)w1f - u1 * w2);
-    float ny = (float)(w2 * u0 - u2 * (double)w0f);
-    float nz = (float)(u1 * (double)w0f - (double)w1f * u0);
-    const double dnx = nx, dny = ny, dnz = nz;
-    const float s = (float)((dnz * dnz + dny * dny) + dnx * dnx);
-    hle_put_f32(sp - 0x1c, s);                  /* the pushed slot: 0x479bd0's argument */
+    hle_put_f32(sp - 0x10, r.ac_x);
+    hle_put_f32(sp - 0xc, r.ac_y);
+    hle_put_f32(sp - 0x1c, r.length2);          /* the pushed slot: 0x479bd0's argument */
     MEM32(sp - 0x20) = RECOMP_RETADDR;          /* call 0x479bd0: push ebp, ret 4 */
     MEM32(sp - 0x24) = g_ebp;
-    const double inv = hle_f(0x495314) / sqrt((double)s);
-    nx = (float)(inv * (double)nx);
-    ny = (float)(inv * (double)ny);
-    nz = (float)(inv * (double)nz);
-    if ((double)ny < hle_f(0x4952F4) || ny != ny || hle_f32(0x4952F4) != hle_f32(0x4952F4))
-        nx = -nx, ny = -ny, nz = -nz;           /* fld; fchs; fstp: the sign flipped */
     hle_touch(out + 8, 16);
-    hle_put_f32(out + 0xc, nx);
-    hle_put_f32(out + 0x10, ny);
-    hle_put_f32(out + 0x14, nz);
-    if ((double)ny > hle_f(0x495314)) {         /* neither below, equal nor unordered */
-        MEM32(out + 0xc) = 0;
-        MEM32(out + 0x10) = 0x3f800000u;
-        MEM32(out + 0x14) = 0;
-    }
-    const double h = ((hle_f(a + 8) - hle_f(pt + 8)) * hle_f(out + 0x14) + (hle_f(a) - hle_f(pt)) * hle_f(out + 0xc)) /
-                     hle_f(out + 0x10);
-    hle_put_f32(out + 8, (float)(h + (hle_f(a + 4) - hle_f(pt + 4))));
+    hle_put_f32(out + 8, r.height);
+    hle_put_f32(out + 0xc, r.normal.x);
+    hle_put_f32(out + 0x10, r.normal.y);
+    hle_put_f32(out + 0x14, r.normal.z);
     hle_x87_clear_from(2);
     g_eax = pt, g_ecx = c;                      /* esi, edi popped back; ebp restored by 0x479bd0 */
     g_flag_k = FK_ADD, g_flag_a = sp - 0x10, g_flag_b = 0x10, g_flag_cf = (uint32_t)((sp - 0x10 + 0x10) < (sp - 0x10));

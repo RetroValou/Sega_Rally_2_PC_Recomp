@@ -117,3 +117,49 @@ offset = 0x24
 type   = "f32[3]"
 name   = "translation"
 proof  = "by computation: 0x479990 adds +0x24, +0x28, +0x2c to the three outputs"
+
+[[struct]]
+name  = "point3"
+size  = 0
+proof = "by computation: exe 0x477700 (registry exe_477700) reads its three corners and its point as three floats at +0, +4, +8: the cross product of two edges and the point's height over the plane; its size beyond is not known"
+
+[[struct.field]]
+offset = 0x0
+type   = "f32"
+name   = "x"
+proof  = "by computation: 0x477700, the first coordinate of the cross product and of the height's projection (spec exe/terrain.md)"
+
+[[struct.field]]
+offset = 0x4
+type   = "f32"
+name   = "y"
+proof  = "by computation: 0x477700 measures the height along +4 (the normal is turned so that its +4 component is not below the float at 0x4952f4: the up axis)"
+
+[[struct.field]]
+offset = 0x8
+type   = "f32"
+name   = "z"
+proof  = "by computation: 0x477700, the third coordinate; 0x478390 tests +0 and +8 as the x/z plane"
+
+[[struct]]
+name  = "triangle_corners"
+size  = 0
+proof = "by computation: exe 0x477700's second argument: three guest addresses of the corners A, B, C at +0, +4, +8 (registry exe_477700); its size beyond is not known"
+
+[[struct.field]]
+offset = 0x0
+type   = "ptr:point3"
+name   = "a"
+proof  = "by computation: 0x477700, corner A: the normal is (B - A) x (A - C), the height measured from A"
+
+[[struct.field]]
+offset = 0x4
+type   = "ptr:point3"
+name   = "b"
+proof  = "by computation: 0x477700, corner B"
+
+[[struct.field]]
+offset = 0x8
+type   = "ptr:point3"
+name   = "c"
+proof  = "by computation: 0x477700, corner C"

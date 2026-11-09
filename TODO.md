@@ -9,9 +9,18 @@ after a change.
 
 ## NOW — the readable layer (owner, 2026-11-09; D15, docs/readable-layer.md §5)
 
-1. Kernels, leaves first (§5 step 3): the matrix (in progress), `0x477700`, then
-   `0x478390` and `0x4785a0`, then their callers. Each: spec, structs and names,
-   kernel, shim calling it, check, registry, HANDOFF (rules.md « Readable layer » 6).
+1. Kernels, leaves first: the matrix and `0x477700` done (2026-11-09); next `0x478390`
+   and `0x4785a0`. Each: spec, structs and names, kernel, shim calling it, check,
+   registry, HANDOFF (rules.md « Readable layer » 6).
+   Then, for speed (a kernel alone computes what its shim did, so gains nothing):
+   a. their caller rewritten to call the kernels directly, without the shims' stack,
+      x87 and flag emulation (exact);
+   b. in the fast builds, the frame slots no caller reads no longer written
+      (behind --fast-inaccuracy, once proved unread);
+   c. batches / NEON where a loop calls the same kernel many times;
+   d. another core last (rules.md « Readable layer » 7; the terrain's answers are read
+      at once, so it is not a candidate).
+   After a: a Vita bench package for the owner (champ10_1); the console decides.
 2. The trace-relation tool of readable-layer.md §4a, when the first field needs it.
 3. The car and the scene list's structs, when a kernel needs them.
 

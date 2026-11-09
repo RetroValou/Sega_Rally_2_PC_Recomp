@@ -130,11 +130,11 @@ spec     = "exe/terrain.md"
 name     = "ground_triangle_normal"
 what     = "a triangle's unit normal (turned upwards) and a point's height over its plane"
 inlines  = [0x479bd0]
-kernel   = ""
+kernel   = "src/game/terrain.c:ground_triangle_normal"
 core     = 0
 core_why = "its outputs (normal and height) read by the caller at once"
-declines = ""
-check    = "arcade >268 183, SALU >57 941 calls: 0 differ (2026-11-03)"
+declines = "a corner or the point overlapping its frame or out+8..+0x18 (the kernel reads its inputs first)"
+check    = "with its kernel: arcade 325 950, SALU 97 654, probe 9 700 calls: 0 declined, 0 differ (2026-11-09, traces/knc_*)"
 weight   = ""
 gain     = "ARM static: 1 980 instructions, 63 calls lifted -> 268, 3"
 

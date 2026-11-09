@@ -64,4 +64,24 @@ typedef struct SR2_GUEST affine_matrix {
 _Static_assert(offsetof(affine_matrix, m) == 0x0, "affine_matrix.m");
 _Static_assert(offsetof(affine_matrix, translation) == 0x24, "affine_matrix.translation");
 
+/* exe: by computation: exe 0x477700 (registry exe_477700) reads its three corners and its point as three floats at +0, +4, +8: the cross product of two edges and the point's height over the plane; its size beyond is not known */
+typedef struct SR2_GUEST point3 {
+    float x;
+    float y;
+    float z;
+} point3;
+_Static_assert(offsetof(point3, x) == 0x0, "point3.x");
+_Static_assert(offsetof(point3, y) == 0x4, "point3.y");
+_Static_assert(offsetof(point3, z) == 0x8, "point3.z");
+
+/* exe: by computation: exe 0x477700's second argument: three guest addresses of the corners A, B, C at +0, +4, +8 (registry exe_477700); its size beyond is not known */
+typedef struct SR2_GUEST triangle_corners {
+    gaddr a; /* -> point3 */
+    gaddr b; /* -> point3 */
+    gaddr c; /* -> point3 */
+} triangle_corners;
+_Static_assert(offsetof(triangle_corners, a) == 0x0, "triangle_corners.a");
+_Static_assert(offsetof(triangle_corners, b) == 0x4, "triangle_corners.b");
+_Static_assert(offsetof(triangle_corners, c) == 0x8, "triangle_corners.c");
+
 #endif

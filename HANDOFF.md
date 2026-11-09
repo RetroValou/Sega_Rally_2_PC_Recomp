@@ -92,6 +92,11 @@ function over 9 Linux/Vita configurations, or a check run):
   their shims in `src/hle/exe/matrix.c`. Check arcade/SALU/probe 0 differ (traces/kc9_*);
   fast build probe, menus, arcade, SALU traces and shots identical to traces/lf_*, gate 1
   24/24 (traces/kf9_*). Console not measured.
+- Kernel `ground_triangle_normal` (exe 0x477700, `src/game/terrain.c`; structs point3,
+  triangle_corners): check 0 differ, 0 declined (traces/knc_*); fast traces and shots
+  identical, gate 1 (traces/knf_*). Console not measured. The kernels so far compute
+  what the shims did, so no speed is expected from them alone: the gain comes when a
+  rewritten caller calls them without the shim (TODO.md « NOW »).
 
 On the card (built from 2c365ce): ux0:/sr2.vpk ab5c9fe5… (release, fast),
 ux0:/sr2_diag.vpk 3785a10d… (fast, prof probe, bench + work counters); bench `champ10_1`.
