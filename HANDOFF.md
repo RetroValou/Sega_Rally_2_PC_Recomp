@@ -107,7 +107,7 @@ Done:
   would alias). Check build of the day's src/hle (before the matrix kernel): probe,
   menus, arcade, SALU 0 differ but the known « ecx only » of 0x1000d440/db40
   (traces/hc9_*).
-- Every reference to daytona-arcade-recomp removed (owner), study/ included.
+- Every reference to the owner's other recompilation project removed (owner), study/ included.
 - Found: check_paths.py has failed CI since 152442c (paths the rules name before they
   exist: src/game/types.h, tools/structs/gen_types.py); 4 left, they come with step 5
   of TODO.md « NOW ».
