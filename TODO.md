@@ -11,7 +11,7 @@ after a change.
 
 State: HANDOFF.md « Where the last session ended ». On the card (sha256 checked): ux0:/sr2.vpk
 (ab5c9fe5…, release, fast) and ux0:/sr2_diag.vpk (3785a10d…, fast, light prof probe,
-bench + work counters), both of 2c365ce; the bench is `champ10_1`. 32 of 50 Game HLE
+bench + work counters), both of 2c365ce; the bench is `champ10_1`. 33 of 80 Game HLE
 routines. Last bench: champ10_1 run6 18.35 ms a frame, 42.9 % over 16.67 ms
 (traces/vita_probe_2026-11-07); course 1 (steps 2000-3999) ~20 ms, course 2
 (16000-22999) 21-23.6 ms.

@@ -238,12 +238,13 @@ what is known about the game, with its proof, is in `docs/game/`.
   how it was checked), it brings a real, measured gain, and it is compiled
   only into `--fast-inaccuracy` builds. Exact builds and every parity check
   keep the target's code. Such a path is not a « Game HLE » routine (it does
-  not leave memory as the lifted code would) and does not count among its 50.
+  not leave memory as the lifted code would) and does not count among its 80.
 - **Game HLE (owner, 2026-11-03, on the model of daytona-arcade-recomp's
   « Coprocessor HLE »; the limit raised from 20 to 30, then to 50, by
-  the owner, 2026-11-05).** At most **50** very hot routines of the game's x86
-  code may run as C written from our own analysis of what they compute, in
-  `src/hle/` (the forced header `game_hle.h` lists their entries; the list,
+  the owner, 2026-11-05, then to 80, owner, 2026-11-09; sr2-patcher's code in
+  the target counts like the game's, owner, 2026-11-09).** At most **80** very
+  hot routines of the target's x86 code may run as C written from our own
+  analysis of what they compute, in `src/hle/` (the forced header `game_hle.h` lists their entries; the list,
   what each computes and its proofs: `src/hle/README.md`). They are compiled
   only into fast-inaccuracy builds (`SR2_GAME_HLE`: the Vita's `FAST=1`,
   Linux's `GAMEHLE=1`); exact builds and every parity check run the lifted
@@ -289,7 +290,7 @@ what is known about the game, with its proof, is in `docs/game/`.
      `SALU` and, for championship code, `champ10_1`), then the traces and gate 1.
      Nothing else is a proof. A kernel never replaces its lifted function in
      an exact build or a parity check.
-  3. **The cap of 50 counts shims** (entry addresses in the registry). A
+  3. **The cap of 80 counts shims** (entry addresses in the registry). A
      kernel shared by several shims, or a helper inlined in a kernel, adds
      nothing. Moving a routine's logic into a kernel is not a new routine.
   4. **The registry is the list.** `analysis/hle/registry.toml` holds every

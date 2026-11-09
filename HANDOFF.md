@@ -44,9 +44,23 @@ fast build (`FAST=1 GAMEHLE=1`) against its own fast baselines (`traces/pf_*`,
 **The PS Vita** (study/vita-optimisation.md « Where it stands »): two apps
 (`build_vita.py`: release SRCH00002, diagnostics SRCH90002). Race on the console:
 arcade 14.3 ms a frame, 5 % of frames over 16.67 ms; champ10_1 18.35 ms, 43 % (two
-dense courses at 20-23.6 ms). Core 0 binds; core 1 has 12-18 ms free. 32 of 50 Game
+dense courses at 20-23.6 ms). Core 0 binds; core 1 has 12-18 ms free. 33 of 80 Game
 HLE routines (fast builds; src/hle/README.md, their proofs and cores).
 How the game runs there: platform/vita/docs/pipeline.html (French).
+
+## This session (2026-11-09): the readable layer's first task (owner)
+
+Owner's decisions (2026-11-09): the Game HLE cap is **80** (was 50); sr2-patcher's
+code of the target counts in it like the game's; `src/hle/` is split by module and
+subsystem, **one translation unit per module** (`<module>_hle.c` includes its
+`<module>/*.c`); then the registry, its generator, the specs, the names.
+Detail: study/log/2026-11-09.md.
+
+Done:
+- The cap raised to 80 (rules.md « Game HLE » and « Readable layer » 3, D13, D15,
+  readable-layer.md, game_hle.h, the registry's header). 33 routines today:
+  game_hle.h's lists hold 33 entries (exe 19, MGameGL 11, MGameD3D, MGInput, Title);
+  the README said 32 and its « Which core » pass 31 (both miscounts).
 
 ## Where the last session ended (2026-11-07)
 

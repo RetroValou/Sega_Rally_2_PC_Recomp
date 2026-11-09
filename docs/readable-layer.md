@@ -12,7 +12,7 @@ leave core 0 are movable, without losing the parity the lifted code gives.
 | Shim | `src/hle/<module>_hle.c` | D13's contract: args from the guest stack/registers, frame slots, flags, x87 window, registers as the lifted code leaves them; calls the kernel | no (ABI by design) | the lifted function (`GAMEHLE=check`) |
 | Kernel | `src/game/*.c` | what the routine computes, on typed structs | yes | its shim's check |
 
-A routine without a kernel is a shim only (today's 32): it stays as it is until
+A routine without a kernel is a shim only (today's 33): it stays as it is until
 it is worth a kernel. A kernel is never reached except through its shim.
 
 ## 2. What a kernel looks like
@@ -69,7 +69,7 @@ fast-inaccuracy decision (rules.md), not a cleanup.
 
 ## 5. Order of work
 
-1. Registry and generator (§6): makes the existing 32 visible, changes no behaviour.
+1. Registry and generator (§6): makes the existing 33 visible, changes no behaviour.
 2. Structs of the objects the shims already touch (the node, triangle, vertex,
    matrix at `0x54de20`, the car, the scene list): the offsets are already in
    `src/hle/` comments and `docs/game/`.
@@ -103,7 +103,7 @@ gain    = "console: 28.75 % of a race before PCR-32 (2026-11-02)"
 
 `tools/hle/gen_registry.py` writes the address lists of `game_hle.h`, the
 table of `src/hle/README.md` (one short line per routine, link to the registry
-for the rest) and the « N of 50 » count. `--check` for CI.
+for the rest) and the « N of 80 » count. `--check` for CI.
 
 ## 7. Done means
 
