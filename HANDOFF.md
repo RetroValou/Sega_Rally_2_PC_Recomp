@@ -61,6 +61,14 @@ Done:
   readable-layer.md, game_hle.h, the registry's header). 33 routines today:
   game_hle.h's lists hold 33 entries (exe 19, MGameGL 11, MGameD3D, MGInput, Title);
   the README said 32 and its « Which core » pass 31 (both miscounts).
+- `src/hle/` split (src/hle/README.md « Files »): `exe/` (exe_shim.h, terrain, matrix,
+  visibility, bg, crt, grid, objects, fade, sprites), `MGameGL/` (gl_shim.h, lighting,
+  cull, lighting_defer, mesh, widescreen), `MGameD3D/draw.c`, `MGInput/pad.c`,
+  `Title/bgrow.c`; each `<stem>_hle.c` keeps its table and includes them. Code moved,
+  not changed: 45 objects (5 modules × Linux GAMEHLE=1, check, +WORK, +FAST, check+FAST,
+  +FAST+WORK; Vita FAST, +PROF, +WORK) identical to the single-file build's, function
+  by function and .rodata/.data/.bss (objdump), so no run was needed. The Makefiles'
+  HLE objects now depend on `src/hle/<stem>/*`.
 
 ## Where the last session ended (2026-11-07)
 

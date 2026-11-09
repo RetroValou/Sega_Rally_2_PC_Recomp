@@ -1,0 +1,237 @@
+/* exe/objects.c — per-object scene work: the objects near a point (0x45d4a0),
+ * an object's item list (0x46cfc0).
+ * Part of exe_hle.c, included there: one translation unit per module, never
+ * compiled alone (src/hle/README.md « Files »). */
+
+/* exe:0x45d4a0 (ecx an object, a point), thiscall ret 4, ~5 a frame on the
+ * championship's longest course: nothing when [[0x50afdc]+0x4c] is zero or
+ * the mode's table ([0x50b108]: mode +0x38, +0x54, +0x58; entries of 12
+ * bytes at 0x4cf410 for mode 0, else at 0x4cf4dc: by +0x54 times 3 for any
+ * mode but 6 and 9, by (+0x54 times 3 plus +0x58) for those) gives no model
+ * (its first word set: [0x4cacb8 + 4 (+8 + 4 +4)], else [0x4caca8 + 4 +8]).
+ * Else the 3D device ([0x50b114]) +0x90, then for each of the object's 128
+ * slots from +0x2068 up to the first empty one: an entry with a model (+0x2c)
+ * and +0x28 clear whose x/z distance to the point (0x46b7a0 on (dx, 0, dz),
+ * dx, dz rounded to float) is not above the float at 0x4956fc: +0x90, +0xa8
+ * (its x, y, z), +0xe8 (into esp+0x20, 0), +0xf8 (the sphere esp+0x20 with
+ * +0x1c), visible: [0x50b124]'s +0x1c (the model's first word, +0x1c, +0x20,
+ * the model's +0xc | 4, then three zeros), +0x98. At the end +0x98. Every
+ * step as the lifted code makes it; the distance's helper inline. */
+static int hle_45d4a0(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t obj = g_ecx, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi, ebp0 = g_ebp;
+    const uint32_t L0 = E - 0x4c;               /* esp after the three pushes */
+    uint32_t eax = MEM32(0x50AFDCu), ecx = MEM32(eax + 0x4c), edx = g_edx;
+    int go = 0;
+    if (ecx) {
+        const uint32_t st = MEM32(0x50B108u), mode = MEM32(st + 0x38), a54 = MEM32(st + 0x54);
+        const int six = mode == 6 || mode == 9;
+        const uint32_t a = !six ? (mode == 0 ? a54 * 12u + 0x4CF410u : a54 * 36u + 0x4CF4DCu)
+                                : (a54 * 3u + MEM32(st + 0x58)) * 12u + 0x4CF4DCu;
+        if (MEM32(a)) {
+            const uint32_t c4 = MEM32(a + 4);
+            edx = MEM32(a + 8);
+            eax = edx + c4 * 4u;
+            ecx = MEM32(eax * 4u + 0x4CACB8u);
+            go = ecx != 0;
+        } else {
+            ecx = MEM32(a + 8);
+            eax = MEM32(ecx * 4u + 0x4CACA8u);
+            edx = (mode == 0 || six) ? mode : a54 * 9u;
+            go = eax != 0;
+        }
+    }
+    uint32_t d3 = 0, v3 = 0, m90 = 0, m98 = 0, ma8 = 0, me8 = 0, mf8 = 0, dr = 0, m1c = 0;
+    if (go) {                                   /* every method, looked up before anything is written */
+        d3 = MEM32(0x50B114u), v3 = MEM32(d3), dr = MEM32(0x50B124u);
+        if (!dr)
+            return 0;
+        m90 = MEM32(v3 + 0x90), m98 = MEM32(v3 + 0x98), ma8 = MEM32(v3 + 0xa8), me8 = MEM32(v3 + 0xe8);
+        mf8 = MEM32(v3 + 0xf8), m1c = MEM32(MEM32(dr) + 0x1c);
+        if (!icall_fn4(m90) || !icall_fn4(m98) || !icall_fn4(ma8) || !icall_fn4(me8) || !icall_fn4(mf8) || !icall_fn4(m1c))
+            return 0;
+    }
+    MEM32(E - 0x44) = ebx0, MEM32(E - 0x48) = esi0, MEM32(E - 0x4c) = edi0;
+    g_edi = obj;
+    if (go) {
+        const uint32_t st = MEM32(0x50B108u), mode = MEM32(st + 0x38);
+        g_ebx = (mode == 6 || mode == 9) ? MEM32(st + 0x58) : ebx0;
+        g_esi = st;
+        const uint32_t L = L0 - 4, p = MEM32(E + 4);
+        MEM32(L) = ebp0;                        /* push ebp */
+        MEM32(L + 0x10) = 0, MEM32(L + 0x14) = 0, MEM32(L + 0x18) = 0;
+        MEM32(L - 4) = d3;
+        g_eax = d3, g_ecx = ecx, g_edx = v3;
+        gcall(L - 4, m90);
+        uint32_t ebp = p, esi = obj + 0x2068;
+        for (uint32_t ebx = 0; ebx < 0x80; ebx++, esi += 4) {
+            g_ebx = ebx, g_esi = esi, g_ebp = ebp;
+            const uint32_t it = MEM32(esi);
+            g_eax = it;
+            if (!it)
+                break;
+            const uint32_t mdl = MEM32(it + 0x2c);
+            g_ecx = mdl;
+            if (!mdl)
+                continue;
+            g_edi = MEM32(mdl);
+            g_ecx = MEM32(it + 0x28);
+            if (g_ecx)
+                continue;
+            /* (dx, 0, dz) at L+0x10, its length against the float at 0x4956fc */
+            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(it));
+            g_st[0] -= (double)hle_f32(p);
+            g_edx = L + 0x10;
+            MEM32(L - 4) = L + 0x10;
+            hle_put_f32(L + 0x10, (float)fp_pop_impl(g_st, &g_fp_top));
+            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(it + 8));
+            MEM32(L + 0x14) = 0;
+            g_st[0] -= (double)hle_f32(p + 8);
+            hle_put_f32(L + 0x18, (float)fp_pop_impl(g_st, &g_fp_top));
+            g_esp = L - 4;
+            inl_len2(1);
+            const int c = FPU_CMP(g_st[0], (double)hle_f32(0x4956FCu));
+            (void)fp_pop_impl(g_st, &g_fp_top);
+            g_esp = L;
+            g_eax = (g_eax & 0xFFFF0000u) | (c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u);
+            if (!((g_eax >> 8) & 0x41u))
+                continue;
+            MEM32(L - 4) = d3, g_eax = d3, g_ecx = v3;
+            gcall(L - 4, m90);
+            {
+                const uint32_t i2 = MEM32(esi);
+                MEM32(L - 4) = MEM32(i2 + 8), MEM32(L - 8) = MEM32(i2 + 4), MEM32(L - 0xc) = MEM32(i2), MEM32(L - 0x10) = d3;
+                g_ebp = MEM32(i2 + 4), g_eax = MEM32(i2), g_ecx = d3, g_edx = v3;
+                gcall(L - 0x10, ma8);
+            }
+            MEM32(L - 4) = 0, MEM32(L - 8) = L + 0x20, MEM32(L - 0xc) = d3;
+            g_eax = d3, g_ecx = v3, g_edx = L + 0x20;
+            gcall(L - 0xc, me8);
+            MEM32(L + 0x2c) = MEM32(MEM32(esi) + 0x1c);
+            MEM32(L - 4) = L + 0x20, MEM32(L - 8) = d3;
+            g_eax = d3, g_ecx = L + 0x20, g_edx = v3;
+            gcall(L - 8, mf8);
+            if (g_eax) {
+                const uint32_t m = g_edi, i3 = MEM32(esi);
+                MEM32(L + 0x30) = MEM32(m);
+                MEM32(L + 0x40) = 0, MEM32(L + 0x44) = 0, MEM32(L + 0x48) = 0;
+                MEM32(L + 0x34) = MEM32(i3 + 0x1c);
+                MEM32(L + 0x38) = MEM32(i3 + 0x20);
+                const uint32_t f = MEM32(m + 0xc) | 4u;
+                MEM32(L + 0x3c) = f;
+                MEM32(L - 4) = L + 0x30, MEM32(L - 8) = dr;
+                g_eax = dr, g_ecx = MEM32(dr), g_edx = L + 0x30;
+                gcall(L - 8, m1c);
+            }
+            MEM32(L - 4) = d3, g_eax = d3, g_ecx = v3;
+            gcall(L - 4, m98);
+            ebp = MEM32(L + 0x54);
+        }
+        g_ebp = ebp;
+        MEM32(L - 4) = d3, g_eax = d3, g_edx = v3;
+        gcall(L - 4, m98);
+    } else {
+        g_eax = eax, g_ecx = ecx, g_edx = edx;
+    }
+    g_edi = edi0, g_esi = esi0, g_ebx = ebx0, g_ebp = ebp0;     /* pop (ebp,) edi, esi, ebx */
+    flags_add(E - 0x40, 0x40);
+    g_esp = E + 8;
+    return 1;
+}
+
+/* exe:0x46cfc0 (ecx an object, list, count, a third argument), thiscall ret
+ * 0xc, once a frame from the scene walk (0x47bff5, 0x47c035): count zero,
+ * nothing (eax 0, the flags of test eax, eax). Else [this+0x214] = 0,
+ * [this+0x9a80] = -1, then for each 20-byte entry of the list (its first
+ * word an item, then 16 bytes at +4): an item whose +0xc is not -1 and whose
+ * flag word [[this+0x18] + 4 * that] has bit 8 goes to 0x46d8f0 (thiscall
+ * this, item); any other to 0x46cdd0 (thiscall this, item), then the object
+ * [this+8]'s method +0x20 (it, the entry's +4), 0x4810b0 (thiscall the third
+ * argument, item) and the object [this]'s method +0x64 (it, [item]); the
+ * count in its argument slot decremented each time (dec: the carry as the
+ * last callee left it). Then 0x46cec0 (thiscall this). Registers at each call
+ * as the lifted code has them (the callees' own pushes are compared by the
+ * check); after the loop, as 0x46cec0 leaves them, edi, esi, ebp, ebx popped.
+ * (2026-11-05: the slow frames' per-object code; rules.md « Game HLE ».) */
+static int hle_46cfc0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t cnt = MEM32(sp + 8), edi0 = g_edi, self = g_ecx;
+    MEM32(sp - 4) = edi0;                       /* mov eax, [esp+8]; test eax, eax; push edi; mov edi, ecx */
+    g_eax = cnt;
+    hle_flags_test(cnt);
+    if (!cnt) {                                 /* je: pop edi; ret 0xc */
+        g_esp = sp + 0x10;
+        return 1;
+    }
+    MEM32(sp - 8) = g_ebx;                      /* push ebx; mov ebx, [esp+0xc]; push ebp; push esi */
+    MEM32(sp - 0xc) = g_ebp;
+    MEM32(sp - 0x10) = g_esi;
+    g_ebx = MEM32(sp + 4);
+    g_edi = self, g_esp = sp - 0x10;
+    hle_touch(self + 0x214, 4);
+    MEM32(self + 0x214) = 0;
+    hle_touch(self + 0x9A80, 4);
+    MEM32(self + 0x9A80) = 0xFFFFFFFFu;
+    for (;;) {
+        /* the registers as the callees left them (ebx, esi, edi, ebp: kept by them) */
+        const uint32_t edi = g_edi, esi = MEM32(g_ebx), item_c = MEM32(esi + 0xC), ebp = g_ebx + 4;
+        g_ebx += 0x14;
+        g_esi = esi, g_ebp = ebp, g_eax = item_c;
+        int special = 0;
+        if (item_c != 0xFFFFFFFFu) {
+            const uint32_t tab = MEM32(edi + 0x18);
+            g_ecx = tab;
+            special = (MEM8(tab + item_c * 4) & 8) != 0;
+        }
+        uint32_t e = g_esp;
+        if (special) {                          /* push esi; mov ecx, edi; call 0x46d8f0 */
+            MEM32(e - 4) = esi;
+            g_ecx = edi;
+            RECOMP_CALL_SITE(0x0046D007u);
+            call_at(e - 4, sub_0046D8F0);
+        } else {
+            MEM32(e - 4) = esi;                 /* push esi; mov ecx, edi; call 0x46cdd0 */
+            g_ecx = edi;
+            RECOMP_CALL_SITE(0x0046D011u);
+            call_at(e - 4, sub_0046CDD0);
+            const uint32_t obj = MEM32(g_edi + 8), vt = MEM32(obj);  /* push ebp; push eax; call [edx+0x20] */
+            e = g_esp;
+            MEM32(e - 4) = g_ebp, MEM32(e - 8) = obj;
+            g_eax = obj, g_edx = vt;
+            RECOMP_CALL_SITE(0x0046D01Bu);
+            call_at(e - 8, icall_must(MEM32(vt + 0x20), 0x0046D018u));
+            e = g_esp;                          /* mov ecx, [esp+0x1c]; push esi; call 0x4810b0 */
+            g_ecx = MEM32(e + 0x1C);
+            MEM32(e - 4) = g_esi;
+            RECOMP_CALL_SITE(0x0046D025u);
+            call_at(e - 4, sub_004810B0);
+            const uint32_t edx = MEM32(g_esi), o2 = MEM32(g_edi), vt2 = MEM32(o2);   /* push edx; push eax; call [ecx+0x64] */
+            e = g_esp;
+            MEM32(e - 4) = edx, MEM32(e - 8) = o2;
+            g_edx = edx, g_eax = o2, g_ecx = vt2;
+            RECOMP_CALL_SITE(0x0046D030u);
+            call_at(e - 8, icall_must(MEM32(vt2 + 0x64), 0x0046D02Du));
+        }
+        e = g_esp;                              /* dec dword [esp+0x18]; jne */
+        const uint32_t old = MEM32(e + 0x18);
+        MEM32(e + 0x18) = old - 1;
+        g_flag_k = FK_DEC, g_flag_a = old, g_flag_b = 1;
+        if (old == 1)
+            break;
+    }
+    g_ecx = g_edi;                              /* mov ecx, edi; call 0x46cec0 */
+    RECOMP_CALL_SITE(0x0046D03Du);
+    call_at(g_esp, sub_0046CEC0);
+    {                                           /* pop esi, ebp, ebx, edi; ret 0xc */
+        const uint32_t e = g_esp;
+        g_esi = MEM32(e), g_ebp = MEM32(e + 4), g_ebx = MEM32(e + 8), g_edi = MEM32(e + 0xC);
+        g_esp = e + 0x10 + 4 + 0xC;
+    }
+    return 1;
+}

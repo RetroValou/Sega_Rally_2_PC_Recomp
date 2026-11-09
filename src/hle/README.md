@@ -1,20 +1,24 @@
-# src/hle — the game's hot routines as C (fast-inaccuracy builds only)
+# src/hle — the target's hot routines as C (fast-inaccuracy builds only)
 
-rules.md « Game HLE », docs/design.md D13 (owner, 2026-11-03, on the model of
-daytona-arcade-recomp's coprocessor HLE; 30 since 2026-11-05, owner, was 20; 50 the same night, owner): at most **50** routines; compiled only
-into the fast-inaccuracy builds; each checked call by call against its lifted
-code before it ships, and kept unless the console measures it slower (owner,
-2026-11-06: a small or unmeasurable gain is enough). Written from what each
-routine computes; no instruction of the game is copied here.
+rules.md « Game HLE » and « Readable layer », docs/design.md D13 and D15 (owner,
+2026-11-03, on the model of daytona-arcade-recomp's coprocessor HLE; the cap 20,
+then 30 and 50 on 2026-11-05, **80** since 2026-11-09, sr2-patcher's code in the
+target counted like the game's): compiled only into the fast-inaccuracy builds;
+each checked call by call against its lifted code before it ships, and kept
+unless the console measures it slower (owner, 2026-11-06: a small or
+unmeasurable gain is enough). Written from what each routine computes; no
+instruction of the game is copied here. The list is `analysis/hle/registry.toml`.
 
-- `game_hle.h`: forced into the exe's lift (`-include`) with `SR2_GAME_HLE`. It
-  defines pcrecomp's entry hook `RECOMP_ENTER_EXTRA(va)`: for an address of the
-  list (`SR2_HLE_EXE_HAS`) the machine goes to `sr2_hle_exe()`, which runs the
-  routine and returns 1 (the lifted function returns at once), or declines (0)
-  and the lifted code runs. `va` is a constant in every lifted function, so the
-  test folds away in all the others.
-- `<stem>_hle.c`: a module's routines and their table (`exe_hle.c`,
-  `MGameGL_hle.c`); a DLL's file is linked into that DLL's own object (its
+- `game_hle.h`: forced into each module's lift (`-include`) with `SR2_GAME_HLE`.
+  It defines pcrecomp's entry hook `RECOMP_ENTER_EXTRA(va)`: for an address of
+  the module's list (`SR2_HLE_HAS`) the machine goes to the module's dispatcher
+  (`sr2_hle_exe()`, `sr2_hle_MGameGL()`, ...), which runs the routine and
+  returns 1 (the lifted function returns at once), or declines (0) and the
+  lifted code runs. `va` is a constant in every lifted function, so the test
+  folds away in all the others.
+- `<stem>_hle.c`: a module's table and dispatcher; it includes the module's
+  files `<stem>/*` (« Files » below): **one translation unit per module**
+  (owner, 2026-11-09). A DLL's file is linked into that DLL's own object (its
   `BASE_<stem>`), and only a DLL with such a file gets the header (the build's
   `-DSR2_HLE_MODULE_<stem>` keeps the modules' addresses apart: every DLL's are
   `0x1000xxxx`).
@@ -35,6 +39,44 @@ Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
 (`GAMEHLE=check` for the check); the Vita's `FAST=1`
 (`scripts/build_vita.py --fast-inaccuracy`). The hot probe builds with them
 (`--hotprobe --fast-inaccuracy`: `SR2_HLE_AFTER_PROBE`, the probe's entry first).
+
+## Files
+
+One folder per module, one file per subsystem, named as the readable kernels
+of `src/game/` will be (D15: `src/hle/exe/terrain.c` ↔ `src/game/terrain.c`).
+The subsystem files are included by their module's `<stem>_hle.c` in the order
+of their dependencies and never compiled alone: everything stays `static`, the
+compiler sees what it saw before the split (2026-11-09: every object of the
+nine Linux and Vita configurations identical function by function, code and
+data, to the single-file build's).
+
+| file | what |
+|---|---|
+| `hle_common.h` | machine helpers, the dispatcher, the check |
+| `gfx_native.h` | what the HLE and src/dx6 share (D14 paths, direct calls) |
+| `exe/exe_shim.h` | guest calls, kept indirect-call targets, flags, the inlined vector helpers |
+| `exe/terrain.c` | the ground under a point: 0x478390, 0x4785a0, 0x477700 |
+| `exe/matrix.c` | the matrix at [0x54de20]: 0x479990, 0x4797b0, 0x479850, 0x4798f0 |
+| `exe/visibility.c` | the scene list's and an object's sphere tests and draws: 0x452570, 0x452af0, 0x45e2f0 |
+| `exe/bg.c` | sr2-patcher's bgrow by the native `.bg` picture (D14, not counted) |
+| `exe/crt.c` | the library's floor 0x488a77; __ftol and floor calls |
+| `exe/grid.c` | the 8-unit grid passes: 0x454360, 0x454500, 0x4547b0 |
+| `exe/objects.c` | per-object scene work: 0x45d4a0, 0x46cfc0 |
+| `exe/fade.c` | vertex colours: 0x491670, 0x4810b0 |
+| `exe/sprites.c` | screen-space sprites: 0x454cf0 |
+| `MGameGL/gl_shim.h` | the SSE helpers |
+| `MGameGL/lighting.c` | vertex lighting: 0x1000c5f0, c850, c870, c700, c2d0 (and c810, c830, c840 reached from the vertex loop) |
+| `MGameGL/cull.c` | a sphere's visibility: 0x10003e30, 0x10003bf0, the batch |
+| `MGameGL/lighting_defer.c` | the vertex loop's lighting on the render thread (D14) |
+| `MGameGL/mesh.c` | meshes: 0x1000cce0, 0x1000d440, 0x1000db40 |
+| `MGameGL/widescreen.c` | sr2-patcher's projection 0x10003a80 |
+| `MGameD3D/draw.c` | sr2-patcher's indexed-draw hook 0x10005170 |
+| `MGInput/pad.c` | an input action's update 0x10008630 |
+| `Title/bgrow.c` | sr2-patcher's `.bg` row copy 0x10131000 |
+
+A new routine goes in its subsystem's file (a new file for a new subsystem,
+included by `<stem>_hle.c`), its entry in the module's `hle_table` and in the
+registry.
 
 ## The routines
 
@@ -135,7 +177,7 @@ run4/run6's lit-mesh columns are double. Console: not measured yet.
 than the game's »): an input action's update without a source (with one, the
 device's poll: declined, lifted): the value over its range scaled to
 -10000..10000, the dead zone and saturation, the press counter and the
-press/repeat/release event (src/hle/MGInput_hle.c says each field). Check:
+press/repeat/release event (src/hle/MGInput/pad.c says each field). Check:
 menus 262 185, arcade 1 048 617, SALU 524 329 computed calls, 0 differ;
 GAMEHLE=1 probe, menus, arcade, SALU traces and shots equal, gate 1 24/24
 (traces/pd_*). The test scenarios drive keys, not an analog stick: the scaling
@@ -145,7 +187,7 @@ value's response curve; another value changes the game's input
 (rules.md « Enhancements »: never in a parity run).
 
 `exe:0x454500` (21st, 2026-11-05, owner: « the grid pass of course 2 »): the
-whole pass (src/hle/exe_hle.c says each step): ~220 items a frame on arcade's
+whole pass (src/hle/exe/grid.c says each step): ~220 items a frame on arcade's
 second course, put on the 8-unit grid by 0x454360's routine, tested by the
 device's +0x100 (MGameGL's routine), appended by +0x70 (MGameGL 0x1000e710,
 lifted) into one batch; the vector helpers 0x46b6f0/0x46b730 and the length
@@ -159,7 +201,7 @@ through pcrecomp's helpers). Check: arcade 2 186 calls of 0x454500, 0 differ
 SALU 5/5 shots and traces equal to gc_*, gate 1 24/24 (traces/gr_*).
 
 `MGameD3D:0x10005170` (22nd, 2026-11-05): the indexed draw through sr2-patcher's
-hook (src/hle/MGameD3D_hle.c): the 3D draws (no overlay, no debug text, no 2D
+hook (src/hle/MGameD3D/draw.c): the 3D draws (no overlay, no debug text, no 2D
 rescale) go straight to the original code's DrawIndexedPrimitive call; the rest
 declined. The device's method is a host function: looked up right before each
 call, never kept (win32hle's shim_entry learns which shim from the lookup; a
@@ -253,7 +295,7 @@ screen size by the patcher's own description (the picture, side areas of its
 blurred and dimmed sliver in Title, of its corner pixel in the exe, bands of its
 first and last rows) into a texture, drawn as one quad stretched over the
 target at the lock's Unlock; the lock's memory is not written or uploaded.
-Rules.md « Graphics that give up authenticity »; it does not count among the 30.
+Rules.md « Graphics that give up authenticity »; it does not count among the 80.
 
 Proof (Linux, build/linux vs build/linux_hle, 2026-11-04): menus, probe, arcade
 at 640x480: traces equal and every shot 0 px different from traces/gc_*; menus

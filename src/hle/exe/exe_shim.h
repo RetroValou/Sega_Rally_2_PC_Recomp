@@ -1,0 +1,164 @@
+/* exe/exe_shim.h — the helpers the exe's shims share: guest calls (direct,
+ * through a kept indirect-call target, a COM method), flags, the vector and
+ * length helpers inlined as their lifted code leaves the machine.
+ * Included once, by exe_hle.c, after hle_common.h (static functions). */
+#ifndef SR2_EXE_SHIM_H
+#define SR2_EXE_SHIM_H
+
+extern uint32_t sr2_modules_gen;               /* platform/common/modules.c */
+#ifdef SR2_HLE_DIRECT
+void (*sr2_hle_e30_lifted)(void);              /* MGameGL's sphere test, published (gfx_native.h) */
+int (*sr2_hle_e30_native)(void);
+int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
+int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
+#endif
+
+static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
+{
+    static uint32_t c_va, c_gen;
+    static recomp_func_t c_fn;
+    if (c_fn && c_va == va && c_gen == sr2_modules_gen)
+        return c_fn;
+    recomp_func_t f = recomp_lookup_manual(va);
+    if (!f)
+        f = recomp_lookup(va);
+    if (!f)
+        return recomp_lookup_import(va);        /* a host function: never kept (win32hle's shim_entry
+                                                   is told which by the lookup itself) */
+    c_va = va, c_gen = sr2_modules_gen, c_fn = f;
+    return f;
+}
+
+/* a call from a routine to a guest function (lifted or through the module
+ * table), its arguments already on the stack below sp, as RECOMP_CALL makes it */
+static void call_at(uint32_t sp, recomp_func_t fn)
+{
+    MEM32(sp - 4) = RECOMP_RETADDR;
+    g_esp = sp - 4;
+    const uint32_t caller = g_cur_func;
+    fn();
+    g_cur_func = caller;
+}
+
+/* exe:0x46b6f0 / 0x46b730 (out, a, b): out = a + b / a - b, three floats in
+ * SSE (movss, addss/subss), all three computed before any store; xmm0-2 the
+ * results (upper lanes zero), eax/ecx/edx the three pointers. `sp` holds the
+ * return address. Not routines of their own: called by 0x454360's below. */
+static void vec3_at(uint32_t sp, int sub)
+{
+    const uint32_t o = MEM32(sp + 4), a = MEM32(sp + 8), b = MEM32(sp + 0xc);
+    for (int k = 0; k < 3; k++) {
+        xmm_t x;
+        memset(&x, 0, sizeof x);
+        const float u = sse_f32(MEM32(a + 4u * (uint32_t)k)), v = sse_f32(MEM32(b + 4u * (uint32_t)k));
+        x.f32[0] = sub ? (float)(u - v) : (float)(u + v);
+        g_xmm[k] = x;
+    }
+    MEM32(o) = g_xmm[0].u32[0], MEM32(o + 4) = g_xmm[1].u32[0], MEM32(o + 8) = g_xmm[2].u32[0];
+    g_eax = o, g_ecx = a, g_edx = b;
+}
+
+/* a few indirect-call targets kept (RECOMP_ICALL's lookup), while the modules
+ * stay as they are (sr2_modules_gen): 0x454500 calls ten methods */
+static recomp_func_t icall_fn4(uint32_t va)
+{
+    static uint32_t c_va[16], c_gen[16];
+    static recomp_func_t c_fn[16];
+    const unsigned k = (va >> 2) & 15;
+    if (c_fn[k] && c_va[k] == va && c_gen[k] == sr2_modules_gen)
+        return c_fn[k];
+    recomp_func_t f = recomp_lookup_manual(va);
+    if (!f)
+        f = recomp_lookup(va);
+    if (!f)
+        return recomp_lookup_import(va);        /* a host function: never kept (as icall_fn) */
+    c_va[k] = va, c_gen[k] = sr2_modules_gen, c_fn[k] = f;
+    return f;
+}
+
+static inline void flags_add(uint32_t a, uint32_t b)
+{
+    g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = b, g_flag_cf = (uint32_t)(a + b < a);
+}
+
+static inline void flags_cmp(uint32_t a, uint32_t b)
+{
+    g_flag_k = FK_CMP, g_flag_a = a, g_flag_b = b, g_flag_cf = (uint32_t)(a < b);
+}
+
+/* a guest call through a method's address whose arguments are on the stack
+ * down to sp (its return slot at sp - 4), looked up right before it (a host
+ * function is named to win32hle's shim_entry by its lookup); the registers set
+ * by the caller */
+static inline void gcall(uint32_t sp, uint32_t va)
+{
+    call_at(sp, icall_fn4(va));
+}
+
+/* the vector helpers 0x454cf0 and 0x45d4a0 call, inline: each as its lifted
+ * code leaves the machine (the return slot below esp, eax, the xmm lanes,
+ * the x87 pushes and pops with the popped slots' contents, the globals the
+ * square root and the reciprocal go through); esp is the caller's at the call */
+static inline void inl_46b730(void)              /* out = a - b (SSE) */
+{
+    MEM32(g_esp - 4) = RECOMP_RETADDR;
+    vec3_at(g_esp - 4, 1);
+}
+static inline void inl_len2(int root)            /* 0x46b7c0 (x² + y² + z², x87), 0x46b7a0 its square root */
+{
+    MEM32(g_esp - 4) = RECOMP_RETADDR;
+    const uint32_t a = MEM32(g_esp);
+    g_eax = a;
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a));
+    g_st[0] *= g_st[0];
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a + 4));
+    g_st[0] *= g_st[0];
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a + 8));
+    g_st[0] *= g_st[0];
+    {
+        const double t = g_st[0];
+        g_st[0] = g_st[2], g_st[2] = t;
+        const int64_t ti = g_st_i64[0];
+        g_st_i64[0] = g_st_i64[2], g_st_i64[2] = ti;
+    }
+    double v = fp_pop_impl(g_st, &g_fp_top);
+    g_st[0] += v;
+    v = fp_pop_impl(g_st, &g_fp_top);
+    g_st[0] += v;
+    if (root)
+        g_st[0] = sqrt(g_st[0]);
+}
+static inline void inl_46b660(void)              /* cvtss2si */
+{
+    MEM32(g_esp - 4) = RECOMP_RETADDR;
+    g_eax = (uint32_t)hle_cvt_i32((double)hle_f32(g_esp));
+}
+static inline void inl_46b580(void)              /* sqrtss through [0x5085c4], then fld */
+{
+    MEM32(g_esp - 4) = RECOMP_RETADDR;
+    g_xmm[0].f32[0] = (float)sqrtf(hle_f32(g_esp));
+    hle_touch(0x5085C4u, 4);
+    MEM32(0x5085C4u) = g_xmm[0].u32[0];
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x5085C4u));
+}
+static inline void inl_46b5a0(void)              /* rcpss through [0x5085cc], then fld */
+{
+    MEM32(g_esp - 4) = RECOMP_RETADDR;
+    g_xmm[0].f32[0] = (float)sse_rcpf(hle_f32(g_esp));
+    hle_touch(0x5085CCu, 4);
+    MEM32(0x5085CCu) = g_xmm[0].u32[0];
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x5085CCu));
+}
+
+/* A method of a COM object, through icall_fn: the lifted code's RECOMP_ICALL
+ * on an unknown target would fail the same way. */
+static recomp_func_t icall_must(uint32_t va, uint32_t site)
+{
+    recomp_func_t f = icall_fn(va);
+    if (!f) {
+        fprintf(stderr, "[hle] exe: the indirect call at 0x%08x to 0x%08x has no target\n", site, va);
+        abort();
+    }
+    return f;
+}
+#endif

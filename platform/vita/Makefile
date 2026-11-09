@@ -60,7 +60,8 @@ FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
 GHLE_DEF := $(if $(filter 1,$(FAST)),-DSR2_GAME_HLE)
 GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h
 GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
-# a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c, linked into it
+# a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
+# includes src/hle/<stem>/*: one translation unit per module), linked into it
 GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
 TITLE    ?= SEGA Rally 2 (test$(if $(PROF_DEF), prof))
 KIND     ?= make
@@ -156,7 +157,7 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(OUT)/lift.flag $(if $(GHLE_DEF),$(GHLE_H))
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(call GHLE_LIFT,exe) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
-$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(GHLE_H) $(RT_H) $(OUT)/lift.flag
+$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 
@@ -170,7 +171,7 @@ $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(PROBE_H) $(COMMON)/module_b
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(GHLE_H) $(RT_H) $(OUT)/lift.flag
+$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(DIAG_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)

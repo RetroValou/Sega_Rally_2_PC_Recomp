@@ -95,7 +95,7 @@ typedef struct {
 } hal_draw_state;
 
 /* MGameGL's vertex lighting made by the GPU (fast-inaccuracy builds, the
- * `light_shader` option; src/hle/MGameGL_hle.c's routines 0x1000c5f0 and
+ * `light_shader` option; src/hle/MGameGL/lighting.c's routines 0x1000c5f0 and
  * 0x1000c2d0 as uniforms), on a draw with xform 1 whose vertices carry
  * their normal apart. Colours on the game's 0..255 scale, in float (no
  * rounding to bytes between the two lightings).
