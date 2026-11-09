@@ -30,12 +30,6 @@ State and what is on the card: HANDOFF.md. Last bench: champ10_1 run6 18.35 ms a
 frame, 42.9 % over 16.67 ms; course 1 (steps 2000-3999) ~20 ms, course 2
 (16000-22999) 21-23.6 ms.
 
-- [ ] 1. **Read the owner's champ10_1 run7** (sr2_diag 3785a10d): copy
-      `ux0:data/sr2/port/bench/out_champ10_1/runN` and `sr2.log` to
-      traces/vita_probe_2026-11-07/; `vita_bench.py diff champ_run6 runN --from 1500 --to 24300`
-      (traces equal), `vita_bench.py work runN`. What to read: `freeze_kb` 8 MB (the
-      [freeze] lines' « without room », 146 in run6, and KB copied from step ~10 800 on);
-      0x1000d440's lit branches (lit meshes: run6's `mesh_lit` was counted twice).
 - [ ] 2. **A hot-probe bench of the current build** (`build_vita.py --hotprobe
       --fast-inaccuracy --bench`): per-function own time and calls in the slow frames
       (`hot_spikes.py`). It also settles MGameD3D 0x10005dd0: 1.64 ms a frame in run6's

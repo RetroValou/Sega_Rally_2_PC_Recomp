@@ -8,7 +8,7 @@ proofs and their cores are in src/hle/README.md. The early plans and ideas
 study/vita-optimisation-early.md. Each section below is dated and says how it
 was measured; ✅ measured on the console, 🔶 on Linux only.
 
-## Where it stands (2026-11-07)
+## Where it stands (2026-11-09)
 
 **The race frame on the console** (bench, lockstep, ms a frame of core 0 without the
 harness; every run's trace equal to the one before):
@@ -28,11 +28,12 @@ harness; every run's trace equal to the one before):
 | run3 | 0x4810b0 loop, 0x4547b0, 0x454cf0 inline, 0x45d4a0 | 20.77 | 55 % |
 | run4 | work counters (no code gain) | 19.50 | 46 % |
 | run6 | freeze vs fades, 0x4810b0 cblend_fast + prefetch | 18.35 | 43 % |
+| run8 | 2c365ce: `freeze_kb` 8 MB, 0x1000d440's lit branches | 18.28 | 42 % |
 
 **Done, by kind** (details in the dated sections and src/hle/README.md):
 - The lift: the x87 stack without shifting (PCR-32), the icall ring off, cold paths
   (PCR-33), -O2, direct calls (PCR-39), the lookup cache (PCR-37/38).
-- Game HLE: 32 of 50 routines (fast builds only), each checked call by call.
+- Game HLE: 33 of 80 routines (fast builds only), each checked call by call.
 - Core 1 (the render thread): every vitaGL call, the vertex transform (shader), the
   lighting (`defer_light`, `light_shader`), the textures' and back buffer's conversion,
   the title's `.bg`. Core 2: sound, the sampler, vitaGL's GC.
@@ -43,7 +44,7 @@ harness; every run's trace equal to the one before):
 
 **Where it binds now:** core 0 alone; core 1 has 12-18 ms free in the slow sections, the
 GPU waits little. arcade is near 60 fps (5 % of frames late); champ10_1's two dense
-courses are not (run6: course 1 ~20 ms, course 2 21-23.6 ms). Left: TODO.md « NEXT SESSION ».
+courses are not (run6/run8: course 1 ~20 ms, course 2 21-23.6 ms). Left: TODO.md « NEXT SESSION ».
 
 **Measured and not to re-propose** (each in its section):
 - A vertex cache for the draw's copy: the vertices are 65-88 % unchanged frame to frame,
@@ -59,6 +60,20 @@ courses are not (run6: course 1 ~20 ms, course 2 21-23.6 ms). Left: TODO.md « N
 - bench.csv's `mesh_lit` counted lit meshes twice before 2c365ce. (A claim that the sampler
   charges the last lifted function entered, written in « champ10_1 run6 », was wrong:
   calls put g_cur_func back.)
+
+## champ10_1 run8 (2c365ce, 2026-11-09) ✅
+
+The owner's bench of the diagnostics app built from 2c365ce (`freeze_kb` 8 MB,
+0x1000d440's lit branches as Game HLE), traces/vita_probe_2026-11-09 (run7 on the card
+is an interrupted start: empty bench.csv). `vita_bench.py diff champ_run6 champ_run8
+--from 1500 --to 24300`: traces equal over every step; total 18.35 → 18.28 ms a frame
+(gate 5.10 → 5.16, draw 12.59 → 12.46), over 16.67 ms 42.9 → 42.4 % (without the diag
+frames), p99 29.80 → 29.44 ms. The freeze's store is no longer full: 0 meshes refused for
+room (run6: 146), at most 4 802 KB kept. Both changes are neutral on the console (within
+the noise): kept, as neither makes the game slower (rules.md « Game HLE »). The slow
+sections are the same (course 1 steps 2250-3500 at 18.5-22.2 ms; course 2 21-23 ms).
+The work fit (R² 0.80) still ranks the kept-copy KB (3.4 ms), the lit meshes (2.6 ms),
+the draws (2.3 ms) and the sprite items (1.5 ms) first.
 
 ## The console's hot profile of 2026-11-03 (run7) ✅
 

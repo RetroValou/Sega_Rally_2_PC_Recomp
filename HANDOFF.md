@@ -98,6 +98,10 @@ function over 9 Linux/Vita configurations, or a check run):
   what the shims did, so no speed is expected from them alone: the gain comes when a
   rewritten caller calls them without the shim (TODO.md « NOW »).
 
+- The owner's champ10_1 run8 of 2c365ce read (traces/vita_probe_2026-11-09): traces equal
+  to run6, 18.35 → 18.28 ms a frame (neutral), the freeze's store no longer full (0
+  refused); study/vita-optimisation.md « champ10_1 run8 ».
+
 On the card (built from 2c365ce): ux0:/sr2.vpk ab5c9fe5… (release, fast),
 ux0:/sr2_diag.vpk 3785a10d… (fast, prof probe, bench + work counters); bench `champ10_1`.
 
