@@ -1,4 +1,4 @@
-/* main.c — the PS Vita host (owner's test build, 2026-10-31; design §7
+/* main.c — the PS Vita host (test build; design §7
  * M6): the same lifted game as platform/linux, linked in whole (the DLL
  * lifts too, Makefile), its guest memory a window of this heap (pcrecomp
  * PCR-20). The game's files are read from GAME_DIR, which the user fills
@@ -42,7 +42,7 @@ static int tls_per_thread(void)
     return tls_probe == 1;
 }
 
-/* port/options.txt written once when it is not there (owner, 2026-11-05):
+/* port/options.txt written once when it is not there:
  * every switch, commented out, at its default (hal_vita.c reads the lines
  * `name=value`; a `#` line is ignored), so the file changes nothing until a
  * line is uncommented. An existing file is never touched. */

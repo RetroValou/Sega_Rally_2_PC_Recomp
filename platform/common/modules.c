@@ -169,7 +169,7 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
 /* the game's last FreeLibrary of a lifted DLL (pcrecomp PCR-19): its
  * DllMain detaches, then its lift is forgotten; win32hle releases the image
  * and a later LoadLibraryA maps it again, as Wine does (MODE SELECT kept
- * MainMode's data from one visit to the next, 2026-10-31). The .so stays
+ * MainMode's data from one visit to the next). The .so stays
  * loaded: its next mod_init gives it the new base. */
 void hle_module_unloading(uint32_t base)
 {

@@ -1,7 +1,7 @@
 #!/bin/sh
 # elf_room.sh ELF READELF — exit 0 when the code segment leaves at least 4 KB
 # before the data segment. vita-elf-create appends its module data (3 452
-# bytes, 2026-11-02) at the end of the code segment and fails ("segment 1
+# bytes) at the end of the code segment and fails ("segment 1
 # overlaps", then a crash) when the data segment, aligned to 64 KB, starts
 # right after it: a matter of the binary's size, any build can meet it. The
 # Makefile then links again with 8 KB of padding (pad.c).

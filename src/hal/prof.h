@@ -73,7 +73,7 @@ int sr2_prof_cfg_int(const char *key, int dflt);
 int sr2_prof_main_thread(void);         /* the caller is the thread that ran sr2_prof_init (the game's) */
 void sr2_prof_wrote(void);              /* a diagnostic wrote to the log or the card in this frame */
 /* how many times (platform/common/prof.c): the hot probe and the bench mark the
- * frames a diagnostic's own writing slowed (2026-11-05: the [prof] report made
+ * frames a diagnostic's own writing slowed (the [prof] report made
  * most of the slow frames of runs 27 and 28) */
 extern volatile uint32_t sr2_prof_writes;
 

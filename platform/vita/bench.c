@@ -133,7 +133,7 @@ void sr2_bench_setup(void)
         if (copy_file(src, names[i]))
             fprintf(stderr, "[bench] cannot copy %s\n", src);
     }
-    sr2_vita_cfg_resolution(GAME_DIR "/SR2.CFG");  /* at the screen's size, as the player's (2026-11-04) */
+    sr2_vita_cfg_resolution(GAME_DIR "/SR2.CFG");  /* at the screen's size, as the player's */
     sr2_harness_quit_hook = quit_hook;
 
     setenv("SR2H_SCENARIO", scen, 1);

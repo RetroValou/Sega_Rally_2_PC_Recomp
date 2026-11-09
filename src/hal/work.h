@@ -1,4 +1,4 @@
-/* work.h — per-frame work counters for the bench (TODO 4c, 2026-11-06).
+/* work.h — per-frame work counters for the bench (TODO 4c).
  *
  * With SR2_WORK (the Vita's BENCH=1, Linux's WORK=1) src/hle and src/dx6 add
  * to these counters what a frame does: vertices faded, meshes drawn by path,

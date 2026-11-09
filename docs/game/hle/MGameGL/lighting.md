@@ -1,12 +1,6 @@
 # Vertex lighting (MGameGL)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls through [BASE+0x129e8], and the point lights.
 
@@ -38,8 +32,6 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 
 **Check** ✅: « Notes and earlier checks » below; see [« Checks over several routines »](../README.md#checks-over-several-routines)
 
-**Gain**: —
-
 ## `MGameGL:0x1000c2d0` — `light_points`
 
 **Computes** ✅: the point lights (esi the source vertex, edi the copy): with [BASE+0x12954] the normal through the 3x3 at [BASE+0x12c68] into [BASE+0x12960]; the position through the matrix; per light (64 bytes from [BASE+0x12964], [BASE+0x1295c] of them; flags +0x1c) its weight at +0x38: 1 - k d² under the range, inside the cone (bit 8), times 1 - dot·rsqrtss(d²) when facing (bit 4); when one is lit the two colours (+0x10, +0x14) get each light's colour times its weight added, clamped, stored. Declines a light count of 0 (the lifted loop would run 2^32 times)
@@ -48,8 +40,6 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 
 **Check** ✅: « Notes and earlier checks » below; see [« Checks over several routines »](../README.md#checks-over-several-routines)
 
-**Gain**: —
-
 ## `MGameGL:0x1000c700` — `light_kind_directional2`
 
 **Computes** ✅: (vertex, out) cdecl: c5f0's colour at out+0x10 and a second term (normal · [BASE+0x12880] + BASE+0x113d0's float, × the parameters' +0x2c, + their +0x20's four, floored by BASE+0x129d0's four, packed) at out+0x14; xmm0-2 and xmm4-6 as left by the lifted code. With it 0x1000cce0's routine takes the kinds 0x1000c830 (c700) and 0x1000c840 (c700, then c2d0), and in fast builds defers them to the draw (core 1; the GPU's shader does not take the second term)
@@ -57,8 +47,6 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 **Calls**: 887 a frame in the 10-year championship (2026-11-05, console up to 6.3 ms a frame)
 
 **Check** ✅: check champ10_1 580 563 calls (per-routine count: the check log); GAMEHLE=1 (2026-11-05 night): probe, menus, arcade, SALU traces equal to the exact build's, gate 1; champ10_1 trace equal to the fast build without them over 24 373 steps, 6/6 shots identical; arcade 1280x720 5/5 full shots identical
-
-**Gain**: console ❓
 
 ## Notes and earlier checks
 

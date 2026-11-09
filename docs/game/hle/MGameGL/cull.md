@@ -1,12 +1,6 @@
 # A sphere's visibility (MGameGL)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 The 3D device's method +0x100 (`0x10003e30`) and its plane test.
 
@@ -18,8 +12,6 @@ The 3D device's method +0x100 (`0x10003e30`) and its plane test.
 
 **Check** ✅: see [« Checks over several routines »](../README.md#checks-over-several-routines)
 
-**Gain**: —
-
 ## `MGameGL:0x10003bf0` — `sphere_planes_test`
 
 **Computes** ✅: ecx a view-space sphere: 0 outside one of the four side planes (two floats each at [BASE+0x1289c], [+0x128a0], [+0x12898], [+0x12894], chosen by the sign of x and y against BASE+0x12940), else 2 if it crosses the near distance, 1 if not; `comiss` flags as the lift packs them
@@ -27,8 +19,6 @@ The 3D device's method +0x100 (`0x10003e30`) and its plane test.
 **Calls**: (in `0x10003e30`)
 
 **Check** ✅: see [« Checks over several routines »](../README.md#checks-over-several-routines)
-
-**Gain**: —
 
 ## Notes and earlier checks
 
@@ -43,7 +33,7 @@ GAMEHLE=1 probe 7/7, menus 9/9, arcade 5/5, SALU shots and traces equal, gate 1
 24/24 (traces/b5_*). Console (run23, with the light shader): 0x452570 1.09 → 0.73 ms a frame.
 
 On the PS Vita, `e30_batch` puts four sphere centres at a time through the
-matrix on NEON (2026-11-05, owner), only where no denormal can arise (every
+matrix on NEON , only where no denormal can arise (every
 factor zero or at least 2^-51, every translation zero or at least 2^-103:
 NEON flushes denormals where the scalar VFP keeps them); any other lane is the
 scalar code. The same multiplies and adds in the same order: the same bits.

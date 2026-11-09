@@ -4,8 +4,7 @@
  * compiled alone (src/hle/README.md « Files »). */
 
 /* exe:0x454360 (out, q, p; stdcall, ret 0xc): a point of the pass 0x454500
- * draws (~230 a call, 0.3 calls a frame: the slow frames' first cause in the
- * console's run20) put on an 8-unit grid. d = q - p (0x46b730), v = d +
+ * draws put on an 8-unit grid. d = q - p (0x46b730), v = d +
  * (80000, 80000, 80000) (0x46b6f0, the floats at its frame's bottom); per
  * axis: f = v - floor(v) (the library floor, x87 double), i = __ftol(v + c)
  * & 7 with c the float at 0x49acd0, out = (float)((i - c) + f). Every stack
@@ -139,8 +138,7 @@ static int place_fast(uint32_t out, uint32_t q, uint32_t p)
  * as the lifted code makes it: the same calls with the same registers, the
  * frame's slots, the vector helpers 0x46b6f0/0x46b730 and the length 0x46b7a0
  * (its x87 pushes) inline, the sphere test by MGameGL's routine when it is the
- * device's method. The arcade's second course: ~220 items a frame, 3.1 ms on
- * the console with the per-item calls (run23). */
+ * device's method. */
 static int hle_454500(void)
 {
     const uint32_t E = g_esp;
@@ -313,8 +311,7 @@ static int hle_454500(void)
 }
 
 /* exe:0x4547b0 (ecx the pass's object, scale, index, an object), thiscall
- * ret 0xc: the second grid pass (0x454500's sibling), once a frame where the
- * championship's longest course draws: the 3D device's +0x94, the fourth
+ * ret 0xc: the second grid pass (0x454500's sibling): the 3D device's +0x94, the fourth
  * argument's method +0xc, the index's 64-byte block copied (+0x12c to +0x1ac)
  * and given to the device's +0x8c; [obj+0x23c+4i] = 1, the table entry
  * [0x505218+4i] taken and cleared; by the low four bits of
@@ -332,7 +329,7 @@ static int hle_454500(void)
  * (out esp+0x40, the item, the origin) plus the origin (0x46b6f0), into the
  * slot after the former point is kept. Every step as the lifted code makes it;
  * the items but the last get only 0x454360's result (place_fast), the last its
- * whole run (2026-11-06: ~250 items a frame, 1.2 ms on the console). */
+ * whole run. */
 static int hle_4547b0(void)
 {
     const uint32_t E = g_esp;

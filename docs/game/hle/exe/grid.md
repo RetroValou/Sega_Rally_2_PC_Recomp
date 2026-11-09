@@ -1,12 +1,6 @@
 # The 8-unit grid passes (exe)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 Items of the course put on an 8-unit grid around the camera, tested and batched.
 
@@ -18,8 +12,6 @@ Items of the course put on an 8-unit grid around the camera, tested and batched.
 
 **Check** ✅: check arcade 884 954 calls, 0 declined, 0 differ (SALU's course has none); GAMEHLE=1 probe, menus, arcade, SALU traces and shots equal, gate 1 (2026-11-05)
 
-**Gain**: console ❓
-
 ## `exe:0x4547b0` — `grid_pass2`
 
 **Computes** ✅: (ecx the pass's object, scale, index, an object) thiscall ret 0xc: the second grid pass, 0x454500's sibling: the device's +0x94, the object's +0xc, the index's 64-byte block copied (+0x12c to +0x1ac) and given to +0x8c, the table entry at 0x505218, 0x453c00/0x454c20 or 0x4544c0 + the index's point by the mode, +0x98; then n = min(+0x23c × scale, 0x12b) items of 0x60 bytes: with a table entry its pairs and an x87 height, else each item on the 8-unit grid (0x454360's result, `place_fast` for all but the last, which runs whole) plus the origin. Every step as the lifted code
@@ -28,11 +20,9 @@ Items of the course put on an 8-unit grid around the camera, tested and batched.
 
 **Check** ✅: check champ10_1 5 941 calls, 0 differ (the source block named by hle_touch since the device's +0x8c rewrites it in place: the check's second run copied the rewritten one, shown by a probe, 2026-11-06); GAMEHLE=1: [« Checks over several routines »](../README.md#checks-over-several-routines), the round of 2026-11-06
 
-**Gain**: console ❓
-
 ## `exe:0x454500` — `grid_pass`
 
-**Computes** ✅ (the checks below) — `exe:0x454500` (21st, 2026-11-05, owner: « the grid pass of course 2 »): the
+**Computes** ✅ (the checks below) — `exe:0x454500`: the
 whole pass (src/hle/exe/grid.c says each step): ~220 items a frame on arcade's
 second course, put on the 8-unit grid by 0x454360's routine, tested by the
 device's +0x100 (MGameGL's routine), appended by +0x70 (MGameGL 0x1000e710,

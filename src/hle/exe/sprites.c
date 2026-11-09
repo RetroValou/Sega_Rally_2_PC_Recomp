@@ -19,8 +19,7 @@
  * code makes it: registers at each call, the frame's slots, the x87 pushes and
  * pops through the runtime's own primitives, eax as each fnstsw leaves it;
  * the indirect calls' targets looked up once (icall_fn). The flags of the
- * final add esp, 0x6c. The 10-year championship's longest course: ~1.6 ms of
- * own time a frame on the console (2026-11-05, hot windows 53-75). */
+ * final add esp, 0x6c. */
 #define P_PUSH(v) do { const uint32_t _v = (uint32_t)(v); g_esp -= 4; MEM32(g_esp) = _v; } while (0)
 #define P_AT(o) (g_esp + (uint32_t)(o))
 #define P_FLD(a) fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a))

@@ -744,6 +744,18 @@ since 2026-11-03); the drawing code off the game's thread (src/hle/README.md
 light steering (the full stick travel reaches the game; `pad_curve`, MGInput
 0x10008630, 2026-11-05).
 
+## Finished TODO items: the readable layer's first steps (moved 2026-11-09)
+
+1. ~~src/hle split by subsystem; registry filled; `tools/hle/gen_registry.py`
+   (game_hle.h's lists, README tables, CI); specs in docs/game/hle/~~ (2026-11-09).
+2. ~~Names of the 33 routines in `analysis/<module>/symbols.toml`, the registry's `name`~~ (2026-11-09).
+3. ~~Naming variables and fields from proof: the method~~ (docs/readable-layer.md §4a,
+   2026-11-09); its trace-relation tool when the first field needs it.
+4. ~~`hle_common.h` split (machine helpers / dispatch and check)~~ (2026-11-09).
+5. ~~Structs (§5 step 2): structs.toml, gen_types.py, types.h: node, triangle, vertex,
+   matrix~~ (2026-11-09); the car and the scene list when a kernel needs them.
+6. Kernels, leaves first (§5 step 3).
+
 ## NEXT SESSION — do these first, in order (owner, 2026-11-06, end of the session)
 
 State: HANDOFF.md « Where the session of 2026-11-05 ended » (commits up to c950259).

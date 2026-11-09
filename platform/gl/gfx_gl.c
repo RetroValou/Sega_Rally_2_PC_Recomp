@@ -65,14 +65,14 @@ static GLint u_blit_tex;
 #define MAX_TEX GFXGL_MAX_TEX
 static GLuint textures[MAX_TEX];        /* hal id -> GL name; id 0 unused */
 static uint8_t tex_alpha[MAX_TEX];      /* the texture has non-opaque texels (the format has alpha) */
-/* fast builds (2026-11-05, owner: the menus' and the scenery's edges):
+/* fast builds (the menus' and the scenery's edges):
  * tex_keyonly, every texel opaque or (0,0,0,0): a colour-keyed texture of a
  * format without alpha, as src/dx6 converts it, which is therefore
  * premultiplied (case CKEY 3 below); tex_mip, its mipmaps were made */
 static uint8_t tex_keyonly[MAX_TEX], tex_mip[MAX_TEX], tex_uploads[MAX_TEX];
 
 /* The GL state a draw leaves, so that the next draw only sets what differs
- * (owner, 2026-11-02: vitaGL is the bottleneck at 16:9). The same state at
+ * (vitaGL is the bottleneck at 16:9). The same state at
  * every draw as setting it all, so the same picture. On vitaGL above all:
  * glUseProgram marks every uniform dirty, so a draw that called it reserved
  * and copied both uniform buffers again. Anything else that sets state
@@ -122,7 +122,7 @@ static int mip_mode(void)
     return m;
 }
 
-/* `mip_bias` (hal_option, in tenths, -10 by default; owner, 2026-11-05: « the
+/* `mip_bias` (hal_option, in tenths, -10 by default; « the
  * mipmaps blur too near »): the level of detail's bias in the drawing
  * programs (texture2D's third argument): -1.0 takes the next sharper level,
  * so the blur starts twice as far. No effect on a texture without mipmaps. */
@@ -385,7 +385,7 @@ void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, w, h, 0, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     tex_mip[id] = 0;
 #ifdef SR2_FAST_INACCURACY
-    /* `mipmaps` (hal_option; owner, 2026-11-05; 2 by default: trilinear, 1 the
+    /* `mipmaps` (hal_option; 2 by default: trilinear, 1 the
      * nearest level, 0 none): the smaller levels made by the GPU's library
      * for the textures with power-of-two sides (the game's; not the .bg
      * pictures), used when the game asks for a linear minification. A
@@ -393,7 +393,7 @@ void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_
      * the levels' averages keep its colours (case CKEY 3 divides them back). */
     /* only a texture's first upload: one the game rewrites (its pixels again
      * under the same id) keeps no mipmaps, so the GPU's level making never
-     * runs in a race (2026-11-05: a suspect of the console's flickering) */
+     * runs in a race (a suspect of the console's flickering) */
     if (tex_uploads[id] < 255)
         tex_uploads[id]++;
     if (mip_mode() && p_genmip && tex_uploads[id] == 1 && w > 1 && h > 1 && !(w & (w - 1)) && !(h & (h - 1))) {
@@ -768,12 +768,12 @@ static scene_prog *build_case(int key)
 }
 
 /* the drawing cases of the game's screens and races (fast builds), as the
- * console's runs listed them (programs_<title>.txt, 2026-11-05): the programs a
+ * console's runs listed them (programs_<title>.txt): the programs a
  * first start makes (gfxgl_compile_all); any other is made at its first draw */
 static const uint16_t KNOWN_CASES[] = { 0x001, 0x24b1, 0x2531, 0x2539, 0x25b1, 0x25bb, 0x431, 0x4b1, 0x4b9, 0x500, 0x531,
                                         0x539, 0x53b, 0x580, 0x5b1, 0x5b9, 0x5bb, 0x800, 0x839, 0x83b, 0x880, 0x8b1,
                                         0x8b9, 0x8bb,
-                                        /* the colour-keyed cases with the edges' fix (CKEY 3, 2026-11-05) */
+                                        /* the colour-keyed cases with the edges' fix (CKEY 3) */
                                         0x53f, 0x5bf, 0x83f, 0x8bf, 0x25bf };
 
 static uint32_t shaders_hash(void)
@@ -1126,7 +1126,7 @@ static int map_draw(const hal_vertex *v, const uint16_t **idx, int ni)
 }
 
 #ifdef SR2_FAST_INACCURACY
-/* Opaque draws sorted by texture (owner, 2026-11-02, --fast-inaccuracy only:
+/* Opaque draws sorted by texture (--fast-inaccuracy only:
  * the order changes, so pixels where two opaque draws meet at the same depth
  * may differ). A run of consecutive draws with no blending, the depth test
  * LESS or LESSEQUAL and depth writes on is held back, then drawn sorted by

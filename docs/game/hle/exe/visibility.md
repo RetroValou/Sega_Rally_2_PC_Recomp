@@ -1,12 +1,6 @@
 # What is drawn: sphere tests and the scene list (exe)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 The scene list's entries and objects tested against the view by the 3D device, the visible ones drawn. The batch of the loop's tests is in [MGameGL/cull.md](../MGameGL/cull.md).
 
@@ -27,8 +21,6 @@ The scene list's entries and objects tested against the view by the 3D device, t
 **Calls**: ~1 420 a race frame (console run7: 2.27 ms own)
 
 **Check** ✅: arcade 18.8 M calls, SALU 75.9 M: 0 differ; GAMEHLE=1 probe, arcade, SALU, menus shots and traces equal
-
-**Gain**: —
 
 ## `exe:0x45e2f0` — `object_cull_draw`
 

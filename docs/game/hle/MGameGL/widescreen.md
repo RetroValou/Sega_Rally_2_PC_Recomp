@@ -1,12 +1,6 @@
 # sr2-patcher's widescreen projection (MGameGL)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 Not the game's code: sr2-patcher's (MIT), in the target since it is patched (rules.md, goal).
 

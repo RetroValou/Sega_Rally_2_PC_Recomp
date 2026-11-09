@@ -19,9 +19,7 @@
  * is not cached (the first call, an import call) or the log is on. Every
  * stack slot as the patch leaves it, the x87 through the runtime's own
  * primitives, eax RECOMP_RETADDR when moved (0x1009808c pops its return
- * address) or as fnstsw leaves it, ecx out, the flags of that cmp.
- * ~110 calls a frame in the 10-year championship's longest course (2026-11-05:
- * ~2 ms a frame on the console with 0x1009808c). */
+ * address) or as fnstsw leaves it, ecx out, the flags of that cmp. */
 static int hle_3a80(void)
 {
     const uint32_t B = BASE_MGameGL, X = B + 0x98000u, sp = g_esp;

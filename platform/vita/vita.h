@@ -5,7 +5,7 @@
 #include <stdint.h>
 
 #define GAME_DIR "ux0:data/sr2"         /* the user's copy of games/Raw_Comparison (README.md) */
-/* the port's own files, apart from the game's (owner, 2026-11-04): sr2.log,
+/* the port's own files, apart from the game's: sr2.log,
  * options.txt, prof.cfg, hotprobe.txt, trace.on,
  * gfx_thread.off, bench/; PORT_REL from GAME_DIR, the working directory */
 #define PORT_REL "port"
@@ -16,7 +16,7 @@
  * (resolution.c: the only two sizes offered) */
 #define VITA_SCREEN_W 960
 #define VITA_SCREEN_H 544
-/* the 4:3 size: exactly 4:3 (2026-11-05). 724x544 (544 * 4 / 3, made even)
+/* the 4:3 size: exactly 4:3. 724x544 (544 * 4 / 3, made even)
  * is a little narrower than 4:3, and the game left things out at it: the
  * countdown's 3, 2, 1 (Linux, the Vita's tables, the exact build) */
 #define VITA_43_W 720

@@ -11,11 +11,11 @@
  * fall 1/128 of a pixel past the integer, never on a texel boundary of a
  * 1:1 tile. Done here with its operations in its order (RECORDS
  * pixel-identical, MODE SELECT's gap halved; the publisher logo's grew: an open
- * question, study/questions.md, 2026-10-31). */
+ * question, study/questions.md). */
 #define D3D_TL_CENTRE (63.0f / 64.0f)
 /* untransformed vertices: the half pixel that matched the oracle best (the
  * race shot of probe: 514 pixels differ; 63/128 and 65/128 in x and y,
- * every combination, 36 679 to 37 169; 2026-10-31) */
+ * every combination, 36 679 to 37 169) */
 #define D3D_HALF 0.5f
 
 /* a channel to 8 bits by bit replication ((v << 3) | (v >> 2) for 5 bits), as

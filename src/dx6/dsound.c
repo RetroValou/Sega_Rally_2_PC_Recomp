@@ -19,7 +19,7 @@
  * 2) reads the file ahead of the play cursor into a ring the mixer reads.
  * The guest never reads those samples back; GetCurrentPosition and the
  * rest behave as before. On the PS Vita, whose guest memory is a window of
- * 128 MB, a whole track there ran it out (2026-11-04).
+ * 128 MB, a whole track there ran it out.
  *
  * In a test run DirectSoundCreate keeps failing as in the oracle (its Wine
  * prefix has no audio driver: platform/common/shims.c), so this is

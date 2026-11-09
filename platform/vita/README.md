@@ -1,6 +1,6 @@
 # platform/vita — the PS Vita build
 
-The port to the PS Vita (owner's request, 2026-10-31; docs/design.md §7 M6).
+The port to the PS Vita (docs/design.md §7 M6).
 The same lifted game as `platform/linux`; `src/` is unchanged.
 A picture of how it runs (cores, a draw's path, frames of latency, sound),
 in French: `docs/pipeline.html`.
@@ -20,7 +20,7 @@ extern/venv/bin/python scripts/build_vita.py --diagnostics --fast-inaccuracy --b
 extern/venv/bin/python scripts/build_vita.py --hotprobe --fast-inaccuracy --bench    # the same with every function's time
 ```
 
-There are only two apps on the console (owner, 2026-11-03): **release**
+There are only two apps on the console: **release**
 (SRCH00002, `sr2.vpk`: no probe, link-time optimisation) and **diagnostics**
 (SRCH90002, `sr2_diag.vpk`: anything that measures: `--diagnostics`,
 `--hotprobe`, `--bench`, `--gpu-profile`); a new build replaces the previous
@@ -74,7 +74,7 @@ a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 switches for paths written while the console was away (2026-11-04), all on
 by default: `sound` (the sound), `scratch` (vertices written straight into
 vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build
-misbehaves, to tell which. Picture switches of the fast builds (owner, 2026-11-05, on by default there,
+misbehaves, to tell which. Picture switches of the fast builds (on by default there,
 never in exact builds or parity checks): `uv_clamp` (a draw whose texture
 coordinates stay within [0, 1] is clamped at the edge: no line from the
 texture's opposite side at quads' borders when the picture is larger than
@@ -82,7 +82,7 @@ texture's opposite side at quads' borders when the picture is larger than
 the shader divides by alpha, no dark halo at their edges), `mipmaps` (2
 trilinear, 1 nearest level, 0 none; power-of-two textures only).
 `catchup` is **off** by default on the Vita
-(owner, 2026-11-05; `catchup=1` puts it back): the game's gate runs up to 4
+(`catchup=1` puts it back): the game's gate runs up to 4
 steps without drawing when a frame is late; without it every step is drawn
 and a slow frame slows the game instead (platform/common/harness.c). The
 log's last `[harness] gate:` line says how many frames were late.
@@ -103,8 +103,8 @@ in it. The `*.bak` can be left out; `music/` (394 MB) must be there, or the
 no test has run). The application writes `ux0:data/sr2/port/sr2.log` from its first
 instruction on (it creates both folders if they are missing): a missing exe is said there.
 
-The port's own files live in `ux0:data/sr2/port/`, apart from the game's
-(owner, 2026-11-04): `sr2.log`, `options.txt`, `prof.cfg`, `hotprobe.txt`,
+The port's own files live in `ux0:data/sr2/port/`, apart from the game's:
+`sr2.log`, `options.txt`, `prof.cfg`, `hotprobe.txt`,
 `trace.on`, `gfx_thread.off` and the bench's `bench/`. vitaGL keeps its
 compiled shaders in `ux0:data/shader_cache/<title id>/`; it makes that
 cache's 512 folders on its first start, which takes minutes on a slow card

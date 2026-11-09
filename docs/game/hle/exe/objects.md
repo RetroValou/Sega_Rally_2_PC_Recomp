@@ -1,12 +1,6 @@
 # Per-object scene work (exe)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 ## `exe:0x46cfc0` — `object_items_draw`
 
@@ -15,8 +9,6 @@ the lifted code's registers, flags, memory and x87 window call by call
 **Calls**: 1 a race frame, its loop per object; own ~0.16 ms
 
 **Check** ✅: check: arcade 9 560, SALU 7 164 calls, 0 differ; GAMEHLE=1 traces as above
-
-**Gain**: console ❓
 
 ## `exe:0x45d4a0` — `near_models_draw`
 

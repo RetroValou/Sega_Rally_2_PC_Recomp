@@ -389,8 +389,8 @@ static const uint32_t *lut16_in(lut_cache *c, uint32_t rm, uint32_t gm, uint32_t
 /* A texture's texels converted to RGBA8 and uploaded where the picture calls
  * are carried out (hal_gfx_job: the render thread when the platform has one,
  * in order with the draws; else now): the game's thread gives out the id and
- * copies the raw rows. The conversion is the one it did itself before
- * (2026-11-03), with the render thread's own 16-bit tables. */
+ * copies the raw rows. The conversion is the one it did itself before,
+ * with the render thread's own 16-bit tables. */
 typedef struct { int32_t id; uint32_t w, h, bpp, pitch, rm, gm, bm, am, ck, lo, hi; } tex_hdr;
 
 static void tex_job(const void *data)
@@ -471,7 +471,7 @@ static int upload(uint32_t s)
 }
 
 /* A texture written for the first time is sent at the end of its frame
- * (d3d_present), not at its first draw (2026-11-05). The game writes a
+ * (d3d_present), not at its first draw. The game writes a
  * stage's textures in the last frames of its loading screen, then the
  * target's loadhold patch keeps that screen up for 3 s: sent at the present,
  * they are converted and uploaded by the render thread during that wait; at
@@ -573,7 +573,7 @@ void d3d_surface_locked(uint32_t s)
         once("a Lock of the target just cleared: filled with the clear colour, not read back");
         /* the first row pixel by pixel, the others copies of it: a memcpy of
          * bpp bytes a pixel cost ~5 ms a title frame at 960x544 on the Vita
-         * (console log of 2026-11-04, « conv ») */
+         * (console log, « conv ») */
         PROF_BEGIN(t_fill);
         if (bpp == 2) {
             const uint16_t p16 = (uint16_t)px;
@@ -631,7 +631,7 @@ void d3d_surface_locked(uint32_t s)
  * RGBA8 and uploaded where the picture calls are carried out (hal_gfx_job: on
  * the render thread when the platform has one, a frame late as the draws;
  * else now): the game's thread only copies the rows. The conversion is the
- * one it did itself before (2026-11-03), with the render thread's own tables. */
+ * one it did itself before, with the render thread's own tables. */
 typedef struct { uint32_t w, h, pitch, bpp, rm, gm, bm, pad; } write_hdr;
 
 static void write_job(const void *data)
@@ -1007,7 +1007,7 @@ typedef struct {
 } draw_job;
 
 #ifdef SR2_FAST_INACCURACY
-/* The positions left to the vertex shader (owner, 2026-11-03: core 1 shows
+/* The positions left to the vertex shader (core 1 shows
  * in the frame now; « visually identical » allowed): the same arithmetic as
  * d3d_viewport_clip after the world x view x projection product, folded into
  * one matrix per draw, or d3d_tl_clip's scale and offset; the GPU's float
@@ -1135,7 +1135,7 @@ static inline __attribute__((always_inline)) void copy_fields(hal_vertex *o, con
     }
 }
 
-/* `uv_clamp` (hal_option, 1 by default; owner, 2026-11-05): a draw whose
+/* `uv_clamp` (hal_option, 1 by default): a draw whose
  * texture coordinates all lie within [0, 1] samples its texture clamped to
  * the edge instead of wrapped (Direct3D's default address mode, which the
  * game leaves on). Drawn larger than the game's 640x480 (the Vita's sizes),
@@ -1177,7 +1177,7 @@ static void copy_all(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stri
 #endif
 
 /* The scenery frozen (fast-inaccuracy builds, the `freeze` option, on by
- * default; owner, 2026-11-05: « the scenery never changes »). MGameGL's
+ * default; « the scenery never changes »). MGameGL's
  * 0x1000d440 names the draws it makes from a model's own pre-lit data
  * (d3d_static_hint, src/hle). Such a draw (its vertices and indices inside
  * the named data, not lit here) drawn three times is frozen: the render thread keeps a copy of its vertices and indices, and
@@ -1209,7 +1209,7 @@ typedef struct {
     uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
 } fz_ent;
 
-/* The fades (2026-11-06, the console's run4: exe 0x4810b0 recolours ~6 000
+/* The fades (exe 0x4810b0 recolours ~6 000
  * vertices a frame on the championship's first course; each such mesh was
  * found changed and never frozen again: the frozen draws fell from 170 to
  * 45-65 a frame and the bytes copied for the render thread tripled, lasting
@@ -1265,7 +1265,7 @@ static int same_nocol(const uint8_t *a, const uint8_t *b, size_t n)
 }
 
 /* a lit mesh is frozen only after FZ_LIT_PROBATION draws whose source bytes
- * hashed the same each time (2026-11-05: lit meshes frozen after 3 draws,
+ * hashed the same each time (lit meshes frozen after 3 draws,
  * arcade at 1280x720: 369 found changed later, each drawn one frame with its
  * former vertices, 3 568 pixels of one shot differing); one that changes on
  * probation is never frozen. Costs a hash of its bytes per draw, on probation only. */
@@ -1300,8 +1300,8 @@ static size_t fz_bytes;
 static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids, banned; } fz_stat;
 
 /* The lit meshes' sources (freeze_lit): an address seen with two sizes is a
- * buffer the game refills with several meshes (the console, 2026-11-05: dozens
- * at 0x03afcba0 in one frame), never frozen from then on; a model's own data
+ * buffer the game refills with several meshes (on the console: dozens
+ * at one address in one frame), never frozen from then on; a model's own data
  * has one size per address. Forgotten at a stage load. */
 #define FZ_SRC 8192u
 static struct { uint32_t a, vb; uint8_t used, banned; } fz_src[FZ_SRC];
@@ -1355,7 +1355,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
 }
 
 /* the game's thread: what to do with this draw (fz_mode, fz_id) */
-/* `freeze_lit` (hal_option, 1 by default; 2026-11-05, owner: the slow frames'
+/* `freeze_lit` (hal_option, 1 by default; the slow frames'
  * first lever): the lit meshes frozen too. MGameGL's lighting is deferred to
  * where the draw runs (d3d_defer_light): 0x1000cce0 copies each lit mesh's
  * vertices unlit from the model's own data into its output array, then the
@@ -1364,7 +1364,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
  * and frozen as the pre-lit ones; the lighting is still done at each draw
  * (by the GPU, or by the CPU on a copy of the frozen vertices), so the
  * picture is the same. */
-/* WARNING (2026-11-05, the owner's console): the source of a lit mesh is
+/* WARNING (the owner's console): the source of a lit mesh is
  * not always the model's own data. In a race, dozens of different meshes (35
  * to 453 vertices) were found changed at one source address (0x03afcba0) in
  * the same frame: a buffer the game refills; a frozen copy was then drawn one
@@ -1373,7 +1373,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
  * Since then a source address seen with two sizes is banned (fz_src_banned);
  * with it, Linux: arcade at 1280x720 and champ10_1 shots identical to
  * freeze_lit=0, arcade 6 found changed (5 without), traces equal. On again by
- * default (owner, 2026-11-05). If models flicker again: `freeze_lit=0`, and
+ * default. If models flicker again: `freeze_lit=0`, and
  * look at sr2.log's [freeze] « found changed » lines (several sizes at one
  * address means another refilled buffer the ban does not catch). */
 static int freeze_lit_on(void)
@@ -1555,9 +1555,9 @@ static void draw_run(const void *data)
     const uint16_t *idx = j->has_idx ? (const uint16_t *)(raw + (size_t)j->nv * j->stride) : NULL;
     uint32_t fvf = j->fvf, pos = j->pos;
 #ifdef SR2_FAST_INACCURACY
-    /* `light_shader` (hal_option; owner, 2026-11-05: the lighting as a shader,
+    /* `light_shader` (hal_option; the lighting as a shader,
      * to improve the picture a little): 1 the GPU lights each vertex, 2 the
-     * point lights per pixel (the default: owner, 2026-11-05); 0 the CPU
+     * point lights per pixel (the default); 0 the CPU
      * here, as the game's arithmetic */
     static int gpu_light = -1;
     static hal_light glight;

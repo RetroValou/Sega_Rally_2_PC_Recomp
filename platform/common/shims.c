@@ -28,8 +28,7 @@ static void k_VirtualUnlock(void)
 }
 
 /* dsound: no device, as in the oracle (its Wine prefix has no audio driver:
- * DirectSoundCreate fails, "invalid parameter: lpcGUID", measured
- * 2026-10-26 with +dsound), so the game takes its no-sound path. Sound is
+ * DirectSoundCreate fails, "invalid parameter: lpcGUID" under +dsound), so the game takes its no-sound path. Sound is
  * M5's; win32hle's DirectSound would play it (the game's sound set-up
  * crashed on it then: a stack imbalance not yet found). */
 static void s_DirectSoundCreate(void)                  /* (guid, &ds, outer) */

@@ -1,5 +1,5 @@
-/* xinput.c — XInput as sr2-patcher's xinput patch uses it (in the target
- * since 2026-11-01, design D1): MGInput's .sr2 code loads xinput1_4.dll,
+/* xinput.c — XInput as sr2-patcher's xinput patch uses it (in the target,
+ * design D1): MGInput's .sr2 code loads xinput1_4.dll,
  * else xinput1_3.dll, else xinput9_1_0.dll, and takes XInputGetState and
  * XInputSetState by GetProcAddress. Pads come from src/hal, as dinput.c's
  * joysticks: in a test run the platform gives no pad, as the oracle has

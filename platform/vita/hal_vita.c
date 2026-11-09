@@ -29,8 +29,7 @@ static int gl_ready;
  * {v,f}/00..FF, one folder per first byte of a shader's hash, which vitaGL
  * makes only at its very first start (v/00 missing). A first start cut short
  * leaves folders missing, and a shader whose folder is missing is compiled
- * again at every start (on the owner's card f/4B..FF: a 4.5 s stall at each
- * race start, run23). Each missing folder is made here, once per app (a
+ * again at every start (a 4.5 s stall at each race start, measured). Each missing folder is made here, once per app (a
  * marker file after), without touching vitaGL: ~0.2 s a folder on a slow card,
  * paid only at the start that finds them missing. */
 static void shader_cache_folders(void)
@@ -67,7 +66,7 @@ static void shader_cache_folders(void)
 }
 
 #ifdef SR2_DIAG_APP
-/* Screenshots (the diagnostics app only; owner, 2026-11-05): START and
+/* Screenshots (the diagnostics app only): START and
  * SELECT pressed together write the picture on the screen (the display's
  * buffer, as shown: msaa resolved, any size) to
  * ux0:data/sr2/port/screenshots/shot_NNNN.bmp; they accumulate during a run
@@ -208,11 +207,11 @@ int hal_init(const char *title)
     /* vitaGL's garbage collector thread on core 2 with the other threads
      * (cores.c): by default it may run on any core, the game's included */
     vglSetupGarbageCollector(0x10000100, SCE_KERNEL_CPU_MASK_USER_2);
-    /* `msaa` (options.txt; owner, 2026-11-05: 4 first): the display's
+    /* `msaa` (options.txt; 4 first): the display's
      * multisampling, the picture then drawn straight on it (gl_host_direct) */
     const int msaa = sr2_vita_option("msaa", 4);
     direct = msaa == 2 || msaa == 4;
-    /* `buffers` (owner, 2026-11-05: 2): the display's buffers, 2 (at most one
+    /* `buffers` (2): the display's buffers, 2 (at most one
      * picture waiting for the screen: less latency) or 3 (vitaGL's default) */
     const int buffers = sr2_vita_option("buffers", 2) == 3 ? 3 : 2;
     vglSetDisplayBufferCount(buffers);
@@ -221,7 +220,7 @@ int hal_init(const char *title)
                     msaa == 4 ? SCE_GXM_MULTISAMPLE_4X : msaa == 2 ? SCE_GXM_MULTISAMPLE_2X : SCE_GXM_MULTISAMPLE_NONE);
     fprintf(stderr, "[hal] msaa %dx: %s\n", direct ? msaa : 0, direct ? "drawn straight on the display" : "through a framebuffer object");
     shader_cache_folders();
-    /* the swap waits for the screen's refresh (owner, 2026-11-05: frames on
+    /* the swap waits for the screen's refresh (frames on
      * at even lengths, no tearing); the game's own 60 Hz gate then follows
      * the screen's rate (logged below) through the render thread. `vsync=0` in
      * options.txt: as before (a frame over 16.7 ms then shows at once
@@ -307,7 +306,7 @@ const uint8_t *hal_keyboard(void)
  * the triggers (accelerate and brake in the patch's default bindings), cross,
  * circle, square, triangle where A, B, X, Y sit (shift up, handbrake and
  * back, shift down, view), START and SELECT as Start and Back, the d-pad as
- * the hat. Two additions for the console (owner, 2026-11-02): the d-pad's
+ * the hat. Two additions for the console: the d-pad's
  * left and right also steer at full lock (the left stick's x), and the right
  * stick's y is an analog accelerator (up) and brake (down), with R and L
  * still full. None while a scenario plays (the harness's keys only). */
@@ -398,7 +397,7 @@ void gl_host_size(int *w, int *h)
     *w = VITA_SCREEN_W, *h = VITA_SCREEN_H;
 }
 
-/* vitaGL's own memory (owner, 2026-11-05: how much room for larger
+/* vitaGL's own memory (how much room for larger
  * textures?). sceKernelGetFreeMemorySize says little once vitaGL has taken
  * the rest of the memory for its pools; vglMemFree says what is left in
  * them. At the first present, then every 1 800 (~30 s), with the lowest
@@ -431,9 +430,7 @@ void gl_host_swap(void)
  * the name and the `=`; `#` lines are comments): the port's switches, read
  * once, at the first call (main's thread, before the render thread exists).
  * An option not named there is `def`; when named twice, the first counts.
- * The whole file is read: until 2026-11-05 only its first 1 023 bytes were,
- * and main.c's own template is 1 273, so `buffers=` and `pad_curve=`
- * uncommented in place were silently ignored. Each line set is said in
+ * The whole file is read (main.c's own template is longer than 1 KB). Each line set is said in
  * sr2.log. */
 static const char *opt_line_end(const char *l)
 {
@@ -535,12 +532,12 @@ void *gl_host_scratch(size_t size)
     /* vitaGL's temporary pool is a bump allocator that does not align: a
      * 2-byte index list of odd length left the next vertices at an odd
      * address, and the first float store into them took an alignment
-     * fault (console crash of 2026-11-04, d3d.c copy_fields). Aligned here. */
+     * fault (console crash, d3d.c copy_fields). Aligned here. */
     uintptr_t p = (uintptr_t)vglAllocFromScratch(size + 15);
     return p ? (void *)((p + 15) & ~(uintptr_t)15) : NULL;
 }
 
-/* The sound (2026-11-04): src/dx6/dsound.c's mixer (host code, no guest code
+/* The sound: src/dx6/dsound.c's mixer (host code, no guest code
  * in it) called by a thread of its own on core 2, each block handed to a BGM
  * port at the game's 44 100 Hz (the MAIN port takes 48 kHz only); the
  * output blocks while the port plays the previous block, which paces the

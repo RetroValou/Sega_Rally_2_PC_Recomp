@@ -77,7 +77,7 @@ static int guid_is(uint32_t g, uint32_t first)
 /* the count an interface uses: a surface's IDirect3DTexture2 shares its
  * surface's, as in ddraw (Wine's and Microsoft's): the game reads Release's
  * result (MGameD3D frees its texture slots on it; with a count of its own
- * every texture slot after the first menu's moved by one, 2026-10-31) */
+ * every texture slot after the first menu's moved by one) */
 static uint32_t counted(uint32_t o)
 {
     return MEM32(o + O_KIND) == K_TEX && MEM32(o + T_SURF) ? MEM32(o + T_SURF) : o;
@@ -251,7 +251,7 @@ static void stretch(uint32_t d, int32_t x1, int32_t y1, int32_t w, int32_t h,
         return;
     /* each column's source pixels and weight, once a call: the same integer
      * arithmetic, out of the pixel loop (a 64-bit division per pixel is a
-     * library call on 32-bit ARM: the Vita's title, 2026-11-03) */
+     * library call on 32-bit ARM: the Vita's title) */
     static uint32_t *col;
     static int32_t ncol;
     if (w > ncol) {

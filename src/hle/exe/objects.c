@@ -3,8 +3,7 @@
  * Part of exe_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
 
-/* exe:0x45d4a0 (ecx an object, a point), thiscall ret 4, ~5 a frame on the
- * championship's longest course: nothing when [[0x50afdc]+0x4c] is zero or
+/* exe:0x45d4a0 (ecx an object, a point), thiscall ret 4: nothing when [[0x50afdc]+0x4c] is zero or
  * the mode's table ([0x50b108]: mode +0x38, +0x54, +0x58; entries of 12
  * bytes at 0x4cf410 for mode 0, else at 0x4cf4dc: by +0x54 times 3 for any
  * mode but 6 and 9, by (+0x54 times 3 plus +0x58) for those) gives no model
@@ -154,8 +153,7 @@ static int hle_45d4a0(void)
  * count in its argument slot decremented each time (dec: the carry as the
  * last callee left it). Then 0x46cec0 (thiscall this). Registers at each call
  * as the lifted code has them (the callees' own pushes are compared by the
- * check); after the loop, as 0x46cec0 leaves them, edi, esi, ebp, ebx popped.
- * (2026-11-05: the slow frames' per-object code; rules.md « Game HLE ».) */
+ * check); after the loop, as 0x46cec0 leaves them, edi, esi, ebp, ebx popped. */
 static int hle_46cfc0(void)
 {
     const uint32_t sp = g_esp;

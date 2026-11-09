@@ -18,7 +18,7 @@
 #include "hal.h"
 
 /* MGameGL's sphere test 0x10003e30, published by its module for exe 0x452af0
- * (exe/visibility.c), which calls it ~1 500 times a frame: when the method it is
+ * (exe/visibility.c): when the method it is
  * about to call is that lifted function, its routine is called straight
  * away, without the lifted function's entry and the module's dispatcher
  * (the same state either way: the entry only hands the registers over).

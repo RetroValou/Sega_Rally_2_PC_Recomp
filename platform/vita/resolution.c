@@ -1,5 +1,5 @@
-/* resolution.c — the PS Vita draws at its own screen's size (owner,
- * 2026-11-02): VITA_SCREEN_W x VITA_SCREEN_H for 16:9, VITA_43_W x
+/* resolution.c — the PS Vita draws at its own screen's size:
+ * VITA_SCREEN_W x VITA_SCREEN_H for 16:9, VITA_43_W x
  * VITA_43_H for 4:3, and only those two to choose from.
  *
  * The target's resolution patch (sr2-patcher 0.9.1: resolution.asm in
@@ -14,7 +14,7 @@
  * named so. A [Display] Resolution in SR2.CFG that is neither Vita
  * size becomes the 16:9 one at start (main.c; the bench's own SR2.CFG too,
  * bench.c, once its files are in place: no build draws at a size the
- * screen scales, 2026-11-04). An enhancement of this platform: the Vita runs in the
+ * screen scales). An enhancement of this platform: the Vita runs in the
  * portable mode already, not the parity one (docs/design.md D10). */
 #include <stdio.h>
 #include <stdlib.h>
@@ -34,9 +34,7 @@ static const uint32_t TABLE[10] = { 640, 480, 800, 600, VITA_43_W, VITA_43_H, VI
 /* The page's ASPECT RATIO row: two places, 4:3 and 16:9 (the count, a
  * patch site, set to 2 in options() below). The five groups alternate
  * 4:3, 16:9, 4:3, 16:9, 4:3 all the same, so that each press still turns
- * the aspect over if the count could not be set. With the four wide groups
- * all 16:9 (until 2026-11-05) coming back to 4:3 took as many presses left
- * as had gone right (the owner). */
+ * the aspect over if the count could not be set. */
 static const uint32_t GROUPS_VITA[10] = { 2, 1, 3, 1, 2, 1, 3, 1, 2, 1 };   /* 4:3 entry 2, 16:9 entry 3, alternating */
 
 /* the first table in [p, p + n), or NULL; its entry count in *entries */
@@ -93,7 +91,7 @@ static void options(uint32_t base, uint32_t span)
     for (uint8_t *q = t - 40 - sizeof NAMES_FULL; q >= img && !aspect; q--)
         if (!memcmp(q, NAMES_FULL, sizeof NAMES_FULL))
             aspect = q;
-    /* the row's five places down to two (owner, 2026-11-05): resolution.asm's
+    /* the row's five places down to two: resolution.asm's
      * init writes the count with `mov dword [esi + 0x74], 5` at 0x1015431A;
      * its immediate is a patch site (analysis/Options/patch_sites.txt, pcrecomp
      * PCR-40), which the lifted code reads from memory: 2 here */

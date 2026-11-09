@@ -1,4 +1,4 @@
-# The PS Vita host (owner's test build, 2026-10-31; README.md): the lifted
+# The PS Vita host (test build; README.md): the lifted
 # exe and the 31 DLL lifts linked into one executable (no dlopen), pcrecomp's
 # win32hle with the guest in a 128 MB window of the heap (PCR-20), src/dx6,
 # platform/gl's renderer on vitaGL. Portable float mode (design D10): no
@@ -41,7 +41,7 @@ DIAG_DEF := $(if $(filter 1,$(PROF) $(HOTPROBE)),-DSR2_DIAG)
 DIAGAPP_DEF := $(if $(filter 1,$(PROF) $(HOTPROBE) $(BENCH) $(GPUPROF)),-DSR2_DIAG_APP)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
 # the probe's header is in every lifted function (its record's layout): a
-# change rebuilds the lifts (2026-11-05: a stale lift's smaller records
+# change rebuilds the lifts (a stale lift's smaller records
 # under a new hotprobe.c crashed the console's sampler)
 PROBE_H := $(if $(filter 1,$(HOTPROBE)),$(COMMON)/hotprobe.h)
 # BENCH=1: the bench mode (platform/vita/bench.c; scripts/build_vita.py
@@ -83,12 +83,12 @@ LIFTFP  := $(FP) -fno-math-errno
 # A/B builds side by side, each in its own output folder (the lift is recompiled):
 #   make -C platform/vita -j8 LIFTOPT=-O2 OUT=../../build/vita_O2
 LIFTOPT ?= -O2
-# the host's own C (src/dx6, platform, win32hle, the DLLs' glue): -O2 since
-# 2026-11-05 (was -O1); no strict aliasing, as it reads guest memory through
+# the host's own C (src/dx6, platform, win32hle, the DLLs' glue): -O2;
+# no strict aliasing, as it reads guest memory through
 # casts. Same results: no floating-point option changes with it.
 HOSTOPT ?= -O2 -fno-strict-aliasing
 # registers as locals and plain memory accesses in the lift (pcrecomp PCR-23,
-# PCR-24): parity checked on Linux with -O2 (2026-11-01: probe, SALU with
+# PCR-24): parity checked on Linux with -O2 (probe, SALU with
 # gate 1, menus equal to their baselines, build/linux_fast)
 LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN -DRECOMP_NO_ICALL_TRACE -DRECOMP_LOOKUP_INLINE
 # PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
@@ -98,7 +98,7 @@ WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRE
 # __gthread_active_p() sees pthread_cancel, a weak reference that pulls
 # nothing from libpthread.a by itself: without --undefined=pthread_cancel all
 # threads shared one copy (win32hle's machine lock included: the guest's
-# threads ran at once on one register file; the console, 2026-10-31).
+# threads ran at once on one register file; the console).
 # vitaGL and its libraries from scripts/setup_vita.py (pinned commits, this
 # project's flags) when installed; else VitaSDK's packages
 # GPUPROF=1: the vitaGL of setup_vita.py --profile gpuprof (HAVE_PROFILING,

@@ -80,7 +80,7 @@ static int hle_bf0(void)
  * four floats, the last the translation), stored with its radius at
  * [BASE + 0x1292c]; 0 when its nearest z is at or past `far` or its farthest
  * z at or before the near distance [BASE + 0x128e0], else 0x10003bf0 on it.
- * ret 0xc. 1 010 calls a frame. */
+ * ret 0xc. */
 #ifdef SR2_HLE_DIRECT
 /* 0x10003e30's verdict without its state (gfx_native.h): the same float
  * operations in the same order as hle_e30 and bf0_at; comiss as C compares

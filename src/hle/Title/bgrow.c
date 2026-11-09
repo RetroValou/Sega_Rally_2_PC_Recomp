@@ -14,7 +14,7 @@ static inline uint32_t px565(uint32_t p)
  * source row (565), edx the locked surface's row; the lock's description at
  * esp+0x1c, the rows left at esp+0x14. When the surface is the picture's width
  * it copies the row (16 bits) or expands each pixel (32 bits, the call to
- * 0x10131622 per pixel: ~300 000 calls a frame); ebx advances by the row.
+ * 0x10131622 per pixel); ebx advances by the row.
  * Another width (the composite of the side bars) is declined: the lifted code
  * composes. The 32-bit path leaves on the stack what its pushes and its last
  * call left: eax, ebx, edx, the call's return slot, ebp (the rows left). */

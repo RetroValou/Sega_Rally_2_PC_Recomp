@@ -56,7 +56,7 @@ static volatile uint32_t lists_done;
 /* Wait for the other thread, the lock held: a short sleep without it, the caller
  * tests again. No pthread_cond: on the PS Vita (VitaSDK's pthread-embedded) a
  * broadcast was lost now and then with the state correct and both threads
- * asleep, the owner's freezes of 2026-11-02 (study/wip.md). Here a wake-up can be
+ * asleep, the owner's freezes (study/wip.md). Here a wake-up can be
  * late by one sleep, never lost: the sleep is gl_host_wait's, which the
  * platform may end early when the other thread calls gl_host_wake (the Vita: a
  * kernel semaphore waited on with that timeout), else a plain sleep. */

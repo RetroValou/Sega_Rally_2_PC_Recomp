@@ -97,9 +97,9 @@ static void c_QueryPerformanceFrequency(void)
  *
  * Never on a frame's first read (a new [+0x1c]): in a race that read is the
  * catch-up test (0x42889e), and a sleep there that overshot the deadline
- * would itself cost a catch-up step (2026-11-05). The spin's reads follow.
+ * would itself cost a catch-up step. The spin's reads follow.
  *
- * The catch-up (owner, 2026-11-05: off on the Vita). When a frame took more
+ * The catch-up (off on the Vita). When a frame took more
  * than its budget, the gate runs up to 4 extra steps without drawing
  * (0x4288a6: elapsed > steps * budget). With `catchup=0` (hal_option) a
  * frame whose first read is late gets exactly its deadline: the test fails,
@@ -332,7 +332,7 @@ static void bench_close(void)
  * and its spin ends after a read or two. Frames used to start at k * budget
  * from the run's start: the gate ends a frame strictly past a budget after
  * its last read, so each frame drifted two ticks later and the spin grew by
- * two reads a frame, quadratic in the run's length (2026-11-01: 18 500 reads
+ * two reads a frame, quadratic in the run's length (18 500 reads
  * a frame at the end of a CAR demo; attract ~500 million under Wine). */
 static void on_frame(void)
 {
@@ -441,7 +441,7 @@ static void take_shot(const char *name)
     /* SR2H_FULLSHOT=1 (a diagnostic): the picture also at the size the game
      * draws it, read from the render target (<name>_full.ppm in the run's
      * folder): run.py's shot is the 640x480 window, which scales a larger
-     * picture down (2026-11-05: the seams of the menus' tiles at 1280x720) */
+     * picture down (the seams of the menus' tiles at 1280x720) */
     static int full = -1;
     if (full < 0)
         full = getenv("SR2H_FULLSHOT") && atoi(getenv("SR2H_FULLSHOT")) != 0;

@@ -35,7 +35,7 @@ attribute: 1 per vertex (arcade's shots against the CPU's: RMSE 0.02-0.04 %),
 2 the point lights per pixel, an enhancement (smoother on the cars: s11000
 0.52 %). Traces equal either way. A lit draw is drawn at once, not held for
 the texture sort; it needs `shader_variants` (its own program).
-`freeze` (fast builds, on by default; owner 2026-11-05: « the scenery never
+`freeze` (fast builds, on by default; « the scenery never
 changes »): the draws MGameGL's 0x1000d440 makes from a model's own pre-lit
 data (`d3d_static_hint`) are frozen after three draws: the render thread keeps
 their vertices and indices (`freeze_kb`, 8 MB) and compares them with the

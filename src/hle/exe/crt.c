@@ -41,8 +41,7 @@ static inline int64_t hle_st0_to_i64(double v0, int64_t shadow, uint16_t cw)
  * control word (bit 0x20 of it clear: _except1) are declined. Everything as
  * the lifted code leaves it, in its order: the three frames' stack slots,
  * the x87 pushes and pops (the window's slots), eax the control word the
- * second _ctrlfp found, ecx the last word it wrote, the flags of its `or`.
- * ~220 calls a race frame (console hot probe run15: 0.61 ms with its callees). */
+ * second _ctrlfp found, ecx the last word it wrote, the flags of its `or`. */
 static int hle_488a77(void)
 {
     const uint32_t E = g_esp;

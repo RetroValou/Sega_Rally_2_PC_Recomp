@@ -9,23 +9,16 @@ after a change.
 
 ## NOW — the readable layer (owner, 2026-11-09; D15, docs/readable-layer.md §5)
 
-1. ~~src/hle split by subsystem; registry filled; `tools/hle/gen_registry.py`
-   (game_hle.h's lists, README tables, CI); specs in docs/game/hle/~~ (2026-11-09).
-2. ~~Names of the 33 routines in `analysis/<module>/symbols.toml`, the registry's `name`~~ (2026-11-09).
-3. ~~Naming variables and fields from proof: the method~~ (docs/readable-layer.md §4a,
-   2026-11-09); its trace-relation tool when the first field needs it.
-4. ~~`hle_common.h` split (machine helpers / dispatch and check)~~ (2026-11-09).
-5. ~~Structs (§5 step 2): structs.toml, gen_types.py, types.h: node, triangle, vertex,
-   matrix~~ (2026-11-09); the car and the scene list when a kernel needs them.
-6. Kernels, leaves first (§5 step 3).
+1. Kernels, leaves first (§5 step 3): the matrix (in progress), `0x477700`, then
+   `0x478390` and `0x4785a0`, then their callers. Each: spec, structs and names,
+   kernel, shim calling it, check, registry, HANDOFF (rules.md « Readable layer » 6).
+2. The trace-relation tool of readable-layer.md §4a, when the first field needs it.
+3. The car and the scene list's structs, when a kernel needs them.
 
 ## NEXT SESSION — the PS Vita's speed (2026-11-07)
 
-State: HANDOFF.md « Where the last session ended ». On the card (sha256 checked): ux0:/sr2.vpk
-(ab5c9fe5…, release, fast) and ux0:/sr2_diag.vpk (3785a10d…, fast, light prof probe,
-bench + work counters), both of 2c365ce; the bench is `champ10_1`. 33 of 80 Game HLE
-routines. Last bench: champ10_1 run6 18.35 ms a frame, 42.9 % over 16.67 ms
-(traces/vita_probe_2026-11-07); course 1 (steps 2000-3999) ~20 ms, course 2
+State and what is on the card: HANDOFF.md. Last bench: champ10_1 run6 18.35 ms a
+frame, 42.9 % over 16.67 ms; course 1 (steps 2000-3999) ~20 ms, course 2
 (16000-22999) 21-23.6 ms.
 
 - [ ] 1. **Read the owner's champ10_1 run7** (sr2_diag 3785a10d): copy
@@ -118,11 +111,3 @@ routines. Last bench: champ10_1 run6 18.35 ms a frame, 42.9 % over 16.67 ms
 ## Open questions
 
 [study/questions.md](study/questions.md).
-
-## Not decided yet
-
-- (decided 2026-10-25) D9: pcrecomp stays the lifter, with our patches.
-- (decided 2026-10-25) The SSE estimates' half of D10: the recording
-  CPU's estimates bit for bit (docs/game/x87.md), now the parity mode.
-- (decided 2026-10-26) D10's two modes, parity and portable; the libm
-  risk; D12's limit on constrained 32-bit address spaces.

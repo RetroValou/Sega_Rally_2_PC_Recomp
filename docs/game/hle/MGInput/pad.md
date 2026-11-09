@@ -1,17 +1,10 @@
 # An input action's update (MGInput)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 ## `MGInput:0x10008630` — `input_action_update`
 
-**Computes** ✅ (the checks below) — `MGInput:0x10008630` (20th, 2026-11-05, owner: « the pad can be made better
-than the game's »): an input action's update without a source (with one, the
+**Computes** ✅ (the checks below) — `MGInput:0x10008630`: an input action's update without a source (with one, the
 device's poll: declined, lifted): the value over its range scaled to
 -10000..10000, the dead zone and saturation, the press counter and the
 press/repeat/release event (src/hle/MGInput/pad.c says each field). Check:

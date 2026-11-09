@@ -1,12 +1,6 @@
 # Vertex colours faded (exe)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 ## `exe:0x491670` — `color_lerp`
 
@@ -16,8 +10,6 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 **Check** ✅: check: champ10_1 1.63 M calls; GAMEHLE=1 (2026-11-05 night): probe, menus, arcade, SALU traces equal to the exact build's, gate 1; champ10_1 trace equal to the fast build without them over 24 373 steps, 6/6 shots identical; arcade 1280x720 5/5 full shots identical
 
-**Gain**: console ❓
-
 ## `exe:0x4810b0` — `object_color_fade`
 
 **Computes** ✅: (ecx an object, item) thiscall ret 4: an object's vertex colours faded between two colour sets by [this+0xd4] (0x491670 per vertex, or 0xff000000), after its x87 tests (|d| against 0x495314/0x4952f4, the counter [this+0xd0]); writes the item's +0x70/+0x74, the vertices' colours
@@ -25,8 +17,6 @@ the lifted code's registers, flags, memory and x87 window call by call
 **Calls**: ~100 a frame, a fifth of them fading 71 vertices on average (champ10_1, Linux count 2026-11-06); 3.9-5.5 ms a frame on the console's course of steps 2000-3999 before the fast loop
 
 **Check** ✅: fast loop (2026-11-06: every vertex but the last its colour only, `cblend_value`, the conversion `hle_cvtf_rne`: all 2^32 floats equal to hle_cvt_i32 and cvtss2si): check champ10_1 1 026 580 calls, 0 differ; GAMEHLE=1 champ10_1 trace equal to h4, 6/6 shots (traces/f1_champ10_1, fc1_champ10_1). Before: check champ10_1 1.03 M calls; GAMEHLE=1 (2026-11-05 night): probe, menus, arcade, SALU traces equal to the exact build's, gate 1; champ10_1 trace equal to the fast build without them over 24 373 steps, 6/6 shots identical; arcade 1280x720 5/5 full shots identical
-
-**Gain**: console ❓
 
 ## Notes and earlier checks
 

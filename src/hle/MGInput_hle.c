@@ -3,8 +3,7 @@
  * Written from what the routine computes, observed in our analysis; no
  * instruction of the game is copied here, only addresses and offsets.
  *
- * The point of having it here (owner, 2026-11-05: « the pad can be made
- * better than the game's »): with every option at its default it is the
+ * With every option at its default it is the
  * game's own arithmetic, checked against the lifted code; the `pad_*`
  * options (hal_option; off by default, rules.md « Enhancements ») reshape the
  * analog value, which changes the game's input and so its state: never in a

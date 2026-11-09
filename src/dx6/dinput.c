@@ -1,7 +1,7 @@
 /* dinput.c — DirectInput 5 as the game uses it (MGInput: DirectInputCreateA
  * version 0x500, IDirectInput2A, IDirectInputDevice2A; docs/game/musashi.md
  * § Input): the keyboard and the mouse, and one joystick per game pad the
- * platform has (the game takes the keyboard and pads, owner 2026-10-26).
+ * platform has (the game takes the keyboard and pads).
  * Keys and pads come from src/hal: in a test run the platform gives the
  * scenario's keys and no pad, as the oracle has none. COM objects in guest
  * memory with shim vtables (win32hle's hle_com_*).

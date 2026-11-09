@@ -5,8 +5,7 @@
  * compiled alone (src/hle/README.md « Files »). */
 
 /* exe:0x478390 (node, point) -> the node's first triangle holding the point
- * on the x/z plane, or 0. 28.75 % of a race on the console (2026-11-02), 31
- * calls a step. First 0x478350 (node, point): the point within the node's
+ * on the x/z plane, or 0. First 0x478350 (node, point): the point within the node's
  * circle (centre +0x40/+0x48, radius +0x4c). Then the node's triangles (count
  * +0x3c, array +0x38 of 32-byte entries: a vertex base, a pointer to three
  * 16-bit indices of 32-byte vertices, x at +0, z at +8), three edge tests
@@ -85,7 +84,7 @@ out:
  * 0x479bd0 (sqrt of the float |n|²) as 1.0/|n| (the float at 0x495314), turned
  * upwards when its y is below 0x4952f4's float and set to (0, 1, 0) when its y
  * is above 1.0; out+8 = ((A - P).z n.z + (A - P).x n.x) / n.y + (A - P).y.
- * 35 calls a step. ret 0xc. The x87 code goes six deep: st(2)..st(7) zeroed. */
+ * ret 0xc. The x87 code goes six deep: st(2)..st(7) zeroed. */
 static int hle_477700(void)
 {
     const uint32_t sp = g_esp;

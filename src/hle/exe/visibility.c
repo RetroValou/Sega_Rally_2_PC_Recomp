@@ -59,8 +59,7 @@ static int hle_452af0(void)
  * the 3D device's method +0x28 (0), 0x46d240 (thiscall [0x50b110]: the
  * list's +8, the float, [0x505200], the flags, the count), the method +0x28
  * again ([[0x50b108]+0x14]). ret 4; the pushed ecx slot holds the float. The
- * loop's calls of 0x452af0 go straight to its routine (the dispatch was most
- * of this one's own time, hot probe run7: 0.84 ms a frame, 1 420 calls). */
+ * loop's calls of 0x452af0 go straight to its routine, without the dispatch. */
 static int hle_452570(void)
 {
     const uint32_t sp = g_esp;
@@ -85,7 +84,7 @@ static int hle_452570(void)
     }
     edi = 0;
 #ifdef SR2_HLE_DIRECT
-    /* The loop in one go (2026-11-05): every entry tested but the last with
+    /* The loop in one go: every entry tested but the last with
      * a model gets only its verdict (MGameGL's test without its state,
      * gfx_native.h) and its table slot; the last runs the whole way below,
      * leaving the registers, flags, xmm, frames and scratch as the lifted
@@ -243,8 +242,7 @@ out:
  * this+0x50 with far 10000.0 (MGameGL's 0x10003e30); when visible, the
  * device's +0x90, its +0xa0 (this+0x10), 0x46cef0 (thiscall [0x50b110],
  * [this+0xc]) and its +0x98. The sphere test goes straight to MGameGL's
- * routine as from 0x452af0 (not in check builds). ~30 calls a race frame.
- * (2026-11-05: the slow frames' per-object code.) */
+ * routine as from 0x452af0 (not in check builds). */
 static int hle_45e2f0(void)
 {
     const uint32_t sp = g_esp;

@@ -10,8 +10,8 @@
  * absolute value (the mask at BASE + 0x113a0), minus +0xc, times +0x1c; that
  * value broadcast, plus the parameters' four bases (+0x0..), floored by their
  * four minima (+0x10..), and the first three converted to integers and packed
- * with the parameters' +0x30 (the parameters at [BASE + 0x129ac]). 1 460 calls
- * a frame in a race (2026-11-02's profile). `sp` is esp at its entry. */
+ * with the parameters' +0x30 (the parameters at [BASE + 0x129ac]). `sp` is esp
+ * at its entry. */
 static void c5f0_at(uint32_t sp)
 {
     const uint32_t v = MEM32(sp + 4);
@@ -59,7 +59,7 @@ static int hle_c5f0(void)
 }
 
 /* MGameGL:0x1000c850: 0x1000c5f0 (esi) stored at edi + 0x10, 0 at edi + 0x14
- * (registers, not arguments: an internal routine). 1 410 calls a frame. */
+ * (registers, not arguments: an internal routine). */
 static int hle_c850(void)
 {
     const uint32_t sp = g_esp;
@@ -278,8 +278,7 @@ static void c810_at(uint32_t sp)
  * lane 0, xmm4 the second's four, xmm5/xmm6 its lanes 1/2 in all four; eax the
  * second colour (the flags of its last or), ecx its third channel, edx +0x30;
  * ebx and esi pushed and popped. Through 0x1000c830 (alone) and 0x1000c840
- * (then 0x1000c2d0), the vertex loop's lighting in the 10-year championship's
- * lit courses (2026-11-05: 887 calls a frame, up to 6.3 ms on the console). */
+ * (then 0x1000c2d0), the vertex loop's lighting in the lit courses. */
 static void c700_at(uint32_t sp)
 {
     const uint32_t B = BASE_MGameGL, v = MEM32(sp + 4), out = MEM32(sp + 8);

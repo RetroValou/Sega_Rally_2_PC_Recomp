@@ -17,10 +17,11 @@ step by step against the game running under Wine.
   patched game running under Wine: same simulation step by step, same
   inputs, same pictures within a stated tolerance. Reproducing the original
   unpatched binary byte for byte, or matching its code, is **not** a goal.
-- **What it is not: a readable decompilation.** The output is generated C
-  addressed by original addresses (`MEM32(0x4d6a3c)`), compiled and run, not
-  maintained by hand. The point is to run the game natively on other
-  platforms (Linux first), not to produce source a human reads.
+- **Generated C, plus a readable layer for the hot code.** The lifted output is
+  generated C addressed by original addresses (`MEM32(0x4d6a3c)`), compiled and
+  run, never edited. Beside it, the routines that decide the speed (at most 80)
+  are rewritten as readable C checked call by call against the lifted code
+  (`src/hle/`, `src/game/`, `docs/readable-layer.md`), in the fast builds only.
 
 **No game data is in this repository.** You need your own two discs; the
 project builds everything else from them, locally.
@@ -75,6 +76,7 @@ folder in `ux0:data/sr2/` (`platform/vita/README.md`).
 | `study/` | the study half: notes, analysis tools, Ghidra scripts, open questions |
 | `analysis/` | proven, machine-readable facts read by the recompiler |
 | `tools/`, `src/`, `platform/` | the recompilation half: the lifter's driver, the system APIs (`src/dx6`: DirectDraw, Direct3D, DirectInput, XInput, DirectSound), the platforms (`platform/linux`, `platform/vita`) |
+| `src/hle/`, `src/game/` | the hot routines rewritten (fast builds): the shims and the readable kernels |
 | `tests/` | the test levels (`tests/README.md`): unit, level 0, level 2 (`emu/`), the oracle and level 3 (`oracle/`), the progress report |
 | [`HANDOFF.md`](HANDOFF.md) | state of the work and next steps |
 | [`TODO.md`](TODO.md) | everything that remains, in order |

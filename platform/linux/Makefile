@@ -51,7 +51,7 @@ FX ?= 0
 PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX) $(if $(filter 1,$(FX)),-DSR2FX)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
 # the probe's header is in every lifted function (its record's layout): a
-# change rebuilds the lifts (2026-11-05: a stale lift's smaller records
+# change rebuilds the lifts (a stale lift's smaller records
 # under a new hotprobe.c crashed the console's sampler)
 PROBE_H := $(if $(filter 1,$(HOTPROBE)),$(COMMON)/hotprobe.h)
 # the game's hot routines run natively (src/hle, rules.md « Game HLE »; a build

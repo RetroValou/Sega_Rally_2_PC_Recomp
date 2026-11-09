@@ -67,6 +67,9 @@ function over 9 Linux/Vita configurations, or a check run):
   the vpk. Not shipped yet: math-neon, vitaGL/vitaShaRK (LGPL), SceShaccCgExt (GPL)
   notices — the owner's call before any public vpk.
 - References to the owner's other recompilation project removed.
+- Cleanup pass (owner): docs condensed; measurements, run numbers and owner/date
+  attributions out of code comments (comments only, objects identical). The shims' ABI
+  comments, rules.md, design.md's decision records and study/ kept.
 - Check build (traces/hc9_*): probe, menus, arcade, SALU 0 differ but the known
   « ecx only » of MGameGL 0x1000d440/db40.
 

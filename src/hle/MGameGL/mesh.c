@@ -100,8 +100,7 @@ static int hle_cce0(void)
  * (d3d_static_hint), for the scenery's freezing; a lit draw's source is
  * named by defer_light. 0x1000cce0 is called through its routine (hle_cce0,
  * the lifted function when it declines), the others through their lifted
- * entries. (Lit branches 2026-11-07: ~150-200 lit meshes a slow frame of
- * champ10_1, study/vita-optimisation.md « champ10_1 run6 ».) */
+ * entries. */
 static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void));
 static int hle_d440(void)
 {
@@ -228,7 +227,7 @@ static int hle_d440(void)
  * called, the flags of the last add esp, 8. A 0xa mesh goes straight to
  * 0x1000d440's routine (hle_d440; the lifted function when it declines),
  * without the lifted entry and the module's dispatcher. Writes only the
- * stack. (2026-11-05: the slow frames draw more meshes; rules.md « Game HLE ».) */
+ * stack. */
 static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void))
 {
     MEM32(s - 4) = RECOMP_RETADDR;

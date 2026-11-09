@@ -1,4 +1,4 @@
-/* cores.c — each thread on a core of its own kind (owner, 2026-11-01). The
+/* cores.c — each thread on a core of its own kind. The
  * game's thread (the lifted code, sequential: it cannot be split without
  * changing the game) runs alone on user core 0; every thread made by
  * pthread_create — the game's CreateThread and winmm's timers through

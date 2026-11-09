@@ -8,6 +8,13 @@ checks that prove the description, its measured weight. The list of the
 routines, their cores and short lines: `analysis/hle/registry.toml` and the
 table generated from it in src/hle/README.md.
 
+How to read a page: written from our analysis (addresses, offsets, the
+computation in words; no instruction or listing of the target). ✅ on a
+« Computes » means the shim written from that description gives the lifted
+code's registers, flags, memory and x87 window call by call (`GAMEHLE=check`)
+over the runs its « Check » names. « Calls » is how often it runs (🔶 an
+estimate); measured weight and gain are in the registry.
+
 | module | pages |
 |---|---|
 | exe | [terrain](exe/terrain.md), [matrix](exe/matrix.md), [visibility](exe/visibility.md), [crt](exe/crt.md), [grid](exe/grid.md), [objects](exe/objects.md), [fade](exe/fade.md), [sprites](exe/sprites.md) |

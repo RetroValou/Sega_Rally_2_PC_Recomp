@@ -17,8 +17,7 @@ static inline uint32_t fnstsw_ax(uint32_t eax, double a, double b)
  * added to c0's fields, masked and packed. ebx, esi, edi pushed and popped;
  * eax the result (the flags of its last or), ecx the blue field, edx the
  * red's scaled difference; xmm0-2's lane 0 the three products (cvtsi2ss and
- * mulss leave lanes 1-3). ~1 000 calls a frame in the 10-year championship's
- * courses (2026-11-05, console: up to 4.8 ms a frame). */
+ * mulss leave lanes 1-3). */
 static void cblend_at(uint32_t sp)
 {
     const uint32_t a = MEM32(sp + 4), b = MEM32(sp + 8);
@@ -38,7 +37,7 @@ static void cblend_at(uint32_t sp)
 /* cvtss2si of a float in MXCSR's default rounding (nearest, ties to even),
  * without the double: the hardware's chop, then the fraction (exact in float
  * when |v| < 2^31) decides; anything else through hle_cvt_i32. All 2^32
- * floats equal to hle_cvt_i32 (2026-11-06, the PC, mode 0). */
+ * floats equal to hle_cvt_i32 (mode 0, tested on the PC). */
 static inline int32_t hle_cvtf_rne(float v)
 {
     if (v > -2147483648.0f && v < 2147483648.0f) {
@@ -68,8 +67,7 @@ static inline uint32_t cblend_value(uint32_t a, uint32_t b, float t)
 uint32_t sr2_work_scratch[4096];                 /* 0x4810b0's warm re-run writes here, never guest memory */
 #endif
 
-/* the same colour when |t| <= 100 (2026-11-06, the console: 753 ns a vertex,
- * 364 warm): no compare, no branch; each product (a float) rounded to the
+/* the same colour when |t| <= 100, with no compare and no branch: each product (a float) rounded to the
  * nearest integer, ties to even, by the double addition of 1.5 x 2^52 (exact
  * below 2^51; |product| <= 0xff0000 x 100 < 2^31). 400 M random cases and
  * the edges equal to cblend_value (scratchpad test, the PC) */
@@ -214,7 +212,7 @@ static int hle_4810b0(void)
     uint32_t dst = verts + 0x10;                /* add ebx, 0x10; lea esi, [ecx+0x10]; lea edi, [edx+0x10] */
     cA += 0x10, cB += 0x10;
     const uint32_t s = sp - 0x14;               /* the loop's esp */
-    if (!((g_mxcsr >> 13) & 3)) {               /* every vertex but the last: its colour only (2026-11-06) */
+    if (!((g_mxcsr >> 13) & 3)) {               /* every vertex but the last: its colour only */
         const float t = hle_f32(self + 0xD4);
 #ifdef SR2_WORK
         static uint32_t tick;                   /* 1 fade in 16 of 16 vertices or more: timed, then again warm */

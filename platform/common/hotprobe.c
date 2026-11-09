@@ -10,7 +10,7 @@
  *     S <frames> <slow frames> <threshold us> <samples in slow frames> <diag frames>
  *     s <module> <va> <self> <incl>   the same counts over the slow frames only
  *     h <samples> <import>            and the imports' (study/tools/hot_spikes.py)
- *     c <module> <va> <calls>         calls made in the slow frames (2026-11-05)
+ *     c <module> <va> <calls>         calls made in the slow frames
  *   hotprobe_fx.txt (SR2FX_OUT)  SR2FX: the whole run, rewritten each window
  *     (format: study/tools/hot_report.py, which reads both)
  *
@@ -43,7 +43,7 @@ static uint32_t nctx;
 static struct { const char *name; uint32_t n; } hosts[HOSTS];
 static uint32_t samples, idle, render_wait, stamp;
 
-/* The slow frames (2026-11-05, owner: « catch the heavy moments »): the
+/* The slow frames (« catch the heavy moments »): the
  * samples of the frame being drawn kept apart (fself, fincl, fhost), and at
  * its end, which the game's thread only announces (sr2hp_frame_end: a count
  * and a time), added to the slow frames' profile when the frame took more
@@ -56,7 +56,7 @@ static struct { const char *name; uint32_t n, f; } shosts[HOSTS];
 static volatile uint32_t frame_seq, frame_us, frame_diag;
 static uint32_t frame_seen, frames, slow_frames, slow_samples, diag_frames, spike_us = 16667;
 
-/* The diagnostics' own writes (2026-11-05): a frame in which the [prof]
+/* The diagnostics' own writes: a frame in which the [prof]
  * report, a [freeze] line or this probe's window report was written holds
  * that writing's time (runs 27 and 28: most slow frames 120 frames apart).
  * Such a frame is counted apart (diag_frames) and kept out of the slow
@@ -65,7 +65,7 @@ static uint32_t frame_seen, frames, slow_frames, slow_samples, diag_frames, spik
 extern volatile uint32_t sr2_prof_writes __attribute__((weak));
 static volatile uint32_t hp_reports;
 
-/* The calls made in the slow frames (2026-11-05: are the slow frames slow by
+/* The calls made in the slow frames (are the slow frames slow by
  * drawing more, or by each call costing more?). The sampler keeps the
  * functions it has seen run (act, by first sample) and, at each frame's end,
  * how many calls each made since the last; added up over the slow frames.

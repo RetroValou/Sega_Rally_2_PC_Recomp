@@ -21,8 +21,9 @@ Wine.
 - **Behaviour, not bytes.** Matching the unpatched original byte for byte,
   or its code, is not a goal. The patches already solve running on modern
   systems; they are recompiled with the rest.
-- **Portable output, not readable source.** The generated C is addressed by
-  original addresses and is a build artefact. Readability is not a goal.
+- **Portable output; readable only where it pays.** The generated C is addressed
+  by original addresses and is a build artefact, never read or edited. The hot
+  routines alone get readable C beside it (D15), checked against it.
 
 - **Now:** Linux (x86-64). Development is Linux-only (rules.md).
 - **Later, not designed for yet:** other systems (Windows, consoles). They
@@ -62,8 +63,9 @@ Rejected or deferred:
 - **Recompiling the unpatched original** (`*.bak`): rejected by D1. It
   would mean re-implementing every Wine fix the patcher already makes, and
   the oracle would run different bytes from the recompiled build.
-- **Manual decompilation** (readable source): not the goal; 6–12 months
-  more and legally harder; out of scope.
+- **Manual decompilation of the whole game** (readable source): not the goal;
+  6–12 months more and legally harder; out of scope (D15 covers only the hot
+  routines).
 - **Emulation** (Box86, Wine on ARM) as the product: not a recompilation;
   kept only as a test tool (Unicorn, `tests/emu/`).
 
