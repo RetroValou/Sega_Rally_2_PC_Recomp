@@ -198,8 +198,7 @@ int hal_init(const char *title)
     shot_folder_clear();
 #endif
     /* vitaGL with its shader compiler on the console (needs the user's
-     * ur0:data/libshacccg.suprx); buffer sizes as the owner's
-     * daytona-arcade-recomp sets them */
+     * ur0:data/libshacccg.suprx) */
     vglSetupRuntimeShaderCompiler(SHARK_OPT_UNSAFE, GL_TRUE, GL_TRUE, GL_TRUE);
     vglSetVDMBufferSize(2048u * 1024u);
     vglSetVertexBufferSize(8192u * 1024u);

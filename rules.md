@@ -239,8 +239,7 @@ what is known about the game, with its proof, is in `docs/game/`.
   only into `--fast-inaccuracy` builds. Exact builds and every parity check
   keep the target's code. Such a path is not a « Game HLE » routine (it does
   not leave memory as the lifted code would) and does not count among its 80.
-- **Game HLE (owner, 2026-11-03, on the model of daytona-arcade-recomp's
-  « Coprocessor HLE »; the limit raised from 20 to 30, then to 50, by
+- **Game HLE (owner, 2026-11-03; the limit raised from 20 to 30, then to 50, by
   the owner, 2026-11-05, then to 80, owner, 2026-11-09; sr2-patcher's code in
   the target counts like the game's, owner, 2026-11-09).** At most **80** very
   hot routines of the target's x86 code may run as C written from our own

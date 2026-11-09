@@ -38,8 +38,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEST = ROOT / "extern" / "vitagl"
 PATCHES = ROOT / "patches" / "vitagl"
 
-# Pinned sources: a commit, never a branch. The same commits as the owner's
-# daytona-arcade-recomp (built and run on the console there).
+# Pinned sources: a commit, never a branch.
 PINS = {
     "SceShaccCgExt": ("https://github.com/bythos14/SceShaccCgExt.git",
                       "fb0e9d338525b067f3679ab33571323336493cca"),  # 2026-07-29
@@ -53,7 +52,7 @@ PINS = {
 
 # Dear ImGui (MIT): the PS Vita's own screens (platform/vita/ui.cpp: the shader
 # compilation's progress at a first start); sources only, compiled by
-# platform/vita/Makefile. The same commit as daytona-arcade-recomp's menu.
+# platform/vita/Makefile.
 IMGUI = ("https://github.com/ocornut/imgui.git", "f1cc2ae15e53a861a874c3034aae6798fde194ab")  # v1.92.9b
 IMGUI_DEST = ROOT / "extern" / "imgui"
 

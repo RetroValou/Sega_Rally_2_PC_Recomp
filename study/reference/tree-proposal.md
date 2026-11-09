@@ -3,9 +3,9 @@
 A **static recompilation** project for *SEGA RALLY Championship 2* (PC, 1999, 32-bit Windows x86 executable),
 targeting portable C++ with a per-platform porting layer (PC, Switch, others).
 
-This document describes the **target directory tree** and the rules that go with it. It is modelled on
-`daytona-arcade-recomp` (tools and analysis committed, everything derived from the game generated locally
-and ignored by git), adapted to a PC executable. It builds on the study notes taken from `sr2-patcher`
+This document describes the **target directory tree** and the rules that go with it. It keeps
+tools and analysis committed, everything derived from the game generated locally
+and ignored by git, adapted to a PC executable. It builds on the study notes taken from `sr2-patcher`
 (`pairomaniac/sr2-patcher`, MIT license).
 
 **No game source code, project files or build files are needed.** We start from the binaries only:

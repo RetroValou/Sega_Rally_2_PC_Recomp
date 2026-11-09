@@ -1,7 +1,7 @@
 # src/hle — the target's hot routines as C (fast-inaccuracy builds only)
 
 rules.md « Game HLE » and « Readable layer », docs/design.md D13 and D15 (owner,
-2026-11-03, on the model of daytona-arcade-recomp's coprocessor HLE; the cap 20,
+2026-11-03; the cap 20,
 then 30 and 50 on 2026-11-05, **80** since 2026-11-09, sr2-patcher's code in the
 target counted like the game's): compiled only into the fast-inaccuracy builds;
 each checked call by call against its lifted code before it ships, and kept

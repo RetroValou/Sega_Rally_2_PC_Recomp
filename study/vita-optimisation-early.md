@@ -27,7 +27,7 @@ the drawing is now the larger part. 60 fps needs step + drawing under 16.7 ms.
    shown removable (`0x452570`, `0x46cfc0`, ~4.8 ms) on another core, `db40` dropped
    in the race; free and exact: `--release` (LTO, never measured on the console),
    the hot functions linked together.
-   **Done on the PC (2026-11-03, owner: daytona's model, limit 20):** the game HLE
+   **Done on the PC (2026-11-03, owner: limit 20):** the game HLE
    (rules.md « Game HLE », src/hle/README.md): exe `0x478390`, `0x477700`, `0x4785a0`;
    MGameGL `0x1000c5f0`, `0x1000c850`, `0x10003e30`, `0x10003bf0`; each checked call by
    call against the lift (0 differ over arcade and SALU) and the traces equal with it
@@ -69,7 +69,7 @@ normal build only if they keep the same results by construction and pass their c
 
 By module: exe 65.1 ms, MGameGL 7.4, MGInput 2.9, MGameD3D 1.2 (own time). 576
 functions run, 22 408 calls a frame; the top 10 hold 48 % of the time, the top 50
-73 %: unlike daytona's flat profile, **a few routines are worth rewriting**.
+73 %: **a few routines are worth rewriting**.
 
 The catch-up explains the leverage: with S the step and D the rest, a frame holds
 about n = D / (16.7 − S) steps. S = 12.4 and D = 24 give 5.6, capped at 5 (measured
@@ -105,8 +105,7 @@ D ≈ 20.3): a frame ≈ D / (1 − S/16.7) ≈ 27 ms, about 36 fps; to measure 
 `0x478390` is the best candidate there is. Measured with opponents: no write outside
 the stack, no RNG, no import, stack and x87 balanced, 451 guest reads a call. It only
 hands back an answer, in eax and in its caller's frame. Rewritten in C with values in
-locals and the same `double` arithmetic, results stay bit-equal, as daytona's HLE
-(≤ 10 routines, each kept only with a measured gain). Its answer is awaited: this is
+locals and the same `double` arithmetic, results stay bit-equal. Its answer is awaited: this is
 for **speed, not for another core**.
 Then, by their own time: `0x477700` 2.60 ms, `0x004036e0` 2.57, `0x004785a0` 1.96,
 `0x00479990` 1.87. Reassess after step 1.
@@ -196,20 +195,6 @@ a step proper is ~12.4 ms; the gap holds what lies between them too.)
 3. **We do not know which guest functions are hot.** "Guest 60 ms" is one
    number. The first task is a per-function profile (A1).
 
-## What daytona did, and what carries over
-
-| daytona-arcade-recomp | here |
-|---|---|
-| Per-core accounting, `perf.log`, block counters per CPU (`--i960-profile`, `--sharc-profile`) | we have frame-level `PROF=1` only: A1 |
-| `--fast-inaccuracy`: checks once per block instead of per instruction, direct RAM access instead of the bus, chunk chaining | B2–B4 (exact) and E (inexact) |
-| LTO (`--release`) so generated code inlines the runtime's small accessors | done: `scripts/build_vita.py --release` (not measured yet) |
-| Geometry on core 1, one frame late, from a snapshot taken at vblank; game-visible state unchanged | C1 at the D3D boundary; C2 (the owner's idea) for the game's own drawing code |
-| Sound worker on core 2 | C3 when the Vita has sound |
-| HLE of at most ten very hot coprocessor routines, each kept only with a measured gain | B6 (the CRT), D (game functions) |
-| Code layout from a profile (chunks cut by measured transfers) | B5 |
-| Pinned vitaGL with release flags (`NO_DEBUG`, shader and layout caches, speed hacks) | F |
-| At most one emulated frame per present: the game slows down instead of skipping | G |
-
 ## A. Measure first
 
 **A1. A sampling profiler of guest functions** (superseded by A3). *Done 2026-11-01:*
@@ -228,8 +213,7 @@ lifted function, so a library routine (memcpy) shows as itself, which is
 what we want. Cost: ~half a day. **Do this before anything in B–E.**
 
 **A3. Per-function probes, time and effects.** *Done 2026-11-02* (owner: find
-the hot graphics and sound code that could leave the game's thread, as
-daytona's HLE list). `platform/common/hotprobe.h` / `.c` (pcrecomp PCR-30),
+the hot graphics and sound code that could leave the game's thread). `platform/common/hotprobe.h` / `.c` (pcrecomp PCR-30),
 `scripts/build_hotprobe.py`, `scripts/build_vita.py --hotprobe`,
 `tools/lifter/probe_effects.py`, `study/tools/hot_report.py`. Two builds:
 - **Time** (console and PC): a counter and a shadow call stack in every lifted
@@ -352,7 +336,7 @@ it into the addressing. Exact; small per access, but there are billions.
 cache and a shared L2: the hot path is spread over the whole binary.
 `-ffunction-sections` is there already; a linker order file built from A1's
 hot list puts the hot functions together, and cold modules could be built
-`-Os`. Exact (where code sits, not what it does), as daytona's SHARC layout.
+`-Os`. Exact (where code sits, not what it does).
 
 **B6. The C runtime natively.** `analysis/exe/library.txt` lists 239 MSVC
 CRT functions of the exe (memcpy, memset, strlen, `_ftol`, the math
@@ -382,8 +366,7 @@ game's thread. Not yet run on the console. `src/dx6`
 already turns the game's calls into neutral commands (`src/hal`). They go
 into a frame's command list; a render thread on core 1 owns the GL context
 and does what `d3d.c` and vitaGL do now: transforms, lighting, fog,
-clipping, texture conversion, submission, present. One frame late, as
-daytona's geometry: the game draws frame N+1 while core 1 renders N.
+clipping, texture conversion, submission, present. One frame late: the game draws frame N+1 while core 1 renders N.
 Synchronisation only where the game reads the picture back (Lock of the
 back buffer: menus, Title; few in a race) and at present. The game's state
 cannot change (no guest code moved): exact. Gain: the 8–9 ms of our
@@ -414,9 +397,9 @@ only after the step fits its budget (section « Where the time goes »).
 **C3. Sound mixing on core 2** (`src/dx6/dsound.c`'s mixer is already the
 platform's audio thread: pin it), once `hal_audio_open` exists on the Vita.
 
-## D. Hot game functions natively (HLE), the daytona way
+## D. Hot game functions natively (HLE)
 
-Daytona's rule: at most ten routines, each replaced only with a measured
+The rule: at most ten routines, each replaced only with a measured
 gain, each checked to give the same results. Here: A1's top functions of
 the step (likely vector/matrix maths in MGameGL and the exe, collision,
 the car physics' inner loops) rewritten in C from what they compute, with
@@ -436,17 +419,14 @@ could go behind it, each giving up exactness on purpose (replays measured
   NEON's own estimates);
 - `-ffast-math` on the lift only (reassociation, no NaN/Inf care);
 - no `g_cur_func`/`RECOMP_ENTER` bookkeeping, no flag spill at calls;
-- the lockstep checks daytona dropped per instruction have no equivalent
-  here (we have no per-instruction check), so the gain comes from the
-  maths above.
+- the gain comes from the maths above.
 Only after A1 shows the floating point hot.
 
 ## F. vitaGL
 
-Pin it (daytona's setup_vitagl: fixed commits, built into
+Pin it (fixed commits, built into
 `extern/`) and take its release flags where our renderer allows: `NO_DEBUG`,
-the shader cache and the vertex layout cache are safe; daytona refused
-`DRAW_SPEEDHACK`, and our renderer uses a framebuffer object and
+the shader cache and the vertex layout cache are safe; our renderer uses a framebuffer object and
 `glReadPixels` (readbacks), which some speed hacks assume absent: check
 each against `platform/gl/gfx_gl.c`. Also: no readback at all in a race
 (already true), textures written in place instead of `glTexImage2D`
@@ -455,8 +435,8 @@ re-uploads.
 ## G. When the Vita cannot keep up
 
 The original catches up to 5 steps per drawn frame; on a slow machine this
-is the death spiral we see. Daytona runs at most one emulated frame per
-present: the game slows down instead. Here that is a change of pacing,
+is the death spiral we see. Running at most one step per
+present would slow the game down instead. Here that is a change of pacing,
 which changes the game's state (docs/game/runtime.md), so an
 **enhancement** (off by default, rules.md « Enhancements »): a cap of one
 or two steps per drawn frame. At 18.7 ms a step plus ~10 ms of drawing it
