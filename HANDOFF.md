@@ -151,6 +151,11 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   too). platform/vita/log.c writes the log from a core-2 thread (`log_sync=1` to undo). On the card:
   ux0:/sr2_diag.vpk 5bbb73cb… (hot probe + bench, with it): to run on bench champ10_1.
 
+- Graphics against logic (owner): study/graphics-vs-logic.md. The hot probe tags each function's
+  calls under the step or not (SR2HP_TAG; frame_split.py); 1 444 functions under the step only
+  (2.45 ms on the console), 353 outside only (~7 ms without the harness), 214 both. Outside the step
+  is not graphics only (0x47bed0's writes are read by the step). Pass 2 (effects + drop runs) to do.
+
 **Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
 champ10_1 run7 against run6).
 

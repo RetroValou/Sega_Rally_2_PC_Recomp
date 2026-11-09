@@ -327,8 +327,10 @@ static void *run(void *arg)
  * (lockstep), so the PC can say what a console's slow frame does more of
  * (study/tools/call_spikes.py). Called by the game's thread at each bench
  * frame's end; calls of other threads in that span count too. */
+static void tag_frame(uint32_t step);
 void sr2hp_frame_calls(uint32_t step)
 {
+    tag_frame(step);
     static int on = -1;
     static uint32_t from, to, *prev, cap;
     static FILE *out;
@@ -366,6 +368,74 @@ void sr2hp_frame_calls(uint32_t step)
     }
     if (step == to)
         fflush(out);
+}
+
+/* Which functions serve the simulation and which only the rest of the frame
+ * (owner, 2026-11-09: « the routines that could serve the graphics and not
+ * the game's logic »). Over the steps of SR2HP_TAG=from-to, each lifted
+ * function's calls are counted twice: under the simulation step (exe
+ * 0x470fd0 on the shadow stack, rules.md #21) and on a thread that runs the
+ * step, outside it (the drawing walk, the HUD, the frame's own code). A
+ * function at depth > d while the step was entered at depth d is under it:
+ * reaching that depth overwrote the stack slot d, so a slot still holding the
+ * step is the step still running. Written at exit to SR2HP_TAG_OUT (default
+ * hotprobe_tag.txt): T <module> <va> <under the step> <outside it>. Calls of
+ * other threads (sound) are left out. */
+volatile int sr2hp_tag_on;
+static sr2hp_rec *step_rec, *gate_rec;
+static uint32_t tag_from, tag_to, tag_asked;
+
+void sr2hp_tag(sr2hp_rec *r, sr2hp_ctx *c, uint32_t depth)
+{
+    if (!step_rec && r->va == 0x470FD0u && !strcmp(r->mod, "exe"))
+        step_rec = r;
+    if (!gate_rec && r->va == 0x4287F0u && !strcmp(r->mod, "exe"))
+        gate_rec = r;
+    /* a step is 0x470fd0 called by the frame gate (rules.md #21); its other,
+     * nested calls are ordinary calls (under the step or not) */
+    if (r == step_rec && depth > 0 && depth <= SR2HP_DEPTH && gate_rec && c->stack[depth - 1] == gate_rec) {
+        c->step_depth = depth + 1;
+        r->in_step++;
+        return;
+    }
+    if (!c->step_depth)
+        return;                         /* a thread that never ran the step */
+    const uint32_t d = c->step_depth - 1;
+    if (depth > d && d < SR2HP_DEPTH && c->stack[d] == step_rec)
+        r->in_step++;
+    else
+        r->out_step++;
+}
+
+static void tag_dump(void)
+{
+    const char *n = getenv("SR2HP_TAG_OUT");
+    FILE *f = fopen(n && *n ? n : "hotprobe_tag.txt", "w");
+    if (!f)
+        return;
+    fprintf(f, "# steps %u-%u: module va calls-under-the-step calls-outside-it (the game's thread)\n", tag_from, tag_to);
+    for (sr2hp_rec *r = recs; r; r = r->next)
+        if (r->in_step || r->out_step)
+            fprintf(f, "T %s 0x%08x %u %u\n", r->mod, r->va, r->in_step, r->out_step);
+    fclose(f);
+}
+
+/* the harness's frame end (sr2hp_frame_calls): the tagging on within the range */
+static void tag_frame(uint32_t step)
+{
+    if (!tag_asked) {
+        tag_asked = 1;
+        const char *t = getenv("SR2HP_TAG");
+        if (!t || sscanf(t, "%u-%u", &tag_from, &tag_to) != 2 || tag_to < tag_from)
+            tag_from = 1, tag_to = 0;
+        else
+            fprintf(stderr, "[hot] each function's calls under the step and outside it, steps %u-%u\n", tag_from, tag_to);
+    }
+    if (tag_to < tag_from)
+        return;
+    sr2hp_tag_on = step + 1 >= tag_from && step < tag_to;
+    if (step == tag_to)
+        tag_dump();
 }
 
 void sr2hp_start(void)

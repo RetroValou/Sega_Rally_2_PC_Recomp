@@ -37,6 +37,7 @@ typedef struct sr2hp_rec {              /* one lifted function, per module */
     uint32_t calls_seen;                /* calls at the sampler's last report */
     uint32_t fself, fincl, fmark;       /* the sampler's, in the frame being drawn */
     uint32_t sself, sincl;              /* summed over the slow frames of the window */
+    uint32_t in_step, out_step;         /* SR2HP_TAG: calls under the simulation step, and on the game's thread outside it */
 #ifdef SR2FX
     uint64_t reads, writes;             /* its own accesses, outside its thread's stack */
     uint64_t stack_writes;
@@ -62,6 +63,7 @@ typedef struct sr2hp_ctx {              /* per guest thread, found through g_rec
     uint32_t depth;                     /* first: host_lite.c reads it (PCR-30) */
     uint32_t no;                        /* the thread's number */
     uint32_t samples;
+    uint32_t step_depth;                /* SR2HP_TAG: the depth at which the step (exe 0x470fd0) was last entered, + 1 */
     sr2hp_rec *stack[SR2HP_DEPTH];
 #ifdef SR2FX
     uint64_t mask;                      /* the roots inside which this thread runs */
@@ -84,6 +86,8 @@ typedef struct {
 extern void *g_recomp_probe_ctx;        /* host_lite.c (PCR-30) */
 void sr2hp_register(sr2hp_rec *r);
 sr2hp_ctx *sr2hp_new_ctx(void);
+extern volatile int sr2hp_tag_on;       /* SR2HP_TAG's step range is running (hotprobe.c) */
+void sr2hp_tag(sr2hp_rec *r, sr2hp_ctx *c, uint32_t depth);
 void sr2hp_start(void);                 /* the sampling thread (sampler.c's entry calls it) */
 void sr2hp_dump(void);                  /* the files, now (harness.c, before its _exit) */
 
@@ -139,6 +143,7 @@ static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
     _hp_f.depth = _hp_c->depth; \
     if (_hp_f.depth < SR2HP_DEPTH) _hp_c->stack[_hp_f.depth] = &_hp_rec; \
     _hp_c->depth = _hp_f.depth + 1; \
+    if (__builtin_expect(sr2hp_tag_on, 0)) sr2hp_tag(&_hp_rec, _hp_c, _hp_f.depth); \
     SR2HP_ENTER_MORE()
 
 #endif
