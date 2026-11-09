@@ -7,6 +7,10 @@
 #include "recomp_types.h"
 #include "recomp_funcs.h"
 
+/* a guest structure of src/game/types.h at a guest address, for a kernel
+ * (docs/readable-layer.md §2): never stored in guest memory */
+#define GP(T, a) ((T *)(void *)ADDR(a))
+
 static inline float hle_f32(uint32_t a)        /* a guest float */
 {
     float f;

@@ -7,10 +7,14 @@
 #include <stddef.h>
 #include <stdint.h>
 
+/* guest memory is also read and written as plain words by the lifted code
+ * and the shims (MEM32): a struct read over it may alias anything */
+#define SR2_GUEST __attribute__((may_alias))
+
 typedef uint32_t gaddr;
 
 /* exe: by computation: exe 0x478390 and 0x4785a0 (registry exe_478390, exe_4785a0) reach a vertex as base + (index << 5) */
-typedef struct ground_vertex {
+typedef struct SR2_GUEST ground_vertex {
     float x;
     uint8_t _0x4[0x4];
     float z;
@@ -21,7 +25,7 @@ _Static_assert(offsetof(ground_vertex, z) == 0x8, "ground_vertex.z");
 _Static_assert(sizeof(ground_vertex) == 0x20, "sizeof ground_vertex");
 
 /* exe: by computation: 0x478390 walks a node's triangles with a stride of 0x20 (registry exe_478390) */
-typedef struct ground_triangle {
+typedef struct SR2_GUEST ground_triangle {
     gaddr vertex_base; /* -> ground_vertex */
     gaddr corner_indices; /* -> u16 */
     gaddr neighbour_edge_1_0; /* -> ground_triangle */
@@ -37,7 +41,7 @@ _Static_assert(offsetof(ground_triangle, neighbour_edge_0_2) == 0x10, "ground_tr
 _Static_assert(sizeof(ground_triangle) == 0x20, "sizeof ground_triangle");
 
 /* exe: by computation: exe 0x478390's first argument (registry exe_478390); its size is not known */
-typedef struct ground_node {
+typedef struct SR2_GUEST ground_node {
     uint8_t _0x0[0x38];
     gaddr triangles; /* -> ground_triangle */
     uint32_t triangle_count;
@@ -53,7 +57,7 @@ _Static_assert(offsetof(ground_node, centre_z) == 0x48, "ground_node.centre_z");
 _Static_assert(offsetof(ground_node, radius) == 0x4c, "ground_node.radius");
 
 /* exe: by computation: the matrix at [0x54de20] (exe symbol current_matrix): 0x479990 reads +0..+0x2c (registry exe_479990); its size beyond is not known */
-typedef struct affine_matrix {
+typedef struct SR2_GUEST affine_matrix {
     float m[3][3];
     float translation[3];
 } affine_matrix;

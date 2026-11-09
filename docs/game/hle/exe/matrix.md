@@ -1,14 +1,21 @@
 # The matrix at [0x54de20] (exe)
 
-Spec of what the routines compute, for the readable layer (rules.md « Readable
-layer » 5, docs/readable-layer.md). Written from our analysis: addresses, offsets
-and the computation in words, no instruction or listing of the target. ✅ on a
-« Computes » means the shim of `src/hle/` written from this description gives
-the lifted code's registers, flags, memory and x87 window call by call
-(`GAMEHLE=check`) over the runs its « Check » names. The registry line:
-`analysis/hle/registry.toml`.
+What the routines compute ([how to read these pages](../README.md)).
 
 A point through the current matrix and its rotations about one axis.
+
+Kernels (readable layer, 2026-11-09): `src/game/matrix.c` over `affine_matrix`
+(`analysis/exe/structs.toml`), the matrix reached through `current_matrix`
+(exe data symbol 0x54de20). A rotation's angle is the negated argument's low 16
+bits, a signed integer, times the float at 0x4cf3b4 (read from the game, not
+copied), its cosine and sine rounded to float before use
+(`angle_cos_sin`). Rotation about x turns the columns y, z of each row
+(i' = i c - j s, j' = j c + i s); about z, the columns x, y alike; about y the
+columns x, z the other way (x' = x c + z s, z' = z c - x s).
+
+Kernel check (2026-11-09): `GAMEHLE=check` arcade, SALU, probe 0 differ for the
+four (traces/kc9_*); `GAMEHLE=1 FAST=1` probe, menus, arcade, SALU traces and
+shots identical to traces/lf_*, gate 1 24/24 (traces/kf9_*).
 
 ## `exe:0x479990` — `matrix_transform_point`
 
@@ -17,8 +24,6 @@ A point through the current matrix and its rotations about one axis.
 **Calls**: 55 a step 🔶
 
 **Check** ✅: 0 differ: arcade more than 153 308 calls, SALU more than 144 798
-
-**Gain**: —
 
 ## `exe:0x4797b0`, `0x479850`, `0x4798f0` — `matrix_rotate_x`, `matrix_rotate_y`, `matrix_rotate_z`
 

@@ -48,94 +48,38 @@ dense courses at 20-23.6 ms). Core 0 binds; core 1 has 12-18 ms free. 33 of 80 G
 HLE routines (fast builds; src/hle/README.md, their proofs and cores).
 How the game runs there: platform/vita/docs/pipeline.html (French).
 
-## This session (2026-11-09): the readable layer's first task (owner)
+## Where the last session ended (2026-11-09): the readable layer started
 
-Owner's decisions (2026-11-09): the Game HLE cap is **80** (was 50); sr2-patcher's
-code of the target counts in it like the game's; `src/hle/` is split by module and
-subsystem, **one translation unit per module** (`<module>_hle.c` includes its
-`<module>/*.c`); then the registry, its generator, the specs, the names.
-Detail: study/log/2026-11-09.md.
+Owner's decisions: Game HLE cap **80**, sr2-patcher's code counted (`patcher_*` names);
+one translation unit per module; names in full words. Detail: study/log/2026-11-09.md.
 
-Done:
-- The cap raised to 80 (rules.md « Game HLE » and « Readable layer » 3, D13, D15,
-  readable-layer.md, game_hle.h, the registry's header). 33 routines today:
-  game_hle.h's lists hold 33 entries (exe 19, MGameGL 11, MGameD3D, MGInput, Title);
-  the README said 32 and its « Which core » pass 31 (both miscounts).
-- `src/hle/` split (src/hle/README.md « Files »): `exe/` (exe_shim.h, terrain, matrix,
-  visibility, bg, crt, grid, objects, fade, sprites), `MGameGL/` (gl_shim.h, lighting,
-  cull, lighting_defer, mesh, widescreen), `MGameD3D/draw.c`, `MGInput/pad.c`,
-  `Title/bgrow.c`; each `<stem>_hle.c` keeps its table and includes them. Code moved,
-  not changed: 45 objects (5 modules × Linux GAMEHLE=1, check, +WORK, +FAST, check+FAST,
-  +FAST+WORK; Vita FAST, +PROF, +WORK) identical to the single-file build's, function
-  by function and .rodata/.data/.bss (objdump), so no run was needed. The Makefiles'
-  HLE objects now depend on `src/hle/<stem>/*`.
-- The registry `analysis/hle/registry.toml` filled: 33 routines (30 the game's, 3
-  sr2-patcher's), fields origin, file, spec, weight added; `[[outside]]` for D14's
-  bg_63b030. Only measured values in check/weight/gain (rule 13); estimates (🔶) stay
-  in the specs.
-- `tools/hle/gen_registry.py` writes game_hle.h's `SR2_HLE_LIST(va)` per module and the
-  README's routines and « Which core » tables (between markers), checks each module's
-  hle_table against the registry; `--check` in CI (rules.md #27 updated). The new
-  header gives the same objects: 3 lift files (exe, MGameGL, Title) and the 45 HLE
-  objects identical function by function to the old header's.
-- Specs: docs/game/hle/ (one page per subsystem, index with the checks over several
-  routines): the README's long rows and check history moved there; the README keeps
-  the files, the generated tables and the D14 sections.
-- `hle_common.h` split into `hle_helpers.h` and `hle_dispatch.h` (it includes both): the
-  45 HLE objects identical per function.
-- The 33 routines named (owner validated the list; words in full, sr2-patcher's code
-  `patcher_*`): `analysis/{exe,MGameGL,MGameD3D,MGInput,Title}/symbols.toml` (the four
-  DLL files new), proof = the shim's check against its spec; the registry's `name`, the
-  README table and the spec headings carry them. No tool reads symbols.toml: nothing
-  generated changes.
-- sr2-patcher's licence checked (MIT, v0.9.1): rewriting its routines is allowed, its
-  notice must ship with a binary. THIRD_PARTY.md's row said « No code lifted yet »
-  (stale since its code is part of the target); rewritten. The Vita's vpk now carries
-  `licenses/pcrecomp.txt` and `licenses/sr2-patcher.txt` (only imgui's before, though
-  THIRD_PARTY.md said pcrecomp's notice ships). Still not shipped there: the notices of
-  math-neon (MIT), vitaGL/vitaShaRK (LGPL-3.0), SceShaccCgExt (GPL-3.0): the owner's call
-  before any public vpk.
-- Naming data from proof: docs/readable-layer.md §4a (by computation, by trace
-  correlation, by intervention; second-hand is a lead).
-- First structs (readable-layer §5 step 2): `analysis/exe/structs.toml` (ground_vertex,
-  ground_triangle, ground_node, affine_matrix; every field proved by computation from
-  the checked terrain/matrix shims), `exe` data symbol `current_matrix` (0x54de20);
-  `tools/structs/gen_types.py` → `src/game/types.h` (offsetof/sizeof asserts), unit
-  test `types` (ctest 5/5), `--check` in CI. With it check_paths.py passes again (0
-  missing paths).
-- The check's per-routine counters raised to 80 (were 32: a module past 32 routines
-  would alias). Check build of the day's src/hle (before the matrix kernel): probe,
-  menus, arcade, SALU 0 differ but the known « ecx only » of 0x1000d440/db40
-  (traces/hc9_*).
-- Every reference to the owner's other recompilation project removed (owner), study/ included.
-- Found: check_paths.py has failed CI since 152442c (paths the rules name before they
-  exist: src/game/types.h, tools/structs/gen_types.py); 4 left, they come with step 5
-  of TODO.md « NOW ».
+Done, each proved without a behaviour change (HLE objects identical function by
+function over 9 Linux/Vita configurations, or a check run):
+- `src/hle/` split by module and subsystem (README « Files »); `hle_common.h` into
+  `hle_helpers.h` + `hle_dispatch.h`; the check's counters sized to 80.
+- `analysis/hle/registry.toml`: the 33 routines (30 game, 3 patcher), named in
+  `analysis/<module>/symbols.toml`. `tools/hle/gen_registry.py` generates game_hle.h's
+  lists and the README's tables (`--check` in CI). Specs: `docs/game/hle/`.
+- First structs (`analysis/exe/structs.toml`) and `src/game/types.h`
+  (`tools/structs/gen_types.py`, unit test `types`); naming data from proof:
+  docs/readable-layer.md §4a.
+- sr2-patcher is MIT: rewriting it is allowed; its and pcrecomp's notices now ship in
+  the vpk. Not shipped yet: math-neon, vitaGL/vitaShaRK (LGPL), SceShaccCgExt (GPL)
+  notices — the owner's call before any public vpk.
+- References to the owner's other recompilation project removed.
+- Check build (traces/hc9_*): probe, menus, arcade, SALU 0 differ but the known
+  « ecx only » of MGameGL 0x1000d440/db40.
 
-## Where the last session ended (2026-11-07)
+- The first kernels: `src/game/matrix.c` (0x479990 and the three rotations), called by
+  their shims in `src/hle/exe/matrix.c`. Check arcade/SALU/probe 0 differ (traces/kc9_*);
+  fast build probe, menus, arcade, SALU traces and shots identical to traces/lf_*, gate 1
+  24/24 (traces/kf9_*). Console not measured.
 
-Done (each checked on Linux; details study/log/2026-11-07.md):
-- champ10_1 run6 read (traces/vita_probe_2026-11-07): 19.50 → 18.35 ms, the freeze fix
-  holds on the console (course 1 24.9 → 19.7 ms); the heavy frames ranked and whether
-  each can move to core 1 or 2 (study/vita-optimisation.md « champ10_1 run6 »).
-- `freeze_kb` 8 MB by default (the store was full from step ~10 800, 146 meshes refused).
-- MGameGL 0x1000d440's lit branches as Game HLE (same slot): check champ10_1 3.75 M
-  calls, differences ecx alone (the check report's new `ecx only` count); GAMEHLE=1
-  champ10_1, arcade, SALU, probe, menus traces and shots identical, gate 1.
-- TODO.md, study/vita-optimisation.md (an « early » file for the old plans), this file
-  (its 2026-11-01..07 narrative moved to study/findings.md), study/wip.md,
-  platform/vita/README.md (the two apps' commands, the work counters) and
-  src/hle/README.md (the hot probe with the HLE, the check's `ecx only`) cleaned (owner).
-- Corrected: the run6 claim that the sampler charges the last lifted function entered
-  was wrong (calls restore g_cur_func); 0x10005dd0's sampler share is open ❓.
+On the card (built from 2c365ce): ux0:/sr2.vpk ab5c9fe5… (release, fast),
+ux0:/sr2_diag.vpk 3785a10d… (fast, prof probe, bench + work counters); bench `champ10_1`.
 
-On the card (sha256 checked, built from 2c365ce): ux0:/sr2.vpk ab5c9fe5… (release,
-fast) and ux0:/sr2_diag.vpk 3785a10d… (fast, light prof probe, bench + work counters);
-the bench is `champ10_1`.
-
-**Next (2026-11-09):** TODO.md « NOW — the readable layer »; then « NEXT SESSION »: the owner's champ10_1 run7 against run6
-(`vita_bench.py diff champ_run6 run7`, `work run7`), then a hot-probe bench, then the
-heavy frames (course 2's sprite pass first).
+**Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
+champ10_1 run7 against run6).
 
 ## What not to re-propose
 

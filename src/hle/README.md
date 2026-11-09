@@ -1,55 +1,32 @@
 # src/hle — the target's hot routines as C (fast-inaccuracy builds only)
 
-rules.md « Game HLE » and « Readable layer », docs/design.md D13 and D15 (owner,
-2026-11-03; the cap 20,
-then 30 and 50 on 2026-11-05, **80** since 2026-11-09, sr2-patcher's code in the
-target counted like the game's): compiled only into the fast-inaccuracy builds;
-each checked call by call against its lifted code before it ships, and kept
-unless the console measures it slower (owner, 2026-11-06: a small or
-unmeasurable gain is enough). Written from what each routine computes; no
-instruction of the game is copied here. The list is `analysis/hle/registry.toml`.
+The Game HLE shims: rules.md « Game HLE » and « Readable layer », design D13
+and D15. At most 80 routines (sr2-patcher's code counted), each checked call by
+call against its lifted code, kept unless it makes the console slower. Written
+from what each routine computes; nothing of the game is copied. The list is
+`analysis/hle/registry.toml`; what each computes, `docs/game/hle/`.
 
-- `game_hle.h`: forced into each module's lift (`-include`) with `SR2_GAME_HLE`.
-  It defines pcrecomp's entry hook `RECOMP_ENTER_EXTRA(va)`: for an address of
-  the module's list (`SR2_HLE_HAS`) the machine goes to the module's dispatcher
-  (`sr2_hle_exe()`, `sr2_hle_MGameGL()`, ...), which runs the routine and
-  returns 1 (the lifted function returns at once), or declines (0) and the
-  lifted code runs. `va` is a constant in every lifted function, so the test
-  folds away in all the others.
-- `<stem>_hle.c`: a module's table and dispatcher; it includes the module's
-  files `<stem>/*` (« Files » below): **one translation unit per module**
-  (owner, 2026-11-09). A DLL's file is linked into that DLL's own object (its
-  `BASE_<stem>`), and only a DLL with such a file gets the header (the build's
-  `-DSR2_HLE_MODULE_<stem>` keeps the modules' addresses apart: every DLL's are
-  `0x1000xxxx`).
-- `hle_common.h` (`hle_helpers.h`, `hle_dispatch.h`): the helpers and the dispatcher `HLE_DISPATCH`. With
-  `SR2_GAME_HLE_CHECK` each call runs the routine, puts the machine back, runs
-  the lifted code and compares registers, flags, MXCSR, the x87 window, the xmm
-  registers and the frames' memory; the lifted result is kept;
-  `[hle] <stem> check: N calls, D declined, B differ` in the log (at powers of
-  two and every 2^20 calls: the game ends in `_exit`), per routine `calls/differ`
-  and, when some differ in ecx alone, `(ecx only N)` (the draw counter of a
-  routine whose device call the check runs twice, 0x1000d440 / 0x1000db40).
-
-Routines: 32 of 50. Each is provisional until the console measures its gain
-(TODO.md « NEXT SESSION »); one is removed only when it makes the game slower
-(rules.md « Game HLE », owner 2026-11-06).
+- `game_hle.h`, forced into each module's lift: pcrecomp's entry hook sends an
+  address of the module's list (`SR2_HLE_HAS`) to the module's dispatcher, which
+  runs the routine (the lifted function returns at once) or declines (the
+  lifted code runs).
+- `<stem>_hle.c`: a module's table and dispatcher, including its `<stem>/*`;
+  a DLL's is linked into that DLL (`BASE_<stem>`, `-DSR2_HLE_MODULE_<stem>`).
+- The check (`SR2_GAME_HLE_CHECK`, `hle_dispatch.h`): each call runs natively,
+  the machine is put back, the lifted code runs and everything is compared; the
+  lifted result is kept. Log: `[hle] <stem> check: N calls, D declined, B
+  differ`, per routine `calls/differ` and `(ecx only N)` (0x1000d440 and
+  0x1000db40 draw and count twice under the check).
 
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
-(`GAMEHLE=check` for the check); the Vita's `FAST=1`
-(`scripts/build_vita.py --fast-inaccuracy`). The hot probe builds with them
-(`--hotprobe --fast-inaccuracy`: `SR2_HLE_AFTER_PROBE`, the probe's entry first).
+(`GAMEHLE=check` for the check); the Vita `scripts/build_vita.py
+--fast-inaccuracy`; with the hot probe `--hotprobe --fast-inaccuracy`.
 
 ## Files
 
-One folder per module, one file per subsystem, named as the readable kernels
-of `src/game/` will be (D15: `exe/terrain.c` here, `terrain.c` in `src/game/`
-once its first kernel exists).
-The subsystem files are included by their module's `<stem>_hle.c` in the order
-of their dependencies and never compiled alone: everything stays `static`, the
-compiler sees what it saw before the split (2026-11-09: every object of the
-nine Linux and Vita configurations identical function by function, code and
-data, to the single-file build's).
+One folder per module, one file per subsystem, named as its kernels in
+`src/game/` (`exe/matrix.c` here, `matrix.c` there). The files are included by
+their module's `<stem>_hle.c` and never compiled alone.
 
 | file | what |
 |---|---|
@@ -95,10 +72,10 @@ Routines: **33 of 80** (the game's 30, sr2-patcher's 3). One line each; the rest
 | `exe:0x454360` | `grid_snap_point` | a point of the grid pass put on the 8-unit grid | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
 | `exe:0x454500` | `grid_pass` | the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
 | `exe:0x4547b0` | `grid_pass2` | the second grid pass (0x454500's sibling): up to 0x12b items of 0x60 bytes | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
-| `exe:0x4797b0` | `matrix_rotate_x` | the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
-| `exe:0x479850` | `matrix_rotate_y` | the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
-| `exe:0x4798f0` | `matrix_rotate_z` | the matrix at [0x54de20] turned by the negated angle: columns +0/+4 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
-| `exe:0x479990` | `matrix_transform_point` | a point through the matrix at [0x54de20] (3x3 then translation), outputs as floats | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
+| `exe:0x4797b0` | `matrix_rotate_x` | the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | `src/game/matrix.c:matrix_rotate_x` | 0 |
+| `exe:0x479850` | `matrix_rotate_y` | the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | `src/game/matrix.c:matrix_rotate_y` | 0 |
+| `exe:0x4798f0` | `matrix_rotate_z` | the matrix at [0x54de20] turned by the negated angle: columns +0/+4 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | `src/game/matrix.c:matrix_rotate_z` | 0 |
+| `exe:0x479990` | `matrix_transform_point` | a point through the matrix at [0x54de20] (3x3 then translation), outputs as floats | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | `src/game/matrix.c:matrix_transform_point` | 0 |
 | `exe:0x45d4a0` | `near_models_draw` | the models of the 128 slots near a point (x/z) drawn | [exe/objects.c](exe/objects.c) | [exe/objects.md](../../docs/game/hle/exe/objects.md) | — | 0 |
 | `exe:0x46cfc0` | `object_items_draw` | an object's item list: each item through its draw path and 0x4810b0, then 0x46cec0 | [exe/objects.c](exe/objects.c) | [exe/objects.md](../../docs/game/hle/exe/objects.md) | — | 0 |
 | `exe:0x454cf0` | `sprites_draw` | a pass's screen-space sprites (three XYZRHW vertices each): projected, tested, drawn by the 2D device | [exe/sprites.c](exe/sprites.c) | [exe/sprites.md](../../docs/game/hle/exe/sprites.md) | — | 0 |
@@ -198,11 +175,8 @@ first and last rows) into a texture, drawn as one quad stretched over the
 target at the lock's Unlock; the lock's memory is not written or uploaded.
 Rules.md « Graphics that give up authenticity »; it does not count among the 80.
 
-Proof (Linux, build/linux vs build/linux_hle, 2026-11-04): menus, probe, arcade
-at 640x480: traces equal and every shot 0 px different from traces/gc_*; menus
-at 1280x720 and 1024x768 (SR2.CFG put by a test scenario) with a title shot:
-traces equal, the title RMSE 0.19 % / 0.38 % (368 / 1 388 pixels over 3 %, the
-GPU's filtering against the CPU Blt's), the other shots 0 px.
+Proof (2026-11-04): traces equal; shots 0 px different at 640x480; the title
+RMSE 0.19 % / 0.38 % at 1280x720 / 1024x768 (the GPU's filtering), others 0 px.
 
 ## Not Game HLE: MGameGL's lighting on the render thread (D14)
 
@@ -218,6 +192,5 @@ their order: the same bits. Not written any more: the lights' weights (+0x38),
 the turned normal at [BASE+0x12960], the vertex pointers at BASE+0x129a0.
 Switch: `defer_light` (options.txt / SR2_OPT_DEFER_LIGHT=0).
 
-Proof (Linux, build/linux_hle, 2026-11-04): arcade (with and without
-SR2_GFX_THREAD=1), SALU, probe, menus: traces equal to traces/gc_* and every
-shot 0 px different; the same with SR2_OPT_DEFER_LIGHT=0.
+Proof (2026-11-04): arcade (with and without the render thread), SALU, probe,
+menus: traces equal and shots 0 px different, with the switch on and off.

@@ -63,7 +63,11 @@ def generate(structs):
              " * analysis/<module>/structs.toml: do not edit; every field there carries its proof.",
              " * A gaddr is a 32-bit guest address, never a host pointer. */",
              "#ifndef SR2_GAME_TYPES_H", "#define SR2_GAME_TYPES_H", "#include <stddef.h>",
-             "#include <stdint.h>", "", "typedef uint32_t gaddr;", ""]
+             "#include <stdint.h>", "",
+             "/* guest memory is also read and written as plain words by the lifted code",
+             " * and the shims (MEM32): a struct read over it may alias anything */",
+             "#define SR2_GUEST __attribute__((may_alias))", "",
+             "typedef uint32_t gaddr;", ""]
     for s in structs:
         n = s["name"]
         if not NAME.match(n):
@@ -71,7 +75,7 @@ def generate(structs):
         fields = sorted(s.get("field", []), key=lambda f: f["offset"])
         size = s.get("size", 0)
         lines.append(f"/* {s['_module']}: {s['proof']} */")
-        lines.append(f"typedef struct {n} {{")
+        lines.append(f"typedef struct SR2_GUEST {n} {{")
         at, seen, asserts = 0, set(), []
         for f in fields:
             fn, off = f["name"], f["offset"]

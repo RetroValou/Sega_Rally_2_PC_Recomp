@@ -68,8 +68,12 @@ def validate(routines, outside):
             err.append(f"{k}: file src/hle/{r['file']} missing")
         elif not r["file"].startswith(r["module"] + "/"):
             err.append(f"{k}: file src/hle/{r['file']} not in its module's folder")
-        if r["kernel"] and not r["kernel"].startswith("src/game/"):
-            err.append(f"{k}: kernel must be a src/game/ path (file:function)")
+        if r["kernel"]:
+            kf, _, kfn = r["kernel"].partition(":")
+            if not kf.startswith("src/game/") or not kfn:
+                err.append(f"{k}: kernel must be src/game/<file>:<function>")
+            elif not (ROOT / kf).is_file() or not re.search(rf"\b{kfn}\s*\(", (ROOT / kf).read_text()):
+                err.append(f"{k}: kernel {kfn} not found in {kf}")
     if len(routines) > CAP:
         err.append(f"{len(routines)} routines, over the cap of {CAP}")
     vas = {(r["module"], r["va"]) for r in routines}
