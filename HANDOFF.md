@@ -111,8 +111,11 @@ function over 9 Linux/Vita configurations, or a check run):
   to run6, 18.35 → 18.28 ms a frame (neutral), the freeze's store no longer full (0
   refused); study/vita-optimisation.md « champ10_1 run8 ».
 
-On the card (built from 2c365ce): ux0:/sr2.vpk ab5c9fe5… (release, fast),
-ux0:/sr2_diag.vpk 3785a10d… (fast, prof probe, bench + work counters); bench `champ10_1`.
+On the card: ux0:/sr2_diag.vpk e32a63cb… (fast, prof probe, bench + work counters),
+built from 12cfdc8 (the terrain's kernels and caller; the tree also held another
+session's uncommitted hot-probe edits, all under SR2_HOTPROBE, so not in this build);
+ux0:/sr2.vpk ab5c9fe5… (release, fast, from 2c365ce). Bench `champ10_1`: the next run
+measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 
 **Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
 champ10_1 run7 against run6).
