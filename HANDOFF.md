@@ -182,6 +182,14 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   this session's validation overwrote their trace.txt, run.json, events.txt and shots, and its own
   files are now in traces/kd2c_*.
 
+- Heavy maps, lever 4 stage A: the sprite pass's 3D device methods run natively
+  (src/hle/MGameGL/device.c, sr2_hle_gl_method_at; docs/game/hle/exe/sprites.md): check clean,
+  fast traces and shots identical, gate 1. Stage B (items on locals, then the batch) next.
+- Mixed functions read (study/graphics-vs-logic.md « The bridges read »): a view-distance threshold
+  set by the draw (0x418f30 → +0x88 of [0x50afdc]) and used by the step (0x457c50); the particles'
+  ground clamp made only when drawn (0x425170: the pacing dependency's cause); a class's detail
+  level and visibility chosen in its draw method (0x44c430 → 0x449db0).
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

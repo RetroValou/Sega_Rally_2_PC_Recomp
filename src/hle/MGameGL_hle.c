@@ -20,6 +20,7 @@
 #include "MGameGL/lighting_defer.c"
 #include "MGameGL/mesh.c"
 #include "MGameGL/widescreen.c"
+#include "MGameGL/device.c"
 
 static const hle_entry hle_table[] = {
     {0x10003A80u, hle_3a80, sub_10003A80},

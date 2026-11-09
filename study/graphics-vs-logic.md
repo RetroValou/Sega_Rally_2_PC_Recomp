@@ -74,6 +74,34 @@ The bridges, writer → step-side reader (where; reads over the race):
   ground queries made from the frame side, their answers read by the step.
 - **0x452af0 (visibility verdicts) → 0x63b030** (24 k) and → MGameGL's lighting.
 
-Next: for each bridge, a static reading of writer and reader (what the block is), then decide per
+### The bridges read (2026-11-09, night)
+
+1. **0x4d6dd0 is the field +0x88 of the object at [0x50afdc]** (the object at 0x4d6d48) ✅
+   (0x418f30's `fstp [edx + 0x88]` at 0x41909f, edx = [0x50afdc]). The draw side sets it every
+   frame to [[0x50b110] + 0x564c] times a constant of the exe; the step's 0x457c50 (a virtual
+   method, slot 2 of the vtables at 0x49d858 and 0x49dec0) measures the distance from an
+   object's position (+0x30) to a point and, when it is below that field, sets a bit
+   ([0x4a1728]) in the object's flags (+0x2c) and returns 1 ✅. So: **a distance threshold**
+   (🔶 the view or detail distance) set by the drawing and used by the logic to switch objects.
+   Splitting it off costs one store: 0x418f30's last instructions stay on core 0.
+2. **0x425170 → 0x424e90, the particles** ✅ (0x425170 read): it draws one particle (the
+   device's +0xe8 projection, +0xf8 visibility) and, **when the particle is visible (or
+   [0x4d6498] is set), changes the particle itself**: its height (+0x10) clamped to the ground
+   (+0x2c + +0x44) with its vertical speed (+0x20) set to 0, or that speed damped (× a constant).
+   The particle update (step side, 0x424e90) reads them and draws the shared RNG. This is the
+   cause of docs/game/runtime.md « Frame pacing changes the state »: a ground clamp made only for
+   drawn particles. To move the particles' drawing, the clamp (a few operations a particle) stays
+   on core 0.
+
+3. **0x44c430 → 0x449db0** (a class's draw method → its update in the step, which draws the RNG):
+   the draw method writes its object's +0x174 (2: far or hidden, its draw skipped) and +0x220
+   (a level 0 to 4 chosen by the distance to the camera against the same view distance
+   [[0x50b110] + 0x564c], then ±1 by the object's state) ✅ written (read at 0x44c541..0x44c6b0);
+   🔶 a detail level and a visibility state chosen when drawing, read by the logic (which of
+   the two fields 0x449db0 reads: the A blocks at 0x10664870/0x10664850 of arcade's heap, to
+   map to offsets ❓).
+4. 0x4036e0 (≈2.5 KB, x87, calls 0x479be0, 0x403490 and the terrain): not read yet ❓.
+
+Next: the other bridges (0x47b470's heap object, 0x4036e0) read the same way, then decide per root (what the block is), then decide per
 root: graphics only after the bridge is split off (the bridge kept on core 0, the rest moved), or
 logic. Pure graphics already: 0x47c050, MGameGL 0x1000db40, MGameD3D 0x10005170, 0x4810b0, 0x45d4a0.

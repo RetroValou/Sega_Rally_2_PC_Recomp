@@ -37,6 +37,10 @@ extern int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
  * planes read once; -1 when the table could overlap what is read (nothing
  * written); *count the entries tested, *reached one got to the side planes */
 extern int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
+/* MGameGL's device methods 0x1000fa80, 0x10003da0, 0x10003970, 0x10003990, 0x1000f1d0,
+ * 0x1000f160, 0x1000f250 and 0x10003a80, run natively for exe 0x454cf0 (MGameGL/device.c):
+ * va the method, sp its return slot; 1 done, 0 not one of them */
+extern int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
 #endif
 #if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
 #define SR2_NATIVE_BG 1

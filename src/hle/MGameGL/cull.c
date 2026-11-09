@@ -300,12 +300,14 @@ static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
 }
 #endif
 
+static int gl_method_at(uint32_t va, uint32_t sp);   /* device.c */
 static int hle_e30(void)
 {
     const uint32_t sp = g_esp;
 #ifdef SR2_HLE_DIRECT
     sr2_hle_e30_lifted = sub_10003E30, sr2_hle_e30_native = hle_e30;   /* for exe 0x452af0, 0x452570 (gfx_native.h) */
     sr2_hle_e30_verdict = e30_verdict, sr2_hle_e30_batch = e30_batch;
+    sr2_hle_gl_method_at = gl_method_at;        /* the device's small methods, for exe 0x454cf0 (device.c) */
 #endif
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;

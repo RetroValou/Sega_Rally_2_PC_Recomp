@@ -20,6 +20,26 @@
  * pops through the runtime's own primitives, eax as each fnstsw leaves it;
  * the indirect calls' targets looked up once (icall_fn). The flags of the
  * final add esp, 0x6c. */
+/* a method of the 3D device: MGameGL's own routine when it is one of the small methods
+ * device.c runs natively (the same machine after it), else the lifted function */
+static void dev_call(uint32_t va, uint32_t site)
+{
+#ifdef SR2_HLE_DIRECT
+    if (sr2_hle_gl_method_at) {
+        const uint32_t caller = g_cur_func;
+        MEM32(g_esp - 4) = RECOMP_RETADDR;
+        if (sr2_hle_gl_method_at(va, g_esp - 4)) {
+            static int told;
+            if (!told++)
+                fprintf(stderr, "[hle] exe 0x454cf0: the 3D device's methods run natively (MGameGL/device.c)\n");
+            g_cur_func = caller;
+            return;
+        }
+    }
+#endif
+    call_at(g_esp, icall_must(va, site));
+}
+
 #define P_PUSH(v) do { const uint32_t _v = (uint32_t)(v); g_esp -= 4; MEM32(g_esp) = _v; } while (0)
 #define P_AT(o) (g_esp + (uint32_t)(o))
 #define P_FLD(a) fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a))
@@ -101,7 +121,7 @@ static int hle_454cf0(void)
                 P_PUSH(g_eax);
                 P_PUSH(g_ecx);
                 RECOMP_CALL_SITE(0x00454E2Fu);
-                call_at(g_esp, icall_must(MEM32(g_edx + 0xE8), 0x00454E29u));
+                dev_call(MEM32(g_edx + 0xE8), 0x00454E29u);
                 P_FLD(P_AT(0x34));
                 c = FPU_CMP(g_st[0], (double)hle_f32(0x4953B0u));
                 P_FPOP();
@@ -122,7 +142,7 @@ static int hle_454cf0(void)
                     g_ecx = MEM32(g_eax);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454E7Bu);
-                    call_at(g_esp, icall_must(MEM32(g_ecx + 0xF8), 0x00454E75u));
+                    dev_call(MEM32(g_ecx + 0xF8), 0x00454E75u);
                     if (!g_eax)
                         goto next;
                 }
@@ -140,7 +160,7 @@ static int hle_454cf0(void)
                 P_PUSH(g_edx);
                 P_PUSH(g_eax);
                 RECOMP_CALL_SITE(0x00454EA9u);
-                call_at(g_esp, icall_must(MEM32(g_ecx + 0x78), 0x00454EA6u));
+                dev_call(MEM32(g_ecx + 0x78), 0x00454EA6u);
                 P_FLD(P_AT(0x14));
                 c = FPU_CMP(g_st[0], (double)hle_f32(0x49D2B8u));
                 P_FPOP();
@@ -151,7 +171,7 @@ static int hle_454cf0(void)
                 if (far) {                       /* L_454ec1 */
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454EC8u);
-                    call_at(g_esp, icall_must(MEM32(g_ecx + 0x90), 0x00454EC2u));
+                    dev_call(MEM32(g_ecx + 0x90), 0x00454EC2u);
                     g_ecx = MEM32(P_AT(0x84));
                     g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
@@ -159,7 +179,7 @@ static int hle_454cf0(void)
                     P_PUSH(g_ecx);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454EE8u);
-                    call_at(g_esp, icall_must(MEM32(g_edx + 0x88), 0x00454EE2u));
+                    dev_call(MEM32(g_edx + 0x88), 0x00454EE2u);
                     g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
                     P_PUSH(g_edi);
@@ -167,7 +187,7 @@ static int hle_454cf0(void)
                     P_PUSH(g_ecx);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454EFCu);
-                    call_at(g_esp, icall_must(MEM32(g_edx + 0xE8), 0x00454EF6u));
+                    dev_call(MEM32(g_edx + 0xE8), 0x00454EF6u);
                     g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
                     g_ecx = P_AT(0x3C);
@@ -176,19 +196,19 @@ static int hle_454cf0(void)
                     P_PUSH(g_ecx);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454F11u);
-                    call_at(g_esp, icall_must(MEM32(g_edx + 0x78), 0x00454F0Eu));
+                    dev_call(MEM32(g_edx + 0x78), 0x00454F0Eu);
                     g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454F1Fu);
-                    call_at(g_esp, icall_must(MEM32(g_edx + 0x98), 0x00454F19u));
+                    dev_call(MEM32(g_edx + 0x98), 0x00454F19u);
                 } else {                         /* L_454f21 */
                     P_PUSH(g_edi);
                     g_edx = P_AT(0x40);
                     P_PUSH(g_edx);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454F2Eu);
-                    call_at(g_esp, icall_must(MEM32(g_ecx + 0xE8), 0x00454F28u));
+                    dev_call(MEM32(g_ecx + 0xE8), 0x00454F28u);
                     g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_ecx = MEM32(g_eax);
                     g_edx = P_AT(0x3C);
@@ -197,7 +217,7 @@ static int hle_454cf0(void)
                     P_PUSH(g_edx);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454F43u);
-                    call_at(g_esp, icall_must(MEM32(g_ecx + 0x78), 0x00454F40u));
+                    dev_call(MEM32(g_ecx + 0x78), 0x00454F40u);
                 }
                 P_FLD(0x495368u);                /* L_454f43 */
                 g_ebx = MEM32(g_ebp + 0x1C);
@@ -230,7 +250,7 @@ static int hle_454cf0(void)
                 P_PUSH(g_edx);
                 P_PUSH(g_eax);
                 RECOMP_CALL_SITE(0x00454FA3u);
-                call_at(g_esp, icall_must(MEM32(g_ecx + 0x44), 0x00454FA0u));
+                dev_call(MEM32(g_ecx + 0x44), 0x00454FA0u);
                 P_FSTP(P_AT(0x20));
                 g_edx = MEM32(P_AT(0x10));
                 g_eax = MEM32(G_MGAMEGL_DEVICE);
@@ -238,7 +258,7 @@ static int hle_454cf0(void)
                 P_PUSH(g_edx);
                 P_PUSH(g_eax);
                 RECOMP_CALL_SITE(0x00454FB7u);
-                call_at(g_esp, icall_must(MEM32(g_ecx + 0x40), 0x00454FB4u));
+                dev_call(MEM32(g_ecx + 0x40), 0x00454FB4u);
                 P_FSTP(P_AT(0x10));
                 P_FLD(P_AT(0x2C));
                 P_PUSH(g_ecx);
