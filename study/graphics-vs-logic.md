@@ -100,7 +100,13 @@ The bridges, writer → step-side reader (where; reads over the race):
    🔶 a detail level and a visibility state chosen when drawing, read by the logic (which of
    the two fields 0x449db0 reads: the A blocks at 0x10664870/0x10664850 of arcade's heap, to
    map to offsets ❓).
-4. 0x4036e0 (≈2.5 KB, x87, calls 0x479be0, 0x403490 and the terrain): not read yet ❓.
+4. **0x47b470, the scene walk's per-frame reset** ✅ (read): it clears bit 1 of the +0x14 field of
+   every item of an array ([this+0x20], [this+0x18] items of 0x60 bytes: the grid and sprite
+   passes' item format), destroys the nodes of 13 linked lists at [this+0x22d8] (virtual
+   destructor calls: frees on the game's heap) and zeroes [0x5534fc]. The step's 0x47ad20,
+   0x453fb0 and 0x47b530 read those items (the A blocks at 0x12827870..0x128279f0, arcade).
+   🔶 bit 1 is a « seen or drawn this frame » mark the drawing sets and the logic reads.
+5. 0x4036e0 (≈2.5 KB, x87, calls 0x479be0, 0x403490 and the terrain): not read yet ❓.
 
 Next: the other bridges (0x47b470's heap object, 0x4036e0) read the same way, then decide per root (what the block is), then decide per
 root: graphics only after the bridge is split off (the bridge kept on core 0, the rest moved), or

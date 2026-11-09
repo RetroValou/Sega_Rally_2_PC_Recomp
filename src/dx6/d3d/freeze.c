@@ -84,7 +84,8 @@ static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
 typedef struct { uint32_t v, from, to, n; float t; } fd_ent;
 static fd_ent fd_list[FD_MAX];                  /* the game's thread: meshes whose guest colours are stale */
 static uint32_t fd_n;
-static struct { uint32_t deferred, flushed, sent; } fd_stat;
+static struct { uint32_t deferred, flushed, sent, why[8]; } fd_stat;
+static int fd_why;                              /* the reason of the flush under way (d3d_fade_flush_why) */
 
 static int fade_defer_on(void)
 {
@@ -102,15 +103,34 @@ static fd_ent *fd_find(uint32_t v)
     return NULL;
 }
 
+/* the stale mesh holding [v, v + bytes) whole, or NULL */
+static fd_ent *fd_cover(uint32_t v, uint32_t bytes)
+{
+    for (uint32_t i = 0; i < fd_n; i++)
+        if (fd_list[i].v <= v && v + bytes <= fd_list[i].v + fd_list[i].n * 32u && !((v - fd_list[i].v) & 31))
+            return &fd_list[i];
+    return NULL;
+}
+
 /* the colours made in guest memory now, the mesh no longer stale */
 static void fd_apply(fd_ent *e)
 {
     mesh_color_fade(GUEST_W(mesh_vertex, e->v), GUEST(mesh_vertex, e->from), GUEST(mesh_vertex, e->to), e->n, e->t);
     fd_stat.flushed++;
+    fd_stat.why[fd_why & 7]++;
     *e = fd_list[--fd_n];
 }
 
-/* every stale mesh whose vertices meet [lo, hi) made now (the game's thread) */
+/* every stale mesh whose vertices meet [lo, hi) made now (the game's thread); why: who reads
+ * (counted: 0 a draw not frozen, 1 a draw newly frozen, 2 another draw, 3 MGameGL's lit path,
+ * 4 its lifted draw paths, 5 the fade's flagged path, 6 a stage load) */
+void d3d_fade_flush(uint32_t lo, uint32_t hi);
+void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why)
+{
+    fd_why = why;
+    d3d_fade_flush(lo, hi);
+}
+
 void d3d_fade_flush(uint32_t lo, uint32_t hi)
 {
     for (uint32_t i = 0; i < fd_n;)
@@ -223,7 +243,7 @@ static void fz_reset_job(const void *data)       /* the render thread: every cop
 
 static void fz_reset(void)                       /* the game's thread: a stage load */
 {
-    d3d_fade_flush(0, 0xFFFFFFFFu);
+    d3d_fade_flush_why(0, 0xFFFFFFFFu, 6);
     if (fz_next == 1)
         return;
     memset(fz_tab, 0, sizeof fz_tab);
@@ -442,6 +462,10 @@ int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float
 void d3d_fade_flush(uint32_t lo, uint32_t hi)
 {
     (void)lo, (void)hi;
+}
+void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why)
+{
+    (void)lo, (void)hi, (void)why;
 }
 #endif
 

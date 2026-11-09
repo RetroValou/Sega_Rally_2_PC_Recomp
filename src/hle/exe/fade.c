@@ -182,7 +182,7 @@ static int hle_4810b0(void)
 #endif
     if ((eax & 0x4000u) && (MEM8(MEM32(self + 0xC4)) & 4)) {   /* t equal to c1, the flag bit: +0x14 = 0x505050 */
 #ifdef SR2_FREEZE_SCENERY
-        d3d_fade_flush(verts, verts + 32u * n);  /* a handed-over fade's colours first (its +0x10, not +0x14) */
+        d3d_fade_flush_why(verts, verts + 32u * n, 5);  /* a handed-over fade's colours first (its +0x10, not +0x14) */
 #endif
         uint32_t a = verts + 0x14;
         for (;;) {

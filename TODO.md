@@ -16,8 +16,12 @@ after a change.
 3. **Heavy maps, lever 1: exe 0x4810b0's fades on core 1** (colours made at the draw from the fade's
    parameters, the frozen meshes' colour copies gone; core-0 readers flush first): ~2.5-3 ms on
    champ10_1's race 1 (study/vita-optimisation.md « Why champ10_1's first race is heavier »).
-4. **Heavy maps, lever 4: course 2's sprite pass** (NEXT SESSION 3a): 0x454cf0's items without the
-   x87/stack emulation, the projection batched (NEON).
+4. **Heavy maps, lever 4: course 2's sprite pass**: ~~stage A~~ (the 3D device's methods native,
+   2026-11-09: PC incl a call 0.211 → 0.143 ms). Stage B put off: 79 % of the items are drawn
+   (champ10_1: 1.38 M items, 16 % out at the distance test, 5 % at depth or visibility), so a fast
+   path must make whole drawn items, and the check compares the 8 x87 slots, the 8 xmm and the
+   frame window [sp-0x30, sp+0x10): the items but the last would have to leave every slot as its
+   last writer did. Worth it only if the console shows the pass still heavy after stage A.
 5. **Then: the graphics functions as HLE, to move them off core 0** (owner): from
    study/graphics-vs-logic.md's frame-side list, those proven graphics only (effects probe + drop
    runs, pass 2), rewritten and moved to core 1 or 2.

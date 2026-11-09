@@ -20,11 +20,12 @@ static int hle_cce0(void)
                      fn == B + 0xC840u ? 5 : 0;
     uint32_t n = MEM32(list + 0xc);
     WORK_ADD(WK_LIT_VERTS, n);
+    if (!kind || !n || (kind_lights(kind) && !c2d0_ok())) {
 #ifdef SR2_FREEZE_SCENERY
-    d3d_fade_flush(MEM32(list), MEM32(list) + 32u * n);   /* a handed-over fade (exe 0x4810b0) made first: read here */
+        d3d_fade_flush_why(MEM32(list), MEM32(list) + 32u * n, 3);   /* the lifted loop reads the colours */
 #endif
-    if (!kind || !n || (kind_lights(kind) && !c2d0_ok()))
         return 0;
+    }
     const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
 #ifdef SR2_DEFER_LIGHT
     if (GFX_NATIVE_ON("defer_light")) {         /* the vertices whole and unlit; lit where the draw runs */
@@ -42,6 +43,11 @@ static int hle_cce0(void)
             memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);   /* lit below, as before */
         }
     }
+#endif
+#ifdef SR2_FREEZE_SCENERY
+    /* lit here: a handed-over fade of the source (exe 0x4810b0) made first (the lighting reads
+     * +0x10/+0x14); deferred above, it is made where the draw runs (src/dx6 d3d_draw) */
+    d3d_fade_flush_why(MEM32(list), MEM32(list) + 32u * n, 3);
 #endif
     MEM32(sp - 4) = ebp0;                       /* push ebp; mov ebp, esp; sub esp, 0xc */
     MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
@@ -267,7 +273,7 @@ static int hle_db40(void)
     recomp_func_t fn = type == 0xA ? sub_1000D440 : type == 0xB ? sub_1000D320 : type == 1 ? sub_1000D1F0 : sub_1000D290;
 #ifdef SR2_FREEZE_SCENERY
     if (type != 0xA)
-        d3d_fade_flush(0, 0xFFFFFFFFu);        /* lifted draw paths read the colours: every handed-over fade made */
+        d3d_fade_flush_why(0, 0xFFFFFFFFu, 4);        /* lifted draw paths read the colours: every handed-over fade made */
 #endif
     const uint32_t e = g_esp, s = e - 8;        /* add esp, -8; mov [esp], eax; call */
     MEM32(s) = mesh;

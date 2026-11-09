@@ -170,9 +170,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - Mixed functions (owner: frame-side code whose writes the step reads, « both graphics and logic »):
   the effects probe now records each escape's 16-byte block (A lines); build/linux_fx being built.
 
-- Heavy maps, lever 1 done on Linux: exe 0x4810b0's fades made on the render thread for frozen
-  meshes (d3d_fade_defer/flush, fz_mode 5; 63 % of champ10_1's fades), traces and shots identical,
-  gate 1, check clean (docs/game/hle/exe/fade.md « On core 1 »). Console: to measure.
+- Heavy maps, lever 1 done on Linux: exe 0x4810b0's fades made on the render thread
+  (d3d_fade_defer/flush, fz_mode 5, fd_apply for MGameGL's lit path; 93 % of champ10_1's fades,
+  15 688 of 228 612 left on core 0), traces and shots identical, gate 1, check clean
+  (docs/game/hle/exe/fade.md « On core 1 »). Console: to measure. Lever 4 stage B put off (TODO).
 - Mixed functions, pass 2 (study/graphics-vs-logic.md): the frame side's roots are mostly mixed;
   the bridges named (0x418f30 → 0x457c50 via 0x4d6dd0, 0x47b470 → the step, 0x425170 → the
   particles, 0x4036e0's terrain queries, 0x44c430 → 0x449db0). study/tools/mixed.py.

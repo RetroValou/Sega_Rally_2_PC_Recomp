@@ -50,7 +50,14 @@ copy's comparison would see it). `fade_defer=0` in options.txt turns it off.
 Proof: fast build probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_* /
 lw_champ10_1, gate 1 24/24 (traces/kdf_*); check arcade, SALU 0 differ, champ10_1 trace identical
 to rg_champ10_1 (traces/kd2c_*). champ10_1: 228 612 fades handed over, 143 531 (63 %) made on
-core 1, 87 450 made on core 0 for a reader there. Console: to measure.
+core 1, 87 450 made on core 0 for a reader there, 72 612 of them for MGameGL's lit path.
+Then (2026-11-10) the lit path too: its output array is a copy of its source, so a draw from it
+carries its source's fade (the offset of its part) and the render thread makes it in the job's
+copy before the lighting (fd_apply), or in the frozen copy (fz_mode 5); 0x1000cce0 makes it on
+core 0 only when it lights there or declines; a draw straddling the output makes the source and
+copies it again. Made on core 0 now: 15 688 (draws not frozen 11 809, loads 2 633, newly frozen
+1 114, other 132), the [freeze] line's counts by reader. Proof: traces/khf_* (fast: traces and
+shots identical, gate 1), khc_* (check clean, champ10_1 trace identical). Console: to measure.
 
 ## Notes and earlier checks
 
