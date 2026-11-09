@@ -77,7 +77,8 @@ static void options_template(void)
           "# ckey_fix=1         0: the colour-keyed textures' dark halo at their edges, as before\n"
           "# mipmaps=0          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
           "# mip_bias=-10       their bias in tenths: lower is sharper (the blur further away)\n"
-          "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n", f);
+          "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n"
+          "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n", f);
     fclose(f);
 }
 
@@ -90,6 +91,8 @@ int main(void)
     if (!freopen(PORT_DIR "/sr2.log", "w", stderr))
         sceKernelExitProcess(1);
     setvbuf(stderr, NULL, _IOLBF, 0);
+    void sr2_log_async(void), sr2_log_flush(void);   /* log.c: the card written by a thread of its own */
+    sr2_log_async();
 #ifndef SR2_BUILD_KIND
 #define SR2_BUILD_KIND "make"
 #endif
@@ -153,6 +156,7 @@ int main(void)
     hal_init("SEGA Rally Championship 2");
     if (recomp_host_boot_permissive(EXE)) {
         fprintf(stderr, "[sr2] cannot map %s/%s (copy the game there)\n", GAME_DIR, EXE);
+        sr2_log_flush();
         sceKernelExitProcess(1);
     }
     {                                       /* the Vita's two sizes (resolution.c) */
@@ -163,6 +167,7 @@ int main(void)
     sr2_sampler_start();                    /* the guest functions sampled, when asked (SR2_SAMPLE, PROF) */
     sr2_harness_start();
     int r = (int)recomp_host_run();
+    sr2_log_flush();
     sceKernelExitProcess(r);
     return r;
 }

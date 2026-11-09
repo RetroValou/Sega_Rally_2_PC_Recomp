@@ -138,6 +138,25 @@ The console's answer: sr2_diag 6b59c615… (51d695a + these probes; `--hotprobe 
 --bench`) on the card: its hot probe profiles apart the frames 6 ms over the median of the 8
 before (`SR2HP_SPIKE_REL`, the Vita's default), and bench.csv carries the new columns.
 
+### run11: the isolated peaks are sr2.log's lines (2026-11-09, evening) ✅
+
+The owner's run11 of sr2_diag 6b59c615 (hot probe with SR2HP_SPIKE_REL=6000, the new bench columns;
+traces/vita_probe_2026-11-09/champ_run11, run11_sr2.log, run11_hotprobe.txt): 23 isolated peaks in
+race 1, all at run9's steps. The hot probe's slow-frame profile (windows 6-14): **exe 0x452570 6.11 ms
+own in a peak frame against 1.29** (its native code: the visibility batch), everything else within
+±0.6. In 4 peaks (1436, 2332, 2462, 3810) d3d_draw itself took +7 ms with the same work; in the others
+src/dx6 did not move. What both do once in such a frame: **a line of sr2.log**. stderr is line-buffered
+to ux0: (main.c), so each line is a write to the memory card by the printing thread, here core 0:
+- the diagnostics' NEON self-check (src/hle/MGameGL/cull.c, SR2_DIAG builds) prints at each power of
+  two of the centres checked: 25 lines a run, inside 0x452570's batch;
+- the freeze's « found changed » and « N vertices changed » (src/dx6/d3d/freeze.c, every fast build,
+  release included, up to 32 + 32 lines): 2324 → peak 2332, 2454 → 2462 (fz_frame counts 8 behind).
+Neither is the game's: the original writes no such log. Fix (platform/vita/log.c, exact, nothing on
+screen): stderr's write function replaced by a copy into a 256 KB ring; a thread made by
+pthread_create (core 2, cores.c) writes the ring to the card through the stream's own write. Same
+lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no
+line). sr2_diag 5bbb73cb… on the card; the owner's next bench says whether the peaks are gone.
+
 ## champ10_1 run8 (2c365ce, 2026-11-09) ✅
 
 The owner's bench of the diagnostics app built from 2c365ce (`freeze_kb` 8 MB,

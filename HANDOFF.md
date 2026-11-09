@@ -146,6 +146,11 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - docs/game/hle/README.md « Role in the game »: each routine's role with ✅/🔶/❓ (owner); the open
   ones are study/questions.md #28. src/hle/README.md links it.
 
+- run11 (the console, the probes above): the first race's isolated peaks are sr2.log's lines written
+  to the memory card by core 0 (the diag self-check, the freeze's « found changed », in the release
+  too). platform/vita/log.c writes the log from a core-2 thread (`log_sync=1` to undo). On the card:
+  ux0:/sr2_diag.vpk 5bbb73cb… (hot probe + bench, with it): to run on bench champ10_1.
+
 **Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
 champ10_1 run7 against run6).
 
