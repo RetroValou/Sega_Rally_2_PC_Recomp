@@ -9,8 +9,8 @@ after a change.
 
 ## NEXT, in order (review of 2026-11-09 evening; HANDOFF.md)
 
-1. The owner's console bench of sr2_diag 5bbb73cb (sr2.log from core 2): are race 1's isolated peaks
-   gone? Then a release package with it (the release prints the freeze's lines too).
+1. ~~The console bench of the async log~~ (run12: peaks 23 → 6, the race's edges). A release
+   package with it (the release prints the freeze's lines too).
 2. The check build's stall on champ10_1 at frame 5958 (below): bisect; championship code cannot be
    validated by a check until it is fixed.
 3. exe 0x4810b0's pre-lit fades on core 1 (mesh_color_fade at the draw; TODO « NEXT SESSION » 3b),

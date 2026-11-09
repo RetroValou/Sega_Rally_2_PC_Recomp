@@ -156,6 +156,11 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   (2.45 ms on the console), 353 outside only (~7 ms without the harness), 214 both. Outside the step
   is not graphics only (0x47bed0's writes are read by the step). Pass 2 (effects + drop runs) to do.
 
+- run12 (console, sr2.log from core 2): race 1's isolated peaks 23 → 6 (the six at the race's start
+  and finish), p99 47.0 → 32.1 ms. study/vita-optimisation.md « run12 ».
+- traces/ compressed (owner: clean the disk): the run logs over 100 MB gzipped (50 files), 58 → 13 GB,
+  nothing deleted; read them with zgrep.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

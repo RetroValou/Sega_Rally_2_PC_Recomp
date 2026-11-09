@@ -157,6 +157,15 @@ pthread_create (core 2, cores.c) writes the ring to the card through the stream'
 lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no
 line). sr2_diag 5bbb73cb… on the card; the owner's next bench says whether the peaks are gone.
 
+### run12: the log off core 0, the peaks gone (2026-11-09, night) ✅
+
+sr2_diag 5bbb73cb (log.c), the owner's run12 (traces/vita_probe_2026-11-09/champ_run12, run12_sr2.log).
+`vita_bench.py diff champ_run11 champ_run12 --from 1500 --to 24300`: traces equal; race 1's isolated
+peaks **23 → 6**, p99 of all frames **47.0 → 32.1 ms**, mean 20.21 → 19.94 ms (hot-probe build). The six
+left are the race's edges, not the race: 1432 (its first frame, 210 ms waiting for the render
+thread), 1592 and 1612 (the countdown: programs made on core 1, a heavier step), 5333, 5513-5514 (the
+finish and the results screen's texture).
+
 ## champ10_1 run8 (2c365ce, 2026-11-09) ✅
 
 The owner's bench of the diagnostics app built from 2c365ce (`freeze_kb` 8 MB,
