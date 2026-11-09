@@ -26,7 +26,7 @@ static int hle_45d4a0(void)
     uint32_t eax = MEM32(0x50AFDCu), ecx = MEM32(eax + 0x4c), edx = g_edx;
     int go = 0;
     if (ecx) {
-        const uint32_t st = MEM32(0x50B108u), mode = MEM32(st + 0x38), a54 = MEM32(st + 0x54);
+        const uint32_t st = MEM32(G_RACE_BLOCK), mode = MEM32(st + 0x38), a54 = MEM32(st + 0x54);
         const int six = mode == 6 || mode == 9;
         const uint32_t a = !six ? (mode == 0 ? a54 * 12u + 0x4CF410u : a54 * 36u + 0x4CF4DCu)
                                 : (a54 * 3u + MEM32(st + 0x58)) * 12u + 0x4CF4DCu;
@@ -45,7 +45,7 @@ static int hle_45d4a0(void)
     }
     uint32_t d3 = 0, v3 = 0, m90 = 0, m98 = 0, ma8 = 0, me8 = 0, mf8 = 0, dr = 0, m1c = 0;
     if (go) {                                   /* every method, looked up before anything is written */
-        d3 = MEM32(0x50B114u), v3 = MEM32(d3), dr = MEM32(0x50B124u);
+        d3 = MEM32(G_MGAMEGL_DEVICE), v3 = MEM32(d3), dr = MEM32(0x50B124u);
         if (!dr)
             return 0;
         m90 = MEM32(v3 + 0x90), m98 = MEM32(v3 + 0x98), ma8 = MEM32(v3 + 0xa8), me8 = MEM32(v3 + 0xe8);
@@ -56,7 +56,7 @@ static int hle_45d4a0(void)
     MEM32(E - 0x44) = ebx0, MEM32(E - 0x48) = esi0, MEM32(E - 0x4c) = edi0;
     g_edi = obj;
     if (go) {
-        const uint32_t st = MEM32(0x50B108u), mode = MEM32(st + 0x38);
+        const uint32_t st = MEM32(G_RACE_BLOCK), mode = MEM32(st + 0x38);
         g_ebx = (mode == 6 || mode == 9) ? MEM32(st + 0x58) : ebx0;
         g_esi = st;
         const uint32_t L = L0 - 4, p = MEM32(E + 4);

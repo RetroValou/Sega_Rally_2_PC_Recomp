@@ -15,6 +15,7 @@
 #include "hle_common.h"
 #include "gfx_native.h"
 #include "work.h"
+#include "../game/globals.h"             /* the named data addresses (generated) */
 
 /* the routines, by subsystem (src/hle/README.md « Files »); the order is the
  * order of their dependencies */

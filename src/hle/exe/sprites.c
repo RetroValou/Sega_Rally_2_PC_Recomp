@@ -26,7 +26,7 @@
 #define P_FPOP() fp_pop_impl(g_st, &g_fp_top)
 #define P_FSTP(a) do { const uint32_t _a = (a); const float _v = (float)P_FPOP(); hle_put_f32(_a, _v); } while (0)
 #define P_FSW(c) (g_eax = (g_eax & 0xFFFF0000u) | ((c) == 2 ? 0x4500u : (c) < 0 ? 0x0100u : (c) == 0 ? 0x4000u : 0u))
-#define P_ICALL(off, site) call_at(g_esp, icall_must(MEM32(MEM32(MEM32(0x50B114u)) + (off)), (site)))
+#define P_ICALL(off, site) call_at(g_esp, icall_must(MEM32(MEM32(MEM32(G_MGAMEGL_DEVICE)) + (off)), (site)))
 static int hle_454cf0(void)
 {
     const uint32_t sp = g_esp;
@@ -45,7 +45,7 @@ static int hle_454cf0(void)
         if (!g_eax) {
             g_eax = MEM32(g_ebp + g_edi * 4 + 0x23C) * g_ecx;   /* imul eax, ecx */
             MEM32(P_AT(0x7C)) = (int32_t)g_eax >= 0x12C ? 0x12Bu : g_eax;
-            g_edx = MEM32(0x50B108u);
+            g_edx = MEM32(G_RACE_BLOCK);
             g_eax = MEM32(g_ebp + 0x24);
             g_ecx = MEM32(g_ebp + 0x1C);
             P_PUSH(g_ebx);
@@ -93,7 +93,7 @@ static int hle_454cf0(void)
                 P_FSW(c);
                 if (!((g_eax >> 8) & 0x41u))     /* test ah, 0x41; je: the next item */
                     goto next;
-                g_ecx = MEM32(0x50B114u);
+                g_ecx = MEM32(G_MGAMEGL_DEVICE);
                 g_edx = MEM32(g_ecx);
                 g_eax = g_edi - 0x20;
                 P_PUSH(g_eax);
@@ -114,7 +114,7 @@ static int hle_454cf0(void)
                     g_ecx = MEM32(P_AT(0x2C));
                     MEM32(P_AT(0x70)) = g_edx;
                     MEM32(P_AT(0x74)) = g_eax;
-                    g_eax = MEM32(0x50B114u);
+                    g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = P_AT(0x6C);
                     P_PUSH(g_edx);
                     MEM32(P_AT(0x70)) = g_ecx;
@@ -131,7 +131,7 @@ static int hle_454cf0(void)
                 RECOMP_CALL_SITE(0x00454E8Du);
                 inl_len2(1);
                 P_FSTP(P_AT(0x18));
-                g_eax = MEM32(0x50B114u);
+                g_eax = MEM32(G_MGAMEGL_DEVICE);
                 g_ecx = MEM32(g_eax);
                 g_esp += 4;
                 g_edx = P_AT(0x2C);
@@ -146,21 +146,21 @@ static int hle_454cf0(void)
                 P_FPOP();
                 P_FSW(c);
                 const int far = (g_eax >> 8) & 1u;
-                g_eax = MEM32(0x50B114u);
+                g_eax = MEM32(G_MGAMEGL_DEVICE);
                 g_ecx = MEM32(g_eax);
                 if (far) {                       /* L_454ec1 */
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454EC8u);
                     call_at(g_esp, icall_must(MEM32(g_ecx + 0x90), 0x00454EC2u));
                     g_ecx = MEM32(P_AT(0x84));
-                    g_eax = MEM32(0x50B114u);
+                    g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
                     g_ecx = (g_ecx << 6) + g_ebp + 0x1AC;
                     P_PUSH(g_ecx);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454EE8u);
                     call_at(g_esp, icall_must(MEM32(g_edx + 0x88), 0x00454EE2u));
-                    g_eax = MEM32(0x50B114u);
+                    g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
                     P_PUSH(g_edi);
                     g_ecx = P_AT(0x40);
@@ -168,7 +168,7 @@ static int hle_454cf0(void)
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454EFCu);
                     call_at(g_esp, icall_must(MEM32(g_edx + 0xE8), 0x00454EF6u));
-                    g_eax = MEM32(0x50B114u);
+                    g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
                     g_ecx = P_AT(0x3C);
                     P_PUSH(g_ecx);
@@ -177,7 +177,7 @@ static int hle_454cf0(void)
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454F11u);
                     call_at(g_esp, icall_must(MEM32(g_edx + 0x78), 0x00454F0Eu));
-                    g_eax = MEM32(0x50B114u);
+                    g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_edx = MEM32(g_eax);
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454F1Fu);
@@ -189,7 +189,7 @@ static int hle_454cf0(void)
                     P_PUSH(g_eax);
                     RECOMP_CALL_SITE(0x00454F2Eu);
                     call_at(g_esp, icall_must(MEM32(g_ecx + 0xE8), 0x00454F28u));
-                    g_eax = MEM32(0x50B114u);
+                    g_eax = MEM32(G_MGAMEGL_DEVICE);
                     g_ecx = MEM32(g_eax);
                     g_edx = P_AT(0x3C);
                     P_PUSH(g_edx);
@@ -225,7 +225,7 @@ static int hle_454cf0(void)
                 if ((g_eax >> 8) & 1u)
                     MEM32(P_AT(0x10)) = 0x3DCCCCCDu;
                 g_edx = MEM32(P_AT(0x10));
-                g_eax = MEM32(0x50B114u);
+                g_eax = MEM32(G_MGAMEGL_DEVICE);
                 g_ecx = MEM32(g_eax);
                 P_PUSH(g_edx);
                 P_PUSH(g_eax);
@@ -233,7 +233,7 @@ static int hle_454cf0(void)
                 call_at(g_esp, icall_must(MEM32(g_ecx + 0x44), 0x00454FA0u));
                 P_FSTP(P_AT(0x20));
                 g_edx = MEM32(P_AT(0x10));
-                g_eax = MEM32(0x50B114u);
+                g_eax = MEM32(G_MGAMEGL_DEVICE);
                 g_ecx = MEM32(g_eax);
                 P_PUSH(g_edx);
                 P_PUSH(g_eax);
@@ -322,7 +322,7 @@ next:                                            /* L_45507c */
                     {0xE8, 1, 1, 0, 0x004550B4u}, {0xF0, 1, 0, 0, 0x004550C4u}, {0xE4, 1, 0, 0, 0x004550D4u},
                     {0x124, 1, 0, 0, 0x004550E4u}};
                 for (unsigned k = 0; k < sizeof D2 / sizeof D2[0]; k++) {
-                    g_eax = MEM32(0x50B118u);
+                    g_eax = MEM32(G_MGAMED3D_DEVICE);
                     const uint32_t vt = MEM32(g_eax);
                     if (k & 1)
                         g_edx = vt;
@@ -332,14 +332,14 @@ next:                                            /* L_45507c */
                     P_PUSH(g_eax);
                     call_at(g_esp, icall_must(MEM32(vt + D2[k].off), D2[k].site));
                 }
-                g_eax = MEM32(0x50B118u);
+                g_eax = MEM32(G_MGAMED3D_DEVICE);
                 g_ecx = MEM32(g_eax);
                 P_PUSH(8);
                 P_PUSH(0x1C4u);
                 P_PUSH(g_eax);
                 call_at(g_esp, icall_must(MEM32(g_ecx + 0x94), 0x004550F9u));
                 g_ecx = MEM32(MEM32(g_ebp + 0x1C) + 8);
-                g_eax = MEM32(0x50B118u);
+                g_eax = MEM32(G_MGAMED3D_DEVICE);
                 g_edx = MEM32(g_eax);
                 P_PUSH(g_esi);
                 P_PUSH(g_ecx);

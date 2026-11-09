@@ -16,7 +16,7 @@ static int hle_479990(void)
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    const uint32_t m = MEM32(0x54DE20u), ox = MEM32(sp + 0x10), oy = MEM32(sp + 0x14), oz = MEM32(sp + 0x18);
+    const uint32_t m = MEM32(G_CURRENT_MATRIX), ox = MEM32(sp + 0x10), oy = MEM32(sp + 0x14), oz = MEM32(sp + 0x18);
     MEM32(sp - 4) = g_ebp;                      /* push ebp; push ebx */
     MEM32(sp - 8) = g_ebx;
     const vec3f o = matrix_transform_point(GP(affine_matrix, m), hle_f32(sp + 4), hle_f32(sp + 8), hle_f32(sp + 0xc));
@@ -51,7 +51,7 @@ static int rot_at(uint32_t ca, uint32_t cb, void (*turn)(affine_matrix *, float,
     angle_cos_sin((int16_t)(uint16_t)neg, hle_f32(0x4CF3B4u), &cf, &sf);
     hle_put_f32(sp - 0xc, cf);                  /* the frame keeps them as floats */
     hle_put_f32(sp - 8, sf);
-    const uint32_t m = MEM32(0x54DE20u);
+    const uint32_t m = MEM32(G_CURRENT_MATRIX);
     for (uint32_t r = 0; r < 3; r++)          /* the columns it writes, for the check */
         hle_touch(m + 0xc * r + ca, 4), hle_touch(m + 0xc * r + cb, 4);
     (void)ca, (void)cb;

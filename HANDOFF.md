@@ -78,6 +78,8 @@ function over 9 Linux/Vita configurations, or a check run):
   `scene_visibility_table`, `colour_fade_on`; proofs by computation (checked shims) and
   by dumps in a race (traces/hg9_arcade, study scenario hle_globals). Not named, not
   proved: 0x50b110's object (0x4d6e18), 0x50afdc, 0x505200, 0x5b9584, 0x4e67e4.
+- `src/game/globals.h` generated from symbols.toml (`G_<NAME>`, addresses, not
+  variables); the exe shims use them instead of the numbers (45 objects identical).
 - analysis/exe/symbols.toml had 0x4fda28 twice (`sector_times_ms`, `result_sectors`):
   merged into `result_sectors` with both proofs.
 - Cleanup pass (owner): docs condensed; measurements, run numbers and owner/date

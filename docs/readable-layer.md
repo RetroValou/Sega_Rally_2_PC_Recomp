@@ -81,6 +81,11 @@ write when the first field needs it, rules.md « Working practice »).
 
 `tools/structs/gen_types.py` writes `src/game/types.h` from the structs, with
 `offsetof` and `sizeof` asserts (`--check` in CI, compiled by the unit test `types`).
+It also writes `src/game/globals.h`: a constant per named data address of
+`symbols.toml` (`G_SCENE_LIST_COUNT`...), which the shims use instead of the
+number. An address, not a variable: the value stays in guest memory, where the
+lifted code reads and writes it (a host copy would go stale); `MEM32` of a
+constant is one load, as a C global would be.
 
 ## 5. Order of work
 

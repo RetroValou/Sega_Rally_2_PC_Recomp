@@ -10,7 +10,7 @@ register, flag, stack slot or x87 state in here. One file per subsystem
 and registry entry in its header comment.
 
 Files (2026-11-09):
-- `types.h`: generated (`tools/structs/gen_types.py`), never edited.
+- `types.h`, `globals.h`: generated (`tools/structs/gen_types.py`), never edited.
 - `game.h`: what kernels share (types.h, `vec3f`).
 - `matrix.c`: the current matrix (exe 0x479990, 0x4797b0, 0x479850, 0x4798f0).
 

@@ -161,7 +161,7 @@ static int hle_454500(void)
         return 1;
     }
     /* every method, looked up before anything is written */
-    const uint32_t d2 = MEM32(0x50B118u), v2 = MEM32(d2), d3 = MEM32(0x50B114u), v3 = MEM32(d3);
+    const uint32_t d2 = MEM32(G_MGAMED3D_DEVICE), v2 = MEM32(d2), d3 = MEM32(G_MGAMEGL_DEVICE), v3 = MEM32(d3);
     const uint32_t m_ac = MEM32(v2 + 0xac), m_e8 = MEM32(v2 + 0xe8), m_f0 = MEM32(v2 + 0xf0), m_fc = MEM32(v2 + 0xfc);
     const uint32_t m_e4 = MEM32(v2 + 0xe4), m_54 = MEM32(v3 + 0x54), m_68 = MEM32(v3 + 0x68), m_70 = MEM32(v3 + 0x70);
     const uint32_t m_6c = MEM32(v3 + 0x6c), m_100 = MEM32(v3 + 0x100);
@@ -190,7 +190,7 @@ static int hle_454500(void)
     /* the origin */
     MEM32(S + 0xc) = 0, MEM32(S + 0x10) = 0, MEM32(S + 0x14) = 0x40A00000u;
     g_edi = index;
-    const uint32_t mode = MEM32(MEM32(0x50B108u) + 0x38);
+    const uint32_t mode = MEM32(MEM32(G_RACE_BLOCK) + 0x38);
     uint32_t org;
     if (mode == 5 || mode == 6) {
         flags_cmp(mode, mode == 5 ? 5 : 6);
@@ -336,7 +336,7 @@ static int hle_4547b0(void)
     if (MEM32(E) != RECOMP_RETADDR)
         return 0;
     const uint32_t obj = g_ecx, scale = MEM32(E + 4), idx = MEM32(E + 8), a3 = MEM32(E + 0xc);
-    const uint32_t d3 = MEM32(0x50B114u), v3 = MEM32(d3);
+    const uint32_t d3 = MEM32(G_MGAMEGL_DEVICE), v3 = MEM32(d3);
     const uint32_t m94 = MEM32(v3 + 0x94), m8c = MEM32(v3 + 0x8c), m98 = MEM32(v3 + 0x98), mc = MEM32(MEM32(a3) + 0xc);
     if (!icall_fn4(m94) || !icall_fn4(m8c) || !icall_fn4(m98) || !icall_fn4(mc))
         return 0;                               /* before anything is written */

@@ -115,7 +115,7 @@ static int hle_4810b0(void)
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    const uint32_t self = g_ecx, item = MEM32(sp + 4), on = MEM32(0x553510u);
+    const uint32_t self = g_ecx, item = MEM32(sp + 4), on = MEM32(G_COLOUR_FADE_ON);
     WORK_ADD(WK_FADE_CALLS, 1);
     if (on) {                                   /* the mesh's count, checked before anything is written */
         const float d4 = hle_f32(self + 0xD4);

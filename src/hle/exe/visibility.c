@@ -16,7 +16,7 @@ static int hle_452af0(void)
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    const uint32_t obj = MEM32(0x50B114u), vt = MEM32(obj), entry = g_ecx;
+    const uint32_t obj = MEM32(G_MGAMEGL_DEVICE), vt = MEM32(obj), entry = g_ecx;
     const recomp_func_t fn = icall_fn(MEM32(vt + 0x100));
     if (!fn)
         return 0;
@@ -33,7 +33,7 @@ static int hle_452af0(void)
 #endif
         fn();
     g_cur_func = caller;
-    const uint32_t r = g_eax, tab = MEM32(0x4D6A40u);
+    const uint32_t r = g_eax, tab = MEM32(G_SCENE_VISIBILITY_TABLE);
     hle_flags_test(r);                          /* test eax, eax */
     if (r) {
         const uint32_t v = MEM32(g_esi + 0x10);   /* esi as the method left it */
@@ -65,18 +65,18 @@ static int hle_452570(void)
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    if (!icall_fn(MEM32(MEM32(MEM32(0x50B114u)) + 0x28)))
+    if (!icall_fn(MEM32(MEM32(MEM32(G_MGAMEGL_DEVICE)) + 0x28)))
         return 0;                               /* before anything is written */
     const uint32_t ecx0 = g_ecx, ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi, arg = MEM32(sp + 4);
     const uint32_t fp = sp - 0x14;              /* esp after the five pushes */
     MEM32(sp - 4) = ecx0, MEM32(sp - 8) = ebx0, MEM32(sp - 0xc) = ebp0, MEM32(sp - 0x10) = esi0, MEM32(sp - 0x14) = edi0;
     const uint32_t list = ecx0;
-    uint32_t eax = MEM32(0x5051F8u), ebx = ebx0, esi = esi0, edi = edi0, ecx = ecx0, edx = g_edx;
+    uint32_t eax = MEM32(G_SCENE_LIST_ON), ebx = ebx0, esi = esi0, edi = edi0, ecx = ecx0, edx = g_edx;
     if (!eax) {
         hle_flags_test(0);
         goto out;
     }
-    eax = MEM32(0x505208u), ebx = 0, esi = 0;
+    eax = MEM32(G_SCENE_LIST_COUNT), ebx = 0, esi = 0;
     WORK_ADD(WK_VIS_ENTRIES, (int32_t)eax > 0 ? eax : 0);
     if ((int32_t)eax <= 0) {
         hle_flags_test(eax);
@@ -95,13 +95,13 @@ static int hle_452570(void)
     uint32_t last = 0xFFFFFFFFu;
     int batch = 0, reached_any = 0;
     {
-        const uint32_t n = MEM32(0x505208u), ents = MEM32(list + 4), tab = MEM32(0x4D6A40u);
+        const uint32_t n = MEM32(G_SCENE_LIST_COUNT), ents = MEM32(list + 4), tab = MEM32(G_SCENE_VISIBILITY_TABLE);
         const uint32_t t0 = tab + 8, t1 = t0 + 4u * n, e1 = ents + 0x18u * n;
-        const uint32_t obj = MEM32(0x50B114u);
+        const uint32_t obj = MEM32(G_MGAMEGL_DEVICE);
 #define SR2_OUTSIDE(a, n_) ((a) + (n_) <= t0 || (a) >= t1)
         if (sr2_hle_e30_verdict && n < 0x10000u && t1 > t0 && (e1 <= t0 || ents >= t1) &&
-            SR2_OUTSIDE(0x505208u, 4) && SR2_OUTSIDE(list + 4, 4) && SR2_OUTSIDE(0x4D6A40u, 4) &&
-            SR2_OUTSIDE(0x50B114u, 4) && SR2_OUTSIDE(obj, 4) && SR2_OUTSIDE(MEM32(obj), 0x104) &&
+            SR2_OUTSIDE(G_SCENE_LIST_COUNT, 4) && SR2_OUTSIDE(list + 4, 4) && SR2_OUTSIDE(G_SCENE_VISIBILITY_TABLE, 4) &&
+            SR2_OUTSIDE(G_MGAMEGL_DEVICE, 4) && SR2_OUTSIDE(obj, 4) && SR2_OUTSIDE(MEM32(obj), 0x104) &&
             icall_fn(MEM32(MEM32(obj) + 0x100)) == sr2_hle_e30_lifted) {
             for (uint32_t i = 0; i < n; i++)
                 if (MEM32(ents + 0x18u * i + 0x14))
@@ -124,7 +124,7 @@ static int hle_452570(void)
         if (batch == 2 && esi == 0) {         /* every entry before the last in one call (MGameGL's e30_batch) */
             uint32_t cnt;
             int reached;
-            if (sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(0x4D6A40u), 75.0f, &reached, &cnt) == 0) {
+            if (sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) {
                 reached_any = reached, ebx = cnt;
                 esi = last, edi = 0x18u * last;
                 ecx = MEM32(list + 4) + edi;
@@ -135,11 +135,11 @@ static int hle_452570(void)
             int reached;
             const int v = sr2_hle_e30_verdict(ecx, 75.0f, &reached);
             if (v >= 0) {
-                const uint32_t tab = MEM32(0x4D6A40u);
+                const uint32_t tab = MEM32(G_SCENE_VISIBILITY_TABLE);
                 MEM32(tab + esi * 4 + 8) = v ? MEM32(ecx + 0x10) : 0;
                 reached_any |= reached;
                 ebx++;
-                eax = MEM32(0x505208u);
+                eax = MEM32(G_SCENE_LIST_COUNT);
                 esi++, edi += 0x18;
                 continue;
             }
@@ -158,7 +158,7 @@ static int hle_452570(void)
             ecx = g_ecx, edx = g_edx;
             ebx++;
         }
-        eax = MEM32(0x505208u);
+        eax = MEM32(G_SCENE_LIST_COUNT);
         esi++, edi += 0x18;
     } while ((int32_t)esi < (int32_t)eax);
     if (!ebx) {
@@ -176,7 +176,7 @@ static int hle_452570(void)
             if ((int32_t)esi <= 0)
                 MEM32(fp + 0x10) = 0x3F1EB852u;
         }
-        ecx = MEM32(0x50B108u);
+        ecx = MEM32(G_RACE_BLOCK);
         ebx = MEM32(ecx + 0x38);
         esi = 0;
         if (ebx == 5 && eax == 1)
@@ -191,7 +191,7 @@ static int hle_452570(void)
             } else
                 esi |= 1;
         }
-        const uint32_t dev = MEM32(0x50B114u), vt = MEM32(dev);
+        const uint32_t dev = MEM32(G_MGAMEGL_DEVICE), vt = MEM32(dev);
         recomp_func_t m28 = icall_fn(MEM32(vt + 0x28));
         if (!m28) {
             fprintf(stderr, "[hle] exe 0x452570: the device's +0x28 not found\n");
@@ -201,7 +201,7 @@ static int hle_452570(void)
         g_eax = dev, g_ecx = vt, g_edx = edx, g_ebx = ebx, g_esi = esi, g_edi = edi, g_ebp = list;
         RECOMP_CALL_SITE(0x0045263Du);
         call_at(fp - 8, m28);
-        edx = MEM32(0x505208u), eax = MEM32(0x505200u), ecx = MEM32(g_esp + 0x10);
+        edx = MEM32(G_SCENE_LIST_COUNT), eax = MEM32(0x505200u), ecx = MEM32(g_esp + 0x10);
         const uint32_t s2 = g_esp;
         MEM32(s2 - 4) = edx, MEM32(s2 - 8) = g_esi, MEM32(s2 - 0xc) = eax, MEM32(s2 - 0x10) = ecx;
         g_ebp = list + 8;
@@ -209,13 +209,13 @@ static int hle_452570(void)
         g_ecx = MEM32(0x50B110u), g_eax = eax, g_edx = edx;
         RECOMP_CALL_SITE(0x0045265Fu);
         call_at(s2 - 0x14, sub_0046D240);
-        const uint32_t dev2 = MEM32(0x50B114u), vt2 = MEM32(dev2);
+        const uint32_t dev2 = MEM32(G_MGAMEGL_DEVICE), vt2 = MEM32(dev2);
         recomp_func_t m28b = icall_fn(MEM32(vt2 + 0x28));
         if (!m28b) {
             fprintf(stderr, "[hle] exe 0x452570: the device's +0x28 not found after 0x46d240\n");
             abort();                            /* the lifted code would crash here as well */
         }
-        const uint32_t s3 = g_esp, arg2 = MEM32(MEM32(0x50B108u) + 0x14);
+        const uint32_t s3 = g_esp, arg2 = MEM32(MEM32(G_RACE_BLOCK) + 0x14);
         MEM32(s3 - 4) = arg2, MEM32(s3 - 8) = dev2;
         g_ecx = arg2, g_eax = dev2, g_edx = vt2;
         RECOMP_CALL_SITE(0x00452674u);
@@ -248,7 +248,7 @@ static int hle_45e2f0(void)
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    const uint32_t self = g_ecx, dev = MEM32(0x50B114u), vt = MEM32(dev);
+    const uint32_t self = g_ecx, dev = MEM32(G_MGAMEGL_DEVICE), vt = MEM32(dev);
     const recomp_func_t m100 = icall_fn(MEM32(vt + 0x100));
     if (!m100)
         return 0;                               /* before anything is written */
@@ -274,12 +274,12 @@ static int hle_45e2f0(void)
     }
     hle_flags_test(g_eax);                      /* test eax, eax */
     if (g_eax) {
-        uint32_t e = g_esp, d = MEM32(0x50B114u), v = MEM32(d);   /* push eax; call [edx+0x90] */
+        uint32_t e = g_esp, d = MEM32(G_MGAMEGL_DEVICE), v = MEM32(d);   /* push eax; call [edx+0x90] */
         MEM32(e - 4) = d;
         g_eax = d, g_edx = v;
         RECOMP_CALL_SITE(0x0045E325u);
         call_at(e - 4, icall_must(MEM32(v + 0x90), 0x0045E31Fu));
-        e = g_esp, d = MEM32(0x50B114u), v = MEM32(d);            /* lea edx, [esi+0x10]; push edx; push eax; call [ecx+0xa0] */
+        e = g_esp, d = MEM32(G_MGAMEGL_DEVICE), v = MEM32(d);            /* lea edx, [esi+0x10]; push edx; push eax; call [ecx+0xa0] */
         MEM32(e - 4) = g_esi + 0x10, MEM32(e - 8) = d;
         g_eax = d, g_ecx = v, g_edx = g_esi + 0x10;
         RECOMP_CALL_SITE(0x0045E337u);
@@ -289,7 +289,7 @@ static int hle_45e2f0(void)
         MEM32(e - 4) = g_eax;
         RECOMP_CALL_SITE(0x0045E346u);
         call_at(e - 4, sub_0046CEF0);
-        e = g_esp, d = MEM32(0x50B114u), v = MEM32(d);            /* push eax; call [ecx+0x98] */
+        e = g_esp, d = MEM32(G_MGAMEGL_DEVICE), v = MEM32(d);            /* push eax; call [ecx+0x98] */
         MEM32(e - 4) = d;
         g_eax = d, g_ecx = v;
         RECOMP_CALL_SITE(0x0045E354u);
