@@ -156,8 +156,8 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   (2.45 ms on the console), 353 outside only (~7 ms without the harness), 214 both. Outside the step
   is not graphics only (0x47bed0's writes are read by the step). Pass 2 (effects + drop runs) to do.
 
-**Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
-champ10_1 run7 against run6).
+**Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
+async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 
 ## What not to re-propose
 

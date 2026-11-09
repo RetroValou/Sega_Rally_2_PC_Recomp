@@ -7,6 +7,26 @@ finishes it, then move it out (finished items: study/findings.md
 run.py are frozen during a phase and re-qualified (`tests/oracle/qualify.py`)
 after a change.
 
+## NEXT, in order (review of 2026-11-09 evening; HANDOFF.md)
+
+1. The owner's console bench of sr2_diag 5bbb73cb (sr2.log from core 2): are race 1's isolated peaks
+   gone? Then a release package with it (the release prints the freeze's lines too).
+2. The check build's stall on champ10_1 at frame 5958 (below): bisect; championship code cannot be
+   validated by a check until it is fixed.
+3. exe 0x4810b0's pre-lit fades on core 1 (mesh_color_fade at the draw; TODO « NEXT SESSION » 3b),
+   ~1 ms in race 1's dense section.
+4. **The frame pacing (owner, 2026-11-09: « rewrite the catch-up, the base game's is badly made »).**
+   The gate exe 0x4287f0 (docs/game/runtime.md « Frame loop »): busy spin on the clock (0x4287a0,
+   15 M calls in three race runs), no debt kept (`last = now`), 1-2-1-2 steps when frames take
+   17-20 ms, up to 4 undrawn steps in a row. Design first (docs/design.md, a new decision: pacing is
+   state, so a new policy is an enhancement, off by default, never in lockstep runs): a steady
+   cadence (60, else 30 with vblank on the Vita) from a cost average and a capped debt, sleeping, not
+   spinning. Lead: the policy in the harness's clock (game_clock already decides the gate's steps)
+   with the gate's own code lifted; an HLE of the gate only if it shows a cost of its own.
+5. Graphics against logic, pass 2 (study/graphics-vs-logic.md): effects and drop runs on the
+   frame-side roots, 0x47bed0's subtree split.
+6. Course 2's sprite pass (NEXT SESSION 3a). pcrecomp's lighter calls (B3) put off by the owner.
+
 ## NOW — the readable layer (owner, 2026-11-09; D15, docs/readable-layer.md §5)
 
 1. Kernels, leaves first: the matrix and `0x477700` done (2026-11-09); next `0x478390`
