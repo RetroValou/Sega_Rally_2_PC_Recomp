@@ -449,7 +449,8 @@ Development is Linux-only. No step may require Windows.
 27. **CI runs what needs neither the game nor `extern/`**
     (`.github/workflows/ci.yml`): the unit tests (CMake + CTest), the
     check of the paths the docs name (`tests/docs/check_paths.py`) and the
-    Game HLE registry's generated lists (`tools/hle/gen_registry.py --check`). The
+    Game HLE registry's generated lists (`tools/hle/gen_registry.py --check`)
+    and the readable layer's types (`tools/structs/gen_types.py --check`). The
     lifter tests join it when they run without the game and `extern/`
     (today they read the game's bytes and the pinned pcrecomp). Oracle,
     emulation and regression suites need the game and stay local.

@@ -37,5 +37,12 @@ target_include_directories(test_prof PRIVATE src/hal)
 target_link_libraries(test_prof PRIVATE m)
 add_test(NAME prof COMMAND test_prof)
 
+# the readable layer's generated types (src/game/types.h): their offsetof and
+# sizeof asserts hold (docs/readable-layer.md §4)
+add_executable(test_types tests/unit/test_types.c)
+set_property(TARGET test_types PROPERTY C_STANDARD 11)
+target_include_directories(test_types PRIVATE src/game)
+add_test(NAME types COMMAND test_types)
+
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME replay_metrics COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/test_replay_metrics.py)

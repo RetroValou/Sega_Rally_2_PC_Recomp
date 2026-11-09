@@ -262,3 +262,10 @@ name = "color_lerp"
 kind = "function"
 what = "two packed colours blended by t, per RGB field"
 proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/fade.md: champ10_1 1.63 M calls: 0 differ (2026-11-05); registry exe_491670"
+
+[[symbol]]
+addr = 0x54de20
+name = "current_matrix"
+kind = "data"
+what = "u32 guest address of the affine_matrix (analysis/exe/structs.toml) that 0x479990 applies and 0x4797b0/0x479850/0x4798f0 turn"
+proof = "by computation: the shims of exe 0x479990, 0x4797b0, 0x479850, 0x4798f0 read the matrix through it, GAMEHLE=check 0 differ (registry exe_479990, exe_4797b0, exe_479850, exe_4798f0)"

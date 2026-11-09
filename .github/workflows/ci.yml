@@ -21,3 +21,5 @@ jobs:
         run: python3 tests/docs/check_paths.py
       - name: Game HLE registry and its generated lists
         run: python3 tools/hle/gen_registry.py --check
+      - name: Readable layer's generated types
+        run: python3 tools/structs/gen_types.py --check

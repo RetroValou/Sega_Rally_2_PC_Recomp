@@ -108,6 +108,10 @@ write when the first field needs it, rules.md « Working practice »).
 2. Structs of the objects the shims already touch (the node, triangle, vertex,
    matrix at `0x54de20`, the car, the scene list): the offsets are already in
    `src/hle/` comments and `docs/game/`.
+   **Started 2026-11-09**: `analysis/exe/structs.toml` holds ground_vertex,
+   ground_triangle, ground_node and affine_matrix (proofs by computation from
+   the terrain and matrix shims); `types.h` generated, compiled by the unit test
+   `types`. Next: the car, the scene list, when a kernel needs them.
 3. Kernels, leaves first: `0x479990` (point through the matrix), `0x4797b0`,
    `0x479850`, `0x4798f0` (rotations), `0x477700` (normal), then `0x478390`
    and `0x4785a0` (the triangle walk), then their callers.

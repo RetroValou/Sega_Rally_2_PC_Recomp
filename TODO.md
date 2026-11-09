@@ -15,8 +15,8 @@ after a change.
 3. ~~Naming variables and fields from proof: the method~~ (docs/readable-layer.md §4a,
    2026-11-09); its trace-relation tool when the first field needs it.
 4. ~~`hle_common.h` split (machine helpers / dispatch and check)~~ (2026-11-09).
-5. Structs (§5 step 2): `analysis/<module>/structs.toml`, `tools/structs/gen_types.py`
-   → `src/game/types.h`: the node, triangle, vertex, the matrix at 0x54de20.
+5. ~~Structs (§5 step 2): structs.toml, gen_types.py, types.h: node, triangle, vertex,
+   matrix~~ (2026-11-09); the car and the scene list when a kernel needs them.
 6. Kernels, leaves first (§5 step 3).
 
 ## NEXT SESSION — the PS Vita's speed (2026-11-07)

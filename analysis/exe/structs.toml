@@ -1,0 +1,119 @@
+# SEGA RALLY 2.exe (eu-p3, patched): structures of guest memory, for the
+# readable layer's types (docs/readable-layer.md §4, rules.md « Readable layer » 1).
+# Only verified entries (rules.md #13); each field says how it was established
+# (§4a: by computation, by trace, by intervention). Names are ours.
+# src/game/types.h is generated from these files: python3 tools/structs/gen_types.py
+#
+# [[struct]]   name; size (0 = not known: no sizeof assert); proof
+# [[struct.field]] offset; type; name; proof
+# Types: u8 u16 u32 i32 f32, an array T[n] or T[n][m], ptr:<struct> (a 32-bit
+# guest address of that struct), ptr:u16 and the like for a guest address of a
+# scalar.
+#
+# The proofs « by computation » cite the routine whose shim reads the field as
+# said and is checked against the lifted code (GAMEHLE=check, 0 differ:
+# analysis/hle/registry.toml), its spec in docs/game/hle/.
+
+[[struct]]
+name  = "ground_vertex"
+size  = 0x20
+proof = "by computation: exe 0x478390 and 0x4785a0 (registry exe_478390, exe_4785a0) reach a vertex as base + (index << 5)"
+
+[[struct.field]]
+offset = 0x0
+type   = "f32"
+name   = "x"
+proof  = "by computation: 0x478390's circle and edge tests use +0 with the point's x (+0) (spec exe/terrain.md)"
+
+[[struct.field]]
+offset = 0x8
+type   = "f32"
+name   = "z"
+proof  = "by computation: 0x478390's circle and edge tests use +8 with the point's z (+8): the x/z plane (spec exe/terrain.md)"
+
+[[struct]]
+name  = "ground_triangle"
+size  = 0x20
+proof = "by computation: 0x478390 walks a node's triangles with a stride of 0x20 (registry exe_478390)"
+
+[[struct.field]]
+offset = 0x0
+type   = "ptr:ground_vertex"
+name   = "vertex_base"
+proof  = "by computation: 0x478390, 0x4785a0: a corner is this + (index << 5)"
+
+[[struct.field]]
+offset = 0x4
+type   = "ptr:u16"
+name   = "corner_indices"
+proof  = "by computation: 0x478390, 0x4785a0: three u16 at +0, +2, +4 of this address give the corners A, B, C"
+
+[[struct.field]]
+offset = 0x8
+type   = "ptr:ground_triangle"
+name   = "neighbour_edge_1_0"
+proof  = "by computation: 0x4785a0 leaves the triangle through edge B->A to the triangle at +8 (spec exe/terrain.md)"
+
+[[struct.field]]
+offset = 0xc
+type   = "ptr:ground_triangle"
+name   = "neighbour_edge_2_1"
+proof  = "by computation: 0x4785a0 leaves the triangle through edge C->B to the triangle at +0xc"
+
+[[struct.field]]
+offset = 0x10
+type   = "ptr:ground_triangle"
+name   = "neighbour_edge_0_2"
+proof  = "by computation: 0x4785a0 leaves the triangle through edge A->C to the triangle at +0x10"
+
+[[struct]]
+name  = "ground_node"
+size  = 0
+proof = "by computation: exe 0x478390's first argument (registry exe_478390); its size is not known"
+
+[[struct.field]]
+offset = 0x38
+type   = "ptr:ground_triangle"
+name   = "triangles"
+proof  = "by computation: 0x478390 tests the triangles from this address on"
+
+[[struct.field]]
+offset = 0x3c
+type   = "u32"
+name   = "triangle_count"
+proof  = "by computation: 0x478390 tests this many triangles (0: none)"
+
+[[struct.field]]
+offset = 0x40
+type   = "f32"
+name   = "centre_x"
+proof  = "by computation: 0x478350 (inlined in 0x478390's shim) rejects a point with (+0x40 - x)^2 + (+0x48 - z)^2 > (+0x4c)^2: a circle's centre and radius on the x/z plane"
+
+[[struct.field]]
+offset = 0x48
+type   = "f32"
+name   = "centre_z"
+proof  = "by computation: as centre_x"
+
+[[struct.field]]
+offset = 0x4c
+type   = "f32"
+name   = "radius"
+proof  = "by computation: as centre_x"
+
+[[struct]]
+name  = "affine_matrix"
+size  = 0
+proof = "by computation: the matrix at [0x54de20] (exe symbol current_matrix): 0x479990 reads +0..+0x2c (registry exe_479990); its size beyond is not known"
+
+[[struct.field]]
+offset = 0x0
+type   = "f32[3][3]"
+name   = "m"
+proof  = "by computation: 0x479990: out_i = x m[i][0] + y m[i][1] + z m[i][2] + t[i]; 0x4797b0/0x479850/0x4798f0 turn the column pairs of each of the three rows (spec exe/matrix.md)"
+
+[[struct.field]]
+offset = 0x24
+type   = "f32[3]"
+name   = "translation"
+proof  = "by computation: 0x479990 adds +0x24, +0x28, +0x2c to the three outputs"
