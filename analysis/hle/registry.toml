@@ -94,11 +94,11 @@ spec     = "exe/terrain.md"
 name     = "ground_find_triangle"
 what     = "the node's first triangle holding a point on the x/z plane, or 0"
 inlines  = [0x478350]
-kernel   = ""
+kernel   = "src/game/terrain.c:ground_find_triangle"
 core     = 0
 core_why = "eax the triangle found, read by the caller at once"
 declines = "first stack word is not a guest return address"
-check    = "probe 8 192, arcade >262 144, SALU >131 072 calls: 0 declined, 0 differ (2026-11-03)"
+check    = "with its kernel: arcade 311 172, SALU 123 025, probe 8 520 calls: 0 declined, 0 differ (2026-11-09, traces/kwc_*)"
 weight   = "28.75 % of a race (2026-11-02, before PCR-32)"
 gain     = "ARM static: 1 878 instructions, 58 calls, 693 loads/stores lifted -> 256, 2 memset"
 
@@ -112,11 +112,11 @@ spec     = "exe/terrain.md"
 name     = "ground_walk_triangle"
 what     = "the triangle holding a point, by a walk of at most 16 triangles from the object's current one, or 0"
 inlines  = []
-kernel   = ""
+kernel   = "src/game/terrain.c:ground_walk_triangle"
 core     = 0
 core_why = "eax the triangle found, read by the caller at once"
 declines = ""
-check    = "arcade >176 623, SALU >80 827 calls: 0 differ (2026-11-03)"
+check    = "with its kernel: arcade 326 180, SALU 98 599, probe 9 697 calls: 0 differ (2026-11-09, traces/kwc_*)"
 weight   = ""
 gain     = ""
 

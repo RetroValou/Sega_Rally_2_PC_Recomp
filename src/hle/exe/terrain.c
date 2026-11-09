@@ -28,53 +28,19 @@ static int hle_478390(void)
     MEM32(fp - 0x28) = RECOMP_RETADDR;
     RECOMP_CALL_SITE(0x004783A6u);
 
-    const double px = hle_f(p), pz = hle_f(p + 8);
-    uint32_t eax = 0, ecx = p, edx = g_edx;
-    hle_x87_clear_from(3);                          /* 0x478350 goes five deep */
-    {
-        const double dx = hle_f(node + 0x40) - px, dz = hle_f(node + 0x48) - pz, r = hle_f(node + 0x4c);
-        const double s = dz * dz + dx * dx, rr = r * r;
-        if (rr < s || rr != rr || s != s)       /* fcompp's C0: below, or unordered */
-            goto none;
-    }
-    uint32_t left = MEM32(node + 0x3c);
-    MEM32(fp - 0x10) = left;
-    if (!left)
-        goto none;
-    uint32_t tri = MEM32(node + 0x38);
-    edx = p;
-    for (;;) {
-        const uint32_t idx = MEM32(tri + 4), base = MEM32(tri);
-        const uint32_t a = ((uint32_t)MEM16(idx) << 5) + base;
-        const uint32_t b = ((uint32_t)MEM16(idx + 2) << 5) + base;
-        const uint32_t c = ((uint32_t)MEM16(idx + 4) << 5) + base;
-        MEM32(fp - 8) = a, MEM32(fp - 4) = b, MEM32(fp + 8) = c;
-        ecx = c;
-        const double ax = hle_f(a), az = hle_f(a + 8), bx = hle_f(b), bz = hle_f(b + 8), cx = hle_f(c), cz = hle_f(c + 8);
-        uint32_t in = 1;
-        /* first edge: on, or left of, A->B (also unordered) */
-        if ((bz - az) * (ax - px) > (bx - ax) * (az - pz))
-            in = 0;
-        else if (!((ax - px) * (cz - az) >= (az - pz) * (cx - ax)))
-            in = 0;
-        else if (!((bz - pz) * (cx - bx) >= (bx - px) * (cz - bz)))
-            in = 0;
-        MEM32(fp - 0xc) = in;
-        if (in) {
-            eax = tri;
-            hle_flags_test(1);
-            goto out;
+    const triangle_search r = ground_find_triangle(GP(ground_node, node), GP(point3, p));
+    hle_x87_clear_from(3);                      /* 0x478350 goes five deep */
+    uint32_t ecx = p, edx = g_edx;
+    if (r.inside) {
+        if (r.count) {                          /* the last triangle's slots, as the loop leaves them */
+            edx = p, ecx = r.c;
+            MEM32(fp - 8) = r.a, MEM32(fp - 4) = r.b, MEM32(fp + 8) = r.c;
+            MEM32(fp - 0xc) = r.hit != 0;
         }
-        tri += 0x20;
-        MEM32(fp - 0x10) = --left;
-        if (!left)
-            break;
+        MEM32(fp - 0x10) = r.hit ? r.count - (r.tested - 1) : 0;   /* the triangles left */
     }
-none:
-    eax = 0;
-    hle_flags_test(0);
-out:
-    g_eax = eax, g_ecx = ecx, g_edx = edx;      /* ebx, esi, edi, ebp popped back unchanged */
+    hle_flags_test(r.hit != 0);
+    g_eax = r.hit, g_ecx = ecx, g_edx = edx;    /* ebx, esi, edi, ebp popped back unchanged */
     g_esp = sp + 4;
     return 1;
 }
@@ -162,23 +128,34 @@ static int hle_4785a0(void)
     if (!ecx)
         goto none;
     hle_x87_clear_from(3);                      /* the edge tests go five deep */
-    {
-        const uint32_t idx = MEM32(ecx + 4), base = MEM32(ecx);
-        const uint32_t a = ((uint32_t)MEM16(idx) << 5) + base, b = ((uint32_t)MEM16(idx + 2) << 5) + base,
-                       c = ((uint32_t)MEM16(idx + 4) << 5) + base;
+    const triangle_walk r = ground_walk_triangle(ecx, GP(point3, to), GP(point3, from),
+                                                 hle_f32(0x4952F4u), hle_f32(0x495314u));
+    if (!r.started) {                           /* the start triangle does not hold `from` */
+        gaddr a, b, c;
+        triangle_corners_of(GP(ground_triangle, ecx), &a, &b, &c);
         MEM32(fp - 8) = a, MEM32(fp - 4) = b, MEM32(fp + 8) = c;
+        MEM32(fp - 0xc) = 0;
         ecx = c, edx = from;
-        const uint32_t in = tri_holds(a, b, c, hle_f(from), hle_f(from + 8));
-        MEM32(fp - 0xc) = in;
-        if (!in)
-            goto none;
+        goto none;
     }
-    const float dxf = (float)(hle_f(to) - hle_f(from)), dzf = (float)(hle_f(to + 8) - hle_f(from + 8));
-    hle_put_f32(fp - 0x10, dxf);
-    hle_put_f32(fp - 0x14, dzf);
-    const double dx = dxf, dz = dzf, k0 = hle_f(0x4952F4), k1 = hle_f(0x495314);
-    uint32_t tri = MEM32(obj + 0x30);
-    MEM32(fp - 0x18) = 0x10;
+    hle_put_f32(fp - 0x10, r.seg_dx);
+    hle_put_f32(fp - 0x14, r.seg_dz);
+    if (r.hit) {                                /* the slots of the iteration that found it */
+        gaddr a, b, c;
+        triangle_corners_of(GP(ground_triangle, r.hit), &a, &b, &c);
+        MEM32(fp - 8) = a, MEM32(fp - 0xc) = b, MEM32(fp + 8) = c;
+        MEM32(fp - 4) = 1;
+        MEM32(fp - 0x18) = 0x10 - (r.steps - 1);
+        g_eax = r.hit, g_ecx = c, g_edx = to;
+        hle_flags_test(1);                      /* test eax, eax */
+        g_esp = sp + 4;
+        return 1;
+    }
+    /* none in 16 triangles: the last one examined again, by the lifted loop's own
+     * steps, which leave its slots and registers (it does not hold `to` either) */
+    const double dx = r.seg_dx, dz = r.seg_dz, k0 = hle_f(0x4952F4), k1 = hle_f(0x495314);
+    uint32_t tri = r.last;
+    MEM32(fp - 0x18) = 1;
     for (;;) {
         const uint32_t idx = MEM32(tri + 4), base = MEM32(tri);
         const uint32_t a = ((uint32_t)MEM16(idx) << 5) + base, b = ((uint32_t)MEM16(idx + 2) << 5) + base,
@@ -234,3 +211,4 @@ none:
     g_esp = sp + 4;
     return 1;
 }
+

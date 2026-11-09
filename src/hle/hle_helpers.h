@@ -10,6 +10,7 @@
 /* a guest structure of src/game/types.h at a guest address, for a kernel
  * (docs/readable-layer.md §2): never stored in guest memory */
 #define GP(T, a) ((T *)(void *)ADDR(a))
+#define GUEST_PTR(a) ((void *)ADDR(a))      /* what src/game/game.h's GUEST() reads through */
 
 static inline float hle_f32(uint32_t a)        /* a guest float */
 {

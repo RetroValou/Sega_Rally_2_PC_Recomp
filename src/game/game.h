@@ -6,6 +6,13 @@
 #include <stdint.h>
 #include "types.h"
 
+/* a guest address followed by a kernel, as a typed read-only pointer; the
+ * including side defines GUEST_PTR (src/hle/hle_helpers.h) */
+#define GUEST(T, a) ((const T *)GUEST_PTR(a))
+
+/* a 16-bit word of guest memory (may alias, as types.h's structs) */
+typedef uint16_t SR2_GUEST guest_u16;
+
 /* a point or vector as three floats, by value (not a guest structure) */
 typedef struct {
     float x, y, z;

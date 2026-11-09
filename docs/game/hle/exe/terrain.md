@@ -41,6 +41,15 @@ writing those. Check arcade, SALU, probe 0 declined, 0 differ (traces/knc_*); fa
 build probe, menus, arcade, SALU traces and shots identical to traces/lf_*, gate 1
 24/24 (traces/knf_*).
 
+Kernels (2026-11-09): `ground_find_triangle` (0x478390: the circle test, then the
+node's triangles until one holds the point on x/z; it returns the last triangle's
+corners and how many were tested, which the shim leaves in the frame) and
+`ground_walk_triangle` (0x4785a0: from the start triangle when it holds `from`, at
+most 16 triangles toward `to`, each left by the edge the segment crosses). When the
+walk finds nothing, the shim replays the last triangle with the lifted steps, which
+leave its registers and slots. Check arcade, SALU, probe 0 differ (traces/kwc_*);
+fast traces and shots identical, gate 1 (traces/kwf_*).
+
 ## Notes and earlier checks
 
 Check of `0x478390` (2026-11-03, `GAMEHLE=check` with the Vita's lift options):

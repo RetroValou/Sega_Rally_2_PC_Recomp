@@ -97,6 +97,9 @@ function over 9 Linux/Vita configurations, or a check run):
   identical, gate 1 (traces/knf_*). Console not measured. The kernels so far compute
   what the shims did, so no speed is expected from them alone: the gain comes when a
   rewritten caller calls them without the shim (TODO.md « NOW »).
+- Kernels `ground_find_triangle` (0x478390) and `ground_walk_triangle` (0x4785a0) in
+  `src/game/terrain.c` (kernels follow guest pointers with `GUEST()`): check 0 differ,
+  fast traces and shots identical, gate 1 (traces/kwc_*, kwf_*).
 
 - The owner's champ10_1 run8 of 2c365ce read (traces/vita_probe_2026-11-09): traces equal
   to run6, 18.35 → 18.28 ms a frame (neutral), the freeze's store no longer full (0
