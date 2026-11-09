@@ -81,6 +81,8 @@ Done:
 - Specs: docs/game/hle/ (one page per subsystem, index with the checks over several
   routines): the README's long rows and check history moved there; the README keeps
   the files, the generated tables and the D14 sections.
+- `hle_common.h` split into `hle_helpers.h` and `hle_dispatch.h` (it includes both): the
+  45 HLE objects identical per function.
 - Found: check_paths.py has failed CI since 152442c (paths the rules name before they
   exist: src/game/types.h, tools/structs/gen_types.py); 4 left, they come with step 5
   of TODO.md « NOW ».

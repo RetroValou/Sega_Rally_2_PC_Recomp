@@ -59,7 +59,7 @@ PROBE_H := $(if $(filter 1,$(HOTPROBE)),$(COMMON)/hotprobe.h)
 # ways and compared (the lifted result kept, "[hle] exe check:" at exit)
 GAMEHLE ?= 0
 GHLE_DEF := $(if $(filter 1 check,$(GAMEHLE)),-DSR2_GAME_HLE $(if $(filter check,$(GAMEHLE)),-DSR2_GAME_HLE_CHECK))
-GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h
+GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h
 GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
 # includes src/hle/<stem>/*: one translation unit per module), linked into it

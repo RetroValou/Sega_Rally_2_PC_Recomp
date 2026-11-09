@@ -58,7 +58,7 @@ WORK_DEF  := $(if $(filter 1,$(BENCH)),-DSR2_WORK)   # src/hal/work.h: per-frame
 FAST     ?= 0
 FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
 GHLE_DEF := $(if $(filter 1,$(FAST)),-DSR2_GAME_HLE)
-GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h
+GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h
 GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
 # includes src/hle/<stem>/*: one translation unit per module), linked into it

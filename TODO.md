@@ -15,8 +15,7 @@ after a change.
    the proof of what each computes), then the registry's `name`.
 3. Naming variables and fields from proof (owner, 2026-11-09: « the variable a is
    the speed », when it can be shown): the method, docs/readable-layer.md §4.
-4. `hle_common.h` split (machine helpers / dispatch and check): optional, no
-   change to the objects.
+4. ~~`hle_common.h` split (machine helpers / dispatch and check)~~ (2026-11-09).
 5. Structs (§5 step 2): `analysis/<module>/structs.toml`, `tools/structs/gen_types.py`
    → `src/game/types.h`: the node, triangle, vertex, the matrix at 0x54de20.
 6. Kernels, leaves first (§5 step 3).

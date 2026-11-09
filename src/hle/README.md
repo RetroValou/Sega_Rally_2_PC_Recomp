@@ -22,7 +22,7 @@ instruction of the game is copied here. The list is `analysis/hle/registry.toml`
   `BASE_<stem>`), and only a DLL with such a file gets the header (the build's
   `-DSR2_HLE_MODULE_<stem>` keeps the modules' addresses apart: every DLL's are
   `0x1000xxxx`).
-- `hle_common.h`: the helpers and the dispatcher `HLE_DISPATCH`. With
+- `hle_common.h` (`hle_helpers.h`, `hle_dispatch.h`): the helpers and the dispatcher `HLE_DISPATCH`. With
   `SR2_GAME_HLE_CHECK` each call runs the routine, puts the machine back, runs
   the lifted code and compares registers, flags, MXCSR, the x87 window, the xmm
   registers and the frames' memory; the lifted result is kept;
@@ -53,7 +53,9 @@ data, to the single-file build's).
 
 | file | what |
 |---|---|
-| `hle_common.h` | machine helpers, the dispatcher, the check |
+| `hle_common.h` | includes the two below and game_hle.h |
+| `hle_helpers.h` | guest-machine helpers: guest floats, x87 window, flags, cvtss2si |
+| `hle_dispatch.h` | the dispatcher `HLE_DISPATCH` and the check (`SR2_GAME_HLE_CHECK`, `hle_touch`) |
 | `gfx_native.h` | what the HLE and src/dx6 share (D14 paths, direct calls) |
 | `exe/exe_shim.h` | guest calls, kept indirect-call targets, flags, the inlined vector helpers |
 | `exe/terrain.c` | the ground under a point: 0x478390, 0x4785a0, 0x477700 |
