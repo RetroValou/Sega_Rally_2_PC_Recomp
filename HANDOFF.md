@@ -69,6 +69,21 @@ Done:
   +FAST+WORK; Vita FAST, +PROF, +WORK) identical to the single-file build's, function
   by function and .rodata/.data/.bss (objdump), so no run was needed. The Makefiles'
   HLE objects now depend on `src/hle/<stem>/*`.
+- The registry `analysis/hle/registry.toml` filled: 33 routines (30 the game's, 3
+  sr2-patcher's), fields origin, file, spec, weight added; `[[outside]]` for D14's
+  bg_63b030. Only measured values in check/weight/gain (rule 13); estimates (🔶) stay
+  in the specs.
+- `tools/hle/gen_registry.py` writes game_hle.h's `SR2_HLE_LIST(va)` per module and the
+  README's routines and « Which core » tables (between markers), checks each module's
+  hle_table against the registry; `--check` in CI (rules.md #27 updated). The new
+  header gives the same objects: 3 lift files (exe, MGameGL, Title) and the 45 HLE
+  objects identical function by function to the old header's.
+- Specs: docs/game/hle/ (one page per subsystem, index with the checks over several
+  routines): the README's long rows and check history moved there; the README keeps
+  the files, the generated tables and the D14 sections.
+- Found: check_paths.py has failed CI since 152442c (paths the rules name before they
+  exist: src/game/types.h, tools/structs/gen_types.py); 4 left, they come with step 5
+  of TODO.md « NOW ».
 
 ## Where the last session ended (2026-11-07)
 
@@ -91,7 +106,7 @@ On the card (sha256 checked, built from 2c365ce): ux0:/sr2.vpk ab5c9fe5… (rele
 fast) and ux0:/sr2_diag.vpk 3785a10d… (fast, light prof probe, bench + work counters);
 the bench is `champ10_1`.
 
-**Next:** TODO.md « NEXT SESSION »: the owner's champ10_1 run7 against run6
+**Next (2026-11-09):** TODO.md « NOW — the readable layer »; then « NEXT SESSION »: the owner's champ10_1 run7 against run6
 (`vita_bench.py diff champ_run6 run7`, `work run7`), then a hot-probe bench, then the
 heavy frames (course 2's sprite pass first).
 

@@ -32,7 +32,7 @@ it is worth a kernel. A kernel is never reached except through its shim.
   says what it reads and writes in its header (this is the read/write set of
   rules.md « Readable layer » 7a).
 - Header comment: entry address and module, one line of what it computes, the
-  spec page (`docs/game/…`), registry key.
+  spec page (`docs/game/hle/`), registry key.
 
 ## 3. What a shim looks like after
 
@@ -70,6 +70,8 @@ fast-inaccuracy decision (rules.md), not a cleanup.
 ## 5. Order of work
 
 1. Registry and generator (§6): makes the existing 33 visible, changes no behaviour.
+   **Done 2026-11-09** (with `src/hle/` split by subsystem and the specs in
+   `docs/game/hle/`).
 2. Structs of the objects the shims already touch (the node, triangle, vertex,
    matrix at `0x54de20`, the car, the scene list): the offsets are already in
    `src/hle/` comments and `docs/game/`.
@@ -83,27 +85,39 @@ fast-inaccuracy decision (rules.md), not a cleanup.
 
 ## 6. The registry
 
-`analysis/hle/registry.toml`, one `[[routine]]` per shim:
+`analysis/hle/registry.toml`, one `[[routine]]` per shim (its header says
+each field; filled 2026-11-09, 33 routines):
 
 ```toml
 [[routine]]
-key     = "exe_478390"
-va      = 0x478390
-module  = "exe"
-name    = "terrain_find_tri"          # symbols.toml name once promoted
-what    = "first triangle of a node holding a point on the x/z plane, or 0"
-inlines = [0x478350]                  # callees folded in, not counted
-kernel  = ""                          # src/game function, "" = shim only
-core    = 0
-core_why = "eax read by the caller at once"
-declines = "return address not a guest one"
-check   = "arcade >262144 calls, SALU >131072: 0 declined, 0 differ (2026-11-03)"
-gain    = "console: 28.75 % of a race before PCR-32 (2026-11-02)"
+key      = "exe_478390"
+va       = 0x478390
+module   = "exe"
+origin   = "game"                       # or "patcher": sr2-patcher's code, counted too
+file     = "exe/terrain.c"              # the shim, under src/hle/
+spec     = "exe/terrain.md"             # what it computes, under docs/game/hle/
+name     = ""                           # its symbols.toml name once promoted
+what     = "the node's first triangle holding a point on the x/z plane, or 0"
+inlines  = [0x478350]                   # callees folded in, not counted
+kernel   = ""                           # src/game file:function, "" = shim only
+core     = 0
+core_why = "eax the triangle found, read by the caller at once"
+declines = "first stack word is not a guest return address"
+check    = "probe 8 192, arcade >262 144, SALU >131 072 calls: 0 declined, 0 differ (2026-11-03)"
+weight   = "28.75 % of a race (2026-11-02, before PCR-32)"   # measured cost, console
+gain     = "ARM static: 1 878 instructions ... -> 256"         # measured gain
 ```
 
-`tools/hle/gen_registry.py` writes the address lists of `game_hle.h`, the
-table of `src/hle/README.md` (one short line per routine, link to the registry
-for the rest) and the « N of 80 » count. `--check` for CI.
+Only measured or checked values go in `check`, `weight` and `gain` (rule 13);
+estimates stay in the spec pages. `[[outside]]` lists a module table's entries
+that are not Game HLE (D14's `bg_63b030`).
+
+`tools/hle/gen_registry.py` writes `SR2_HLE_LIST(va)` in `game_hle.h` (each
+module's addresses), the routines' table of `src/hle/README.md` (one short line
+per routine with its shim and spec) with the « N of 80 » count, and the « Which
+core » table, between generated markers; it checks every module's `hle_table`
+against the registry (each entry a routine or `[[outside]]`, each routine's
+function defined in its `file`). `--check` in CI (`.github/workflows/ci.yml`).
 
 ## 7. Done means
 

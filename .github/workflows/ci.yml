@@ -19,3 +19,5 @@ jobs:
         run: ctest --test-dir build/ctest --output-on-failure
       - name: Paths named by the docs
         run: python3 tests/docs/check_paths.py
+      - name: Game HLE registry and its generated lists
+        run: python3 tools/hle/gen_registry.py --check

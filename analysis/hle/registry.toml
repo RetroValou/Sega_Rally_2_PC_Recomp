@@ -1,50 +1,632 @@
 # Game HLE registry (rules.md « Readable layer » 4, docs/readable-layer.md §6).
 # One [[routine]] per shim = per entry address of game_hle.h. The cap of 80
-# counts these. game_hle.h's lists and src/hle/README.md's table are generated
-# from this file (tools/hle/gen_registry.py, not written yet: the first task).
+# counts these (owner, 2026-11-09; sr2-patcher's code in the target counts).
+# game_hle.h's address lists and src/hle/README.md's tables are generated
+# from this file: python3 tools/hle/gen_registry.py (--check in CI).
 #
-# SEED: three entries filled from src/hle/README.md as of 2026-11-07, to fix
-# the schema. The other 29 are to be filled from game_hle.h and the README,
-# one by one, nothing invented: an unknown field stays "" or ❓.
+# Filled 2026-11-09 from src/hle/README.md and the code as they stood at
+# 6cb2448; nothing invented: an unknown field is "".
+#
+# Fields:
+#   key       <module>_<address>
+#   va        entry address in its module (a DLL's own, 0x1000xxxx)
+#   module    PE module stem (game_hle.h's SR2_HLE_MODULE_<module>)
+#   origin    "game" or "patcher" (sr2-patcher's code in the target)
+#   file      the shim's file under src/hle/
+#   spec      the page of docs/game/hle/ that says what it computes
+#   name      its symbols.toml name once promoted ("" until then)
+#   what      one line: what it computes
+#   inlines   callees folded into the shim (not counted)
+#   kernel    its src/game function ("" = shim only)
+#   core      where its work runs in the fast builds (0 game thread, 1 render
+#             thread, 2 the third core)
+#   core_why  why (rules.md « Game HLE off core 0 »)
+#   declines  when it hands the call back to the lifted code ("" = not documented)
+#   check     GAMEHLE=check result, with its date
+#   weight    measured cost of the lifted routine (console unless said), with its run
+#   gain      measured gain of the routine on the console ("" = not measured)
+# Only measured or checked values go in check, weight and gain (rule 13: this is
+# analysis/); estimates (🔶) stay in docs/game/hle/ and study/.
+#
+# Not Game HLE, not counted, but in a module's hle_table: [[outside]].
+
+[[routine]]
+key      = "exe_452570"
+va       = 0x452570
+module   = "exe"
+origin   = "game"
+file     = "exe/visibility.c"
+spec     = "exe/visibility.md"
+name     = ""
+what     = "the scene list's entries sphere-tested (0x452af0, in one batch), the visible ones drawn, once a frame"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the devices' methods, 0x46d240)"
+declines = ""
+check    = "arcade 12 568, SALU 7 501 calls: 0 differ (2026-11-05)"
+weight   = "run7: 0.84 ms own, 4.15 ms with its callees a frame"
+gain     = "run23: 1.09 -> 0.73 ms a frame (the batch, e30_batch)"
+
+[[routine]]
+key      = "exe_452af0"
+va       = 0x452af0
+module   = "exe"
+origin   = "game"
+file     = "exe/visibility.c"
+spec     = "exe/visibility.md"
+name     = ""
+what     = "an entry's sphere tested by the 3D device's +0x100 (far 75.0), the verdict into the table at [0x4d6a40]+8"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the verdict into the table, read by 0x452570's draw call on core 0"
+declines = "first stack word is not a guest return address; no target for the device's method"
+check    = "arcade 18.8 M, SALU 75.9 M calls: 0 differ"
+weight   = "run7: 2.27 ms own a frame"
+gain     = ""
+
+[[routine]]
+key      = "exe_45e2f0"
+va       = 0x45e2f0
+module   = "exe"
+origin   = "game"
+file     = "exe/visibility.c"
+spec     = "exe/visibility.md"
+name     = ""
+what     = "an object's sphere test (far 10000.0) and, visible, its draw"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the devices' methods, 0x46cef0)"
+declines = ""
+check    = "arcade 278 960, SALU 540 138 calls: 0 differ (2026-11-05)"
+weight   = ""
+gain     = ""
 
 [[routine]]
 key      = "exe_478390"
 va       = 0x478390
 module   = "exe"
-name     = ""            # not promoted to symbols.toml yet
-what     = "node's first triangle holding a point on the x/z plane, or 0"
+origin   = "game"
+file     = "exe/terrain.c"
+spec     = "exe/terrain.md"
+name     = ""
+what     = "the node's first triangle holding a point on the x/z plane, or 0"
 inlines  = [0x478350]
 kernel   = ""
 core     = 0
 core_why = "eax the triangle found, read by the caller at once"
 declines = "first stack word is not a guest return address"
-check    = "probe 8192, arcade >262144, SALU >131072 calls: 0 declined, 0 differ (2026-11-03)"
-gain     = "28.75 % of a race on the console (2026-11-02, before PCR-32); ~2.8 ms a frame later 🔶"
+check    = "probe 8 192, arcade >262 144, SALU >131 072 calls: 0 declined, 0 differ (2026-11-03)"
+weight   = "28.75 % of a race (2026-11-02, before PCR-32)"
+gain     = "ARM static: 1 878 instructions, 58 calls, 693 loads/stores lifted -> 256, 2 memset"
+
+[[routine]]
+key      = "exe_4785a0"
+va       = 0x4785a0
+module   = "exe"
+origin   = "game"
+file     = "exe/terrain.c"
+spec     = "exe/terrain.md"
+name     = ""
+what     = "the triangle holding a point, by a walk of at most 16 triangles from the object's current one, or 0"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "eax the triangle found, read by the caller at once"
+declines = ""
+check    = "arcade >176 623, SALU >80 827 calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_477700"
+va       = 0x477700
+module   = "exe"
+origin   = "game"
+file     = "exe/terrain.c"
+spec     = "exe/terrain.md"
+name     = ""
+what     = "a triangle's unit normal (turned upwards) and a point's height over its plane"
+inlines  = [0x479bd0]
+kernel   = ""
+core     = 0
+core_why = "its outputs (normal and height) read by the caller at once"
+declines = ""
+check    = "arcade >268 183, SALU >57 941 calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = "ARM static: 1 980 instructions, 63 calls lifted -> 268, 3"
 
 [[routine]]
 key      = "exe_479990"
 va       = 0x479990
 module   = "exe"
+origin   = "game"
+file     = "exe/matrix.c"
+spec     = "exe/matrix.md"
 name     = ""
-what     = "point through the matrix at [0x54de20] (3x3 then translation), outputs as floats"
+what     = "a point through the matrix at [0x54de20] (3x3 then translation), outputs as floats"
 inlines  = []
 kernel   = ""
 core     = 0
-core_why = "outputs (point) read by the caller at once"
+core_why = "its outputs (the point) read by the caller at once"
 declines = ""
-check    = "arcade >153308 calls, SALU >144798: 0 differ"
+check    = "arcade >153 308, SALU >144 798 calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_4797b0"
+va       = 0x4797b0
+module   = "exe"
+origin   = "game"
+file     = "exe/matrix.c"
+spec     = "exe/matrix.md"
+name     = ""
+what     = "the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the matrix, read by the next 0x479990 call"
+declines = ""
+check    = "arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_479850"
+va       = 0x479850
+module   = "exe"
+origin   = "game"
+file     = "exe/matrix.c"
+spec     = "exe/matrix.md"
+name     = ""
+what     = "the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the matrix, read by the next 0x479990 call"
+declines = ""
+check    = "arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_4798f0"
+va       = 0x4798f0
+module   = "exe"
+origin   = "game"
+file     = "exe/matrix.c"
+spec     = "exe/matrix.md"
+name     = ""
+what     = "the matrix at [0x54de20] turned by the negated angle: columns +0/+4 of each row"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the matrix, read by the next 0x479990 call"
+declines = ""
+check    = "arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_488a77"
+va       = 0x488a77
+module   = "exe"
+origin   = "game"
+file     = "exe/crt.c"
+spec     = "exe/crt.md"
+name     = ""
+what     = "the library's floor: st0 = floor of the double argument, the control word put back"
+inlines  = [0x48bca8, 0x48bb35]
+kernel   = ""
+core     = 0
+core_why = "st0 is the result"
+declines = "a NaN or infinity; an inexact result with the precision exception unmasked"
+check    = "arcade 2 131 628, SALU 60 516 calls: 0 declined, 0 differ (2026-11-05)"
+weight   = "run15: 0.61 ms a frame with its callees"
+gain     = ""
+
+[[routine]]
+key      = "exe_454360"
+va       = 0x454360
+module   = "exe"
+origin   = "game"
+file     = "exe/grid.c"
+spec     = "exe/grid.md"
+name     = ""
+what     = "a point of the grid pass put on the 8-unit grid"
+inlines  = [0x46b730, 0x46b6f0, 0x488630]
+kernel   = ""
+core     = 0
+core_why = "its output (the grid point) read by the caller at once"
+declines = ""
+check    = "arcade 884 954 calls: 0 declined, 0 differ (2026-11-05; SALU's course has none)"
+weight   = "run23: 1.32 ms a frame on arcade's second course"
+gain     = ""
+
+[[routine]]
+key      = "exe_454500"
+va       = 0x454500
+module   = "exe"
+origin   = "game"
+file     = "exe/grid.c"
+spec     = "exe/grid.md"
+name     = ""
+what     = "the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch"
+inlines  = [0x46b6f0, 0x46b730, 0x46b7a0]
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the devices' methods, MGameGL 0x1000e710)"
+declines = ""
+check    = "arcade 2 186 calls: 0 differ (2026-11-05)"
+weight   = "run23: 3.1 ms a frame on arcade's second course"
+gain     = ""
+
+[[routine]]
+key      = "exe_4547b0"
+va       = 0x4547b0
+module   = "exe"
+origin   = "game"
+file     = "exe/grid.c"
+spec     = "exe/grid.md"
+name     = ""
+what     = "the second grid pass (0x454500's sibling): up to 0x12b items of 0x60 bytes"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the devices' methods)"
+declines = ""
+check    = "champ10_1 5 941 calls: 0 differ (2026-11-06)"
+weight   = "champ10_1 run2: 1.2 ms of 0x454360 a frame, steps 16000-22999"
+gain     = ""
+
+[[routine]]
+key      = "exe_45d4a0"
+va       = 0x45d4a0
+module   = "exe"
+origin   = "game"
+file     = "exe/objects.c"
+spec     = "exe/objects.md"
+name     = ""
+what     = "the models of the 128 slots near a point (x/z) drawn"
+inlines  = [0x46b7a0]
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the devices' methods)"
+declines = ""
+check    = "champ10_1 95 502 calls: 0 differ (2026-11-06)"
+weight   = "champ10_1 run2: 0.5 ms own, 0.9 ms with its callees a frame"
+gain     = ""
+
+[[routine]]
+key      = "exe_46cfc0"
+va       = 0x46cfc0
+module   = "exe"
+origin   = "game"
+file     = "exe/objects.c"
+spec     = "exe/objects.md"
+name     = ""
+what     = "an object's item list: each item through its draw path and 0x4810b0, then 0x46cec0"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (game methods, the devices' methods)"
+declines = ""
+check    = "arcade 9 560, SALU 7 164 calls: 0 differ"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_491670"
+va       = 0x491670
+module   = "exe"
+origin   = "game"
+file     = "exe/fade.c"
+spec     = "exe/fade.md"
+name     = ""
+what     = "two packed colours blended by t, per RGB field"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "eax is the result"
+declines = ""
+check    = "champ10_1 1.63 M calls: 0 differ (2026-11-05)"
+weight   = "up to 4.8 ms a frame before its HLE"
 gain     = ""
 
 [[routine]]
 key      = "exe_4810b0"
 va       = 0x4810b0
 module   = "exe"
+origin   = "game"
+file     = "exe/fade.c"
+spec     = "exe/fade.md"
 name     = ""
-what     = "vertex colours of an object faded between two colour sets by [this+0xd4]"
+what     = "an object's vertex colours faded between two colour sets by [this+0xd4]"
 inlines  = []
 kernel   = ""
 core     = 0
-core_why = "candidate for core 1 (pre-lit draws only); core 0 readers: 0x1000cce0 and 0x1000d290 (src/hle/README.md « Which core »)"
+core_why = "candidate for core 1 (pre-lit draws only); core 0 readers: 0x1000cce0 and 0x1000d290 (docs/game/hle/exe/fade.md)"
 declines = ""
-check    = "champ10_1 1 026 580 calls, 0 differ (2026-11-06)"
-gain     = "3.9-5.5 ms a frame on the console, steps 2000-3999, before its fast loop"
+check    = "champ10_1 1 026 580 calls: 0 differ (2026-11-06, the fast loop)"
+weight   = "champ10_1 run2: 3.9-5.5 ms a frame, steps 2000-3999, before its fast loop"
+gain     = ""
+
+[[routine]]
+key      = "exe_454cf0"
+va       = 0x454cf0
+module   = "exe"
+origin   = "game"
+file     = "exe/sprites.c"
+spec     = "exe/sprites.md"
+name     = ""
+what     = "a pass's screen-space sprites (three XYZRHW vertices each): projected, tested, drawn by the 2D device"
+inlines  = [0x46b730, 0x46b7c0, 0x46b7a0, 0x46b660, 0x46b580, 0x46b5a0]
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the devices' methods)"
+declines = ""
+check    = "champ10_1 5 853 calls (2026-11-05); differences only the check's known artefacts (2026-11-06)"
+weight   = "1.6 ms own a frame, the championship's longest course"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000c5f0"
+va       = 0x1000c5f0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lighting.c"
+spec     = "MGameGL/lighting.md"
+name     = ""
+what     = "a vertex's packed colour from its normal and the light direction"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "called alone, its caller reads the colour; from the vertex loop it is lit on core 1 (defer_light)"
+declines = ""
+check    = "arcade 6.7 M, SALU 0.2 M calls alone: 0 differ (2026-11-03)"
+weight   = ""
+gain     = "ARM static: 479 instructions, 17 calls lifted"
+
+[[routine]]
+key      = "MGameGL_1000c850"
+va       = 0x1000c850
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lighting.c"
+spec     = "MGameGL/lighting.md"
+name     = ""
+what     = "0x1000c5f0's colour at edi+0x10, 0 at edi+0x14"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "from the vertex loop: defer_light, lit where the draw runs"
+declines = ""
+check    = "arcade 14.5 M, SALU 18.4 M calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = "ARM static: 239 instructions, 6 calls lifted"
+
+[[routine]]
+key      = "MGameGL_1000c870"
+va       = 0x1000c870
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lighting.c"
+spec     = "MGameGL/lighting.md"
+name     = ""
+what     = "0x1000c5f0's colour at edi+0x10, 0 at +0x14, then the point lights (0x1000c2d0)"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "from the vertex loop: defer_light, lit where the draw runs"
+declines = ""
+check    = "arcade 266 042, SALU 10 013 calls: 0 differ (2026-11-03)"
+weight   = "0.40 ms a frame"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000c2d0"
+va       = 0x1000c2d0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lighting.c"
+spec     = "MGameGL/lighting.md"
+name     = ""
+what     = "the point lights' weights, their colours added to a vertex's two colours, clamped"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "from the vertex loop: defer_light; called alone it stays on core 0 (the caller reads the colour)"
+declines = "a light count of 0 (the lifted loop would run 2^32 times)"
+check    = "arcade 52 884, SALU 126 976 calls: 0 differ (2026-11-03)"
+weight   = "run7: 0.94 ms a frame"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000c700"
+va       = 0x1000c700
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lighting.c"
+spec     = "MGameGL/lighting.md"
+name     = ""
+what     = "a vertex's colour (0x1000c5f0) at out+0x10 and its second term at out+0x14"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "kinds 0x1000c830/0x1000c840 of the vertex loop deferred to the draw"
+declines = ""
+check    = "champ10_1 580 563 calls: 0 differ (2026-11-05)"
+weight   = "up to 6.3 ms a frame, 10-year championship (2026-11-05)"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_10003e30"
+va       = 0x10003e30
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/cull.c"
+spec     = "MGameGL/cull.md"
+name     = ""
+what     = "a sphere through the view matrix, against the near and far distances, then 0x10003bf0"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the verdict, read at once"
+declines = ""
+check    = "arcade 20.7 M, SALU 76.8 M calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_10003bf0"
+va       = 0x10003bf0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/cull.c"
+spec     = "MGameGL/cull.md"
+name     = ""
+what     = "a view-space sphere against the four side planes: 0 outside, 2 crossing the near distance, else 1"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the verdict, read at once"
+declines = ""
+check    = "arcade 1.0 M, SALU 2.1 M calls: 0 differ (2026-11-03)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000cce0"
+va       = 0x1000cce0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/mesh.c"
+spec     = "MGameGL/mesh.md"
+name     = ""
+what     = "the vertex loop: each vertex copied to the output array and lit by the module's lighting kind"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "defer_light: core 0 copies the vertices and snapshots the lights, lit where the draw runs"
+declines = "a lighting kind other than 0x1000c850, c870, c810, c830, c840"
+check    = "arcade 286 232, SALU 279 121 calls: 0 differ (2026-11-03)"
+weight   = "2.21 ms own a frame"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000d440"
+va       = 0x1000d440
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/mesh.c"
+spec     = "MGameGL/mesh.md"
+name     = ""
+what     = "a type-0xa mesh's draw, its pre-lit and lit branches"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (MGameGL's lifted draws)"
+declines = "a lighting routine that is no known function; 0x1000c180's block could overlap the pointer"
+check    = "champ10_1 3 753 126 calls: every difference ecx alone (the check's double draw, 2026-11-07)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000db40"
+va       = 0x1000db40
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/mesh.c"
+spec     = "MGameGL/mesh.md"
+name     = ""
+what     = "a mesh drawn by its type (0xa, 0xb, 1, else), after the device's +0x148"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (MGameGL's lifted draws)"
+declines = ""
+check    = "arcade 2.37 M, SALU 2.01 M calls: every difference ecx alone (2026-11-05)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_10003a80"
+va       = 0x10003a80
+module   = "MGameGL"
+origin   = "patcher"
+file     = "MGameGL/widescreen.c"
+spec     = "MGameGL/widescreen.md"
+name     = ""
+what     = "sr2-patcher's widescreen projection: the original projection, then out moved to the wider screen"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the projected point, read at once"
+declines = "the first call (an import); its log on"
+check    = "champ10_1 4.46 M calls (2026-11-05)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005170"
+va       = 0x10005170
+module   = "MGameD3D"
+origin   = "patcher"
+file     = "MGameD3D/draw.c"
+spec     = "MGameD3D/draw.md"
+name     = ""
+what     = "sr2-patcher's indexed-draw hook: the 3D draws straight to DrawIndexedPrimitive"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "its DrawIndexedPrimitive is src/dx6's, whose job the render thread carries out; core 0 keeps the vertices' copy"
+declines = "overlay, debug text and 2D rescale draws"
+check    = "arcade 2 097 152 calls (46 203 declined), SALU 1 048 576: 0 differ (2026-11-05)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGInput_10008630"
+va       = 0x10008630
+module   = "MGInput"
+origin   = "game"
+file     = "MGInput/pad.c"
+spec     = "MGInput/pad.md"
+name     = ""
+what     = "an input action's update without a source: value scaled, dead zone, press counter and events"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the pad action, read by the game logic"
+declines = "an action with a source (the device's poll)"
+check    = "menus 262 185, arcade 1 048 617, SALU 524 329 calls: 0 differ (2026-11-05)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "Title_10131000"
+va       = 0x10131000
+module   = "Title"
+origin   = "patcher"
+file     = "Title/bgrow.c"
+spec     = "Title/bgrow.md"
+name     = ""
+what     = "sr2-patcher's .bg row copy: the title picture's 640x480 rows into the locked back buffer"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "fast builds take the native .bg path (D14), composed by a render-thread job; the routine runs only in check builds"
+declines = "a surface width other than the picture's"
+check    = "menus >131 072 calls: 0 declined, 0 differ"
+weight   = "hot probe run7: the title at 5.7 frames/s, 70 % of core 0"
+gain     = ""
+
+[[outside]]
+key      = "exe_63b030"
+va       = 0x63b030
+module   = "exe"
+file     = "exe/bg.c"
+why      = "sr2-patcher's bgrow by the native .bg picture: D14, not a Game HLE routine, not in check builds"
