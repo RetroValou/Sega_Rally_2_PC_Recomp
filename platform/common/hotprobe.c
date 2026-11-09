@@ -557,6 +557,7 @@ static row *table_at(table *tb, uint32_t a, uint32_t b, uint32_t c)
 
 static table edges, imports;            /* (caller, callee, site), (function, import, -) */
 static table escapes;                   /* (root, writer, reader) */
+static table esc_addr;                  /* (writer, reader, 16-byte block): where the escapes are */
 
 typedef struct {
     sr2hp_rec *rec;
@@ -779,6 +780,9 @@ static void note(uint32_t va, uint32_t n, int write)
             uint64_t w = s_written[g], esc = w & ~mask;
             EACH_BIT(esc, b) {
                 roots[b].escapes++;
+                row *ea = table_at(&esc_addr, s_writer[g], id, (uint32_t)(g >> 2));
+                if (ea)
+                    ea->n++;
                 row *e = table_at(&escapes, (uint32_t)b, s_writer[g], id);
                 if (e)
                     e->n++;
@@ -827,7 +831,7 @@ void sr2hp_dump(void)
     FILE *f = fopen(tmp, "w");
     if (!f)
         return;
-    fprintf(f, "# hotprobe_fx 1: lost rows edges %u imports %u escapes %u\n", edges.lost, imports.lost, escapes.lost);
+    fprintf(f, "# hotprobe_fx 1: lost rows edges %u imports %u escapes %u addresses %u\n", edges.lost, imports.lost, escapes.lost, esc_addr.lost);
     /* F id module va calls reads writes stack_writes rng_r rng_w threads ret_n eax0 ret_var pop0 pop_var fp0 fp_var clobbers cls... seen... */
     for (sr2hp_rec *r = recs; r; r = r->next) {
         fprintf(f, "F %u %s 0x%08x %u %llu %llu %llu %u %u %u %u 0x%x %u %d %u %d %u %u", r->id, r->mod, r->va, r->calls, (unsigned long long)r->reads,
@@ -854,6 +858,10 @@ void sr2hp_dump(void)
     for (uint32_t i = 0; i < escapes.size; i++)
         if (escapes.t[i].n)
             fprintf(f, "X %u %u %u %u\n", escapes.t[i].a, escapes.t[i].b, escapes.t[i].c, escapes.t[i].n);
+    /* A writer reader block n: the guest address block * 16 (bytes [block * 16, + 16)) */
+    for (uint32_t i = 0; i < esc_addr.size; i++)
+        if (esc_addr.t[i].n)
+            fprintf(f, "A %u %u %u %u\n", esc_addr.t[i].a, esc_addr.t[i].b, esc_addr.t[i].c, esc_addr.t[i].n);
     fclose(f);
     rename(tmp, name && *name ? name : "hotprobe_fx.txt");
 }

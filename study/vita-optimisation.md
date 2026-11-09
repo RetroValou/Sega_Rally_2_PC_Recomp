@@ -157,6 +157,33 @@ pthread_create (core 2, cores.c) writes the ring to the card through the stream'
 lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no
 line). sr2_diag 5bbb73cb… on the card; the owner's next bench says whether the peaks are gone.
 
+### Why champ10_1's first race is heavier than arcade's (2026-11-09, night)
+
+Owner's question. PC runs of the fast build with the work counters and each frame's calls (traces/
+cw9_arcade, cw9_champ10_1, cs9_champ10_1; traces and shots equal to lf_arcade / lw_champ10_1): counts,
+the same on the console in lockstep ✅. Arcade's race 1 = steps 1500-5399, champ10_1's dense part =
+2000-3749. A frame on average:
+
+| | arcade race 1 | champ10_1 race 1 (dense) |
+|---|--:|--:|
+| faded vertices (exe 0x4810b0) | 0 | 5 000 |
+| lit meshes / their vertices | 23 / 1 694 | 93 / 5 082 |
+| point lights (MGameGL 0x1000c870, c2d0, c680, c8b0, 0x10003f40) | 0 | 47-157 calls |
+| draws / vertices drawn | 133 / 5 766 | 171 / 9 413 |
+| bytes copied for the render thread | 59 KB | 133 KB |
+| pre-lit meshes | 103 | 66 |
+| exe 0x4770b0 / 0x477600 calls | 0 | 225 / 28 ❓ |
+| lifted calls | 6 401 | 6 980 |
+
+Console cost of the difference, from run12's work fit (R² 0.85, a hint: the counters move together):
+fades 1.9 ms, bytes copied 1.6 (~40 KB of them the fades' colours resent to the frozen copies), draws
+1.3, vertices drawn and lit 0.9: **~5.7 ms**, as measured (arcade ~14.3 ms a frame, champ10_1's race 1
+dense part 20-21). The shots (s3000 of champ10_1, s2000 of arcade) show why 🔶: arcade's first course
+is a desert in daylight, open and sparse; champ10_1's is a stage at dusk through a village (houses,
+palms, the crowd, the helicopter), the cars' lights on: point lights and lit meshes, more models, and
+the fades in that village section. Levers, in order: the fades on core 1 with their colours made at
+the draw (also removes the 40 KB of colour copies: ~2.5-3 ms here), then the draw count (35 µs a draw).
+
 ### run12: the log off core 0, the peaks gone (2026-11-09, night) ✅
 
 sr2_diag 5bbb73cb (log.c), the owner's run12 (traces/vita_probe_2026-11-09/champ_run12, run12_sr2.log).

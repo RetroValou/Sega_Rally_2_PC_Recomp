@@ -89,7 +89,7 @@ def validate(routines, outside):
                 err.append(f"{m}: src/hle/{m}_hle.c missing")
             continue
         text = src.read_text()
-        table = {int(a, 16): fn for a, fn in re.findall(r"\{0x([0-9A-Fa-f]+)u,\s*(\w+),\s*sub_\w+\}", text)}
+        table = {int(a, 16): fn for a, fn in re.findall(r"\{0x([0-9A-Fa-f]+)u,\s*(\w+),\s*sub_\w+(?:,\s*\w+)?\}", text)}
         mine = {r["va"]: r for r in routines if r["module"] == m}
         for va, fn in table.items():
             if va in mine:

@@ -161,6 +161,15 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - traces/ compressed (owner: clean the disk): the run logs over 100 MB gzipped (50 files), 58 → 13 GB,
   nothing deleted; read them with zgrep.
 
+- The check build's stall on champ10_1 found: the check ran exe 0x479040, 0x4784b0, 0x477830 twice
+  (native, then lifted); their native code calls lifted code whose writes hle_touch cannot undo, so
+  the game itself changed (trace from step 2233, a different race, the stall at 5958). They are now
+  HLE_TRACE_ONLY (src/hle/hle_dispatch.h): run natively only in the check. traces/ktc_champ10_1:
+  trace identical to rg_champ10_1 over the whole run; 0x4810b0 1 026 580, 0x491670 1 626 611 calls,
+  0 differ. A check build's shots always differ (hc7 too: draws submitted by both runs).
+- Mixed functions (owner: frame-side code whose writes the step reads, « both graphics and logic »):
+  the effects probe now records each escape's 16-byte block (A lines); build/linux_fx being built.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

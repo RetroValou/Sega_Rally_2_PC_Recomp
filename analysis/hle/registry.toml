@@ -116,7 +116,7 @@ kernel   = ""
 core     = 0
 core_why = "eax the triangle found, read by the caller at once"
 declines = "first stack word is not a guest return address"
-check    = "arcade 5 656, SALU 10 937, probe 1 443 calls through the dispatch: 0 differ (2026-11-09, traces/kdc_*; most of its calls come from 0x479040 directly)"
+check    = "HLE_TRACE_ONLY in the check build (2026-11-09: its native code calls lifted code whose writes the check cannot undo; run twice, the game diverged from step 2233); proof: fast build traces and shots equal, gate 1 (traces/kcf_*, kff_*); before: arcade 5 656, SALU 10 937, probe 1 443 calls through the dispatch: 0 differ (2026-11-09, traces/kdc_*; most of its calls come from 0x479040 directly)"
 weight   = "champ10_1 hot probe run3 (2026-11-06): 1.00 % of core 0 with its callees, 501 calls/s"
 gain     = ""
 
@@ -134,7 +134,7 @@ kernel   = ""
 core     = 0
 core_why = "out read by the caller at once"
 declines = "first stack word is not a guest return address"
-check    = "arcade 2 734, SALU 9 300 calls through the dispatch: 0 differ (2026-11-09, traces/kdc_*)"
+check    = "HLE_TRACE_ONLY in the check build (2026-11-09: its native code calls lifted code whose writes the check cannot undo; run twice, the game diverged from step 2233); proof: fast build traces and shots equal, gate 1 (traces/kcf_*, kff_*); before: arcade 2 734, SALU 9 300 calls through the dispatch: 0 differ (2026-11-09, traces/kdc_*)"
 weight   = "champ10_1 hot probe run3 (2026-11-06): 0.72 % of core 0 with its callees, 657 calls/s"
 gain     = ""
 
@@ -152,7 +152,7 @@ kernel   = ""
 core     = 0
 core_why = "eax and out read by the caller at once"
 declines = "first stack word is not a guest return address"
-check    = "arcade 156 042 / 2 786, SALU 108 941 / 9 333, probe 13 639 / 6 calls / differ (2026-11-09, traces/kdc_*): a check artefact, the same differences with the lifted code as the native run (traces/kxc_*: its tree keeps state the check does not put back); fast traces and shots identical, gate 1 (traces/kcf_*)"
+check    = "HLE_TRACE_ONLY in the check build (2026-11-09: its native code calls lifted code whose writes the check cannot undo; run twice, the game diverged from step 2233); proof: fast build traces and shots equal, gate 1 (traces/kcf_*, kff_*); before: arcade 156 042 / 2 786, SALU 108 941 / 9 333, probe 13 639 / 6 calls / differ (2026-11-09, traces/kdc_*): a check artefact, the same differences with the lifted code as the native run (traces/kxc_*: its tree keeps state the check does not put back); fast traces and shots identical, gate 1 (traces/kcf_*)"
 weight   = "champ10_1 hot probe run3 (2026-11-06): 3.15 % of core 0 with its callees, 657 calls/s"
 gain     = ""
 

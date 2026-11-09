@@ -7,25 +7,23 @@ finishes it, then move it out (finished items: study/findings.md
 run.py are frozen during a phase and re-qualified (`tests/oracle/qualify.py`)
 after a change.
 
-## NEXT, in order (review of 2026-11-09 evening; HANDOFF.md)
+## NEXT, in order (owner, 2026-11-09 night)
 
 1. ~~The console bench of the async log~~ (run12: peaks 23 → 6, the race's edges). A release
    package with it (the release prints the freeze's lines too).
-2. The check build's stall on champ10_1 at frame 5958 (below): bisect; championship code cannot be
-   validated by a check until it is fixed.
-3. exe 0x4810b0's pre-lit fades on core 1 (mesh_color_fade at the draw; TODO « NEXT SESSION » 3b),
-   ~1 ms in race 1's dense section.
-4. **The frame pacing (owner, 2026-11-09: « rewrite the catch-up, the base game's is badly made »).**
-   The gate exe 0x4287f0 (docs/game/runtime.md « Frame loop »): busy spin on the clock (0x4287a0,
-   15 M calls in three race runs), no debt kept (`last = now`), 1-2-1-2 steps when frames take
-   17-20 ms, up to 4 undrawn steps in a row. Design first (docs/design.md, a new decision: pacing is
-   state, so a new policy is an enhancement, off by default, never in lockstep runs): a steady
-   cadence (60, else 30 with vblank on the Vita) from a cost average and a capped debt, sleeping, not
-   spinning. Lead: the policy in the harness's clock (game_clock already decides the gate's steps)
-   with the gate's own code lifted; an HLE of the gate only if it shows a cost of its own.
-5. Graphics against logic, pass 2 (study/graphics-vs-logic.md): effects and drop runs on the
-   frame-side roots, 0x47bed0's subtree split.
-6. Course 2's sprite pass (NEXT SESSION 3a). pcrecomp's lighter calls (B3) put off by the owner.
+2. ~~The check build's stall on champ10_1~~: the terrain natives' double run changed the game
+   (trace from step 2233); they are HLE_TRACE_ONLY in the check (src/hle/hle_dispatch.h).
+3. **Heavy maps, lever 1: exe 0x4810b0's fades on core 1** (colours made at the draw from the fade's
+   parameters, the frozen meshes' colour copies gone; core-0 readers flush first): ~2.5-3 ms on
+   champ10_1's race 1 (study/vita-optimisation.md « Why champ10_1's first race is heavier »).
+4. **Heavy maps, lever 4: course 2's sprite pass** (NEXT SESSION 3a): 0x454cf0's items without the
+   x87/stack emulation, the projection batched (NEON).
+5. **Then: the graphics functions as HLE, to move them off core 0** (owner): from
+   study/graphics-vs-logic.md's frame-side list, those proven graphics only (effects probe + drop
+   runs, pass 2), rewritten and moved to core 1 or 2.
+6. Later (owner): heavy maps' lever 2 (cheaper draws in src/dx6: state and matrices reused, draws of
+   one state merged) and lever 3 (more frozen: lit meshes refused on probation, the store recycled);
+   the frame pacing (catch-up) rewrite; pcrecomp's lighter calls (B3).
 
 ## NOW — the readable layer (owner, 2026-11-09; D15, docs/readable-layer.md §5)
 
