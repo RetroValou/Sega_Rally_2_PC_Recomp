@@ -1,0 +1,14 @@
+# Study (2026-11-09, docs/readable-layer.md §4a): the globals the Game HLE shims
+# read, dumped in a race to name them by what they hold. The arcade run's keys,
+# plus dumps at two race steps. No baseline: it answers the question once.
+include ../arcade.txt
+3000 dump ptrs 0x50b108 0x28
+3000 dump vt110 *0x50b110+0 4
+3000 dump vt114 *0x50b114+0 4
+3000 dump vt118 *0x50b118+0 4
+3000 dump vt124 *0x50b124+0 4
+3000 dump scene 0x5051f8 0x14
+3000 dump vistab *0x4d6a40+0 0x40
+9000 dump ptrs 0x50b108 0x28
+9000 dump vt114 *0x50b114+0 4
+9000 dump scene 0x5051f8 0x14

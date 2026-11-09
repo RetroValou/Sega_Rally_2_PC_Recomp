@@ -73,6 +73,11 @@ function over 9 Linux/Vita configurations, or a check run):
   freeze, vstat), `src/dx6/dx6.c` 1 172 → 237 (`com/`: surface, direct3d, ddraw),
   `platform/gl/gfx_gl.c` 1 372 → 896 (`gfx_gl/`: programs, batch). Not split: the test
   hook (requalification), sr2trace.c (shared with the hook), the files under ~700 lines.
+- Seven globals the shims read named in analysis/exe/symbols.toml: `race_block`,
+  `mgamegl_device`, `mgamed3d_device`, `scene_list_on`, `scene_list_count`,
+  `scene_visibility_table`, `colour_fade_on`; proofs by computation (checked shims) and
+  by dumps in a race (traces/hg9_arcade, study scenario hle_globals). Not named, not
+  proved: 0x50b110's object (0x4d6e18), 0x50afdc, 0x505200, 0x5b9584, 0x4e67e4.
 - analysis/exe/symbols.toml had 0x4fda28 twice (`sector_times_ms`, `result_sectors`):
   merged into `result_sectors` with both proofs.
 - Cleanup pass (owner): docs condensed; measurements, run numbers and owner/date

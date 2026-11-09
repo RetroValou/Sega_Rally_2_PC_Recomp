@@ -261,3 +261,52 @@ name = "current_matrix"
 kind = "data"
 what = "u32 guest address of the affine_matrix (analysis/exe/structs.toml) that 0x479990 applies and 0x4797b0/0x479850/0x4798f0 turn"
 proof = "by computation: the shims of exe 0x479990, 0x4797b0, 0x479850, 0x4798f0 read the matrix through it, GAMEHLE=check 0 differ (registry exe_479990, exe_4797b0, exe_479850, exe_4798f0)"
+
+[[symbol]]
+addr = 0x50b108
+name = "race_block"
+kind = "data"
+what = "u32 guest address of the race block: flags at +0x44 (bit 2 replay), the race-time index at +0x64 (race_time), the mode at +0x38 read by exe 0x45d4a0"
+proof = "by computation: frame (0x4280a0) tests [[0x50b108]+0x44] bit 2 for the replay, race_time is indexed by [[0x50b108]+0x64] (both symbols above); dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): 0x5a2000 in the exe both times"
+
+[[symbol]]
+addr = 0x50b114
+name = "mgamegl_device"
+kind = "data"
+what = "u32 guest address of MGameGL's object the scene code draws through: its methods +0x100 (the sphere test, MGameGL 0x10003e30), +0x28, +0x90, +0x98, +0xe8 are called by exe 0x452af0, 0x452570, 0x45e2f0, 0x45d4a0, 0x454500, 0x454cf0"
+proof = "dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): the object's vtable is MGameGL+0x111f0 (inside MGameGL's image); the shims calling its methods pass GAMEHLE=check (registry exe_452af0, exe_452570, exe_45e2f0)"
+
+[[symbol]]
+addr = 0x50b118
+name = "mgamed3d_device"
+kind = "data"
+what = "u32 guest address of MGameD3D's object: the 2D device whose methods +0xe8, +0xf0, +0xe4, +0x124, +0x94 exe 0x454cf0 and 0x454500 call"
+proof = "dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): the object's vtable is MGameD3D+0xf5d4; the shims of exe 0x454cf0 and 0x454500 pass GAMEHLE=check"
+
+[[symbol]]
+addr = 0x5051f8
+name = "scene_list_on"
+kind = "data"
+what = "u32: zero, and exe 0x452570 (scene_list_draw) draws nothing"
+proof = "by computation: the shim of 0x452570 (registry exe_452570, check 0 differ) returns at once when it is zero; dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): 1 in a race"
+
+[[symbol]]
+addr = 0x505208
+name = "scene_list_count"
+kind = "data"
+what = "u32: the number of 24-byte entries exe 0x452570 walks from the list's +4"
+proof = "by computation: the shim of 0x452570 (check 0 differ) loops over this many entries; dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): 2000 in a race"
+
+[[symbol]]
+addr = 0x4d6a40
+name = "scene_visibility_table"
+kind = "data"
+what = "u32 guest address of the table of verdicts: +8 + 4 i holds entry i's +0x10 when its sphere is visible, else 0"
+proof = "by computation: the shim of exe 0x452af0 (registry exe_452af0, check 0 differ) writes it so, exe 0x452570's draw reads it"
+
+[[symbol]]
+addr = 0x553510
+name = "colour_fade_on"
+kind = "data"
+what = "u32: zero, and exe 0x4810b0 (object_color_fade) fades nothing"
+proof = "by computation: the shim of 0x4810b0 (registry exe_4810b0, check 0 differ) returns at once when it is zero"

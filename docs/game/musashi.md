@@ -40,10 +40,14 @@ CLSID bytes and the code that refers to their address):
 These three are catalogued, lifted and compiled like the others, and
 untested by the scenarios as they stand.
 
-Interface pointers in the exe 🔶: MGameD3D `0x50b118`, MGameGL `0x50b114`,
-renderer `0x50b110`, sound object `0x50b12c`, MGNetWk `0x4eac0c`, input
-manager `0x50b120`, unidentified `0x50b11c`, `0x50b124` (the latter is called
-every frame by `0x4280a0`, vtbl `+0x14` ✅).
+Interface pointers in the exe: MGameD3D `0x50b118` ✅ and MGameGL `0x50b114` ✅
+(their objects' vtables in those modules' images, MGameD3D+0xf5d4 and
+MGameGL+0x111f0: dumps in a race, traces/hg9_arcade; `mgamed3d_device`,
+`mgamegl_device` in analysis/exe/symbols.toml); `0x50b124` an MGameGL object ✅
+(vtable MGameGL+0x11330; called every frame by `0x4280a0`, vtbl `+0x14` ✅);
+`0x50b110` points to an object of the exe (0x4d6e18 in a race) whose first word
+is the MGameGL object ✅, what it is 🔶 (the renderer); sound object `0x50b12c`,
+MGNetWk `0x4eac0c`, input manager `0x50b120` 🔶; `0x50b11c` 0 in a race ✅.
 
 ## DirectX actually called (Wine trace, 3 min 20, patched DLLs) 🔶
 
