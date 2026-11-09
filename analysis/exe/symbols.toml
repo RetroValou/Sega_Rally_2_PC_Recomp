@@ -91,14 +91,6 @@ what = "lap slots of the current race in ms; the current lap counts up 16/17 per
 proof = "hook trace of the SALU replay: lap 1 counts from step 1517, freezes at 59892 at step 5110 (= .SR2 header)"
 
 [[symbol]]
-addr = 0x4fda28
-name = "sector_times_ms"
-kind = "data"
-size = 96
-what = "3 x 8 sector times in ms; empty during the race, filled at the end (measured, or copied from the replay file in replay mode: open, study/questions.md)"
-proof = "dumps of the SALU replay: zero at steps 1340-5400, equal to the .SR2 header at 12100"
-
-[[symbol]]
 addr = 0x4d6a3c
 name = "running"
 kind = "data"
@@ -117,8 +109,8 @@ proof = "hook 2026-10-24, SALU lockstep (tests/oracle/scenarios/study/salu_times
 addr = 0x4fda28
 name = "result_sectors"
 kind = "data"
-what = "u32 sector times in ms, 0xa0 bytes per player; for a 3-lap race 3x8 contiguous; filled at race end by 0x41e611-0x41e66a from car+0x7b0 (5 laps x 8)"
-proof = "code read (patched exe) + hook 2026-10-24: zero until step 11700, then the 24 header values; gate_salu.py 24/24 on 3 runs"
+what = "u32 sector times in ms, 0xa0 bytes per player; for a 3-lap race 3x8 contiguous (96 bytes); empty during the race, filled at race end by 0x41e611-0x41e66a from car+0x7b0 (5 laps x 8); measured, or copied from the replay file in replay mode: open, study/questions.md"
+proof = "code read (patched exe) + hook 2026-10-24: zero until step 11700, then the 24 header values; gate_salu.py 24/24 on 3 runs; dumps of the SALU replay: zero at steps 1340-5400, equal to the .SR2 header at 12100"
 
 [[symbol]]
 addr = 0x4fda08
