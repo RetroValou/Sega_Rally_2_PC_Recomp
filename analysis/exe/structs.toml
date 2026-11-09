@@ -163,3 +163,37 @@ offset = 0x8
 type   = "ptr:point3"
 name   = "c"
 proof  = "by computation: 0x477700, corner C"
+
+[[struct]]
+name  = "mesh_vertex"
+size  = 0x20
+proof = "by computation: exe 0x4810b0 walks a mesh's vertices and its two colour sets with a stride of 0x20 (registry exe_4810b0, spec exe/fade.md)"
+
+[[struct.field]]
+offset = 0x10
+type   = "u32"
+name   = "diffuse"
+proof  = "by computation: 0x4810b0 writes +0x10 with 0x491670's blend of the colour sets' +0x10, alpha 0xff; src/dx6 draws these meshes as FVF 0x1e2, whose +0x10 is the diffuse colour (d3d.c off_diff; d3d_fade_hint's frozen copies resend bytes 16-23)"
+
+[[struct.field]]
+offset = 0x14
+type   = "u32"
+name   = "specular"
+proof  = "by computation: 0x4810b0 sets +0x14 to 0x505050 on its flagged path; FVF 0x1e2's +0x14 is the specular colour (d3d.c off_spec)"
+
+[[struct]]
+name  = "mesh"
+size  = 0
+proof = "by computation: exe 0x4810b0's item points to it ([item]); its size is not known (registry exe_4810b0)"
+
+[[struct.field]]
+offset = 0x0
+type   = "ptr:mesh_vertex"
+name   = "vertices"
+proof  = "by computation: 0x4810b0 fades the vertices from this address on, and rebases the colour sets by it"
+
+[[struct.field]]
+offset = 0xc
+type   = "u32"
+name   = "vertex_count"
+proof  = "by computation: 0x4810b0's loop count (decremented to zero; the shim declines zero, which the lifted loop would run 2^32 times)"

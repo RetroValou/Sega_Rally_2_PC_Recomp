@@ -133,7 +133,8 @@ def readme_routines(routines):
     out = [f"Routines: **{len(routines)} of {CAP}** (the game's {game}, sr2-patcher's "
            f"{len(routines) - game}). One line each; the rest of each entry (what it "
            f"declines, its check, weight and gain) is in `analysis/hle/registry.toml`, "
-           f"what it computes in `{SPECS}/`.", "",
+           f"what it computes in `{SPECS}/`, its role in the game and how sure that is in "
+           f"[{SPECS}/README.md « Role in the game »](../../{SPECS}/README.md).", "",
            "| entry | name | what it computes | shim | spec | kernel | core |",
            "|---|---|---|---|---|---|---|"]
     for r in sorted(routines, key=lambda r: (MODULES.index(r["module"]), r["file"], r["va"])):

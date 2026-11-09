@@ -18,6 +18,23 @@ What the routines compute ([how to read these pages](../README.md)).
 
 **Check** ✅: fast loop (2026-11-06: every vertex but the last its colour only, `cblend_value`, the conversion `hle_cvtf_rne`: all 2^32 floats equal to hle_cvt_i32 and cvtss2si): check champ10_1 1 026 580 calls, 0 differ; GAMEHLE=1 champ10_1 trace equal to h4, 6/6 shots (traces/f1_champ10_1, fc1_champ10_1). Before: check champ10_1 1.03 M calls; GAMEHLE=1 (2026-11-05 night): probe, menus, arcade, SALU traces equal to the exact build's, gate 1; champ10_1 trace equal to the fast build without them over 24 373 steps, 6/6 shots identical; arcade 1280x720 5/5 full shots identical
 
+## The kernels (readable layer, 2026-11-09)
+
+`src/game/color.c`, called by the shims of `src/hle/exe/fade.c`:
+- `color_lerp_products` / `color_lerp_steps` / `color_from_steps` / `color_lerp`: 0x491670's
+  arithmetic on the three fields (products in float, rounded to nearest, ties to even, for
+  |t| ≤ 100; the shim rounds a larger t, or another MXCSR mode, itself with cvtss2si's rule);
+  `color_lerp_quick` the same colour by the double's 1.5 × 2^52 rounding.
+- `mesh_color_fade(out, from, to, count, t)`: 0x4810b0's loop, each vertex's diffuse the blend
+  of the two sets' at the same index, alpha 0xff, over `mesh_vertex` (analysis/exe/structs.toml).
+  The shim runs it on every vertex but the last (the last leaves the registers and frame slots).
+- Proofs ✅: tests/unit/test_color.c (3.9 M cases against lrintf, 0 differ); GAMEHLE=check
+  0 differ (registry exe_491670, exe_4810b0); fast build probe, menus, arcade, SALU, champ10_1
+  traces and shots identical to lf_* / lw_champ10_1, gate 1 24/24 (traces/kff_*).
+
+Which core: of the current kernels only `mesh_color_fade` may leave core 0 (nothing it writes
+is read by its caller); the matrix and terrain kernels' answers are read at once.
+
 ## Notes and earlier checks
 
 **exe 0x4810b0, the vertex-colour fade, and core 1** (from src/hle/README.md « Which core », 2026-11-06). Its caller (0x46cfc0) reloads eax,

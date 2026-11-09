@@ -136,6 +136,16 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   the cost is the console's platform ❓. On the card: ux0:/sr2_diag.vpk 6b59c615… (hot probe
   with SR2HP_SPIKE_REL=6000, bench + these columns), to run on bench champ10_1.
 
+- Kernels `color_lerp_*` and `mesh_color_fade` (exe 0x491670, 0x4810b0's loop; src/game/color.c,
+  structs mesh_vertex, mesh): unit test tests/unit/test_color.c (3.9 M cases, 0 differ), check 0 differ
+  (champ10_1 to frame 5958, arcade, SALU), fast probe/menus/arcade/SALU/champ10_1 traces and shots
+  identical, gate 1 (traces/kff_*, kfc_*). The check build stalls on champ10_1 at frame 5958 with or
+  without them (TODO). build/linux_hlecheck now holds HEAD~'s fade.c: rebuild it before a check.
+- Of the kernels only mesh_color_fade may leave core 0 (docs/game/hle/exe/fade.md); the matrix and
+  terrain answers are read at once.
+- docs/game/hle/README.md « Role in the game »: each routine's role with ✅/🔶/❓ (owner); the open
+  ones are study/questions.md #28. src/hle/README.md links it.
+
 **Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
 champ10_1 run7 against run6).
 

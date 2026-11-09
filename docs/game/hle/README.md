@@ -23,6 +23,37 @@ estimate); measured weight and gain are in the registry.
 | MGInput | [pad](MGInput/pad.md) |
 | Title | [bgrow](Title/bgrow.md) (sr2-patcher) |
 
+## Role in the game (owner, 2026-11-09: « say how sure you are »)
+
+What each routine is *for* in the game, beyond what it computes. ✅ follows from a verified
+fact (the checked computation, the module it lives in, the call it ends in, sr2-patcher's code
+in its section); 🔶 deduced (its callers, where and when it runs, what the draws show), not
+proved by an intervention (docs/readable-layer.md §4a); ❓ open, with the lead. A role moves to
+✅ only with its proof written here; open ones belong in study/questions.md as well.
+
+| entry | name | role in the game | sure? | basis |
+|---|---|---|---|---|
+| `exe:0x452570` | `scene_list_draw` | draws the stage's scenery models that are in view, once a frame | 🔶 | ✅ it ends in the draw path and runs once a frame; « the stage's fixed scenery »: 0x1000d440 names its meshes as a model's own data and the freeze finds them unchanged |
+| `exe:0x452af0` | `scene_entry_cull` | visibility test of one scenery entry against the camera's view | ✅ | the view matrix and the four side planes (0x10003e30/0x10003bf0's checked computation) |
+| `exe:0x45e2f0` | `object_cull_draw` | an object's visibility test, then its draw | ✅ / ❓ | the test and the draw ✅; which objects (far 10 000: large or distant ones?) ❓ |
+| `exe:0x479040`, `0x4784b0`, `0x477830`, `0x478390`, `0x4785a0` | `ground_*` | find the ground triangle under a point and its contact data: the road surface under a wheel or an object | 🔶 | ✅ a triangle mesh on the x/z plane with y up (structs point3, the height along +4); « a wheel or an object »: the lead from what it computes and its weight in a race, not traced to its callers |
+| `exe:0x477700` | `ground_triangle_normal` | the slope (unit normal) and the height above the road at a point | 🔶 | ✅ normal and height over the plane; « the road »: as above |
+| `exe:0x479990`, `0x4797b0`, `0x479850`, `0x4798f0` | `matrix_*` | the game's own 3D maths: points placed through the current matrix, its rotations | ✅ / ❓ | the arithmetic ✅; which objects it places (car parts, the camera?) ❓ |
+| `exe:0x488a77` | `crt_floor` | the C library's floor() | ✅ | analysis/exe/library.txt (the MSVC run-time's signature) |
+| `exe:0x454500`, `0x4547b0`, `0x454360` | `grid_pass`, `grid_pass2`, `grid_snap_point` | many small items placed on an 8-unit grid and drawn in one batch | ❓ | runs only on some courses (arcade's and champ10_1's second ones); lead: roadside billboards, the crowd, trees |
+| `exe:0x45d4a0` | `near_models_draw` | the models of the 128 slots near a point drawn | ❓ | lead: roadside objects near the car or the camera |
+| `exe:0x46cfc0` | `object_items_draw` | draws an object's parts (its items), each with its colour fade | 🔶 | ✅ each item to its draw path and 0x4810b0; « parts »: the items are meshes |
+| `exe:0x4810b0` | `object_color_fade` | fades a mesh's vertex colours between two colour sets by a factor | ❓ | the computation ✅; the effect on screen ❓ (lead: light and shade along champ10_1's first course, steps 2000-3749, where it fades ~6 000 vertices a frame) |
+| `exe:0x491670` | `color_lerp` | blends two colours by a factor | ✅ | the checked computation |
+| `exe:0x454cf0` | `sprites_draw` | flat screen-space sprites (three-vertex) projected and drawn by the 2D device | 🔶 | ✅ projected and drawn as XYZRHW; what they show ❓ (lead: spray, dust or flares; runs on champ10_1's second course) |
+| `MGameGL:0x1000c5f0`, `0x1000c850`, `0x1000c870`, `0x1000c2d0`, `0x1000c700` | `light_*` | the vertex lighting of lit models: the sun (one direction), point lights, a second colour term | ✅ / 🔶 | ✅ normal · light direction, the point lights' weights; which models are lit (cars, objects) 🔶; the point lights appear on champ10_1's first course only 🔶 |
+| `MGameGL:0x10003e30`, `0x10003bf0` | `sphere_cull`, `sphere_planes_test` | frustum culling: is a bounding sphere in the camera's view | ✅ | the checked computation (view matrix, near/far, four planes) |
+| `MGameGL:0x1000cce0`, `0x1000d440`, `0x1000db40` | `vertex_loop_light`, `mesh_draw_type_a`, `mesh_draw` | a model's mesh drawn (copied, lit, sent to Direct3D) | ✅ | they end in DrawIndexedPrimitive (src/dx6 receives the draws) |
+| `MGameGL:0x10003a80` | `patcher_widescreen_project` | sr2-patcher's widescreen: the projection widened | ✅ | its code is in sr2-patcher's section, the widescreen patch (manifest/raw-comparison.toml) |
+| `MGameD3D:0x10005170` | `patcher_draw_indexed_hook` | sr2-patcher's hook: the 3D draws straight to DrawIndexedPrimitive | ✅ | sr2-patcher's section and patch |
+| `MGInput:0x10008630` | `input_action_update` | the controls: one input action (a button or an axis) updated each frame, dead zone and presses | ✅ / ❓ | ✅ MGInput's action update with the pad (`pad_curve` acts on it); which action ❓ |
+| `Title:0x10131000` | `patcher_bg_row_copy` | the title screen's background picture copied to the screen | ✅ | sr2-patcher's .bg patch; seen on the title screen |
+
 ## Checks over several routines
 
 Check of the MGameGL pair (2026-11-03, with `sse_cvt_i32` first): probe more than

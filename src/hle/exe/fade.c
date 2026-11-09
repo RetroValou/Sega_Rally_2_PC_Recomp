@@ -2,6 +2,7 @@
  * an object's colours faded between two sets (0x4810b0).
  * Part of exe_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
+#include "../../game/color.c"   /* the kernels (readable layer) */
 
 /* fnstsw ax after an x87 compare, as the lift writes it: ax's C0/C2/C3 bits
  * (less 0x0100, equal 0x4000, unordered 0x4500), the TOP field left zero */
@@ -23,14 +24,17 @@ static void cblend_at(uint32_t sp)
     const uint32_t a = MEM32(sp + 4), b = MEM32(sp + 8);
     const float t = hle_f32(sp + 0xc);
     MEM32(sp - 4) = g_ebx, MEM32(sp - 8) = g_esi, MEM32(sp - 0xc) = g_edi;   /* push ebx, esi, edi */
-    const uint32_t r0 = a & 0xFF0000u, g0 = a & 0xFF00u, b0 = a & 0xFFu;
-    const int32_t dr = (int32_t)((b & 0xFF0000u) - r0), dg = (int32_t)((b & 0xFF00u) - g0), db = (int32_t)((b & 0xFFu) - b0);
-    const float pr = (float)dr * t, pg = (float)dg * t, pb = (float)db * t;
-    g_xmm[0].f32[0] = pr, g_xmm[1].f32[0] = pg, g_xmm[2].f32[0] = pb;
-    const uint32_t er = (uint32_t)hle_cvt_i32((double)pr), eg = (uint32_t)hle_cvt_i32((double)pg);
-    const uint32_t eb = (uint32_t)hle_cvt_i32((double)pb);
-    const uint32_t r = ((r0 + er) & 0xFF0000u) | ((g0 + eg) & 0xFF00u) | ((b0 + eb) & 0xFFu);
-    g_eax = r, g_ecx = (b0 + eb) & 0xFFu, g_edx = er;
+    color_steps c;
+    if (fabsf(t) <= 100.0f && !((g_mxcsr >> 13) & 3))
+        c = color_lerp_steps(a, b, t);          /* the kernel: |t| <= 100, MXCSR's default rounding */
+    else {                                      /* the shim rounds as cvtss2si does: any t, any mode */
+        c = color_lerp_products(a, b, t);
+        for (int k = 0; k < 3; k++)
+            c.step[k] = hle_cvt_i32((double)c.product[k]);
+    }
+    g_xmm[0].f32[0] = c.product[0], g_xmm[1].f32[0] = c.product[1], g_xmm[2].f32[0] = c.product[2];
+    const uint32_t r = color_from_steps(a, &c);
+    g_eax = r, g_ecx = ((a & 0xFFu) + (uint32_t)c.step[2]) & 0xFFu, g_edx = (uint32_t)c.step[0];
     hle_flags_test(r);                          /* or eax, ecx */
 }
 
@@ -66,23 +70,6 @@ static inline uint32_t cblend_value(uint32_t a, uint32_t b, float t)
 #ifdef SR2_WORK
 uint32_t sr2_work_scratch[4096];                 /* 0x4810b0's warm re-run writes here, never guest memory */
 #endif
-
-/* the same colour when |t| <= 100, with no compare and no branch: each product (a float) rounded to the
- * nearest integer, ties to even, by the double addition of 1.5 x 2^52 (exact
- * below 2^51; |product| <= 0xff0000 x 100 < 2^31). 400 M random cases and
- * the edges equal to cblend_value (scratchpad test, the PC) */
-static inline int32_t rne_d(double v)
-{
-    return (int32_t)((v + 6755399441055744.0) - 6755399441055744.0);
-}
-static inline uint32_t cblend_fast(uint32_t a, uint32_t b, float t)
-{
-    const uint32_t r0 = a & 0xFF0000u, g0 = a & 0xFF00u, b0 = a & 0xFFu;
-    const int32_t dr = (int32_t)((b & 0xFF0000u) - r0), dg = (int32_t)((b & 0xFF00u) - g0), db = (int32_t)((b & 0xFFu) - b0);
-    const uint32_t er = (uint32_t)rne_d((double)((float)dr * t)), eg = (uint32_t)rne_d((double)((float)dg * t));
-    const uint32_t eb = (uint32_t)rne_d((double)((float)db * t));
-    return ((r0 + er) & 0xFF0000u) | ((g0 + eg) & 0xFF00u) | ((b0 + eb) & 0xFFu);
-}
 
 static int hle_491670(void)
 {
@@ -220,14 +207,10 @@ static int hle_4810b0(void)
         const uint32_t cA0 = cA, cB0 = cB, n0 = n;
         const uint64_t t0 = samp ? sr2_work_ns() : 0;
 #endif
-        if (fabsf(t) <= 100.0f) {               /* the same colours, faster; the streams fetched 4 vertices ahead */
-            for (; n > 1; n--) {
-                __builtin_prefetch((const void *)ADDR(cA + 0x80));
-                __builtin_prefetch((const void *)ADDR(cB + 0x80));
-                __builtin_prefetch((const void *)ADDR(dst + 0x80), 1);
-                MEM32(dst) = cblend_fast(MEM32(cA), MEM32(cB), t) | 0xFF000000u;
-                cA += 0x20, cB += 0x20, dst += 0x20;
-            }
+        if (fabsf(t) <= 100.0f) {               /* the kernel (readable layer) */
+            mesh_color_fade(GUEST_W(mesh_vertex, dst - 0x10), GUEST(mesh_vertex, cA - 0x10), GUEST(mesh_vertex, cB - 0x10), n - 1, t);
+            cA += (n - 1) * 0x20, cB += (n - 1) * 0x20, dst += (n - 1) * 0x20;
+            n = 1;
         } else
             for (; n > 1; n--) {
                 MEM32(dst) = cblend_value(MEM32(cA), MEM32(cB), t) | 0xFF000000u;
@@ -237,7 +220,7 @@ static int hle_4810b0(void)
         if (samp) {
             const uint64_t t1 = sr2_work_ns();
             for (uint32_t k = 0, a = cA0, b = cB0; k + 1 < n0; k++, a += 0x20, b += 0x20)
-                sr2_work_scratch[k] = (fabsf(t) <= 100.0f ? cblend_fast(MEM32(a), MEM32(b), t) : cblend_value(MEM32(a), MEM32(b), t)) | 0xFF000000u;
+                sr2_work_scratch[k] = (fabsf(t) <= 100.0f ? color_lerp_quick(MEM32(a), MEM32(b), t) : cblend_value(MEM32(a), MEM32(b), t)) | 0xFF000000u;
             const uint64_t t2 = sr2_work_ns();
             WORK_ADD(WK_FADE_SVERTS, n0 - 1);
             WORK_ADD(WK_FADE_COLD_NS, t1 - t0);

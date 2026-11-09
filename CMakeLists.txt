@@ -44,5 +44,13 @@ set_property(TARGET test_types PROPERTY C_STANDARD 11)
 target_include_directories(test_types PRIVATE src/game)
 add_test(NAME types COMMAND test_types)
 
+# the readable layer's colour kernels (src/game/color.c) against lrintf
+add_executable(test_color tests/unit/test_color.c)
+set_property(TARGET test_color PROPERTY C_STANDARD 11)
+target_include_directories(test_color PRIVATE src/game)
+target_compile_options(test_color PRIVATE -ffp-contract=off -fno-fast-math)
+target_link_libraries(test_color PRIVATE m)
+add_test(NAME color COMMAND test_color)
+
 find_package(Python3 COMPONENTS Interpreter REQUIRED)
 add_test(NAME replay_metrics COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/unit/test_replay_metrics.py)

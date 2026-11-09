@@ -24,6 +24,12 @@ after a change.
 2. The trace-relation tool of readable-layer.md §4a, when the first field needs it.
 3. The car and the scene list's structs, when a kernel needs them.
 
+- [ ] **The check build stalls on champ10_1 at frame 5958** (race 1's end, the next stage's
+      load; run.py's 300 s without a step), with HEAD's fade.c as with the kernels (traces/kbc_,
+      kfc_champ10_1, 2026-11-09); hc7_champ10_1 (2026-11-06) ran to the end. The fast build runs
+      it whole. Bisect the commits since (the terrain's natives first, whose check is known to
+      differ).
+
 ## NEXT SESSION — the PS Vita's speed (2026-11-07)
 
 State and what is on the card: HANDOFF.md. Last bench: champ10_1 run6 18.35 ms a

@@ -84,4 +84,24 @@ _Static_assert(offsetof(triangle_corners, a) == 0x0, "triangle_corners.a");
 _Static_assert(offsetof(triangle_corners, b) == 0x4, "triangle_corners.b");
 _Static_assert(offsetof(triangle_corners, c) == 0x8, "triangle_corners.c");
 
+/* exe: by computation: exe 0x4810b0 walks a mesh's vertices and its two colour sets with a stride of 0x20 (registry exe_4810b0, spec exe/fade.md) */
+typedef struct SR2_GUEST mesh_vertex {
+    uint8_t _0x0[0x10];
+    uint32_t diffuse;
+    uint32_t specular;
+    uint8_t _0x18[0x8];
+} mesh_vertex;
+_Static_assert(offsetof(mesh_vertex, diffuse) == 0x10, "mesh_vertex.diffuse");
+_Static_assert(offsetof(mesh_vertex, specular) == 0x14, "mesh_vertex.specular");
+_Static_assert(sizeof(mesh_vertex) == 0x20, "sizeof mesh_vertex");
+
+/* exe: by computation: exe 0x4810b0's item points to it ([item]); its size is not known (registry exe_4810b0) */
+typedef struct SR2_GUEST mesh {
+    gaddr vertices; /* -> mesh_vertex */
+    uint8_t _0x4[0x8];
+    uint32_t vertex_count;
+} mesh;
+_Static_assert(offsetof(mesh, vertices) == 0x0, "mesh.vertices");
+_Static_assert(offsetof(mesh, vertex_count) == 0xc, "mesh.vertex_count");
+
 #endif

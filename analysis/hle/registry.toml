@@ -382,11 +382,11 @@ spec     = "exe/fade.md"
 name     = "color_lerp"
 what     = "two packed colours blended by t, per RGB field"
 inlines  = []
-kernel   = ""
+kernel   = "src/game/color.c:color_lerp_steps"
 core     = 0
 core_why = "eax is the result"
 declines = ""
-check    = "champ10_1 1.63 M calls: 0 differ (2026-11-05)"
+check    = "champ10_1 870 138 calls (to frame 5958), SALU 177: 0 differ (2026-11-09, the kernel; the kernel's own test tests/unit/test_color.c); before: champ10_1 1.63 M calls, 0 differ (2026-11-05)"
 weight   = "up to 4.8 ms a frame before its HLE"
 gain     = ""
 
@@ -400,11 +400,11 @@ spec     = "exe/fade.md"
 name     = "object_color_fade"
 what     = "an object's vertex colours faded between two colour sets by [this+0xd4]"
 inlines  = []
-kernel   = ""
+kernel   = "src/game/color.c:mesh_color_fade"
 core     = 0
 core_why = "candidate for core 1 (pre-lit draws only); core 0 readers: 0x1000cce0 and 0x1000d290 (docs/game/hle/exe/fade.md)"
 declines = ""
-check    = "champ10_1 1 026 580 calls: 0 differ (2026-11-06, the fast loop)"
+check    = "champ10_1 394 413 calls (to frame 5958), arcade 194 377, SALU 513 909: 0 differ (2026-11-09, the kernel); before: champ10_1 1 026 580 calls (2026-11-06)"
 weight   = "champ10_1 run2: 3.9-5.5 ms a frame, steps 2000-3999, before its fast loop"
 gain     = ""
 
