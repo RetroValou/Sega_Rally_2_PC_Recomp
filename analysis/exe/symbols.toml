@@ -310,3 +310,24 @@ name = "colour_fade_on"
 kind = "data"
 what = "u32: zero, and exe 0x4810b0 (object_color_fade) fades nothing"
 proof = "by computation: the shim of 0x4810b0 (registry exe_4810b0, check 0 differ) returns at once when it is zero"
+
+[[symbol]]
+addr = 0x4784b0
+name = "ground_locate_triangle"
+kind = "function"
+what = "the triangle under a point: the node in *slot, its neighbours, then the node groups; the node found into *slot"
+proof = "the instructions read (lift comments, patched exe, 2026-11-09); its check: analysis/hle/registry.toml exe_4784b0"
+
+[[symbol]]
+addr = 0x477830
+name = "ground_contact_from_triangle"
+kind = "function"
+what = "out for a triangle: the triangle, normal and height, surface bits, 0x4778e0 when the node asks"
+proof = "the instructions read (lift comments, patched exe, 2026-11-09); its check: analysis/hle/registry.toml exe_477830"
+
+[[symbol]]
+addr = 0x479040
+name = "ground_contact"
+kind = "function"
+what = "what lies under a point coming from another, into out; 1 when out+8 is above zero"
+proof = "the instructions read (lift comments, patched exe, 2026-11-09); its check: analysis/hle/registry.toml exe_479040"

@@ -100,6 +100,12 @@ function over 9 Linux/Vita configurations, or a check run):
 - Kernels `ground_find_triangle` (0x478390) and `ground_walk_triangle` (0x4785a0) in
   `src/game/terrain.c` (kernels follow guest pointers with `GUEST()`): check 0 differ,
   fast traces and shots identical, gate 1 (traces/kwc_*, kwf_*).
+- The terrain's caller native: exe 0x479040 `ground_contact`, 0x4784b0
+  `ground_locate_triangle`, 0x477830 `ground_contact_from_triangle` (36 of 80), calling
+  the terrain's shims straight away. Fast build traces and shots identical, gate 1
+  (traces/kcf_*). The check shows 2-9 % of 0x479040's calls different, a check artefact:
+  the same with the lifted code run twice (traces/kxc_*). Console not measured: the
+  family is ~3 % of core 0 (champ10_1 run3), so expect 0.1-0.3 ms a frame at most.
 
 - The owner's champ10_1 run8 of 2c365ce read (traces/vita_probe_2026-11-09): traces equal
   to run6, 18.35 → 18.28 ms a frame (neutral), the freeze's store no longer full (0

@@ -50,6 +50,32 @@ walk finds nothing, the shim replays the last triangle with the lifted steps, wh
 leave its registers and slots. Check arcade, SALU, probe 0 differ (traces/kwc_*);
 fast traces and shots identical, gate 1 (traces/kwf_*).
 
+## `exe:0x479040` — `ground_contact`, and its helpers `0x4784b0`, `0x477830`
+
+**Computes** (the checks below): what lies under `to` coming from `from`, into out
+(0x34 bytes: +0 flags, +4 the node, +8 the height, +0x1c, +0x30 the triangle). out+0,
++8, +0x1c zeroed; 0x479170 (out, to, from), the course's own objects; the triangle by
+the walk 0x4785a0 from out+0x30, else by 0x4784b0 (`ground_locate_triangle`: the node
+in out+4, its neighbours (count +0xc, list +0x10), then the ground's nodes in groups,
+each group ended by a node with bit 0 of +0x14 holding the group's circle at
++0x18/+0x20/+0x24); with a triangle, 0x477830 (`ground_contact_from_triangle`: out+0x30,
+the normal and height by 0x477700, out+0 keeps bits 0xff808000 and takes the
+triangle's +0x18, then 0x4778e0 when [this+0x22ec] is zero, [0x4cf30c] set and the
+node's +0x50 set), or 0x478de0 for a triangle with bit 31 of +0x18 (out restored when
+its +0x1c did not go down); none: 0x478b60 and out+0 = 0x8000. Returns 1 when out+8 is
+above the float at 0x4952f4. The three are native and call each other and the
+terrain's shims straight away; 0x479170, 0x4778e0, 0x478de0, 0x478b60 stay lifted.
+
+**Check**: 0x4784b0 and 0x477830 0 differ. 0x479040: 2-9 % of calls differ in ecx,
+xmm1 and sometimes eax under `GAMEHLE=check`, the same with the lifted code run as the
+native side (traces/kxc_*): its tree keeps state outside the frames and `out` that the
+check runs twice, so the check cannot compare it; proved by the fast build instead:
+probe, menus, arcade, SALU traces and shots identical to traces/lf_*, gate 1 24/24
+(traces/kcf_*).
+
+**Weight**: champ10_1 hot probe run3 (2026-11-06): 3.15 % of core 0 with its callees
+(0x479170 1.10 %, 0x4784b0 1.00 %, 0x477830 0.72 %), 657 calls/s.
+
 ## Notes and earlier checks
 
 Check of `0x478390` (2026-11-03, `GAMEHLE=check` with the Vita's lift options):

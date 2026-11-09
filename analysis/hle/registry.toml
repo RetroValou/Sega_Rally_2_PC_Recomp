@@ -103,6 +103,60 @@ weight   = "28.75 % of a race (2026-11-02, before PCR-32)"
 gain     = "ARM static: 1 878 instructions, 58 calls, 693 loads/stores lifted -> 256, 2 memset"
 
 [[routine]]
+key      = "exe_4784b0"
+va       = 0x4784b0
+module   = "exe"
+origin   = "game"
+file     = "exe/terrain.c"
+spec     = "exe/terrain.md"
+name     = "ground_locate_triangle"
+what     = "the triangle under a point: the node in *slot, its neighbours, then the ground's node groups by their circle; the node found into *slot"
+inlines  = [0x479bd0]
+kernel   = ""
+core     = 0
+core_why = "eax the triangle found, read by the caller at once"
+declines = "first stack word is not a guest return address"
+check    = "arcade 5 656, SALU 10 937, probe 1 443 calls through the dispatch: 0 differ (2026-11-09, traces/kdc_*; most of its calls come from 0x479040 directly)"
+weight   = "champ10_1 hot probe run3 (2026-11-06): 1.00 % of core 0 with its callees, 501 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_477830"
+va       = 0x477830
+module   = "exe"
+origin   = "game"
+file     = "exe/terrain.c"
+spec     = "exe/terrain.md"
+name     = "ground_contact_from_triangle"
+what     = "out for a triangle: the triangle, the normal and height (0x477700), the surface bits, then 0x4778e0 when the node asks"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "out read by the caller at once"
+declines = "first stack word is not a guest return address"
+check    = "arcade 2 734, SALU 9 300 calls through the dispatch: 0 differ (2026-11-09, traces/kdc_*)"
+weight   = "champ10_1 hot probe run3 (2026-11-06): 0.72 % of core 0 with its callees, 657 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_479040"
+va       = 0x479040
+module   = "exe"
+origin   = "game"
+file     = "exe/terrain.c"
+spec     = "exe/terrain.md"
+name     = "ground_contact"
+what     = "what lies under a point coming from another: the triangle by the walk or the search, out filled; 1 when out's height is above zero"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "eax and out read by the caller at once"
+declines = "first stack word is not a guest return address"
+check    = "arcade 156 042 / 2 786, SALU 108 941 / 9 333, probe 13 639 / 6 calls / differ (2026-11-09, traces/kdc_*): a check artefact, the same differences with the lifted code as the native run (traces/kxc_*: its tree keeps state the check does not put back); fast traces and shots identical, gate 1 (traces/kcf_*)"
+weight   = "champ10_1 hot probe run3 (2026-11-06): 3.15 % of core 0 with its callees, 657 calls/s"
+gain     = ""
+
+[[routine]]
 key      = "exe_4785a0"
 va       = 0x4785a0
 module   = "exe"
