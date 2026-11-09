@@ -191,6 +191,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   ground clamp made only when drawn (0x425170: the pacing dependency's cause); a class's detail
   level and visibility chosen in its draw method (0x44c430 → 0x449db0).
 
+- A proposal for moving the drawing to core 1 (study/graphics-vs-logic.md « Toward the drawing
+  on core 1 », c395c62): for the owner's decision. (c395c62 was committed without HANDOFF by a
+  bypass in a script: this commit carries it.)
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 
