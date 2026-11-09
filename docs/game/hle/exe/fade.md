@@ -8,7 +8,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 (`GAMEHLE=check`) over the runs its « Check » names. The registry line:
 `analysis/hle/registry.toml`.
 
-## `exe:0x491670`
+## `exe:0x491670` — `color_lerp`
 
 **Computes** ✅: (c0, c1, t) cdecl: the RGB fields' difference × t (cvtsi2ss, cvtss2si) added to c0's; pure
 
@@ -18,7 +18,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 **Gain**: console ❓
 
-## `exe:0x4810b0`
+## `exe:0x4810b0` — `object_color_fade`
 
 **Computes** ✅: (ecx an object, item) thiscall ret 4: an object's vertex colours faded between two colour sets by [this+0xd4] (0x491670 per vertex, or 0xff000000), after its x87 tests (|d| against 0x495314/0x4952f4, the counter [this+0xd0]); writes the item's +0x70/+0x74, the vertices' colours
 

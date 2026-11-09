@@ -11,10 +11,9 @@ after a change.
 
 1. ~~src/hle split by subsystem; registry filled; `tools/hle/gen_registry.py`
    (game_hle.h's lists, README tables, CI); specs in docs/game/hle/~~ (2026-11-09).
-2. Names of the 33 routines in `analysis/<module>/symbols.toml` (✅: the check is
-   the proof of what each computes), then the registry's `name`.
-3. Naming variables and fields from proof (owner, 2026-11-09: « the variable a is
-   the speed », when it can be shown): the method, docs/readable-layer.md §4.
+2. ~~Names of the 33 routines in `analysis/<module>/symbols.toml`, the registry's `name`~~ (2026-11-09).
+3. ~~Naming variables and fields from proof: the method~~ (docs/readable-layer.md §4a,
+   2026-11-09); its trace-relation tool when the first field needs it.
 4. ~~`hle_common.h` split (machine helpers / dispatch and check)~~ (2026-11-09).
 5. Structs (§5 step 2): `analysis/<module>/structs.toml`, `tools/structs/gen_types.py`
    → `src/game/types.h`: the node, triangle, vertex, the matrix at 0x54de20.

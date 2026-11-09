@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 Items of the course put on an 8-unit grid around the camera, tested and batched.
 
-## `exe:0x454360` (with `0x46b730`, `0x46b6f0` and `__ftol` 0x488630 inlined; the floor through its routine)
+## `exe:0x454360` (with `0x46b730`, `0x46b6f0` and `__ftol` 0x488630 inlined; the floor through its routine) — `grid_snap_point`
 
 **Computes** ✅: (out, q, p), stdcall ret 0xc: a point of the pass 0x454500 put on an 8-unit grid: d = q - p, v = d + (80000, 80000, 80000) (SSE, xmm0-2 the add's), per axis f = v - floor(v) (x87), i = __ftol(v + c) & 7 (c the float at 0x49acd0), out = (float)((i - c) + f). Every stack slot of the function and its callees in their order, the x87 pushes and pops, eax the last `& 7`, edx the last __ftol's high word, ecx the last floor's, the flags of the final `add esp, 0x30`
 
@@ -20,7 +20,7 @@ Items of the course put on an 8-unit grid around the camera, tested and batched.
 
 **Gain**: console ❓
 
-## `exe:0x4547b0`
+## `exe:0x4547b0` — `grid_pass2`
 
 **Computes** ✅: (ecx the pass's object, scale, index, an object) thiscall ret 0xc: the second grid pass, 0x454500's sibling: the device's +0x94, the object's +0xc, the index's 64-byte block copied (+0x12c to +0x1ac) and given to +0x8c, the table entry at 0x505218, 0x453c00/0x454c20 or 0x4544c0 + the index's point by the mode, +0x98; then n = min(+0x23c × scale, 0x12b) items of 0x60 bytes: with a table entry its pairs and an x87 height, else each item on the 8-unit grid (0x454360's result, `place_fast` for all but the last, which runs whole) plus the origin. Every step as the lifted code
 
@@ -30,7 +30,7 @@ Items of the course put on an 8-unit grid around the camera, tested and batched.
 
 **Gain**: console ❓
 
-## `exe:0x454500`
+## `exe:0x454500` — `grid_pass`
 
 **Computes** ✅ (the checks below) — `exe:0x454500` (21st, 2026-11-05, owner: « the grid pass of course 2 »): the
 whole pass (src/hle/exe/grid.c says each step): ~220 items a frame on arcade's

@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 Not the game's code: sr2-patcher's hook (MIT) of MGameD3D's indexed draw.
 
-## `MGameD3D:0x10005170`
+## `MGameD3D:0x10005170` — `patcher_draw_indexed_hook`
 
 **Computes** ✅ (the checks below) — `MGameD3D:0x10005170` (22nd, 2026-11-05): the indexed draw through sr2-patcher's
 hook (src/hle/MGameD3D/draw.c): the 3D draws (no overlay, no debug text, no 2D

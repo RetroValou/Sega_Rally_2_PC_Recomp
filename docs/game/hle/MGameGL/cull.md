@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 The 3D device's method +0x100 (`0x10003e30`) and its plane test.
 
-## `MGameGL:0x10003e30`
+## `MGameGL:0x10003e30` — `sphere_cull`
 
 **Computes** ✅: a sphere (x, y, z, radius) through the matrix at [BASE+0x12c68], stored with its radius at [BASE+0x1292c]; 0 when its near z is at or past the third argument or its far z at or before the near distance [BASE+0x128e0]; else `0x10003bf0` on it. ret 0xc
 
@@ -20,7 +20,7 @@ The 3D device's method +0x100 (`0x10003e30`) and its plane test.
 
 **Gain**: —
 
-## `MGameGL:0x10003bf0`
+## `MGameGL:0x10003bf0` — `sphere_planes_test`
 
 **Computes** ✅: ecx a view-space sphere: 0 outside one of the four side planes (two floats each at [BASE+0x1289c], [+0x128a0], [+0x12898], [+0x12894], chosen by the sign of x and y against BASE+0x12940), else 2 if it crosses the near distance, 1 if not; `comiss` flags as the lift packs them
 

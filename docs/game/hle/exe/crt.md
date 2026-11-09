@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 MSVC's floor in the exe's run-time library (`0x488100`-`0x4924c0`, docs/game/code-layout.md).
 
-## `exe:0x488a77` (the library's floor, with `_ctrlfp` 0x48bca8 and `__frnd` 0x48bb35 inlined)
+## `exe:0x488a77` (the library's floor, with `_ctrlfp` 0x48bca8 and `__frnd` 0x48bb35 inlined) — `crt_floor`
 
 **Computes** ✅: (double at [esp+4]) -> st0: the control word set from [0x4d0430] (0x173f, round down) under mask 0xffff, the value through frndint, compared with the argument, the old control word put back. Everything in the lifted code's order: the three frames' stack slots, the x87 pushes and pops, eax the word the second `_ctrlfp` found (sign-extended), ecx the word it wrote, the flags of its `or`. Declined: a NaN or infinity, an inexact result with the precision exception unmasked
 

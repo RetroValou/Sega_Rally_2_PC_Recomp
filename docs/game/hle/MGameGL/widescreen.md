@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 Not the game's code: sr2-patcher's (MIT), in the target since it is patched (rules.md, goal).
 
-## `MGameGL:0x10003a80`
+## `MGameGL:0x10003a80` — `patcher_widescreen_project`
 
 **Computes** ✅: sr2-patcher's widescreen projection (MIT, its .sr2 section at BASE+0x98000): the original projection 0x10003a88 (left lifted: rcpss), then out moved to the wider screen with three factors; every slot and x87 step as the patch's code; declined at the first call (an import) or with its log on
 

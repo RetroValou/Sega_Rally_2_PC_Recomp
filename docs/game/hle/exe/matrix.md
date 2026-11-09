@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 A point through the current matrix and its rotations about one axis.
 
-## `exe:0x479990`
+## `exe:0x479990` — `matrix_transform_point`
 
 **Computes** ✅: (x, y, z, &ox, &oy, &oz): the point through the matrix at [0x54de20] (3x3 then the translation at +0x24), each output a float, the x87 sums in the lift's grouping: ox = (z m2 + y m1) + (x m0 + t0), oy alike, oz = (x m6 + t2) + (z m8 + y m7). No flag written
 
@@ -20,7 +20,7 @@ A point through the current matrix and its rotations about one axis.
 
 **Gain**: —
 
-## `exe:0x4797b0`, `0x479850`, `0x4798f0`
+## `exe:0x4797b0`, `0x479850`, `0x4798f0` — `matrix_rotate_x`, `matrix_rotate_y`, `matrix_rotate_z`
 
 **Computes** ✅: (angle): the matrix at [0x54de20] turned about one axis by the negated angle (its low 16 bits, an integer, times the float at 0x4cf3b4; cos and sin by libm as the lift's fsincos, stored as floats): columns +4/+8, +0/+8, +0/+4 of each row; the argument's slot keeps the negated value, flags are neg's
 

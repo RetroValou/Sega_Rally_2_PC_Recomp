@@ -8,7 +8,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 (`GAMEHLE=check`) over the runs its « Check » names. The registry line:
 `analysis/hle/registry.toml`.
 
-## `MGameGL:0x1000cce0`
+## `MGameGL:0x1000cce0` — `vertex_loop_light`
 
 **Computes** ✅: the vertex loop: each vertex's 24 bytes copied to the output array at [BASE+0x12920], then the lighting routine at [BASE+0x129e8]; run here only when that is `0x1000c850`, `0x1000c870` or `0x1000c810` (copy the two colours, then `0x1000c2d0`), called natively instead of through the indirect call's dispatch; any other declined
 
@@ -18,7 +18,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 **Gain**: —
 
-## `MGameGL:0x1000db40`
+## `MGameGL:0x1000db40` — `mesh_draw`
 
 **Computes** ✅: (this, mesh) stdcall 8: the device [0x1001274c]'s +0x148 (device, the matrix [0x10012c68]), then the mesh by its type (+0x18): 0xa 0x1000d440 (its routine called straight away, not in check builds), 0xb 0x1000d320, 1 0x1000d1f0, else 0x1000d290. ebp at sp-4, the method's arguments at sp-0x14, the mesh 8 below the method's esp; registers as the callees leave them, eax the mesh and edx its type at the draw's call, the flags of the last `add esp, 8`
 
@@ -28,7 +28,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 **Gain**: console ❓
 
-## `MGameGL:0x1000d440`
+## `MGameGL:0x1000d440` — `mesh_draw_type_a`
 
 **Computes** ✅ (the checks below) — `MGameGL:0x1000d440` (19th, 2026-11-05): a type-0xa mesh's draw (from
 0x1000db40): its pre-lit branches (render flag 0x2000, or no lighting) run

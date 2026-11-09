@@ -60,10 +60,43 @@ fast-inaccuracy decision (rules.md), not a cleanup.
 - `analysis/<module>/structs.toml`: `[[struct]] name, size, proof` and
   `[[field]] offset, type, name, proof`. ✅ only, each with its proof (the xref,
   the trace, the check). 🔶 and ❓ stay in `study/`.
-- `analysis/<module>/symbols.toml` already holds function names (17 for the exe
-  on 2026-11-07, of 3 442 functions): a kernel's function gets its name there
-  first.
-- Names are ours, for what the code does (symbols.toml's header).
+- `analysis/<module>/symbols.toml` holds function names (17 for the exe on
+  2026-11-07, of 3 442 functions; the 33 Game HLE routines named 2026-11-09,
+  owner): a kernel's function gets its name there first.
+- Names are ours, for what the code does (symbols.toml's header); words in full
+  (`triangle`, `matrix`, not `tri`, `mtx`; owner 2026-11-09). sr2-patcher's code
+  in the target is named `patcher_*` (owner 2026-11-09).
+
+### 4a. Naming data from proof (owner, 2026-11-09: « the variable a is the speed »)
+
+A field of a guest struct or a global gets a name in `analysis/` only with a
+proof of what it is, of one of these kinds, written in its `proof`:
+
+1. **By computation.** It is written by a routine whose spec is proved by its
+   check (§7), and the spec says what the value is: 0x477700's output is a unit
+   normal because that is what the checked computation produces. The name says
+   no more than the spec.
+2. **By correlation in a trace.** A trace of the target under the oracle (or of
+   the exact build, which equals it) over a replay shows a relation that holds
+   at every step, stated as a formula with its tolerance: the field equals
+   |Δ position| × 60 within 1e-4 over SALU's 10 335 steps; it equals the
+   speedometer's digits; it is the lap time where the header's times are.
+   Sweep past the expected case (rules.md « Sweep test parameters »): other
+   cars, other courses, a standing start.
+3. **By intervention.** The test hook writes the field under the oracle and the
+   predicted effect follows (0 stops the car; a value shows on the HUD), with
+   the run named. The strongest proof; it changes the run, so it is never part
+   of a baseline.
+4. **Second-hand** (sr2-patcher's notes, study/reference/): a lead (🔶) until
+   one of 1-3 confirms it on the target.
+
+The name carries only what is proved: `speed` while the unit is open, `speed_kmh`
+once the unit is shown (kind 2 against the speedometer, say); an open part is a
+❓ in `study/questions.md`, not a word in the name. A kernel's own locals and
+arguments are our code and are named from the spec freely; a field read from
+guest memory takes its `analysis/` name, or stays an offset (`f_1c`) until it
+has one. Kind 2 wants a small tool that checks a relation over a trace (to
+write when the first field needs it, rules.md « Working practice »).
 - `tools/structs/gen_types.py` → `src/game/types.h` with
   `_Static_assert(offsetof(T, f) == 0x..)` for every field. CI regenerates and diffs.
 

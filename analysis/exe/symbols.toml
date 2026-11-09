@@ -126,3 +126,139 @@ name = "best_lap_sectors"
 kind = "data"
 what = "u32[8], the sectors of the best lap, copied at race end with 0x5b22c8 = best lap (0x41e67c-0x41e6ab)"
 proof = "code read (patched exe) 2026-10-24; only references 0x41e683, 0x41e874 (clear)"
+
+# Game HLE routines (owner, 2026-11-09: names validated): what each computes is
+# its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
+
+[[symbol]]
+addr = 0x452570
+name = "scene_list_draw"
+kind = "function"
+what = "the scene list's entries sphere-tested (0x452af0, in one batch), the visible ones drawn, once a frame"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/visibility.md: arcade 12 568, SALU 7 501 calls: 0 differ (2026-11-05); registry exe_452570"
+
+[[symbol]]
+addr = 0x452af0
+name = "scene_entry_cull"
+kind = "function"
+what = "an entry's sphere tested by the 3D device's +0x100 (far 75.0), the verdict into the table at [0x4d6a40]+8"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/visibility.md: arcade 18.8 M, SALU 75.9 M calls: 0 differ; registry exe_452af0"
+
+[[symbol]]
+addr = 0x454360
+name = "grid_snap_point"
+kind = "function"
+what = "a point of the grid pass put on the 8-unit grid"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/grid.md: arcade 884 954 calls: 0 declined, 0 differ (2026-11-05; SALU's course has none); registry exe_454360"
+
+[[symbol]]
+addr = 0x454500
+name = "grid_pass"
+kind = "function"
+what = "the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/grid.md: arcade 2 186 calls: 0 differ (2026-11-05); registry exe_454500"
+
+[[symbol]]
+addr = 0x4547b0
+name = "grid_pass2"
+kind = "function"
+what = "the second grid pass (0x454500's sibling): up to 0x12b items of 0x60 bytes"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/grid.md: champ10_1 5 941 calls: 0 differ (2026-11-06); registry exe_4547b0"
+
+[[symbol]]
+addr = 0x454cf0
+name = "sprites_draw"
+kind = "function"
+what = "a pass's screen-space sprites (three XYZRHW vertices each): projected, tested, drawn by the 2D device"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/sprites.md: champ10_1 5 853 calls (2026-11-05); differences only the check's known artefacts (2026-11-06); registry exe_454cf0"
+
+[[symbol]]
+addr = 0x45d4a0
+name = "near_models_draw"
+kind = "function"
+what = "the models of the 128 slots near a point (x/z) drawn"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/objects.md: champ10_1 95 502 calls: 0 differ (2026-11-06); registry exe_45d4a0"
+
+[[symbol]]
+addr = 0x45e2f0
+name = "object_cull_draw"
+kind = "function"
+what = "an object's sphere test (far 10000.0) and, visible, its draw"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/visibility.md: arcade 278 960, SALU 540 138 calls: 0 differ (2026-11-05); registry exe_45e2f0"
+
+[[symbol]]
+addr = 0x46cfc0
+name = "object_items_draw"
+kind = "function"
+what = "an object's item list: each item through its draw path and 0x4810b0, then 0x46cec0"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/objects.md: arcade 9 560, SALU 7 164 calls: 0 differ; registry exe_46cfc0"
+
+[[symbol]]
+addr = 0x477700
+name = "ground_triangle_normal"
+kind = "function"
+what = "a triangle's unit normal (turned upwards) and a point's height over its plane"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/terrain.md: arcade >268 183, SALU >57 941 calls: 0 differ (2026-11-03); registry exe_477700"
+
+[[symbol]]
+addr = 0x478390
+name = "ground_find_triangle"
+kind = "function"
+what = "the node's first triangle holding a point on the x/z plane, or 0"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/terrain.md: probe 8 192, arcade >262 144, SALU >131 072 calls: 0 declined, 0 differ (2026-11-03); registry exe_478390"
+
+[[symbol]]
+addr = 0x4785a0
+name = "ground_walk_triangle"
+kind = "function"
+what = "the triangle holding a point, by a walk of at most 16 triangles from the object's current one, or 0"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/terrain.md: arcade >176 623, SALU >80 827 calls: 0 differ (2026-11-03); registry exe_4785a0"
+
+[[symbol]]
+addr = 0x4797b0
+name = "matrix_rotate_x"
+kind = "function"
+what = "the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03); registry exe_4797b0"
+
+[[symbol]]
+addr = 0x479850
+name = "matrix_rotate_y"
+kind = "function"
+what = "the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03); registry exe_479850"
+
+[[symbol]]
+addr = 0x4798f0
+name = "matrix_rotate_z"
+kind = "function"
+what = "the matrix at [0x54de20] turned by the negated angle: columns +0/+4 of each row"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03); registry exe_4798f0"
+
+[[symbol]]
+addr = 0x479990
+name = "matrix_transform_point"
+kind = "function"
+what = "a point through the matrix at [0x54de20] (3x3 then translation), outputs as floats"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >153 308, SALU >144 798 calls: 0 differ (2026-11-03); registry exe_479990"
+
+[[symbol]]
+addr = 0x4810b0
+name = "object_color_fade"
+kind = "function"
+what = "an object's vertex colours faded between two colour sets by [this+0xd4]"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/fade.md: champ10_1 1 026 580 calls: 0 differ (2026-11-06, the fast loop); registry exe_4810b0"
+
+[[symbol]]
+addr = 0x488a77
+name = "crt_floor"
+kind = "function"
+what = "the library's floor: st0 = floor of the double argument, the control word put back"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/crt.md: arcade 2 131 628, SALU 60 516 calls: 0 declined, 0 differ (2026-11-05); registry exe_488a77"
+
+[[symbol]]
+addr = 0x491670
+name = "color_lerp"
+kind = "function"
+what = "two packed colours blended by t, per RGB field"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/fade.md: champ10_1 1.63 M calls: 0 differ (2026-11-05); registry exe_491670"

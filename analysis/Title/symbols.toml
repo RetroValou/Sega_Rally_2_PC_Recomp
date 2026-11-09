@@ -1,0 +1,15 @@
+# Title.dll (eu-p3, MD5 b1c6ea70b15cc41752c630ae0fb0cf0c, patched MD5 432a6d65e596f4c909d9c07af64e8a4b, base 0x10000000).
+# Only verified entries (rules.md #13). Each one says how it was established.
+# kind: function | data | vtable_slot. Names are ours, chosen for what the
+# code does; they are not Sega's. A name starting patcher_ is sr2-patcher's
+# code (MIT) in the patched module.
+
+# Game HLE routines (owner, 2026-11-09: names validated): what each computes is
+# its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
+
+[[symbol]]
+addr = 0x10131000
+name = "patcher_bg_row_copy"
+kind = "function"
+what = "sr2-patcher's .bg row copy: the title picture's 640x480 rows into the locked back buffer"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/Title/bgrow.md: menus >131 072 calls: 0 declined, 0 differ; registry Title_10131000"

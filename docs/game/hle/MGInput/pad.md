@@ -8,7 +8,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 (`GAMEHLE=check`) over the runs its « Check » names. The registry line:
 `analysis/hle/registry.toml`.
 
-## `MGInput:0x10008630`
+## `MGInput:0x10008630` — `input_action_update`
 
 **Computes** ✅ (the checks below) — `MGInput:0x10008630` (20th, 2026-11-05, owner: « the pad can be made better
 than the game's »): an input action's update without a source (with one, the

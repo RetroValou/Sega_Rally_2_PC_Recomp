@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 Not the game's code: bgrow.asm of sr2-patcher (MIT) in Title.dll's `.sr2` section.
 
-## `Title:0x10131000`
+## `Title:0x10131000` — `patcher_bg_row_copy`
 
 **Computes** ✅: not the game's code: sr2-patcher's `.bg` row copy (bgrow.asm, MIT, in Title.dll's `.sr2` section), the title picture's 640x480 rows into the locked back buffer: at the surface's width a copy (16 bits) or each 565 pixel expanded to XRGB8888, the high bits repeated in the low ones (32 bits; the lifted code calls 0x10131622 per pixel); another width (the composite with side bars) declined. Leaves the pushes' and the last call's stack slots, ebp the rows left, ebx past the row, flags of `add ebx, eax`
 

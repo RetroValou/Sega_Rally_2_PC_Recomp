@@ -1,0 +1,15 @@
+# MGInput.dll (eu-p3, MD5 7aa0b3aede10fd247835ad346c2ecee8, patched MD5 3e59469f91a610ff8ca0159b34428e70, base 0x10000000).
+# Only verified entries (rules.md #13). Each one says how it was established.
+# kind: function | data | vtable_slot. Names are ours, chosen for what the
+# code does; they are not Sega's. A name starting patcher_ is sr2-patcher's
+# code (MIT) in the patched module.
+
+# Game HLE routines (owner, 2026-11-09: names validated): what each computes is
+# its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
+
+[[symbol]]
+addr = 0x10008630
+name = "input_action_update"
+kind = "function"
+what = "an input action's update without a source: value scaled, dead zone, press counter and events"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGInput/pad.md: menus 262 185, arcade 1 048 617, SALU 524 329 calls: 0 differ (2026-11-05); registry MGInput_10008630"

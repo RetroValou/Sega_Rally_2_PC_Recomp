@@ -10,7 +10,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 
 The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls through [BASE+0x129e8], and the point lights.
 
-## `MGameGL:0x1000c5f0`
+## `MGameGL:0x1000c5f0` — `light_directional`
 
 **Computes** ✅: a vertex's packed colour: its normal (+0xc/+0x10/+0x14) dotted with the light direction at [BASE+0x1288c], plus the parameters' +0x34, absolute, minus +0xc, times +0x1c, broadcast, plus four bases, floored by four minima (parameters at [BASE+0x129ac]), three of them converted and packed with +0x30. SSE in `float`; cvtss2si without libm in MXCSR's default mode (`hle_cvt_i32`: all 2^32 floats equal to `sse_cvt_i32`, 27 s on the PC)
 
@@ -20,7 +20,7 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 
 **Gain**: ARM, static: 479 instructions, 17 calls lifted
 
-## `MGameGL:0x1000c850`
+## `MGameGL:0x1000c850` — `light_kind_directional`
 
 **Computes** ✅: `0x1000c5f0` (esi) stored at edi+0x10, 0 at edi+0x14
 
@@ -30,7 +30,7 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 
 **Gain**: ARM, static: 239 instructions, 6 calls lifted
 
-## `MGameGL:0x1000c870`
+## `MGameGL:0x1000c870` — `light_kind_directional_points`
 
 **Computes** ✅: `0x1000c5f0`'s colour at edi+0x10, 0 at +0x14, then `0x1000c2d0`
 
@@ -40,7 +40,7 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 
 **Gain**: —
 
-## `MGameGL:0x1000c2d0`
+## `MGameGL:0x1000c2d0` — `light_points`
 
 **Computes** ✅: the point lights (esi the source vertex, edi the copy): with [BASE+0x12954] the normal through the 3x3 at [BASE+0x12c68] into [BASE+0x12960]; the position through the matrix; per light (64 bytes from [BASE+0x12964], [BASE+0x1295c] of them; flags +0x1c) its weight at +0x38: 1 - k d² under the range, inside the cone (bit 8), times 1 - dot·rsqrtss(d²) when facing (bit 4); when one is lit the two colours (+0x10, +0x14) get each light's colour times its weight added, clamped, stored. Declines a light count of 0 (the lifted loop would run 2^32 times)
 
@@ -50,7 +50,7 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 
 **Gain**: —
 
-## `MGameGL:0x1000c700`
+## `MGameGL:0x1000c700` — `light_kind_directional2`
 
 **Computes** ✅: (vertex, out) cdecl: c5f0's colour at out+0x10 and a second term (normal · [BASE+0x12880] + BASE+0x113d0's float, × the parameters' +0x2c, + their +0x20's four, floored by BASE+0x129d0's four, packed) at out+0x14; xmm0-2 and xmm4-6 as left by the lifted code. With it 0x1000cce0's routine takes the kinds 0x1000c830 (c700) and 0x1000c840 (c700, then c2d0), and in fast builds defers them to the draw (core 1; the GPU's shader does not take the second term)
 

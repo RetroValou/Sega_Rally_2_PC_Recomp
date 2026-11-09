@@ -89,39 +89,39 @@ Routines: **33 of 80** (the game's 30, sr2-patcher's 3). One line each; the rest
 
 | entry | name | what it computes | shim | spec | kernel | core |
 |---|---|---|---|---|---|---|
-| `exe:0x488a77` | — | the library's floor: st0 = floor of the double argument, the control word put back | [exe/crt.c](exe/crt.c) | [exe/crt.md](../../docs/game/hle/exe/crt.md) | — | 0 |
-| `exe:0x4810b0` | — | an object's vertex colours faded between two colour sets by [this+0xd4] | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | — | 0 |
-| `exe:0x491670` | — | two packed colours blended by t, per RGB field | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | — | 0 |
-| `exe:0x454360` | — | a point of the grid pass put on the 8-unit grid | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
-| `exe:0x454500` | — | the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
-| `exe:0x4547b0` | — | the second grid pass (0x454500's sibling): up to 0x12b items of 0x60 bytes | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
-| `exe:0x4797b0` | — | the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
-| `exe:0x479850` | — | the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
-| `exe:0x4798f0` | — | the matrix at [0x54de20] turned by the negated angle: columns +0/+4 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
-| `exe:0x479990` | — | a point through the matrix at [0x54de20] (3x3 then translation), outputs as floats | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
-| `exe:0x45d4a0` | — | the models of the 128 slots near a point (x/z) drawn | [exe/objects.c](exe/objects.c) | [exe/objects.md](../../docs/game/hle/exe/objects.md) | — | 0 |
-| `exe:0x46cfc0` | — | an object's item list: each item through its draw path and 0x4810b0, then 0x46cec0 | [exe/objects.c](exe/objects.c) | [exe/objects.md](../../docs/game/hle/exe/objects.md) | — | 0 |
-| `exe:0x454cf0` | — | a pass's screen-space sprites (three XYZRHW vertices each): projected, tested, drawn by the 2D device | [exe/sprites.c](exe/sprites.c) | [exe/sprites.md](../../docs/game/hle/exe/sprites.md) | — | 0 |
-| `exe:0x477700` | — | a triangle's unit normal (turned upwards) and a point's height over its plane | [exe/terrain.c](exe/terrain.c) | [exe/terrain.md](../../docs/game/hle/exe/terrain.md) | — | 0 |
-| `exe:0x478390` | — | the node's first triangle holding a point on the x/z plane, or 0 | [exe/terrain.c](exe/terrain.c) | [exe/terrain.md](../../docs/game/hle/exe/terrain.md) | — | 0 |
-| `exe:0x4785a0` | — | the triangle holding a point, by a walk of at most 16 triangles from the object's current one, or 0 | [exe/terrain.c](exe/terrain.c) | [exe/terrain.md](../../docs/game/hle/exe/terrain.md) | — | 0 |
-| `exe:0x452570` | — | the scene list's entries sphere-tested (0x452af0, in one batch), the visible ones drawn, once a frame | [exe/visibility.c](exe/visibility.c) | [exe/visibility.md](../../docs/game/hle/exe/visibility.md) | — | 0 |
-| `exe:0x452af0` | — | an entry's sphere tested by the 3D device's +0x100 (far 75.0), the verdict into the table at [0x4d6a40]+8 | [exe/visibility.c](exe/visibility.c) | [exe/visibility.md](../../docs/game/hle/exe/visibility.md) | — | 0 |
-| `exe:0x45e2f0` | — | an object's sphere test (far 10000.0) and, visible, its draw | [exe/visibility.c](exe/visibility.c) | [exe/visibility.md](../../docs/game/hle/exe/visibility.md) | — | 0 |
-| `MGameGL:0x10003bf0` | — | a view-space sphere against the four side planes: 0 outside, 2 crossing the near distance, else 1 | [MGameGL/cull.c](MGameGL/cull.c) | [MGameGL/cull.md](../../docs/game/hle/MGameGL/cull.md) | — | 0 |
-| `MGameGL:0x10003e30` | — | a sphere through the view matrix, against the near and far distances, then 0x10003bf0 | [MGameGL/cull.c](MGameGL/cull.c) | [MGameGL/cull.md](../../docs/game/hle/MGameGL/cull.md) | — | 0 |
-| `MGameGL:0x1000c2d0` | — | the point lights' weights, their colours added to a vertex's two colours, clamped | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
-| `MGameGL:0x1000c5f0` | — | a vertex's packed colour from its normal and the light direction | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 0 |
-| `MGameGL:0x1000c700` | — | a vertex's colour (0x1000c5f0) at out+0x10 and its second term at out+0x14 | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
-| `MGameGL:0x1000c850` | — | 0x1000c5f0's colour at edi+0x10, 0 at edi+0x14 | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
-| `MGameGL:0x1000c870` | — | 0x1000c5f0's colour at edi+0x10, 0 at +0x14, then the point lights (0x1000c2d0) | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
-| `MGameGL:0x1000cce0` | — | the vertex loop: each vertex copied to the output array and lit by the module's lighting kind | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 1 |
-| `MGameGL:0x1000d440` | — | a type-0xa mesh's draw, its pre-lit and lit branches | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 0 |
-| `MGameGL:0x1000db40` | — | a mesh drawn by its type (0xa, 0xb, 1, else), after the device's +0x148 | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 0 |
-| `MGameGL:0x10003a80` (sr2-patcher) | — | sr2-patcher's widescreen projection: the original projection, then out moved to the wider screen | [MGameGL/widescreen.c](MGameGL/widescreen.c) | [MGameGL/widescreen.md](../../docs/game/hle/MGameGL/widescreen.md) | — | 0 |
-| `MGameD3D:0x10005170` (sr2-patcher) | — | sr2-patcher's indexed-draw hook: the 3D draws straight to DrawIndexedPrimitive | [MGameD3D/draw.c](MGameD3D/draw.c) | [MGameD3D/draw.md](../../docs/game/hle/MGameD3D/draw.md) | — | 1 |
-| `MGInput:0x10008630` | — | an input action's update without a source: value scaled, dead zone, press counter and events | [MGInput/pad.c](MGInput/pad.c) | [MGInput/pad.md](../../docs/game/hle/MGInput/pad.md) | — | 0 |
-| `Title:0x10131000` (sr2-patcher) | — | sr2-patcher's .bg row copy: the title picture's 640x480 rows into the locked back buffer | [Title/bgrow.c](Title/bgrow.c) | [Title/bgrow.md](../../docs/game/hle/Title/bgrow.md) | — | 1 |
+| `exe:0x488a77` | `crt_floor` | the library's floor: st0 = floor of the double argument, the control word put back | [exe/crt.c](exe/crt.c) | [exe/crt.md](../../docs/game/hle/exe/crt.md) | — | 0 |
+| `exe:0x4810b0` | `object_color_fade` | an object's vertex colours faded between two colour sets by [this+0xd4] | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | — | 0 |
+| `exe:0x491670` | `color_lerp` | two packed colours blended by t, per RGB field | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | — | 0 |
+| `exe:0x454360` | `grid_snap_point` | a point of the grid pass put on the 8-unit grid | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
+| `exe:0x454500` | `grid_pass` | the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
+| `exe:0x4547b0` | `grid_pass2` | the second grid pass (0x454500's sibling): up to 0x12b items of 0x60 bytes | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
+| `exe:0x4797b0` | `matrix_rotate_x` | the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
+| `exe:0x479850` | `matrix_rotate_y` | the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
+| `exe:0x4798f0` | `matrix_rotate_z` | the matrix at [0x54de20] turned by the negated angle: columns +0/+4 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
+| `exe:0x479990` | `matrix_transform_point` | a point through the matrix at [0x54de20] (3x3 then translation), outputs as floats | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | — | 0 |
+| `exe:0x45d4a0` | `near_models_draw` | the models of the 128 slots near a point (x/z) drawn | [exe/objects.c](exe/objects.c) | [exe/objects.md](../../docs/game/hle/exe/objects.md) | — | 0 |
+| `exe:0x46cfc0` | `object_items_draw` | an object's item list: each item through its draw path and 0x4810b0, then 0x46cec0 | [exe/objects.c](exe/objects.c) | [exe/objects.md](../../docs/game/hle/exe/objects.md) | — | 0 |
+| `exe:0x454cf0` | `sprites_draw` | a pass's screen-space sprites (three XYZRHW vertices each): projected, tested, drawn by the 2D device | [exe/sprites.c](exe/sprites.c) | [exe/sprites.md](../../docs/game/hle/exe/sprites.md) | — | 0 |
+| `exe:0x477700` | `ground_triangle_normal` | a triangle's unit normal (turned upwards) and a point's height over its plane | [exe/terrain.c](exe/terrain.c) | [exe/terrain.md](../../docs/game/hle/exe/terrain.md) | — | 0 |
+| `exe:0x478390` | `ground_find_triangle` | the node's first triangle holding a point on the x/z plane, or 0 | [exe/terrain.c](exe/terrain.c) | [exe/terrain.md](../../docs/game/hle/exe/terrain.md) | — | 0 |
+| `exe:0x4785a0` | `ground_walk_triangle` | the triangle holding a point, by a walk of at most 16 triangles from the object's current one, or 0 | [exe/terrain.c](exe/terrain.c) | [exe/terrain.md](../../docs/game/hle/exe/terrain.md) | — | 0 |
+| `exe:0x452570` | `scene_list_draw` | the scene list's entries sphere-tested (0x452af0, in one batch), the visible ones drawn, once a frame | [exe/visibility.c](exe/visibility.c) | [exe/visibility.md](../../docs/game/hle/exe/visibility.md) | — | 0 |
+| `exe:0x452af0` | `scene_entry_cull` | an entry's sphere tested by the 3D device's +0x100 (far 75.0), the verdict into the table at [0x4d6a40]+8 | [exe/visibility.c](exe/visibility.c) | [exe/visibility.md](../../docs/game/hle/exe/visibility.md) | — | 0 |
+| `exe:0x45e2f0` | `object_cull_draw` | an object's sphere test (far 10000.0) and, visible, its draw | [exe/visibility.c](exe/visibility.c) | [exe/visibility.md](../../docs/game/hle/exe/visibility.md) | — | 0 |
+| `MGameGL:0x10003bf0` | `sphere_planes_test` | a view-space sphere against the four side planes: 0 outside, 2 crossing the near distance, else 1 | [MGameGL/cull.c](MGameGL/cull.c) | [MGameGL/cull.md](../../docs/game/hle/MGameGL/cull.md) | — | 0 |
+| `MGameGL:0x10003e30` | `sphere_cull` | a sphere through the view matrix, against the near and far distances, then 0x10003bf0 | [MGameGL/cull.c](MGameGL/cull.c) | [MGameGL/cull.md](../../docs/game/hle/MGameGL/cull.md) | — | 0 |
+| `MGameGL:0x1000c2d0` | `light_points` | the point lights' weights, their colours added to a vertex's two colours, clamped | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
+| `MGameGL:0x1000c5f0` | `light_directional` | a vertex's packed colour from its normal and the light direction | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 0 |
+| `MGameGL:0x1000c700` | `light_kind_directional2` | a vertex's colour (0x1000c5f0) at out+0x10 and its second term at out+0x14 | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
+| `MGameGL:0x1000c850` | `light_kind_directional` | 0x1000c5f0's colour at edi+0x10, 0 at edi+0x14 | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
+| `MGameGL:0x1000c870` | `light_kind_directional_points` | 0x1000c5f0's colour at edi+0x10, 0 at +0x14, then the point lights (0x1000c2d0) | [MGameGL/lighting.c](MGameGL/lighting.c) | [MGameGL/lighting.md](../../docs/game/hle/MGameGL/lighting.md) | — | 1 |
+| `MGameGL:0x1000cce0` | `vertex_loop_light` | the vertex loop: each vertex copied to the output array and lit by the module's lighting kind | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 1 |
+| `MGameGL:0x1000d440` | `mesh_draw_type_a` | a type-0xa mesh's draw, its pre-lit and lit branches | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 0 |
+| `MGameGL:0x1000db40` | `mesh_draw` | a mesh drawn by its type (0xa, 0xb, 1, else), after the device's +0x148 | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 0 |
+| `MGameGL:0x10003a80` (sr2-patcher) | `patcher_widescreen_project` | sr2-patcher's widescreen projection: the original projection, then out moved to the wider screen | [MGameGL/widescreen.c](MGameGL/widescreen.c) | [MGameGL/widescreen.md](../../docs/game/hle/MGameGL/widescreen.md) | — | 0 |
+| `MGameD3D:0x10005170` (sr2-patcher) | `patcher_draw_indexed_hook` | sr2-patcher's indexed-draw hook: the 3D draws straight to DrawIndexedPrimitive | [MGameD3D/draw.c](MGameD3D/draw.c) | [MGameD3D/draw.md](../../docs/game/hle/MGameD3D/draw.md) | — | 1 |
+| `MGInput:0x10008630` | `input_action_update` | an input action's update without a source: value scaled, dead zone, press counter and events | [MGInput/pad.c](MGInput/pad.c) | [MGInput/pad.md](../../docs/game/hle/MGInput/pad.md) | — | 0 |
+| `Title:0x10131000` (sr2-patcher) | `patcher_bg_row_copy` | sr2-patcher's .bg row copy: the title picture's 640x480 rows into the locked back buffer | [Title/bgrow.c](Title/bgrow.c) | [Title/bgrow.md](../../docs/game/hle/Title/bgrow.md) | — | 1 |
 
 <!-- END routines: generated by tools/hle/gen_registry.py from analysis/hle/registry.toml, do not edit -->
 

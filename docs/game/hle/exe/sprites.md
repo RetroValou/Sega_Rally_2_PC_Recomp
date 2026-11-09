@@ -8,7 +8,7 @@ the lifted code's registers, flags, memory and x87 window call by call
 (`GAMEHLE=check`) over the runs its « Check » names. The registry line:
 `analysis/hle/registry.toml`.
 
-## `exe:0x454cf0`
+## `exe:0x454cf0` — `sprites_draw`
 
 **Computes** ✅: (ecx a pass, count, index) thiscall ret 8: screen-space sprites (three XYZRHW vertices each) for up to `count` items, the 3D device's projection and tests, then drawn by the 2D device; every step as the lifted code, its indirect calls' targets cached
 

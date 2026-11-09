@@ -83,6 +83,20 @@ Done:
   the files, the generated tables and the D14 sections.
 - `hle_common.h` split into `hle_helpers.h` and `hle_dispatch.h` (it includes both): the
   45 HLE objects identical per function.
+- The 33 routines named (owner validated the list; words in full, sr2-patcher's code
+  `patcher_*`): `analysis/{exe,MGameGL,MGameD3D,MGInput,Title}/symbols.toml` (the four
+  DLL files new), proof = the shim's check against its spec; the registry's `name`, the
+  README table and the spec headings carry them. No tool reads symbols.toml: nothing
+  generated changes.
+- sr2-patcher's licence checked (MIT, v0.9.1): rewriting its routines is allowed, its
+  notice must ship with a binary. THIRD_PARTY.md's row said « No code lifted yet »
+  (stale since its code is part of the target); rewritten. The Vita's vpk now carries
+  `licenses/pcrecomp.txt` and `licenses/sr2-patcher.txt` (only imgui's before, though
+  THIRD_PARTY.md said pcrecomp's notice ships). Still not shipped there: the notices of
+  math-neon (MIT), vitaGL/vitaShaRK (LGPL-3.0), SceShaccCgExt (GPL-3.0): the owner's call
+  before any public vpk.
+- Naming data from proof: docs/readable-layer.md §4a (by computation, by trace
+  correlation, by intervention; second-hand is a lead).
 - Found: check_paths.py has failed CI since 152442c (paths the rules name before they
   exist: src/game/types.h, tools/structs/gen_types.py); 4 left, they come with step 5
   of TODO.md « NOW ».
