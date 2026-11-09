@@ -297,6 +297,55 @@ static void *run(void *arg)
     return NULL;
 }
 
+/* The calls of every lifted function in each frame of a step range
+ * (SR2HP_CALLS=from-to, into SR2HP_CALLS_OUT, default hotprobe_calls.txt):
+ *     F <step>
+ *     c <module> <va> <calls in that frame>
+ * Counts, not times: the same on any machine for the same build and scenario
+ * (lockstep), so the PC can say what a console's slow frame does more of
+ * (study/tools/call_spikes.py). Called by the game's thread at each bench
+ * frame's end; calls of other threads in that span count too. */
+void sr2hp_frame_calls(uint32_t step)
+{
+    static int on = -1;
+    static uint32_t from, to, *prev, cap;
+    static FILE *out;
+    if (on < 0) {
+        const char *r = getenv("SR2HP_CALLS");
+        on = 0;
+        if (r && sscanf(r, "%u-%u", &from, &to) == 2 && to >= from) {
+            const char *n = getenv("SR2HP_CALLS_OUT");
+            out = fopen(n && *n ? n : "hotprobe_calls.txt", "w");
+            on = out != NULL;
+            if (on)
+                fprintf(stderr, "[hot] the calls of every function in each frame of steps %u-%u\n", from, to);
+        }
+    }
+    if (!on || step + 1 < from || step > to)
+        return;
+    if (nrecs + 1 > cap) {
+        uint32_t c = cap ? cap : 1u << 15;
+        while (c < nrecs + 1)
+            c *= 2;
+        uint32_t *p = (uint32_t *)realloc(prev, c * sizeof *p);
+        if (!p)
+            return;
+        memset(p + cap, 0, (c - cap) * sizeof *p);
+        prev = p, cap = c;
+    }
+    const int dump = step >= from;
+    if (dump)
+        fprintf(out, "F %u\n", step);
+    for (sr2hp_rec *r = recs; r; r = r->next) {
+        const uint32_t c = r->calls;
+        if (dump && c != prev[r->id])
+            fprintf(out, "c %s 0x%08x %u\n", r->mod, r->va, c - prev[r->id]);
+        prev[r->id] = c;
+    }
+    if (step == to)
+        fflush(out);
+}
+
 void sr2hp_start(void)
 {
     const char *spk = getenv("SR2HP_SPIKE_US");

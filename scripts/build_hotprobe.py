@@ -4,6 +4,8 @@
 
     extern/venv/bin/python scripts/build_hotprobe.py         # build/linux_hot: the time
     extern/venv/bin/python scripts/build_hotprobe.py --fx    # build/linux_fx: the effects
+    extern/venv/bin/python scripts/build_hotprobe.py --fast  # build/linux_fast_hot: the time,
+        the fast build's functions (FAST=1 GAMEHLE=1, the Vita's fast set)
 
 Time: the Vita's lift options, so a window reads like the console's, relatively.
 Effects: a copy of the lift with every guest access noted
@@ -25,9 +27,10 @@ ROOT = Path(__file__).resolve().parents[1]
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--fx", action="store_true", help="the effects probe")
+    ap.add_argument("--fast", action="store_true", help="the time probe of the fast build (FAST=1 GAMEHLE=1)")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
     args = ap.parse_args()
-    out = ROOT / "build" / ("linux_fx" if args.fx else "linux_hot")
+    out = ROOT / "build" / ("linux_fx" if args.fx else "linux_fast_hot" if args.fast else "linux_hot")
     make = ["make", "-C", str(ROOT / "platform" / "linux"), f"-j{args.jobs}", f"OUT={out}", "HOTPROBE=1"]
     if args.fx:
         gen = out / "gen"
@@ -35,6 +38,8 @@ def main() -> int:
         make += ["FX=1", f"GEN={gen}"]
     else:
         make += ["LIFTOPT=-O2", "LIFTDEF=-DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN"]
+        if args.fast:
+            make += ["FAST=1", "GAMEHLE=1"]
     subprocess.run(make, check=True)
     print(f"[build_hotprobe] {out / 'sr2'}")
     return 0

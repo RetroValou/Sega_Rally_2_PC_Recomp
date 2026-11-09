@@ -34,6 +34,9 @@ frame, 42.9 % over 16.67 ms; course 1 (steps 2000-3999) ~20 ms, course 2
       --fast-inaccuracy --bench`): per-function own time and calls in the slow frames
       (`hot_spikes.py`). It also settles MGameD3D 0x10005dd0: 1.64 ms a frame in run6's
       sampler, 0.20 ms own in run3's hot probe ❓ (study/vita-optimisation.md « champ10_1 run6 »).
+      Run it with `SR2HP_SPIKE_US=25000` too: the first race's 29 isolated peaks (+12 ms, the
+      same steps every run) call the same functions as their neighbours, so they are host work
+      on core 0; the `h` lines say which (study/vita-optimisation.md « champ10_1's first race »).
 - [ ] 3. **The heavy frames left** (study/vita-optimisation.md « champ10_1 run6 »), in order:
   - [ ] a. Course 2's sprite pass, exact on core 0: exe 0x454cf0's items but the last
         without the x87/stack emulation; MGameGL 0x10003a80/0x10003a88's projection batched

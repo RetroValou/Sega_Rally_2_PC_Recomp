@@ -117,6 +117,16 @@ session's uncommitted hot-probe edits, all under SR2_HOTPROBE, so not in this bu
 ux0:/sr2.vpk ab5c9fe5… (release, fast, from 2c365ce). Bench `champ10_1`: the next run
 measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 
+- champ10_1's first race analysed (owner: the peaks, the hot functions for the readable
+  layer; study/vita-optimisation.md « champ10_1's first race »). New: the hot probe counts
+  every function's calls in each frame (`SR2HP_CALLS=from-to`, build_hotprobe.py `--fast`),
+  read against a console bench by study/tools/call_spikes.py (traces/cs9_champ10_1, trace
+  equal to lw_champ10_1). Found: the plateau (steps 2000-3749, +5.8 ms) is led by exe
+  0x4810b0 (+1.28 ms) then src/dx6's draw path (+0.9, host); 29 isolated peaks (+12 ms) are
+  deterministic but call the same functions as their neighbours: host work, not for HLE.
+  Readable-layer candidates: 0x491670 then 0x4810b0 (kernels; the gain comes from the core-1
+  move, NEXT SESSION 3b).
+
 **Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
 champ10_1 run7 against run6).
 

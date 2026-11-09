@@ -61,6 +61,67 @@ courses are not (run6/run8: course 1 ~20 ms, course 2 21-23.6 ms). Left: TODO.md
   charges the last lifted function entered, written in « champ10_1 run6 », was wrong:
   calls put g_cur_func back.)
 
+## champ10_1's first race: the peaks and which functions make them (2026-11-09) ✅
+
+Owner: « the functions the championship calls, the peaks of the first race; find the hot
+ones, the peak-makers first, for the readable layer ». Data: run8's bench.csv and sampler
+(console, 2c365ce), run3's hot probe (console, f15ea49), and a new PC run counting every
+lifted function's calls in each frame (traces/cs9_champ10_1: build/linux_fast_hot, the
+fast build with the hot probe, `SR2HP_CALLS=1300-5800`; trace equal to lw_champ10_1, 6/6
+shots identical). In lockstep a frame's calls are the same on both machines (same lift,
+same HLE set but the terrain's caller, native since 12cfdc8), so the PC's counts read
+against the console's times (`study/tools/call_spikes.py`).
+
+**The race** is steps ~1300-5700 (the load at 5750). Console, ms a frame without the
+harness: steps 1500-1999 14-16, **2000-3749 18-22 (57-100 % over 16.67 ms)**, 3750-5699
+12-16. The step (gate) stays at 3.5-4.1 ms everywhere: the excess is the draw (10.5 →
+16-17 ms). Two kinds of peak:
+
+**1. The plateau, steps 2000-3749** (+5.8 ms a frame over steps 4100-5499: 20.13 against
+14.37). Per frame it draws more (draws 168 → 196-224, lit meshes 57 → 90-99, faded vertices
+176 → 4 000-6 300, KB copied 98 → 127-171). Calls a frame (PC count), dense against flat: a
+light kind found only there (MGameGL 0x10003f40 157 against 0, 0x1000c870 66/1, 0x1000c680,
+0x1000c8b0, 0x1000c2d0 47/0: point lights), the draw path +45-47 (0x10005170, 0x10005dd0,
+0x1000db40), MGameGL 0x1000f1d0/0x1000f250 +35, exe 0x4810b0 +20 (79/59). Where core 0's
+time goes (run8 sampler, ms a frame, dense − flat):
+
+| function | dense | flat | more | state |
+|---|--:|--:|--:|---|
+| exe 0x4810b0 `object_color_fade` | 1.37 | 0.09 | **+1.28** | Game HLE shim, no kernel |
+| MGameD3D 0x10005170 + 0x10005dd0 (the draw hook, SetTransform) | 3.25 | 2.36 | +0.90 | shim / lifted; the time is src/dx6's front end (host) |
+| MGameGL 0x1000db40 `mesh_draw` | 0.43 | 0.28 | +0.15 | shim |
+| MGameGL 0x1000b520 | 0.10 | 0.00 | +0.10 | lifted |
+| exe 0x47bed0 (scene walk) | 0.40 | 0.31 | +0.09 | lifted |
+| MGLBackground 0x10002f80, MGameD3D 0x10005360, exe 0x45e2f0, 0x478390, 0x47c050 | | | +0.04-0.06 each | lifted / shims |
+| the point-light kinds (0x10003f40, 0x1000c870, 0x1000c2d0...) | | | +0.01-0.03 each | lighting deferred to core 1 (core 1's light +2.8 ms, it has 12 ms idle) |
+
+The sampler's [sample] blocks list the top 30 only (~77 % of the samples); the rest of the
+5.8 ms is spread thin, and the copies for the render thread ([prof] vcopy +0.34, rec +0.18).
+run3's hot probe (before the freeze fix) gave the same order: 0x4810b0 +2.84, then
+DrawIndexedPrimitive (src/dx6) +0.8 and Blt +0.4.
+
+**2. Isolated peaks**: 29 single frames in the race 6 to 30 ms over their 8 neighbours'
+median (12.2 ms on average; 2958 +18.9, 2197 +12.9, 2683 +10.3, 2332 +13.2, 4883, 5333,
+5513/5514). They are **deterministic**: 29 of the 30 of run6 are at the same steps in run8.
+The bench's work counters do not move in them. **They call the same lifted functions as
+their neighbours, the same number of times** (2958: 7 436 calls against a median of 7 468,
+no function more than ±6; 2197, 2683, 2332, 3304 alike; no function runs only in them, over
+the 29). So they are not game code that runs more: they are host work on core 0 tied to the
+content (src/dx6's front end, the freeze, the command list's memory, vitaGL ❓), and no Game
+HLE or kernel removes them. What does: a console probe of core 0's host parts per frame
+(TODO.md « NEXT SESSION » 2: a hot-probe bench with `SR2HP_SPIKE_US=25000`, whose `h` lines
+split the slow frames' host time by import).
+
+**For the readable layer** (rules.md « Readable layer », D15): the only game routine that
+makes the first race's plateau is **exe 0x4810b0 `object_color_fade`** (+1.28 ms, the
+largest single guest cost there), with its leaf **exe 0x491670 `color_lerp`**: both shims
+without a kernel. Leaves first: 0x491670's kernel, then 0x4810b0's (its object and item
+fields named from proof first, readable-layer.md §4a). A kernel alone gains nothing; it is
+what lets TODO.md « NEXT SESSION » 3b move the pre-lit two thirds to core 1 (core 1 has
+12 ms idle in this section). Next in weight, all small (≤ 0.15 ms): 0x1000db40 (shim),
+0x1000b520 and 0x47bed0 (lifted: worth a look, not yet a case). The draw path's +0.9 ms is
+our own host code (src/dx6), not a routine for the layer.
+
 ## champ10_1 run8 (2c365ce, 2026-11-09) ✅
 
 The owner's bench of the diagnostics app built from 2c365ce (`freeze_kb` 8 MB,
