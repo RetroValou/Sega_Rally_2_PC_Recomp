@@ -111,3 +111,26 @@ The bridges, writer → step-side reader (where; reads over the race):
 Next: the other bridges (0x47b470's heap object, 0x4036e0) read the same way, then decide per root (what the block is), then decide per
 root: graphics only after the bridge is split off (the bridge kept on core 0, the rest moved), or
 logic. Pure graphics already: 0x47c050, MGameGL 0x1000db40, MGameD3D 0x10005170, 0x4810b0, 0x45d4a0.
+
+## Toward the drawing on core 1: a proposal (2026-11-10) 🔶
+
+For the owner's decision (docs/design.md would take it as a decision; rules.md « Game HLE off
+core 0 », « Readable layer » 7). What the passes give:
+
+- **Movable as they are (graphics only, no bridge):** exe 0x47c050, MGameGL 0x1000db40's draw
+  path and MGameD3D 0x10005170 (already Game HLE: their work is src/dx6's copy), exe 0x4810b0
+  (done: its fades on core 1), 0x45d4a0.
+- **Movable once its bridge stays on core 0:** the particles' drawing (0x425170: the ground clamp
+  of the drawn particles stays), the draw side's view distance (0x418f30: one store stays), a
+  class's draw method (0x44c430: its detail level and visibility choice stays, its vertex work
+  moves), the scene walk (0x47bed0: its per-frame reset and the items' « seen » marks stay).
+- **The way to move them:** not the lifted code (it cannot run off core 0: one guest machine);
+  readable kernels written from their spec, as 0x4810b0's, each fed by a snapshot of what it reads
+  taken on core 0 (the objects' positions, the matrices, the items), the bridge's part computed on
+  core 0 first, the rest at the draw on core 1. Each kernel proved as the fades were: traces and
+  shots identical, check clean, and the snapshot's size measured against the work it removes.
+- **Order by weight on the console** (run11/run12 incl, race frames): the scene walk's object
+  draws (0x47bed0 → 0x46cfc0, ~3 ms incl), the scenery list (0x452570, ~1.4 ms), the sprites
+  (0x454cf0, course 2), the particles. Each one first read (static) and measured (effects probe)
+  as the four bridges above were.
+
