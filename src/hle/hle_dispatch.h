@@ -151,13 +151,18 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
     fprintf(stderr, "\n");
 }
 
+/* per-routine counters: one per entry of a module's table, up to the cap
+ * (rules.md « Game HLE »: 80; until 2026-11-09 32, which a module past 32
+ * routines would have aliased) */
+#define HLE_CHECK_MAX 80
+
 /* the game ends in _exit, without atexit: the counts print at powers of two
  * and every 2^20 calls, and at each difference */
 #define HLE_DISPATCH(name, module)                                                          \
     int name(uint32_t va)                                                                   \
     {                                                                                       \
         static int busy;                                                                    \
-        static uint64_t n_calls, n_declined, n_bad, n_each[32], n_bad_each[32], n_ecx_each[32];          \
+        static uint64_t n_calls, n_declined, n_bad, n_each[HLE_CHECK_MAX], n_bad_each[HLE_CHECK_MAX], n_ecx_each[HLE_CHECK_MAX]; \
         if (busy)                                                                           \
             return 0;                                                                       \
         const hle_entry *e = 0;                                                             \
@@ -168,7 +173,7 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
         if (!e)                                                                             \
             return 0;                                                                       \
         ++n_calls;                                                                          \
-        n_each[ei & 31]++;                                                                  \
+        n_each[ei % HLE_CHECK_MAX]++;                                                                  \
         const uint32_t sp = g_esp;                                                          \
         hle_machine in, h, l;                                                               \
         hle_save(&in, sp);                                                                  \
@@ -186,20 +191,20 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
         busy = 0;                                                                           \
         hle_save(&l, sp);                                                                   \
         const int same_regs = hle_same(&h, &l);                                             \
-        const int show = n_bad_each[ei & 31] < 3;   /* the first differences of each routine */ \
+        const int show = n_bad_each[ei % HLE_CHECK_MAX] < 3;   /* the first differences of each routine */ \
         const int same_mem = hle_tover || hle_touch_same(module, va, same_regs && show);    \
         int bad = !same_regs || !same_mem;                                                  \
         if (!same_regs && show)                                                             \
             hle_differ(module, va, &h, &l);                                                 \
         if (bad)                                                                            \
-            n_bad++, n_bad_each[ei & 31]++;                                                 \
+            n_bad++, n_bad_each[ei % HLE_CHECK_MAX]++;                                                 \
         if (bad && same_mem && hle_ecx_only(&h, &l))                                        \
-            n_ecx_each[ei & 31]++;                                                          \
+            n_ecx_each[ei % HLE_CHECK_MAX]++;                                                          \
         if (bad || !(n_calls & (n_calls - 1)) || !(n_calls & 0xfffff)) {                    \
             fprintf(stderr, "[hle] %s check: %llu calls, %llu declined, %llu differ;", module, \
                     (unsigned long long)n_calls, (unsigned long long)n_declined,            \
                     (unsigned long long)n_bad);                                             \
-            for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0] && i < 32; i++) \
+            for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0] && i < HLE_CHECK_MAX; i++) \
                 fprintf(stderr, n_ecx_each[i] ? " 0x%08x %llu/%llu (ecx only %llu)" : " 0x%08x %llu/%llu", \
                         hle_table[i].va, (unsigned long long)n_each[i],                     \
                         (unsigned long long)n_bad_each[i], (unsigned long long)n_ecx_each[i]); \

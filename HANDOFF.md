@@ -103,6 +103,10 @@ Done:
   `tools/structs/gen_types.py` → `src/game/types.h` (offsetof/sizeof asserts), unit
   test `types` (ctest 5/5), `--check` in CI. With it check_paths.py passes again (0
   missing paths).
+- The check's per-routine counters raised to 80 (were 32: a module past 32 routines
+  would alias). Check build of the day's src/hle (before the matrix kernel): probe,
+  menus, arcade, SALU 0 differ but the known « ecx only » of 0x1000d440/db40
+  (traces/hc9_*).
 - Found: check_paths.py has failed CI since 152442c (paths the rules name before they
   exist: src/game/types.h, tools/structs/gen_types.py); 4 left, they come with step 5
   of TODO.md « NOW ».
