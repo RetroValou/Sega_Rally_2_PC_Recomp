@@ -107,10 +107,32 @@ void sr2hp_frame_end(uint32_t us)
     frame_seq++;
 }
 
+/* SR2HP_SPIKE_REL=<us>: a frame is slow when it took that much more than the
+ * median of the 8 frames before it, not more than a fixed time: the isolated
+ * peaks of a section whose every frame is over 16.67 ms (champ10_1's first
+ * race) stand out from it. */
+static uint32_t spike_rel, recent[8], nrecent;
+
+static int over_recent(uint32_t us)
+{
+    if (nrecent < 8)
+        return 0;
+    uint32_t v[8];
+    memcpy(v, recent, sizeof v);
+    for (int i = 1; i < 8; i++)                 /* 8 values: an insertion sort */
+        for (int k = i; k > 0 && v[k - 1] > v[k]; k--) {
+            uint32_t t = v[k];
+            v[k] = v[k - 1], v[k - 1] = t;
+        }
+    return us > (v[3] + v[4]) / 2 + spike_rel;
+}
+
 static void frame_close(void)                   /* the sampler: the frame that just ended */
 {
     const int diag = frame_diag != 0;
-    const int slow = !diag && frame_us > spike_us;
+    const int slow = !diag && (spike_rel ? over_recent(frame_us) : frame_us > spike_us);
+    if (!diag)
+        recent[nrecent++ & 7] = frame_us;
     frames++;
     if (diag)
         diag_frames++;
@@ -351,11 +373,19 @@ void sr2hp_start(void)
     const char *spk = getenv("SR2HP_SPIKE_US");
     if (spk && atoi(spk) > 0)
         spike_us = (uint32_t)atoi(spk);
+    const char *rel = getenv("SR2HP_SPIKE_REL");
+    if (rel && atoi(rel) > 0)
+        spike_rel = (uint32_t)atoi(rel);
     const char *sec = getenv("SR2_SAMPLE_SECONDS");
     unsigned period = sec && atoi(sec) > 0 ? (unsigned)atoi(sec) : 10;
     pthread_t t;
     if (pthread_create(&t, NULL, run, (void *)(uintptr_t)period) == 0)
-        fprintf(stderr, "[hot] the lift's shadow stacks sampled every millisecond, a window every %u s; slow frames over %u us profiled apart\n", period, spike_us);
+    {
+        if (spike_rel)
+            fprintf(stderr, "[hot] the lift's shadow stacks sampled every millisecond, a window every %u s; slow frames (%u us over the median of the 8 before) profiled apart\n", period, spike_rel);
+        else
+            fprintf(stderr, "[hot] the lift's shadow stacks sampled every millisecond, a window every %u s; slow frames over %u us profiled apart\n", period, spike_us);
+    }
 }
 
 #ifndef SR2FX

@@ -26,6 +26,7 @@
 #include "gl_host.h"
 #include "hal.h"
 #include "prof.h"
+#include "work.h"
 
 #ifndef SR2_GFX_THREAD_DEFAULT
 #define SR2_GFX_THREAD_DEFAULT 0
@@ -88,6 +89,7 @@ static void *put(int op, size_t size)
         size_t cap = l->cap ? l->cap : 1 << 20;
         while (cap < need)
             cap *= 2;
+        WORK_ADD(WK_LIST_GROWS, 1);
         uint8_t *p = realloc(l->p, cap);
         if (!p) {
             fprintf(stderr, "[gfx] out of memory for the command list (%zu bytes)\n", cap);
@@ -98,6 +100,7 @@ static void *put(int op, size_t size)
     uint32_t *h = (uint32_t *)(l->p + l->n);
     h[0] = (uint32_t)op, h[1] = (uint32_t)size;
     l->n = need;
+    WORK_ADD(WK_LIST_BYTES, need - (size_t)((uint8_t *)h - l->p));
     return h + 2;
 }
 

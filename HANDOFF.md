@@ -130,6 +130,12 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   Readable-layer candidates: 0x491670 then 0x4810b0 (kernels; the gain comes from the core-1
   move, NEXT SESSION 3b).
 
+- run9 (diag of 12cfdc8, the owner's reference) = run8 (steps 1500-9000 16.22 against 16.14 ms).
+  The first race's isolated peaks: at their steps src/dx6 does the same work as around them
+  (new bench columns dx6_*_ns, list_bytes, fz_new, cmp_bytes; Linux traces/cw9_champ10_1), so
+  the cost is the console's platform ❓. On the card: ux0:/sr2_diag.vpk 6b59c615… (hot probe
+  with SR2HP_SPIKE_REL=6000, bench + these columns), to run on bench champ10_1.
+
 **Next:** TODO.md « NOW — the readable layer », then « NEXT SESSION » (the Vita: read
 champ10_1 run7 against run6).
 

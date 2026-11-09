@@ -287,6 +287,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     }
     if (j->light) {                             /* a lit mesh: on probation first */
         const uint64_t h = fg ? fz_hash_nocol((const uint8_t *)hle_ptr(verts), vb) : fz_hash((const uint8_t *)hle_ptr(verts), vb);
+        WORK_ADD(WK_CMP_BYTES, vb);
         if (e->seen && h != e->h) {
             e->mobile = 1;
             return;
@@ -298,6 +299,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         e->cgen = fg ? *fg : 0;
         j->fz_mode = 1, j->fz_id = e->id;
         fz_stat.ids++;
+        WORK_ADD(WK_FZ_NEW, 1);
     }
 }
 

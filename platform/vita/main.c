@@ -121,6 +121,7 @@ int main(void)
         fprintf(stderr, "[sr2] gfx_thread.off: no render thread\n");
     }
     setenv("SR2HP_OUT", PORT_DIR "/hotprobe.txt", 0);    /* platform/common/hotprobe.c */
+    setenv("SR2HP_SPIKE_REL", "6000", 0);               /* its slow frames: 6 ms over their neighbours */
     setenv("SR2_PROF_CFG", PORT_DIR "/prof.cfg", 0);     /* platform/common/prof.c */
     sr2_cores_pin_game();
     scePowerSetArmClockFrequency(444);

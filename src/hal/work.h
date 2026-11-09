@@ -35,19 +35,34 @@ enum {
     WK_VIS_ENTRIES,     /* exe 0x452570: scene entries tested */
     WK_SPRITE_ITEMS,    /* exe 0x454cf0: items asked for */
     WK_GRID_ITEMS,      /* exe 0x454500 and 0x4547b0: items placed on the grid */
+    /* src/dx6's own work on the game's thread (the first race's isolated peaks,
+     * study/vita-optimisation.md « champ10_1's first race »: the same guest calls
+     * as their neighbours, so host work) */
+    WK_DX6_DRAW_NS,     /* inside d3d_draw (the state, the texture's upload, the freeze, the copy) */
+    WK_DX6_SURF_NS,     /* inside d3d_surface_locked and d3d_surface_written (Lock, Unlock, Blt) */
+    WK_DX6_PRESENT_NS,  /* inside d3d_present before the hand-over (vstat, the pending textures) */
+    WK_LIST_BYTES,      /* bytes recorded into the render thread's command list */
+    WK_LIST_GROWS,      /* times that list was made larger (a realloc and a copy) */
+    WK_FZ_NEW,          /* draws newly frozen (their vertices kept by the render thread) */
+    WK_CMP_BYTES,       /* guest bytes compared or hashed on the game's thread (light_still, the probation) */
     WK_COUNT
 };
 
 #define WK_NAMES "fade_calls,fades,fade_verts,fade_sverts,fade_cold_ns,fade_hot_ns,mesh_prelit,mesh_lit," \
                  "lit_verts,draws,draw_verts,draw_frozen,copy_bytes,draw_lit,tex_uploads,tex_bytes,blt_pixels," \
-                 "vis_entries,sprite_items,grid_items"
+                 "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
+                 "fz_new,cmp_bytes"
 
 #ifdef SR2_WORK
 extern uint32_t sr2_work[WK_COUNT];     /* platform/common/harness.c */
 uint64_t sr2_work_ns(void);             /* a monotonic clock in nanoseconds */
 #define WORK_ADD(k, n) (sr2_work[(k)] += (uint32_t)(n))
+#define WORK_T0(t) const uint64_t t = sr2_work_ns()
+#define WORK_NS(k, t) (sr2_work[(k)] += (uint32_t)(sr2_work_ns() - (t)))
 #else
 #define WORK_ADD(k, n) ((void)0)
+#define WORK_T0(t) ((void)0)
+#define WORK_NS(k, t) ((void)0)
 #endif
 
 #endif

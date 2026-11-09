@@ -122,6 +122,22 @@ what lets TODO.md « NEXT SESSION » 3b move the pre-lit two thirds to core 1 (c
 0x1000b520 and 0x47bed0 (lifted: worth a look, not yet a case). The draw path's +0.9 ms is
 our own host code (src/dx6), not a routine for the layer.
 
+### The isolated peaks are not src/dx6's work either (2026-11-09, later) ✅ on Linux
+
+run9 (the owner's diag bench of 12cfdc8, the reference from now on: traces/vita_probe_2026-11-09/
+champ_run9; it stops at step ~10 700, bench.csv cut at 1 MiB) equals run8 over steps 1500-9000
+(16.22 against 16.14 ms a frame, traces equal), with the same 30 isolated peaks. New per-frame
+bench columns (work.h): src/dx6's time on the game's thread (`dx6_draw_ns`, `dx6_surf_ns`,
+`dx6_present_ns`), the command list's bytes and growths, the draws newly frozen, the guest bytes
+compared or hashed. Linux run traces/cw9_champ10_1 (build/linux_fast_hot with WORK=1, the render
+thread on; trace equal to lw_champ10_1, 6/6 shots): at the 29 peak steps every counter equals its
+neighbours' (compared bytes, copied bytes, new freezes, uploads; d3d_draw's time within the
+noise), but at the race's end (5333, 5513: the result screen's texture). So the same work, done
+more slowly on the console: a cost of the platform there (vitaGL, the memory, the kernel ❓).
+The console's answer: sr2_diag 6b59c615… (51d695a + these probes; `--hotprobe --fast-inaccuracy
+--bench`) on the card: its hot probe profiles apart the frames 6 ms over the median of the 8
+before (`SR2HP_SPIKE_REL`, the Vita's default), and bench.csv carries the new columns.
+
 ## champ10_1 run8 (2c365ce, 2026-11-09) ✅
 
 The owner's bench of the diagnostics app built from 2c365ce (`freeze_kb` 8 MB,

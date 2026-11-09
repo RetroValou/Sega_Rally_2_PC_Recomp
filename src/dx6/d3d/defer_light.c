@@ -69,6 +69,7 @@ static int light_still(const uint8_t *copy, uint32_t verts, size_t vbytes)
 {
     PROF_BEGIN(t_lcmp);
     int same = !memcmp(copy, hle_ptr(dl.src + (verts - dl.lo)), vbytes);   /* else written since by someone else: as it is */
+    WORK_ADD(WK_CMP_BYTES, vbytes);
     PROF_END(PROF_B_LCMP, t_lcmp);
     return same;
 }

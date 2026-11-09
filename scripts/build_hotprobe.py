@@ -5,7 +5,8 @@
     extern/venv/bin/python scripts/build_hotprobe.py         # build/linux_hot: the time
     extern/venv/bin/python scripts/build_hotprobe.py --fx    # build/linux_fx: the effects
     extern/venv/bin/python scripts/build_hotprobe.py --fast  # build/linux_fast_hot: the time,
-        the fast build's functions (FAST=1 GAMEHLE=1, the Vita's fast set)
+        the fast build's functions (FAST=1 GAMEHLE=1, the Vita's fast set),
+        with the bench's work counters (WORK=1)
 
 Time: the Vita's lift options, so a window reads like the console's, relatively.
 Effects: a copy of the lift with every guest access noted
@@ -39,7 +40,7 @@ def main() -> int:
     else:
         make += ["LIFTOPT=-O2", "LIFTDEF=-DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN"]
         if args.fast:
-            make += ["FAST=1", "GAMEHLE=1"]
+            make += ["FAST=1", "GAMEHLE=1", "WORK=1"]
     subprocess.run(make, check=True)
     print(f"[build_hotprobe] {out / 'sr2'}")
     return 0

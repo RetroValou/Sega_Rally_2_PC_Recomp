@@ -189,7 +189,15 @@ uint32_t fvf_size(uint32_t fvf)
 
 #include "d3d/native_bg.c"
 
+static void surface_written_body(uint32_t s);
 void d3d_surface_written(uint32_t s)
+{
+    WORK_T0(t);
+    surface_written_body(s);
+    WORK_NS(WK_DX6_SURF_NS, t);
+}
+
+static void surface_written_body(uint32_t s)
 {
     if (MEM32(s + S_CAPS) & DDSCAPS_TEXTURE) {
         MEM32(s + S_DIRTY) = 1;
@@ -601,7 +609,7 @@ drawn:
 
 #include "d3d/vstat.c"
 
-void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
+static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
 {
     static draw_job hdr;                        /* filled first: draw_state may make a job of its own */
     defaults();
@@ -699,6 +707,13 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     target_drawn();
 }
 
+void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
+{
+    WORK_T0(t);                                 /* the bench's own count of src/dx6's time (work.h) */
+    draw_body(prim, fvf, verts, nv, idx, ni);
+    WORK_NS(WK_DX6_DRAW_NS, t);
+}
+
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z)
 {
     (void)vp;
@@ -722,6 +737,7 @@ void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t
 
 void d3d_present(void)
 {
+    WORK_T0(t_present);
     presents++;
     static int vstat_asked;
     if (!vstat_asked) {
@@ -740,6 +756,7 @@ void d3d_present(void)
     }
 #endif
     pending_send();
+    WORK_NS(WK_DX6_PRESENT_NS, t_present);
     hal_gfx_present();
     PROF_FRAME();
 }

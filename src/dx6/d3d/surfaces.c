@@ -204,7 +204,15 @@ static int is_target(uint32_t s)
     return target != NULL;
 }
 
+static void surface_locked_body(uint32_t s);
 void d3d_surface_locked(uint32_t s)
+{
+    WORK_T0(t);
+    surface_locked_body(s);
+    WORK_NS(WK_DX6_SURF_NS, t);
+}
+
+static void surface_locked_body(uint32_t s)
 {
     if (!is_target(s) || hal_gfx_ready() || PROF_ABL(PROF_ABL_NOREADBACK))
         return;
