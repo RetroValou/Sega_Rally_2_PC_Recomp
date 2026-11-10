@@ -45,4 +45,4 @@ routine is not one of the two.
 
 **Check** ✅ (2026-11-10): GAMEHLE=check champ10_1 13 750 calls, 0 differ (traces/kqc_champ10_1, its trace identical to rg_champ10_1 and to the previous check run kjc_champ10_1, shots too); arcade and SALU do not call it. Fast build: probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_* / lw_champ10_1, gate 1 24/24 (traces/kqf_*).
 
-**Gain**: console ❓
+**Gain** ✅: console run16 against run15 (2026-11-10): the frames before race 1's start 26.05 → 22.60 ms a frame.

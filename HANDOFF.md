@@ -252,6 +252,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   bench; sr2.log's build line « linked 2026-11-10 19:43:29, commit 747b8a7 ») and ux0:/sr2.vpk
   a59fec3c… (release, fast). To install from VitaShell, then the champ10_1 bench against run15.
 
+- run16 (console, 747b8a7): whole run 18.80 ms a frame (run15 19.17); before a start 26.05 → 22.60
+  (0x1000cf30), race 2 in the rain 25.60 → 23.26 (the sprites on core 1); the untouched sections
+  1-2 % slower, logic included: variation to watch (study/vita-optimisation.md « run16 »).
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

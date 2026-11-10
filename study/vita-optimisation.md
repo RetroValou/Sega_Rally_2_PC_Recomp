@@ -157,6 +157,24 @@ pthread_create (core 2, cores.c) writes the ring to the card through the stream'
 lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no
 line). sr2_diag 5bbb73cb… on the card; the owner's next bench says whether the peaks are gone.
 
+### run16: the sprites drawn on core 1, MGameGL 0x1000cf30 natively (2026-11-10) ✅
+
+sr2_diag of 747b8a7 (sr2.log « linked 2026-11-10 19:43:29, commit 747b8a7 »), the owner's run16
+(traces/vita_probe_2026-11-10/champ_run16): trace identical to run15's. Whole run **18.80 ms a
+frame** (run15 19.17). Against run15, a frame on average:
+
+| steps | what | run15 | run16 |
+|---|---|--:|--:|
+| 1300-1449 | before race 1's start (0x1000cf30's models) | 26.05 (p50 27.43) | **22.60** (p50 22.12) |
+| 16297-22236 | race 2 with the sprite pass (rain) | 25.60 (p50 22.69) | **23.26** (p50 20.24) |
+| 17000-21999 | there, draw_us alone | 17.08 | **14.57** |
+| 1450-5699 | race 1 (neither) | 18.24 | 18.60 |
+| 5700-15999 | (neither) | 15.80 | 16.08 |
+
+The two changes give ~3.5 ms a frame before a start and ~2.5 ms a frame in the rain. The sections
+neither touches are 1-2 % slower, the game's logic (gate) as much as the drawing (race 1 gate 3.86
+→ 4.01 ms, nothing changed in it): run-to-run variation of the console 🔶, to see on the next run.
+
 ### run15: the sorted fades' list on the console (2026-11-10) ✅
 
 sr2_diag of bcccec0 (« linked 2026-11-10 07:28:27, commit bcccec0 »; the sorted list of handed-over
