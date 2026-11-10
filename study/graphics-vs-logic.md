@@ -54,9 +54,7 @@ side (pass 1's tags).
 | 0x47bed0 the scene walk | 2.54 M | 0.30 M | 2.03 M | 0.21 M | mixed |
 | 0x46cfc0 object items | 1.83 M | 0 | 1.72 M | 0.11 M | mixed (both-side MGameGL lighting reads) |
 | 0x452570 scenery list | 0.37 M | 28 k | 0.17 M | 0.17 M | mixed |
-| 0x4036e0 | 4.20 M | 3.83 M | 0.34 M | 28 k | mixed: terrain queries read by the step |
-| 0x449db0 | 140.6 M | 2.99 M | 1.31 M | 136.3 M | mixed; draws the RNG (129 k) |
-| 0x453d20 | 2.97 M | 3 k | 2.94 M | 20 k | mixed; draws the RNG (3.9 M) |
+| 0x4036e0, 0x449db0, 0x453d20, 0x47af90, 0x4547b0 | | | | | **step-side, not frame-side** (see below) |
 | 0x425170 | 4.55 M | 90 k | 0.17 M | 4.29 M | mixed: the particles |
 | 0x47c050, MGameGL 0x1000db40, MGameD3D 0x10005170 | | 0 | 0 | all | frame only |
 | 0x4810b0 (fades), 0x45d4a0 | 0 | | | | no escape |
@@ -70,8 +68,6 @@ The bridges, writer → step-side reader (where; reads over the race):
 - **0x425170 → 0x424e90**, the particles' block (90 k): what the frame side writes into the
   particles is read by their update, which draws the RNG: the pacing dependency of
   docs/game/runtime.md « Frame pacing changes the state », located.
-- **0x4036e0 → the terrain (0x477700, 0x477830, 0x479040, 0x4784b0) → 0x44d370** (step, ~1.7 M):
-  ground queries made from the frame side, their answers read by the step.
 - **0x452af0 (visibility verdicts) → 0x63b030** (24 k) and → MGameGL's lighting.
 
 ### The bridges read (2026-11-09, night)
@@ -106,7 +102,17 @@ The bridges, writer → step-side reader (where; reads over the race):
    destructor calls: frees on the game's heap) and zeroes [0x5534fc]. The step's 0x47ad20,
    0x453fb0 and 0x47b530 read those items (the A blocks at 0x12827870..0x128279f0, arcade).
    🔶 bit 1 is a « seen or drawn this frame » mark the drawing sets and the logic reads.
-5. 0x4036e0 (≈2.5 KB, x87, calls 0x479be0, 0x403490 and the terrain): not read yet ❓.
+**Correction (2026-11-10):** the roots of this pass were picked from pass 1's first, wrong
+tagging (a nested 0x470fd0 call reset the step's depth). With the corrected tags five of them run
+under the step only: 0x4036e0, 0x449db0, 0x453d20, 0x47af90 and 0x4547b0 (the second grid pass: a
+drawing pass run inside the step ❓). Their « escapes read by the step » are logic read by logic.
+The four bridges above stand: their writers (0x418f30, 0x425170, 0x44c430, 0x47b470) are frame-side.
+- **0x4036e0 is the car's dynamics** ✅ (read): its only caller 0x4142b0, the per-step update of a
+  car (~4 calls a step in these runs), calls it on car + 0x24c (the wheels' block of
+  docs/game/runtime.md), then copies car + 0x2e4 (= + 0x24c + 0x98, which 0x4036e0 writes) to car +
+  0x24, the car's position, and car + 0x2f4 to car + 0xf8. It queries the ground (0x479be0, the
+  terrain routines), integrates the suspension and speeds (x87; 0x403490, 0x46b560) and writes the
+  new position: game logic, the heart of the physics.
 
 Next: the other bridges (0x47b470's heap object, 0x4036e0) read the same way, then decide per root (what the block is), then decide per
 root: graphics only after the bridge is split off (the bridge kept on core 0, the rest moved), or

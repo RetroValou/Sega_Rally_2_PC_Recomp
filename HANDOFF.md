@@ -200,6 +200,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   933fbbb4… (hot probe + bench, as run12) and sr2.vpk 4a205ad6… (release, fast). To copy to ux0:/ and
   run the bench champ10_1 against run12; then a release run (TODO « NEXT SESSION » 5).
 
+- Correction: five roots of the mixed-function pass run under the step (pass 1's first tagging
+  was wrong when they were picked): 0x4036e0 (the car's dynamics: its caller 0x4142b0 copies its
+  result to the car's position), 0x449db0, 0x453d20, 0x47af90, 0x4547b0. The four bridges stand.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 
