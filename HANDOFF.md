@@ -271,6 +271,11 @@ async log, the check stall, the fades on core 1, the frame pacing (owner), graph
 
 ## What not to re-propose
 
+- **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
+  (the ≤ 8 cars back to front: blended parts need it, the depth buffer does not replace it) and
+  0x47b610/0x47b810 (a pass's groups by state key: fewer state changes); together < 0.02 ms a frame
+  on the console. Nothing sorts meshes by depth (study/graphics-vs-logic.md, last section).
+
 - **The patcher's return addresses from the patched bytes alone** (2026-11-02):
   its code also returns by `lea r, [ebx + rva]; jmp r` from code reached through
   pointers, with no patched byte near the target (Options → Device Settings crashed).

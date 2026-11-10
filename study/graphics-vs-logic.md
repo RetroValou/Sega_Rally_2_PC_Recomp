@@ -329,3 +329,27 @@ walk's object draws) ~1 ms on average, up to 2-4 ms; MGameGL 0x1000d290/0x1000cf
 a frame) but ~0.4 ms each, so up to ~6 ms in the window where they run (the result screen's
 models). Everything else is under ~0.5 ms even at its worst.
 
+
+## The game's sorts for drawing (2026-11-10) ✅ / 🔶
+
+Owner's question: with fast builds, is there a sort for drawing in the game that the depth buffer
+makes useless? Searched statically on the patched exe, MGameGL, MGameD3D (sr2-patcher's section
+included) and SR2.dll: every function decompiled (generated/study/sortscan, ignored), scanned for
+swap loops and for sorted inserts into a linked list (scratch scripts), each hit read.
+
+| where | what it sorts | by | why it is there | console cost |
+|---|---|---|---|---|
+| exe 0x418b00 (the race frame's draw) | the cars, at most 8 (slots 0x4d64bc) | depth of the camera minus the car (3D device +0x40, 0x10003990), bubble sort, farthest first | then each car's +0x80 (0x44aec0: the scene's +0x24 `near_models_draw` 0x45d4a0 around the car, then the car's +0x28): back to front, for what is blended over another car 🔶 | under 0.01 ms: ≤ 28 compares and 8 depth calls a frame |
+| exe 0x47b610 → 0x47b810 | a pass's groups, gathered in 0x5530fc | a key at [[group+0xc]+0xc], descending | 0x47b610 sets the state (group +0x14, +0x20) and flushes (0x47b7a0) only when the key changes: a state sort, not a depth sort | 0.01 ms own a frame, 11 µs a call (run13, the table above) |
+| exe 0x448370 | the players (≤ 4) by race time | time, 0 as 0x7fffffff | the result's ranking: game logic, not drawing | — |
+
+The other hits are the C library's (number to text): exe 0x489c61, MGameGL 0x10005833, MGameD3D
+0x10008767, 0x100098b7, SR2.dll xtoa and 0x10009910. Nothing sorts polygons or meshes by depth: the
+meshes go to the device in the scene walk's order and the depth buffer orders the opaque ones.
+
+Verdict: nothing to remove under `--fast-inaccuracy`. The car sort is a painter's order the depth
+buffer does not replace (a blended part drawn before what is behind it hides it, or blends over
+the wrong colour) and costs microseconds; the state sort lowers the state changes the GPU sees
+(removing it adds binds) and costs 0.01 ms. D14 asks a measured gain: neither has one to give. The
+draw order the fast build already changes is src/dx6's own (platform/gl/gfx_gl/batch.c: opaque
+draws by texture). Not measured: shots with the car sort removed (it would show where it matters).
