@@ -222,6 +222,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   sr2.vpk f9a15056… (release, fast). To copy to ux0:/ and run the bench champ10_1 against run12 (the
   reference: run13's regression should be gone).
 
+- The 51 pure graphics functions' calls a frame (study/graphics-vs-logic.md, last section): the
+  drawing is four native functions at one call a mesh (100-150 a frame); 35 of the 51 run once a
+  frame or less.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

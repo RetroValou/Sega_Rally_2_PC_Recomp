@@ -185,3 +185,75 @@ sprite pass, the strip and the grid passes, so that their vertices are made on c
 snapshot of their items at the draw, core 0 keeping only the bridges (the strip's clamp) and the
 state calls; then core 0 no longer builds or copies those vertices.
 
+## The pure graphics functions: calls a frame (2026-11-10) ✅
+
+Owner's question. The 51 roots of the « graphics » verdict (the complete pass 2), their calls a
+frame on the game's thread: the mean from pass 1's tags (exact build: arcade steps 1500-15999,
+champ10_1 race 1 steps 1450-5699, race 2 steps 16000-22899; calls outside the step over the
+frames), the most in one frame from the per-frame call counts of the fast build (traces/cw9_arcade,
+cs9_champ10_1 race 1: there a Game HLE routine calls some functions without their lifted entry,
+so 0x1000d440's and 0x1000cce0's show 0), and the console's own and inclusive time (run13, race
+windows; 0 where the hot probe did not sample them).
+
+| function | name | arcade | champ10_1 race 1 | race 2 | max a frame, fast build (arcade / race 1) | console own / incl ms |
+|---|---|--:|--:|--:|--:|--:|
+| MGameD3D:0x1000517a |  | 106.2 | 150.0 | 117.0 | 7 / 7 | 0.02 / 0.11 |
+| MGameD3D:0x10005170 | patcher_draw_indexed_hook | 106.2 | 150.0 | 117.0 | 229 / 279 | 0.28 / 3.54 |
+| MGameGL:0x1000db40 | mesh_draw | 99.6 | 143.2 | 108.3 | 223 / 271 | 0.44 / 4.14 |
+| MGameGL:0x1000d440 | mesh_draw_type_a | 99.6 | 143.2 | 107.9 | 0 / 0 | 0.00 / 0.00 |
+| MGameGL:0x1000cce0 | vertex_loop_light | 19.4 | 67.8 | 58.7 | 0 / 2 | 0.01 / 0.04 |
+| MGameGL:0x1000e710 |  | 57.7 | 9.4 | 43.7 | 208 / 32 | 0.05 / 0.23 |
+| MGameGL:0x1000e000 |  | 57.6 | 9.4 | 48.8 | 208 / 32 | 0.01 / 0.01 |
+| exe:0x00456f90 |  | 27.5 | 13.0 | 44.1 | 109 / 38 | 0.02 / 0.09 |
+| exe:0x0046cef0 |  | 20.8 | 30.2 | 9.8 | 75 / 62 | 0.04 / 0.82 |
+| exe:0x0047c050 |  | 8.6 | 13.9 | 11.7 | 22 / 23 | 0.10 / 0.21 |
+| exe:0x0046d050 |  | 10.1 | 8.7 | 10.3 | 24 / 58 | 0.02 / 0.41 |
+| MGameD3D:0x10005126 |  | 0.5 | 0.0 | 8.0 | 24 / 1 | 0.01 / 0.02 |
+| MGameD3D:0x10005120 |  | 0.5 | 0.0 | 8.0 | 24 / 1 | 0.02 / 0.08 |
+| MGameGL:0x1000e6c0 |  | 2.9 | 3.1 | 6.0 | 8 / 7 | 0.00 / 0.08 |
+| MGameD3D:0x1000503a |  | 1.7 | 5.0 | 4.2 | 5 / 5 | 0.01 / 0.08 |
+| MGameD3D:0x10005030 |  | 1.7 | 5.0 | 4.2 | 5 / 5 | 0.05 / 0.13 |
+| MGInput:0x10018f39 |  | 3.0 | 3.0 | 3.0 | 1284 / 3 | 0.00 / 0.00 |
+| exe:0x00459720 |  | 2.4 | 1.8 | 1.5 | 40 / 23 | 0.00 / 0.00 |
+| exe:0x00456710 |  | 1.7 | 2.0 | 2.2 | 5 / 3 | 0.00 / 0.03 |
+| exe:0x0044c3f0 |  | 2.1 | 1.0 | 1.5 | 7 / 3 | 0.00 / 0.09 |
+| exe:0x0046cf70 |  | 0.5 | 0.4 | 1.3 | 4 / 2 | 0.00 / 0.04 |
+| exe:0x0063b9f0 |  | 0.9 | 1.0 | 1.0 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x00480d00 |  | 0.9 | 1.0 | 1.0 | 1 / 1 | 0.00 / 0.03 |
+| exe:0x0047b810 |  | 0.9 | 1.0 | 1.0 | 1 / 1 | 0.01 / 0.01 |
+| exe:0x0047b170 |  | 0.9 | 1.0 | 1.0 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x0042dba0 |  | 0.9 | 0.9 | 0.7 | 1 / 1 | 0.00 / 0.05 |
+| exe:0x0042c320 |  | 0.9 | 0.9 | 0.7 | 1 / 1 | 0.00 / 0.02 |
+| exe:0x0042c2b0 |  | 0.9 | 0.9 | 0.7 | 1 / 1 | 0.00 / 0.02 |
+| exe:0x0042b3c0 |  | 0.9 | 0.9 | 0.7 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x0042afd0 |  | 0.9 | 0.9 | 0.7 | 1 / 1 | 0.00 / 0.01 |
+| exe:0x0042af50 |  | 0.9 | 0.9 | 0.7 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x0046bd40 |  | 0.0 | 0.0 | 0.8 | 0 / 0 | 0.00 / 0.00 |
+| MGameD3D:0x10004fea |  | 0.0 | 0.0 | 0.8 | 0 / 0 | 0.00 / 0.01 |
+| MGameD3D:0x10004fe0 |  | 0.0 | 0.0 | 0.8 | 0 / 0 | 0.02 / 0.03 |
+| exe:0x00428c70 |  | 0.3 | 0.3 | 0.6 | 7 / 7 | 0.00 / 0.00 |
+| MGameGL:0x1000d290 |  | 0.0 | 0.0 | 0.4 | 0 / 0 | 0.00 / 0.21 |
+| MGameGL:0x1000cf30 |  | 0.0 | 0.0 | 0.4 | 0 / 0 | 0.05 / 0.20 |
+| exe:0x00459640 |  | 0.1 | 0.1 | 0.1 | 1 / 1 | 0.00 / 0.01 |
+| exe:0x00456640 |  | 0.1 | 0.0 | 0.0 | 7 / 0 | 0.00 / 0.00 |
+| exe:0x00447a60 |  | 0.0 | 0.0 | 0.1 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x00447670 |  | 0.1 | 0.0 | 0.1 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x00426b80 |  | 0.1 | 0.1 | 0.1 | 3 / 3 | 0.00 / 0.00 |
+| exe:0x00459610 |  | 0.1 | 0.0 | 0.0 | 6 / 0 | 0.00 / 0.00 |
+| exe:0x00447950 |  | 0.0 | 0.0 | 0.1 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x00447580 |  | 0.0 | 0.0 | 0.1 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x004474e0 |  | 0.1 | 0.0 | 0.1 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x004472d0 |  | 0.0 | 0.0 | 0.1 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x0042bb90 |  | 0.0 | 0.1 | 0.0 | 1 / 1 | 0.00 / 0.00 |
+| exe:0x00447330 |  | 0.0 | 0.0 | 0.0 | 1 / 0 | 0.00 / 0.00 |
+| exe:0x0042b4a0 |  | 0.0 | 0.0 | 0.0 | 1 / 0 | 0.00 / 0.00 |
+| exe:0x0042b130 |  | 0.0 | 0.0 | 0.0 | 1 / 0 | 0.00 / 0.00 |
+
+Reading: four functions carry the drawing, one call a mesh drawn (~100-150 a frame): MGameD3D
+0x10005170 (and its inner label 0x1000517a), MGameGL 0x1000db40 and 0x1000d440 (all Game HLE);
+0x1000cce0 (Game HLE) the lit meshes (19 a frame in arcade, 68 in champ10_1's race 1); MGameGL
+0x1000e710/0x1000e000 a draw kind of arcade and champ10_1's race 2 (~45-58 a frame, up to 208);
+exe 0x456f90, 0x46cef0, 0x47c050, 0x46d050 a few tens. The other 35 run once a frame or less: the
+frame's set-up (0x42afd0..0x42dba0, 0x47b170, 0x47b810, 0x480d00, 0x63b9f0) and the screens' rare
+drawing. Only the first group is worth anything on core 0, and it is already native.
+
