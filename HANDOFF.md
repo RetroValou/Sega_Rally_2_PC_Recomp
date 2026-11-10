@@ -217,6 +217,11 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   frame of latency (answers awaited, lifted code called, writes read on core 0); the lever left is a
   native draw (D14) of the sprites, strip and grid passes (TODO 5). Registry core_why updated.
 
+- Vita packages of bcccec0 (the fades' list sorted after run13, exe 0x425170 as HLE, all above), not
+  on the card (not mounted): build/vita_pkg/sr2_diag.vpk e08cbff0… (hot probe + bench, as run12/13) and
+  sr2.vpk f9a15056… (release, fast). To copy to ux0:/ and run the bench champ10_1 against run12 (the
+  reference: run13's regression should be gone).
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 
