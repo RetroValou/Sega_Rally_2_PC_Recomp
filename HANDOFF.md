@@ -232,6 +232,9 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - run14 (console) ran run13's build (ec75299, sr2.log's build line): bcccec0's vpk was copied to the
   card but not installed. Same figures as run13; the sorted fades' list still to measure.
 
+- run15 (console, bcccec0 installed): whole run 19.17 ms a frame (run12 19.65, run13 21.48), the best
+  so far; race 1 18.55 → 18.24, races 2-3 25.56 → 24.52; d3d_draw back to 3.5 ms in race 1 (0 scans).
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

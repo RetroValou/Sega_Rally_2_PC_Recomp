@@ -157,6 +157,17 @@ pthread_create (core 2, cores.c) writes the ring to the card through the stream'
 lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no
 line). sr2_diag 5bbb73cb… on the card; the owner's next bench says whether the peaks are gone.
 
+### run15: the sorted fades' list on the console (2026-11-10) ✅
+
+sr2_diag of bcccec0 (« linked 2026-11-10 07:28:27, commit bcccec0 »; the sorted list of handed-over
+fades, exe 0x425170 as Game HLE), the owner's run15 (traces/vita_probe_2026-11-10/champ_run15): trace
+identical to run13's. **Whole run 19.17 ms a frame** (run12 19.65, run13 21.48: the best so far).
+Against run12, a frame on average: race 1 (steps 1450-5699) 18.55 → 18.24 ms (p95 24.8 → 23.5),
+5700-15999 15.96 → 15.80, races 2-3 (16000-24399) 25.56 → 24.52 (p95 30.1 → 29.3). Race 1's dense
+part (2000-3749): dx6_draw_ns 3.31 → 3.47 ms (run13 8.36: the scans gone, sr2.log « scans 0 »),
+the bytes copied 150 → 106 KB, draw_us 16.66 → 15.53 ms. The fades on core 1 now give what they
+promised: 158 057 handed over by step 3600, 6 183 made on core 0.
+
 ### run14: run13's build again (2026-11-10) ✅
 
 The owner's run14 (traces/vita_probe_2026-11-10/champ_run14, run14_sr2.log): sr2.log says « linked
