@@ -248,6 +248,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   0x4810b0, and by TODO and fade.md): kff_* are gone, kfc_* keep only their wine.log.gz. Their
   results stay in the notes (study/log/2026-11-10.md). Scratch scripts now refuse a used tag.
 
+- Vita packages of 747b8a7 on the card (sha256 checked): ux0:/sr2_diag.vpk d7a488a3… (hot probe +
+  bench; sr2.log's build line « linked 2026-11-10 19:43:29, commit 747b8a7 ») and ux0:/sr2.vpk
+  a59fec3c… (release, fast). To install from VitaShell, then the champ10_1 bench against run15.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 
