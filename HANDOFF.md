@@ -229,6 +229,9 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   busiest section (~30 µs a mesh, src/dx6 included); the scene walk's object draws ~1 ms (2-4 at
   worst); the result screen's 0x1000d290/0x1000cf30 up to ~6 ms in their window; the rest < 0.5 ms.
 
+- run14 (console) ran run13's build (ec75299, sr2.log's build line): bcccec0's vpk was copied to the
+  card but not installed. Same figures as run13; the sorted fades' list still to measure.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

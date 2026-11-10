@@ -157,6 +157,15 @@ pthread_create (core 2, cores.c) writes the ring to the card through the stream'
 lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no
 line). sr2_diag 5bbb73cb… on the card; the owner's next bench says whether the peaks are gone.
 
+### run14: run13's build again (2026-11-10) ✅
+
+The owner's run14 (traces/vita_probe_2026-11-10/champ_run14, run14_sr2.log): sr2.log says « linked
+2026-11-10 00:32:29, commit ec75299 », run13's build, though the card held sr2_diag.vpk of bcccec0
+(sha256 e08cbff0…, linked 07:28): the package copied, not installed. Its figures repeat run13's
+(trace identical; whole run 21.03 ms a frame against 21.48; race 1 steps 2000-3749: dx6_draw_ns 8.2
+ms against 8.4 and run12's 3.3): run13's slowdown is reproducible, the sorted list still to measure.
+Before reading a run: the build line of sr2.log.
+
 ### run13: the fades' list made core 0 slower (2026-11-10) ✅
 
 sr2_diag of ec75299 (the fades on core 1, the lit path's fades, the sprite pass's device methods,
