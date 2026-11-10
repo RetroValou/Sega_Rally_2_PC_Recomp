@@ -165,3 +165,23 @@ core 0 », « Readable layer » 7). What the passes give:
   (0x454cf0, course 2), the particles. Each one first read (static) and measured (effects probe)
   as the four bridges above were.
 
+## Every Game HLE routine and kernel: which core (2026-11-10)
+
+The 37 routines crossed with pass 1's sides and the complete pass 2 (registry `core_why`, the
+table « Which core » of src/hle/README.md generated from it). None more can leave core 0 as it is
+without a frame more of latency:
+- **answers read at once** (core 2 included): the terrain, the matrix, crt_floor, the grid's snap,
+  the widescreen projection, the sphere tests, the pad's action update, color_lerp;
+- **calls lifted code** (one guest machine: core 0): 0x452570, 0x452af0, 0x45e2f0, 0x46cfc0,
+  0x45d4a0, 0x454500, 0x454cf0, MGameGL 0x1000d440 and 0x1000db40;
+- **their writes read on core 0**: the sprites', grids' and strip's vertices (a lifted draw), the
+  strip's height clamp (the step), 0x452570's verdicts (the draws, 0x63b030).
+Already on core 1: the lighting (five kinds), the fades (0x4810b0, through mesh_color_fade), the
+vertex transform, the textures' conversion, the title's .bg. Kernels: mesh_color_fade runs on core
+1; strip_node_build, the terrain's and the matrix's stay on core 0 (bridge or awaited answer).
+
+**The lever left** (D14, fast builds, the picture the same, traces equal): a native draw for the
+sprite pass, the strip and the grid passes, so that their vertices are made on core 1 from a
+snapshot of their items at the draw, core 0 keeping only the bridges (the strip's clamp) and the
+state calls; then core 0 no longer builds or copies those vertices.
+

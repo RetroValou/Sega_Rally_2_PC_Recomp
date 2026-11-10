@@ -124,16 +124,16 @@ callers), kept in the registry's `core` and `core_why`:
 
 | entry | core | why |
 |---|---|---|
-| `exe:0x425170` | 0 (game thread) | its node writes (the height clamp, f_20) are read by the step (0x424e90, the RNG); the vertices are read by a lifted draw on core 0 (study/graphics-vs-logic.md, bridge 2) |
-| `exe:0x452570` | 0 (game thread) | calls lifted code (the devices' methods, 0x46d240) |
-| `exe:0x452af0` | 0 (game thread) | the verdict into the table, read by 0x452570's draw call on core 0 |
+| `exe:0x425170` | 0 (game thread) | its node writes (the height clamp, f_20) read by the step's particle update (RNG); its vertices read by a lifted draw on core 0. Movable only with a native draw (D14), the clamp kept on core 0 |
+| `exe:0x452570` | 0 (game thread) | calls lifted code (the device's +0x28, 0x46d240); its verdicts are read at once by the draws on core 0 and by 0x63b030 under the step (effects probe 2026-11-10: 45 118 step-side reads) |
+| `exe:0x452af0` | 0 (game thread) | its verdict (eax, the table) read at once; the table also read under the step (0x63b030) |
 | `exe:0x454360` | 0 (game thread) | its output (the grid point) read by the caller at once |
-| `exe:0x454500` | 0 (game thread) | calls lifted code (the devices' methods, MGameGL 0x1000e710) |
+| `exe:0x454500` | 0 (game thread) | calls the device's methods and the 2D draw (lifted, core 0); its vertices read by that draw. Movable only with a native draw of its batch (D14) |
 | `exe:0x4547b0` | 0 (game thread) | calls lifted code (the devices' methods) |
-| `exe:0x454cf0` | 0 (game thread) | calls lifted code (the devices' methods) |
-| `exe:0x45d4a0` | 0 (game thread) | calls lifted code (the devices' methods) |
-| `exe:0x45e2f0` | 0 (game thread) | calls lifted code (the devices' methods, 0x46cef0) |
-| `exe:0x46cfc0` | 0 (game thread) | calls lifted code (game methods, the devices' methods) |
+| `exe:0x454cf0` | 0 (game thread) | calls the 2D device's draw (lifted, through sr2-patcher); its vertices read by that draw on core 0. Movable only with a native draw of the sprites (D14): the projection and the fill on core 1 from a snapshot of the items |
+| `exe:0x45d4a0` | 0 (game thread) | calls the device's methods (lifted) for each model; nothing it writes is read by the step (2026-11-10), but the draws it calls run on core 0 |
+| `exe:0x45e2f0` | 0 (game thread) | calls the lifted draw path; its writes read on core 0 (8 294 step-side reads, 2026-11-10) |
+| `exe:0x46cfc0` | 0 (game thread) | calls each item's lifted draw path and 0x4810b0 (its fades on core 1 already); its writes read by MGameGL's lighting (both sides) |
 | `exe:0x477700` | 0 (game thread) | its outputs (normal and height) read by the caller at once |
 | `exe:0x477830` | 0 (game thread) | out read by the caller at once |
 | `exe:0x478390` | 0 (game thread) | eax the triangle found, read by the caller at once |
@@ -150,8 +150,8 @@ callers), kept in the registry's `core` and `core_why`:
 | `MGameGL:0x10003bf0` | 0 (game thread) | the verdict, read at once |
 | `MGameGL:0x10003e30` | 0 (game thread) | the verdict, read at once |
 | `MGameGL:0x1000c5f0` | 0 (game thread) | called alone, its caller reads the colour; from the vertex loop it is lit on core 1 (defer_light) |
-| `MGameGL:0x1000d440` | 0 (game thread) | calls lifted code (MGameGL's lifted draws) |
-| `MGameGL:0x1000db40` | 0 (game thread) | calls lifted code (MGameGL's lifted draws) |
+| `MGameGL:0x1000d440` | 0 (game thread) | called by lifted code (0x1000db40) and calls the lifted 0x1000cce0/0x1000d290 paths; its work for core 1 (the copy, the freeze, the lighting) is already src/dx6's |
+| `MGameGL:0x1000db40` | 0 (game thread) | called by lifted code; returns to it; its draws already handed to src/dx6 (the copy is the snapshot core 1 draws from) |
 | `MGInput:0x10008630` | 0 (game thread) | the pad action, read by the game logic |
 | `exe:0x4810b0` | 1 (render thread) | fast builds: its colours handed to src/dx6 (d3d_fade_defer) and made by the render thread in a frozen mesh's copy (62 % of champ10_1's fades); made on core 0 first for any reader there (a draw not frozen, MGameGL's lit path and lifted draw paths: d3d_fade_flush). docs/game/hle/exe/fade.md « On core 1 » |
 | `MGameGL:0x1000c2d0` | 1 (render thread) | from the vertex loop: defer_light; called alone it stays on core 0 (the caller reads the colour) |

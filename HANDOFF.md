@@ -213,6 +213,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - exe 0x425170 `strip_build` as Game HLE with its kernel src/game/strip.c (37 of 80): check 0 differ
   over arcade, SALU, champ10_1; fast traces and shots identical, gate 1.
 
+- Which core for every HLE routine and kernel (owner): none more can leave core 0 as it is without a
+  frame of latency (answers awaited, lifted code called, writes read on core 0); the lever left is a
+  native draw (D14) of the sprites, strip and grid passes (TODO 5). Registry core_why updated.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

@@ -22,10 +22,14 @@ after a change.
    path must make whole drawn items, and the check compares the 8 x87 slots, the 8 xmm and the
    frame window [sp-0x30, sp+0x10): the items but the last would have to leave every slot as its
    last writer did. Worth it only if the console shows the pass still heavy after stage A.
-5. **Then: the graphics functions as HLE, to move them off core 0** (owner): from
+5. **A native draw (D14) for the sprite pass, the strip and the grid passes**: their vertices made
+   on core 1 from a snapshot of their items, core 0 keeping the bridges and the state calls
+   (study/graphics-vs-logic.md « Every Game HLE routine and kernel: which core »): the one way left
+   to move more drawing off core 0 without a frame of latency.
+6. **Then: the graphics functions as HLE, to move them off core 0** (owner): from
    study/graphics-vs-logic.md's frame-side list, those proven graphics only (effects probe + drop
    runs, pass 2), rewritten and moved to core 1 or 2.
-6. Later (owner): heavy maps' lever 2 (cheaper draws in src/dx6: state and matrices reused, draws of
+7. Later (owner): heavy maps' lever 2 (cheaper draws in src/dx6: state and matrices reused, draws of
    one state merged) and lever 3 (more frozen: lit meshes refused on probation, the store recycled);
    the frame pacing (catch-up) rewrite; pcrecomp's lighter calls (B3).
 
