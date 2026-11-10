@@ -157,6 +157,21 @@ pthread_create (core 2, cores.c) writes the ring to the card through the stream'
 lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no
 line). sr2_diag 5bbb73cb… on the card; the owner's next bench says whether the peaks are gone.
 
+### run13: the fades' list made core 0 slower (2026-11-10) ✅
+
+sr2_diag of ec75299 (the fades on core 1, the lit path's fades, the sprite pass's device methods,
+sr2.log from core 2), the owner's run13 (traces/vita_probe_2026-11-10/champ_run13): traces equal to
+run12, but **slower: 19.94 → 21.82 ms a frame**, course 1 worst (step 3500: 21.6 → 33.1 ms), course 2
+slightly better (17000: 24.3 → 23.1, the sprite pass). The bench's dx6_draw_ns says where: d3d_draw
+3.5 → 13.5 ms a frame at step 3500, growing through the race at the same draw count. Cause: the
+list of handed-over fades (src/dx6/d3d/freeze.c fd_list): a frozen mesh whose fade is made on core 1
+stays stale in guest memory for good, so its entry never leaves; the list grew to thousands and
+every draw scanned it (fd_find, fd_cover, d3d_fade_flush), several times. The console confirmed what
+the PC could not see (its fades: 270 000 handed over, 91 % made on core 1). Fixed (2026-11-10): the
+list sorted by address, lookups by binary search, a range query looks at the neighbours only
+(champ10_1 on Linux: 0 full scans; traces and shots identical; d3d_draw 0.11-0.15 ms a frame against
+0.11-0.13 before the fades moved). To measure on the console again.
+
 ### Why champ10_1's first race is heavier than arcade's (2026-11-09, night)
 
 Owner's question. PC runs of the fast build with the work counters and each frame's calls (traces/

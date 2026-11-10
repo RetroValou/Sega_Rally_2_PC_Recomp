@@ -204,6 +204,10 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   was wrong when they were picked): 0x4036e0 (the car's dynamics: its caller 0x4142b0 copies its
   result to the car's position), 0x449db0, 0x453d20, 0x47af90, 0x4547b0. The four bridges stand.
 
+- run13 (console, ec75299): slower (19.94 → 21.82 ms), course 1's d3d_draw 3.5 → 13.5 ms: the fades'
+  list scanned at each draw grew without end. Fixed (sorted list, binary search): Linux traces and
+  shots identical, 0 scans. study/vita-optimisation.md « run13 ». Not yet on the console.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

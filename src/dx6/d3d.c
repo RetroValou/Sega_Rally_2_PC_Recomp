@@ -801,10 +801,10 @@ void d3d_present(void)
 #ifdef SR2_FAST_INACCURACY
     if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
         PROF_WROTE();
-        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room, %u lit sources banned | fades handed over %u, made here %u (unfrozen %u, newly frozen %u, other draws %u, lit %u, lifted paths %u, flagged %u, loads %u), sent %u\n",
+        fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room, %u lit sources banned | fades handed over %u (scans %u), made here %u (unfrozen %u, newly frozen %u, other draws %u, lit %u, lifted paths %u, flagged %u, loads %u), sent %u\n",
                 fz_frame, fz_stat.frozen_b / 600.0 / 1024, fz_stat.kept_b / 600.0 / 1024, fz_stat.copied_b / 600.0 / 1024,
                 fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full, fz_stat.banned, fd_stat.deferred,
-                fd_stat.flushed, fd_stat.why[0], fd_stat.why[1], fd_stat.why[2], fd_stat.why[3], fd_stat.why[4], fd_stat.why[5],
+                fd_stat.scans, fd_stat.flushed, fd_stat.why[0], fd_stat.why[1], fd_stat.why[2], fd_stat.why[3], fd_stat.why[4], fd_stat.why[5],
                 fd_stat.why[6], fd_stat.sent);
         fz_stat.frozen_b = fz_stat.kept_b = fz_stat.copied_b = 0;
     }

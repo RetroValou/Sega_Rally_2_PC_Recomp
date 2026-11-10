@@ -80,12 +80,32 @@ static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
 #define GUEST_PTR(a) ((void *)hle_ptr(a))   /* what src/game/game.h's GUEST() reads through */
 #include "../../game/color.c"
 
-#define FD_MAX 2048u
+#define FD_MAX 4096u
 typedef struct { uint32_t v, from, to, n; float t; } fd_ent;
 static fd_ent fd_list[FD_MAX];                  /* the game's thread: meshes whose guest colours are stale */
 static uint32_t fd_n;
-static struct { uint32_t deferred, flushed, sent, why[8]; } fd_stat;
+static struct { uint32_t deferred, flushed, sent, scans, why[8]; } fd_stat;
 static int fd_why;                              /* the reason of the flush under way (d3d_fade_flush_why) */
+
+/* The list is kept sorted by the first vertex's address (a frozen mesh's fade made on core 1 stays
+ * stale in guest memory for good, so the list holds thousands; scanned at each draw it cost core 0
+ * up to 10 ms a frame, the console's run13): an exact lookup is a binary search, and a range query
+ * looks only at the entries starting less than FD_SPAN before the range (a mesh is at most 65 536
+ * vertices of 32 bytes: 2 MB; the walk back stops at the first entry ending before the range when
+ * the entries do not overlap, which fades of distinct meshes do not). Insertions and removals move
+ * the tail (rare: a mesh's first fade, a flush). */
+static uint32_t fd_lower(uint32_t v)            /* the first index whose v >= the given one */
+{
+    uint32_t lo = 0, hi = fd_n;
+    while (lo < hi) {
+        const uint32_t mid = (lo + hi) / 2;
+        if (fd_list[mid].v < v)
+            lo = mid + 1;
+        else
+            hi = mid;
+    }
+    return lo;
+}
 
 static int fade_defer_on(void)
 {
@@ -97,28 +117,41 @@ static int fade_defer_on(void)
 
 static fd_ent *fd_find(uint32_t v)
 {
-    for (uint32_t i = 0; i < fd_n; i++)
-        if (fd_list[i].v == v)
+    const uint32_t i = fd_lower(v);
+    return i < fd_n && fd_list[i].v == v ? &fd_list[i] : NULL;
+}
+
+/* the stale mesh holding [v, v + bytes) whole, or NULL: the entry starting at or before v */
+static fd_ent *fd_cover(uint32_t v, uint32_t bytes)
+{
+    uint32_t i = fd_lower(v);
+    if (i < fd_n && fd_list[i].v == v)
+        return v + bytes <= v + fd_list[i].n * 32u ? &fd_list[i] : NULL;
+    while (i-- > 0) {                           /* entries starting before v, nearest first */
+        const fd_ent *e = &fd_list[i];
+        if (e->v + e->n * 32u <= v)
+            return NULL;                        /* ends before v: no earlier one reaches it (no overlap) */
+        if (v + bytes <= e->v + e->n * 32u && !((v - e->v) & 31))
             return &fd_list[i];
+        fd_stat.scans++;
+    }
     return NULL;
 }
 
-/* the stale mesh holding [v, v + bytes) whole, or NULL */
-static fd_ent *fd_cover(uint32_t v, uint32_t bytes)
+static void fd_remove(uint32_t i)
 {
-    for (uint32_t i = 0; i < fd_n; i++)
-        if (fd_list[i].v <= v && v + bytes <= fd_list[i].v + fd_list[i].n * 32u && !((v - fd_list[i].v) & 31))
-            return &fd_list[i];
-    return NULL;
+    memmove(&fd_list[i], &fd_list[i + 1], (fd_n - i - 1) * sizeof fd_list[0]);
+    fd_n--;
 }
 
 /* the colours made in guest memory now, the mesh no longer stale */
-static void fd_apply(fd_ent *e)
+static void fd_apply(uint32_t i)
 {
+    const fd_ent *e = &fd_list[i];
     mesh_color_fade(GUEST_W(mesh_vertex, e->v), GUEST(mesh_vertex, e->from), GUEST(mesh_vertex, e->to), e->n, e->t);
     fd_stat.flushed++;
     fd_stat.why[fd_why & 7]++;
-    *e = fd_list[--fd_n];
+    fd_remove(i);
 }
 
 /* every stale mesh whose vertices meet [lo, hi) made now (the game's thread); why: who reads
@@ -133,11 +166,22 @@ void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why)
 
 void d3d_fade_flush(uint32_t lo, uint32_t hi)
 {
-    for (uint32_t i = 0; i < fd_n;)
-        if (fd_list[i].v < hi && fd_list[i].v + fd_list[i].n * 32u > lo)
-            fd_apply(&fd_list[i]);              /* the last entry moved here: look at i again */
+    if (!fd_n || hi <= lo)
+        return;
+    if (lo == 0 && hi == 0xFFFFFFFFu) {         /* all of them, from the end (nothing to move) */
+        while (fd_n)
+            fd_apply(fd_n - 1);
+        return;
+    }
+    uint32_t i = fd_lower(lo);
+    while (i > 0 && fd_list[i - 1].v + fd_list[i - 1].n * 32u > lo)   /* one starting before lo, reaching into it */
+        i--;
+    while (i < fd_n && fd_list[i].v < hi) {
+        if (fd_list[i].v + fd_list[i].n * 32u > lo)
+            fd_apply(i);                        /* the next entry moved into i */
         else
             i++;
+    }
 }
 
 /* the hash of a probation without the colours (bytes 16-23 of each 32-byte vertex) */
@@ -442,11 +486,16 @@ int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float
 #ifdef SR2_FAST_INACCURACY
     if (!freeze_on() || !fade_defer_on() || !n || n > 0x10000u || !(fabsf(t) <= 100.0f))
         return 0;
-    fd_ent *e = fd_find(verts);
-    if (!e) {
+    const uint32_t at = fd_lower(verts);
+    fd_ent *e;
+    if (at < fd_n && fd_list[at].v == verts)
+        e = &fd_list[at];
+    else {
         if (fd_n == FD_MAX)
             return 0;
-        e = &fd_list[fd_n++];
+        memmove(&fd_list[at + 1], &fd_list[at], (fd_n - at) * sizeof fd_list[0]);
+        fd_n++;
+        e = &fd_list[at];
     }
     e->v = verts, e->from = from, e->to = to, e->n = n, e->t = t;
     (void)fade_gen(verts, 0, 1, n);            /* a new colour generation for the frozen copies */
