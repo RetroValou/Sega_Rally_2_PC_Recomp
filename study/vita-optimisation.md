@@ -1143,3 +1143,52 @@ traces and shots identical (src/hle/README.md). Correction to the tables above: 
 the cost (~59 µs each: the lighting copy, its snapshot, the draw that cannot freeze). Expected gain
 of the HLE alone: small (the branch's own lifted code and two indirect calls, ~0.1-0.3 ms a slow
 frame); the console's run says.
+
+## Copies and NEON: a pass over the rewritten code (2026-11-10) ✅ / 🔶
+
+Owner: are the array-style copies needed, can they be faster, where would NEON gain? Read in
+src/hle, src/game, src/dx6, platform/gl and the lifted code's runtime (pcrecomp's recomp_types.h);
+volumes from run16's bench.csv (console, champ10_1), call counts from traces/cs9_champ10_1.
+
+What the code does, read ✅:
+- On the Vita, memcpy, memmove and memset are one branch to sceClibMemcpy/Memmove/Memset (VitaSDK's
+  libc.a, lib_a-memcpy-stub.o etc.); **memcmp is newlib's C**: 4 bytes a loop when both pointers are
+  4-aligned, else one byte a loop, no NEON.
+- The lifted `rep movs` is recomp_rep_movs → memmove; on the Vita each site is a `blx` to
+  __memmove_veneer even for the game's small fixed copies (exe 0x47bed0 ×3 of 5 dwords, 0x479040
+  ×2 and 0x453d20 ×3 of 13, 0x4547b0 and 0x46c510 of 16, 0x4247a0 of 11; disassembly of
+  build/vita_fast_hot_bench/sr2.elf). `rep stos` is MEMSET32, an inline loop. 900 sites (exe 666,
+  MGameD3D 122, MGInput 89, MGameGL 27).
+- Core 0 never waits for core 1 (render_wait 20-83 µs a frame in run16's race windows): work on
+  core 1 (copy_fields, the lighting, the fades, the freeze's compares) does not set the frame time.
+
+Core 0's copies a race frame (run16, course 1 steps 2000-3749 / course 2 16000-22999):
+
+| copy | where | bytes a frame | needed? |
+|---|---|--:|---|
+| a lit mesh's vertices into MGameGL's output array | src/hle/MGameGL/mesh.c hle_cce0, memmove | 170 KB / 109 KB (lit_verts × 32), not in copy_bytes | the draw reads them there; under defer_light the array already holds what the lifted code would not (unlit); only the draw is known to read it 🔶 |
+| the draw's vertices and indices into the job | src/dx6/d3d.c draw_body | 103 KB / 104 KB | yes: core 1's snapshot (the frozen meshes already send only the header) |
+| a lit draw's copy against its source | defer_light.c light_still, memcmp | 57 KB / 44 KB | only to catch a write into the output array between 0x1000cce0 and the draw |
+| small fixed `rep movsd` | lifted code | ~0.5-1 k calls of 20-64 bytes 🔶 | yes (the game's), but not through a call |
+
+Levers, by expected gain on core 0 (each 🔶 until the console measures it):
+1. **The lit meshes' second and third pass** (D14, fast builds): if nothing but the draw reads the
+   output array (to prove: a read watch over [lo, hi) between 0x1000cce0 and the draw, and a count
+   of light_still's misses, over arcade and champ10_1), hle_cce0 records the range without the
+   memmove and draw_body copies from the source; light_still goes. 170 + 57 KB a frame less in
+   course 1: ~0.3-0.7 ms. Traces and shots must stay equal.
+2. **exe 0x452570, ~10 % of core 0's work outside the gate** (run16 own samples 26 411 of 270 907):
+   its batch (cull.c e30_batch) walks the ~2 000 entries (48 KB, the L1 is 32 KB) twice, once in
+   visibility.c to find the last entry with a model, then for the tests. Exact and simple: find
+   `last` from the end (it is the last or near it). Then the verdicts four at a time on NEON (the
+   plane tests are float compares and selects: vbsl, under e30_neon_matrix_ok's denormal guard,
+   bits equal by construction), entries loaded with a prefetch ahead, the table written as a
+   vector. ~0.3-0.6 ms.
+3. **light_still's memcmp** if lever 1 is not done: a NEON equality compare (16 bytes a step,
+   only == used by every caller of that site), exact: ~0.1-0.2 ms.
+4. **Small `rep movs` inline** (pcrecomp runtime patch): for a constant count up to 16, the
+   elements copied in the CPU's order without the call (the x86 semantics, any overlap); exact,
+   every module: ~0.05-0.15 ms in a race, also the menus.
+Not worth it: the terrain (double: NEON has no double lanes), mesh_color_fade in NEON integers and
+copy_fields / the lighting on NEON (core 1, not on the frame's path), the job copy (needed),
+the sprite pass's copies (~200 items, a few KB).

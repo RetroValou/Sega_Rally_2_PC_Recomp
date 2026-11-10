@@ -269,6 +269,11 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 
+- Copies and NEON on the Vita, a pass over the code (study/vita-optimisation.md, last section): core 0
+  copies a lit mesh three times (hle_cce0's memmove 170 KB, the job 103 KB, light_still's memcmp
+  57 KB a frame in course 1); memcmp is newlib's slow C; the lifted small `rep movsd` are calls to
+  memmove; exe 0x452570's batch walks its 48 KB list twice. Four levers ranked there, none done.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
