@@ -195,6 +195,11 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   on core 1 », c395c62): for the owner's decision. (c395c62 was committed without HANDOFF by a
   bypass in a script: this commit carries it.)
 
+- Vita packages of ec75299 (the fades on core 1, the lit path's fades, the sprite pass's device
+  methods, sr2.log from core 2), not on the card (not mounted): build/vita_pkg/sr2_diag.vpk
+  933fbbb4… (hot probe + bench, as run12) and sr2.vpk 4a205ad6… (release, fast). To copy to ux0:/ and
+  run the bench champ10_1 against run12; then a release run (TODO « NEXT SESSION » 5).
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 
