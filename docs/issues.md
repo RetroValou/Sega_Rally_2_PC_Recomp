@@ -24,6 +24,7 @@ From the sr2-patcher notes; the patch that fixes each is in brackets.
 | Draw order HUD / lake | HUD drawn before the lake on *Mountain* (`hudlast`) |
 | `FindPlayerByIndex` | must return an object even for an empty slot (lobby reads it anyway) |
 | Guest loop without timeout | `0x4402a0` waits for its index forever |
+| Turn arrow on the podium ✅ | the co-driver's red turn sign (the HUD's pace note) stays on screen during the podium after champ10_1's race 2 (steps 22300-22700): in the oracle (the patched game under Wine, traces/kro2_oracle_podium) as in the exact and fast recompiled builds (kre_podium, krn_podium; RMSE 0.002-0.004 against the oracle, its usual noise); seen by the owner on the Vita (2026-11-10). The game's or the patch set's, not found in the notes; reproduced (parity) |
 
 ## Behaviour that matters for testing ✅
 

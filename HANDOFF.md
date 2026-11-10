@@ -248,6 +248,8 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   0x4810b0, and by TODO and fade.md): kff_* are gone, kfc_* keep only their wine.log.gz. Their
   results stay in the notes (study/log/2026-11-10.md). Scratch scripts now refuse a used tag.
 
+- Vita build of e70903b stopped by the owner: build/vita_pkg/sr2_diag.vpk of e70903b (7c1108ba…) was
+  done, not copied (card unplugged); sr2.vpk still 747b8a7's (the release build interrupted).
 - Vita packages of 747b8a7 on the card (sha256 checked): ux0:/sr2_diag.vpk d7a488a3… (hot probe +
   bench; sr2.log's build line « linked 2026-11-10 19:43:29, commit 747b8a7 ») and ux0:/sr2.vpk
   a59fec3c… (release, fast). To install from VitaShell, then the champ10_1 bench against run15.
@@ -261,8 +263,8 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   traces and shots identical, gate 1 (traces/mqc_*, mqf_*). Console gain to measure.
 - The owner's red turn arrow on the podium after race 2 (Vita screenshot, traces/vita_probe_2026-11-10/
   shots): on Linux too, in the fast build with or without the native sprites and in the exact build
-  (traces/krn_podium, kro_podium, kre_podium); the oracle's run (kro2_oracle_podium) decides whether the
-  original shows it.
+  (traces/krn_podium, kro_podium, kre_podium) **and in the oracle** (kro2_oracle_podium, the patched
+  game under Wine): the target's own behaviour, reproduced (docs/issues.md « Bugs of the original »).
 
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
