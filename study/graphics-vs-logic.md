@@ -257,3 +257,75 @@ exe 0x456f90, 0x46cef0, 0x47c050, 0x46d050 a few tens. The other 35 run once a f
 frame's set-up (0x42afd0..0x42dba0, 0x47b170, 0x47b810, 0x480d00, 0x63b9f0) and the screens' rare
 drawing. Only the first group is worth anything on core 0, and it is already native.
 
+### Their time on core 0 (2026-11-10, orders of magnitude) 🔶
+
+Owner: « the mean time on the core, or the most it can take when called a lot; estimates are
+fine ». The console's hot probe of run13 (champ10_1, fast diag build, the 56 race windows of ~10 s:
+traces/vita_probe_2026-11-10/run13_hotprobe.txt; one sample a millisecond, so a window's figure is
+an average): each function's own and inclusive ms a frame over the race and in its busiest window,
+its inclusive µs a call, the most calls it made in one frame (fast build's per-frame counts), and
+a worst frame estimated as µs a call × those calls. Inclusive times nest: 0x1000db40's holds
+0x10005170's and src/dx6's copy below it, so they do not add up. Where the fast build calls a
+function without its lifted entry (0x1000d290, 0x1000cf30, 0x10004fe0: « max calls » 0) the busiest
+window stands for the worst.
+
+run13: 56 race windows, 18212 frames
+
+| function | name | own ms a frame (mean / busiest window) | incl ms a frame (mean / busiest window) | µs a call (incl) | max calls a frame | worst frame, est. ms |
+|---|---|--:|--:|--:|--:|--:|
+| MGameGL:0x1000db40 | mesh_draw | 0.44 / 0.79 | 4.14 / 12.73 | 33.6 | 271 | 9.10 |
+| MGameD3D:0x10005170 | patcher_draw_indexed_hook | 0.28 / 0.43 | 3.54 / 11.94 | 27.0 | 279 | 7.53 |
+| exe:0x0046cef0 |  | 0.04 / 0.15 | 0.82 / 3.87 | 35.7 | 75 | 2.68 |
+| exe:0x0046d050 |  | 0.02 / 0.05 | 0.41 / 1.05 | 39.3 | 58 | 2.28 |
+| MGameGL:0x1000e710 |  | 0.05 / 0.16 | 0.23 / 0.74 | 3.4 | 208 | 0.70 |
+| exe:0x0047c050 |  | 0.10 / 0.22 | 0.21 / 0.50 | 16.7 | 23 | 0.38 |
+| MGameGL:0x1000d290 |  | 0.00 / 0.02 | 0.21 / 6.14 | 385.4 | 0 | 0.00 |
+| MGameGL:0x1000cf30 |  | 0.05 / 1.44 | 0.20 / 5.89 | 360.5 | 0 | 0.00 |
+| MGameD3D:0x10005030 |  | 0.05 / 0.09 | 0.13 / 0.36 | 36.6 | 5 | 0.18 |
+| MGameD3D:0x1000517a |  | 0.02 / 0.04 | 0.11 / 0.28 | 23.6 | 7 | 0.17 |
+| exe:0x0044c3f0 |  | 0.00 / 0.01 | 0.09 / 0.36 | 50.4 | 7 | 0.35 |
+| exe:0x00456f90 |  | 0.02 / 0.09 | 0.09 / 0.29 | 4.3 | 109 | 0.47 |
+| MGameD3D:0x10005120 |  | 0.02 / 0.53 | 0.08 / 2.02 | 16.2 | 24 | 0.39 |
+| MGameGL:0x1000e6c0 |  | 0.00 / 0.02 | 0.08 / 0.31 | 18.3 | 8 | 0.15 |
+| MGameD3D:0x1000503a |  | 0.01 / 0.02 | 0.08 / 0.29 | 21.5 | 5 | 0.11 |
+| exe:0x0042dba0 |  | 0.00 / 0.02 | 0.05 / 0.14 | 59.5 | 1 | 0.06 |
+| exe:0x0046cf70 |  | 0.00 / 0.01 | 0.04 / 0.31 | 58.4 | 4 | 0.23 |
+| MGameGL:0x1000cce0 | vertex_loop_light | 0.01 / 0.08 | 0.04 / 0.21 | 94.6 | 2 | 0.19 |
+| exe:0x00456710 |  | 0.00 / 0.01 | 0.03 / 0.10 | 18.6 | 5 | 0.09 |
+| exe:0x00480d00 |  | 0.00 / 0.02 | 0.03 / 0.23 | 80.8 | 1 | 0.08 |
+| MGameD3D:0x10004fe0 |  | 0.02 / 0.21 | 0.03 / 0.25 | 171.6 | 0 | 0.00 |
+| MGameD3D:0x10005126 |  | 0.01 / 0.19 | 0.02 / 0.71 | 5.0 | 24 | 0.12 |
+| exe:0x0042c2b0 |  | 0.00 / 0.01 | 0.02 / 0.04 | 25.8 | 1 | 0.03 |
+| exe:0x0042c320 |  | 0.00 / 0.01 | 0.02 / 0.04 | 19.0 | 1 | 0.02 |
+| exe:0x0042afd0 |  | 0.00 / 0.02 | 0.01 / 0.03 | 14.3 | 1 | 0.01 |
+| MGameD3D:0x10004fea |  | 0.00 / 0.01 | 0.01 / 0.11 | 62.0 | 0 | 0.00 |
+| exe:0x0047b810 |  | 0.01 / 0.03 | 0.01 / 0.03 | 11.3 | 1 | 0.01 |
+| exe:0x00459640 |  | 0.00 / 0.01 | 0.01 / 0.09 | 44.5 | 1 | 0.04 |
+| MGameGL:0x1000e000 |  | 0.01 / 0.03 | 0.01 / 0.02 | 0.1 | 208 | 0.02 |
+| exe:0x0042b3c0 |  | 0.00 / 0.01 | 0.00 / 0.02 | 6.5 | 1 | 0.01 |
+| exe:0x0042af50 |  | 0.00 / 0.01 | 0.00 / 0.02 | 5.4 | 1 | 0.01 |
+| exe:0x00459720 |  | 0.00 / 0.02 | 0.00 / 0.06 | 2.1 | 40 | 0.08 |
+| exe:0x00447950 |  | 0.00 / 0.01 | 0.00 / 0.04 | 52.0 | 1 | 0.05 |
+| exe:0x00447580 |  | 0.00 / 0.00 | 0.00 / 0.04 | 49.6 | 1 | 0.05 |
+| exe:0x0042bb90 |  | 0.00 / 0.02 | 0.00 / 0.04 | 40.1 | 1 | 0.04 |
+| exe:0x004472d0 |  | 0.00 / 0.00 | 0.00 / 0.04 | 45.8 | 1 | 0.05 |
+| exe:0x00447a60 |  | 0.00 / 0.00 | 0.00 / 0.03 | 39.6 | 1 | 0.04 |
+| exe:0x0046bd40 |  | 0.00 / 0.00 | 0.00 / 0.02 | 7.9 | 0 | 0.00 |
+| exe:0x00447670 |  | 0.00 / 0.01 | 0.00 / 0.03 | 32.2 | 1 | 0.03 |
+| exe:0x0047b170 |  | 0.00 / 0.01 | 0.00 / 0.01 | 5.3 | 1 | 0.01 |
+| exe:0x0063b9f0 |  | 0.00 / 0.01 | 0.00 / 0.01 | 3.0 | 1 | 0.00 |
+| exe:0x00428c70 |  | 0.00 / 0.01 | 0.00 / 0.02 | 3.5 | 7 | 0.02 |
+| exe:0x004474e0 |  | 0.00 / 0.01 | 0.00 / 0.01 | 17.3 | 1 | 0.02 |
+| MGInput:0x10018f39 |  | 0.00 / 0.00 | 0.00 / 0.00 | 1.1 | 1284 | 1.37 |
+| exe:0x00426b80 |  | 0.00 / 0.00 | 0.00 / 0.01 | 36.1 | 3 | 0.11 |
+| exe:0x00459610 |  | 0.00 / 0.00 | 0.00 / 0.00 | 0.0 | 6 | 0.00 |
+| exe:0x00456640 |  | 0.00 / 0.00 | 0.00 / 0.00 | 0.0 | 7 | 0.00 |
+
+4 others: not sampled on the console and at most one call a frame.
+
+In short: the drawing of meshes costs core 0 ~4 ms a frame on average and up to ~12 ms in the busiest
+section (MGameGL 0x1000db40 down to src/dx6: ~30 µs a mesh); exe 0x46cef0 and 0x46d050 (the scene
+walk's object draws) ~1 ms on average, up to 2-4 ms; MGameGL 0x1000d290/0x1000cf30 rare (0.4 calls
+a frame) but ~0.4 ms each, so up to ~6 ms in the window where they run (the result screen's
+models). Everything else is under ~0.5 ms even at its worst.
+

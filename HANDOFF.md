@@ -225,6 +225,9 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - The 51 pure graphics functions' calls a frame (study/graphics-vs-logic.md, last section): the
   drawing is four native functions at one call a mesh (100-150 a frame); 35 of the 51 run once a
   frame or less.
+  Their time on core 0 (run13, estimates): the meshes' drawing ~4 ms a frame on average, ~12 ms in the
+  busiest section (~30 µs a mesh, src/dx6 included); the scene walk's object draws ~1 ms (2-4 at
+  worst); the result screen's 0x1000d290/0x1000cf30 up to ~6 ms in their window; the rest < 0.5 ms.
 
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
