@@ -208,6 +208,11 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   list scanned at each draw grew without end. Fixed (sorted list, binary search): Linux traces and
   shots identical, 0 scans. study/vita-optimisation.md « run13 ». Not yet on the console.
 
+- Mixed functions, complete pass (study/graphics-vs-logic.md « Pass 2 complete »): of 281 frame-side
+  race functions, 69 hybrid, 96 likely graphics, 51 graphics, 65 no escape (traces/fxall).
+- exe 0x425170 `strip_build` as Game HLE with its kernel src/game/strip.c (37 of 80): check 0 differ
+  over arcade, SALU, champ10_1; fast traces and shots identical, gate 1.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

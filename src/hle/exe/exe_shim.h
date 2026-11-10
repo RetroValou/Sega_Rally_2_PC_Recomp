@@ -162,4 +162,24 @@ static recomp_func_t icall_must(uint32_t va, uint32_t site)
     }
     return f;
 }
+
+/* a method of the 3D device: MGameGL's own routine when it is one of the small methods
+ * device.c runs natively (the same machine after it), else the lifted function */
+static void dev_call(uint32_t va, uint32_t site)
+{
+#ifdef SR2_HLE_DIRECT
+    if (sr2_hle_gl_method_at) {
+        const uint32_t caller = g_cur_func;
+        MEM32(g_esp - 4) = RECOMP_RETADDR;
+        if (sr2_hle_gl_method_at(va, g_esp - 4)) {
+            static int told;
+            if (!told++)
+                fprintf(stderr, "[hle] exe: the 3D device's small methods run natively (MGameGL/device.c)\n");
+            g_cur_func = caller;
+            return;
+        }
+    }
+#endif
+    call_at(g_esp, icall_must(va, site));
+}
 #endif

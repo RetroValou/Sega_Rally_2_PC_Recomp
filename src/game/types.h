@@ -104,4 +104,32 @@ typedef struct SR2_GUEST mesh {
 _Static_assert(offsetof(mesh, vertices) == 0x0, "mesh.vertices");
 _Static_assert(offsetof(mesh, vertex_count) == 0xc, "mesh.vertex_count");
 
+/* exe: by computation: exe 0x425170 walks a list of these by +8 (registry exe_425170, spec exe/particles.md); its size is not known */
+typedef struct SR2_GUEST strip_node {
+    uint8_t _0x0[0x8];
+    gaddr next; /* -> strip_node */
+    float position[3];
+    uint8_t _0x18[0x8];
+    float f_20;
+    uint8_t _0x24[0x8];
+    float ground;
+    uint8_t _0x30[0x4];
+    uint16_t angle;
+    uint8_t _0x36[0xa];
+    float half_width;
+    float clamp_height;
+    uint32_t f_48;
+    uint8_t _0x4c[0x4];
+    uint32_t state;
+} strip_node;
+_Static_assert(offsetof(strip_node, next) == 0x8, "strip_node.next");
+_Static_assert(offsetof(strip_node, position) == 0xc, "strip_node.position");
+_Static_assert(offsetof(strip_node, f_20) == 0x20, "strip_node.f_20");
+_Static_assert(offsetof(strip_node, ground) == 0x2c, "strip_node.ground");
+_Static_assert(offsetof(strip_node, angle) == 0x34, "strip_node.angle");
+_Static_assert(offsetof(strip_node, half_width) == 0x40, "strip_node.half_width");
+_Static_assert(offsetof(strip_node, clamp_height) == 0x44, "strip_node.clamp_height");
+_Static_assert(offsetof(strip_node, f_48) == 0x48, "strip_node.f_48");
+_Static_assert(offsetof(strip_node, state) == 0x50, "strip_node.state");
+
 #endif

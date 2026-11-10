@@ -118,6 +118,31 @@ Next: the other bridges (0x47b470's heap object, 0x4036e0) read the same way, th
 root: graphics only after the bridge is split off (the bridge kept on core 0, the rest moved), or
 logic. Pure graphics already: 0x47c050, MGameGL 0x1000db40, MGameD3D 0x10005170, 0x4810b0, 0x45d4a0.
 
+## Pass 2 complete: every frame-side function (2026-11-10) ✅
+
+Every function that ran on the game's thread outside the step only (pass 1, corrected tags: 349
+after leaving out the main loop's chain), as a root of the effects probe, in 6 groups, over arcade
+and champ10_1 (12 runs: traces/fxall/g*_{arcade,champ10_1}/fx.txt, roots*.txt; every trace equal
+to its exact baseline). `study/tools/mixed_all.py` sums each root's escapes by its readers' side;
+reads by the screen DLLs (the menus and results after a race, which run under the step) are memory
+of the heap used again, not bridges, and are kept apart (without that filter the fades' 0x4810b0
+came out « hybrid »: ReplayGallery, Record and MSelect read bytes it had written into blocks they
+were later given). champ10_1's address table overflowed (the A lines lost; the counts complete).
+Table: traces/fxall/verdicts.md.
+
+| verdict | roots (race code) |
+|---|--:|
+| hybrid (a write read by code that runs under the step only) | 69 |
+| likely graphics (read only by code both sides call) | 96 |
+| graphics (read by the frame side only) | 51 |
+| no escape | 65 |
+
+Of the 69 hybrids, 19 have fewer than 1 000 such reads over the run (memory used again, most
+likely) and many are ancestors of others (the draw walk 0x63b9f5, 0x470ff0, 0x471080, 0x418b00,
+0x4187b0, 0x47c280, 0x45f1a0, 0x41b290 contain the scene walk 0x47bed0). The bridges proper:
+the four read above, 0x46cfc0's (MGameGL's lighting under the step), MGInput's three (the input,
+outside the step, fed to it), the scene walk's marks and lists (0x47bb00/0x47bdb0, 0x47b8b0).
+
 ## Toward the drawing on core 1: a proposal (2026-11-10) 🔶
 
 For the owner's decision (docs/design.md would take it as a decision; rules.md « Game HLE off

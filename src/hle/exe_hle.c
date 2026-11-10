@@ -32,6 +32,7 @@
 #include "exe/objects.c"
 #include "exe/fade.c"
 #include "exe/sprites.c"
+#include "exe/particles.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -59,6 +60,7 @@ static const hle_entry hle_table[] = {
     {0x00491670u, hle_491670, sub_00491670},
     {0x004810B0u, hle_4810b0, sub_004810B0},
     {0x00454CF0u, hle_454cf0, sub_00454CF0},
+    {0x00425170u, hle_425170, sub_00425170},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")

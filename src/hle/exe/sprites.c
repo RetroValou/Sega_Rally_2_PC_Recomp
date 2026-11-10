@@ -20,26 +20,6 @@
  * pops through the runtime's own primitives, eax as each fnstsw leaves it;
  * the indirect calls' targets looked up once (icall_fn). The flags of the
  * final add esp, 0x6c. */
-/* a method of the 3D device: MGameGL's own routine when it is one of the small methods
- * device.c runs natively (the same machine after it), else the lifted function */
-static void dev_call(uint32_t va, uint32_t site)
-{
-#ifdef SR2_HLE_DIRECT
-    if (sr2_hle_gl_method_at) {
-        const uint32_t caller = g_cur_func;
-        MEM32(g_esp - 4) = RECOMP_RETADDR;
-        if (sr2_hle_gl_method_at(va, g_esp - 4)) {
-            static int told;
-            if (!told++)
-                fprintf(stderr, "[hle] exe 0x454cf0: the 3D device's methods run natively (MGameGL/device.c)\n");
-            g_cur_func = caller;
-            return;
-        }
-    }
-#endif
-    call_at(g_esp, icall_must(va, site));
-}
-
 #define P_PUSH(v) do { const uint32_t _v = (uint32_t)(v); g_esp -= 4; MEM32(g_esp) = _v; } while (0)
 #define P_AT(o) (g_esp + (uint32_t)(o))
 #define P_FLD(a) fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a))

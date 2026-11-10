@@ -331,3 +331,11 @@ name = "ground_contact"
 kind = "function"
 what = "what lies under a point coming from another, into out; 1 when out+8 is above zero"
 proof = "the instructions read (lift comments, patched exe, 2026-11-09); its check: analysis/hle/registry.toml exe_479040"
+
+[[symbol]]
+addr = 0x425170
+name = "strip_build"
+kind = "function"
+what = "a strip's vertices along a list of nodes (their height clamped or f_20 damped), then an extrapolated slice"
+proof = "read on the patched exe (study/graphics-vs-logic.md, bridge 2); GAMEHLE=check of its shim: arcade 23 763, SALU 5 026, champ10_1 47 651 calls, 0 differ (registry exe_425170)"
+

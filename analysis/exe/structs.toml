@@ -197,3 +197,62 @@ offset = 0xc
 type   = "u32"
 name   = "vertex_count"
 proof  = "by computation: 0x4810b0's loop count (decremented to zero; the shim declines zero, which the lifted loop would run 2^32 times)"
+
+[[struct]]
+name  = "strip_node"
+size  = 0
+proof = "by computation: exe 0x425170 walks a list of these by +8 (registry exe_425170, spec exe/particles.md); its size is not known"
+
+[[struct.field]]
+offset = 0x8
+type   = "ptr:strip_node"
+name   = "next"
+proof  = "by computation: 0x425170 goes on to the node at +8 after each node"
+
+[[struct.field]]
+offset = 0xc
+type   = "f32[3]"
+name   = "position"
+proof  = "by computation: 0x425170 sends +0xc, +0x10, +0x14 through the current matrix and the visibility test (the device's +0xe8, +0xf8) and builds the strip's vertices around them"
+
+[[struct.field]]
+offset = 0x20
+type   = "f32"
+name   = "f_20"
+proof  = "by computation: 0x425170 sets it to 0 when it clamps the node's height, and multiplies it by the float at 0x4953b0 when the height over +0x2c is below the float at 0x49533c (its meaning not proved)"
+
+[[struct.field]]
+offset = 0x2c
+type   = "f32"
+name   = "ground"
+proof  = "by computation: 0x425170 measures the node's height from it (+0x10 - +0x2c) and clamps the height to it plus +0x44"
+
+[[struct.field]]
+offset = 0x34
+type   = "u16"
+name   = "angle"
+proof  = "by computation: 0x425170 turns the strip's half-width by it through 0x46b880 (its low 16 bits index the table at 0x5ba000)"
+
+[[struct.field]]
+offset = 0x40
+type   = "f32"
+name   = "half_width"
+proof  = "by computation: 0x425170 takes the smaller of it and the node's height over +0x2c as the strip's half-width"
+
+[[struct.field]]
+offset = 0x44
+type   = "f32"
+name   = "clamp_height"
+proof  = "by computation: 0x425170 clamps the node's height over +0x2c to it"
+
+[[struct.field]]
+offset = 0x48
+type   = "u32"
+name   = "f_48"
+proof  = "by computation: 0x425170 stores the first node's +0x48 at [[this + 0x24]] (its meaning not proved)"
+
+[[struct.field]]
+offset = 0x50
+type   = "u32"
+name   = "state"
+proof  = "by computation: 0x425170 draws the nodes while it is 1 and stops at the first that is not"
