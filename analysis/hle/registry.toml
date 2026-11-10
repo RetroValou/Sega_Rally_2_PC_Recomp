@@ -44,7 +44,7 @@ kernel   = ""
 core     = 0
 core_why = "calls lifted code (the device's +0x28, 0x46d240); its verdicts are read at once by the draws on core 0 and by 0x63b030 under the step (effects probe 2026-11-10: 45 118 step-side reads)"
 declines = ""
-check    = "arcade 12 568, SALU 7 501 calls: 0 differ (2026-11-05)"
+check    = "arcade 12 568, SALU 7 501 calls: 0 differ (2026-11-05); champ10_1 20 993 calls, 0 differ, with the four-lane verdicts (2026-11-10, traces/nvc_champ10_1)"
 weight   = "run7: 0.84 ms own, 4.15 ms with its callees a frame"
 gain     = "run23: 1.09 -> 0.73 ms a frame (the batch, e30_batch)"
 

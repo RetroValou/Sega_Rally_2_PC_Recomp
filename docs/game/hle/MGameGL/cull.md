@@ -40,3 +40,22 @@ scalar code. The same multiplies and adds in the same order: the same bits.
 The diagnostics app (SR2_DIAG) computes each NEON lane again in scalar and logs
 « verdicts on NEON: N centres, D differ ». Linux has no NEON: there the scalar
 code runs (check arcade 0 differ, traces equal, traces/nn_*).
+
+**Since 2026-11-10: the whole verdict four at a time** (the far and near
+distances, the side planes, the near flag as compares and selects, `e30_neon4`),
+the four entries loaded as rows and turned into columns (x, y, z, radius), the
+list prefetched ahead. A lane is taken only where no denormal can arise, NEON's
+compares included: the centre's inputs as before, the transformed centre and the
+radius zero or at least 2^-51, the planes' slopes and the three distances checked
+once (`e30_neon_consts_ok`); then every product is at least 2^-102 and every
+difference zero or normal. Any other lane and the list's tail: `e30_one`, the
+scalar code. Entries without a model are skipped and their slot left, as before.
+exe 0x452570 finds the last entry with a model from the end of the list (it read
+the whole list once more for it). On the PC the same code runs through
+`src/hle/neon_emu.h` (the intrinsics lane by lane in plain C), so the PC's traces
+test the lanes, the masks and the writes; the Vita's NEON bits are checked by the
+diagnostics app's self-check (now per verdict: « verdicts on NEON: N, D differ »).
+Check champ10_1 0x452570 20 993 calls, 0 differ, every routine's counts as
+traces/kqc_champ10_1 (arcade, SALU likewise); fast probe 7/7, menus 9/9, arcade
+5/5, SALU 5/5, champ10_1 6/6 shots and traces identical to lf_*/lw_champ10_1,
+gate 1 24/24 (traces/nvc_*, nvf_*). Console: not measured.

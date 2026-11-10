@@ -103,9 +103,11 @@ static int hle_452570(void)
             SR2_OUTSIDE(G_SCENE_LIST_COUNT, 4) && SR2_OUTSIDE(list + 4, 4) && SR2_OUTSIDE(G_SCENE_VISIBILITY_TABLE, 4) &&
             SR2_OUTSIDE(G_MGAMEGL_DEVICE, 4) && SR2_OUTSIDE(obj, 4) && SR2_OUTSIDE(MEM32(obj), 0x104) &&
             icall_fn(MEM32(MEM32(obj) + 0x100)) == sr2_hle_e30_lifted) {
-            for (uint32_t i = 0; i < n; i++)
-                if (MEM32(ents + 0x18u * i + 0x14))
+            for (uint32_t i = n; i-- > 0;)     /* the last entry with a model, from the end: the list read once */
+                if (MEM32(ents + 0x18u * i + 0x14)) {
                     last = i;
+                    break;
+                }
             batch = last != 0xFFFFFFFFu ? (sr2_hle_e30_batch ? 2 : 1) : 0;
             if (batch) {
                 static int told;

@@ -274,6 +274,12 @@ async log, the check stall, the fades on core 1, the frame pacing (owner), graph
   57 KB a frame in course 1); memcmp is newlib's slow C; the lifted small `rep movsd` are calls to
   memmove; exe 0x452570's batch walks its 48 KB list twice. Four levers ranked there, none done.
 
+- Lever 2 of the copies/NEON pass done: exe 0x452570's list read once (its last entry with a model
+  found from the end) and MGameGL's e30_batch giving whole verdicts four at a time (NEON on the Vita,
+  src/hle/neon_emu.h lane by lane on the PC so its traces test the same code). Check champ10_1 0 differ,
+  fast traces and shots identical, gate 1 (traces/nvc_*, nvf_*; docs/game/hle/MGameGL/cull.md). Console
+  not measured (owner: no Vita test now); the diagnostics app's self-check counts NEON against scalar.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

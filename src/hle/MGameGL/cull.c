@@ -134,70 +134,152 @@ static int e30_verdict(uint32_t p, float far, int *reached)
 
 #if defined(__ARM_NEON)
 #include <arm_neon.h>
-/* The sphere centres through the matrix four at a time on NEON (the PS
- * Vita). NEON flushes denormal inputs and results to zero where the scalar
- * VFP keeps them, so it is used only where no denormal can arise: every
- * factor zero or at least 2^-51 in magnitude (a product then at least 2^-102,
- * whose float is a multiple of 2^-126), every translation zero or at least
- * 2^-103; every sum of such values is then zero or at least 2^-126, normal.
- * Otherwise the lane is computed by the scalar code. Infinities and NaNs go
- * to the scalar code too; the verdicts only compare the results. Each lane
- * gives the same bits as the scalar code: the same multiplies and adds, in
- * the same order, each rounded to float. */
-static int e30_neon_matrix_ok(const float *M)
+#else
+#include "neon_emu.h"                           /* the same lanes in plain C: the PC's traces test this path */
+#endif
+
+/* what a batch reads once: the matrix, the near distance, the side planes'
+ * origin and their slopes (a for the radius, b for z), the far distance */
+typedef struct {
+    float M[16];
+    float nearz, k0, far;
+    float ax1, bx1, ax0, bx0, ay1, by1, ay0, by0;
+} e30_consts;
+
+/* one entry's verdict (0, 1, 2) from its centre and radius; *reached: it got
+ * to the side planes. The same float operations in the same order as
+ * e30_verdict. */
+static inline int e30_one(const e30_consts *K, float px, float py, float pz, float r, int *reached)
+{
+    float v[3];
+    for (int k = 0; k < 3; k++) {               /* lane 3 (w) is not read by the verdict */
+        float a = (float)(px * K->M[k]);
+        float b = (float)(py * K->M[4 + k]);
+        float d = (float)(pz * K->M[8 + k]);
+        a = (float)(a + K->M[12 + k]);
+        b = (float)(b + d);
+        v[k] = (float)(a + b);
+    }
+    *reached = 0;
+    if (v[2] - r >= K->far || !(v[2] + r > K->nearz))
+        return 0;
+    *reached = 1;
+    const float x = v[0], y = v[1], z = v[2];
+    int in = x > K->k0 ? !(x - r * K->ax1 >= z * K->bx1) : (x + r * K->ax0 > z * K->bx0);
+    if (in)
+        in = y >= K->k0 ? !(y - r * K->ay1 >= z * K->by1) : (y + r * K->ay0 > z * K->by0);
+    if (!in)
+        return 0;
+    const float zn = z - r;
+    return (zn < K->nearz || zn != zn) ? 2 : 1;
+}
+
+/* Four entries' verdicts at a time (NEON on the Vita). NEON flushes denormal
+ * inputs and results to zero, in its compares too, where the scalar VFP keeps
+ * them; so a lane is taken only where no denormal can arise: the matrix's
+ * factors zero or at least 2^-51 in magnitude (its translation 2^-103), the
+ * centre's coordinates likewise (then every product is at least 2^-102 and
+ * every sum zero or at least 2^-126), the transformed centre and the radius
+ * zero or at least 2^-51, the planes' slopes and the three distances too
+ * (then each product with them is at least 2^-102, each difference of such
+ * values a multiple of 2^-125: zero or normal). Infinities and NaNs give the
+ * same compares either way (IEEE in both; a NaN compares false whatever its
+ * bits). Any other lane, and the list's tail, through e30_one. Each lane: the
+ * same multiplies, adds and compares, in the same order, each rounded to
+ * float. */
+static int e30_neon_consts_ok(const e30_consts *K)
 {
     for (int k = 0; k < 15; k++) {
         if (k == 3 || k == 7 || k == 11)
             continue;                           /* column 3: not used */
-        const float a = M[k] < 0 ? -M[k] : M[k];
-        if (!(M[k] == 0.0f || (a >= (k >= 12 ? 0x1p-103f : 0x1p-51f) && a <= 0x1p100f)))
+        const float a = K->M[k] < 0 ? -K->M[k] : K->M[k];
+        if (!(K->M[k] == 0.0f || (a >= (k >= 12 ? 0x1p-103f : 0x1p-51f) && a <= 0x1p100f)))
+            return 0;
+    }
+    const float c[11] = { K->nearz, K->k0, K->far, K->ax1, K->bx1, K->ax0, K->bx0, K->ay1, K->by1, K->ay0, K->by0 };
+    for (int k = 0; k < 11; k++) {
+        const float a = c[k] < 0 ? -c[k] : c[k];
+        if (!(c[k] == 0.0f || a >= 0x1p-51f))   /* NaN: no */
             return 0;
     }
     return 1;
 }
 
-/* entries p0, p0+0x18, p0+0x30, p0+0x48: their centres through M into out;
- * bit j set when lane j may be used */
-static uint32_t e30_neon4(uint32_t p0, const float *M, float out[4][3])
+/* zero, or at least lo in magnitude (an infinity too); NaN: no */
+static inline uint32x4_t e30_not_tiny(float32x4_t v, float32x4_t lo)
 {
-    float x[4], y[4], z[4];
-    for (int j = 0; j < 4; j++) {
-        const uint32_t p = p0 + 0x18u * (uint32_t)j;
-        x[j] = hle_f32(p), y[j] = hle_f32(p + 4), z[j] = hle_f32(p + 8);
-    }
-    const float32x4_t X = vld1q_f32(x), Y = vld1q_f32(y), Z = vld1q_f32(z), zero = vdupq_n_f32(0.0f);
-    const float32x4_t lo = vdupq_n_f32(0x1p-51f), hi = vdupq_n_f32(0x1p100f);
+    return vorrq_u32(vceqq_f32(v, vdupq_n_f32(0.0f)), vcgeq_f32(vabsq_f32(v), lo));
+}
+
+/* the entries at p0 + 0x18 j, j < 4: verdict[j] and bit j of *reach for the
+ * lanes whose bit is set in the result */
+static uint32_t e30_neon4(uint32_t p0, const e30_consts *K, uint32_t verdict[4], uint32_t *reach)
+{
+    /* each entry's first 16 bytes (x, y, z, radius), as four rows turned into four columns */
+    const float32x4_t e0 = vld1q_f32((const float *)(const void *)ADDR(p0));
+    const float32x4_t e1 = vld1q_f32((const float *)(const void *)ADDR(p0 + 0x18u));
+    const float32x4_t e2 = vld1q_f32((const float *)(const void *)ADDR(p0 + 0x30u));
+    const float32x4_t e3 = vld1q_f32((const float *)(const void *)ADDR(p0 + 0x48u));
+    const float32x4x2_t t01 = vtrnq_f32(e0, e1), t23 = vtrnq_f32(e2, e3);
+    const float32x4_t X = vcombine_f32(vget_low_f32(t01.val[0]), vget_low_f32(t23.val[0]));
+    const float32x4_t Y = vcombine_f32(vget_low_f32(t01.val[1]), vget_low_f32(t23.val[1]));
+    const float32x4_t Z = vcombine_f32(vget_high_f32(t01.val[0]), vget_high_f32(t23.val[0]));
+    const float32x4_t R = vcombine_f32(vget_high_f32(t01.val[1]), vget_high_f32(t23.val[1]));
+    const float32x4_t lo = vdupq_n_f32(0x1p-51f), hi = vdupq_n_f32(0x1p100f), zero = vdupq_n_f32(0.0f);
     uint32x4_t ok = vdupq_n_u32(0xFFFFFFFFu);
     const float32x4_t in[3] = { X, Y, Z };
     for (int k = 0; k < 3; k++) {
         const float32x4_t a = vabsq_f32(in[k]);
         ok = vandq_u32(ok, vorrq_u32(vceqq_f32(in[k], zero), vandq_u32(vcgeq_f32(a, lo), vcleq_f32(a, hi))));
     }
+    float32x4_t V[3];
     for (int c = 0; c < 3; c++) {
-        float32x4_t a = vmulq_n_f32(X, M[c]);
-        float32x4_t b = vmulq_n_f32(Y, M[4 + c]);
-        const float32x4_t d = vmulq_n_f32(Z, M[8 + c]);
-        a = vaddq_f32(a, vdupq_n_f32(M[12 + c]));
+        float32x4_t a = vmulq_n_f32(X, K->M[c]);
+        float32x4_t b = vmulq_n_f32(Y, K->M[4 + c]);
+        const float32x4_t d = vmulq_n_f32(Z, K->M[8 + c]);
+        a = vaddq_f32(a, vdupq_n_f32(K->M[12 + c]));
         b = vaddq_f32(b, d);
-        float r[4];
-        vst1q_f32(r, vaddq_f32(a, b));
-        for (int j = 0; j < 4; j++)
-            out[j][c] = r[j];
+        V[c] = vaddq_f32(a, b);
+        ok = vandq_u32(ok, e30_not_tiny(V[c], lo));
     }
-    uint32_t m[4];
-    vst1q_u32(m, ok);
-    return (m[0] ? 1u : 0) | (m[1] ? 2u : 0) | (m[2] ? 4u : 0) | (m[3] ? 8u : 0);
+    ok = vandq_u32(ok, e30_not_tiny(R, lo));
+    /* the near and far distances: nearest z before far, farthest z past near */
+    const float32x4_t nearz = vdupq_n_f32(K->nearz), k0 = vdupq_n_f32(K->k0);
+    const uint32x4_t past_far = vcgeq_f32(vsubq_f32(V[2], R), vdupq_n_f32(K->far));
+    const uint32x4_t past_near = vcgtq_f32(vaddq_f32(V[2], R), nearz);
+    const uint32x4_t reached = vbicq_u32(past_near, past_far);
+    /* x against the plane on its side (x > k0: the first), then y (y >= k0: the first) */
+    const uint32x4_t in_x1 = vmvnq_u32(vcgeq_f32(vsubq_f32(V[0], vmulq_n_f32(R, K->ax1)), vmulq_n_f32(V[2], K->bx1)));
+    const uint32x4_t in_x0 = vcgtq_f32(vaddq_f32(V[0], vmulq_n_f32(R, K->ax0)), vmulq_n_f32(V[2], K->bx0));
+    const uint32x4_t in_x = vbslq_u32(vcgtq_f32(V[0], k0), in_x1, in_x0);
+    const uint32x4_t in_y1 = vmvnq_u32(vcgeq_f32(vsubq_f32(V[1], vmulq_n_f32(R, K->ay1)), vmulq_n_f32(V[2], K->by1)));
+    const uint32x4_t in_y0 = vcgtq_f32(vaddq_f32(V[1], vmulq_n_f32(R, K->ay0)), vmulq_n_f32(V[2], K->by0));
+    const uint32x4_t in_y = vbslq_u32(vcgeq_f32(V[1], k0), in_y1, in_y0);
+    const uint32x4_t inside = vandq_u32(reached, vandq_u32(in_x, in_y));
+    /* 2 when the nearest z is before near (or unordered), else 1 */
+    const float32x4_t zn = vsubq_f32(V[2], R);
+    const uint32x4_t two = vorrq_u32(vcltq_f32(zn, nearz), vmvnq_u32(vceqq_f32(zn, zn)));
+    uint32_t m_ok[4], m_in[4], m_two[4], m_r[4];
+    vst1q_u32(m_ok, ok), vst1q_u32(m_in, inside), vst1q_u32(m_two, two), vst1q_u32(m_r, reached);
+    uint32_t lanes = 0, rch = 0;
+    for (int j = 0; j < 4; j++) {
+        verdict[j] = m_in[j] ? (m_two[j] ? 2u : 1u) : 0u;
+        lanes |= (m_ok[j] ? 1u : 0u) << j;
+        rch |= (m_r[j] ? 1u : 0u) << j;
+    }
+    *reach = rch;
+    return lanes;
 }
-#endif
 
 /* exe 0x452570's loop in one call (gfx_native.h): for the entries [0, last)
  * of the list at ents (24 bytes each) with a model (+0x14), the verdict of
- * e30_verdict and the table slot tab + 8 + 4i (the entry's +0x10, or 0). The
- * matrix, the four planes and the two floats are read once: every other
- * read of e30_verdict is of the entry, and the table is the only memory
- * written, so this holds only when the table cannot overlap any of them (else
- * -1, nothing written). *count: the entries tested; *reached: one of them got
- * to the side planes. The same float operations in the same order. */
+ * e30_verdict and the table slot tab + 8 + 4i (the entry's +0x10, or 0); an
+ * entry without a model is skipped, its slot left as it is. The matrix, the
+ * four planes and the floats are read once: every other read of e30_verdict
+ * is of the entry, and the table is the only memory written, so this holds
+ * only when the table cannot overlap any of them (else -1, nothing written),
+ * and then the entries may be taken four at a time. *count: the entries
+ * tested; *reached: one of them got to the side planes. */
 static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count)
 {
     const uint32_t B = BASE_MGameGL, o = MEM32(B + 0x1292Cu), m = MEM32(B + 0x12C68u);
@@ -214,86 +296,64 @@ static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
         t1 < t0 || e1 < ents)
         return -1;
 #undef E30_APART
-    float M[16];
+    e30_consts K;
     for (int k = 0; k < 16; k++)
-        M[k] = hle_f32(m + 4u * (uint32_t)k);
-    const float nearz = hle_f32(B + 0x128E0u), k0 = hle_f32(B + 0x12940u);
-    const float ax1 = hle_f32(px1), bx1 = hle_f32(px1 + 4), ax0 = hle_f32(px0), bx0 = hle_f32(px0 + 4);
-    const float ay1 = hle_f32(py1), by1 = hle_f32(py1 + 4), ay0 = hle_f32(py0), by0 = hle_f32(py0 + 4);
-    uint32_t n = 0;
+        K.M[k] = hle_f32(m + 4u * (uint32_t)k);
+    K.nearz = hle_f32(B + 0x128E0u), K.k0 = hle_f32(B + 0x12940u), K.far = far;
+    K.ax1 = hle_f32(px1), K.bx1 = hle_f32(px1 + 4), K.ax0 = hle_f32(px0), K.bx0 = hle_f32(px0 + 4);
+    K.ay1 = hle_f32(py1), K.by1 = hle_f32(py1 + 4), K.ay0 = hle_f32(py0), K.by0 = hle_f32(py0 + 4);
+    uint32_t n = 0, i = 0;
     int got = 0;
-#if defined(__ARM_NEON)
-    const int mat_ok = e30_neon_matrix_ok(M);
-    float nv[4][3];
-    uint32_t nok = 0, blk = 0xFFFFFFFFu;
+    if (e30_neon_consts_ok(&K)) {
+        for (; i + 4 <= last; i += 4) {
+            const uint32_t p0 = ents + 0x18u * i;
+            __builtin_prefetch((const void *)ADDR(p0 + 0x18u * 16));   /* the list is read once, in order: fetched ahead */
+            __builtin_prefetch((const void *)ADDR(p0 + 0x18u * 16 + 32));
+            __builtin_prefetch((const void *)ADDR(p0 + 0x18u * 16 + 64));
+            uint32_t model[4];
+            for (int j = 0; j < 4; j++)
+                model[j] = MEM32(p0 + 0x18u * (uint32_t)j + 0x14);
+            if (!(model[0] | model[1] | model[2] | model[3]))
+                continue;
+            uint32_t vd[4], rch;
+            const uint32_t lanes = e30_neon4(p0, &K, vd, &rch);
+            for (uint32_t j = 0; j < 4; j++) {
+                if (!model[j])
+                    continue;
+                const uint32_t p = p0 + 0x18u * j;
+                n++;
+                int v, r;
+                if (lanes >> j & 1) {
+                    v = (int)vd[j], r = (int)(rch >> j & 1);
+#if defined(__ARM_NEON) && defined(SR2_DIAG)
+                    {                           /* the diagnostics builds: the scalar code's answer compared */
+                        static uint64_t seen, differ;
+                        int r2;
+                        const int v2 = e30_one(&K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r2);
+                        seen++;
+                        if (v2 != v || r2 != r)
+                            differ++;
+                        if (!(seen & (seen - 1)) || ((v2 != v || r2 != r) && differ <= 8))
+                            fprintf(stderr, "[hle] MGameGL verdicts on NEON: %llu, %llu differ from the scalar code\n",
+                                    (unsigned long long)seen, (unsigned long long)differ);
+                    }
 #endif
-    for (uint32_t i = 0; i < last; i++) {
+                } else
+                    v = e30_one(&K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r);
+                got |= r;
+                MEM32(t0 + 4u * (i + j)) = v ? MEM32(p + 0x10) : 0;
+            }
+        }
+    }
+    for (; i < last; i++) {
         const uint32_t p = ents + 0x18u * i;
         if (!MEM32(p + 0x14))
             continue;
         n++;
-        float v[3];
-#if defined(__ARM_NEON)
-        int from_neon = 0;
-        if (mat_ok && (i & ~3u) + 3 < last) {
-            if (blk != (i & ~3u)) {
-                blk = i & ~3u;
-                nok = e30_neon4(ents + 0x18u * blk, M, nv);
-            }
-            if (nok >> (i & 3) & 1) {
-                v[0] = nv[i & 3][0], v[1] = nv[i & 3][1], v[2] = nv[i & 3][2];
-                from_neon = 1;
-            }
-        }
-        if (!from_neon)
-#endif
-        {
-            const float px = hle_f32(p), py = hle_f32(p + 4), pz = hle_f32(p + 8);
-            for (int k = 0; k < 3; k++) {               /* lane 3 (w) is not read by the verdict */
-                float a = (float)(px * M[k]);
-                float b = (float)(py * M[4 + k]);
-                float d = (float)(pz * M[8 + k]);
-                a = (float)(a + M[12 + k]);
-                b = (float)(b + d);
-                v[k] = (float)(a + b);
-            }
-        }
-#if defined(__ARM_NEON) && defined(SR2_DIAG)
-        if (from_neon) {                                /* the diagnostics builds: the scalar code's bits compared */
-            static uint64_t seen, differ;
-            const float px = hle_f32(p), py = hle_f32(p + 4), pz = hle_f32(p + 8);
-            int same = 1;
-            for (int k = 0; k < 3; k++) {
-                float a = (float)(px * M[k]);
-                float b = (float)(py * M[4 + k]);
-                float d = (float)(pz * M[8 + k]);
-                a = (float)(a + M[12 + k]);
-                b = (float)(b + d);
-                const float w = (float)(a + b);
-                same &= !memcmp(&w, &v[k], 4);
-            }
-            seen++;
-            if (!same)
-                differ++;
-            if (!(seen & (seen - 1)) || (!same && differ <= 8))
-                fprintf(stderr, "[hle] MGameGL verdicts on NEON: %llu centres, %llu differ from the scalar code\n",
-                        (unsigned long long)seen, (unsigned long long)differ);
-        }
-#endif
-        const float r = hle_f32(p + 0xc);
-        int verdict = 0;
-        if (!(v[2] - r >= far) && v[2] + r > nearz) {
-            got = 1;
-            const float x = v[0], y = v[1], z = v[2];
-            int in = x > k0 ? !(x - r * ax1 >= z * bx1) : (x + r * ax0 > z * bx0);
-            if (in)
-                in = y >= k0 ? !(y - r * ay1 >= z * by1) : (y + r * ay0 > z * by0);
-            if (in) {
-                const float zn = z - r;
-                verdict = (zn < nearz || zn != zn) ? 2 : 1;
-            }
-        }
-        MEM32(t0 + 4u * i) = verdict ? MEM32(p + 0x10) : 0;
+        int r;
+        const int v = e30_one(&K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r);
+        got |= r;
+        MEM32(t0 + 4u * i) = v ? MEM32(p + 0x10) : 0;
     }
     *reached = got, *count = n;
     return 0;
