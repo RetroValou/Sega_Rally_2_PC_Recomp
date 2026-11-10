@@ -436,11 +436,11 @@ spec     = "exe/sprites.md"
 name     = "sprites_draw"
 what     = "a pass's screen-space sprites (three XYZRHW vertices each): projected, tested, drawn by the 2D device"
 inlines  = [0x46b730, 0x46b7c0, 0x46b7a0, 0x46b660, 0x46b580, 0x46b5a0]
-kernel   = ""
-core     = 0
-core_why = "calls the 2D device's draw (lifted, through sr2-patcher); its vertices read by that draw on core 0. Movable only with a native draw of the sprites (D14): the projection and the fill on core 1 from a snapshot of the items"
+kernel   = "src/game/sprites.c:sprite_vertices"
+core     = 1
+core_why = "the native draw (D14, option native_sprites): the items culled on core 0 with a snapshot of their inputs; their vertices and sr2-patcher's 2D placement made on the render thread (d3d_draw_gen), the 2D device's draw replaced; the state calls stay on core 0"
 declines = ""
-check    = "champ10_1 5 853 calls (2026-11-05); differences only the check's known artefacts (2026-11-06)"
+check    = "champ10_1 5 853 calls (2026-11-05); differences only the check's known artefacts (2026-11-06); the kernel: sprites_verify champ10_1 5 120 calls, 1 033 309 items, 0 differ; native draw: fast traces and shots identical, gate 1, champ10_1 at 1280x720 trace and shots identical to the lifted draw (2026-11-10, traces/kq*)"
 weight   = "1.6 ms own a frame, the championship's longest course"
 gain     = ""
 
@@ -586,6 +586,24 @@ core_why = "defer_light: core 0 copies the vertices and snapshots the lights, li
 declines = "a lighting kind other than 0x1000c850, c870, c810, c830, c840"
 check    = "arcade 286 232, SALU 279 121 calls: 0 differ (2026-11-03)"
 weight   = "2.21 ms own a frame"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000cf30"
+va       = 0x1000cf30
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/faces.c"
+spec     = "MGameGL/faces.md"
+name     = "faces_light"
+what     = "a model of four-vertex faces: each face's vertices copied to the output array and lit vertex by vertex (0x1000de00, 0x1000c960 natively)"
+inlines  = [0x1000de00, 0x1000c960]
+kernel   = ""
+core     = 0
+core_why = "its output (vertices with their colours) read by 0x1000d290's draw right after on core 0; the colours depend on the face (normal, parameters), not on the vertex alone, so defer_light's per-vertex hand-over does not fit as it is"
+declines = "a per-vertex routine other than 0x1000de00, or a face whose parameters' routine is not 0x1000c960 or 0x1000c830"
+check    = "champ10_1 10 712 calls: 0 differ; arcade, SALU: not called (2026-11-10, traces/kqc_*); fast traces and shots identical, gate 1 (traces/kqf_*)"
+weight   = "console run13: 12.3 ms a frame in the frames before each race's start (41 models a frame)"
 gain     = ""
 
 [[routine]]

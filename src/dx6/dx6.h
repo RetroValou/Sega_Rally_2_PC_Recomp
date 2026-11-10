@@ -63,6 +63,8 @@ void d3d_light_state(uint32_t state, uint32_t value);
 void d3d_texture(uint32_t surface);
 void d3d_texture_handle(uint32_t handle, uint32_t surface);
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni);
+typedef void (*d3d_vgen)(const void *payload, uint8_t *out, uint32_t nv);   /* d3d_draw_gen's vertex maker */
+void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes);
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z);
 void d3d_surface_locked(uint32_t surface);
 void d3d_surface_written(uint32_t surface);

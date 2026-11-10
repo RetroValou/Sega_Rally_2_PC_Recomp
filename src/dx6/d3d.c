@@ -360,6 +360,7 @@ typedef struct {
     uint32_t fd_apply;                  /* a lit draw not frozen: the fade made in its own copy, before the lighting */
     uint32_t fz_epoch;                  /* the stage the id belongs to (fz_reset) */
     uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
+    d3d_vgen gen;                       /* d3d_draw_gen: the vertices made here from the job's payload (nv x stride) */
     float vx, vy, vw, vh, clip[4];
     float wvp[16], wv[16], world[16];
     hal_draw_state s;
@@ -475,6 +476,13 @@ static void draw_run(const void *data)
     const draw_job *j = data;
     const uint8_t *raw = (const uint8_t *)j + j->hdr;
 #ifdef SR2_FAST_INACCURACY
+    if (j->gen) {                               /* d3d_draw_gen: the vertices made from the payload, on this thread */
+        static uint8_t gen_buf[65536 * 32];
+        if ((size_t)j->nv * j->stride > sizeof gen_buf)
+            return;
+        j->gen(raw, gen_buf, j->nv);
+        raw = gen_buf;
+    }
     if (j->fd_apply)                            /* a handed-over fade (a lit draw's source): made in this copy first */
         mesh_color_fade((mesh_vertex *)(void *)(uintptr_t)raw, GUEST(mesh_vertex, j->fd_from), GUEST(mesh_vertex, j->fd_to), j->nv,
                         j->fd_t);
@@ -637,6 +645,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     draw_job *j = &hdr;
     j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = idx ? ni : 0, j->stride = stride, j->pos = pos;
     j->has_idx = idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+    j->gen = NULL;
     j->light = light_of(verts, vbytes, stride);
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
@@ -765,6 +774,42 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     draw_body(prim, fvf, verts, nv, idx, ni);
     WORK_NS(WK_DX6_DRAW_NS, t);
 }
+
+#ifdef SR2_FAST_INACCURACY
+/* A draw of pretransformed vertices (XYZRHW) the caller does not make itself: `gen` makes them on
+ * the render thread from `payload` (copied into the job), as DrawPrimitive with those vertices
+ * would draw them (no index, no lighting, no freeze). docs/design.md D14, fast builds only: the
+ * sprite pass's native draw (src/hle/exe/sprites.c). */
+void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes)
+{
+    WORK_T0(t);
+    static draw_job hdr;
+    defaults();
+    if (!nv || nv > 65536 || !gen || hal_gfx_ready() || (fvf & 0xe) != 0x4)
+        return;
+    WORK_ADD(WK_DRAWS, 1);
+    WORK_ADD(WK_DRAW_VERTS, nv);
+    draw_job *j = &hdr;
+    j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = 0, j->stride = fvf_size(fvf), j->pos = 0x4;
+    j->has_idx = 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+    j->light = 0, j->lights.n = 0;
+    j->gen = gen;
+    float minz, maxz;
+    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
+    draw_state(&j->s, 1, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+    const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l);
+    j->hdr = (uint32_t)head;
+    j->fz_mode = j->fz_id = j->fz_fade = 0, j->fz_v = j->fz_i = 0, j->fz_epoch = fz_epoch;
+    j->fd_apply = 0;
+    uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + bytes);
+    memcpy(buf, j, head);
+    memcpy(buf + head, payload, bytes);
+    hal_gfx_job_done();
+    WORK_ADD(WK_COPY_BYTES, bytes);
+    target_drawn();
+    WORK_NS(WK_DX6_DRAW_NS, t);
+}
+#endif
 
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z)
 {

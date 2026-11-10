@@ -40,3 +40,42 @@ to rg_champ10_1 (traces/kec_*); fast probe, menus, arcade, SALU, champ10_1 trace
 identical, gate 1 (traces/kef_*, ke2f_champ10_1: the native path taken). Next (stage B): the items
 but the last on locals, without the machine's emulation; then the batch (items independent: one
 matrix a call, the camera and the projection's globals constant during it).
+
+## The native draw (fast builds, docs/design.md D14, 2026-11-10) ✅
+
+The owner's TODO 5: the sprites' vertices made on the render thread (core 1). In
+`hle_454cf0` (option `native_sprites`, on by default in fast builds), on the game's thread:
+the items culled with the kernel src/game/sprites.c (`sprite_cull`: the vector's length against
+0x49b6bc, A through the current matrix, its depth against 0x4953b0, the sphere test when asked),
+a snapshot taken (`sprite_snap`: both matrices, the 3D device's projection globals, sr2-patcher's
+projection factors, the game's constants, the 16 colours by distance, MXCSR's rounding); the
+state calls (0x46bd40, the 2D device's four render states and its vertex format) kept lifted; then
+in place of the 2D device's draw (+0xb8: MGameD3D 0x10004fe0 → sr2-patcher's 2D path 0x100170a7 →
+0x10004fea → DrawPrimitive) `d3d_draw_gen`: on the render thread `sprite_vertices` makes each drawn
+item's three vertices (x, y, the depth, the size as rhw, the colour; the other 12 bytes of each
+vertex copied from the pass's buffer at the call) and `sprite_place` sr2-patcher's 2D placement.
+
+sr2-patcher's 2D path for this call, read on the patched MGameD3D (its section at MGameD3D +
+0x17040 = XB): skipped (the vertices as they are) when [XB+0x1f9c] is set, the vertex format is not
+0x1c4, more than 0x800 vertices, or the screen ([+0x123fc], [+0x12400]) is 640x480; else the batch
+copied to XB+0x2590, sc = h / [XB+0x1f0c], off = (w − sc [XB+0x1f08]) [XB+0x1f10] (kept as floats at
+XB+0x1f4c, XB+0x1f50); with vertices both left of [XB+0x1f10] and at or past [XB+0x1f14]: x ×= w /
+[XB+0x1f08], y ×= sc; else x = x sc + off, y ×= sc, the flags at XB+0x1f54, then 0x1001727a (edge
+snapping when [XB+0x1f38]) and 0x10018700 (4 vertices or fewer). [XB+0x1f54] is read only after
+being written in the same call (0x1001727a, 0x10018700, 0x10018953). Then 0x10004fea: the vertex
+total [+0x12764] += n, DrawPrimitive(4, fvf, the vertices, n, [+0x11220]), the result at [+0x11fc4],
+the draw counter [+0x12d64] + 1. Declined to the lifted draw (the vertices then made into the
+buffer by the kernel on the game's thread): another patch at +0x4fe0, its one-time work or its
+log pending, its edge snapping on, 4 vertices or fewer while placing.
+
+Not written by the native draw, unlike the lifted code: the pass's vertex buffer, 0x5085c4/0x5085cc
+(the helpers' scratch), the 3D device's matrix stack slot above the top, sr2-patcher's projection
+state (+0x718, +0x7cc), its batch copy and +0x1f54: read by nothing else (traces equal below).
+
+**Proof** (Linux, fast build, 2026-11-10): `sprites_verify` (the lifted path, each call's vertices
+against the kernel's): champ10_1 5 120 calls, 1 033 309 items drawn, **0 calls differ** (traces/
+kqv_champ10_1); the native draw taken (5 853 calls): probe, menus, arcade, SALU, champ10_1 traces and
+shots identical to lf_* / lw_champ10_1, gate 1 24/24 (traces/kqf_*); champ10_1 at 1280x720 (the
+placement on, 5 121 native draws) against the lifted draw (option native_sprites 0): trace identical,
+the six full-size 1280x720 pictures identical (traces/kq8n_champ10_1, kq8o_champ10_1; s19000 has 270
+sprites).

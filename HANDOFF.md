@@ -235,6 +235,19 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
 - run15 (console, bcccec0 installed): whole run 19.17 ms a frame (run12 19.65, run13 21.48), the best
   so far; race 1 18.55 → 18.24, races 2-3 25.56 → 24.52; d3d_draw back to 3.5 ms in race 1 (0 scans).
 
+- TODO 5, the sprite pass (exe 0x454cf0) drawn natively in fast builds: culled on core 0
+  (src/game/sprites.c on a snapshot), its vertices and sr2-patcher's 2D placement made on the
+  render thread (src/dx6 d3d_draw_gen, new). Kernel proof: sprites_verify champ10_1 1 033 309 items,
+  0 differ; native: fast probe, menus, arcade, SALU, champ10_1 traces and shots identical, gate 1;
+  champ10_1 1280x720 (placement on) trace and full shots identical to the lifted draw (traces/kq*).
+- MGameGL 0x1000cf30 (faces_light, routine 38 of 80): the models of four-vertex faces before each
+  race's start (console run13: 12.3 ms a frame there), with 0x1000de00 and 0x1000c960 natively.
+  Check champ10_1 13 750 calls 0 differ (arcade, SALU: not called); 0x1000d290 left lifted (14 ms
+  own in a 10 s window: a wrapper).
+- Mistake: the validation tag « kf » overwrote 2026-11-09's kfc_*/kff_* (cited above for exe
+  0x4810b0, and by TODO and fade.md): kff_* are gone, kfc_* keep only their wine.log.gz. Their
+  results stay in the notes (study/log/2026-11-10.md). Scratch scripts now refuse a used tag.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

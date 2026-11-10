@@ -19,6 +19,7 @@
 #include "MGameGL/cull.c"
 #include "MGameGL/lighting_defer.c"
 #include "MGameGL/mesh.c"
+#include "MGameGL/faces.c"
 #include "MGameGL/widescreen.c"
 #include "MGameGL/device.c"
 
@@ -32,6 +33,7 @@ static const hle_entry hle_table[] = {
     {0x1000C850u, hle_c850, sub_1000C850},
     {0x1000C870u, hle_c870, sub_1000C870},
     {0x1000CCE0u, hle_cce0, sub_1000CCE0},
+    {0x1000CF30u, hle_cf30, sub_1000CF30},
     {0x1000D440u, hle_d440, sub_1000D440},
     {0x1000DB40u, hle_db40, sub_1000DB40},
 };

@@ -25,7 +25,11 @@ after a change.
 5. **A native draw (D14) for the sprite pass, the strip and the grid passes**: their vertices made
    on core 1 from a snapshot of their items, core 0 keeping the bridges and the state calls
    (study/graphics-vs-logic.md « Every Game HLE routine and kernel: which core »): the one way left
-   to move more drawing off core 0 without a frame of latency.
+   to move more drawing off core 0 without a frame of latency. **The sprite pass done (2026-11-10,
+   docs/game/hle/exe/sprites.md « The native draw »; its gain on the console to measure: run13 had
+   it at 2.5 ms a call, 3.1 ms a frame in its busiest window).** Left: the strip (0x425170: the
+   height clamp stays on core 0) and the grid passes (0x454500, 0x4547b0), through d3d_draw_gen.
+   Also: 0x1000cf30's colours on core 1 (they depend on the face: a hand-over of their own).
 6. **Then: the graphics functions as HLE, to move them off core 0** (owner): from
    study/graphics-vs-logic.md's frame-side list, those proven graphics only (effects probe + drop
    runs, pass 2), rewritten and moved to core 1 or 2.
