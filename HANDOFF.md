@@ -256,6 +256,14 @@ measures the terrain's caller against run8 (expect 0.1-0.3 ms a frame at most).
   (0x1000cf30), race 2 in the rain 25.60 → 23.26 (the sprites on core 1); the untouched sections
   1-2 % slower, logic included: variation to watch (study/vita-optimisation.md « run16 »).
 
+- 0x1000cf30 extended (run16 showed it declining two thirds of its calls): 0x1000de30 with
+  0x1000c680, and faces lit by 0x1000c5f0; champ10_1 none declined, check 13 750 calls 0 differ, fast
+  traces and shots identical, gate 1 (traces/mqc_*, mqf_*). Console gain to measure.
+- The owner's red turn arrow on the podium after race 2 (Vita screenshot, traces/vita_probe_2026-11-10/
+  shots): on Linux too, in the fast build with or without the native sprites and in the exact build
+  (traces/krn_podium, kro_podium, kre_podium); the oracle's run (kro2_oracle_podium) decides whether the
+  original shows it.
+
 **Next:** TODO.md « NEXT, in order » (review of 2026-11-09 evening): the console bench of the
 async log, the check stall, the fades on core 1, the frame pacing (owner), graphics pass 2.
 

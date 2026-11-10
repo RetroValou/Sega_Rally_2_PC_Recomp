@@ -38,11 +38,18 @@ floored by q+0x10..+0x1c (maxps); lanes 0, 1, 2 converted (cvtss2si, MXCSR's rou
 ~6 000 vertices); console run13: 0x1000cf30 12.3 ms inclusive a frame there (0x1000de00 520 000
 calls a window, 0x1000c960 400 000, 0x1000c830 180 000).
 
-**Natively** (2026-11-10): 0x1000cf30 with 0x1000de00 and 0x1000c960 (and 0x1000c830 through the
-existing c700 routine) run as C, each leaving its frame's stack slots, registers, xmm and flags as
+The other per-vertex routine seen is **`0x1000de30`** (vertex, out): the parameters' own routine
+on the vertex, its eax at out+0x10, then **`0x1000c680`** (vertex) at out+0x14: the vertex normal ·
+the second light [BASE+0x12880], plus [BASE+0x113b0], times q+0x2c, broadcast, plus q+0x20..+0x2c,
+floored by BASE+0x129b0's four, lanes 0-2 converted and packed (no +0x30). The parameters' routines
+seen: 0x1000c960, 0x1000c5f0 (lighting.md) and 0x1000c830. In champ10_1 (Linux, 12 288 calls):
+0x1000de00 with c960/c830 one third, 0x1000de30 3 820 calls, a face on 0x1000c5f0 4 455 calls.
+
+**Natively** (2026-11-10): 0x1000cf30 with 0x1000de00 or 0x1000de30, 0x1000c960, 0x1000c680 (and 0x1000c5f0,
+0x1000c830 through the existing routines) run as C, each leaving its frame's stack slots, registers, xmm and flags as
 its lifted code does; declined when the per-vertex routine is another or a face's parameters'
-routine is not one of the two.
+routine is not one of the three (none in champ10_1 after the extension).
 
-**Check** ✅ (2026-11-10): GAMEHLE=check champ10_1 13 750 calls, 0 differ (traces/kqc_champ10_1, its trace identical to rg_champ10_1 and to the previous check run kjc_champ10_1, shots too); arcade and SALU do not call it. Fast build: probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_* / lw_champ10_1, gate 1 24/24 (traces/kqf_*).
+**Check** ✅ (2026-11-10, with 0x1000de30 and c5f0: traces/mqc_champ10_1, mqf_*): GAMEHLE=check champ10_1 13 750 calls, 0 differ, none declined. First form (0x1000de00 only): GAMEHLE=check champ10_1 13 750 calls, 0 differ (traces/kqc_champ10_1, its trace identical to rg_champ10_1 and to the previous check run kjc_champ10_1, shots too); arcade and SALU do not call it. Fast build: probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_* / lw_champ10_1, gate 1 24/24 (traces/kqf_*).
 
-**Gain** ✅: console run16 against run15 (2026-11-10): the frames before race 1's start 26.05 → 22.60 ms a frame.
+**Gain** ✅: console run16 against run15 (2026-11-10, the first form, which declined two thirds of the calls: run16 still counted 0x1000de30 648 406 calls, 0x1000de00 781 728): the frames before race 1's start 26.05 → 22.60 ms a frame. The extension: to measure.

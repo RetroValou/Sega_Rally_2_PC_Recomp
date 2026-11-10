@@ -596,13 +596,13 @@ origin   = "game"
 file     = "MGameGL/faces.c"
 spec     = "MGameGL/faces.md"
 name     = "faces_light"
-what     = "a model of four-vertex faces: each face's vertices copied to the output array and lit vertex by vertex (0x1000de00, 0x1000c960 natively)"
-inlines  = [0x1000de00, 0x1000c960]
+what     = "a model of four-vertex faces: each face's vertices copied to the output array and lit vertex by vertex (0x1000de00 or 0x1000de30, their lighting routines natively)"
+inlines  = [0x1000de00, 0x1000de30, 0x1000c960, 0x1000c680]
 kernel   = ""
 core     = 0
 core_why = "its output (vertices with their colours) read by 0x1000d290's draw right after on core 0; the colours depend on the face (normal, parameters), not on the vertex alone, so defer_light's per-vertex hand-over does not fit as it is"
-declines = "a per-vertex routine other than 0x1000de00, or a face whose parameters' routine is not 0x1000c960 or 0x1000c830"
-check    = "champ10_1 10 712 calls: 0 differ; arcade, SALU: not called (2026-11-10, traces/kqc_*); fast traces and shots identical, gate 1 (traces/kqf_*)"
+declines = "a per-vertex routine other than 0x1000de00 or 0x1000de30, or a face whose parameters' routine is not 0x1000c960, 0x1000c5f0 or 0x1000c830"
+check    = "champ10_1 13 750 calls: 0 differ, none declined; arcade, SALU: not called (2026-11-10, traces/mqc_*); fast traces and shots identical, gate 1 (traces/mqf_*)"
 weight   = "console run13: 12.3 ms a frame in the frames before each race's start (41 models a frame)"
 gain     = "console run16 against run15 (2026-11-10): the frames before race 1 26.05 -> 22.60 ms a frame"
 
