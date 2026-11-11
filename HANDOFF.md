@@ -414,6 +414,12 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   as computed. Each on: arcade traces identical (traces/lod2_*, vfar2_*, lodb_*, enh_*); 8 192+ and
   16 384+ draws changed, none in arcade's five shots ❓. `draw_far` (86ccf8c) is the scenery's.
 
+- **Vita packages of b935330 built** (the first Vita build of PCR-42, vis_defer, native_quads and
+  the two routines above), not on the card: build/vita_pkg/sr2_diag.vpk 84e7745f… (hot probe +
+  bench, as run17) and sr2.vpk fb3897d2… (release, fast). Both a third smaller than c5cb76d's
+  (21.7 / 18.5 MB against 31.5 / 28.4: PCR-42's lighter calls). To bench champ10_1 and arcade
+  against run17, with core 2's load.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
