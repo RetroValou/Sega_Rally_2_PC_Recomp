@@ -448,6 +448,13 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   lights, viewport) 23 %, the freeze's decision 21 %, the fades 14 %, the draw state 9 %, the lit
   check 7 %. Race 2 and the end alike. Levers listed in study/vita-optimisation.md « run19 ».
 
+- **d3d_draw lighter, step 1** (owner's plan after run19: 1 the matrices on core 1, 2 a core-2 load
+  counter, 3 the freeze's decision by place, 4 the draws merged on core 1): the view and projection
+  sent to the render thread when set, each draw carries its world, the render thread makes the two
+  products (same mul, same bits). Fast and exact: five scenarios identical (traces/m1f_*, m1e_*),
+  gate 1. Note for step 4: batch.c already sorts the opaque draws by texture, but each stays one
+  vitaGL call with its own matrix in the shader: merging needs their vertices transformed first.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

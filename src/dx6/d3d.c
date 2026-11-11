@@ -33,8 +33,7 @@
 #include "d3d_math.h"
 
 static uint32_t rs[256];                /* render states */
-static float world[16], view[16], proj[16], wv[16], wvp[16];
-static int wvp_dirty = 1;
+static float world[16], view[16], proj[16];   /* the game's thread's copies (GetTransform, the draws' world) */
 static uint32_t cur_vp, cur_tex;        /* viewport object, texture's surface */
 #define MAX_HANDLES 4096
 static uint32_t handle_surf[MAX_HANDLES];   /* TEXTUREHANDLE -> surface */
@@ -90,6 +89,57 @@ static void defaults(void)
     identity(proj);
 }
 
+/* The view and projection on the render thread (2026-11-11, the run19 split: the matrices'
+ * products were 23 % of d3d_draw's time on the game's thread). The game's thread sends a
+ * view or projection when the game sets one (rare), in the command list's order; each draw
+ * carries its world; the render thread makes world x view and that x projection with the
+ * same mul, when one of them changed: the same bits as when the game's thread made them. */
+typedef struct {
+    uint32_t type;
+    float m[16];
+} mat_job;
+static float r_view[16], r_proj[16];    /* the render thread's */
+static uint32_t r_ver = 1;              /* bumped by each view or projection received */
+static int r_init;
+
+static void r_mat_init(void)
+{
+    if (!r_init)
+        identity(r_view), identity(r_proj), r_init = 1;
+}
+
+static void mat_run(const void *data)
+{
+    const mat_job *mj = data;
+    r_mat_init();
+    memcpy(mj->type == 2 ? r_view : r_proj, mj->m, sizeof r_view);
+    r_ver++;
+}
+
+static void mat_send(uint32_t type, const float *m)
+{
+    mat_job mj;
+    mj.type = type;
+    memcpy(mj.m, m, sizeof mj.m);
+    hal_gfx_job(mat_run, &mj, sizeof mj);
+}
+
+/* world x view (wv) and x projection (wvp) for a draw's world, made again only when the world
+ * or the view or projection changed since the last draw that made them */
+static void r_products(const float *w, const float **wv_out, const float **wvp_out)
+{
+    static float c_world[16], c_wv[16], c_wvp[16];
+    static uint32_t c_ver;
+    r_mat_init();
+    if (c_ver != r_ver || memcmp(c_world, w, sizeof c_world)) {
+        mul(w, r_view, c_wv);
+        mul(c_wv, r_proj, c_wvp);
+        memcpy(c_world, w, sizeof c_world);
+        c_ver = r_ver;
+    }
+    *wv_out = c_wv, *wvp_out = c_wvp;
+}
+
 void d3d_render_state(uint32_t state, uint32_t value)
 {
     defaults();
@@ -119,7 +169,8 @@ void d3d_transform(uint32_t type, const float *m)
         return;
     }
     memcpy(t, m, 16 * sizeof *t);
-    wvp_dirty = 1;
+    if (t != world)
+        mat_send(type, t);
     WORK_ADD(WK_STATE_CALLS, 1);
 }
 
@@ -135,7 +186,8 @@ void d3d_multiply_transform(uint32_t type, const float *m)
     }
     mul(m, t, r);
     memcpy(t, r, sizeof r);
-    wvp_dirty = 1;
+    if (t != world)
+        mat_send(type, t);
 }
 
 void d3d_get_transform(uint32_t type, float *m)
@@ -401,7 +453,7 @@ typedef struct {
     uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
     d3d_vgen gen;                       /* d3d_draw_gen: the vertices made here from the job's payload (nv x stride) */
     float vx, vy, vw, vh, clip[4];
-    float wvp[16], wv[16], world[16];
+    float world[16];                    /* world x view x projection: made where the draw runs (r_products) */
     hal_draw_state s;
     lightset lights;                    /* last: only its used lights are copied (~1.5 KB a draw were) */
 } draw_job;
@@ -413,7 +465,7 @@ typedef struct {
  * one matrix per draw, or d3d_tl_clip's scale and offset; the GPU's float
  * rounding instead of the CPU's, so pictures may differ in their last bits.
  * The vertices keep only their fields: no product, no division per vertex. */
-static void shader_xform(const draw_job *j, hal_draw_state *s)
+static void shader_xform(const draw_job *j, const float *wv, const float *wvp, hal_draw_state *s)
 {
     if (j->pos == 0x4) {
         float W = (float)j->tw, H = (float)j->th;
@@ -427,12 +479,12 @@ static void shader_xform(const draw_job *j, hal_draw_state *s)
     float d = j->vh * sy / j->clip[3], e = (1.0f - py * sy) - j->clip[1] * d;
     s->xform = 1;
     for (int i = 0; i < 4; i++) {
-        const float *m = j->wvp + 4 * i;
+        const float *m = wvp + 4 * i;
         s->xr[i][0] = m[0] * a + m[3] * b;
         s->xr[i][1] = m[1] * d + m[3] * e;
         s->xr[i][2] = 2.0f * m[2] - m[3];
         s->xr[i][3] = m[3];
-        s->xfog[i] = j->wv[4 * i + 2];
+        s->xfog[i] = wv[4 * i + 2];
     }
 }
 #endif
@@ -569,6 +621,9 @@ static void draw_run(const void *data)
             lcur.fn(lcur.snap, w + (size_t)i * 32);
         PROF_END(PROF_B_LIGHT, t_light);
     }
+    const float *wv = NULL, *wvp = NULL;
+    if (pos == 0x2)
+        r_products(j->world, &wv, &wvp);
     PROF_BEGIN(t_xform);
     uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
     uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
@@ -582,7 +637,7 @@ static void draw_run(const void *data)
     if (!v)
         v = vbuf;
     hal_draw_state st = j->s;
-    shader_xform(j, &st);
+    shader_xform(j, wv, wvp, &st);
     if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() && uv_inside(raw + off_tex, j->nv, j->stride))
         st.tex_wrap = 0;
     if (on_gpu) {
@@ -624,13 +679,13 @@ static void draw_run(const void *data)
         } else {
             float c[4];
             for (int k = 0; k < 4; k++)
-                c[k] = in[0] * j->wvp[k] + in[1] * j->wvp[4 + k] + in[2] * j->wvp[8 + k] + j->wvp[12 + k];
+                c[k] = in[0] * wvp[k] + in[1] * wvp[4 + k] + in[2] * wvp[8 + k] + wvp[12 + k];
             float g[4];
             d3d_viewport_clip(c, j->vx, j->vy, j->vw, j->vh, j->clip, j->tw, j->th, g);
             o->x = g[0], o->y = g[1], o->z = g[2], o->w = g[3];
             /* table fog on the eye-space depth, as wined3d: w is that depth
              * only when the projection's _34 is 1 (the game's is 0.906 in a race) */
-            o->fog = in[0] * j->wv[2] + in[1] * j->wv[6] + in[2] * j->wv[10] + j->wv[14];
+            o->fog = in[0] * wv[2] + in[1] * wv[6] + in[2] * wv[10] + wv[14];
         }
 #endif
         if (fvf & 0x40)
@@ -691,14 +746,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     WORK_LAP(WK_D_LITOF_NS, tw);
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
-    if (pos == 0x2 && wvp_dirty) {
-        mul(world, view, wv);
-        mul(wv, proj, wvp);
-        wvp_dirty = 0;
-        WORK_ADD(WK_WVP_MULS, 1);
-    }
-    memcpy(j->wvp, wvp, sizeof wvp);
-    memcpy(j->wv, wv, sizeof wv);
     memcpy(j->world, world, sizeof world);
     if ((fvf & 0x10) && !(fvf & 0x40))
         lights_now(&j->lights);
@@ -857,16 +904,8 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
     j->gen = gen;
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
-    if (pos == 0x2) {
-        if (wvp_dirty) {
-            mul(world, view, wv);
-            mul(wv, proj, wvp);
-            wvp_dirty = 0;
-        }
-        memcpy(j->wvp, wvp, sizeof wvp);
-        memcpy(j->wv, wv, sizeof wv);
+    if (pos == 0x2)
         memcpy(j->world, world, sizeof world);
-    }
     draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
     const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l);
     j->hdr = (uint32_t)head;
