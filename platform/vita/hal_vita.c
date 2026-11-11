@@ -513,6 +513,38 @@ void gl_host_wake(int who)
         sceKernelSignalSema(wake_sema[who & 1], 1);
 }
 
+/* the auxiliary worker's wake-up (platform/common/aux_worker.c, its thread on
+ * core 2): a kernel semaphore, made by the first of the two calls (the poster
+ * makes the worker before it signals) */
+static SceUID aux_sema = -1;
+static SceUID aux_sema_get(void)
+{
+    static volatile int made;
+    if (!__atomic_exchange_n(&made, 1, __ATOMIC_ACQ_REL))
+        __atomic_store_n(&aux_sema, sceKernelCreateSema("sr2_aux", 0, 0, 0x7fffffff, NULL), __ATOMIC_RELEASE);
+    SceUID s;
+    while ((s = __atomic_load_n(&aux_sema, __ATOMIC_ACQUIRE)) == -1)
+        sceKernelDelayThread(100);
+    return s;
+}
+
+void aux_host_wait(void)
+{
+    const SceUID s = aux_sema_get();
+    if (s < 0) {
+        sceKernelDelayThread(1000);
+        return;
+    }
+    sceKernelWaitSema(s, 1, NULL);
+}
+
+void aux_host_wake(void)
+{
+    const SceUID s = aux_sema_get();
+    if (s >= 0)
+        sceKernelSignalSema(s, 1);
+}
+
 int hal_option(const char *name, int def)
 {
     return sr2_vita_option(name, def);

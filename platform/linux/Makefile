@@ -82,7 +82,7 @@ LIBS  := $(shell PKG_CONFIG_PATH=$(SDL3) pkg-config --static --libs sdl3) -lGL -
 LIFT_C := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C  := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
-OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/hal_sdl3.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/sr2trace.o $(OBJ)/hle_omitted.o
+OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/hal_sdl3.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/sr2trace.o $(OBJ)/hle_omitted.o
 OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
 OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)

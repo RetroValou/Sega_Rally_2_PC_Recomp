@@ -65,3 +65,53 @@ gate 1 24/24 (traces/nvc_*, nvf_*). Console: not measured.
 Only the drawing: analysis/exe/visibility_logic.md. `e30_force` (hal_option, a diagnostic of the
 fast builds, never in check builds): every test answers « visible »; the game's state stays
 identical (arcade, SALU, champ10_1), only the picture changes.
+
+## The deferred verdicts: core 2, a frame early (D14, fast builds, 2026-11-11) ✅
+
+Not Game HLE (rules.md « Graphics that give up authenticity »): the table 0x452570 hands
+0x46d240 may hold more entries than the lifted test's, never fewer, and never in check builds.
+The verdicts serve the drawing only (analysis/exe/visibility_logic.md). Option `vis_defer` (on by
+default in fast builds; `SR2_OPT_VIS_DEFER=0` on Linux, `vis_defer=0` in the Vita's options.txt);
+`vis_defer_verify` computes the exact verdicts as well and counts the differences.
+
+- **Frame N, core 0** (`e30_defer`, called by 0x452570 before e30_batch): the list's entries
+  [0, last) — each sphere's four words and whether it has a model — compared with the snapshot
+  and copied where they differ; K (the matrix [BASE+0x12c68], the near distance, the planes'
+  origin and slopes, the far distance) kept; the job posted to the auxiliary worker
+  (`hal_aux_post`, platform/common/aux_worker.c: core 2 on the Vita, a kernel semaphore).
+- **Core 2** (`vd_run`): each sphere with a model tested by `e30_one` with frame N's K and its
+  radius grown by g = a + b |v| + e, v the centre in frame N's view space, e = 1e-5 × (the
+  transform's and the plane test's term sizes), the rounding of both frames' sums.
+- **Frame N+1, core 0**: frame N+1's matrix (rows R', translation t') against frame N's (R, t):
+  a point's view coordinates go from v to v' = v A + c, A = R⁻¹R', c = t' − t A, so
+  |v' − v| ≤ |A − I|_F |v| + |c|. When |A − I|_F ≤ b, |c| ≤ a and the planes and distances are
+  bitwise frame N's, a sphere the exact test keeps at N+1 lies in the grown sphere at N, which the
+  grown test keeps (it grows with the radius: the slopes are those of a sphere against a plane).
+  An entry changed since the snapshot, or past its end, is tested exactly (`e30_one`, K of
+  N+1). Otherwise e30_batch, the exact path: no job finished, the camera moved more than the
+  growth allows, other planes or distances.
+- The growth for the next job: a = 2|c|, b = 2|A − I|_F of the last frame's motion, at least
+  a = 0.001 × far, b = 1e-4.
+- The last entry with a model still runs the whole lifted way (0x452570's shim), as before.
+
+Measured (Linux fast build, `vis_defer_verify`, traces/vd3_*):
+
+| run | frames deferred | moved too much | other planes | kept by the exact test | missed | extra |
+|---|--:|--:|--:|--:|--:|--:|
+| arcade | 8 093 of 8 192 counted | 93 | 4 | 37 136 | 0 | 47 463 |
+| champ10_1 | 16 205 of 16 384 | 171 | 6 | 278 967 | 0 | 116 325 |
+| SALU | 3 451 of 8 192 | 20 | 4 719 | 297 268 | 0 | 230 234 |
+
+(the counts stop at the last power of two of the frames). SALU's replay cameras change their
+planes between frames, so the deferred verdicts are used less there; a race played is ~99 %.
+Without verify (traces/vd4_*): probe 7/7, menus 9/9, arcade 5/5, champ10_1 6/6, SALU 5/5 shots
+and traces identical to the fast baselines (traces/vdf_*), gate 1 24/24. The extra entries are
+quads outside the view that 0x46d240 adds to its batch and the GPU clips: the shots show no
+pixel of them.
+
+PC instructions of the game thread (champ10_1, the Vita's -O2 flags, render thread on,
+generated/study/opt2/vd0 → vd1): 53 470 M → 50 827 M, **−4.9 %**; e30_batch 4 431 M → 44 M,
+e30_defer 1 570 M (the comparison and the table: ~45 instructions an entry), hle_46d240 +31 M
+(the extra quads). On the PC e30_batch's four lanes are emulated (neon_emu.h), so its share is
+larger than on the console; there 0x452570 was 4.8 % of core 0 in race 1, 7.9 % in race 2
+(run17) 🔶: the console's bench decides.

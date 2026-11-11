@@ -289,26 +289,14 @@ static uint32_t e30_neon4(uint32_t p0, const e30_consts *K, uint32_t verdict[4],
     return lanes;
 }
 
-/* exe 0x452570's loop in one call (gfx_native.h): for the entries [0, last)
- * of the list at ents (24 bytes each) with a model (+0x14), the verdict of
- * e30_verdict and the table slot tab + 8 + 4i (the entry's +0x10, or 0); an
- * entry without a model is skipped, its slot left as it is. The matrix, the
- * four planes and the floats are read once: every other read of e30_verdict
- * is of the entry, and the table is the only memory written, so this holds
- * only when the table cannot overlap any of them (else -1, nothing written),
- * and then the entries may be taken four at a time. *count: the entries
- * tested; *reached: one of them got to the side planes. */
-static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count)
+/* what e30_batch and e30_defer read once (K) when the table cannot overlap
+ * any of it; -1 otherwise */
+static int e30_setup(uint32_t ents, uint32_t last, uint32_t tab, float far, e30_consts *Kp)
 {
-    if (e30_forced())
-        return -1;
     const uint32_t B = BASE_MGameGL, o = MEM32(B + 0x1292Cu), m = MEM32(B + 0x12C68u);
     const uint32_t t0 = tab + 8, t1 = t0 + 4u * last, e1 = ents + 0x18u * last;
     const uint32_t px1 = MEM32(B + 0x1289Cu), px0 = MEM32(B + 0x128A0u), py1 = MEM32(B + 0x12898u), py0 = MEM32(B + 0x12894u);
 #define E30_APART(a, n_, b, m_) ((a) + (n_) <= (b) || (b) + (m_) <= (a))
-    *reached = 0, *count = 0;
-    if (!last)
-        return 0;
     if (!E30_APART(t0, 4u * last, m, 64) || !E30_APART(t0, 4u * last, B + 0x12890u, 0x120u) ||   /* the globals read */
         !E30_APART(t0, 4u * last, B + 0x12C68u, 4) || !E30_APART(t0, 4u * last, px1, 8) ||
         !E30_APART(t0, 4u * last, px0, 8) || !E30_APART(t0, 4u * last, py1, 8) || !E30_APART(t0, 4u * last, py0, 8) ||
@@ -322,6 +310,30 @@ static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
     K.nearz = hle_f32(B + 0x128E0u), K.k0 = hle_f32(B + 0x12940u), K.far = far;
     K.ax1 = hle_f32(px1), K.bx1 = hle_f32(px1 + 4), K.ax0 = hle_f32(px0), K.bx0 = hle_f32(px0 + 4);
     K.ay1 = hle_f32(py1), K.by1 = hle_f32(py1 + 4), K.ay0 = hle_f32(py0), K.by0 = hle_f32(py0 + 4);
+    *Kp = K;
+    return 0;
+}
+
+/* exe 0x452570's loop in one call (gfx_native.h): for the entries [0, last)
+ * of the list at ents (24 bytes each) with a model (+0x14), the verdict of
+ * e30_verdict and the table slot tab + 8 + 4i (the entry's +0x10, or 0); an
+ * entry without a model is skipped, its slot left as it is. The matrix, the
+ * four planes and the floats are read once: every other read of e30_verdict
+ * is of the entry, and the table is the only memory written, so this holds
+ * only when the table cannot overlap any of them (else -1, nothing written),
+ * and then the entries may be taken four at a time. *count: the entries
+ * tested; *reached: one of them got to the side planes. */
+static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count)
+{
+    if (e30_forced())
+        return -1;
+    *reached = 0, *count = 0;
+    if (!last)
+        return 0;
+    e30_consts K;
+    if (e30_setup(ents, last, tab, far, &K) < 0)
+        return -1;
+    const uint32_t t0 = tab + 8;
     uint32_t n = 0, i = 0;
     int got = 0;
     if (e30_neon_consts_ok(&K)) {
@@ -378,6 +390,269 @@ static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
     *reached = got, *count = n;
     return 0;
 }
+
+/* ---- The deferred verdicts (D14: fast builds only, never in check builds;
+ * option vis_defer, on by default there). The scene list's verdicts serve the
+ * drawing only (analysis/exe/visibility_logic.md), so they may come from core 2
+ * a frame early. At frame N core 0 snapshots the list's spheres and K (the
+ * matrix, planes, distances) and posts the job; core 2 tests each sphere with
+ * its radius grown by g = a + b |v| + e (v its centre in frame N's view space,
+ * e the rounding's bound). At frame N+1 core 0 takes those verdicts when
+ * every sphere the exact test keeps is in its grown sphere: frame N+1's view
+ * of a point is v' = v A + c (A = R^-1 R', c = t' - t A, R and t frame N's
+ * rotation and translation, R' and t' frame N+1's), so |v' - v| <= |A - I|_F |v|
+ * + |c|, within g when |A - I|_F <= b and |c| <= a; the planes and distances
+ * must be the same and the planes' radius slopes positive (the test grows with
+ * the radius). An entry whose sphere or model changed since the snapshot is
+ * tested exactly. Else (no job finished, the camera moved more, the list
+ * replaced) e30_batch does it. The growth a, b: twice the last frame's
+ * motion, at least a floor. vis_defer_verify computes the exact verdicts too:
+ * « miss » counts what the exact test keeps and the deferred drops (must stay
+ * 0), « extra » the opposite (quads handed to 0x46d240 for nothing). */
+#if !defined(SR2_GAME_HLE_CHECK)
+typedef struct {
+    uint32_t w[4];                              /* x, y, z, radius as the guest holds them */
+    uint32_t has;                               /* a model (+0x14 nonzero) */
+} vd_ent;
+
+static struct {
+    e30_consts K;                               /* frame N's */
+    float a, b;                                 /* the growth */
+    uint32_t n, ents;                           /* the snapshot: entries [0, n) of the list at ents */
+    vd_ent *e;
+    uint8_t *vis;                               /* out: verdict nonzero */
+    int reached;                                /* out */
+    int done;                                   /* 1: vis is the snapshot's (release by core 2) */
+} vd;
+static uint32_t vd_cap;
+static int vd_have;                             /* a job posted for the current snapshot */
+static float vd_prevM[16];
+static int vd_prev;
+static uint64_t vd_frames, vd_used, vd_late, vd_moved, vd_other, vd_list, vd_view, vd_none, vd_changed, vd_miss, vd_extra, vd_vis;
+
+static int vd_on(void)
+{
+    static int v = -1;
+    if (v < 0) {
+        v = hal_option("vis_defer", 1) != 0;
+        if (v)
+            fprintf(stderr, "[hle] MGameGL: the scene list's verdicts made a frame early on the auxiliary worker (vis_defer)\n");
+    }
+    return v;
+}
+
+static int vd_verify(void)
+{
+    static int v = -1;
+    if (v < 0)
+        v = hal_option("vis_defer_verify", 0) != 0;
+    return v;
+}
+
+static inline float vd_abs(float x)
+{
+    return x < 0 ? -x : x;
+}
+
+/* core 2: every entry of the snapshot tested with its grown radius */
+static void vd_run(void *unused)
+{
+    (void)unused;
+    const e30_consts *K = &vd.K;
+    float mabs = 0, tabs = 0, slope = 0;
+    for (int k = 0; k < 12; k++)
+        if ((k & 3) != 3 && vd_abs(K->M[k]) > mabs)
+            mabs = vd_abs(K->M[k]);
+    for (int k = 12; k < 15; k++)
+        if (vd_abs(K->M[k]) > tabs)
+            tabs = vd_abs(K->M[k]);
+    const float sl[8] = { K->ax1, K->bx1, K->ax0, K->bx0, K->ay1, K->by1, K->ay0, K->by0 };
+    for (int k = 0; k < 8; k++)
+        if (vd_abs(sl[k]) > slope)
+            slope = vd_abs(sl[k]);
+    int got = 0;
+    for (uint32_t i = 0; i < vd.n; i++) {
+        const vd_ent *e = &vd.e[i];
+        if (!e->has) {
+            vd.vis[i] = 0;
+            continue;
+        }
+        float c[4];
+        memcpy(c, e->w, 16);
+        float v[3];
+        for (int k = 0; k < 3; k++)
+            v[k] = c[0] * K->M[k] + c[1] * K->M[4 + k] + c[2] * K->M[8 + k] + K->M[12 + k];
+        const float len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        /* the rounding of both frames' transforms and tests: a few float ulps of each term */
+        const float eps = 1e-5f * ((vd_abs(c[0]) + vd_abs(c[1]) + vd_abs(c[2])) * mabs + tabs + (len + vd_abs(c[3])) * (1.0f + slope));
+        const float g = vd.a + vd.b * len + eps;
+        int r;
+        const int verdict = e30_one(K, c[0], c[1], c[2], c[3] + g, &r);
+        vd.vis[i] = verdict != 0 || c[3] != c[3];  /* a NaN radius: kept, the exact test decides nothing here */
+        got |= r;
+    }
+    vd.reached = got;
+    __atomic_store_n(&vd.done, 1, __ATOMIC_RELEASE);
+}
+
+/* 3x3 inverse of the rows R (M[0..2], M[4..6], M[8..10]); 0 when singular */
+static int vd_inv3(const float *M, double inv[9])
+{
+    const double a = M[0], b = M[1], c = M[2], d = M[4], e = M[5], f = M[6], g = M[8], h = M[9], i = M[10];
+    const double A = e * i - f * h, B = -(d * i - f * g), C = d * h - e * g;
+    const double det = a * A + b * B + c * C;
+    if (!(det > 1e-12 || det < -1e-12))
+        return 0;
+    inv[0] = A / det, inv[1] = -(b * i - c * h) / det, inv[2] = (b * f - c * e) / det;
+    inv[3] = B / det, inv[4] = (a * i - c * g) / det, inv[5] = -(a * f - c * d) / det;
+    inv[6] = C / det, inv[7] = -(a * h - b * g) / det, inv[8] = (a * e - b * d) / det;
+    return 1;
+}
+
+/* the motion from M0 to M1 (row vectors: v = p R + t): |A - I|_F and |c| */
+static int vd_motion(const float *M0, const float *M1, float *bn, float *cn)
+{
+    double inv[9];
+    if (!vd_inv3(M0, inv))
+        return 0;
+    double A[9], s = 0;
+    for (int r = 0; r < 3; r++)
+        for (int k = 0; k < 3; k++) {
+            double x = 0;
+            for (int j = 0; j < 3; j++)
+                x += inv[3 * r + j] * M1[4 * j + k];
+            A[3 * r + k] = x;
+            const double d = x - (r == k);
+            s += d * d;
+        }
+    double cs = 0;
+    for (int k = 0; k < 3; k++) {
+        double x = M1[12 + k];
+        for (int j = 0; j < 3; j++)
+            x -= M0[12 + j] * A[3 * j + k];
+        cs += x * x;
+    }
+    *bn = (float)sqrt(s), *cn = (float)sqrt(cs);
+    return *bn == *bn && *cn == *cn;
+}
+
+static int vd_same_view(const e30_consts *a, const e30_consts *b)
+{
+    return a->nearz == b->nearz && a->k0 == b->k0 && a->far == b->far && a->ax1 == b->ax1 && a->bx1 == b->bx1 &&
+           a->ax0 == b->ax0 && a->bx0 == b->bx0 && a->ay1 == b->ay1 && a->by1 == b->by1 && a->ay0 == b->ay0 &&
+           a->by0 == b->by0;
+}
+
+static void vd_report(void)
+{
+    if (vd_frames & (vd_frames - 1))
+        return;
+    fprintf(stderr, "[hle] vis_defer: %llu frames, %llu deferred; not: %llu late, %llu moved too much, %llu no job, "
+            "%llu other planes, %llu other; %llu frames with another list, %llu entries changed",
+            (unsigned long long)vd_frames, (unsigned long long)vd_used, (unsigned long long)vd_late,
+            (unsigned long long)vd_moved, (unsigned long long)vd_none, (unsigned long long)vd_view,
+            (unsigned long long)vd_other, (unsigned long long)vd_list, (unsigned long long)vd_changed);
+    if (vd_verify())
+        fprintf(stderr, "; verify: %llu kept by the exact test, %llu missed, %llu extra",
+                (unsigned long long)vd_vis, (unsigned long long)vd_miss, (unsigned long long)vd_extra);
+    fprintf(stderr, "\n");
+}
+
+static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count)
+{
+    if (!vd_on() || e30_forced() || !last)
+        return -1;
+    vd_frames++;
+    vd_report();
+    e30_consts K;
+    if (e30_setup(ents, last, tab, far, &K) < 0) {
+        vd_other++;
+        return -1;
+    }
+    /* the last frame's motion, for the growth of the next job */
+    float bn = 0, cn = 0;
+    const int moved_ok = vd_prev && vd_motion(vd_prevM, K.M, &bn, &cn);
+    memcpy(vd_prevM, K.M, sizeof vd_prevM);
+    vd_prev = 1;
+    if (vd_have && !__atomic_load_n(&vd.done, __ATOMIC_ACQUIRE)) {
+        vd_late++;                              /* core 2 still on it: its snapshot cannot be touched */
+        return -1;
+    }
+    const uint32_t t0 = tab + 8;
+    int use = 0;
+    if (vd_have && vd_same_view(&vd.K, &K)) {
+        float b = 0, c = 0;
+        if (vd_motion(vd.K.M, K.M, &b, &c) && b <= vd.b && c <= vd.a)
+            use = 1;
+        else
+            vd_moved++;
+    } else if (!vd_have)
+        vd_none++;
+    else
+        vd_view++;
+    if (vd_have && (vd.n != last || vd.ents != ents))
+        vd_list++;                              /* used all the same: each entry is compared with the snapshot */
+    if (last > vd_cap) {
+        const uint32_t cap = last + last / 2 + 64;
+        vd_ent *e = realloc(vd.e, cap * sizeof *e);
+        uint8_t *v = realloc(vd.vis, cap);
+        if (!e || !v) {
+            if (e)
+                vd.e = e;
+            if (v)
+                vd.vis = v;
+            vd_have = 0;
+            return -1;
+        }
+        vd.e = e, vd.vis = v, vd_cap = cap;    /* realloc kept the snapshot's [0, vd.n) */
+    }
+    const uint32_t snap_n = vd_have ? vd.n : 0;
+    const int verify = vd_verify();
+    uint32_t n = 0;
+    int got = use ? vd.reached : 0;
+    for (uint32_t i = 0; i < last; i++) {
+        const uint32_t p = ents + 0x18u * i;
+        const uint32_t *w = (const uint32_t *)(const void *)ADDR(p);
+        const uint32_t has = MEM32(p + 0x14) != 0;
+        vd_ent *e = &vd.e[i];
+        const int same = i < snap_n && e->has == has && e->w[0] == w[0] && e->w[1] == w[1] && e->w[2] == w[2] && e->w[3] == w[3];
+        if (!same)
+            memcpy(e->w, w, 16), e->has = has;
+        if (!use || !has)
+            continue;
+        n++;
+        int v;
+        if (same && !verify)
+            v = vd.vis[i];
+        else {
+            int r;
+            const int x = e30_one(&K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r) != 0;
+            if (!same)
+                vd_changed++, v = x, got |= r;
+            else {
+                v = vd.vis[i];
+                vd_vis += x, vd_miss += x && !v, vd_extra += v && !x;
+                if (x && !v && vd_miss <= 8)
+                    fprintf(stderr, "[hle] vis_defer: entry %u missed (motion %g, %g against %g, %g)\n", i,
+                            (double)bn, (double)cn, (double)vd.b, (double)vd.a);
+            }
+        }
+        MEM32(t0 + 4u * i) = v ? MEM32(p + 0x10) : 0;
+    }
+    /* the next job: this frame's view, grown by twice this frame's motion */
+    const float bmin = 1e-4f, amin = 1e-3f * (far > 0 ? far : 1.0f);
+    vd.K = K, vd.n = last, vd.ents = ents;
+    vd.b = moved_ok ? (2.0f * bn > bmin ? 2.0f * bn : bmin) : bmin;
+    vd.a = moved_ok ? (2.0f * cn > amin ? 2.0f * cn : amin) : amin;
+    __atomic_store_n(&vd.done, 0, __ATOMIC_RELAXED);
+    vd_have = hal_aux_post(vd_run, NULL) == 0;
+    if (!use)
+        return -1;
+    vd_used++;
+    *reached = got, *count = n;
+    return 0;
+}
+#endif
 #endif
 
 static int gl_method_at(uint32_t va, uint32_t sp);   /* device.c */
@@ -387,6 +662,9 @@ static int hle_e30(void)
 #ifdef SR2_HLE_DIRECT
     sr2_hle_e30_lifted = sub_10003E30, sr2_hle_e30_native = hle_e30;   /* for exe 0x452af0, 0x452570 (gfx_native.h) */
     sr2_hle_e30_verdict = e30_verdict, sr2_hle_e30_batch = e30_batch;
+#if !defined(SR2_GAME_HLE_CHECK)
+    sr2_hle_e30_defer = e30_defer;
+#endif
     sr2_hle_gl_method_at = gl_method_at;        /* the device's small methods, for exe 0x454cf0 (device.c) */
 #endif
     if (MEM32(sp) != RECOMP_RETADDR)

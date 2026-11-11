@@ -166,4 +166,12 @@ void hal_gfx_prewarm(void);
  * then a Lock of the target is not read back (hal_gfx_read gives black) */
 int hal_gfx_direct(void);
 
+/* ---- the auxiliary worker (rules.md « Game HLE off core 0 »: core 2 on the
+ * PS Vita, a thread of its own elsewhere): fn(arg) carried out off the game's
+ * thread, one job at a time. 0: posted; -1: the worker is still on the last
+ * job (or there is none), nothing posted. The caller learns that its job is
+ * finished from its own data (fn's last write, with release order); the game's
+ * thread never waits for it. */
+int hal_aux_post(void (*fn)(void *arg), void *arg);
+
 #endif

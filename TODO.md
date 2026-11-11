@@ -37,6 +37,29 @@ after a change.
    one state merged) and lever 3 (more frozen: lit meshes refused on probation, the store recycled);
    the frame pacing (catch-up) rewrite; pcrecomp's lighter calls (B3).
 
+## NOW — the scene list off core 0 (owner, 2026-11-11), fast builds only (D14)
+
+Estimates from run17's hot probe (champ10_1, core 0 a frame) 🔶: 0x452570 4.8 % race 1 dense
+(~0.9 ms), 7.9 % race 2 (~1.7 ms); 0x46d240 + 0x1000fa80 ~0.7 % / ~2 %. Expected: ~0.9 ms race 1,
+~1.9 ms race 2. The picture stays one frame late (gfx_thread.c), no more: nothing here adds a frame.
+1. **A worker on core 2** (hal_aux_post: the Vita's pthreads are on core 2, a kernel semaphore;
+   Linux a thread and sem_t). Its load measured (core 2 holds the sound, the sampler, vitaGL's GC).
+2. **The scene list's verdicts a frame early on core 2** (`vis_defer`): frame N's matrix, planes and
+   spheres snapshotted, each sphere tested with its radius grown by a + b|v| (v its view-space centre);
+   at frame N+1 core 0 takes them when the camera moved less than a and b allow (A = R⁻¹R', c: |A−I|
+   ≤ b, |c| ≤ a), the planes and distances unchanged, else the exact batch; an entry changed since
+   the snapshot is tested exactly. Not simplified: on core 2 the test's cost no longer counts, while
+   each quad kept too many costs core 0. Checked by `vis_defer_verify` (exact computed too: misses
+   must be 0), traces identical, gate 1, shots.
+3. **0x46d240's quads drawn natively on core 1** (D14): core 0 hands the visible entries' list, the
+   vertices through the matrix and the depth tests on core 1.
+4. Then the grid passes (0x454500, 0x4547b0), then the strip's vertices (0x425170, ~0.05 ms).
+Ideas noted (owner, 2026-11-11), not started: objects drawn farther (the far distance argument of
+0x10003e30's callers; the fog end and the far plane decide what shows: to measure) and a more
+detailed model farther (cars' s_/m_/l_/r_ .mdl, the table 0x4bc398 read by 0x44bba0, 🔶 from the
+patcher's notes: an `lod_force` run first, traces and gate 1, the car code being near the
+physics). Both enhancements: off by default, never in exact builds; on the Vita they cost draws.
+
 ## NEXT — the slow frames' plan (2026-11-11; run17: 19.05 -> 17.96 ms, steps 1-2)
 
 study/vita-optimisation.md « Steps 1 and 2 », « Step 2b », « run17 ». In order:

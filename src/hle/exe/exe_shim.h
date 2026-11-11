@@ -11,6 +11,7 @@ void (*sr2_hle_e30_lifted)(void);              /* MGameGL's sphere test, publish
 int (*sr2_hle_e30_native)(void);
 int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
 int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
+int (*sr2_hle_e30_defer)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
 int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
 #endif
 

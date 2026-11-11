@@ -6,6 +6,8 @@
 #include <stdlib.h>
 #include <unistd.h>
 #include <string.h>
+#include <pthread.h>
+#include <semaphore.h>
 #include <SDL3/SDL.h>
 #include "hal.h"
 #include "gl_host.h"
@@ -42,6 +44,27 @@ void gl_host_wait(int who, unsigned us)
 void gl_host_wake(int who)
 {
     (void)who;
+}
+
+/* the auxiliary worker's wake-up (platform/common/aux_worker.c) */
+static sem_t aux_sema;
+static pthread_once_t aux_once = PTHREAD_ONCE_INIT;
+static void aux_sema_init(void)
+{
+    sem_init(&aux_sema, 0, 0);
+}
+
+void aux_host_wait(void)
+{
+    pthread_once(&aux_once, aux_sema_init);
+    while (sem_wait(&aux_sema) != 0)
+        ;
+}
+
+void aux_host_wake(void)
+{
+    pthread_once(&aux_once, aux_sema_init);
+    sem_post(&aux_sema);
 }
 
 int hal_option(const char *name, int def)

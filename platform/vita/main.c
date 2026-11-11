@@ -78,6 +78,7 @@ static void options_template(void)
           "# mipmaps=0          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
           "# mip_bias=-10       their bias in tenths: lower is sharper (the blur further away)\n"
           "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n"
+          "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
           "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n", f);
     fclose(f);
 }

@@ -353,6 +353,21 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   does see is the strip's +0xf8 (0x10003da0): `f8_force` diverges (traces/vg_*). So 0x10003e30 may
   move off core 0 or be approximated in fast builds (picture only); TODO.md item 4.
 
+- **The scene list's verdicts on core 2, a frame early** (owner, TODO.md « NOW — the scene list off
+  core 0 » 1-2; fast builds, D14, option `vis_defer`): a worker for core 2 (`hal_aux_post`,
+  platform/common/aux_worker.c; a kernel semaphore on the Vita, sem_t on Linux); at frame N core 0
+  snapshots the spheres and the view and posts the job, core 2 tests each sphere grown by a + b|v|;
+  at N+1 core 0 takes them when the camera's motion is within a, b (A = R⁻¹R', c), the planes the
+  same, entries changed tested exactly; else e30_batch. Not simplified (owner agreed: a looser test
+  costs core 0 quads). `vis_defer_verify`: **0 missed** over arcade, champ10_1, SALU (traces/vd3_*);
+  deferred in ~99 % of a race's frames (SALU 42 %: its replay cameras change the planes). Real mode
+  (traces/vd4_*): probe, menus, arcade, champ10_1, SALU traces and shots identical to vdf_*, gate 1.
+  Check build (e30_batch's guard factored into e30_setup): arcade exe check 0 differ (traces/vdc_arcade;
+  MGameGL's 0x1000d440/0x1000db40 differ counts as in w3c_arcade, before). PC instructions of the
+  game thread, champ10_1: −4.9 % (generated/study/opt2/vd0 → vd1). docs/game/hle/MGameGL/cull.md
+  « The deferred verdicts ». Not built for the Vita (its objects compile): the bench says the gain.
+  Next: 0x46d240's quads drawn natively (step 3).
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

@@ -126,7 +126,9 @@ static int hle_452570(void)
         if (batch == 2 && esi == 0) {         /* every entry before the last in one call (MGameGL's e30_batch) */
             uint32_t cnt;
             int reached;
-            if (sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) {
+            if ((sr2_hle_e30_defer &&
+                 sr2_hle_e30_defer(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) ||
+                sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) {
                 reached_any = reached, ebx = cnt;
                 esi = last, edi = 0x18u * last;
                 ecx = MEM32(list + 4) + edi;
