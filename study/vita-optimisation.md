@@ -1192,3 +1192,8 @@ Levers, by expected gain on core 0 (each 🔶 until the console measures it):
 Not worth it: the terrain (double: NEON has no double lanes), mesh_color_fade in NEON integers and
 copy_fields / the lighting on NEON (core 1, not on the frame's path), the job copy (needed),
 the sprite pass's copies (~200 items, a few KB).
+
+**Where the levers stand (2026-11-10, Linux only)** ✅ on Linux, 🔶 on the console: lever 2
+done (71c08aa, traces/nvc_*, nvf_*), lever 1 done (`lit_direct`, c6a5c88, traces/ldf_*, ldp_*
+with the array poisoned), lever 4 done (pcrecomp PCR-41, traces/rqe_*, rqf_*), lever 3 not needed
+since lever 1 removes light_still's compare on the deferred draws. None measured on the console.

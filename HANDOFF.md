@@ -272,7 +272,7 @@ async log, the check stall, the fades on core 1, the frame pacing (owner), graph
 - Copies and NEON on the Vita, a pass over the code (study/vita-optimisation.md, last section): core 0
   copies a lit mesh three times (hle_cce0's memmove 170 KB, the job 103 KB, light_still's memcmp
   57 KB a frame in course 1); memcmp is newlib's slow C; the lifted small `rep movsd` are calls to
-  memmove; exe 0x452570's batch walks its 48 KB list twice. Four levers ranked there, none done.
+  memmove; exe 0x452570's batch walks its 48 KB list twice. Four levers ranked there: 2, 1 and 4 done below, 3 not needed.
 
 - Lever 2 of the copies/NEON pass done: exe 0x452570's list read once (its last entry with a model
   found from the end) and MGameGL's e30_batch giving whole verdicts four at a time (NEON on the Vita,
@@ -285,6 +285,12 @@ async log, the check stall, the fades on core 1, the frame pacing (owner), graph
   source; faces.c and lifted writes remove the stamp. Proof runs with the array poisoned (0xFF):
   traces and shots identical over arcade, SALU, champ10_1 (traces/ldf_*, ldp_*), gate 1. Lever 3
   (NEON memcmp for light_still) is therefore not needed for these draws. Console not measured.
+
+- Lever 4 done (pcrecomp PCR-41, every build): a lifted `rep movs` of a constant size up to 64 bytes
+  is copied inline element by element instead of calling memmove (the Vita: sceClibMemmove).
+  Exact by construction; fresh Linux builds: exact runs match the oracle's baselines on all five
+  scenarios, fast traces and shots identical, gate 1 (traces/rqe_*, rqf_*). The four levers of the
+  copies/NEON pass are done or not needed (lever 3); none measured on the console yet.
 
 ## What not to re-propose
 
