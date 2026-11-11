@@ -536,6 +536,18 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   root: sr2.vpk 22b6b6f5… (release, fast), sr2_diag.vpk 6c68f134… (hot probe + bench): to bench
   champ10_1 against run22 (merge on) and run20.
 
+- **GPU crash in the release** (owner, championship race 1, e5f382c; dumps/vita/psp2core-1794428914-
+  GPUCRASH.psp2dmp, its sr2.log beside it: the crash at the race's first frame). Cause not found: the
+  GPU registers in the dump are not readable without documentation; a bounds check over champ10_1
+  (each merged index inside its draw and its block) found none out. Changed (owner: « be wide »): each
+  draw on a 16-byte boundary again (a multiple of four vertices, as each draw had its own allocation
+  before), blocks of 61 440 vertices plus 4 096 never given out at each block's end (65 536, the u16
+  indices' limit; room for a longer draw distance), `arena=0` in options.txt to give each draw its own
+  allocation again (no merge of those). Linux, Vita path: probe, SALU, arcade, champ10_1 traces and
+  shots identical (traces/ag_*, ah_*; arena=0 ag0_arcade), gate 1; ah_champ10_1 diverged at step 21018
+  once more (question #30, two reruns identical). Packages on the card: sr2.vpk c5affd3f… (release),
+  sr2_diag.vpk 2592cc51…. If it crashes again: `arena=0` tells whether the arena is the cause.
+
 ## What not to re-propose
 
 - **The draws' preparation on core 2 with the render thread issuing them** (c94c211, reverted

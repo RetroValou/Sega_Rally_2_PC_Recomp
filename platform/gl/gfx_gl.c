@@ -524,16 +524,35 @@ static const hal_vertex *space_base;                        /* the block it lies
 
 #ifdef SR2_FAST_INACCURACY
 /* The arena (fast builds): the draws' vertices side by side in one scratch
- * block of up to ARENA_V vertices, so the batch's merged runs (batch.c) are
- * drawn from the block's start with their indices moved by each draw's place:
- * no vertex copied, and the scratch memory (uncached on the Vita: reading it
- * back is slow, run22) never read by the CPU. A new block at each frame
- * (gfxgl_present: the pool rotates with the frames) and when one is full; a
- * draw larger than ARENA_V has a block of its own. The indices stay below
- * 65 536 (u16) since a block holds at most 65 536 vertices. */
-enum { ARENA_V = 8192 };
+ * block, so the batch's merged runs (batch.c) are drawn from the block's start
+ * with their indices moved by each draw's place: no vertex copied, and the
+ * scratch memory (uncached on the Vita: reading it back is slow, run22) never
+ * read by the CPU. A new block at each frame (gfxgl_present: the pool rotates
+ * with the frames) and when one is full; a draw larger than ARENA_V has a block
+ * of its own. Each draw starts on a multiple of four vertices (144 bytes: a
+ * 16-byte aligned address, as each draw had in its own allocation before), and
+ * each block ends with ARENA_GUARD vertices never given out, so the GPU's reads
+ * past a block's last vertex stay in it (a GPU crash on the console in the
+ * first block's version, cause not found: the margins are the owner's call).
+ * The indices stay below 65 536 (u16): a block's vertices handed out are at
+ * most max(ARENA_V, the draw's count) <= 65 536. Blocks as large as the u16
+ * indices allow (owner: room for an irregular count and a longer draw distance;
+ * a merge runs within one block): the size costs reserved memory, not time. `arena=0` (options.txt): each
+ * draw in its own allocation, as before, and no merge of those draws. */
+enum { ARENA_V = 61440, ARENA_GUARD = 4096 };   /* 65 536 with the guard, the u16 indices' limit: ~2.4 MB a block */
 static hal_vertex *arena;
 static int arena_used, arena_cap;
+
+static int arena_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        on = hal_option("arena", 1) != 0;
+        fprintf(stderr, "[gfx] vertex arena %s (%d vertices a block, %d of guard)\n", on ? "on" : "off (arena=0)", ARENA_V,
+                ARENA_GUARD);
+    }
+    return on;
+}
 
 static void arena_reset(void)
 {
@@ -547,15 +566,20 @@ hal_vertex *gfxgl_vertex_space(int nv)
     space_base = NULL;
     if (nv > 0 && current()) {
 #ifdef SR2_FAST_INACCURACY
-        if (!arena || arena_used + nv > arena_cap) {
-            const int cap = nv > ARENA_V ? nv : ARENA_V;
-            arena = (hal_vertex *)gl_host_scratch((size_t)cap * sizeof *arena);
-            arena_used = 0, arena_cap = arena ? cap : 0;
-        }
-        if (arena) {
-            v = arena + arena_used;
-            arena_used += nv;
-            space_base = arena;
+        if (!arena_on()) {
+            v = (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *v);
+            space_base = v;             /* its own block: never merged with another */
+        } else {
+            if (!arena || arena_used + nv > arena_cap) {
+                const int cap = nv > ARENA_V ? nv : ARENA_V;
+                arena = (hal_vertex *)gl_host_scratch((size_t)(cap + ARENA_GUARD) * sizeof *arena);
+                arena_used = 0, arena_cap = arena ? cap : 0;
+            }
+            if (arena) {
+                v = arena + arena_used;
+                arena_used += (nv + 3) & ~3;    /* the next draw on a 16-byte boundary */
+                space_base = arena;
+            }
         }
 #else
         v = (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *v);
