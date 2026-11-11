@@ -254,6 +254,7 @@ static uint64_t now_us(void)
 
 #ifdef SR2_WORK
 uint32_t sr2_work[WK_COUNT];                    /* src/hal/work.h: one frame's work, a line of bench.csv */
+uint32_t sr2_work_lap_n;                        /* work.h WORK_T0V: the calls, one in four timed */
 uint64_t sr2_work_ns(void)
 {
     struct timespec ts;

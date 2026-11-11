@@ -433,6 +433,14 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   Race 2's measured mean includes the bench's clock spin (15.8 ms without). TODO: a `vis_defer=0`
   run to see its share (it stays on); the comparison on core 2 kept as an idea (3b, 3c).
 
+- **d3d_draw's split for the next bench** (owner: « add the counters, we test, then we think »):
+  bench.csv columns d_litof_ns, d_rec_ns, d_state_ns, d_fz_ns, d_fade_ns, d_copy_ns, d_lstill_ns
+  (one draw in four timed, scaled: the PS Vita's clock is a system call) and state_calls,
+  tex_changes, wvp_muls (src/hal/work.h, src/dx6/d3d.c). Linux (render thread on, champ10_1, race
+  1 dense): the laps cover 93 % of dx6_draw_ns; the record (viewport, matrices, lights) 98 of 252
+  µs, the matrices multiplied again in 160 of 171 draws; traces and shots identical (traces/
+  dw_champ10_1). Note: without SR2_GFX_THREAD=1, Linux's dx6_draw_ns holds the render work too.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

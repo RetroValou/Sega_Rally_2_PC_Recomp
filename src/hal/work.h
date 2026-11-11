@@ -45,13 +45,26 @@ enum {
     WK_LIST_GROWS,      /* times that list was made larger (a realloc and a copy) */
     WK_FZ_NEW,          /* draws newly frozen (their vertices kept by the render thread) */
     WK_CMP_BYTES,       /* guest bytes compared or hashed on the game's thread (light_still, the probation) */
+    /* d3d_draw's time split (2026-11-11, owner: what makes WK_DX6_DRAW_NS), ns a frame,
+     * sampled on one draw in four and scaled (WORK_LAP) */
+    WK_D_LITOF_NS,      /* light_of and lit_read_from: is it a lit draw, read from where */
+    WK_D_REC_NS,        /* the viewport, the matrices (multiplied when changed), the lights' snapshot */
+    WK_D_STATE_NS,      /* draw_state: the render states into the draw's state, the texture (its upload if changed) */
+    WK_D_FZ_NS,         /* fz_decide: the frozen scenery's lookup and checks */
+    WK_D_FADE_NS,       /* the handed-over fades: found, made or sent */
+    WK_D_COPY_NS,       /* the job's space and the copies of the header, vertices and indices */
+    WK_D_LSTILL_NS,     /* light_still: a deferred-lit draw's vertices compared with their source */
+    WK_STATE_CALLS,     /* SetRenderState, SetTexture, SetTransform reaching src/dx6 */
+    WK_TEX_CHANGES,     /* draws whose texture is not the previous draw's */
+    WK_WVP_MULS,        /* draws that multiplied the matrices again (one changed) */
     WK_COUNT
 };
 
 #define WK_NAMES "fade_calls,fades,fade_verts,fade_sverts,fade_cold_ns,fade_hot_ns,mesh_prelit,mesh_lit," \
                  "lit_verts,draws,draw_verts,draw_frozen,copy_bytes,draw_lit,tex_uploads,tex_bytes,blt_pixels," \
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
-                 "fz_new,cmp_bytes"
+                 "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
+                 "state_calls,tex_changes,wvp_muls"
 
 #ifdef SR2_WORK
 extern uint32_t sr2_work[WK_COUNT];     /* platform/common/harness.c */
@@ -59,10 +72,25 @@ uint64_t sr2_work_ns(void);             /* a monotonic clock in nanoseconds */
 #define WORK_ADD(k, n) (sr2_work[(k)] += (uint32_t)(n))
 #define WORK_T0(t) const uint64_t t = sr2_work_ns()
 #define WORK_NS(k, t) (sr2_work[(k)] += (uint32_t)(sr2_work_ns() - (t)))
+/* laps, on one call in four (the clock is a system call on the PS Vita: eight a draw would
+ * slow the frame it measures): WORK_T0V(t) starts them (t 0 when this call is not sampled),
+ * WORK_LAP(k, t) adds four times the time since t into k and moves t to now */
+extern uint32_t sr2_work_lap_n;
+#define WORK_T0V(t) uint64_t t = (++sr2_work_lap_n & 3) ? 0 : sr2_work_ns()
+#define WORK_LAP(k, t)                                  \
+    do {                                                \
+        if (t) {                                        \
+            const uint64_t n_ = sr2_work_ns();          \
+            sr2_work[(k)] += (uint32_t)(4 * (n_ - (t)));\
+            (t) = n_;                                   \
+        }                                               \
+    } while (0)
 #else
 #define WORK_ADD(k, n) ((void)0)
 #define WORK_T0(t) ((void)0)
 #define WORK_NS(k, t) ((void)0)
+#define WORK_T0V(t) ((void)0)
+#define WORK_LAP(k, t) ((void)0)
 #endif
 
 #endif

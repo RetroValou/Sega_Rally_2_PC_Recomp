@@ -93,6 +93,7 @@ static void defaults(void)
 void d3d_render_state(uint32_t state, uint32_t value)
 {
     defaults();
+    WORK_ADD(WK_STATE_CALLS, 1);
     if (state >= 256)
         return;
     rs[state] = value;
@@ -119,6 +120,7 @@ void d3d_transform(uint32_t type, const float *m)
     }
     memcpy(t, m, 16 * sizeof *t);
     wvp_dirty = 1;
+    WORK_ADD(WK_STATE_CALLS, 1);
 }
 
 /* MultiplyTransform: the matrix becomes m x itself (Direct3D: the new one
@@ -155,6 +157,7 @@ void d3d_viewport(uint32_t vp)
 
 void d3d_texture(uint32_t surface)
 {
+    WORK_ADD(WK_STATE_CALLS, 1);
     cur_tex = surface;
 }
 
@@ -667,6 +670,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     if (!nv || nv > 65536 || !verts || hal_gfx_ready())
         return;
     PROF_BEGIN(t_rec);
+    WORK_T0V(tw);                               /* the split of WK_DX6_DRAW_NS (work.h) */
     WORK_ADD(WK_DRAWS, 1);
     WORK_ADD(WK_DRAW_VERTS, nv);
     uint32_t pos = fvf & 0xe, stride = fvf_size(fvf);
@@ -684,12 +688,14 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     j->gen = NULL;
     j->light = light_of(verts, vbytes, stride);
     const uint32_t vfrom = lit_read_from(verts, vbytes, j->light);   /* lit_direct: the source, else verts */
+    WORK_LAP(WK_D_LITOF_NS, tw);
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     if (pos == 0x2 && wvp_dirty) {
         mul(world, view, wv);
         mul(wv, proj, wvp);
         wvp_dirty = 0;
+        WORK_ADD(WK_WVP_MULS, 1);
     }
     memcpy(j->wvp, wvp, sizeof wvp);
     memcpy(j->wv, wv, sizeof wv);
@@ -699,7 +705,16 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     else
         j->lights.n = 0;
     PROF_END(PROF_B_REC, t_rec);
+    WORK_LAP(WK_D_REC_NS, tw);
+#ifdef SR2_WORK
+    {
+        static uint32_t last_tex;
+        if (cur_tex != last_tex)
+            WORK_ADD(WK_TEX_CHANGES, 1), last_tex = cur_tex;
+    }
+#endif
     draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
+    WORK_LAP(WK_D_STATE_NS, tw);
     /* the header up to its last used light, then the vertices and indices
      * straight from guest memory into the job (one copy: no staging buffer
      * between them and the command list) */
@@ -708,6 +723,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     j->hdr = (uint32_t)head;
 #ifdef SR2_FAST_INACCURACY
     fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
+    WORK_LAP(WK_D_FZ_NS, tw);
     j->fz_i = idx, j->fz_epoch = fz_epoch;
     j->fd_apply = 0;
     const int in_dl = dl.on && verts >= dl.lo && verts + vbytes <= dl.hi && !((verts - dl.lo) & 31);
@@ -743,10 +759,12 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         else if (!(whole && j->fz_mode == 2))  /* anything else reads the guest's colours: made now */
             d3d_fade_flush_why(verts, verts + (uint32_t)vbytes, j->fz_mode == 0 ? 0 : j->fz_mode == 1 ? 1 : 2);
     }
+    WORK_LAP(WK_D_FADE_NS, tw);
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
         PROF_END(PROF_B_VCOPY, t_vcopy);
+        WORK_LAP(WK_D_COPY_NS, tw);
         hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         fz_stat.frozen_b += vbytes + ibytes;
@@ -765,6 +783,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         for (uint32_t k = 0; k < nv; k++)
             memcpy(fb + head + (size_t)k * 8, g + (size_t)k * 32 + 16, 8);
         PROF_END(PROF_B_VCOPY, t_vcopy);
+        WORK_LAP(WK_D_COPY_NS, tw);
         hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         WORK_ADD(WK_COPY_BYTES, nv * 8);
@@ -776,6 +795,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
         PROF_END(PROF_B_VCOPY, t_vcopy);
+        WORK_LAP(WK_D_COPY_NS, tw);
         hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         fz_stat.frozen_b += vbytes + ibytes;
@@ -795,10 +815,12 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     if (ibytes)
         memcpy(buf + head + vbytes, hle_ptr(idx), ibytes);
     PROF_END(PROF_B_VCOPY, t_vcopy);
+    WORK_LAP(WK_D_COPY_NS, tw);
     if (j->light && vfrom == verts && !light_still(buf + head, verts, vbytes)) {
         const uint32_t none = 0;
         memcpy(buf + offsetof(draw_job, light), &none, sizeof none);
     }
+    WORK_LAP(WK_D_LSTILL_NS, tw);
     hal_gfx_job_done();
     if (vst.on)
         vstat_draw(fvf, verts, vbytes, idx, ibytes, j->light);
