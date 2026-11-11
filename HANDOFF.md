@@ -400,6 +400,20 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   (traces/dff_*). Vita build of 306ea46 stopped (it was compiling the work in progress): to
   rebuild from a commit.
 
+- **Two Game HLE routines for later enhancements** (owner; 46 of 80): exe 0x44c430 `car_draw_lod`
+  (the vehicles' draw: hidden past the zoom-scaled threshold, the frustum, the level 0-3 by two
+  distances and the mode, the model of that level) and 0x418f30 `view_setup` (the viewport, the
+  camera, the threshold [[0x50afdc]+0x88] = zoom × a constant). Check: 0x418f30 0 differ (arcade,
+  SALU, champ10_1); 0x44c430 0 differ but edx in 0.3-1.3 % of calls, all drawing the car's effects
+  (0x485e30 run twice by the check). Fast: five scenarios identical, gate 1 (traces/cdc_*, cdf_*).
+  Specs docs/game/hle/exe/cardraw.md, view.md.
+- **Measured: the cars' level +0x220 and the threshold +0x88 are read by the logic** (bridges 1 and
+  3 of study/graphics-vs-logic.md now ✅): scaled, arcade's cars diverge (step 2921 / 1419). So the
+  enhancements are picture only: `lod_far`, `lod_bias` pick the model drawn, `view_far` draws the
+  cars the game hides past the threshold (as its « already hidden » path), the game's values left
+  as computed. Each on: arcade traces identical (traces/lod2_*, vfar2_*, lodb_*, enh_*); 8 192+ and
+  16 384+ draws changed, none in arcade's five shots ❓. `draw_far` (86ccf8c) is the scenery's.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

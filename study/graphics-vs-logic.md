@@ -383,3 +383,9 @@ there are pass 2's bridges, real readers that run: 0x425170 → 0x424e90 (proven
 diverges) and 0x47b470 → the step (proven: a drop diverges); 0x418f30's view distance (+0x88, one
 store) and 0x44c430's level and hidden state (+0x220, +0x174) read by 0x449db0 🔶, not yet tested
 by a forced run as 0x10003e30 was.
+
+**Bridges 1 and 3 measured (2026-11-11)** ✅: the cars' level +0x220 scaled at the draw (0x44c430
+as Game HLE, `lod_far` 300 % written into +0x220): arcade's opponents diverge from step 2921;
+the threshold [[0x50afdc]+0x88] scaled (200 %): the RNG and every car from step 1419. Both are
+read by the logic. The enhancements now leave them as the game computes them
+(docs/game/hle/exe/cardraw.md).

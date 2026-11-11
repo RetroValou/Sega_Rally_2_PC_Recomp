@@ -56,7 +56,10 @@ Estimates from run17's hot probe (champ10_1, core 0 a frame) 🔶: 0x452570 4.8 
    Next: a console bench of both (champ10_1, arcade) against run17.
 4. The grid passes are already native (0x454500, step 2b, `native_grid`; 0x4547b0 draws nothing).
    Left: the strip's vertices (0x425170, ~0.05 ms at most: its clamp and visibility stay on core 0).
-Ideas noted (owner, 2026-11-11), not started: objects drawn farther (the far distance argument of
+Enhancement hooks (owner, 2026-11-11; fast builds, off by default, picture only): `draw_far` (the
+scenery's far distances, 86ccf8c), `lod_far`, `lod_bias`, `view_far` (the cars, exe 0x44c430). Left:
+the fog's end and the far plane for draw_far; a shot that shows the cars' options.
+Ideas noted (owner, 2026-11-11), first notes: objects drawn farther (the far distance argument of
 0x10003e30's callers; the fog end and the far plane decide what shows: to measure) and a more
 detailed model farther (cars' s_/m_/l_/r_ .mdl, the table 0x4bc398 read by 0x44bba0, 🔶 from the
 patcher's notes: an `lod_force` run first, traces and gate 1, the car code being near the

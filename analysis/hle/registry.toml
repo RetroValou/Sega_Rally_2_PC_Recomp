@@ -828,3 +828,40 @@ va       = 0x63b030
 module   = "exe"
 file     = "exe/bg.c"
 why      = "sr2-patcher's bgrow by the native .bg picture: D14, not a Game HLE routine, not in check builds"
+
+[[routine]]
+key      = "exe_44c430"
+va       = 0x44c430
+module   = "exe"
+origin   = "game"
+file     = "exe/cardraw.c"
+spec     = "exe/cardraw.md"
+name     = "car_draw_lod"
+what     = "a car's draw (slot +0x8c of six vehicle classes): its distance to the camera over the camera's zoom against the view's threshold (hidden), its sphere against the view, the level of detail 0-3 from two distances, the mode and the settings, then its model of that level and its effects drawn"
+inlines  = [0x46b7a0, 0x46b5a0]
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the car's methods, the 3D device's); its +0x174 and +0x220 may be read by the car's update 0x449db0 (study/graphics-vs-logic.md, bridge 3)"
+declines = ""
+check    = "arcade 52 279, SALU 9 782, champ10_1 91 764 calls: 0 differ but edx alone in 9, 123 and 146 calls, all among those that draw the car's effects (0x485e30, run twice by the check: the second run sees the first's state, the shim leaves the same calls with the same registers; 111 differing of 120 effect calls in SALU's first 7 989); fast probe, menus, arcade, champ10_1, SALU traces and shots identical, gate 1 (2026-11-11, traces/cdc_*, cdf_*)"
+weight   = "champ10_1: ~3.8 calls a frame (91 764 over 24 373 steps)"
+gain     = "none sought: rewritten as the place of the level of detail's enhancement (lod_far, lod_bias; owner, 2026-11-11)"
+
+[[routine]]
+key      = "exe_418f30"
+va       = 0x418f30
+module   = "exe"
+origin   = "game"
+file     = "exe/view.c"
+spec     = "exe/view.md"
+name     = "view_setup"
+what     = "a view's setup before its draw: the 3D device's +0x84, the viewport by mode (split screen from the table at 0x4b12f0, a replay's rectangle aligned and moved by the shake), the camera's +0x24, the distance threshold [[0x50afdc]+0x88] = the zoom [[0x50b110]+0x564c] times the exe's constant, the camera's +0xc, the device's +0xec and +0x1c"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the camera's and the device's methods); its threshold +0x88 is read by the logic (0x457c50) and by the cars' draw (0x44c430)"
+declines = ""
+check    = "arcade 9 473, SALU 9 782, champ10_1 20 994 calls: 0 differ; fast probe, menus, arcade, champ10_1, SALU traces and shots identical, gate 1 (2026-11-11, traces/cdc_*, cdf_*)"
+weight   = "once a frame"
+gain     = "none sought: rewritten at the owner's request (2026-11-11) as a place for a view enhancement; its threshold is read by the logic, so the cars drawn farther are 0x44c430's view_far"
+

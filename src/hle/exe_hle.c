@@ -35,6 +35,8 @@
 #include "exe/particles.c"
 #include "exe/collide.c"
 #include "exe/objview.c"
+#include "exe/cardraw.c"
+#include "exe/view.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -68,6 +70,8 @@ static const hle_entry hle_table[] = {
     {0x004810B0u, hle_4810b0, sub_004810B0},
     {0x00454CF0u, hle_454cf0, sub_00454CF0},
     {0x00425170u, hle_425170, sub_00425170},
+    {0x0044C430u, hle_44c430, sub_0044C430},
+    {0x00418F30u, hle_418f30, sub_00418F30},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")
