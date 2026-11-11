@@ -68,7 +68,7 @@ GAMEHLE ?= 0
 GHLE_DEF := $(if $(filter 1 check,$(GAMEHLE)),-DSR2_GAME_HLE $(if $(filter check,$(GAMEHLE)),-DSR2_GAME_HLE_CHECK))
 # the lift includes game_hle.h only; the HLE objects the rest (src/hle README « Files »)
 GHLE_LIFT_H := $(ROOT)/src/hle/game_hle.h
-GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h
+GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h $(ROOT)/src/hal/work.h
 GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
 # includes src/hle/<stem>/*: one translation unit per module), linked into it
@@ -158,7 +158,7 @@ $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -w $(FP) -DHLE_NO_TTF $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -c $< -o $@
 
-$(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(wildcard $(ROOT)/src/dx6/d3d/* $(ROOT)/src/dx6/com/*) $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h
+$(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(wildcard $(ROOT)/src/dx6/d3d/* $(ROOT)/src/dx6/com/*) $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h $(ROOT)/src/hal/prof.h
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
 
@@ -173,7 +173,7 @@ $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Mak
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra -I$(ROOT)/src/trace -c $< -o $@
 
-$(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h
+$(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h $(ROOT)/src/hal/prof.h
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) $(PROBE_DEF) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/trace -I$(ROOT)/src/hal -c $< -o $@
 $(OBJ)/%.o: %.c Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/trace/sr2trace.h $(ROOT)/src/hal/hal.h

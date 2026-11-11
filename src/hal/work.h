@@ -56,7 +56,13 @@ enum {
     WK_D_LSTILL_NS,     /* light_still: a deferred-lit draw's vertices compared with their source */
     WK_STATE_CALLS,     /* SetRenderState, SetTexture, SetTransform reaching src/dx6 */
     WK_TEX_CHANGES,     /* draws whose texture is not the previous draw's */
-    WK_WVP_MULS,        /* draws that multiplied the matrices again (one changed) */
+    WK_WVP_MULS,        /* draws that multiplied the matrices again (one changed); 0 since the
+                           products moved to the render thread (2026-11-11) */
+    WK_FZ_PRE_NS,       /* fz_decide's split (sampled as above): the next frame's prefetch */
+    WK_FZ_LIT_NS,       /* a lit draw's source and the banned sources' table */
+    WK_FZ_PROBE_NS,     /* the frozen scenery's hash table probed */
+    WK_FZ_FADEGEN_NS,   /* the fades' generation table (fade_gen) */
+    WK_FZ_REST_NS,      /* the dirty marks and the decision */
     WK_COUNT
 };
 
@@ -64,7 +70,7 @@ enum {
                  "lit_verts,draws,draw_verts,draw_frozen,copy_bytes,draw_lit,tex_uploads,tex_bytes,blt_pixels," \
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
-                 "state_calls,tex_changes,wvp_muls"
+                 "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns"
 
 #ifdef SR2_WORK
 extern uint32_t sr2_work[WK_COUNT];     /* platform/common/harness.c */
@@ -75,8 +81,10 @@ uint64_t sr2_work_ns(void);             /* a monotonic clock in nanoseconds */
 /* laps, on one call in four (the clock is a system call on the PS Vita: eight a draw would
  * slow the frame it measures): WORK_T0V(t) starts them (t 0 when this call is not sampled),
  * WORK_LAP(k, t) adds four times the time since t into k and moves t to now */
-extern uint32_t sr2_work_lap_n;
-#define WORK_T0V(t) uint64_t t = (++sr2_work_lap_n & 3) ? 0 : sr2_work_ns()
+extern uint32_t sr2_work_lap_n, sr2_work_lap_on;
+#define WORK_T0V(t) uint64_t t = (sr2_work_lap_on = !(++sr2_work_lap_n & 3)) ? sr2_work_ns() : 0
+/* laps inside a call WORK_T0V timed: sampled with it (the same draw) */
+#define WORK_T0S(t) uint64_t t = sr2_work_lap_on ? sr2_work_ns() : 0
 #define WORK_LAP(k, t)                                  \
     do {                                                \
         if (t) {                                        \
@@ -90,6 +98,7 @@ extern uint32_t sr2_work_lap_n;
 #define WORK_T0(t) ((void)0)
 #define WORK_NS(k, t) ((void)0)
 #define WORK_T0V(t) ((void)0)
+#define WORK_T0S(t) ((void)0)
 #define WORK_LAP(k, t) ((void)0)
 #endif
 

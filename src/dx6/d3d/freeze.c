@@ -363,6 +363,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     j->fz_v = verts;
     if (!freeze_on())
         return;
+    WORK_T0S(tz);                               /* sampled with its draw (d3d_draw's WORK_T0V) */
     int lit_banned = 0;
     const uint32_t lit_src = j->light ? dl.src + (verts - dl.lo) : 0;
     {
@@ -370,6 +371,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         fz_prefetch_next((kv * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1), (kv * 2654435761u >> 11) & (FZ_FADE - 1),
                          (kv * 2654435761u >> 13) & (FZ_SRC - 1));
     }
+    WORK_LAP(WK_FZ_PRE_NS, tz);
     if (j->light) {
         if (!freeze_lit_on())
             return;
@@ -378,6 +380,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         lit_banned = fz_src_banned(verts, vb);
     } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1)))
         return;
+    WORK_LAP(WK_FZ_LIT_NS, tz);
     uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
     fz_ent *e = NULL, *spare = NULL;
     for (uint32_t p = 0; p < 16; p++, k = (k + 1) & (FZ_TAB - 1)) {
@@ -389,6 +392,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         if (!spare && (!t->used || (!t->id && fz_frame - t->last > 120)))
             spare = t;
     }
+    WORK_LAP(WK_FZ_PROBE_NS, tz);
     if (lit_banned) {                           /* a refilled buffer: copied at every draw, its frozen copy dropped */
         if (e)
             e->id = 0, e->mobile = 1;
@@ -406,6 +410,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         return;
     const uint32_t *fg = j->stride == 32 ? fade_gen(verts, vb, 0, 0) : NULL;
     j->fz_fade = fg != NULL;
+    WORK_LAP(WK_FZ_FADEGEN_NS, tz);
     const uint16_t mark = e->id ? fz_dirty[e->id] : 0;
     int marked = e->id && (mark & 0x3FFFu) == fz_epoch;
     if (marked && fg && (mark & 0x4000u)) {    /* a faded mesh's colours only: sent again, still frozen */
@@ -436,6 +441,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         j->fz_mode = 2, j->fz_id = e->id;
         if (fg && e->cgen != *fg)
             j->fz_mode = 4, e->cgen = *fg;
+        WORK_LAP(WK_FZ_REST_NS, tz);
         return;
     }
     if (j->light) {                             /* a lit mesh: on probation first */

@@ -458,6 +458,12 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   render thread fills): ~100 bytes a draw less; fast and exact identical again (traces/m2f_*, m2e_*).
   Step 2: [prof] « core 2 ms/frame: aux, mix » (the worker's jobs, the sound's mixing; vitaGL's GC
   and the sampler not counted), diagnostics builds only.
+  Step 3 started: fz_decide's split (bench.csv fz_pre_ns, fz_lit_ns, fz_probe_ns, fz_fadegen_ns,
+  fz_rest_ns; sampled with their draw). Fixed on the way: neither Makefile rebuilt harness.c, src/dx6
+  or the HLE objects when src/hal/work.h changed (a stale harness kept the old counters' array:
+  its columns missing, d3d.c writing past it); both now depend on work.h.
+- **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
+  diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
 ## What not to re-propose
 
