@@ -565,7 +565,9 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
 - **15d5dd2 did not stop the crash** (owner, same place). `scratch` now 0 by default on the Vita
   (hal_vita.c; options.txt's template says so), the client path as the owner ran it without a crash
   (15d5dd2 reverted whole: with `scratch=0` its client-path half broke the 3D polygons on the console,
-  owner; gfx_gl.c is 92b7f86's again). The merge does not run without scratch. TODO.md « the Vita's scratch path crashes the GPU ».
+  owner; gfx_gl.c is 92b7f86's again). The merge does not run without scratch. TODO.md « the Vita's
+  scratch path crashes the GPU ». Packages built (build/vita_pkg, of d2da93e's code): sr2.vpk
+  1e1912a7… (release), sr2_diag.vpk 3e82e8c7…; to copy to the card (it was not mounted).
 
 ## What not to re-propose
 
