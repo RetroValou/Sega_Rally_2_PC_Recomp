@@ -548,6 +548,20 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   once more (question #30, two reruns identical). Packages on the card: sr2.vpk c5affd3f… (release),
   sr2_diag.vpk 2592cc51…. If it crashes again: `arena=0` tells whether the arena is the cause.
 
+- **The GPU crash found** (owner's bisect in play, championship race 1: `merge_draws=0` and `arena=0`
+  crash, `scratch=0` does not): the GPU lighting's normals (76d1ded, on by default since 0a01175) were
+  placed after the vertices in the same buffer object; vitaGL takes attributes sharing one buffer
+  whose first two lie within a stride as one interleaved stream and puts each offset in
+  SceGxmVertexAttribute's 16-bit field (custom_shaders.c is_packed, handle_packed_vbo_attrib): the
+  normals were read at a truncated offset through the 36-byte stream, up to twice the draw's data
+  away; past mapped memory, a GPU crash. Client arrays were packed the same way (wrong normals, no
+  crash seen). Fixed in platform/gl/gfx_gl.c `bind_normals`: the normals on a buffer object of their
+  own (the client path copies them into GPU memory first, hal_vita.c gl_host_gpu_temp), so vitaGL
+  gives every attribute its own stream. The merge and the arena were not the cause. Linux untouched
+  (its GL takes each pointer as given). Packages on the card: sr2.vpk 01691cb8… (release),
+  sr2_diag.vpk 955ca084…: to play championship race 1 with options.txt's test lines removed; the lit
+  models (cars, crowd) may look different on the console now: their normals were wrong before.
+
 ## What not to re-propose
 
 - **The draws' preparation on core 2 with the render thread issuing them** (c94c211, reverted

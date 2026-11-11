@@ -570,6 +570,12 @@ void *gl_host_scratch(size_t size)
     return p ? (void *)((p + 15) & ~(uintptr_t)15) : NULL;
 }
 
+void *gl_host_gpu_temp(size_t size)
+{
+    uintptr_t p = (uintptr_t)vglAllocFromScratch(size + 15);
+    return p ? (void *)((p + 15) & ~(uintptr_t)15) : NULL;
+}
+
 /* The sound: src/dx6/dsound.c's mixer (host code, no guest code
  * in it) called by a thread of its own on core 2, each block handed to a BGM
  * port at the game's 44 100 Hz (the MAIN port takes 48 kHz only); the

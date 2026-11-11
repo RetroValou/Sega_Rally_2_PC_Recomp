@@ -592,6 +592,30 @@ hal_vertex *gfxgl_vertex_space(int nv)
 
 #include "gfx_gl/programs.c"
 
+#ifdef __vita__
+/* The GPU lighting's normals (a sixth attribute, 12 bytes a vertex) on a buffer
+ * object of their own. vitaGL takes a draw's attributes as one interleaved
+ * stream when they share one buffer object and its first two lie within one
+ * stride (custom_shaders.c, is_packed), and then gives each attribute its offset
+ * in the 16-bit field of SceGxmVertexAttribute: the normals, after the vertices
+ * in the same memory (offset nv x 36), were read through the 36-byte stream at a
+ * truncated offset, up to twice the draw's data away: wrong normals, and past
+ * the memory's end a GPU crash (the console, championship race 1's start, the
+ * owner's options bisect: scratch=0 alone did not crash). With a second buffer
+ * object vitaGL gives every attribute its own stream. Client arrays were packed
+ * the same way (their offsets from the first attribute's pointer): there too
+ * the normals go through GPU memory on that buffer. */
+static void bind_normals(const float *n)
+{
+    static GLuint nb;
+    if (!nb)
+        glGenBuffers(1, &nb);
+    glBindBuffer(GL_ARRAY_BUFFER, nb);
+    vglBufferData(GL_ARRAY_BUFFER, n);
+    p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), NULL);
+}
+#endif
+
 static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni,
                      int mapped)
 {
@@ -776,9 +800,8 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, OFF(u));
         p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *v, OFF(fog));
 #undef OFF
-        if (L)                                  /* in the same memory, after the vertices */
-            p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                                    (const void *)((const char *)L->normals - (const char *)v));
+        if (L)
+            bind_normals(L->normals);
         glBindBuffer(GL_ARRAY_BUFFER, 0);       /* the attributes keep it; other draws use client arrays */
         if (idx) {
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib);
@@ -799,8 +822,20 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->specular);
     p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, &v->u);
     p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *v, &v->fog);
-    if (L)
+    if (L) {
+#ifdef __vita__
+        /* client arrays: the normals into GPU memory, on a buffer of their own (bind_normals) */
+        float *gn = (float *)gl_host_gpu_temp((size_t)nv * 3 * sizeof(float));
+        if (gn) {
+            memcpy(gn, L->normals, (size_t)nv * 3 * sizeof(float));
+            bind_normals(gn);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+        } else
+            p_glDisableVertexAttribArray(A_NRM), L = NULL;
+#else
         p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), L->normals);
+#endif
+    }
     if (idx)
         glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
     else

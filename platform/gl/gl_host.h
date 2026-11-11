@@ -28,6 +28,11 @@ void gl_host_picture(uint32_t w, uint32_t h);
  * from a pool of the platform's (vitaGL's scratch pool), or NULL when it has
  * none; render thread only */
 void *gl_host_scratch(size_t size);
+#ifdef __vita__
+/* the same pool whatever options.txt's `scratch` says (the lit draws' normals
+ * of a client-array draw); NULL when it has no room */
+void *gl_host_gpu_temp(size_t size);
+#endif
 /* a wait of at most us microseconds by the game's thread (GL_HOST_GAME) or the
  * render thread (GL_HOST_RENDER), which gl_host_wake(who) may end early; a
  * plain sleep where the platform has nothing better (gfx_thread.c tests its
