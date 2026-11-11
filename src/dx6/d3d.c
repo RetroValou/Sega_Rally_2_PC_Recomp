@@ -433,6 +433,9 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
     s->z_max = pretransformed ? 1.0f : maxz;
 }
 
+/* the part of hal_draw_state the game's thread decides: up to the transform's fields */
+#define DS_CORE offsetof(hal_draw_state, xform)
+
 /* A draw, recorded: what the transform reads, copied at the call (the game
  * may change its vertices and states right after), then the raw vertices
  * and the indices. The transform itself (draw_run) is a hal_gfx_job: on the
@@ -454,9 +457,17 @@ typedef struct {
     d3d_vgen gen;                       /* d3d_draw_gen: the vertices made here from the job's payload (nv x stride) */
     float vx, vy, vw, vh, clip[4];
     float world[16];                    /* world x view x projection: made where the draw runs (r_products) */
-    hal_draw_state s;
+    uint8_t s_core[DS_CORE];            /* the draw state up to its transform's fields, which the render
+                                           thread fills (draw_state_of): ~100 bytes a draw not copied */
     lightset lights;                    /* last: only its used lights are copied (~1.5 KB a draw were) */
 } draw_job;
+
+/* the draw's state on the render thread: its recorded part, the transform's fields zero */
+static void draw_state_of(const draw_job *j, hal_draw_state *st)
+{
+    memset(st, 0, sizeof *st);
+    memcpy(st, j->s_core, DS_CORE);
+}
 
 #ifdef SR2_FAST_INACCURACY
 /* The positions left to the vertex shader (core 1 shows
@@ -636,7 +647,8 @@ static void draw_run(const void *data)
     hal_vertex *v = hal_gfx_vertex_space((int)j->nv + extra);
     if (!v)
         v = vbuf;
-    hal_draw_state st = j->s;
+    hal_draw_state st;
+    draw_state_of(j, &st);
     shader_xform(j, wv, wvp, &st);
     if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() && uv_inside(raw + off_tex, j->nv, j->stride))
         st.tex_wrap = 0;
@@ -660,7 +672,9 @@ static void draw_run(const void *data)
         goto drawn;
     }
 #else
-    const hal_draw_state *ds = &j->s;
+    hal_draw_state st;
+    draw_state_of(j, &st);
+    const hal_draw_state *ds = &st;
 #endif
     for (uint32_t i = 0; i < j->nv; i++) {
         const uint8_t *p = raw + (size_t)i * j->stride;
@@ -760,7 +774,11 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             WORK_ADD(WK_TEX_CHANGES, 1), last_tex = cur_tex;
     }
 #endif
-    draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
+    {
+        hal_draw_state ds_;
+        draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
+        memcpy(j->s_core, &ds_, DS_CORE);
+    }
     WORK_LAP(WK_D_STATE_NS, tw);
     /* the header up to its last used light, then the vertices and indices
      * straight from guest memory into the job (one copy: no staging buffer
@@ -906,7 +924,11 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     if (pos == 0x2)
         memcpy(j->world, world, sizeof world);
-    draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+    {
+        hal_draw_state ds_;
+        draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+        memcpy(j->s_core, &ds_, DS_CORE);
+    }
     const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l);
     j->hdr = (uint32_t)head;
     j->fz_mode = j->fz_id = j->fz_fade = 0, j->fz_v = j->fz_i = 0, j->fz_epoch = fz_epoch;

@@ -454,6 +454,8 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   products (same mul, same bits). Fast and exact: five scenarios identical (traces/m1f_*, m1e_*),
   gate 1. Note for step 4: batch.c already sorts the opaque draws by texture, but each stays one
   vitaGL call with its own matrix in the shader: merging needs their vertices transformed first.
+  Then the header: only the draw state's recorded part (up to its transform's fields, which the
+  render thread fills): ~100 bytes a draw less; fast and exact identical again (traces/m2f_*, m2e_*).
 
 ## What not to re-propose
 
