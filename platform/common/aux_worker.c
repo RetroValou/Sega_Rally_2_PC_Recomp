@@ -8,6 +8,7 @@
 #include <pthread.h>
 #include <stdio.h>
 #include "hal.h"
+#include "prof.h"
 
 void aux_host_wait(void);   /* the platform's (hal_vita.c, hal_sdl3.c) */
 void aux_host_wake(void);
@@ -20,6 +21,7 @@ static int started;         /* 0 not yet, 1 running, -1 could not be made */
 static void *aux_main(void *unused)
 {
     (void)unused;
+    PROF_CORE2();
     for (;;) {
         aux_host_wait();
         void (*fn)(void *) = __atomic_load_n(&job_fn, __ATOMIC_ACQUIRE);
@@ -27,7 +29,9 @@ static void *aux_main(void *unused)
             continue;                           /* a spurious wake-up */
         void *arg = job_arg;
         __atomic_store_n(&job_fn, NULL, __ATOMIC_RELAXED);
+        PROF_BEGIN(t_aux);
         fn(arg);
+        PROF_END(PROF_B_AUX, t_aux);
         __atomic_store_n(&busy, 0, __ATOMIC_RELEASE);
     }
     return NULL;

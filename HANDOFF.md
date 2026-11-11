@@ -456,6 +456,8 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   vitaGL call with its own matrix in the shader: merging needs their vertices transformed first.
   Then the header: only the draw state's recorded part (up to its transform's fields, which the
   render thread fills): ~100 bytes a draw less; fast and exact identical again (traces/m2f_*, m2e_*).
+  Step 2: [prof] « core 2 ms/frame: aux, mix » (the worker's jobs, the sound's mixing; vitaGL's GC
+  and the sampler not counted), diagnostics builds only.
 
 ## What not to re-propose
 

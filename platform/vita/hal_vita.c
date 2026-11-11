@@ -584,8 +584,11 @@ static int audio_thread(SceSize args, void *argp)
 {
     static int16_t block[2][2 * AUDIO_GRAIN];
     (void)args, (void)argp;
+    PROF_CORE2();
     for (int k = 0;; k ^= 1) {
+        PROF_BEGIN(t_mix);
         audio_mix(block[k], AUDIO_GRAIN);
+        PROF_END(PROF_B_MIX, t_mix);
         sceAudioOutOutput(audio_port, block[k]);
     }
     return 0;

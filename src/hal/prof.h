@@ -39,6 +39,8 @@ enum {                                  /* where the CPU's time goes */
     PROF_B_REC,                         /* d3d_draw on the game's thread: the draw's state recorded (not draw_state) */
     PROF_B_VCOPY,                       /* d3d_draw: the vertices and indices copied into the job */
     PROF_B_LCMP,                        /* d3d_draw: a deferred-lit draw's vertices compared with their source */
+    PROF_B_AUX,                         /* core 2: the auxiliary worker's jobs (hal_aux_post: vis_defer) */
+    PROF_B_MIX,                         /* core 2: the sound's mixing (the platform's audio thread) */
     PROF_B_COUNT
 };
 
@@ -71,6 +73,7 @@ void sr2_prof_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int n
 void sr2_prof_texture(int w, int h);    /* a texture uploaded */
 int sr2_prof_cfg_int(const char *key, int dflt);
 int sr2_prof_main_thread(void);         /* the caller is the thread that ran sr2_prof_init (the game's) */
+void sr2_prof_core2(void);              /* the calling thread's buckets are core 2's (the worker, the sound) */
 void sr2_prof_wrote(void);              /* a diagnostic wrote to the log or the card in this frame */
 /* how many times (platform/common/prof.c): the hot probe and the bench mark the
  * frames a diagnostic's own writing slowed (the [prof] report made
@@ -84,10 +87,12 @@ extern volatile uint32_t sr2_prof_writes;
 #define PROF_DRAW(s, prim, v, nv, idx, ni)  sr2_prof_draw((s), (prim), (v), (nv), (idx), (ni))
 #define PROF_TEXTURE(w, h)  sr2_prof_texture((w), (h))
 #define PROF_WROTE()        sr2_prof_wrote()
+#define PROF_CORE2()        sr2_prof_core2()
 #else
 #define PROF_BEGIN(t)       ((void)0)
 #define PROF_END(b, t)      ((void)0)
 #define PROF_ABL(bit)       0
+#define PROF_CORE2()        ((void)0)
 #define PROF_FRAME()        ((void)0)
 #define PROF_DRAW(s, prim, v, nv, idx, ni)  ((void)0)
 #define PROF_TEXTURE(w, h)  ((void)0)

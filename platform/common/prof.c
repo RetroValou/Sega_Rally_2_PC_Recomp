@@ -36,7 +36,7 @@
 unsigned sr2_prof_ablate_mask;
 
 enum { PX_ALL, PX_BLEND, PX_KEY, PX_FOG, PX_TEX, PX_NOZ, PX_COUNT };
-static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock", "light", "wait", "busy", "rec", "vcopy", "lcmp" };
+static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock", "light", "wait", "busy", "rec", "vcopy", "lcmp", "aux", "mix" };
 static const char *const ABL_NAME[PROF_ABL_COUNT] = { "nodraw", "tiny", "notex", "noblend", "nofog", "nodiscard", "nearest", "noreadback", "noblit" };
 static const char *const PX_NAME[PX_COUNT] = { "all", "blend", "key", "fog", "tex", "noz" };
 
@@ -44,6 +44,7 @@ typedef struct {
     uint32_t us;                        /* the frame period */
     uint32_t b[PROF_B_COUNT];           /* CPU time per bucket, the game's thread (core 0) */
     uint32_t b1[PROF_B_COUNT];          /* the same, the other threads (the render thread, core 1) */
+    uint32_t b2[PROF_B_COUNT];          /* the same, the threads marked core 2's (sr2_prof_core2) */
     uint32_t prof;                      /* the probe's own work (area computation) */
     uint32_t draws, verts, tris, big, nearclip, texups, texbytes;
     uint32_t steps;                     /* simulation steps the gate ran (see sr2_prof_step) */
@@ -80,11 +81,20 @@ uint64_t sr2_prof_now(void)
 #endif
 }
 
+static __thread int prof_on_core2;
+
+void sr2_prof_core2(void)
+{
+    prof_on_core2 = 1;
+}
+
 void sr2_prof_add(int bucket, uint64_t t0)
 {
     uint32_t d = (uint32_t)(sr2_prof_now() - t0);
     if (sr2_prof_main_thread())
         cur.b[bucket] += d;
+    else if (prof_on_core2)
+        __atomic_fetch_add(&cur.b2[bucket], d, __ATOMIC_RELAXED);
     else
         cur.b1[bucket] += d;
 }
@@ -273,7 +283,7 @@ static void report(const char *why)
         return;
     sr2_prof_writes++;
     uint32_t *us = (uint32_t *)malloc((size_t)nwin * sizeof *us);
-    double sum_us = 0, b[PROF_B_COUNT] = { 0 }, b1[PROF_B_COUNT] = { 0 }, guest = 0, prof = 0, px[PX_COUNT] = { 0 };
+    double sum_us = 0, b[PROF_B_COUNT] = { 0 }, b1[PROF_B_COUNT] = { 0 }, b2[PROF_B_COUNT] = { 0 }, guest = 0, prof = 0, px[PX_COUNT] = { 0 };
     double draws = 0, verts = 0, tris = 0, big = 0, nearclip = 0, texups = 0, texbytes = 0, steps = 0, step_us = 0, step_n = 0;
     int over17 = 0, over34 = 0, over50 = 0;
     if (!us)
@@ -285,7 +295,7 @@ static void report(const char *why)
         sum_us += r->us;
         over17 += r->us > 16667, over34 += r->us > 33333, over50 += r->us > 50000;
         for (int k = 0; k < PROF_B_COUNT; k++)
-            b[k] += r->b[k], acc += r->b[k], b1[k] += r->b1[k];
+            b[k] += r->b[k], acc += r->b[k], b1[k] += r->b1[k], b2[k] += r->b2[k];
         guest += r->us > acc ? r->us - acc : 0;
         prof += r->prof;
         for (int k = 0; k < PX_COUNT; k++)
@@ -315,6 +325,9 @@ static void report(const char *why)
                 fprintf(stderr, " %s %.2f", B_NAME[k], b1[k] / n * ms);
         fprintf(stderr, "\n");
     }
+    if (b2[PROF_B_AUX] > 0 || b2[PROF_B_MIX] > 0)  /* core 2: what is measured there (vitaGL's GC and the sampler are not) */
+        fprintf(stderr, "[prof] core 2 ms/frame: aux %.2f mix %.2f (vitaGL's GC, the sampler: not counted)\n",
+                b2[PROF_B_AUX] / n * ms, b2[PROF_B_MIX] / n * ms);
     double wait = b[PROF_B_SWAP] + b[PROF_B_READ] + b[PROF_B_FINISH] + b1[PROF_B_SWAP] + b1[PROF_B_READ] + b1[PROF_B_FINISH],
            frac = wait / sum_us;
     fprintf(stderr, "[prof] cpu waits on the gpu (swap+read+finish): %.2f ms = %.0f%% of the frame: %s\n", wait / n * ms,
