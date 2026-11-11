@@ -427,6 +427,12 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   the snapshot costs on the console about what the NEON batch did); vis_defer never late on core 2.
   Left: race 1 dense (38 % over 16.67) and race 2 (34 %), the ceremony (49 %).
 
+- **What stays heavy in run18** (study/vita-optimisation.md « What stays heavy in run18 »): the
+  draws' submission (src/dx6 d3d_draw under MGameD3D 0x10005170) 28 % of race 1's game work
+  (4.6 ms), 15 % of race 2's; the big frames are more meshes drawn (+26 % race 1, +49 % race 2).
+  Race 2's measured mean includes the bench's clock spin (15.8 ms without). TODO: a `vis_defer=0`
+  run to see its share (it stays on); the comparison on core 2 kept as an idea (3b, 3c).
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

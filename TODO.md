@@ -55,6 +55,16 @@ Estimates from run17's hot probe (champ10_1, core 0 a frame) 🔶: 0x452570 4.8 
    (lane 2 only) stay on core 0, the vertices are made on core 1; quads_verify 0 differ.
    Console run18 (b935330 with PCR-42): 17.96 → 14.73 ms a frame; to separate vis_defer: a run with
    `vis_defer=0`; arcade not run yet.
+3b. **To see (owner, 2026-11-11): vis_defer's own share on the console** (it stays on): a run of
+   champ10_1 with `vis_defer=0`, the rest as run18. run18's hot probe gives ~0.2 ms (race 1) and
+   ~0.7 ms (race 2) for the scene list 🔶; below ~0.2 ms everywhere it would not be worth its
+   picture risk.
+3c. **Idea kept, for later (owner): the comparison with the snapshot on core 2 too**
+   (`vis_defer_c2`): core 2 reads the live list (relaxed atomic reads, nothing written in guest
+   memory) and makes the whole verdict table in a host buffer; core 0 copies ~6 KB instead of
+   reading the 1 420 entries and the snapshot (~70 KB). The price: an entry changed after core
+   2's read keeps a verdict one frame old (picture only; a torn or reordered read the same).
+   vis_defer_verify counts the misses; on only if they are none or rare. Est. ~0.4-0.6 ms 🔶.
 4. The grid passes are already native (0x454500, step 2b, `native_grid`; 0x4547b0 draws nothing).
    Left: the strip's vertices (0x425170, ~0.05 ms at most: its clamp and visibility stay on core 0).
 Enhancement hooks (owner, 2026-11-11; fast builds, off by default, picture only): `draw_far` (the

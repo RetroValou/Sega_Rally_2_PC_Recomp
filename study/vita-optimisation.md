@@ -1369,3 +1369,36 @@ deferred path's comparison of the 1 420 entries with the snapshot costs most of 
 batch did (memory reads): its gain is smaller than estimated (0.9 / 1.9 ms). Core 2: vis_defer's
 « late » count is 0 over 16 384 frames (16 205 deferred), its job always done in time; its load
 is not otherwise measured ❓. To separate vis_defer's share: a run with `vis_defer=0`.
+
+### What stays heavy in run18 (owner's question, 2026-11-11) 🔶
+
+The hot probe's last session in run18_hotprobe.txt (run18_hotprobe_last.txt: the file holds every
+launch since run17); its windows mapped to steps by bench.csv's cumulated frame times (windows
+6-10 race 1 dense, 39-53 race 2, 55-58 the end). Shares of the game's work on core 0: the samples
+less the bench's harness (the frame gate's own time, its clock spin 0x4287a0) and idle (61 %,
+52 %, 57 % of the samples); ms = share × the section's mean frame. The probe's own cost inflates
+lifted code against native code.
+
+| | race 1 dense (16.4 ms) | race 2 (18.1 ms; 15.8 without the bench's spin) | the end (18.8 ms) |
+|---|--:|--:|--:|
+| MGameD3D 0x10005170, the draws' submission (src/dx6 d3d_draw) | 27.8 % 4.6 ms | 15.4 % 2.8 ms | 16.9 % 3.2 ms |
+| MGameGL 0x1000db40 mesh draw (incl: lighting, vertices) | 32.8 % incl | 19.7 % incl | 20.5 % incl |
+| exe 0x47bed0 scene walk (incl, 0x46cfc0's objects 24.9 %) | 41.0 % incl | | |
+| exe 0x452570 scene list (with e30_defer) | 4.5 % 0.73 ms | 4.6 % 0.82 ms | 2.6 % 0.49 ms |
+| exe 0x4810b0 fades | 4.2 % 0.69 ms | | |
+| exe 0x479040 terrain (logic) | 3.1 % 0.51 ms | 2.5 % 0.46 ms | |
+| exe 0x45d4a0 objects near a point | | 4.8 % 0.86 ms | |
+| exe 0x4547b0 / 0x454cf0 grid pass 2 / sprites | | 3.2 % / 2.1 % | |
+| MGameD3D 0x10005120/26, 0x10017c94/de9/d69 (2D and the patcher's draw paths) | | | ~22 % ~4.1 ms |
+| ReplayGallery, Champagn, Record (the end's screens) | | | ~10 % |
+
+**The big frames** (over 16.67 ms; bench.csv, diag frames out): race 1 dense 38 % (median 1.35 ms
+over, p90 3.7): frame side 14.0 against 11.2 ms, +49 draws (+26 %), +2 300 vertices, +32 KB
+copied, dx6 4.05 against 2.90 ms: more objects in view. Race 2 34 % (median 1.6 over, p90 5.0):
+its measured mean 18.0 ms is 15.8 without the bench's clock spin in the gate (0x4287a0, the
+« What the slow frames are » note above: not a cost in play); the big frames are the drawing,
+13.4 against 9.6 ms, +56 draws (+49 %), +1 500 lit vertices. The end 48 % (median 4.9 over): the
+race's scene drawn behind the end screens (+10 000 vertices, 70 fades, 4 700 lit vertices) on top
+of their 2D. So: the draws (their count and src/dx6's cost per draw) make the big frames; the
+levers left are TODO.md's « draws of one state merged, states and matrices not sent again » and
+fewer far objects.
