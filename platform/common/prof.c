@@ -36,7 +36,7 @@
 unsigned sr2_prof_ablate_mask;
 
 enum { PX_ALL, PX_BLEND, PX_KEY, PX_FOG, PX_TEX, PX_NOZ, PX_COUNT };
-static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock", "light", "wait", "busy", "rec", "vcopy", "lcmp", "aux", "mix", "prepwait" };
+static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock", "light", "wait", "busy", "rec", "vcopy", "lcmp", "aux", "mix" };
 static const char *const ABL_NAME[PROF_ABL_COUNT] = { "nodraw", "tiny", "notex", "noblend", "nofog", "nodiscard", "nearest", "noreadback", "noblit" };
 static const char *const PX_NAME[PX_COUNT] = { "all", "blend", "key", "fog", "tex", "noz" };
 
@@ -325,18 +325,9 @@ static void report(const char *why)
                 fprintf(stderr, " %s %.2f", B_NAME[k], b1[k] / n * ms);
         fprintf(stderr, "\n");
     }
-    {                                   /* core 2: what is measured there (vitaGL's GC and the sampler are not) */
-        int any = 0;
-        for (int k = 0; k < PROF_B_COUNT; k++)
-            any |= b2[k] > 0;
-        if (any) {
-            fprintf(stderr, "[prof] core 2 ms/frame:");
-            for (int k = 0; k < PROF_B_COUNT; k++)
-                if (b2[k] > 0)
-                    fprintf(stderr, " %s %.2f", B_NAME[k], b2[k] / n * ms);
-            fprintf(stderr, " (vitaGL's GC, the sampler: not counted)\n");
-        }
-    }
+    if (b2[PROF_B_AUX] > 0 || b2[PROF_B_MIX] > 0)  /* core 2: what is measured there (vitaGL's GC and the sampler are not) */
+        fprintf(stderr, "[prof] core 2 ms/frame: aux %.2f mix %.2f (vitaGL's GC, the sampler: not counted)\n",
+                b2[PROF_B_AUX] / n * ms, b2[PROF_B_MIX] / n * ms);
     double wait = b[PROF_B_SWAP] + b[PROF_B_READ] + b[PROF_B_FINISH] + b1[PROF_B_SWAP] + b1[PROF_B_READ] + b1[PROF_B_FINISH],
            frac = wait / sum_us;
     fprintf(stderr, "[prof] cpu waits on the gpu (swap+read+finish): %.2f ms = %.0f%% of the frame: %s\n", wait / n * ms,

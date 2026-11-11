@@ -34,14 +34,11 @@
 
 uint32_t hal_gfx_w = 640, hal_gfx_h = 480;   /* the render target's size (hal.h), the callers' view */
 
-enum { OP_READY, OP_TARGET, OP_TEXTURE, OP_TEXTURE_FREE, OP_CLEAR, OP_DRAW, OP_READ, OP_WRITE, OP_PRESENT, OP_JOB,
-       OP_JOB2,                         /* a job in two halves: prepared on core 2, issued here (hal_gfx_job2_space) */
-       OP_JOBC };                       /* pure computation the preparations depend on: core 2, in order (hal_gfx_job_cpu) */
+enum { OP_READY, OP_TARGET, OP_TEXTURE, OP_TEXTURE_FREE, OP_CLEAR, OP_DRAW, OP_READ, OP_WRITE, OP_PRESENT, OP_JOB };
 
 typedef struct {
     uint8_t *p;
     size_t n, cap;
-    uint32_t tv, ti, nprep;             /* the two-halves jobs' vertex and index hints, the core-2 entries */
 } cmdlist;
 
 static int threaded = -1;               /* -1 not decided yet */
@@ -107,159 +104,9 @@ static void *put(int op, size_t size)
     return h + 2;
 }
 
-/* ---- the preparing thread (core 2; owner, 2026-11-11: the render thread was the limit in
- * the release's first championship race) ----
- * A two-halves job (hal_gfx_job2_space) is prepared here: all its computation (the vertices,
- * the lighting, the frozen copies, the fades), its vertices and indices written into one
- * block of GPU memory the render thread takes for the whole list; the render thread then
- * issues it (its GL calls) as soon as it is prepared, in the list's order: both threads work
- * at once, the frame's drawing takes the longer of the two instead of their sum, no frame of
- * latency more. The pure computations the preparations depend on (hal_gfx_job_cpu: the
- * matrices, the lights, the frozen store's reset) run here too, in order. The same
- * computations as before on another core: the same picture. `prep=0` (hal_option) keeps it
- * all on the render thread. */
-#define PREP_ALIGN(x) (((x) + 15) & ~(size_t)15)
-static const cmdlist *volatile prep_list;       /* the list to prepare, published by the render thread */
-static uint32_t prep_done;                      /* its core-2 entries done (atomic) */
-static volatile int render_waits_prep;
-static uint8_t *pblk;                           /* the list's block: vertices and indices */
-static size_t pblk_at, pblk_cap;
-static int pblk_mapped;                         /* 1: GPU scratch memory; 0: the host's (no scratch: Linux) */
-static uint8_t *host_blk;
-static size_t host_cap;
-static __thread int on_prep;
-
-static int prep_on(void)
-{
-    static int on = -1;
-    if (on < 0)
-        on = hal_option("prep", 1) != 0;
-    return on;
-}
-
-static void *prep_space(size_t bytes)
-{
-    if (!on_prep)
-        return NULL;
-    bytes = PREP_ALIGN(bytes);
-    if (pblk_at + bytes > pblk_cap) {
-        fprintf(stderr, "[gfx] preparing: the list's block is too small (%zu + %zu > %zu)\n", pblk_at, bytes, pblk_cap);
-        abort();                                /* the hints are an upper bound: a bug */
-    }
-    void *p = pblk + pblk_at;
-    pblk_at += bytes;
-    return p;
-}
-
-hal_vertex *hal_gfx_prep_space(int nv)
-{
-    if (!on_prep)
-        return hal_gfx_vertex_space(nv);       /* no preparing thread: as before */
-    return (hal_vertex *)prep_space((size_t)nv * sizeof(hal_vertex));
-}
-
-uint16_t *hal_gfx_prep_index(int ni)
-{
-    return on_prep && ni > 0 ? (uint16_t *)prep_space((size_t)ni * 2) : NULL;
-}
-
-int hal_gfx_prep_mapped(void)
-{
-    return on_prep ? pblk_mapped : -1;
-}
-
-static void prep_walk(const cmdlist *l)
-{
-    uint32_t done = 0;
-    for (size_t at = 0; at < l->n;) {
-        const uint32_t *h = (const uint32_t *)(l->p + at);
-        const uint8_t *d = (const uint8_t *)(h + 2);
-        at += 8 + ((h[1] + 7) & ~7u);
-        if (h[0] == OP_JOB2) {
-            void (*prep)(const void *, void *);
-            uint32_t rec;
-            memcpy(&prep, d, sizeof prep);
-            memcpy(&rec, d + 16, 4);
-            prep(d + 24 + rec, (void *)(uintptr_t)(d + 24));
-        } else if (h[0] == OP_JOBC) {
-            void (*fn)(const void *);
-            memcpy(&fn, d, sizeof fn);
-            fn(d + 8);
-        } else
-            continue;
-        __atomic_store_n(&prep_done, ++done, __ATOMIC_RELEASE);
-        if (render_waits_prep)
-            gl_host_wake(GL_HOST_RENDER);
-    }
-}
-
-static void *prep_thread(void *arg)
-{
-    (void)arg;
-    on_prep = 1;
-    PROF_CORE2();
-    for (;;) {
-        const cmdlist *l;
-        while (!(l = __atomic_load_n(&prep_list, __ATOMIC_ACQUIRE)))
-            gl_host_wait(GL_HOST_PREP, 1000);
-        prep_walk(l);
-        __atomic_store_n(&prep_list, NULL, __ATOMIC_RELEASE);
-    }
-    return NULL;
-}
-
-/* the render thread: the list's block taken and the preparing thread started on it; 0 when
- * it cannot be (no thread, no memory): the list carried out here alone, as before */
-static int prep_begin(const cmdlist *l)
-{
-    static int started;
-    if (!l->nprep || !prep_on())
-        return 0;
-    if (!started) {
-        pthread_t t;
-        started = pthread_create(&t, NULL, prep_thread, NULL) == 0 ? 1 : -1;
-        fprintf(stderr, "[gfx] %s\n", started > 0 ? "a preparing thread (core 2) makes the draws' vertices" : "no preparing thread");
-    }
-    if (started < 0)
-        return 0;
-    const size_t bytes = PREP_ALIGN((size_t)l->tv * sizeof(hal_vertex) + 16 * (size_t)l->nprep) + PREP_ALIGN((size_t)l->ti * 2 + 16 * (size_t)l->nprep);
-    pblk = (uint8_t *)gl_host_scratch(bytes);
-    pblk_mapped = pblk != NULL;
-    if (!pblk) {
-        if (host_cap < bytes) {
-            free(host_blk);
-            host_blk = (uint8_t *)malloc(bytes);
-            host_cap = host_blk ? bytes : 0;
-        }
-        pblk = host_blk;
-        if (!pblk)
-            return 0;
-    }
-    pblk_at = 0, pblk_cap = bytes;
-    __atomic_store_n(&prep_done, 0, __ATOMIC_RELAXED);
-    __atomic_store_n(&prep_list, l, __ATOMIC_RELEASE);
-    gl_host_wake(GL_HOST_PREP);
-    return 1;
-}
-
-/* the render thread waits until the preparing thread has done n of the list's core-2 entries */
-static void prep_wait(uint32_t n)
-{
-    if (__atomic_load_n(&prep_done, __ATOMIC_ACQUIRE) >= n)
-        return;
-    PROF_BEGIN(t_pw);
-    render_waits_prep = 1;
-    while (__atomic_load_n(&prep_done, __ATOMIC_ACQUIRE) < n)
-        gl_host_wait(GL_HOST_RENDER, 100);
-    render_waits_prep = 0;
-    PROF_END(PROF_B_PREPWAIT, t_pw);
-}
-
 /* ---- the render thread ---- */
 static void carry_out(const cmdlist *l)
 {
-    const int prep = prep_begin(l);
-    uint32_t k = 0;                             /* core-2 entries met so far */
     for (size_t at = 0; at < l->n;) {
         const uint32_t *h = (const uint32_t *)(l->p + at);
         const uint8_t *d = (const uint8_t *)(h + 2);
@@ -328,35 +175,7 @@ static void carry_out(const cmdlist *l)
             fn(d + 8);
             break;
         }
-        case OP_JOB2: {
-            void (*prepf)(const void *, void *), (*issue)(const void *, const void *);
-            uint32_t rec;
-            memcpy(&prepf, d, sizeof prepf);
-            memcpy(&issue, d + 8, sizeof issue);
-            memcpy(&rec, d + 16, 4);
-            k++;
-            if (prep)
-                prep_wait(k);
-            else
-                prepf(d + 24 + rec, (void *)(uintptr_t)(d + 24));
-            issue(d + 24 + rec, d + 24);
-            break;
         }
-        case OP_JOBC: {
-            k++;
-            if (!prep) {
-                void (*fn)(const void *);
-                memcpy(&fn, d, sizeof fn);
-                fn(d + 8);
-            }
-            break;
-        }
-        }
-    }
-    if (prep) {
-        prep_wait(k);                           /* the list is read by the preparing thread until then */
-        while (__atomic_load_n(&prep_list, __ATOMIC_ACQUIRE))
-            gl_host_wait(GL_HOST_RENDER, 50);
     }
 }
 
@@ -379,7 +198,7 @@ static void *render_thread(void *arg)
         lists_done++;
         pthread_mutex_lock(&lock);
         drawing = 0;
-        lists[k].n = 0, lists[k].tv = lists[k].ti = lists[k].nprep = 0;
+        lists[k].n = 0;
         pthread_mutex_unlock(&lock);
         gl_host_wake(GL_HOST_GAME);
     }
@@ -422,7 +241,7 @@ static void hand_over(int wait)
         wait_changed(GL_HOST_GAME);
     handed = filling;
     filling ^= 1;
-    lists[filling].n = 0, lists[filling].tv = lists[filling].ti = lists[filling].nprep = 0;
+    lists[filling].n = 0;
     gl_host_wake(GL_HOST_RENDER);
     while (wait && (handed >= 0 || drawing))
         wait_changed(GL_HOST_GAME);
@@ -630,76 +449,13 @@ void *hal_gfx_job_space(void (*fn)(const void *data), size_t size)
     return d + 8;
 }
 
-static void (*job2_prep)(const void *, void *);
-static void (*job2_issue)(const void *, const void *);
-static size_t job2_rec;
-
-void *hal_gfx_job2_space(void (*prep)(const void *data, void *rec), void (*issue)(const void *data, const void *rec),
-                         size_t size, size_t rec_size, int nv, int ni)
-{
-    rec_size = (rec_size + 7) & ~(size_t)7;
-    if (!use_thread() || on_render) {
-        uint8_t *b = hal_gfx_job_space(NULL, rec_size + size);
-        job_now = NULL;
-        job2_prep = prep, job2_issue = issue, job2_rec = rec_size;
-        return b + rec_size;
-    }
-    job_now = NULL, job2_prep = NULL;
-    cmdlist *l = &lists[filling];
-    uint8_t *d = put(OP_JOB2, 24 + rec_size + size);
-    const uint32_t r = (uint32_t)rec_size, zero = 0;
-    memcpy(d, &prep, sizeof prep);
-    memcpy(d + 8, &issue, sizeof issue);
-    memcpy(d + 16, &r, 4);
-    memcpy(d + 20, &zero, 4);
-    l->tv += (uint32_t)(nv > 0 ? nv : 0), l->ti += (uint32_t)(ni > 0 ? ni : 0), l->nprep++;
-    return d + 24 + rec_size;
-}
-
-void hal_gfx_job_cpu(void (*fn)(const void *data), const void *data, size_t size)
-{
-    if (!use_thread() || on_render) {
-        fn(data);
-        return;
-    }
-    uint8_t *d = put(OP_JOBC, 8 + size);
-    memcpy(d, &fn, sizeof fn);
-    memcpy(d + 8, data, size);
-    lists[filling].nprep++;
-}
-
-void *hal_gfx_job_cpu_space(void (*fn)(const void *data), size_t size)
-{
-    if (!use_thread() || on_render)
-        return hal_gfx_job_space(fn, size);
-    job_now = NULL, job2_prep = NULL;
-    uint8_t *d = put(OP_JOBC, 8 + size);
-    memcpy(d, &fn, sizeof fn);
-    lists[filling].nprep++;
-    return d + 8;
-}
-
 void hal_gfx_job_done(void)
 {
     if (job_now) {
         void (*fn)(const void *) = job_now;
         job_now = NULL;
         fn(job_buf);
-    } else if (job2_prep) {
-        void (*prep)(const void *, void *) = job2_prep;
-        job2_prep = NULL;
-        prep(job_buf + job2_rec, job_buf);
-        job2_issue(job_buf + job2_rec, job_buf);
     }
-}
-
-void hal_gfx_draw_prepared(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, int mapped)
-{
-    if (mapped < 0) {                           /* not prepared apart: as hal_gfx_draw */
-        hal_gfx_draw(s, prim, v, nv, idx, ni);
-        return;
-    }
-    gfxgl_draw_mapped(s, prim, v, nv, idx, ni, mapped);
 }
 
 /* Called about a thousand times a second by the sampling thread (sampler.c,

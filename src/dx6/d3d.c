@@ -121,7 +121,7 @@ static void mat_send(uint32_t type, const float *m)
     mat_job mj;
     mj.type = type;
     memcpy(mj.m, m, sizeof mj.m);
-    hal_gfx_job_cpu(mat_run, &mj, sizeof mj);   /* the preparations read them: where they are made */
+    hal_gfx_job(mat_run, &mj, sizeof mj);
 }
 
 /* world x view (wv) and x projection (wvp) for a draw's world, made again only when the world
@@ -438,7 +438,7 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
 
 /* A draw, recorded: what the transform reads, copied at the call (the game
  * may change its vertices and states right after), then the raw vertices
- * and the indices. The transform itself (draw_prep, then draw_issue) is a hal_gfx_job2: on the
+ * and the indices. The transform itself (draw_run) is a hal_gfx_job: on the
  * render thread when the platform has one (study/vita-optimisation.md C1),
  * the same arithmetic in the same order either way. */
 typedef struct {
@@ -572,31 +572,9 @@ static void copy_all(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stri
 
 #include "d3d/freeze.c"
 
-/* A draw's two halves (hal_gfx_job2_space): draw_prep makes everything the draw needs (on the
- * preparing thread, core 2, when the platform has one: gfx_thread.c), draw_issue hands it to
- * the picture (the render thread). The same computations, in the same order, as when one
- * function did both. */
-typedef struct {
-    hal_draw_state st;
-#ifdef SR2_FAST_INACCURACY
-    hal_light glight;                   /* the GPU's lighting of this draw (st.light points here) */
-#endif
-    const hal_vertex *v;
-    const uint16_t *idx;
-    int prim, nv, ni, mapped, ok;
-} draw_rec;
-
-/* the vertices hal_gfx_prep_space is asked for at most: nv, and the normals after them */
-static int draw_nv_hint(uint32_t nv)
-{
-    return (int)nv + (int)(((size_t)nv * 3 * sizeof(float) + sizeof(hal_vertex) - 1) / sizeof(hal_vertex));
-}
-
-static void draw_prep(const void *data, void *rec_)
+static void draw_run(const void *data)
 {
     static hal_vertex vbuf[65536];
-    draw_rec *r = rec_;
-    r->ok = 0;
     const draw_job *j = data;
     const uint8_t *raw = (const uint8_t *)j + j->hdr;
 #ifdef SR2_FAST_INACCURACY
@@ -624,6 +602,7 @@ static void draw_prep(const void *data, void *rec_)
      * point lights per pixel (the default); 0 the CPU
      * here, as the game's arithmetic */
     static int gpu_light = -1;
+    static hal_light glight;
     static float nrm_buf[65536 * 3];
     if (gpu_light < 0) {
         gpu_light = hal_option("light_shader", 2);
@@ -631,7 +610,7 @@ static void draw_prep(const void *data, void *rec_)
             gpu_light = 0;
     }
     const int on_gpu = gpu_light && j->light && j->light == lcur.gen && pos == 0x2 && j->stride == 32 &&
-                       (fvf & 0x40) && lcur.to_gpu && lcur.to_gpu(lcur.snap, &r->glight);
+                       (fvf & 0x40) && lcur.to_gpu && lcur.to_gpu(lcur.snap, &glight);
     if (j->light && j->light == lcur.gen && !on_gpu) {
 #else
     if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
@@ -665,34 +644,37 @@ static void draw_prep(const void *data, void *rec_)
     /* with the GPU's lighting, each vertex's normal (the unlit copy's +0xc)
      * follows the vertices in the same memory (one buffer on the Vita) */
     const int extra = on_gpu ? (int)(((size_t)j->nv * 3 * sizeof(float) + sizeof(hal_vertex) - 1) / sizeof(hal_vertex)) : 0;
-    hal_vertex *v = hal_gfx_prep_space((int)j->nv + extra);
+    hal_vertex *v = hal_gfx_vertex_space((int)j->nv + extra);
     if (!v)
         v = vbuf;
-    hal_draw_state *st = &r->st;
-    draw_state_of(j, st);
-    shader_xform(j, wv, wvp, st);
-    if (st->tex_wrap && st->texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() && uv_inside(raw + off_tex, j->nv, j->stride))
-        st->tex_wrap = 0;
+    hal_draw_state st;
+    draw_state_of(j, &st);
+    shader_xform(j, wv, wvp, &st);
+    if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() && uv_inside(raw + off_tex, j->nv, j->stride))
+        st.tex_wrap = 0;
     if (on_gpu) {
         float *n = v == vbuf ? nrm_buf : (float *)(void *)(v + j->nv);
         for (uint32_t i = 0; i < j->nv; i++)
             memcpy(n + 3 * i, raw + (size_t)i * 32 + 0xc, 3 * sizeof(float));
-        r->glight.mode = (uint8_t)gpu_light, r->glight.normals = n;
-        st->light = &r->glight;
+        glight.mode = (uint8_t)gpu_light, glight.normals = n;
+        st.light = &glight;
         once("vertex lighting by the GPU (light_shader)");
     }
 #else
-    hal_vertex *v = hal_gfx_prep_space((int)j->nv);
+    hal_vertex *v = hal_gfx_vertex_space((int)j->nv);
     if (!v)
         v = vbuf;
-    hal_draw_state *st = &r->st;
-    draw_state_of(j, st);
 #endif
 #ifdef SR2_FAST_INACCURACY
+    const hal_draw_state *ds = &st;
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
         copy_all(v, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);
         goto drawn;
     }
+#else
+    hal_draw_state st;
+    draw_state_of(j, &st);
+    const hal_draw_state *ds = &st;
 #endif
     for (uint32_t i = 0; i < j->nv; i++) {
         const uint8_t *p = raw + (size_t)i * j->stride;
@@ -741,30 +723,10 @@ static void draw_prep(const void *data, void *rec_)
 #ifdef SR2_FAST_INACCURACY
 drawn:
 #endif
-    {
-        /* the indices where the draw is made from: copied into the prepared memory when there is
-         * one (the buffers above are this thread's, reused by the next draw) */
-        uint16_t *mi = idx ? hal_gfx_prep_index((int)j->ni) : NULL;
-        if (mi) {
-            memcpy(mi, idx, (size_t)j->ni * 2);
-            idx = mi;
-        }
-    }
     PROF_END(PROF_B_XFORM, t_xform);
-    r->v = v, r->idx = idx, r->prim = (int)j->prim, r->nv = (int)j->nv, r->ni = (int)j->ni;
-    r->mapped = v == vbuf ? (hal_gfx_prep_mapped() < 0 ? -1 : 0) : hal_gfx_prep_mapped();
-    r->ok = 1;
-}
-
-static void draw_issue(const void *data, const void *rec_)
-{
-    (void)data;
-    const draw_rec *r = rec_;
-    if (!r->ok)
-        return;
-    PROF_DRAW(&r->st, r->prim, r->v, r->nv, r->idx, r->ni);
+    PROF_DRAW(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
     PROF_BEGIN(t_draw);
-    hal_gfx_draw_prepared(&r->st, r->prim, r->v, r->nv, r->idx, r->ni, r->mapped);
+    hal_gfx_draw(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
     PROF_END(PROF_B_DRAW, t_draw);
 }
 
@@ -864,7 +826,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     }
     WORK_LAP(WK_D_FADE_NS, tw);
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
-        uint8_t *fb = (uint8_t *)hal_gfx_job2_space(draw_prep, draw_issue, head, sizeof(draw_rec), draw_nv_hint(j->nv), (int)j->ni);
+        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
         PROF_END(PROF_B_VCOPY, t_vcopy);
         WORK_LAP(WK_D_COPY_NS, tw);
@@ -880,7 +842,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         return;
     }
     if (j->fz_mode == 4) {                      /* frozen, with a fade's new colours */
-        uint8_t *fb = (uint8_t *)hal_gfx_job2_space(draw_prep, draw_issue, head + (size_t)nv * 8, sizeof(draw_rec), draw_nv_hint(nv), (int)j->ni);
+        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head + (size_t)nv * 8);
         memcpy(fb, j, head);
         const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
         for (uint32_t k = 0; k < nv; k++)
@@ -895,7 +857,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         return;
     }
     if (j->fz_mode == 2) {                      /* frozen: the header alone */
-        uint8_t *fb = (uint8_t *)hal_gfx_job2_space(draw_prep, draw_issue, head, sizeof(draw_rec), draw_nv_hint(j->nv), (int)j->ni);
+        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
         PROF_END(PROF_B_VCOPY, t_vcopy);
         WORK_LAP(WK_D_COPY_NS, tw);
@@ -910,7 +872,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     else
         fz_stat.copied_b += vbytes + ibytes;
 #endif
-    uint8_t *buf = (uint8_t *)hal_gfx_job2_space(draw_prep, draw_issue, head + vbytes + ibytes, sizeof(draw_rec), draw_nv_hint(nv), (int)j->ni);
+    uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + vbytes + ibytes);
     WORK_ADD(WK_COPY_BYTES, vbytes + ibytes);
     WORK_ADD(WK_DRAW_LIT, j->light != 0);
     memcpy(buf, j, head);
@@ -971,7 +933,7 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
     j->hdr = (uint32_t)head;
     j->fz_mode = j->fz_id = j->fz_fade = 0, j->fz_v = j->fz_i = 0, j->fz_epoch = fz_epoch;
     j->fd_apply = 0;
-    uint8_t *buf = (uint8_t *)hal_gfx_job2_space(draw_prep, draw_issue, head + bytes, sizeof(draw_rec), draw_nv_hint(nv), (int)ni);
+    uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + bytes);
     memcpy(buf, j, head);
     memcpy(buf + head, payload, bytes);
     hal_gfx_job_done();

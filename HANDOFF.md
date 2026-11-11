@@ -503,10 +503,20 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   for core 2 (lighting 4-5 + vertices 3-4 there): core 2 limits the render; core 1's draws rose
   to ~5.2 ms (🔶 the draw merge's copies). study/vita-optimisation.md « run21 ». Packages of
   76d1ded (+ every light kind on the GPU) on the card: sr2.vpk c96c2bc3…, sr2_diag.vpk 2d257399….
+- **The core-2 preparation reverted** (owner, 2026-11-11 evening: « gros problèmes de synchro »
+  on the console): c94c211 undone, every draw prepared and issued on the render thread (core 1)
+  again. Kept: the sound and vis_defer on core 2, the GPU lighting of every kind (76d1ded), the
+  draw merge (299fb0e), the matrices on the render thread (9cc898d). See « What not to re-propose ».
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
 ## What not to re-propose
+
+- **The draws' preparation on core 2 with the render thread issuing them** (c94c211, reverted
+  2026-11-11): on the console core 1 waited 10-11 ms a frame for core 2 (run21) and the owner saw
+  big synchronisation problems in play. Before another split of the render's work across cores,
+  a design that keeps each thread's state its own and a plan to test it in play, not only in the
+  bench.
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
   (the ≤ 8 cars back to front: blended parts need it, the depth buffer does not replace it) and

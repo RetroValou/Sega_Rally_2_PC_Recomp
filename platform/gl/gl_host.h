@@ -32,7 +32,7 @@ void *gl_host_scratch(size_t size);
  * render thread (GL_HOST_RENDER), which gl_host_wake(who) may end early; a
  * plain sleep where the platform has nothing better (gfx_thread.c tests its
  * state again after every wait, so an early or late wake-up is harmless) */
-enum { GL_HOST_GAME, GL_HOST_RENDER, GL_HOST_PREP };   /* GL_HOST_PREP: gfx_thread.c's preparing thread (core 2) */
+enum { GL_HOST_GAME, GL_HOST_RENDER };
 void gl_host_wait(int who, unsigned us);
 void gl_host_wake(int who);
 /* the file where gfx_gl.c keeps the drawing programs made, from one start to

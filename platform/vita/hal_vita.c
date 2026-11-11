@@ -487,15 +487,15 @@ int sr2_vita_option(const char *name, int def)
  * semaphore each, waited on with the caller's timeout (the old sleep's
  * length), signalled by the other thread when the state it waits for may
  * have changed (`sema=0` in options.txt: plain sleeps, as before) */
-static SceUID wake_sema[3] = { -1, -1, -1 };
+static SceUID wake_sema[2] = { -1, -1 };
 static int sema_on = -1;
 
 void gl_host_wait(int who, unsigned us)
 {
     if (sema_on < 0) {
         sema_on = sr2_vita_option("sema", 1);
-        for (int k = 0; sema_on && k < 3; k++)
-            if ((wake_sema[k] = sceKernelCreateSema(k == 2 ? "sr2_wake_prep" : k ? "sr2_wake_render" : "sr2_wake_game", 0, 0, 1, NULL)) < 0)
+        for (int k = 0; sema_on && k < 2; k++)
+            if ((wake_sema[k] = sceKernelCreateSema(k ? "sr2_wake_render" : "sr2_wake_game", 0, 0, 1, NULL)) < 0)
                 sema_on = 0;
         fprintf(stderr, "[gfx] thread wake-ups: %s\n", sema_on ? "kernel semaphores" : "sleeps");
     }
@@ -504,13 +504,13 @@ void gl_host_wait(int who, unsigned us)
         return;
     }
     SceUInt t = us;
-    sceKernelWaitSema(wake_sema[who > 2 ? 0 : who], 1, &t);
+    sceKernelWaitSema(wake_sema[who & 1], 1, &t);
 }
 
 void gl_host_wake(int who)
 {
     if (sema_on > 0)
-        sceKernelSignalSema(wake_sema[who > 2 ? 0 : who], 1);
+        sceKernelSignalSema(wake_sema[who & 1], 1);
 }
 
 /* the auxiliary worker's wake-up (platform/common/aux_worker.c, its thread on

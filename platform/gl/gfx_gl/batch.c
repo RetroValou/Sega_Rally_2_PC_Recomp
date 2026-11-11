@@ -145,11 +145,6 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     int mapped = map_draw(v, &idx, ni);
-    gfxgl_draw_mapped(s, prim, v, nv, idx, ni, mapped);
-}
-
-void gfxgl_draw_mapped(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, int mapped)
-{
     if (!sortable(s) || nv <= 0 || s->light) {     /* lit by the GPU: its lighting and normals are for now */
         flush_held();
         draw_now(s, prim, v, nv, idx, ni, mapped);
@@ -183,11 +178,6 @@ void gfxgl_draw_mapped(const hal_draw_state *s, int prim, const hal_vertex *v, i
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     int mapped = map_draw(v, &idx, ni);
-    draw_now(s, prim, v, nv, idx, ni, mapped);
-}
-
-void gfxgl_draw_mapped(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, int mapped)
-{
     draw_now(s, prim, v, nv, idx, ni, mapped);
 }
 #endif

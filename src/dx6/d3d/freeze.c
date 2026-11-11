@@ -301,7 +301,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
     fz_next = 1;
     fz_epoch = fz_epoch % 0x3FFFu + 1;
     const uint8_t none = 0;
-    hal_gfx_job_cpu(fz_reset_job, &none, sizeof none);
+    hal_gfx_job(fz_reset_job, &none, sizeof none);
 }
 
 /* The tables' cache misses (perf on the PC, champ10_1: the first probe of fz_tab, fz_fade and

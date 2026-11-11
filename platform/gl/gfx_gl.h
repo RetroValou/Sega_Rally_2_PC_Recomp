@@ -16,9 +16,6 @@ void gfxgl_texture_free(int id);
 void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z);
 hal_vertex *gfxgl_vertex_space(int nv);
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
-/* the same, the vertices and indices where the caller put them: mapped 1 in the scratch memory
- * (gl_host_scratch: drawn from there), 0 anywhere else (copied as a client array would be) */
-void gfxgl_draw_mapped(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, int mapped);
 void gfxgl_read(uint8_t *rgba);
 void gfxgl_write(const uint8_t *rgba);
 void gfxgl_present(void);

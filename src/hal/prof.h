@@ -41,7 +41,6 @@ enum {                                  /* where the CPU's time goes */
     PROF_B_LCMP,                        /* d3d_draw: a deferred-lit draw's vertices compared with their source */
     PROF_B_AUX,                         /* core 2: the auxiliary worker's jobs (hal_aux_post: vis_defer) */
     PROF_B_MIX,                         /* core 2: the sound's mixing (the platform's audio thread) */
-    PROF_B_PREPWAIT,                    /* the render thread waiting for a draw core 2 prepares (gfx_thread.c) */
     PROF_B_COUNT
 };
 
