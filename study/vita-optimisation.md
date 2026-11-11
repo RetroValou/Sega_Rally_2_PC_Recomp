@@ -1478,3 +1478,48 @@ lights every kind on the GPU (−4-5 ms on core 2). Core 1's draw time rose 2.5-
 🔶 the draw merge (in this build for the first time), whose joined runs copy their vertices on
 core 1; to measure with `merge_draws=0`; a merge without that copy (one base in the list's block,
 the indices rewritten only) is the next step if it is the cause.
+
+## run22 on the console: 0a01175 (render back on core 1, GPU lighting of every kind, draw merge), 2026-11-11 ✅ / 🔶
+
+sr2_diag of 0a01175 (sr2.log « linked 2026-11-11 20:40:45, commit 0a01175 »), the owner's run22
+(traces/vita_probe_2026-11-11/champ_run22, run22_sr2.log, run22_hotprobe.txt; the last launch alone in
+run22_hotprobe_last.txt). `vita_bench.py diff champ_run20 champ_run22`: **traces equal over every
+step**; total 14.96 → 15.41 ms (+3 %), **core 0's wait for the render thread 0.12 → 0.50 ms** a frame
+(p95 0.04 → 1.07), over 16.67 ms 21.1 → 23.3 %. run20 is the reference: the same render on core 1,
+the CPU lighting, no merge.
+
+**Core 1 now binds part of the race** (the owner saw it in play). Big frames (over 16.67 ms) with
+core 0 waiting over 1 ms: flat sections 108 → 626, their median wait 0.02 → 3.67 ms; the slices
+8 750-10 750 wait 1-3 ms a frame on average. [prof] core 1 there, run20 → run22: draw (`hal_gfx_draw`,
+batch.c and vitaGL) **1.4-3.4 → 7-11.5 ms a frame** while the CPU lighting there was 0.05-0.3 ms: the
+growth is not the lighting's move. Race 1 dense: light 4.94 → 0, draw 3.15 → 7.08, busy 18.5 → 17.8.
+
+Cause 🔶 (code read, not measured alone): vitaGL's scratch pool, where `gl_host_scratch` puts each
+draw's vertices (`hal_gfx_vertex_space`) and indices (`map_draw`), is **uncached** memory
+(`vglInitExtended` without `vglUseCachedMem`: mem_utils.c allocates `USER_RW_UNCACHE`). batch.c's
+`draw_joined` (the merge, 299fb0e, first on the console in run21) **reads** the held draws' vertices
+and indices back from there to copy them end to end: ~36 bytes a vertex read uncached, several
+thousand vertices a frame. Writes there are cheap, reads are not. To confirm: a run with
+`merge_draws=0` in options.txt (expect core 1's draw back to run20's 1.5-3.5 ms).
+
+Other findings:
+- Core 1 holds **6-9 ms a frame of work no counter names** (busy less xform, draw, light, swap, blit; run20
+  and run22 alike): draw_run's part before its xform lap (fz_raw, fd_apply's fades with
+  `mesh_color_fade`, d3d_draw_gen's sprites, grid and quads, r_products), the texture jobs, and
+  flush_held when a clear, a target or a texture flushes it.
+- GPU-lit draws flush the held run (batch.c: their `hal_light` is one static struct, overwritten by the
+  next draw): the sort by texture and the merge are cut at every lit draw; each sets ~16 vec4 uniforms
+  and up to five uniform arrays unconditionally.
+- Before race 1's start (steps 1 330-1 449, 67 % over 16.67): ~243 draws a frame, **none frozen**, 240 KB
+  copied a frame on core 0 (the four-vertex faces' models, 0x1000cf30), draw ~16 ms; core 1's draw 12.5 ms.
+- The race (core 0 binds, wait ≈ 0): the big frames are more draws (race 1 dense +46, race 2 +56): core
+  0's d3d_draw 3.1 → 4.3 ms, the game's per-object code with it. Hot probe, share of the game's work
+  (the bench's gate spin out): MGameD3D 0x10005170 (src/dx6 d3d_draw) ~27 % race 1, ~16 % race 2;
+  MGameGL 0x1000db40 own ~5 %; exe 0x452570 (the scene list, with the snapshot's comparison) ~4 %;
+  0x4810b0 (fades) ~4 % race 1; 0x45d4a0 ~4.5 % race 2.
+- **Divisions** are not a cost here: in the release ELF the hot functions hold few (`vdiv.f64` ×2 in
+  MGameD3D 0x10005170's lifted part, one or two in the HLE routines, none in a per-vertex loop on core
+  0); software integer divisions only in MGInput 0x10008630 (~0.07 ms) and native_bg's set-up.
+  sprite_vertices (render thread) has 14 `vdiv.f64` a sprite (~0.2 ms a frame in race 2).
+
+Proposals, ranked (each 🔶 until measured): see HANDOFF « run22 » and TODO.md « NEXT ».

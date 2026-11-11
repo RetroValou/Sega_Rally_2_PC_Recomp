@@ -76,6 +76,29 @@ detailed model farther (cars' s_/m_/l_/r_ .mdl, the table 0x4bc398 read by 0x44b
 patcher's notes: an `lod_force` run first, traces and gate 1, the car code being near the
 physics). Both enhancements: off by default, never in exact builds; on the Vita they cost draws.
 
+## NEXT — after run22: core 1 binds again (2026-11-11; study/vita-optimisation.md « run22 »)
+
+Proposals, ranked; none started; each 🔶 until a bench. Exact = the same picture by construction.
+1. **Confirm the merge's uncached reads**: a run with `merge_draws=0` (options.txt), champ10_1.
+2. **The merge without reading the scratch pool** (exact): hold the draw's source (the job's raw
+   vertices, cached) and make its vertices at the flush straight into the joined block (one pass,
+   written once); or, simpler, held draws' vertices in cached memory, the scratch written only.
+3. **Name core 1's 6-9 ms**: laps for fz_raw, fd_apply, d3d_draw_gen, the texture jobs and the
+   flushes outside a draw (diagnostics only).
+4. **GPU-lit draws held and sorted like the others** (their `hal_light` copied into the held entry),
+   their light uniforms set only when the light changes (exact).
+5. **Frozen draws in GPU memory once** (exact): a frozen mesh's `hal_vertex` array kept in a static
+   vitaGL buffer, not copied again each frame (draw_frozen is 70-80 % of a race's draws); merged runs
+   then rewrite indices only (u32 into one arena).
+6. **copy_all in NEON** (exact, moves only): the 32-byte guest vertex to the 36-byte `hal_vertex`, four
+   vertices a loop, 16-byte stores into the uncached pool (core 1's xform 2.5-4.7 ms a frame).
+7. Core 0, the race's big frames (more draws): fz_decide by the draw's place in the frame (no hash
+   probe), the scene list's snapshot comparison in NEON (exe 0x452570, integer compares), MGInput's
+   actions natively, 0x45d4a0 (race 2) for the readable layer. NEON on the game's own x87 math is
+   fast-inaccuracy only (no f64 lanes on the Cortex-A9).
+8. Before race 1's start: why the four-vertex faces' models (0x1000cf30) are never frozen (243 draws,
+   240 KB copied a frame).
+
 ## NEXT — the slow frames' plan (2026-11-11; run17: 19.05 -> 17.96 ms, steps 1-2)
 
 study/vita-optimisation.md « Steps 1 and 2 », « Step 2b », « run17 ». In order:

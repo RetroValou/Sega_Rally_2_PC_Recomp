@@ -519,6 +519,15 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
+- **run22 read** (the owner's bench of 0a01175: render on core 1, GPU lighting, draw merge;
+  study/vita-optimisation.md « run22 »): traces equal to run20; 14.96 → 15.41 ms, core 0's wait for
+  core 1 0.12 → 0.50 ms (flat sections' big frames 3 → 8 %, median wait 3.7 ms). Core 1's draw
+  (batch.c + vitaGL) 1.4-3.4 → 7-11.5 ms a frame where there was no lighting to move: 🔶 the merge's
+  `draw_joined` reads vertices and indices back from vitaGL's scratch pool, which is uncached memory.
+  Core 1 also holds 6-9 ms a frame no counter names. Divisions are not a cost (few in hot code, none
+  in a per-vertex loop on core 0). Proposals ranked in TODO.md « NEXT — after run22 »; first a
+  `merge_draws=0` run.
+
 ## What not to re-propose
 
 - **The draws' preparation on core 2 with the render thread issuing them** (c94c211, reverted
