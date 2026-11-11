@@ -507,6 +507,10 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   on the console): c94c211 undone, every draw prepared and issued on the render thread (core 1)
   again. Kept: the sound and vis_defer on core 2, the GPU lighting of every kind (76d1ded), the
   draw merge (299fb0e), the matrices on the render thread (9cc898d). See « What not to re-propose ».
+- Vita packages of 2a5a639 (the revert: the render on core 1, GPU lighting, draw merge), not on the
+  card (not mounted): build/vita_pkg/sr2.vpk 59d2fd7f… (release, fast), sr2_diag.vpk 09b7d4b6…
+  (hot probe + bench). To try in play with light_shader=2 and 1 (GPU load: [prof] « cpu waits on
+  the gpu »).
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
