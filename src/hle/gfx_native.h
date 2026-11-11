@@ -52,6 +52,7 @@ extern int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
 #define SR2_FREEZE_SCENERY 1
 #define SR2_NATIVE_SPRITES 1
 #define SR2_NATIVE_GRID 1
+#define SR2_NATIVE_QUADS 1
 #endif
 
 /* an option read once (hal_option) */

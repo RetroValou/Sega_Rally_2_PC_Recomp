@@ -368,6 +368,16 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   « The deferred verdicts ». Not built for the Vita (its objects compile): the bench says the gain.
   Next: 0x46d240's quads drawn natively (step 3).
 
+- **0x46d240's quads drawn on core 1** (TODO.md « NOW — the scene list off core 0 » 3; fast builds,
+  D14, option `native_quads`): the depth tests (0x1000fa80's lane 2) and the draw hook's
+  bookkeeping on core 0, the vertices made by `sq_gen` on the render thread via
+  `d3d_draw_gen_indexed`. `quads_verify` 0 differ (arcade, champ10_1: 558 527 quads, traces/sqv_*);
+  native: five scenarios' traces and shots identical to vdf_*, gate 1 (traces/sqf_*). PC
+  instructions: hle_46d240 + gl_method_at −1 262 M, ~−2.5 % of the game thread (champ10_1, sq1).
+  docs/game/hle/exe/visibility.md « The native draw ». Not built for the Vita. Next: a console
+  bench of 52e00fc + this against run17 (champ10_1, arcade); the strip (0x425170) is all that is
+  left of the native draws, ~0.05 ms.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

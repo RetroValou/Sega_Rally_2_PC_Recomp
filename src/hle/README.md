@@ -142,7 +142,7 @@ callers), kept in the registry's `core` and `core_why`:
 | `exe:0x45d4a0` | 0 (game thread) | calls the device's methods (lifted) for each model; nothing it writes is read by the step (2026-11-10), but the draws it calls run on core 0 |
 | `exe:0x45e2f0` | 0 (game thread) | calls the lifted draw path; its writes read on core 0 (8 294 step-side reads, 2026-11-10) |
 | `exe:0x46cfc0` | 0 (game thread) | calls each item's lifted draw path and 0x4810b0 (its fades on core 1 already); its writes read by MGameGL's lighting (both sides) |
-| `exe:0x46d240` | 0 (game thread) | calls the devices' state methods and the batch's draw (lifted, core 0); the batch's vertices read by that draw |
+| `exe:0x46d240` | 0 (game thread) | calls the devices' state methods and the batch's draw (lifted, core 0); the batch's vertices read by that draw. In fast builds the vertices are made on core 1 (native_quads, D14, not Game HLE: docs/game/hle/exe/visibility.md « The native draw »), the depth tests and the state calls staying on core 0 |
 | `exe:0x477600` | 0 (game thread) | game logic under the step: its results read by its caller at once |
 | `exe:0x477700` | 0 (game thread) | its outputs (normal and height) read by the caller at once |
 | `exe:0x477830` | 0 (game thread) | out read by the caller at once |

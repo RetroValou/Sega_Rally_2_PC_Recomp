@@ -317,6 +317,203 @@ static void method_at(uint32_t s, uint32_t va)
     call_at(s, fn);
 }
 
+#ifdef SR2_NATIVE_QUADS
+/* 0x46d240's native draw (fast builds, docs/design.md D14; option `native_quads`, on by
+ * default; docs/game/hle/exe/visibility.md « The native draw »). On the game's thread, per
+ * entry, what decides the batch: each of its four vertices' depth as MGameGL 0x1000fa80 makes
+ * it (lane 2 of (x r0 + r3) + (y r1 + z r2), the matrix [BASE+0x12c68]), kept below the double
+ * at 0x49e010 and not below the one at 0x49533c (unordered refused, as the x87 compares); the
+ * batch's flush at 4 000 vertices and at the end through MGameD3D's draw path left as its
+ * routine leaves it (the vertex total, the result, the draw counter), its DrawIndexedPrimitive
+ * replaced by d3d_draw_gen_indexed. On the render thread, sq_gen: each kept quad's four
+ * 32-byte vertices, 0x1000fa80's 16 bytes, the entry's colour (+0x10), and the 12 bytes the
+ * batch's buffer holds there at the call (0x46d240 writes neither). Not written, unlike the
+ * lifted code: the batch's vertices in guest memory, the frame's scratch and the count's slot
+ * as the loop leaves them: read by nothing but the draw (traces equal). `quads_verify` (1):
+ * the lifted path, each of its draws' vertices and indices compared with sq_gen's. */
+#define SQ_MAX 1000u                            /* 4 000 vertices: the lifted batch's flush */
+typedef struct {
+    float M[16];
+    uint32_t quads, ni;
+} sq_head;
+typedef struct {
+    float xyz[3];
+    uint32_t color;
+    uint8_t rest[12];                           /* the buffer's bytes 0x14-0x1f */
+} sq_in;
+static struct {
+    int verify, vq;                             /* quads_verify; the quads kept so far */
+    uint32_t glb, vent[SQ_MAX];
+    float vM[16];
+    unsigned long calls, quads, bad;
+} sq = { -1, 0, 0, {0}, {0}, 0, 0, 0 };
+static uint8_t sq_payload[sizeof(sq_head) + SQ_MAX * 4 * sizeof(sq_in) + SQ_MAX * 6 * 2];
+
+static inline float sq_z(const float *M, float x, float y, float z)   /* 0x1000fa80's lane 2 */
+{
+    const float a = (float)((float)(x * M[2]) + M[14]);
+    const float b = (float)((float)(y * M[6]) + (float)(z * M[10]));
+    return (float)(a + b);
+}
+
+static void sq_vertex(const float *M, const sq_in *v, uint8_t *o)
+{
+    float r[4];
+    for (int k = 0; k < 4; k++) {               /* as dev_fa80 (MGameGL/device.c) */
+        const float a = (float)((float)(v->xyz[0] * M[k]) + M[12 + k]);
+        const float b = (float)((float)(v->xyz[1] * M[4 + k]) + (float)(v->xyz[2] * M[8 + k]));
+        r[k] = (float)(a + b);
+    }
+    memcpy(o, r, 16), memcpy(o + 16, &v->color, 4), memcpy(o + 20, v->rest, 12);
+}
+
+static void sq_gen(const void *payload, uint8_t *out, uint32_t nv)   /* on the render thread */
+{
+    const sq_head *h = payload;
+    const sq_in *v = (const sq_in *)(const void *)(h + 1);
+    for (uint32_t k = 0; k < 4 * h->quads && k < nv; k++)
+        sq_vertex(h->M, v + k, out + 32 * k);
+    memcpy(out + (size_t)nv * 32, v + 4 * h->quads, (size_t)h->ni * 2);
+}
+
+/* the payload of the q quads of ents (their entries' vertices) in the batch at buf */
+static uint32_t sq_fill(const float *M, const uint32_t *ents, uint32_t q, uint32_t buf)
+{
+    sq_head *h = (sq_head *)(void *)sq_payload;
+    sq_in *v = (sq_in *)(void *)(h + 1);
+    memcpy(h->M, M, 64);
+    h->quads = q, h->ni = 6 * q;
+    for (uint32_t j = 0; j < q; j++)
+        for (uint32_t k = 0; k < 4; k++) {
+            const uint32_t s = ents[j] + 0x20u * k;
+            sq_in *d = &v[4 * j + k];
+            memcpy(d->xyz, (const void *)ADDR(s), 12);
+            d->color = MEM32(s + 0x10);
+            memcpy(d->rest, (const void *)ADDR(buf + 0x80u * j + 0x20u * k + 0x14u), 12);
+        }
+    memcpy(v + 4 * q, (const void *)ADDR(buf + 0x1F400u), (size_t)h->ni * 2);
+    return (uint32_t)(sizeof *h + (size_t)q * 4 * sizeof *v + (size_t)h->ni * 2);
+}
+
+/* the bases: MGameGL's device ([self]: +0xe8 0x1000fa80, +0x100 0x10003e30) and MGameD3D's
+ * ([self+4]: +0xc4 the draw hook 0x10005170, +0xb8 0x10004fe0); 0 when not those */
+static int sq_bases(uint32_t self, uint32_t *glb, uint32_t *d3b)
+{
+    const uint32_t gvt = MEM32(MEM32(self)), g = MEM32(gvt + 0xE8) - 0xFA80u;
+    if (MEM32(gvt + 0x100) != g + 0x3E30u)
+        return 0;
+    const uint32_t dvt = MEM32(MEM32(self + 4)), d = MEM32(dvt + 0xC4) - 0x5170u;
+    if (MEM32(dvt + 0xB8) != d + 0x4FE0u)
+        return 0;
+    *glb = g, *d3b = d;
+    return 1;
+}
+
+static int sq_verify_on(void)
+{
+    if (sq.verify < 0)
+        sq.verify = hal_option("quads_verify", 0) != 0;
+    return sq.verify;
+}
+
+/* the batch drawn: the draw hook's bookkeeping as hle_5170 leaves it, the vertices made on the
+ * render thread */
+static void sq_flush(uint32_t D, const float *M, const uint32_t *ents, uint32_t q, uint32_t buf)
+{
+    const uint32_t bytes = sq_fill(M, ents, q, buf), nv = 4 * q, ni = 6 * q;
+    MEM32(D + 0x12764u) += ni;
+    d3d_draw_gen_indexed(4, MEM32(D + 0x1121Cu), nv, ni, sq_gen, sq_payload, bytes);
+    MEM32(D + 0x11FC4u) = 0;
+    MEM32(D + 0x12D64u) += 1;
+}
+
+/* the loop natively, or 0 (nothing written): the lifted loop then */
+static int sq_loop(uint32_t self, uint32_t F)
+{
+    if (sq_verify_on() || !GFX_NATIVE_ON("native_quads"))
+        return 0;
+    uint32_t glb, D;
+    if (!sq_bases(self, &glb, &D))
+        return 0;
+    const uint32_t hb = D + 0x17040u;
+    if (MEM32(hb + 0x1634u) || MEM32(D + 0x1121Cu) != 0x1E2u || MEM32(MEM32(D + 0x12564u)) != dx6_device_vtable() ||
+        dx6_recording() || (!MEM32(hb + 0x1F9Cu) && MEM32(hb + 0x142Du) && MEM32(hb + 0x1448u)))
+        return 0;                               /* an overlay, another format, another device, the hook's debug text */
+    static uint32_t ents[SQ_MAX];
+    float M[16];
+    memcpy(M, (const void *)ADDR(MEM32(glb + 0x12C68u)), 64);
+    const double far_z = hle_f(0x49E010u), near_z = hle_f(0x49533Cu);
+    const uint32_t buf = MEM32(self + 0x5670u), cnt = MEM32(F + 0x54);
+    uint32_t lp = MEM32(F + 0x44), q = 0;
+    int tested = 0;
+    for (uint32_t i = 0; (int32_t)i < (int32_t)cnt; i++) {
+        const uint32_t e = MEM32(lp);
+        lp += 4;
+        if (!e)
+            continue;
+        int keep = 1;
+        for (uint32_t k = 0; k < 4 && keep; k++) {
+            const uint32_t s = e + 0x20u * k;
+            const double z = sq_z(M, hle_f32(s), hle_f32(s + 4), hle_f32(s + 8));
+            tested = 1;
+            keep = z < far_z && z >= near_z;
+        }
+        if (!keep)
+            continue;
+        ents[q++] = e;
+        if (q == SQ_MAX)
+            sq_flush(D, M, ents, q, buf), q = 0;
+    }
+    if (q)
+        sq_flush(D, M, ents, q, buf);
+    if (tested)
+        hle_x87_clear_from(7);                  /* as the lifted loop's compares leave the x87 stack */
+    MEM32(F + 0x44) = lp, MEM32(F + 0x1c) = 0, MEM32(F + 0x10) = 0, MEM32(F + 0x14) = 0;
+    MEM32(F + 0x18) = MEM32(self), MEM32(F + 0x54) = 0;
+    g_ebp = buf;
+    static unsigned long calls;
+    if (!(calls++ & 4095))
+        fprintf(stderr, "[hle] exe 0x46d240: %lu native draws of the scene list's quads\n", calls);
+    return 1;
+}
+
+/* quads_verify: the lifted loop's kept entries, and each of its draws against sq_gen */
+static void sq_verify_begin(uint32_t self)
+{
+    uint32_t D;
+    sq.vq = 0;
+    if (!sq_bases(self, &sq.glb, &D))
+        sq.glb = 0;
+    else
+        memcpy(sq.vM, (const void *)ADDR(MEM32(sq.glb + 0x12C68u)), 64);
+}
+
+static void sq_verify_keep(uint32_t e)
+{
+    if (sq.vq < (int)SQ_MAX)
+        sq.vent[sq.vq] = e;
+    sq.vq++;
+}
+
+static void sq_verify_draw(uint32_t buf, uint32_t nv, uint32_t ni)
+{
+    static uint8_t out[SQ_MAX * 128 + SQ_MAX * 12];
+    const uint32_t q = (uint32_t)sq.vq;
+    int bad = !sq.glb || q > SQ_MAX || nv != 4 * q || ni != 6 * q;
+    if (!bad) {
+        sq_fill(sq.vM, sq.vent, q, buf);
+        sq_gen(sq_payload, out, nv);
+        bad = memcmp(out, (const void *)ADDR(buf), (size_t)nv * 32) != 0 ||
+              memcmp(out + (size_t)nv * 32, (const void *)ADDR(buf + 0x1F400u), (size_t)ni * 2) != 0;
+    }
+    sq.calls++, sq.quads += q, sq.bad += bad;
+    if ((bad && sq.bad <= 8) || !(sq.calls & (sq.calls - 1)))
+        fprintf(stderr, "[hle] quads_verify: %lu draws, %lu quads, %lu differ%s\n", sq.calls, sq.quads, sq.bad,
+                bad ? " (this one)" : "");
+    sq.vq = 0;
+}
+#endif
+
 /* exe:0x46d240 (ecx the draw object [0x50b110]; list, f, a, flags, count), thiscall ret 0x14,
  * from 0x452570 once a frame: the scene list's quads. Spec: docs/game/hle/exe/visibility.md.
  * The state calls before and after as the lifted code makes them; each of the count entries
@@ -377,6 +574,10 @@ static int hle_46d240(void)
     MEM32(F - 4) = 8, MEM32(F - 8) = 0x1E2u, MEM32(F - 0xc) = o;
     method_at(F - 0xc, MEM32(g_edx + 0x94));
     /* the loop */
+#ifdef SR2_NATIVE_QUADS
+    if (sq_loop(self, F))
+        goto after;
+#endif
     const uint32_t buf = MEM32(self + 0x5670u), dev = MEM32(self);
     g_ebp = buf, g_ecx = dev;
     MEM32(F + 0x1c) = buf + 0x1F400u;
@@ -387,6 +588,10 @@ static int hle_46d240(void)
     g_edi = buf;
     const double far_z = hle_f(0x49E010u), near_z = hle_f(0x49533Cu);
     int x87 = 0;
+#ifdef SR2_NATIVE_QUADS
+    if (sq.verify)
+        sq_verify_begin(self);
+#endif
     if ((int32_t)cnt > (int32_t)g_ebx) {
         MEM32(F + 0x1c) = cnt;
         int first = 1;
@@ -455,11 +660,19 @@ static int hle_46d240(void)
                         MEM32(g_edi + 0x10) = g_edx;
                         g_edi += 0x20, g_ebx += 0x20;
                     }
+#ifdef SR2_NATIVE_QUADS
+                    if (sq.verify)
+                        sq_verify_keep(MEM32(MEM32(F + 0x44) - 4u));
+#endif
                     const uint32_t nv = MEM32(F + 0x10) + 4u, ni = MEM32(F + 0x14) + 6u;
                     MEM32(F + 0x14) = ni, MEM32(F + 0x10) = nv;
                     g_eax = nv, g_ebx = ni;
                     flags_cmp(nv, 0xFA0u);
                     if (nv >= 0xFA0u) {         /* the batch full: drawn */
+#ifdef SR2_NATIVE_QUADS
+                        if (sq.verify)
+                            sq_verify_draw(buf, nv, ni);
+#endif
                         o = MEM32(self + 4), g_eax = o, g_edx = MEM32(o);
                         MEM32(F - 4) = ni, MEM32(F - 8) = buf + 0x1F400u, MEM32(F - 0xc) = nv;
                         MEM32(F - 0x10) = buf, MEM32(F - 0x14) = o;
@@ -482,6 +695,10 @@ static int hle_46d240(void)
         g_edx = MEM32(F + 0x10);
         hle_flags_test(g_edx);
         if (g_edx) {                            /* the rest of the batch */
+#ifdef SR2_NATIVE_QUADS
+            if (sq.verify)
+                sq_verify_draw(buf, g_edx, MEM32(F + 0x14));
+#endif
             g_ecx = MEM32(F + 0x14);
             o = MEM32(self + 4), g_eax = o, g_edi = MEM32(o);
             MEM32(F - 4) = g_ecx, MEM32(F - 8) = buf + 0x1F400u, MEM32(F - 0xc) = g_edx;
@@ -490,6 +707,9 @@ static int hle_46d240(void)
             method_at(F - 0x14, MEM32(g_edi + 0xC4));
         }
     }
+#ifdef SR2_NATIVE_QUADS
+after:
+#endif
     /* the state calls after */
     o = MEM32(0x50B118u), g_eax = o, g_edx = MEM32(o);
     MEM32(F - 4) = 0x508608u, MEM32(F - 8) = o;

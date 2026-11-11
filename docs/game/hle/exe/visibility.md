@@ -48,6 +48,33 @@ zeroes st(7)) as the lifted code leaves them.
 
 **Calls**: 1 a frame. **Check** ✅: arcade 6 798, SALU 8 522, champ10_1 18 547 calls, 0 differ; GAMEHLE=1 probe, menus, arcade, SALU, champ10_1 traces and shots identical to the fast baselines, gate 1 (2026-11-11, traces/w3c_*, w3f_*). The first check (traces/w2c_*) differed in 40 % of the calls: the count's argument slot, reused as the quads' counter, lies outside the window the check puts back, so its second run read a rewritten count; named by hle_touch since.
 
+
+### The native draw (fast builds, docs/design.md D14, 2026-11-11) ✅
+
+Option `native_quads` (on by default in fast builds; src/hle/exe/visibility.c `sq_loop`). The state
+calls before and after stay as the shim makes them. In between, on the game's thread, per entry:
+its four vertices' depth as MGameGL 0x1000fa80 makes it (lane 2 of (x r0 + r3) + (y r1 + z r2), the
+matrix [MGameGL+0x12c68], each operation rounded to float), kept below the float at 0x49e010 and
+not below the one at 0x49533c (unordered refused); the kept entries listed; at 4 000 vertices and at
+the end the batch drawn through MGameD3D's draw path as its routine (hle_5170) leaves memory (the
+vertex total [+0x12764] += the index count, the result [+0x11fc4] = 0, the draw counter
+[+0x12d64] + 1), its DrawIndexedPrimitive replaced by `d3d_draw_gen_indexed`. On the render thread
+(`sq_gen`): each vertex's 16 bytes through the matrix, the entry's colour (+0x10), and the 12 bytes
+the batch's buffer holds at that slot at the call (0x46d240 writes neither), then the buffer's
+indices. Taken only when [self] is MGameGL's device (+0xe8 0x1000fa80, +0x100 0x10003e30) and
+[self+4] MGameD3D's (+0xc4 0x10005170, +0xb8 0x10004fe0), the format 0x1e2, no overlay or debug text
+of sr2-patcher's hook, src/dx6's own device and no ddraw record (as the grid pass, grid.c). Not
+written, unlike the lifted code: the batch's vertices in guest memory, the frame's scratch and the
+count's slot as the loop leaves them: read by nothing but the draw (traces equal below).
+
+**Proof** (Linux, fast build): `quads_verify` (the lifted path, each of its draws' vertices and
+indices against sq_gen's): arcade 4 096+ draws, champ10_1 8 192+ draws (558 527 quads), **0 differ**
+(traces/sqv_*). Native: probe 7/7, menus 9/9, arcade 5/5, champ10_1 6/6, SALU 5/5 shots and
+traces identical to vdf_*, gate 1 24/24 (traces/sqf_*). PC instructions of the game thread
+(champ10_1, the Vita's -O2 flags, generated/study/opt2/vd1 → sq1): hle_46d240 1 308 → 412 M,
+gl_method_at 992 → 627 M: −1 262 M, ~−2.5 % (the whole run −5.1 %, the rest run-to-run noise in
+functions not touched).
+
 ## `exe:0x47bed0` — the scene drawn
 
 **Computes** ✅ (the check below; read on the patched exe's lifted code,
