@@ -223,6 +223,16 @@ static void DirectDrawEnumerateA(void)                   /* (cb(guid, descriptio
     RET(DD_OK, 2);
 }
 
+uint32_t dx6_device_vtable(void)                /* src/hle/gfx_native.h */
+{
+    return vt_dev;
+}
+
+int dx6_recording(void)
+{
+    return !dxrec_off && dxrec_on();
+}
+
 static const win32hle_shim dx6_exports[] = {
     { "DirectDrawCreate", DirectDrawCreate },
     { "DirectDrawEnumerateA", DirectDrawEnumerateA },

@@ -77,6 +77,14 @@ static recomp_func_t icall_fn4(uint32_t va)
     return f;
 }
 
+/* fnstsw ax after an x87 compare of st0 = a with b, as the lift writes it: ax's C0/C2/C3
+ * bits (less 0x0100, equal 0x4000, unordered 0x4500), the TOP field left zero */
+static inline uint32_t fnstsw_ax(uint32_t eax, double a, double b)
+{
+    const int c = FPU_CMP(a, b);
+    return (eax & 0xFFFF0000u) | (c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u);
+}
+
 static inline void flags_add(uint32_t a, uint32_t b)
 {
     g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = b, g_flag_cf = (uint32_t)(a + b < a);

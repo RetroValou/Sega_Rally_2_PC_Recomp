@@ -37,6 +37,16 @@ after a change.
    one state merged) and lever 3 (more frozen: lit meshes refused on probation, the store recycled);
    the frame pacing (catch-up) rewrite; pcrecomp's lighter calls (B3).
 
+## NEXT — the slow frames' plan, steps 1-2 done on Linux (2026-11-11)
+
+study/vita-optimisation.md « Steps 1 and 2 of the slow-frames plan ». Left, in order:
+1. A console bench of this build (diagnostics hot probe + bench, champ10_1) against run16: courses
+   1 and 2, dx6_draw_ns, the new routines' own time; a release bench too (item 5 below).
+2. Step 2b: the grid passes' MGameGL +0x70 (0x1000e710, 0x1000e500 and the builders 0x1000e040,
+   e1e0, e370, e430) natively, then their vertices on core 1 (as the sprites); the strip 0x425170.
+3. `gl_method_at`'s cost per call (MGameGL/device.c), now on the scene walk's path.
+4. Step 3 of the plan: pcrecomp's lighter calls (B3).
+
 ## NOW — the readable layer (owner, 2026-11-09; D15, docs/readable-layer.md §5)
 
 1. Kernels, leaves first: the matrix and `0x477700` done (2026-11-09); next `0x478390`

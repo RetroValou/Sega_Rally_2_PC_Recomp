@@ -41,12 +41,27 @@ static inline int hle_trace_only(uint32_t va)
 /* a routine names the memory it writes outside the stack before writing it
  * (the check puts it back and compares it); nothing in a normal build */
 #define hle_touch(a, n) ((void)0)
+/* the routine of an entry address: a hash of the table (256 slots, open addressing) made
+ * when the module is loaded, instead of a scan of the whole table at each call (with ~30
+ * routines the scan was 1.5 % of the game thread's instructions, the PC's perf count of
+ * 2026-11-11); the same routine either way */
+#define HLE_SLOT(va) (((uint32_t)(va) * 2654435761u) >> 24)
 #define HLE_DISPATCH(name, module)                                              \
+    static const hle_entry *hle_slot_[256];                                     \
+    __attribute__((constructor)) static void hle_slots_make_(void)              \
+    {                                                                           \
+        for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0]; i++) { \
+            uint32_t k = HLE_SLOT(hle_table[i].va);                             \
+            while (hle_slot_[k])                                                \
+                k = (k + 1) & 255;                                              \
+            hle_slot_[k] = &hle_table[i];                                       \
+        }                                                                       \
+    }                                                                           \
     int name(uint32_t va)                                                       \
     {                                                                           \
-        for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0]; i++)   \
-            if (hle_table[i].va == va)                                          \
-                return hle_table[i].native();                                   \
+        for (uint32_t k = HLE_SLOT(va); hle_slot_[k]; k = (k + 1) & 255)        \
+            if (hle_slot_[k]->va == va)                                         \
+                return hle_slot_[k]->native();                                  \
         return 0;                                                               \
     }
 #else

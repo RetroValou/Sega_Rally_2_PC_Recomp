@@ -17,7 +17,7 @@ estimate); measured weight and gain are in the registry.
 
 | module | pages |
 |---|---|
-| exe | [terrain](exe/terrain.md), [matrix](exe/matrix.md), [visibility](exe/visibility.md), [crt](exe/crt.md), [grid](exe/grid.md), [objects](exe/objects.md), [fade](exe/fade.md), [sprites](exe/sprites.md) |
+| exe | [terrain](exe/terrain.md), [matrix](exe/matrix.md), [visibility](exe/visibility.md), [crt](exe/crt.md), [grid](exe/grid.md), [objects](exe/objects.md), [fade](exe/fade.md), [sprites](exe/sprites.md), [collide](exe/collide.md) |
 | MGameGL | [lighting](MGameGL/lighting.md), [cull](MGameGL/cull.md), [mesh](MGameGL/mesh.md), [widescreen](MGameGL/widescreen.md) (sr2-patcher) |
 | MGameD3D | [draw](MGameD3D/draw.md) (sr2-patcher) |
 | MGInput | [pad](MGInput/pad.md) |

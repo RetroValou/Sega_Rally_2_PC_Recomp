@@ -33,6 +33,8 @@
 #include "exe/fade.c"
 #include "exe/sprites.c"
 #include "exe/particles.c"
+#include "exe/collide.c"
+#include "exe/objview.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -57,6 +59,11 @@ static const hle_entry hle_table[] = {
     {0x00479990u, hle_479990, sub_00479990},
     {0x0046CFC0u, hle_46cfc0, sub_0046CFC0},
     {0x0045E2F0u, hle_45e2f0, sub_0045E2F0},
+    {0x0046D240u, hle_46d240, sub_0046D240},
+    {0x0047BED0u, hle_47bed0, sub_0047BED0},
+    {0x0047C050u, hle_47c050, sub_0047C050},
+    {0x00477600u, hle_477600, sub_00477600},
+    {0x0045A310u, hle_45a310, sub_0045A310},
     {0x00491670u, hle_491670, sub_00491670},
     {0x004810B0u, hle_4810b0, sub_004810B0},
     {0x00454CF0u, hle_454cf0, sub_00454CF0},

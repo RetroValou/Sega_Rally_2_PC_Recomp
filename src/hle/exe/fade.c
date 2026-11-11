@@ -4,14 +4,6 @@
  * compiled alone (src/hle/README.md « Files »). */
 #include "../../game/color.c"   /* the kernels (readable layer) */
 
-/* fnstsw ax after an x87 compare, as the lift writes it: ax's C0/C2/C3 bits
- * (less 0x0100, equal 0x4000, unordered 0x4500), the TOP field left zero */
-static inline uint32_t fnstsw_ax(uint32_t eax, double a, double b)
-{
-    const int c = FPU_CMP(a, b);
-    return (eax & 0xFFFF0000u) | (c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u);
-}
-
 /* exe:0x491670 (c0, c1, t), cdecl: the two packed colours' red, green and
  * blue fields (c & 0xff0000, 0xff00, 0xff), c1's minus c0's converted to
  * float (cvtsi2ss: exact, under 2^24), times t, back to integers (cvtss2si),

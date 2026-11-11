@@ -164,8 +164,44 @@ void d3d_texture_handle(uint32_t handle, uint32_t surface)
         handle_surf[handle] = surface;
 }
 
+#ifdef SR2_FAST_INACCURACY
+#if defined(__ARM_NEON) || defined(__ARM_NEON__)
+#include <arm_neon.h>
+#else
+#include "../hle/neon_emu.h"                    /* the same lanes in plain C: the PC's traces test this path */
+#endif
+/* every element 0 or 2^-40 <= |x| <= 2^40 (no NaN, no infinity): each product then is 0
+ * or at least 2^-80, a multiple of 2^-103, and so is every partial sum; nothing nears
+ * the denormals NEON flushes to zero, and its default NaN never arises */
+static int mul_neon_ok(const float *m)
+{
+    for (int k = 0; k < 16; k++) {
+        const float x = fabsf(m[k]);
+        if (x != 0.0f && !(x >= 0x1p-40f && x <= 0x1p40f))
+            return 0;
+    }
+    return 1;
+}
+#endif
+
 static void mul(const float *a, const float *b, float *r)       /* r = a x b, 4x4 row-major */
 {
+#ifdef SR2_FAST_INACCURACY
+    /* a row of r at once: ((a0 b0 + a1 b1) + a2 b2) + a3 b3 over b's rows, each product
+     * and sum one IEEE single operation as the scalar loop's (vmul, vadd: no fused
+     * multiply-add), so the same bits under mul_neon_ok's guard. Two products a draw. */
+    if (mul_neon_ok(a) && mul_neon_ok(b)) {
+        const float32x4_t b0 = vld1q_f32(b), b1 = vld1q_f32(b + 4), b2 = vld1q_f32(b + 8), b3 = vld1q_f32(b + 12);
+        for (int i = 0; i < 4; i++) {
+            float32x4_t t = vmulq_n_f32(b0, a[4 * i]);
+            t = vaddq_f32(t, vmulq_n_f32(b1, a[4 * i + 1]));
+            t = vaddq_f32(t, vmulq_n_f32(b2, a[4 * i + 2]));
+            t = vaddq_f32(t, vmulq_n_f32(b3, a[4 * i + 3]));
+            vst1q_f32(r + 4 * i, t);
+        }
+        return;
+    }
+#endif
     for (int i = 0; i < 4; i++)
         for (int j = 0; j < 4; j++)
             r[4 * i + j] = a[4 * i] * b[j] + a[4 * i + 1] * b[4 + j] + a[4 * i + 2] * b[8 + j] + a[4 * i + 3] * b[12 + j];

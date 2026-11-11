@@ -19,3 +19,30 @@ What the routines compute ([how to read these pages](../README.md)).
 **Check** ✅: check champ10_1 95 502 calls, 0 differ
 
 **Gain**: console ❓
+
+## `exe:0x45a310` — an object's view check
+
+**Computes** ✅ (the check below; read on the patched exe's lifted code,
+2026-11-11) — `(ecx the object; p, q, a third argument)`, thiscall, `ret 0xc`, a method
+(slot 5 of the vtable at 0x49dae8), under the step: ~72 calls a frame in champ10_1's
+second race only (the hot probe's tags, traces/tg_champ2). The frame: `sub esp, 0x40`,
+three pushes.
+- `d = p − the object's +0x30` (0x46b730: three SSE subtractions; p's fourth word kept
+  as the fourth lane), its three floats copied through the x87 and normalized by
+  0x46b770 (four lanes: each scaled by the SSE estimate `rsqrtps` of its lane of
+  `((x²+y²)+z², (y²+z²)+x², (z²+x²)+y², (w²+x²)+x²)`; the fourth lane is a stack word
+  never written here).
+- `dot(n, q)` (0x46b670, x87: `(n.z q.z) + ((n.y q.y) + (n.x q.x))`) times the float
+  at 0x49db34, stored to float (into p's argument slot) and converted by 0x46b660
+  (`cvtss2si`, rounded to nearest as the lift has it): the object's +0x74.
+- Unless the race block's +0x38 is 5 or 6: `|p − the object's +0x30|` (0x46b730, then
+  0x46b7a0: `√((z²) + ((y²) + (x²)))`, x87) against `[[0x50afdc]+0x88]`; above it
+  (ordered): the object's +0x2c = (its old value with `[0x4a1728]`'s bits cleared) |
+  0x20000, eax 1. Otherwise eax 0.
+
+**The shim** (src/hle/exe/objview.c): the five callees inlined, each leaving the
+registers, xmm and frames as its lifted code (exe_shim.h `vec3_at` for 0x46b730); the
+x87: 0x46b670 and 0x46b7a0 each go three deep and come back balanced, so st(5)..st(7)
+end zero.
+
+**Calls**: 72 a frame in the second race. **Check** ✅: champ10_1 497 155 calls, 0 differ (arcade and SALU have none); GAMEHLE=1 probe, menus, arcade, SALU, champ10_1 traces and shots identical to the fast baselines, gate 1 (2026-11-11, traces/w3c_*, w3f_*).

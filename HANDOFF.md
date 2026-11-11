@@ -292,6 +292,27 @@ async log, the check stall, the fades on core 1, the frame pacing (owner), graph
   scenarios, fast traces and shots identical, gate 1 (traces/rqe_*, rqf_*). The four levers of the
   copies/NEON pass are done or not needed (lever 3); none measured on the console yet.
 
+## 2026-11-11: steps 1 and 2 of the slow-frames plan (no console)
+
+The plan read from run16 (champ10_1; study/vita-optimisation.md « Steps 1 and 2 of the
+slow-frames plan »). Owner: « do steps 1 and 2 », no Vita bench. Measured on the PC by the game
+thread's instruction count (study/tools/perf_ins.py, the fast build at -O2 under perf): oi0 → oi3
+−3.2 %. Each change: GAMEHLE=check 0 differ over arcade, SALU, champ10_1 for its routines; fast
+probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_champ10_1, gate 1
+(traces/w1*, w3*, w4*). 44 of 80 Game HLE routines.
+- src/dx6: dxrec's arguments evaluated only while it records; the freeze tables' probes
+  prefetched from the frame before's draw order; `mul` in NEON (fast builds, a guard for the
+  same bits; slower on the PC through neon_emu.h).
+- MGameD3D 0x10005170 calls `d3d_draw` directly; new 0x10005dd0 (the world matrix → `d3d_transform`).
+- exe: 0x477600 with 0x4770b0 (the walls' edges, x87), 0x47bed0 (the scene walk, its exchange
+  sort native), 0x46d240 (the scene list's quads), 0x47c050 (the scene's nodes), 0x45a310 (race 2's
+  view check); MGameGL's 0x1000fa80/0x10003da0 natively for the last three (`gl_method_at`).
+- Every module's HLE dispatcher: a hash made at load instead of a scan (traces/w4f_*).
+- Not done: 1b (the fades left on core 0 are 6.9 %, ~0.05 ms), 2b (the grid passes' MGameGL +0x70
+  family, four builders: the next candidate). Console gain: to measure (the next bench against run16).
+- Check artefact found: an argument slot reused as scratch beyond the check's window must be
+  named by hle_touch (0x46d240's count: traces/w2c_* differed, w3c_* do not).
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

@@ -1197,3 +1197,60 @@ the sprite pass's copies (~200 items, a few KB).
 done (71c08aa, traces/nvc_*, nvf_*), lever 1 done (`lit_direct`, c6a5c88, traces/ldf_*, ldp_*
 with the array poisoned), lever 4 done (pcrecomp PCR-41, traces/rqe_*, rqf_*), lever 3 not needed
 since lever 1 removes light_still's compare on the deferred draws. None measured on the console.
+
+## Steps 1 and 2 of the slow-frames plan, without the console (2026-11-11) ✅ on Linux / 🔶 on the console
+
+The plan (from run16, champ10_1): course 1's dense part 20.9 ms a frame (97 % over 16.67 ms),
+course 2 in the rain 23.1 ms mean, 20.2 p50 (89 %), the flat sections 15.9 ms (31 %).
+Step 1: course 1 (the draw path, the fades, the scene walk's routines); step 2: course 2
+(its step's +1.4 ms, the grid and strip passes' native draws, MGameGL's small methods).
+The owner had no console: every change is proved on Linux (check, traces, shots, gate 1) and
+weighed by **the PC's instruction count** (below), not by time.
+
+**The PC's instruction count** (`study/tools/perf_ins.py`): the fast build at the Vita's -O2
+(`build/linux_perf`: LIFTOPT=-O2, HOSTOPT='-O2 -fno-strict-aliasing'), champ10_1 with the render
+thread on (SR2_GFX_THREAD=1, as the Vita) under `perf record -e instructions:u -c 100000`; the
+game thread's samples summed by function. The game thread mostly waits for llvmpipe on the PC,
+so its time says little; its instructions are what the Cortex-A9 would execute (an in-order
+core: its time follows them more closely than a PC's does) 🔶. The harness (the trace writer,
+the lockstep clock's spin) is listed apart. Runs: generated/study/opt2/oi0 (before), oi1 (step
+1a), oi3 (all below; window markers: race 2 is where 0x45a310 runs).
+
+| change | where | PC instructions, game thread |
+|---|---|--:|
+| 1a: dxrec's arguments not evaluated when not recording (src/dx6 dx6.h `dxrec_line`) | every DirectX call | rec_file + dxrec −480 M |
+| 1a: MGameD3D 0x10005170 calls `d3d_draw` directly, new routine 0x10005dd0 (SetTransform → `d3d_transform`) | ~200 draws and ~200 matrices a frame | −1 070 M (the two wrappers, the import lookups and shims) |
+| 1a: the freeze tables' next probes prefetched from the frame before's draw order (freeze.c `fz_prefetch_next`) | each draw | (cache misses: not seen in a count) |
+| 1a: `mul` (src/dx6's 4x4 product, two a draw) in NEON in fast builds, the same bits under a guard (`mul_neon_ok`) | each draw | +727 M on the PC (lane by lane in neon_emu.h); 4 lanes an instruction on the Vita 🔶 |
+| 1c: exe 0x477600 with 0x4770b0 (the walls' edges, x87) | ~100 calls a frame, race 1 and 2 | −1 115 M |
+| 1c: exe 0x47bed0 (the scene walk's exchange sort natively) | 1 a frame, ~100 entries | −1 188 M |
+| 1c: exe 0x46d240 (the scene list's quads, 0x1000fa80 natively) | 1 a frame | −280 M (and 0x1000fa80's calls) |
+| 1c / 2c: exe 0x47c050 (the scene's nodes, 0x1000fa80 and 0x10003da0 natively) | ~20 a frame, recursive | −270 M, its methods' lookups |
+| 2a: exe 0x45a310 (an object's view check, race 2's step only) with five helpers | 72 a frame in race 2 | −300 M |
+| the HLE dispatcher: a hash made at load instead of a scan of the table | every HLE call | (w4: to count) |
+
+Whole run: oi0 → oi3 −3.2 % of the game thread's instructions (the race-1 window), with
+`mul`'s PC penalty in it. MGameGL's device methods now run through `gl_method_at` for 0x46d240
+and 0x47c050: the count moved from the lifted 0x1000fa80/0x10003da0 (−622 M) to it
+(+1 150 M); its own cost per call is to look at (MGameGL/device.c) 🔶.
+
+**Step 1b, the fades:** not changed. champ10_1 (w1f): 228 612 handed over, 15 688 made on core 0
+(6.9 %: 11 809 for meshes drawn unfrozen, 2 633 at loads, 1 114 newly frozen); at ~0.3 µs a
+vertex on the console that is ~0.05 ms a frame in course 1. Making them in the job's copy on
+core 1 (as `fd_apply` does for lit draws) would save that much at most: not worth the risk now.
+
+**Step 2b, the native draws of the strip and grid passes:** not done. The grid passes' items go
+through MGameGL's +0x70 (0x1000e710 → 0x1000e500, then one of four builders 0x1000e040, e1e0,
+e370, e430, each ~100 SSE instructions): a native draw needs all four, written and checked, and
+the vertices made on core 1 from a snapshot (as the sprites). On the PC, race 2's window:
+0x1000e040 1.1 %, 0x1000e500 0.6 %, 0x1000f370 0.6 % of the game thread. The next candidate.
+
+**Checks** (GAMEHLE=check): every new routine 0 differ over arcade, SALU and champ10_1 (the only
+known differences remain 0x46cfc0's 653 and 0x454cf0's « ecx only »); fast builds: probe, menus,
+arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_champ10_1, gate 1 24/24 (traces/w1*,
+w3*, w4*). One check artefact found: an argument slot a routine reuses as scratch beyond
+[esp-0x30, esp+0x10) must be named by hle_touch, or the check's second run reads it rewritten.
+
+**To measure on the console** (the next bench, sr2_diag of this commit against run16): course 1
+and 2's frame times, dx6_draw_ns, and the hot probe's own time of 0x47bed0, 0x46d240, 0x47c050,
+0x477600, 0x45a310, MGameD3D 0x10005dd0.

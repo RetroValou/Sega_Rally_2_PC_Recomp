@@ -1,4 +1,5 @@
-/* MGameD3D/draw.c — sr2-patcher's indexed-draw hook (0x10005170; MIT, its .sr2 section).
+/* MGameD3D/draw.c — sr2-patcher's indexed-draw hook (0x10005170; MIT, its .sr2 section),
+ * the world matrix's setter (0x10005dd0).
  * Part of MGameD3D_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
 
@@ -47,15 +48,24 @@ static int hle_5170(void)
     MEM32(E - 0x28) = RECOMP_RETADDR;
     g_esi = flags, g_eax = fvf, g_ecx = dev, g_edx = MEM32(dev), g_esp = E - 0x28;
     g_flag_k = FK_ADD, g_flag_a = acc - a5, g_flag_b = a5, g_flag_cf = (uint32_t)(acc < a5);   /* add ecx, eax */
-    recomp_func_t fn;
-    RECOMP_RESOLVE(va, fn);
-    if (!fn) {
-        fprintf(stderr, "[hle] MGameD3D 0x10005170: the device's +0x74 not found\n");
-        abort();                                /* the lifted code's icall would fail here as well */
+    if (MEM32(dev) == dx6_device_vtable() && !dx6_recording()) {
+        /* src/dx6's own device: its DrawIndexedPrimitive (dx6 dev_DrawIndexedPrimitive:
+         * d3d_draw of type 4, the format and arguments 2-5) without the import's lookup
+         * and shim; DD_OK, its 8 arguments and the return popped (stdcall) */
+        d3d_draw(4u, fvf, a2, a3, a4, a5);
+        g_eax = 0;
+        g_esp += 4u + 8u * 4u;
+    } else {
+        recomp_func_t fn;
+        RECOMP_RESOLVE(va, fn);
+        if (!fn) {
+            fprintf(stderr, "[hle] MGameD3D 0x10005170: the device's +0x74 not found\n");
+            abort();                            /* the lifted code's icall would fail here as well */
+        }
+        const uint32_t caller = g_cur_func;
+        fn();
+        g_cur_func = caller;
     }
-    const uint32_t caller = g_cur_func;
-    fn();
-    g_cur_func = caller;
     const uint32_t n = MEM32(B + 0x12D64u);
     hle_touch(B + 0x11FC4u, 4);
     hle_touch(B + 0x12D64u, 4);
@@ -65,5 +75,45 @@ static int hle_5170(void)
     g_flag_k = FK_INC, g_flag_a = n, g_flag_b = 1;     /* inc ecx: CF as the call left it */
     g_esi = esi0;                               /* pop esi; ret 0x14 */
     g_esp = E + 0x18;
+    return 1;
+}
+
+/* MGameD3D:0x10005dd0 (this, m) ret 8: the world matrix set. m null: the
+ * identity's 64 bytes at [BASE+0x11260] instead. Then the Direct3D device
+ * [BASE+0x12564]'s +0x64 (SetTransform: device, 1 WORLD, m), eax its
+ * result. ecx the device, edx its vtable, the flags of `test` on the
+ * argument m (the call leaves them). When the device is src/dx6's own (and
+ * no ddraw record runs) its method is called straight away: dx6
+ * dev_SetTransform with m not null is d3d_transform(1, m), DD_OK; else the
+ * method through its import, as the lifted code. */
+static int hle_5dd0(void)
+{
+    const uint32_t B = BASE_MGameD3D, E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t arg = MEM32(E + 8), m = arg ? arg : B + 0x11260u;
+    const uint32_t dev = MEM32(B + 0x12564u), vt = MEM32(dev);
+    const int own = vt == dx6_device_vtable() && !dx6_recording();
+    recomp_func_t fn = NULL;
+    if (!own) {
+        RECOMP_RESOLVE(MEM32(vt + 0x64), fn);
+        if (!fn)
+            return 0;                           /* the lifted code's icall fails the same way */
+    }
+    MEM32(E - 4) = m, MEM32(E - 8) = 1, MEM32(E - 0xc) = dev, MEM32(E - 0x10) = RECOMP_RETADDR;
+    g_eax = m, g_ecx = dev, g_edx = vt;
+    g_flag_k = FK_TEST, g_flag_a = arg, g_flag_b = arg, g_flag_cf = 0;
+    if (own) {
+        float f[16];
+        memcpy(f, (const void *)ADDR(m), sizeof f);
+        d3d_transform(1u, f);
+        g_eax = 0;
+    } else {
+        g_esp = E - 0x10;
+        const uint32_t caller = g_cur_func;
+        fn();
+        g_cur_func = caller;
+    }
+    g_esp = E + 0xc;                            /* the method's stdcall pops, then ret 8 */
     return 1;
 }

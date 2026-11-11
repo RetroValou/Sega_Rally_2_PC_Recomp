@@ -299,6 +299,29 @@ static void fz_reset(void)                       /* the game's thread: a stage l
     hal_gfx_job(fz_reset_job, &none, sizeof none);
 }
 
+/* The tables' cache misses (perf on the PC, champ10_1: the first probe of fz_tab, fz_fade and
+ * fz_src took ~40 % of d3d_draw's samples): a frame draws its meshes in nearly the order of the
+ * frame before, so each draw records where its probes start and asks the cache for the slots of
+ * the draw that followed it a frame ago. A prefetch changes no result. */
+#define FZ_SEQ 4096u
+static struct { uint32_t tab, fade, src; } fz_seq[2][FZ_SEQ];
+static uint32_t fz_seq_n, fz_seq_frame;
+
+static inline void fz_prefetch_next(uint32_t tab, uint32_t fade, uint32_t src)
+{
+    const uint32_t cur = fz_frame & 1;
+    if (fz_seq_frame != fz_frame)
+        fz_seq_frame = fz_frame, fz_seq_n = 0;
+    const uint32_t d = fz_seq_n++;
+    if (d + 1 >= FZ_SEQ)
+        return;
+    fz_seq[cur][d].tab = tab, fz_seq[cur][d].fade = fade, fz_seq[cur][d].src = src;
+    const uint32_t nt = fz_seq[cur ^ 1][d + 1].tab, nf = fz_seq[cur ^ 1][d + 1].fade, ns = fz_seq[cur ^ 1][d + 1].src;
+    __builtin_prefetch(&fz_tab[nt & (FZ_TAB - 1)]);
+    __builtin_prefetch(&fz_fade[nf & (FZ_FADE - 1)]);
+    __builtin_prefetch(&fz_src[ns & (FZ_SRC - 1)]);
+}
+
 /* the game's thread: what to do with this draw (fz_mode, fz_id) */
 /* `freeze_lit` (hal_option, 1 by default; the slow frames'
  * first lever): the lit meshes frozen too. MGameGL's lighting is deferred to
@@ -336,10 +359,16 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     if (!freeze_on())
         return;
     int lit_banned = 0;
+    const uint32_t lit_src = j->light ? dl.src + (verts - dl.lo) : 0;
+    {
+        const uint32_t kv = j->light ? lit_src : verts;
+        fz_prefetch_next((kv * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1), (kv * 2654435761u >> 11) & (FZ_FADE - 1),
+                         (kv * 2654435761u >> 13) & (FZ_SRC - 1));
+    }
     if (j->light) {
         if (!freeze_lit_on())
             return;
-        verts = dl.src + (verts - dl.lo);       /* the model's vertices the output array's copy came from */
+        verts = lit_src;                        /* the model's vertices the output array's copy came from */
         j->fz_v = verts;
         lit_banned = fz_src_banned(verts, vb);
     } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1)))

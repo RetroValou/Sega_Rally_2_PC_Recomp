@@ -93,4 +93,12 @@ void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const 
 void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n, int direct);
+/* src/dx6: the guest address of its Direct3D device's vtable (0 before DirectDraw is made);
+ * a method of a device with that vtable is src/dx6's own (dx6.c dev_*), which MGameD3D's
+ * routines call without the import's lookup and shim (MGameD3D/draw.c). Not a picture
+ * change: the same call, the same results. */
+uint32_t dx6_device_vtable(void);
+int dx6_recording(void);                        /* the ddraw record (dxrec.c) is on: go through the shims */
+void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni);
+void d3d_transform(uint32_t type, const float *m);
 #endif

@@ -49,6 +49,60 @@ weight   = "run7: 0.84 ms own, 4.15 ms with its callees a frame"
 gain     = "run23: 1.09 -> 0.73 ms a frame (the batch, e30_batch)"
 
 [[routine]]
+key      = "exe_46d240"
+va       = 0x46d240
+module   = "exe"
+origin   = "game"
+file     = "exe/visibility.c"
+spec     = "exe/visibility.md"
+name     = ""
+what     = "the scene list's quads, once a frame from 0x452570: each through the device's +0xe8 (MGameGL 0x1000fa80 natively), kept between two depths, colours copied, drawn in batches of 4 000 vertices"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls the devices' state methods and the batch's draw (lifted, core 0); the batch's vertices read by that draw"
+declines = ""
+check    = "arcade 6 798, SALU 8 522, champ10_1 18 547 calls: 0 differ (2026-11-11, traces/w3c_*; the count's slot, outside the check's window, named by hle_touch: without it the check's second run read a rewritten count, traces/w2c_*)"
+weight   = "PC instruction count (perf, champ10_1, fast -O2 build): 2.5 % of the game thread, 1.3 % more in 0x1000fa80 (2026-11-11, generated/study/opt2/oi0)"
+gain     = ""
+
+[[routine]]
+key      = "exe_47bed0"
+va       = 0x47bed0
+module   = "exe"
+origin   = "game"
+file     = "exe/visibility.c"
+spec     = "exe/visibility.md"
+name     = ""
+what     = "the scene drawn: its passes called as the lifted code calls them, the collected entries sorted by their object's +0xc natively (the same exchange, the same order)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls the scene's lifted passes and 0x46cfc0; the sorted entries read at once by 0x46cfc0"
+declines = ""
+check    = "arcade 8 867, SALU 9 261, champ10_1 20 994 calls: 0 differ (2026-11-11, traces/w3c_*)"
+weight   = "PC instruction count (perf, champ10_1, fast -O2 build): 2.6 % of the game thread, most of it the sort (2026-11-11, generated/study/opt2/oi0); console run16: 2.21 % of core 0's samples in race 1"
+gain     = ""
+
+[[routine]]
+key      = "exe_47c050"
+va       = 0x47c050
+module   = "exe"
+origin   = "game"
+file     = "exe/visibility.c"
+spec     = "exe/visibility.md"
+name     = ""
+what     = "the scene's tree of nodes collected into the draw list: each node's centre through the device's +0xe8 and its sphere tested by +0xf8 (MGameGL 0x1000fa80, 0x10003da0 natively), the visible ones listed, children recursively"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its list read at once by 0x47bed0's sort and 0x46cfc0's draws on core 0"
+declines = ""
+check    = "arcade 94 669, SALU 153 304, champ10_1 235 920 calls: 0 differ (2026-11-11, traces/w3c_*)"
+weight   = "console run16: 0.73 % of core 0's samples in champ10_1's race 1 (683 calls a second), plus its device methods' (0x10003da0 0.69 %, 0x1000fa80 0.36 %)"
+gain     = ""
+
+[[routine]]
 key      = "exe_452af0"
 va       = 0x452af0
 module   = "exe"
@@ -172,6 +226,42 @@ core_why = "eax the triangle found, read by the caller at once"
 declines = ""
 check    = "with its kernel: arcade 326 180, SALU 98 599, probe 9 697 calls: 0 differ (2026-11-09, traces/kwc_*)"
 weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_477600"
+va       = 0x477600
+module   = "exe"
+origin   = "game"
+file     = "exe/collide.c"
+spec     = "exe/collide.md"
+name     = ""
+what     = "a point and its radius against a list of outlines' edges (0x4770b0 each, x87): the deepest crossing's distance and normal kept"
+inlines  = [0x4770b0, 0x479bd0]
+kernel   = ""
+core     = 0
+core_why = "game logic under the step: its results read by its caller at once"
+declines = ""
+check    = "SALU 102 448, champ10_1 650 734 calls: 0 differ; arcade none (2026-11-11, traces/w3c_*)"
+weight   = "PC instruction count (perf, champ10_1, fast -O2 build): 0x4770b0 1.9 % and 0x477600 1.2 % of the game thread (2026-11-11, generated/study/opt2/oi0); console run16: 0.76 % + 0.54 % of core 0's samples in race 1"
+gain     = ""
+
+[[routine]]
+key      = "exe_45a310"
+va       = 0x45a310
+module   = "exe"
+origin   = "game"
+file     = "exe/objview.c"
+spec     = "exe/objects.md"
+name     = ""
+what     = "an object's view check (a method, class 0x49dae8): its +0x74 from the normalized direction to a point against another vector, and its distance to that point against a limit sets a flag bit"
+inlines  = [0x46b730, 0x46b770, 0x46b670, 0x46b660, 0x46b7a0]
+kernel   = ""
+core     = 0
+core_why = "under the step: eax read by its caller, the object's +0x2c and +0x74 read by game logic"
+declines = ""
+check    = "champ10_1 497 155 calls: 0 differ; arcade and SALU none (2026-11-11, traces/w3c_*)"
+weight   = "console run16: 0.78 % of core 0's samples in champ10_1's second race (72 calls a frame, the step only)"
 gain     = ""
 
 [[routine]]
@@ -674,8 +764,26 @@ kernel   = ""
 core     = 1
 core_why = "its DrawIndexedPrimitive is src/dx6's, whose job the render thread carries out; core 0 keeps the vertices' copy"
 declines = "overlay, debug text and 2D rescale draws"
-check    = "arcade 2 097 152 calls (46 203 declined), SALU 1 048 576: 0 differ (2026-11-05)"
+check    = "arcade 2 097 152 calls (46 203 declined), SALU 1 048 576: 0 differ (2026-11-05); with d3d_draw called directly: arcade 6 908 606, SALU 5 663 287, champ10_1 11 262 031 calls, 0 differ (2026-11-11, traces/w1c_*)"
 weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005dd0"
+va       = 0x10005dd0
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/draw.c"
+spec     = "MGameD3D/draw.md"
+name     = ""
+what     = "the world matrix set: the device's SetTransform(WORLD, m), m null the identity; src/dx6's own device called without the import's shim"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the device's matrix state is src/dx6's on the game's thread; the draws that read it copy it into their job"
+declines = "a device method that does not resolve (the lifted icall would fail too)"
+check    = "arcade 4 625 730, SALU 3 773 897, champ10_1 7 612 337 calls: 0 differ (2026-11-11, traces/w1c_*)"
+weight   = "run16 (console, diagnostics build): 1.30 % of core 0's samples in champ10_1's race 1, 6 690 calls a second"
 gain     = ""
 
 [[routine]]

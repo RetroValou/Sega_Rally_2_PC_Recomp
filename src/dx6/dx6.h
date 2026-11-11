@@ -81,7 +81,11 @@ uint32_t fvf_size(uint32_t fvf);
 /* dxrec.c */
 extern void (*dx6_now)(uint32_t *step, uint32_t *frame);
 int dxrec_on(void);
-void dxrec_line(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+void dxrec_line_(const char *fmt, ...) __attribute__((format(printf, 1, 2)));
+/* the record's line, its arguments evaluated only while it records: without
+ * SR2D_STEPS a hot method (SetTransform: 16 matrix words) reads nothing for it */
+extern int dxrec_off;                           /* 1 once known not to record (dxrec.c) */
+#define dxrec_line(...) do { if (!dxrec_off && dxrec_on()) dxrec_line_(__VA_ARGS__); } while (0)
 uint64_t dxrec_fnv(const void *p, uint32_t len, uint64_t h);
 uint64_t dxrec_fnv_vertices(const void *v, uint32_t n, uint32_t fvf);
 void dxrec_flush(void);

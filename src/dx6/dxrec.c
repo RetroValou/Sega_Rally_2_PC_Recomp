@@ -16,6 +16,7 @@ void (*dx6_now)(uint32_t *step, uint32_t *frame);    /* the harness's clock, whe
 static FILE *out;
 static uint32_t from_step, to_step, last_step = ~0u;
 static int tried;
+int dxrec_off;
 
 static FILE *rec_file(void)
 {
@@ -24,13 +25,16 @@ static FILE *rec_file(void)
         unsigned a, b;
         char path[600];
         tried = 1;
-        if (!steps || !dir || sscanf(steps, "%u:%u", &a, &b) != 2)
+        if (!steps || !dir || sscanf(steps, "%u:%u", &a, &b) != 2) {
+            dxrec_off = 1;
             return NULL;
+        }
         from_step = a;
         to_step = b;
         snprintf(path, sizeof path, "%s/ddraw.txt", dir);
         if (!(out = fopen(path, "w"))) {
             fprintf(stderr, "[dx6] cannot write %s\n", path);
+            dxrec_off = 1;
             return NULL;
         }
         setvbuf(out, NULL, _IOFBF, 1 << 20);
@@ -49,12 +53,10 @@ int dxrec_on(void)
     return s >= from_step && s <= to_step;
 }
 
-void dxrec_line(const char *fmt, ...)
+void dxrec_line_(const char *fmt, ...)
 {
     uint32_t s = 0, f = 0;
     va_list ap;
-    if (!dxrec_on())
-        return;
     if (dx6_now)
         dx6_now(&s, &f);
     if (s != last_step) {       /* the run ends with _exit: flush each finished step */
