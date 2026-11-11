@@ -443,6 +443,11 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   Vita diagnostics package of 894298a (hot probe + bench, as run18): sr2_diag.vpk 6cfa4eed…, copied
   to the card's root (ux0:/sr2_diag.vpk): to install and bench champ10_1 (run19).
 
+- **run19 (d3d_draw's split on the console)**: race 1 dense 3.83 ms a frame, 205 draws, 18.7 µs a
+  draw: the header and vertex copies 24 %, the record (matrices: 194 of 205 draws multiply again,
+  lights, viewport) 23 %, the freeze's decision 21 %, the fades 14 %, the draw state 9 %, the lit
+  check 7 %. Race 2 and the end alike. Levers listed in study/vita-optimisation.md « run19 ».
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

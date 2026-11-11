@@ -1402,3 +1402,35 @@ race's scene drawn behind the end screens (+10 000 vertices, 70 fades, 4 700 lit
 of their 2D. So: the draws (their count and src/dx6's cost per draw) make the big frames; the
 levers left are TODO.md's « draws of one state merged, states and matrices not sent again » and
 fewer far objects.
+
+## run19 on the console: d3d_draw's split (894298a), 2026-11-11 ✅
+
+sr2_diag of 894298a (run18's build plus bench.csv's d3d_draw counters), the owner's run19
+(traces/vita_probe_2026-11-11/champ_run19, run19_sr2.log, run19_hotprobe.txt): traces equal to
+run18; total 14.73 → 15.19 ms (the counters' own cost, draw +0.48 ms: one draw in four timed). The
+timed steps sum to 111-120 % of dx6_draw_ns (each lap holds part of the clock's own call): the
+shares below are of their sum, scaled to dx6_draw_ns.
+
+| section | d3d_draw on core 0 | its steps: share (ms a frame) |
+|---|---|---|
+| race 1 dense | 3.83 ms, 205 draws, 18.7 µs a draw | litof 7 % (0.27 ms) rec 23 % (0.89 ms) state 9 % (0.36 ms) fz 21 % (0.80 ms) fade 14 % (0.52 ms) copy 24 % (0.93 ms) lstill 2 % (0.06 ms) |
+| race 2 | 2.32 ms, 132 draws, 17.5 µs a draw | litof 8 % (0.18 ms) rec 25 % (0.57 ms) state 10 % (0.23 ms) fz 18 % (0.42 ms) fade 10 % (0.22 ms) copy 27 % (0.64 ms) lstill 2 % (0.05 ms) |
+| the end | 5.56 ms, 412 draws, 13.5 µs a draw | litof 9 % (0.50 ms) rec 22 % (1.21 ms) state 11 % (0.62 ms) fz 16 % (0.87 ms) fade 10 % (0.55 ms) copy 26 % (1.43 ms) lstill 7 % (0.36 ms) |
+
+What the steps are (src/dx6/d3d.c draw_body): litof, is it a lit draw and read from where; rec, the
+viewport, the matrices (world × view × proj multiplied again in 194 of 205 draws in race 1: the
+world changes with each object) and the lights' snapshot; state, draw_state (the render states into
+the draw's state, the texture); fz, fz_decide (the frozen scenery: a hash table probed, the banned
+sources', the fades' generation table, the dirty marks: several random reads in large tables a
+draw; 151 of 205 draws are frozen); fade, the handed-over fades (fd_find / fd_cover, a binary
+search a draw); copy, the job's space and the header (three matrices, the state, the lights:
+~0.5 KB) then, when not frozen, the vertices and indices; lstill, light_still. State calls 372 a
+frame in race 1 (1.8 a draw), texture changes 45. The big frames: everything grows with the draws
+(race 1: 228 against 183 draws, dx6 4.44 against 3.24 ms; race 2 165 against 111).
+
+Levers, each exact (the picture the same by construction) 🔶 estimates: the matrices multiplied on
+core 1 (core 0 sends the world, the view and projection by a version number); a smaller header
+(matrices and state sent only when changed); the freeze's decision remembered by the draw's place
+in the frame's order (the order is the same frame to frame: no hash probe when draw i is last
+frame's draw i); draw_state rebuilt only after a state that changed value; the fades' search
+skipped when no fade covers the draw's range.
