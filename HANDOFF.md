@@ -312,6 +312,10 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   family, four builders: the next candidate). Console gain: to measure (the next bench against run16).
 - Check artefact found: an argument slot reused as scratch beyond the check's window must be
   named by hle_touch (0x46d240's count: traces/w2c_* differed, w3c_* do not).
+- Vita packages of 2f34a39 built, not on the card (the owner had no console): build/vita_pkg/
+  sr2_diag.vpk 0b8f8bce… (hot probe + bench, as run16) and sr2.vpk 67eece63… (release, fast). The
+  NEON `mul` checked in the object (q-register vmul/vadd, no fused multiply-add). To copy to ux0:/,
+  install, and bench champ10_1 against run16.
 
 ## What not to re-propose
 
