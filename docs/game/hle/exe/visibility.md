@@ -75,6 +75,42 @@ traces identical to vdf_*, gate 1 24/24 (traces/sqf_*). PC instructions of the g
 gl_method_at 992 → 627 M: −1 262 M, ~−2.5 % (the whole run −5.1 %, the rest run-to-run noise in
 functions not touched).
 
+
+**The depth tests on the render thread too** (`quads_depth`, **0 by default**; 2026-11-11, after
+« Who reads the draw counters » below): core 0 hands every non-null entry of the list (at most
+1 000, one draw; more: the path above), each entry's four vertices (position, colour), the
+buffer's 12 bytes of slots [0, n) and its first 6n indices; `sq_gen1` on the render thread
+makes the same depth tests, writes the kept quads in order into the slots the lifted loop would
+give them (their 12 bytes from those slots) and makes the rest of the draw degenerate (zero
+vertices, zero indices: no pixel). Core 0 then keeps only the state calls, the list's reading
+and the copies. The draw hook's two counters are not written (their reader is debug only,
+below); its result [+0x11fc4] is (0, as DrawIndexedPrimitive's DD_OK). More than 1 000
+entries (SALU's replay cameras at times): the path above. `quads_verify` checks it too, on each
+call of one lifted draw: arcade 4 096+, champ10_1 8 192+, SALU 4 096+ calls, **0 differ**
+(traces/sdw_*; a first count said 4 and 11: the verify itself cut lists past 1 000 entries).
+Native with it on: the traces and shots as with it off. **Measured slower on core 0** (PC
+instructions, champ10_1, Vita flags, generated/study/opt2/sq1 → sd1): hle_46d240 + sq_fill
+507 → 562 M: every entry's vertices are copied for the render thread, the refused ones too,
+and a copy of 28 bytes a vertex costs more than the ten operations of its test. Kept as an
+option, off.
+
+### Who reads the draw counters (2026-11-11) ✅
+
+MGameD3D's draw paths count: [+0x12764] the vertex total (the indexed draws add their index
+count), [+0x12d64] the draws, [+0x12d68] and [+0x12d6c] two other counts (the state methods
+around 0x10005300-0x10005cea). BeginScene (0x10004f70, device slot +0x9c) zeroes the four;
+EndScene (0x10004fa0, +0xa0) turns the vertex total into triangles (÷ 3: [+0x12d60] this frame,
+[+0x12d78] added up). Their only reader besides those is the stats method 0x10007880 (+0x50),
+which copies them out with two more ([+0x12d58], [+0x12d5c]). Read in the lift (every absolute
+access, `study/tools/dead_readers.py`; sr2-patcher's hook at 0x1001722a reads [ebp+0x12764] only
+to make the same addition). Its one caller is the exe's debug overlay 0x428140 (« Total: … FPS:
+… TPF: … »), which runs only when [0x4e68f8] is 1; the one write of that flag (0x427376) follows
+a successful load of `DebugDLL.DLL` and its `NagaSp` (0x427340), a file the installed game does
+not have. The effects probe saw no call of 0x10007880 in its twelve runs (traces/fxall/*).
+**Measured**: the native draw leaving both counters unwritten (`quads_nocount`): arcade,
+champ10_1 and SALU traces and shots identical, gate 1 (traces/sqn_*). So the native draw does
+not keep them when `quads_depth` is on.
+
 ## `exe:0x47bed0` — the scene drawn
 
 **Computes** ✅ (the check below; read on the patched exe's lifted code,

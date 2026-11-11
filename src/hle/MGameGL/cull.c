@@ -102,10 +102,35 @@ static int e30_forced(void)
 #endif
 }
 
+/* `draw_far` (an enhancement, rules.md « Enhancements are off by default »; fast builds only,
+ * never in check builds): every caller's far distance of the sphere test 0x10003e30 times
+ * draw_far / 100 (100 by default: the game's own distances, bit for bit, the factor not
+ * applied). The one place every 0x10003e30 call goes through in fast builds: the scene list
+ * (75), the objects (0x45e2f0: 10 000), the others (docs/game/hle/MGameGL/cull.md « Far
+ * distances »). The strip's test +0xf8 (0x10003da0), which the logic sees, is not changed.
+ * Objects past the fog's end stay fog-coloured: drawing farther also asks for the fog. */
+static float e30_far(float far)
+{
+#ifndef SR2_GAME_HLE_CHECK
+    static int pct = -1;
+    if (pct < 0) {
+        pct = hal_option("draw_far", 100);
+        if (pct <= 0)
+            pct = 100;
+        if (pct != 100)
+            fprintf(stderr, "[hle] MGameGL: the sphere tests' far distances at %d %% (draw_far)\n", pct);
+    }
+    if (pct != 100)
+        return (float)(far * ((float)pct / 100.0f));
+#endif
+    return far;
+}
+
 static int e30_verdict(uint32_t p, float far, int *reached)
 {
     if (e30_forced())
         return -1;
+    far = e30_far(far);
     const uint32_t o = MEM32(BASE_MGameGL + 0x1292Cu), m = MEM32(BASE_MGameGL + 0x12C68u);
     *reached = 0;
     if (!(o + 16 <= p || p + 16 <= o) || !(o + 16 <= m || m + 64 <= o))
@@ -293,6 +318,7 @@ static uint32_t e30_neon4(uint32_t p0, const e30_consts *K, uint32_t verdict[4],
  * any of it; -1 otherwise */
 static int e30_setup(uint32_t ents, uint32_t last, uint32_t tab, float far, e30_consts *Kp)
 {
+    far = e30_far(far);
     const uint32_t B = BASE_MGameGL, o = MEM32(B + 0x1292Cu), m = MEM32(B + 0x12C68u);
     const uint32_t t0 = tab + 8, t1 = t0 + 4u * last, e1 = ents + 0x18u * last;
     const uint32_t px1 = MEM32(B + 0x1289Cu), px0 = MEM32(B + 0x128A0u), py1 = MEM32(B + 0x12898u), py0 = MEM32(B + 0x12894u);
@@ -690,7 +716,7 @@ static int hle_e30(void)
     const xmm_t x0 = ss(v.f32[2] + r);
     g_ecx = o, g_edx = p;
     g_xmm[0] = x0, g_xmm[1] = x1, g_xmm[2] = x2;
-    comi(x1.f32[0], hle_f32(sp + 0xc));
+    comi(x1.f32[0], e30_far(hle_f32(sp + 0xc)));
     if (!(g_flag_a & 1u))                        /* jae: at or past far */
         goto out0;
     comi(x0.f32[0], hle_f32(BASE_MGameGL + 0x128E0u));

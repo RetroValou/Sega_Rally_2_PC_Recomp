@@ -226,4 +226,9 @@ hook (`miscdll`, compared by what it leaves: § What start-up leaves).
 - `cabinet.dll` is loaded by the file loader but no `MSCF` file exists in an
   installed `BINDATA`.
 - `RallyDebug.ini` and the debug overlay (`0x428140`, `NagaSp` of
-  `DebugDLL.DLL`) are unreachable in retail.
+  `DebugDLL.DLL`) are unreachable in retail. ✅ for the overlay and the debug pause
+  (2026-11-11, read in the lift): [0x4e68f8] (the overlay, a branch of 0x4216a0) is written
+  only at 0x427376, after `DebugDLL.DLL` and `NagaSp` load (0x427340); [0x5a2660] (0 in the
+  exe; set, the frame gate 0x4287f0 skips the step: a pause) only by 0x426df0, which needs
+  `NagaSp`; the installed game has no `DebugDLL.DLL`
+  (docs/game/hle/exe/visibility.md « Who reads the draw counters »).

@@ -115,3 +115,26 @@ e30_defer 1 570 M (the comparison and the table: ~45 instructions an entry), hle
 (the extra quads). On the PC e30_batch's four lanes are emulated (neon_emu.h), so its share is
 larger than on the console; there 0x452570 was 4.8 % of core 0 in race 1, 7.9 % in race 2
 (run17) 🔶: the console's bench decides.
+
+## Far distances: who calls 0x10003e30 with which far (2026-11-11) ✅
+
+The draw distance of each kind of object is the far argument its caller pushes for the 3D
+device's +0x100 (0x10003e30), read in the lift at each `call [reg + 0x100]` of the exe:
+
+| caller | far | |
+|---|--:|---|
+| 0x452af0 (the scene list, from 0x452570) | 75 | |
+| 0x455b60, 0x456500, 0x456ab0, 0x459440 (one of two) | 120 | |
+| 0x456f90, 0x457120, 0x459ff0 | 150 | |
+| 0x459640 | 200 | |
+| 0x45a4e0 | 240 | |
+| 0x454500 (grid pass), 0x457ee0, 0x459440 (the other), 0x45e2f0, 0x467b60 | 10 000 | |
+| 0x414840, 0x458cd0, 0x459720 | a register (data) | ❓ where it comes from |
+
+Plus Champagn 0x10002ec0 (the podium). `draw_far` (MGameGL/cull.c `e30_far`, fast builds, an
+enhancement off by default: 100 %) scales all of them in one place, the routine every call goes
+through, and its batched forms (e30_verdict, e30_batch, e30_defer). Measured: `draw_far=300` on
+arcade, traces identical to the default's, 3 of 5 shots differ (traces/dfar_arcade): the state
+does not depend on it (analysis/exe/visibility_logic.md), the picture does. What is drawn far
+away is still fogged by the render states' fog end and cut by the projection's far plane, both
+the game's: drawing farther in earnest asks for them too ❓ (not done).

@@ -356,3 +356,30 @@ the wrong colour) and costs microseconds; the state sort lowers the state change
 (removing it adds binds) and costs 0.01 ms. D14 asks a measured gain: neither has one to give. The
 draw order the fast build already changes is src/dx6's own (platform/gl/gfx_gl/batch.c: opaque
 draws by texture). Not measured: shots with the car sort removed (it would show where it matters).
+
+## Read only by code that never runs (owner, 2026-11-11) ✅
+
+Owner: « other graphics parts like the draw counters: a seeming use by the logic that is only
+debug ». Two ways a frame-side write can look read by the logic:
+- **a reader that runs**: the effects probe sees it (pass 2's four bridges). Debug code never
+  runs in retail, so it is never one of these; the probe's false readers come from its blind spot
+  instead (host writes into recycled memory: analysis/exe/visibility_logic.md §3);
+- **a reader in the code that never runs**: only a reading of the code shows it.
+`study/tools/dead_readers.py` lists every global written by code that ran (traces/fxall/*) whose
+readers all never ran. Of 74 hits (MGameD3D 13, MGameGL 13, exe 48), checked against
+analysis/<module>/functions.txt:
+- **debug only, graphics data**: MGameD3D's draw statistics (+0x12764, +0x12d58-0x12d7c), read by
+  the stats method 0x10007880 for the debug overlay 0x428140, which needs `DebugDLL.DLL`
+  (docs/game/hle/exe/visibility.md « Who reads the draw counters »). The only family found.
+- **debug only, not graphics**: `NagaSp`'s pointer [0x4e64b4] (0x426df0, 0x428200) and the debug
+  pause [0x5a2660] (docs/game/runtime.md « Other facts »).
+- **graphics read by graphics** (MGameGL): readers of the drawing paths the runs did not take,
+  e.g. 0x1000d090 (the faces' other path, faces.md), 0x1000c8e0; the rest are the lift's split
+  chunks (no function starts there).
+- **exe, not graphics**: screens and network code the scenarios do not visit (the network
+  objects [0x4eac10]/[0x4eac14], the frame's setup globals 0x5b22xx read by 0x42c1c0-0x42f8d0 ❓).
+So no other graphics write is held on core 0 by a debug reader. What holds the frame side
+there are pass 2's bridges, real readers that run: 0x425170 → 0x424e90 (proven: f8_force
+diverges) and 0x47b470 → the step (proven: a drop diverges); 0x418f30's view distance (+0x88, one
+store) and 0x44c430's level and hidden state (+0x220, +0x174) read by 0x449db0 🔶, not yet tested
+by a forced run as 0x10003e30 was.

@@ -378,6 +378,28 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   bench of 52e00fc + this against run17 (champ10_1, arcade); the strip (0x425170) is all that is
   left of the native draws, ~0.05 ms.
 
+- **Who reads the draw counters** (owner): MGameD3D's vertex total and draw count (+0x12764,
+  +0x12d64, with +0x12d58-0x12d7c) are read only by its stats method 0x10007880, called only by the
+  exe's debug overlay 0x428140, which needs DebugDLL.DLL (absent): debug only (lift read; the
+  native draw without them, `quads_nocount`: traces and shots identical, gate 1, traces/sqn_*).
+  docs/game/hle/exe/visibility.md « Who reads the draw counters ». A sweep for the same kind
+  (`study/tools/dead_readers.py`, globals written by code that runs and read only by code that
+  never runs): no other graphics data; the debug pause [0x5a2660] and NagaSp too
+  (study/graphics-vs-logic.md « Read only by code that never runs »; runtime.md's 🔶 now ✅).
+- `quads_depth` (0x46d240's depth tests on core 1 as well, counters unwritten): quads_verify 0
+  differ (traces/sdw_*; a first count of 4 and 11 was the verify cutting lists past 1 000),
+  traces and shots identical (traces/sdf_*); **but core 0 slower** (+55 M instructions,
+  champ10_1: the refused entries' copies cost more than their tests): kept **off by default**.
+- `draw_far` (MGameGL cull.c `e30_far`, an enhancement, 100 % by default): every sphere test's
+  far distance scaled in one place (75 the scene list, 120-240 several object kinds, 10 000 the
+  grid and others; docs/game/hle/MGameGL/cull.md « Far distances »); 300 %: arcade traces
+  identical, 3 of 5 shots differ (traces/dfar_arcade). The fog and the far plane: not done.
+- Correction: [0x50afdc]+0x88 (0x418f30's store) is not a draw distance but the camera's zoom
+  ([0x50b110]+0x564c, 1.0 by default, from the camera's +0x34 at 0x479fb0) times a constant.
+- Default path (quads_depth off, draw_far 100): five scenarios identical to vdf_*, gate 1
+  (traces/dff_*). Vita build of 306ea46 stopped (it was compiling the work in progress): to
+  rebuild from a commit.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
