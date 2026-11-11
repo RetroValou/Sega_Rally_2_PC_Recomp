@@ -333,6 +333,10 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   start 17.2 → 15.5, flat 15.9 → 15.1, race 2 23.1 → 21.9 (study/vita-optimisation.md « run17 »).
   c5cb76d's packages (2b's grid, the freeze's sync) copied to the card for the next bench.
 
+- TODO.md « NEXT — the slow frames' plan » rewritten (owner): step 3 (pcrecomp's lighter calls) now,
+  the other ideas kept there, and a study of why the logic reads the visibility verdicts
+  (study/questions.md #29).
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

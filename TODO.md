@@ -37,15 +37,34 @@ after a change.
    one state merged) and lever 3 (more frozen: lit meshes refused on probation, the store recycled);
    the frame pacing (catch-up) rewrite; pcrecomp's lighter calls (B3).
 
-## NEXT — the slow frames' plan, steps 1-2 done on Linux (2026-11-11)
+## NEXT — the slow frames' plan (2026-11-11; run17: 19.05 -> 17.96 ms, steps 1-2)
 
-study/vita-optimisation.md « Steps 1 and 2 of the slow-frames plan ». Left, in order:
-1. A console bench of this build (diagnostics hot probe + bench, champ10_1) against run16: courses
-   1 and 2, dx6_draw_ns, the new routines' own time; a release bench too (item 5 below).
-2. ~~Step 2b~~ (the grid pass's native draw, 2026-11-11). Left: MGameGL +0x70 for its other callers
-   (exe 0x456f90, 0x46c210 in champ10_1's second race, ~44 a frame), as a Game HLE routine on core 0.
-3. `gl_method_at`'s cost per call (MGameGL/device.c), now on the scene walk's path.
-4. Step 3 of the plan: pcrecomp's lighter calls (B3).
+study/vita-optimisation.md « Steps 1 and 2 », « Step 2b », « run17 ». In order:
+1. **Step 3 (now): pcrecomp's lighter calls (B3)**, study/vita-optimisation-early.md « B. »: a lifted
+   call writes the eight registers and the flags out and reads them back; the bulk of core 0 is
+   still lifted code (~45 % of its instructions, PC count of oi4). A patch in patches/pcrecomp/.
+2. A console bench of c5cb76d (on the card: 2b's grid pass, the freeze's sync), champ10_1 and arcade.
+3. Ideas kept, not started (each exact unless said):
+   - MGInput's actions natively (0x100078b0, 0x10007106, 0x100056c0): ~165 action queries a frame,
+     ~1.5 % of core 0 on the console (run16), 5.5 % of the PC's instructions; plain integer code.
+   - src/dx6: draws of one state merged, states and matrices not sent again (~200 draws a frame,
+     ~17 µs each with the diagnostics' probes; picture unchanged). The ending's ceremony (410 draws,
+     dx6 4.6 ms) gains most.
+   - MGameGL +0x70 (0x1000e710 and its builders) as a Game HLE routine for its other callers
+     (exe 0x456f90, 0x46c210: ~44 a frame in champ10_1's second race).
+   - `gl_method_at`'s cost per call (MGameGL/device.c), now on the scene walk's path.
+   - Fewer far objects drawn (level of detail, wholly fogged objects): a picture change, the
+     owner's call (taken out once, « The plan from here »).
+   - The strip 0x425170's vertices on core 1: ~0.05 ms at most (the clamp and the visibility stay).
+4. **Study: why the game logic reads the visibility verdicts** (the owner, 2026-11-11: « strange that
+   the logic uses it »). The effects probe of 2026-11-10 counted 45 118 reads of exe 0x452570's
+   table (MGameGL 0x10003e30's sphere tests) under the step, from 0x63b030; the strip's height clamp
+   is likewise written only for drawn nodes and read by the step (docs/game/runtime.md « Frame
+   pacing changes the state »). Questions: which step functions read the table and what for (an AI
+   or sound cue for what is on screen, level of detail of the simulation, particles?), whether the
+   reads change the state or only its timing, and whether a cheaper exact source (the verdicts of
+   the last drawn frame, kept) would do. Tools: the effects probe's reads by site, Ghidra on the
+   readers (study/ghidra/), a drop run as a control. Into study/questions.md and docs/game/.
 
 ## NOW — the readable layer (owner, 2026-11-09; D15, docs/readable-layer.md §5)
 
