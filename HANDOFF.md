@@ -491,6 +491,8 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   for the preparing thread to finish the list before giving it back. Option `prep` (1). Linux:
   without the render thread, with it, with it and SR2_GL_SCRATCH=1: five scenarios' traces and
   shots identical (traces/pp0_*, pp1_*, pp2_*), the exact build too (ppe_*), gate 1 in each.
+- Vita packages of c94c211 (+ the core-2 preparation), copied to the card's root: sr2.vpk
+  ac853092… (release, fast), sr2_diag.vpk 5b6f3cf8… (hot probe + bench): run21 to come.
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
