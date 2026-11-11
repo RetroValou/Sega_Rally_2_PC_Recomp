@@ -440,6 +440,8 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   1 dense): the laps cover 93 % of dx6_draw_ns; the record (viewport, matrices, lights) 98 of 252
   µs, the matrices multiplied again in 160 of 171 draws; traces and shots identical (traces/
   dw_champ10_1). Note: without SR2_GFX_THREAD=1, Linux's dx6_draw_ns holds the render work too.
+  Vita diagnostics package of 894298a (hot probe + bench, as run18): sr2_diag.vpk 6cfa4eed…, copied
+  to the card's root (ux0:/sr2_diag.vpk): to install and bench champ10_1 (run19).
 
 ## What not to re-propose
 
