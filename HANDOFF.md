@@ -473,6 +473,8 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   champ10_1 939 216 draws joined into 225 280 (~714 000 calls less, ~4.2 a join). Not yet on the
   console. Step 4b (draws of different matrices joined, their vertices transformed on the CPU,
   core 2) waits for the console's core 1 numbers.
+- Vita packages of 299fb0e (steps 1, 1b, 2, 4a and every counter), not on the card (not mounted):
+  build/vita_pkg/sr2_diag.vpk 1ec561fb… (hot probe + bench) and sr2.vpk 9d83757c… (release, fast).
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
