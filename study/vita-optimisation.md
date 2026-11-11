@@ -1434,3 +1434,29 @@ core 1 (core 0 sends the world, the view and projection by a version number); a 
 in the frame's order (the order is the same frame to frame: no hash probe when draw i is last
 frame's draw i); draw_state rebuilt only after a state that changed value; the fades' search
 skipped when no fade covers the draw's range.
+
+## run20 on the console: steps 1, 1b, 2 (efdf27a), 2026-11-11 ✅
+
+sr2_diag of efdf27a (the matrices' products on the render thread, the smaller header, core 2's
+[prof] line, fz_decide's split), the owner's run20 (traces/vita_probe_2026-11-11/champ_run20,
+run20_sr2.log, run20_hotprobe.txt). `vita_bench.py diff champ_run19 champ_run20`: traces equal;
+total 15.19 → 14.96 ms (−1.5 %), draw 10.18 → 9.95. Race 1 dense 16.96 → 16.63 (frames over
+16.67: 49 → 42 %), race 2 18.40 → 18.15, the end 19.87 → 19.56. (Both runs carry the counters'
+own cost; run18, without them, was 14.73.)
+
+| race 1 dense, ms a frame | run19 | run20 |
+|---|--:|--:|
+| d3d_draw (dx6_draw_ns) | 3.83 | 3.66 |
+| rec (viewport, matrices, lights) | 0.99 | **0.55** |
+| copy | 1.05 | 1.00 |
+| fz (with its five inner laps in run20) | 0.89 | 2.14 |
+
+**The counters' own cost**: a clock read is ~1.2 µs on the console (fz_decide 0.89 → 2.14 ms with
+five reads more on the sampled quarter of 205 draws; lstill, timed on the 54 unfrozen draws only,
+0.07 ms). So each lap over every draw holds ~0.25 ms of clock; less it, race 1 dense in run20:
+copy ~0.75, fz ~0.64 (its probe ~0.2, the rest within the clock's noise), fade ~0.33, rec ~0.30,
+state ~0.15, litof ~0.05 ms. Finer laps on the console need a cheaper clock ❓.
+
+**Core 2** ([prof] « core 2 », 160 windows): the worker's jobs (vis_defer) 1.15 ms a frame on
+average, 1.46 at most; the sound's mixing 0 (no sound in the bench, as the oracle); vitaGL's GC
+not counted. Core 2 has room.

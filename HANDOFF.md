@@ -475,6 +475,11 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   core 2) waits for the console's core 1 numbers.
 - Vita packages of 299fb0e (steps 1, 1b, 2, 4a and every counter), not on the card (not mounted):
   build/vita_pkg/sr2_diag.vpk 1ec561fb… (hot probe + bench) and sr2.vpk 9d83757c… (release, fast).
+- **run20** (efdf27a: steps 1, 1b, 2 on the console): traces equal; 15.19 → 14.96 ms (with the
+  counters' cost); race 1 dense 16.96 → 16.63 (over 16.67: 49 → 42 %); the matrices' step 0.99 →
+  0.55 ms. A clock read costs ~1.2 µs on the console: each lap over all draws holds ~0.25 ms of
+  it (study/vita-optimisation.md « run20 »). Core 2: vis_defer 1.15 ms a frame, room left.
+  Packages of 299fb0e (+ the draw merge) copied to the card's root for run21.
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
