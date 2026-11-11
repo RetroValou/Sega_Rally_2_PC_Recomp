@@ -528,6 +528,14 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   in a per-vertex loop on core 0). Proposals ranked in TODO.md « NEXT — after run22 »; first a
   `merge_draws=0` run.
 
+- **The merge without a vertex copy** (owner: `merge_draws=0` removed the wait; « do point 2 »):
+  the draws' vertices side by side in one scratch block a frame (the arena, gfx_gl.c), a merged run
+  drawn from the block's start with its indices moved; the indices kept in ordinary memory; the
+  scratch pool never read back. Linux on the Vita's path: five scenarios' traces identical, gate 1,
+  shots identical to `merge_draws=0` on the same binary (traces/ar_*, ar0_*). Packages on the card's
+  root: sr2.vpk 22b6b6f5… (release, fast), sr2_diag.vpk 6c68f134… (hot probe + bench): to bench
+  champ10_1 against run22 (merge on) and run20.
+
 ## What not to re-propose
 
 - **The draws' preparation on core 2 with the render thread issuing them** (c94c211, reverted

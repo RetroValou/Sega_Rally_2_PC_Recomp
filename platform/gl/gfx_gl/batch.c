@@ -15,9 +15,10 @@ enum { HELD_MAX = 2048 };
 typedef struct {
     hal_draw_state s;
     int prim, nv, ni, order;
-    size_t v, i;
-    const hal_vertex *mv;               /* mapped: the vertices and indices where they are, not copied */
-    const uint16_t *mi;
+    size_t v, i;                        /* in held_v (not mapped), and the indices in held_i (always) */
+    const hal_vertex *mv;               /* mapped: the vertices where they are (the arena), not copied */
+    const hal_vertex *base;             /* mapped: their arena block; they start at base + off */
+    int off;
 } held_draw;
 static held_draw held[HELD_MAX];
 static int n_held;
@@ -40,11 +41,14 @@ static int by_texture(const void *a, const void *b)
 
 /* `merge_draws` (hal_option, 1 by default): after the sort, consecutive held triangle lists
  * whose state is the same in every field (the texture, the render states, the shader's
- * transform rows, no GPU lighting) go to the GPU as one draw: their vertices end to end, their
- * indices moved by each one's first vertex (a draw without indices gets 0..n-1). The same
- * triangles in the same order with the same state: the same picture, fewer vitaGL calls on
- * the render thread. Up to 65 535 vertices a draw; without scratch memory for the joined
- * copy, drawn one by one as before. */
+ * transform rows, no GPU lighting) go to the GPU as one draw. The same triangles in the same
+ * order with the same state: the same picture, fewer vitaGL calls on the render thread.
+ * Mapped draws of one arena block (gfx_gl.c gfxgl_vertex_space) are drawn from the block's
+ * start, their indices moved by each draw's place in it: no vertex copied, and the scratch
+ * memory not read back (it is uncached on the Vita: run22's draw_joined, which copied the
+ * vertices out of it, made core 1 the limit). The indices are read from held_i (ordinary
+ * memory). Draws not mapped (no scratch memory) are joined by copying their vertices out of
+ * held_v as before, up to 65 535 vertices a draw. */
 static int merge_on(void)
 {
     static int on = -1;
@@ -70,39 +74,53 @@ static unsigned long merged_in, merged_out, merged_runs;
 
 static void draw_held(const held_draw *h)
 {
-    if (h->mv)
-        draw_now(&h->s, h->prim, h->mv, h->nv, h->mi, h->ni, 1);
-    else
-        draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni, 0);
+    const uint16_t *ix = h->ni ? held_i + h->i : NULL;
+    if (h->mv) {
+        int mapped = map_idx(&ix, h->ni);
+        draw_now(&h->s, h->prim, h->mv, h->nv, ix, h->ni, mapped);
+    } else
+        draw_now(&h->s, h->prim, held_v + h->v, h->nv, ix, h->ni, 0);
 }
 
-/* held[k, e) joined into one draw; 0 when the scratch memory cannot hold the copy */
+/* held[k, e) joined into one draw; 0 when the scratch memory cannot hold it */
 static int draw_joined(int k, int e, int nv, int ni)
 {
-    hal_vertex *mv = (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *mv);
-    uint16_t *mi = mv ? (uint16_t *)gl_host_scratch((size_t)ni * sizeof *mi) : NULL;
-    if (!mv || !mi)
+    const hal_vertex *base = held[k].base;
+    hal_vertex *mv = NULL;
+    if (!base && !(mv = (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *mv)))
         return 0;
-    int at = 0, ai = 0;
+    uint16_t *mi = (uint16_t *)gl_host_scratch((size_t)ni * sizeof *mi);
+    if (!mi)
+        return 0;
+    int at = 0, ai = 0, top = 0;
     for (int q = k; q < e; q++) {
         const held_draw *h = &held[q];
-        const hal_vertex *v = h->mv ? h->mv : held_v + h->v;
-        const uint16_t *ix = h->mv ? h->mi : h->ni ? held_i + h->i : NULL;
-        memcpy(mv + at, v, (size_t)h->nv * sizeof *v);
+        const uint16_t *ix = h->ni ? held_i + h->i : NULL;
+        const int first = base ? h->off : at;           /* the draw's first vertex in what is drawn */
+        if (!base)
+            memcpy(mv + at, held_v + h->v, (size_t)h->nv * sizeof *mv);
         if (ix)
             for (int t = 0; t < h->ni; t++)
-                mi[ai + t] = (uint16_t)(ix[t] + at);
+                mi[ai + t] = (uint16_t)(ix[t] + first);
         else
             for (int t = 0; t < h->nv; t++)
-                mi[ai + t] = (uint16_t)(at + t);
+                mi[ai + t] = (uint16_t)(first + t);
         ai += ix ? h->ni : h->nv;
         at += h->nv;
+        if (first + h->nv > top)
+            top = first + h->nv;
     }
-    draw_now(&held[k].s, HAL_TRIANGLES, mv, nv, mi, ni, 1);
+    draw_now(&held[k].s, HAL_TRIANGLES, base ? base : mv, base ? top : nv, mi, ni, 1);
     merged_in += (unsigned long)(e - k), merged_out++;
     if (!(++merged_runs & 4095))
         fprintf(stderr, "[gfx] draws merged: %lu draws into %lu (merge_draws)\n", merged_in, merged_out);
     return 1;
+}
+
+/* can held[e] join the run that starts at h */
+static int joins(const held_draw *h, const held_draw *n, int nv)
+{
+    return n->prim == HAL_TRIANGLES && n->base == h->base && (h->base || nv + n->nv <= 65535) && same_state(&n->s, &h->s);
 }
 
 static void flush_held(void)
@@ -114,7 +132,7 @@ static void flush_held(void)
         const held_draw *h = &held[k];
         int e = k + 1, nv = h->nv, ni = h->ni ? h->ni : h->nv;
         if (merge_on() && h->prim == HAL_TRIANGLES)
-            while (e < n_held && held[e].prim == HAL_TRIANGLES && nv + held[e].nv <= 65535 && same_state(&held[e].s, &h->s)) {
+            while (e < n_held && joins(h, &held[e], nv)) {
                 nv += held[e].nv, ni += held[e].ni ? held[e].ni : held[e].nv;
                 e++;
             }
@@ -144,34 +162,37 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
 
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
-    int mapped = map_draw(v, &idx, ni);
+    const hal_vertex *base;
+    int mapped = take_space(v, &base);
     if (!sortable(s) || nv <= 0 || s->light) {     /* lit by the GPU: its lighting and normals are for now */
         flush_held();
-        draw_now(s, prim, v, nv, idx, ni, mapped);
+        draw_now(s, prim, v, nv, idx, ni, mapped && map_idx(&idx, ni));
         return;
     }
     if (n_held == HELD_MAX)
         flush_held();
     size_t nidx = idx ? (size_t)ni : 0;
-    if (mapped) {
-        held_draw *h = &held[n_held++];
-        h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held - 1;
-        h->mv = v, h->mi = idx;
-        return;
-    }
-    if (!grow((void **)&held_v, &cap_v, used_v + (size_t)nv, sizeof *held_v) ||
-        !grow((void **)&held_i, &cap_i, used_i + nidx, sizeof *held_i)) {
+    /* the indices kept in ordinary memory (read again at the flush); the vertices too when
+     * not mapped */
+    if (!grow((void **)&held_i, &cap_i, used_i + nidx, sizeof *held_i) ||
+        (!mapped && !grow((void **)&held_v, &cap_v, used_v + (size_t)nv, sizeof *held_v))) {
         flush_held();
-        draw_now(s, prim, v, nv, idx, ni, 0);
+        draw_now(s, prim, v, nv, idx, ni, mapped && map_idx(&idx, ni));
         return;
     }
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
-    h->v = used_v, h->i = used_i, h->mv = NULL, h->mi = NULL;
-    memcpy(held_v + used_v, v, (size_t)nv * sizeof *v);
+    h->i = used_i;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);
-    used_v += (size_t)nv, used_i += nidx;
+    used_i += nidx;
+    if (mapped) {
+        h->mv = v, h->base = base, h->off = (int)(v - base), h->v = 0;
+    } else {
+        h->mv = NULL, h->base = NULL, h->off = 0, h->v = used_v;
+        memcpy(held_v + used_v, v, (size_t)nv * sizeof *v);
+        used_v += (size_t)nv;
+    }
     n_held++;
 }
 #else

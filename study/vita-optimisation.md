@@ -1523,3 +1523,18 @@ Other findings:
   sprite_vertices (render thread) has 14 `vdiv.f64` a sprite (~0.2 ms a frame in race 2).
 
 Proposals, ranked (each 🔶 until measured): see HANDOFF « run22 » and TODO.md « NEXT ».
+
+**Confirmed by the owner**: `merge_draws=0` on the console removes core 0's wait (in play).
+
+**The merge without a vertex copy** (2026-11-11 night; platform/gl gfx_gl.c `gfxgl_vertex_space`,
+batch.c): the draws' vertices are given out side by side in one scratch block (the arena, 8 192
+vertices, a new one at each present and when full); a merged run of one block is drawn from the
+block's start, each draw's indices moved by its place in the block. The held draws' indices are kept
+in ordinary memory (held_i) and read from there; no vertex is copied and the scratch memory is never
+read by the CPU. What the merge still costs: the indices written once into scratch (2 bytes each,
+as the unmerged path did); what it saves: ~4 vitaGL draws per join (champ10_1 606 196 draws into
+167 936). Linux, the Vita's path (SR2_GL_SCRATCH=1, SR2_GFX_THREAD=1): probe, menus, arcade, SALU,
+champ10_1 traces identical to rv_*/ls1_*, gate 1; shots identical but probe f2100 and SALU's end,
+which the scratch path draws differently from the client arrays already before (pp2_*, mgf_*), and
+which are identical with `merge_draws=0` on the same binary (traces/ar0_*): the merge changes no
+pixel. Console: to measure (packages 22b6b6f5… release, 6c68f134… diagnostics).

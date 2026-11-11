@@ -79,10 +79,9 @@ physics). Both enhancements: off by default, never in exact builds; on the Vita 
 ## NEXT — after run22: core 1 binds again (2026-11-11; study/vita-optimisation.md « run22 »)
 
 Proposals, ranked; none started; each 🔶 until a bench. Exact = the same picture by construction.
-1. **Confirm the merge's uncached reads**: a run with `merge_draws=0` (options.txt), champ10_1.
-2. **The merge without reading the scratch pool** (exact): hold the draw's source (the job's raw
-   vertices, cached) and make its vertices at the flush straight into the joined block (one pass,
-   written once); or, simpler, held draws' vertices in cached memory, the scratch written only.
+1. ~~Confirm the merge's uncached reads~~: `merge_draws=0` removes the wait (owner, in play).
+2. ~~The merge without reading the scratch pool~~ (done: the arena, indices only; console bench to
+   run, champ10_1 against run20/run22).
 3. **Name core 1's 6-9 ms**: laps for fz_raw, fd_apply, d3d_draw_gen, the texture jobs and the
    flushes outside a draw (diagnostics only).
 4. **GPU-lit draws held and sorted like the others** (their `hal_light` copied into the held entry),

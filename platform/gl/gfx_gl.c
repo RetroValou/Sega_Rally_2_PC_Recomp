@@ -520,10 +520,48 @@ static const GLenum CMP[] = { GL_ALWAYS, GL_NEVER, GL_LESS, GL_EQUAL, GL_LEQUAL,
  * copy between the job's loop and the GPU. The held draws keep the pointers.
  * Elsewhere, client arrays as before. */
 static const hal_vertex *space_v;                           /* the space given out for the next draw */
+static const hal_vertex *space_base;                        /* the block it lies in (the arena below) */
+
+#ifdef SR2_FAST_INACCURACY
+/* The arena (fast builds): the draws' vertices side by side in one scratch
+ * block of up to ARENA_V vertices, so the batch's merged runs (batch.c) are
+ * drawn from the block's start with their indices moved by each draw's place:
+ * no vertex copied, and the scratch memory (uncached on the Vita: reading it
+ * back is slow, run22) never read by the CPU. A new block at each frame
+ * (gfxgl_present: the pool rotates with the frames) and when one is full; a
+ * draw larger than ARENA_V has a block of its own. The indices stay below
+ * 65 536 (u16) since a block holds at most 65 536 vertices. */
+enum { ARENA_V = 8192 };
+static hal_vertex *arena;
+static int arena_used, arena_cap;
+
+static void arena_reset(void)
+{
+    arena = NULL, arena_used = arena_cap = 0;
+}
+#endif
 
 hal_vertex *gfxgl_vertex_space(int nv)
 {
-    hal_vertex *v = nv > 0 && current() ? (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *v) : NULL;
+    hal_vertex *v = NULL;
+    space_base = NULL;
+    if (nv > 0 && current()) {
+#ifdef SR2_FAST_INACCURACY
+        if (!arena || arena_used + nv > arena_cap) {
+            const int cap = nv > ARENA_V ? nv : ARENA_V;
+            arena = (hal_vertex *)gl_host_scratch((size_t)cap * sizeof *arena);
+            arena_used = 0, arena_cap = arena ? cap : 0;
+        }
+        if (arena) {
+            v = arena + arena_used;
+            arena_used += nv;
+            space_base = arena;
+        }
+#else
+        v = (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *v);
+        space_base = v;
+#endif
+    }
     space_v = v;
     return v;
 }
@@ -747,20 +785,34 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         p_glDisableVertexAttribArray(A_NRM);
 }
 
-/* a draw's vertices in the space just given out: its indices copied into the
- * scratch memory too (once, where the GPU reads them); 0 when not */
-static int map_draw(const hal_vertex *v, const uint16_t **idx, int ni)
+/* is the draw's vertices the space just given out (and its block, the arena's) */
+static int take_space(const hal_vertex *v, const hal_vertex **base)
 {
     int mapped = v && v == space_v;
-    space_v = NULL;
-    if (!mapped || !*idx)
-        return mapped;
+    *base = mapped ? space_base : NULL;
+    space_v = space_base = NULL;
+    return mapped;
+}
+
+/* the indices into the scratch memory; 0 when it has no room */
+static int map_idx(const uint16_t **idx, int ni)
+{
+    if (!*idx)
+        return 1;
     uint16_t *mi = (uint16_t *)gl_host_scratch((size_t)ni * sizeof *mi);
     if (!mi)
         return 0;                       /* the vertices stay readable: drawn as client arrays */
     memcpy(mi, *idx, (size_t)ni * sizeof *mi);
     *idx = mi;
     return 1;
+}
+
+/* a draw's vertices in the space just given out: its indices copied into the
+ * scratch memory too (once, where the GPU reads them); 0 when not */
+static __attribute__((unused)) int map_draw(const hal_vertex *v, const uint16_t **idx, int ni)
+{
+    const hal_vertex *base;
+    return take_space(v, &base) && map_idx(idx, ni);
 }
 
 #include "gfx_gl/batch.c"
@@ -842,6 +894,9 @@ void gfxgl_write(const uint8_t *rgba)
 void gfxgl_present(void)
 {
     FLUSH_HELD();
+#ifdef SR2_FAST_INACCURACY
+    arena_reset();                      /* the next frame's vertices in the next frame's pool */
+#endif
     static const float QUAD[] = { -1, -1, 0, 1, 0, 0,  1, -1, 0, 1, 1, 0,  -1, 1, 0, 1, 0, 1,  1, 1, 0, 1, 1, 1 };
     if (!current())
         return;
