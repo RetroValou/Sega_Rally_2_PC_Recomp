@@ -1539,7 +1539,7 @@ which the scratch path draws differently from the client arrays already before (
 which are identical with `merge_draws=0` on the same binary (traces/ar0_*): the merge changes no
 pixel. Console: to measure (packages 22b6b6f5… release, 6c68f134… diagnostics).
 
-## The GPU crash at championship race 1 (2026-11-11 night) ✅ cause read, 🔶 fix to confirm in play
+## The GPU crash at championship race 1 (2026-11-11 night) ❓ cause not found
 
 Release builds since the GPU lighting crashed at race 1's first frames (dumps/vita/*GPUCRASH*,
 deterministic). Owner's bisect: `merge_draws=0` crashes, `arena=0` crashes, `scratch=0` does not.
@@ -1551,3 +1551,7 @@ at a truncated offset, past the draw's memory. Fix: the normals on a buffer obje
 (at most 9 714 indices, champ10_1), their index bounds (0 out over champ10_1), the texture uploads at
 the race's start (87 in two frames: vitaGL defers their memory's release with TEXTURES_SPEEDHACK
 too), the vertex layout cache (versioned on every pointer or buffer change).
+
+Update: with the normals on their own buffer object the release still crashed at the same place
+(owner). So that lead, though a real misuse of vitaGL's packing, was not (alone) the cause. The
+scratch path is off by default; TODO.md keeps the leads.

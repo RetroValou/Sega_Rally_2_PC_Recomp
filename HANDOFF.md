@@ -548,7 +548,7 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   once more (question #30, two reruns identical). Packages on the card: sr2.vpk c5affd3f… (release),
   sr2_diag.vpk 2592cc51…. If it crashes again: `arena=0` tells whether the arena is the cause.
 
-- **The GPU crash found** (owner's bisect in play, championship race 1: `merge_draws=0` and `arena=0`
+- **The GPU crash, a lead that was not the cause** (owner's bisect in play, championship race 1: `merge_draws=0` and `arena=0`
   crash, `scratch=0` does not): the GPU lighting's normals (76d1ded, on by default since 0a01175) were
   placed after the vertices in the same buffer object; vitaGL takes attributes sharing one buffer
   whose first two lie within a stride as one interleaved stream and puts each offset in
@@ -561,6 +561,11 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   (its GL takes each pointer as given). Packages on the card: sr2.vpk 01691cb8… (release),
   sr2_diag.vpk 955ca084…: to play championship race 1 with options.txt's test lines removed; the lit
   models (cars, crowd) may look different on the console now: their normals were wrong before.
+
+- **15d5dd2 did not stop the crash** (owner, same place). `scratch` now 0 by default on the Vita
+  (hal_vita.c; options.txt's template says so), the client path as the owner ran it without a crash
+  (15d5dd2 reverted whole: with `scratch=0` its client-path half broke the 3D polygons on the console,
+  owner; gfx_gl.c is 92b7f86's again). The merge does not run without scratch. TODO.md « the Vita's scratch path crashes the GPU ».
 
 ## What not to re-propose
 

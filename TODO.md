@@ -76,6 +76,21 @@ detailed model farther (cars' s_/m_/l_/r_ .mdl, the table 0x4bc398 read by 0x44b
 patcher's notes: an `lod_force` run first, traces and gate 1, the car code being near the
 physics). Both enhancements: off by default, never in exact builds; on the Vita they cost draws.
 
+## TODO — the Vita's scratch path crashes the GPU (2026-11-11 night; scratch off by default)
+
+`scratch=1` (vertices and indices written straight into vitaGL's scratch pool, drawn through
+vglBufferData) crashes the GPU in release builds at championship race 1's first frames, every time
+(dumps/vita/*GPUCRASH*, their sr2.log). Off by default now (owner): draws go as client arrays,
+vitaGL copies them (~0.5-1.5 ms a frame on core 1, estimated, not measured), and the draw merge does
+not run (it needs that memory). Known: crashes with `merge_draws=0`, with `arena=0`, and with the
+lit normals on their own buffer object (15d5dd2, reverted: its client-path half broke the 3D
+polygons with `scratch=0`, owner); does not crash with `scratch=0`. The diagnostics
+benches of the same code did not crash (lockstep, champ10_1). Ruled out: the merged draws' size and
+index bounds, the race's 87 texture uploads, the vertex layout cache. Leads: the scratch memory's
+life against the GPU's lag (2 display buffers: a pool slice reused two frames later; acgc-vita-eplus
+keeps 3 slots for the same pattern), vitaGL's packed-stream rule for every mapped draw, release-only
+(LTO, timing) behaviour; a diagnostics build played (not benched) to the race, then `buffers=3`.
+
 ## NEXT — after run22: core 1 binds again (2026-11-11; study/vita-optimisation.md « run22 »)
 
 Proposals, ranked; none started; each 🔶 until a bench. Exact = the same picture by construction.
