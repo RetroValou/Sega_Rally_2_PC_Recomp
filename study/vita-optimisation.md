@@ -29,6 +29,8 @@ harness; every run's trace equal to the one before):
 | run4 | work counters (no code gain) | 19.50 | 46 % |
 | run6 | freeze vs fades, 0x4810b0 cblend_fast + prefetch | 18.35 | 43 % |
 | run8 | 2c365ce: `freeze_kb` 8 MB, 0x1000d440's lit branches | 18.28 | 42 % |
+| run16 | 747b8a7: sprites on core 1, 0x1000cf30 | 18.80 (whole run) | 59 % |
+| run17 | 2f34a39: steps 1-2 of the slow-frames plan | 17.96 | 47 % |
 
 **Done, by kind** (details in the dated sections and src/hle/README.md):
 - The lift: the x87 stack without shifting (PCR-32), the icall ring off, cold paths
@@ -1284,3 +1286,35 @@ whatever is left (no crash, at worst a copy marked changed) 🔶; the fix applie
 **The strip (exe 0x425170)**: not drawn natively. Its weight is 0.11 ms a frame with its callees
 on the console (run13), most of it the per-node visibility test and the height clamp that the
 step reads (they stay on core 0); the vertices left to move are a few hundredths of a ms.
+
+## run17 on the console: steps 1 and 2 (2f34a39), 2026-11-11 ✅
+
+sr2_diag of 2f34a39 (sr2.log « linked 2026-11-11 06:12:10, commit 2f34a39 »: the steps 1-2 build,
+without 2b's grid and the freeze's sync), the owner's run17 (traces/vita_probe_2026-11-11/
+champ_run17, run17_sr2.log, run17_hotprobe.txt). `vita_bench.py diff champ_run16 champ_run17
+--from 1500 --to 24300`: **traces equal over every step**; **19.05 → 17.96 ms a frame (−5.7 %)**,
+p95 26.3 → 24.5, p99 30.2 → 27.9; over 16.67 ms 59.0 → 46.7 %, over 20 ms 25.4 → 17.7 %. The NEON
+verdicts' self-check: 16.7 M, 0 differ.
+
+| section (steps) | run16 mean / p50 | run17 mean / p50 | over 16.67 ms | step p50 | draw mean | dx6_draw |
+|---|--:|--:|--:|--:|--:|--:|
+| before race 1's start (1300-1449) | 22.64 / 22.12 | 21.43 / 20.18 (−5.4 %) | 74 → 67 % | 2.50 → 2.47 | 15.46 → 13.94 | 2.52 → 2.49 |
+| race 1's start (1450-1999) | 17.18 / 16.86 | 15.54 / 15.23 (−9.6 %) | 56 → 25 % | 4.07 → 3.75 | 12.55 → 11.09 | 2.69 → 2.52 |
+| race 1 dense (2000-3749) | 20.88 / 20.64 | 19.09 / 18.86 (−8.6 %) | 97 → 87 % | 4.35 → 4.17 | 15.72 → 14.12 | 3.55 → 3.30 |
+| race 1's end (3750-5699) | 16.94 / 17.05 | 15.94 / 16.03 (−5.9 %) | 57 → 32 % | 3.86 → 3.63 | 12.47 → 11.64 | 2.86 → 2.69 |
+| flat sections (5700-15999) | 15.91 / 15.57 | 15.06 / 14.82 (−5.3 %) | 31 → 16 % | 4.08 → 3.77 | 10.85 → 10.14 | 1.99 → 1.82 |
+| race 2 in the rain (16300-22236) | 23.10 / 20.23 | 21.87 / 19.17 (−5.3 %) | 89 → 80 % | 5.50 → 5.09 | 14.25 → 13.48 | 2.19 → 2.01 |
+| the end and ceremony (22237+) | 22.76 / 18.80 | 22.16 / 19.66 (−2.7 %) | 89 → 93 % | 3.48 → 3.42 | 17.65 → 17.10 | 4.58 → 4.61 |
+
+The hot probe, own ms a frame, run16 → run17 (race 1 dense windows 6-10 / 6-11; race 2 47-64 /
+45-61): exe 0x47bed0 0.52 → 0.17 and 0.17 → 0.07; MGameD3D 0x10005dd0 0.31 → 0.05 and 0.17 →
+0.05; 0x4770b0 + 0x477600 0.31 → 0.11 and 0.10 → 0.00 (+0.477600's); MGameGL 0x10003da0 0.16 →
+0.04, 0x1000fa80 0.09 → 0.04 (race 2 0.20 → 0.02); 0x45a310 and its helpers 0.44 → 0.24 in race 2.
+Attribution moved: MGameD3D 0x10005170 now holds src/dx6's draw time (3.27 ms in race 1, as
+dx6_draw_ns; before, the import's own line), 0x46d240 and 0x47c050 the device methods they run
+natively. The flat sections' step and every section's draw fell: the per-call savings
+(dispatcher, dxrec, the methods' imports) are spread over the whole frame.
+
+Still slow: race 1's dense part (19.1 ms, 87 %) and race 2 (21.9 mean, 80 %); the ending's
+ceremony (410 draws, dx6 4.6 ms). Next on the console: c5cb76d (2b's grid pass and the freeze's
+sync), then TODO.md « NEXT ».

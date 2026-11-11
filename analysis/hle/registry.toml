@@ -82,7 +82,7 @@ core_why = "calls the scene's lifted passes and 0x46cfc0; the sorted entries rea
 declines = ""
 check    = "arcade 8 867, SALU 9 261, champ10_1 20 994 calls: 0 differ (2026-11-11, traces/w3c_*)"
 weight   = "PC instruction count (perf, champ10_1, fast -O2 build): 2.6 % of the game thread, most of it the sort (2026-11-11, generated/study/opt2/oi0); console run16: 2.21 % of core 0's samples in race 1"
-gain     = ""
+gain     = "console run17 vs run16 (hot probe own): 0.52 -> 0.17 ms a frame in champ10_1 race 1, 0.17 -> 0.07 in race 2"
 
 [[routine]]
 key      = "exe_47c050"
@@ -244,7 +244,7 @@ core_why = "game logic under the step: its results read by its caller at once"
 declines = ""
 check    = "SALU 102 448, champ10_1 650 734 calls: 0 differ; arcade none (2026-11-11, traces/w3c_*)"
 weight   = "PC instruction count (perf, champ10_1, fast -O2 build): 0x4770b0 1.9 % and 0x477600 1.2 % of the game thread (2026-11-11, generated/study/opt2/oi0); console run16: 0.76 % + 0.54 % of core 0's samples in race 1"
-gain     = ""
+gain     = "console run17 vs run16 (hot probe own, with 0x4770b0): 0.31 -> 0.11 ms a frame in champ10_1 race 1"
 
 [[routine]]
 key      = "exe_45a310"
@@ -262,7 +262,7 @@ core_why = "under the step: eax read by its caller, the object's +0x2c and +0x74
 declines = ""
 check    = "champ10_1 497 155 calls: 0 differ; arcade and SALU none (2026-11-11, traces/w3c_*)"
 weight   = "console run16: 0.78 % of core 0's samples in champ10_1's second race (72 calls a frame, the step only)"
-gain     = ""
+gain     = "console run17 vs run16 (hot probe own, with its helpers): 0.44 -> 0.24 ms a frame in champ10_1 race 2"
 
 [[routine]]
 key      = "exe_477700"
@@ -784,7 +784,7 @@ core_why = "the device's matrix state is src/dx6's on the game's thread; the dra
 declines = "a device method that does not resolve (the lifted icall would fail too)"
 check    = "arcade 4 625 730, SALU 3 773 897, champ10_1 7 612 337 calls: 0 differ (2026-11-11, traces/w1c_*)"
 weight   = "run16 (console, diagnostics build): 1.30 % of core 0's samples in champ10_1's race 1, 6 690 calls a second"
-gain     = ""
+gain     = "console run17 vs run16 (hot probe own): 0.31 -> 0.05 ms a frame in champ10_1 race 1, 0.17 -> 0.05 in race 2"
 
 [[routine]]
 key      = "MGInput_10008630"

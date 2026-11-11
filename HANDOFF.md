@@ -328,6 +328,11 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
 - Vita packages of c5cb76d built, not on the card: build/vita_pkg/sr2_diag.vpk 4f1fd262… (hot probe +
   bench) and sr2.vpk c9be9884… (release, fast). The bench to run: champ10_1 and arcade against run16.
 
+- **run17 on the console** (the owner, sr2_diag of 2f34a39 = steps 1-2): traces equal to run16 over
+  every step; 19.05 → 17.96 ms a frame, over 16.67 ms 59 → 47 %; race 1 dense 20.9 → 19.1, race 1's
+  start 17.2 → 15.5, flat 15.9 → 15.1, race 2 23.1 → 21.9 (study/vita-optimisation.md « run17 »).
+  c5cb76d's packages (2b's grid, the freeze's sync) copied to the card for the next bench.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
