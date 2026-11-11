@@ -73,7 +73,7 @@ Routines: **44 of 80** (the game's 41, sr2-patcher's 3). One line each; the rest
 | `exe:0x4810b0` | `object_color_fade` | an object's vertex colours faded between two colour sets by [this+0xd4] | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | `src/game/color.c:mesh_color_fade` | 1 |
 | `exe:0x491670` | `color_lerp` | two packed colours blended by t, per RGB field | [exe/fade.c](exe/fade.c) | [exe/fade.md](../../docs/game/hle/exe/fade.md) | `src/game/color.c:color_lerp_steps` | 0 |
 | `exe:0x454360` | `grid_snap_point` | a point of the grid pass put on the 8-unit grid | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
-| `exe:0x454500` | `grid_pass` | the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
+| `exe:0x454500` | `grid_pass` | the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 1 |
 | `exe:0x4547b0` | `grid_pass2` | the second grid pass (0x454500's sibling): up to 0x12b items of 0x60 bytes | [exe/grid.c](exe/grid.c) | [exe/grid.md](../../docs/game/hle/exe/grid.md) | — | 0 |
 | `exe:0x4797b0` | `matrix_rotate_x` | the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | `src/game/matrix.c:matrix_rotate_x` | 0 |
 | `exe:0x479850` | `matrix_rotate_y` | the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row | [exe/matrix.c](exe/matrix.c) | [exe/matrix.md](../../docs/game/hle/exe/matrix.md) | `src/game/matrix.c:matrix_rotate_y` | 0 |
@@ -137,7 +137,6 @@ callers), kept in the registry's `core` and `core_why`:
 | `exe:0x452570` | 0 (game thread) | calls lifted code (the device's +0x28, 0x46d240); its verdicts are read at once by the draws on core 0 and by 0x63b030 under the step (effects probe 2026-11-10: 45 118 step-side reads) |
 | `exe:0x452af0` | 0 (game thread) | its verdict (eax, the table) read at once; the table also read under the step (0x63b030) |
 | `exe:0x454360` | 0 (game thread) | its output (the grid point) read by the caller at once |
-| `exe:0x454500` | 0 (game thread) | calls the device's methods and the 2D draw (lifted, core 0); its vertices read by that draw. Movable only with a native draw of its batch (D14) |
 | `exe:0x4547b0` | 0 (game thread) | calls lifted code (the devices' methods) |
 | `exe:0x45a310` | 0 (game thread) | under the step: eax read by its caller, the object's +0x2c and +0x74 read by game logic |
 | `exe:0x45d4a0` | 0 (game thread) | calls the device's methods (lifted) for each model; nothing it writes is read by the step (2026-11-10), but the draws it calls run on core 0 |
@@ -168,6 +167,7 @@ callers), kept in the registry's `core` and `core_why`:
 | `MGameGL:0x1000db40` | 0 (game thread) | called by lifted code; returns to it; its draws already handed to src/dx6 (the copy is the snapshot core 1 draws from) |
 | `MGameD3D:0x10005dd0` | 0 (game thread) | the device's matrix state is src/dx6's on the game's thread; the draws that read it copy it into their job |
 | `MGInput:0x10008630` | 0 (game thread) | the pad action, read by the game logic |
+| `exe:0x454500` | 1 (render thread) | the native draw (D14, option native_grid, fast builds): each item's depth test and the batch's counters on core 0, its quad made on the render thread from a snapshot (d3d_draw_gen_indexed), MGameD3D's draw path left as its routine leaves memory; the state calls and the sphere tests stay on core 0. grid_verify: 0 batches differ over 557 833 quads (arcade) and 642 369 (champ10_1) |
 | `exe:0x454cf0` | 1 (render thread) | the native draw (D14, option native_sprites): the items culled on core 0 with a snapshot of their inputs; their vertices and sr2-patcher's 2D placement made on the render thread (d3d_draw_gen), the 2D device's draw replaced; the state calls stay on core 0 |
 | `exe:0x4810b0` | 1 (render thread) | fast builds: its colours handed to src/dx6 (d3d_fade_defer) and made by the render thread in a frozen mesh's copy (62 % of champ10_1's fades); made on core 0 first for any reader there (a draw not frozen, MGameGL's lit path and lifted draw paths: d3d_fade_flush). docs/game/hle/exe/fade.md « On core 1 » |
 | `MGameGL:0x1000c2d0` | 1 (render thread) | from the vertex loop: defer_light; called alone it stays on core 0 (the caller reads the colour) |

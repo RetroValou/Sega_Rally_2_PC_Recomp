@@ -1239,7 +1239,8 @@ and 0x47c050: the count moved from the lifted 0x1000fa80/0x10003da0 (−622 M) t
 vertex on the console that is ~0.05 ms a frame in course 1. Making them in the job's copy on
 core 1 (as `fd_apply` does for lit draws) would save that much at most: not worth the risk now.
 
-**Step 2b, the native draws of the strip and grid passes:** not done. The grid passes' items go
+**Step 2b, the native draws of the strip and grid passes:** done for the grid pass (below), not for
+the strip. Previously: not done. The grid passes' items go
 through MGameGL's +0x70 (0x1000e710 → 0x1000e500, then one of four builders 0x1000e040, e1e0,
 e370, e430, each ~100 SSE instructions): a native draw needs all four, written and checked, and
 the vertices made on core 1 from a snapshot (as the sprites). On the PC, race 2's window:
@@ -1254,3 +1255,32 @@ w3*, w4*). One check artefact found: an argument slot a routine reuses as scratc
 **To measure on the console** (the next bench, sr2_diag of this commit against run16): course 1
 and 2's frame times, dx6_draw_ns, and the hot probe's own time of 0x47bed0, 0x46d240, 0x47c050,
 0x477600, 0x45a310, MGameD3D 0x10005dd0.
+
+## Step 2b: the grid pass's quads on the render thread (2026-11-11, later) ✅ on Linux / 🔶 on the console
+
+What the counts said first (the hot probe's tags traces/tg_*, the effects runs' call edges
+traces/fxall/*): exe 0x4547b0 draws nothing (it places the sprite pass's items, already drawn
+natively); exe 0x454500 is the grid pass that draws, through MGameGL's batch (+0x68, +0x70 =
+0x1000e710 per item, +0x6c), and runs 170 times in champ10_1's second race but ~4 000 in arcade
+(its second course, ~220 items a frame) and in champ10_1's middle sections (643 257 of the run's
+1.08 M calls of 0x1000e710). The second race's other callers of +0x70: exe 0x456f90, 0x46c210.
+
+**Done** (docs/game/hle/exe/grid.md « The grid pass's native draw »; option `native_grid`): each
+item's depth test and the batch's counters on core 0 (what 0x1000e500 decides, the same float
+operations); its quad (0x1000e040 / 0x1000e1e0) made on the render thread from a snapshot
+(`d3d_draw_gen_indexed`, new in src/dx6: indexed, untransformed vertices with the transforms of
+the call); MGameD3D's draw path's memory as its routine leaves it. `grid_verify`: 0 batches
+differ over 557 833 (arcade) and 642 369 (champ10_1) quads; native: traces and shots identical,
+gate 1 (traces/g1*, g3*). PC instructions, arcade, the game thread: −1.9 % over the whole run
+(0x1000e040/e500/e000 611 M → 99 M, the new depth test 67 M; generated/study/opt2/oa6 → oa8).
+
+**Found on the way, fixed**: a crash of the render thread under perf (arcade, frame 1411, the
+MSelect screen's exit): a frozen lit draw's comparison read guest memory the game had just freed
+(VirtualFree: PROT_NONE on the PC) — the render thread a frame late, its job of the stage before.
+The freeze's reset (a texture made or released, with something frozen) now waits for the render
+thread's queue (`hal_gfx_sync`), once a stage change. On the Vita the freed memory reads as
+whatever is left (no crash, at worst a copy marked changed) 🔶; the fix applies there too.
+
+**The strip (exe 0x425170)**: not drawn natively. Its weight is 0.11 ms a frame with its callees
+on the console (run13), most of it the per-node visibility test and the height clamp that the
+step reads (they stay on core 0); the vertices left to move are a few hundredths of a ms.

@@ -290,6 +290,11 @@ static void fz_reset(void)                       /* the game's thread: a stage l
     d3d_fade_flush_why(0, 0xFFFFFFFFu, 6);
     if (fz_next == 1)
         return;
+    /* the render thread's jobs queued so far carried out first: they compare frozen copies
+     * with guest memory (and make fades from it) a frame late, and a stage change frees that
+     * memory right after (VirtualFree: PROT_NONE on the PC, a crash under perf's slower
+     * render thread at arcade's frame 1411, traces/oa7_arcade, 2026-11-11) */
+    hal_gfx_sync();
     memset(fz_tab, 0, sizeof fz_tab);
     memset(fz_src, 0, sizeof fz_src);
     memset(fz_fade, 0, sizeof fz_fade);

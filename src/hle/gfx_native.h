@@ -47,6 +47,7 @@ extern int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
 #define SR2_DEFER_LIGHT 1
 #define SR2_FREEZE_SCENERY 1
 #define SR2_NATIVE_SPRITES 1
+#define SR2_NATIVE_GRID 1
 #endif
 
 /* an option read once (hal_option) */
@@ -89,6 +90,8 @@ void d3d_fade_flush(uint32_t lo, uint32_t hi);
  * runs (the render thread): the sprite pass's native draw (exe/sprites.c, docs/design.md D14) */
 typedef void (*d3d_vgen)(const void *payload, uint8_t *out, uint32_t nv);
 void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes);
+/* the same with ni 16-bit indices after the vertices gen makes, XYZRHW or XYZ vertices */
+void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes);
 /* the same, counted by who reads (src/dx6/d3d/freeze.c: 3 the lit path, 4 lifted draw paths, 5 flagged) */
 void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),

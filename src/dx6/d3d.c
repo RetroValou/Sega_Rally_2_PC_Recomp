@@ -512,9 +512,9 @@ static void draw_run(const void *data)
     const draw_job *j = data;
     const uint8_t *raw = (const uint8_t *)j + j->hdr;
 #ifdef SR2_FAST_INACCURACY
-    if (j->gen) {                               /* d3d_draw_gen: the vertices made from the payload, on this thread */
-        static uint8_t gen_buf[65536 * 32];
-        if ((size_t)j->nv * j->stride > sizeof gen_buf)
+    if (j->gen) {                               /* d3d_draw_gen: the vertices (and indices) made from the payload, on this thread */
+        static uint8_t gen_buf[65536 * 32 + 3 * 65536 * 2];
+        if ((size_t)j->nv * j->stride + (size_t)j->ni * 2 > sizeof gen_buf)
             return;
         j->gen(raw, gen_buf, j->nv);
         raw = gen_buf;
@@ -813,27 +813,39 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
 }
 
 #ifdef SR2_FAST_INACCURACY
-/* A draw of pretransformed vertices (XYZRHW) the caller does not make itself: `gen` makes them on
- * the render thread from `payload` (copied into the job), as DrawPrimitive with those vertices
- * would draw them (no index, no lighting, no freeze). docs/design.md D14, fast builds only: the
- * sprite pass's native draw (src/hle/exe/sprites.c). */
-void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes)
+/* A draw whose vertices (and indices) the caller does not make itself: `gen` makes them on
+ * the render thread from `payload` (copied into the job): nv x stride vertex bytes, then ni
+ * 16-bit indices when ni is not zero, as DrawPrimitive / DrawIndexedPrimitive with those
+ * vertices would draw them (no lighting, no freeze, no fade). Pretransformed (XYZRHW) or
+ * untransformed (XYZ: the transforms set now, as d3d_draw records them). docs/design.md D14,
+ * fast builds only: the sprite pass's and the grid pass's native draws (src/hle/exe). */
+static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
-    WORK_T0(t);
     static draw_job hdr;
     defaults();
-    if (!nv || nv > 65536 || !gen || hal_gfx_ready() || (fvf & 0xe) != 0x4)
+    const uint32_t pos = fvf & 0xe;
+    if (!nv || nv > 65536 || ni > 3 * 65536 || !gen || hal_gfx_ready() || (pos != 0x4 && pos != 0x2) || (fvf & 0x10))
         return;
     WORK_ADD(WK_DRAWS, 1);
     WORK_ADD(WK_DRAW_VERTS, nv);
     draw_job *j = &hdr;
-    j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = 0, j->stride = fvf_size(fvf), j->pos = 0x4;
-    j->has_idx = 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+    j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = ni, j->stride = fvf_size(fvf), j->pos = pos;
+    j->has_idx = ni != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
     j->light = 0, j->lights.n = 0;
     j->gen = gen;
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
-    draw_state(&j->s, 1, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+    if (pos == 0x2) {
+        if (wvp_dirty) {
+            mul(world, view, wv);
+            mul(wv, proj, wvp);
+            wvp_dirty = 0;
+        }
+        memcpy(j->wvp, wvp, sizeof wvp);
+        memcpy(j->wv, wv, sizeof wv);
+        memcpy(j->world, world, sizeof world);
+    }
+    draw_state(&j->s, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
     const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l);
     j->hdr = (uint32_t)head;
     j->fz_mode = j->fz_id = j->fz_fade = 0, j->fz_v = j->fz_i = 0, j->fz_epoch = fz_epoch;
@@ -844,6 +856,19 @@ void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const 
     hal_gfx_job_done();
     WORK_ADD(WK_COPY_BYTES, bytes);
     target_drawn();
+}
+
+void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes)
+{
+    WORK_T0(t);
+    draw_gen_body(prim, fvf, nv, 0, gen, payload, bytes);
+    WORK_NS(WK_DX6_DRAW_NS, t);
+}
+
+void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes)
+{
+    WORK_T0(t);
+    draw_gen_body(prim, fvf, nv, ni, gen, payload, bytes);
     WORK_NS(WK_DX6_DRAW_NS, t);
 }
 #endif

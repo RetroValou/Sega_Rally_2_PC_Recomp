@@ -42,8 +42,8 @@ after a change.
 study/vita-optimisation.md « Steps 1 and 2 of the slow-frames plan ». Left, in order:
 1. A console bench of this build (diagnostics hot probe + bench, champ10_1) against run16: courses
    1 and 2, dx6_draw_ns, the new routines' own time; a release bench too (item 5 below).
-2. Step 2b: the grid passes' MGameGL +0x70 (0x1000e710, 0x1000e500 and the builders 0x1000e040,
-   e1e0, e370, e430) natively, then their vertices on core 1 (as the sprites); the strip 0x425170.
+2. ~~Step 2b~~ (the grid pass's native draw, 2026-11-11). Left: MGameGL +0x70 for its other callers
+   (exe 0x456f90, 0x46c210 in champ10_1's second race, ~44 a frame), as a Game HLE routine on core 0.
 3. `gl_method_at`'s cost per call (MGameGL/device.c), now on the scene walk's path.
 4. Step 3 of the plan: pcrecomp's lighter calls (B3).
 

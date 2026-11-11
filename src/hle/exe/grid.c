@@ -127,6 +127,182 @@ static int place_fast(uint32_t out, uint32_t q, uint32_t p)
     return 1;
 }
 
+#ifdef SR2_NATIVE_GRID
+/* The grid pass's native draw (fast builds, docs/design.md D14; option `native_grid`, on by
+ * default): MGameGL's batch (+0x68 open, +0x70 per item, +0x6c draw) with its per-item quad
+ * made on the render thread. On the game's thread, per item, what MGameGL 0x1000e710 /
+ * 0x1000e500 decide: the sphere's centre through the current matrix (0x1000e000, SSE: (x r0 +
+ * r3) + (y r1 + z r2)) or as it is (the model's flag 0x100) into [BASE+0x12c20], kept when its
+ * depth is not above the far [BASE+0x128f4] and not below the near [BASE+0x128f8] (unordered
+ * refused, as the x87 compare and sahf do), then the batch's counters (+0x80 a quad, 4
+ * vertices, 6 indices); the position at [[BASE+0x11460]] snapshot. At the draw, MGameD3D's
+ * draw path (0x10005170, sr2-patcher's hook) left as its routine leaves it, its
+ * DrawIndexedPrimitive replaced by d3d_draw_gen_indexed: each quad's four 32-byte vertices
+ * (0x1000e040 or 0x1000e1e0 by the model's flag 1: the template's corners scaled by
+ * [BASE+0x128fc]'s two floats, turned by the table's pair at BASE+0x15000 + 8 (w & 0xffff), plus
+ * the position; the model's +4 and +8 the colours; the template's uv) made there. Not written,
+ * unlike the lifted code: the batch's vertices in guest memory, the builders' xmm registers and
+ * frames, the draw path's stack slots: read by nothing but the draw (traces equal). Option
+ * `grid_verify` (1): the lifted path runs, and the batch's vertices are compared with the
+ * generator's (all but each vertex's reserved word, a stale register lane in the target). */
+#define GQ_MAX 2048u
+typedef struct {
+    uint32_t kind, quads, ni, c4, c8;
+    float tmpl[16], sx, sy, s5, s6;
+} gq_head;
+static struct {
+    uint32_t glb, d3b, n, model, w, kind;
+    float p[GQ_MAX][4];
+} gq;
+static uint8_t gq_payload[sizeof(gq_head) + GQ_MAX * 16 + GQ_MAX * 6 * 2];
+
+static void gq_quad(const gq_head *h, const float *P, uint8_t *o)   /* one quad's 4 vertices (128 bytes) */
+{
+    static const uint8_t c1[4][4] = {{0, 1, 2, 3}, {4, 1, 6, 3}, {0, 5, 2, 7}, {4, 5, 6, 7}};
+    for (int c = 0; c < 4; c++) {
+        float cx, cy, u, v;
+        if (h->kind)
+            cx = h->tmpl[c1[c][0]], cy = h->tmpl[c1[c][1]], u = h->tmpl[c1[c][2]], v = h->tmpl[c1[c][3]];
+        else
+            cx = h->tmpl[4 * c], cy = h->tmpl[4 * c + 1], u = h->tmpl[4 * c + 2], v = h->tmpl[4 * c + 3];
+        const float a = cx * h->sx, b = cy * h->sy;
+        const float X = (float)(a * h->s6) + (float)(b * h->s5), Y = (float)(b * h->s6) - (float)(a * h->s5);
+        const float f[4] = {X + P[0], Y + P[1], 0.0f + P[2], P[3]};
+        memcpy(o, f, 16);
+        memcpy(o + 16, &h->c4, 4), memcpy(o + 20, &h->c8, 4), memcpy(o + 24, &u, 4), memcpy(o + 28, &v, 4);
+        o += 32;
+    }
+}
+
+static void gq_gen(const void *payload, uint8_t *out, uint32_t nv)   /* on the render thread */
+{
+    const gq_head *h = payload;
+    const float *P = (const float *)(const void *)(h + 1);
+    for (uint32_t k = 0; k < h->quads && 4 * k + 4 <= nv; k++)
+        gq_quad(h, P + 4 * k, out + 128 * k);
+    memcpy(out + (size_t)nv * 32, P + 4 * h->quads, (size_t)h->ni * 2);
+}
+
+/* the batch's methods MGameGL's own, the draw MGameD3D's hooked indexed draw: the bases, else 0 */
+static int gq_bases(uint32_t v3)
+{
+    const uint32_t glb = MEM32(v3 + 0x70) - 0xE710u;
+    if (MEM32(v3 + 0x68) != glb + 0xE640u || MEM32(v3 + 0x6C) != glb + 0xE6C0u)
+        return 0;
+    const uint32_t dev = MEM32(glb + 0x1274Cu), d3b = MEM32(MEM32(dev) + 0xC4) - 0x5170u;
+    if (MEM32(MEM32(dev) + 0xB8) != d3b + 0x4FE0u)
+        return 0;
+    gq.glb = glb, gq.d3b = d3b;
+    return 1;
+}
+
+/* MGameGL 0x1000e500's decision for (model, sphere), its position written as it writes it;
+ * 1 kept (the position snapshot), 0 refused, -1 a case left to the lifted code */
+static int gq_item(uint32_t model, uint32_t sph)
+{
+    const uint32_t B = gq.glb, P = B + 0x12C20u;
+    if (MEM32(model + 0xC) & 0x100) {
+        MEM32(P) = MEM32(sph), MEM32(P + 4) = MEM32(sph + 4), MEM32(P + 8) = MEM32(sph + 8);
+    } else {
+        const uint32_t m = MEM32(B + 0x12C68u);
+        const float x = hle_f32(sph), y = hle_f32(sph + 4), z = hle_f32(sph + 8);
+        float r[4];
+        for (int k = 0; k < 4; k++) {
+            const uint32_t c = 4u * (uint32_t)k;
+            const float a = (float)(x * hle_f32(m + c)) + hle_f32(m + 0x30 + c);
+            const float b = (float)(y * hle_f32(m + 0x10 + c)) + (float)(z * hle_f32(m + 0x20 + c));
+            r[k] = a + b;
+        }
+        memcpy((void *)ADDR(P), r, 16);
+    }
+    const float z = hle_f32(P + 8);
+    if (z > hle_f32(B + 0x128F4u) || !(z >= hle_f32(B + 0x128F8u)))
+        return 0;
+    const uint32_t w = MEM32(sph + 0xC);
+    if (!(w & 0x7FFFFFFFu))
+        return -1;                              /* a zero size: 0x1000e370 / e430, not taken */
+    const uint32_t kind = MEM32(model + 0xC) & 1;
+    if (gq.n == 0)
+        gq.model = model, gq.w = w, gq.kind = kind;
+    else if (model != gq.model || w != gq.w)
+        return -1;
+    if (gq.n >= GQ_MAX)
+        return -1;
+    memcpy(gq.p[gq.n++], (const void *)ADDR(MEM32(B + 0x11460u)), 16);
+    MEM32(B + 0x12C10u) += 0x80, MEM32(B + 0x12904u) += 4, MEM32(B + 0x12900u) += 6;
+    return 1;
+}
+
+static uint32_t gq_head_fill(gq_head *h)
+{
+    const uint32_t B = gq.glb, tp = MEM32(gq.model), sc = MEM32(B + 0x128FCu), t = B + 0x15000u + 8u * (gq.w & 0xFFFFu);
+    h->kind = gq.kind, h->quads = gq.n, h->ni = MEM32(B + 0x12900u);
+    h->c4 = MEM32(gq.model + 4), h->c8 = MEM32(gq.model + 8);
+    memcpy(h->tmpl, (const void *)ADDR(tp), gq.kind ? 32 : 64);
+    h->sx = hle_f32(sc), h->sy = hle_f32(sc + 4), h->s5 = hle_f32(t), h->s6 = hle_f32(t + 4);
+    return (uint32_t)(sizeof *h + (size_t)gq.n * 16 + (size_t)h->ni * 2);
+}
+
+/* the batch drawn natively (MGameD3D's draw path as its routine leaves memory), or 0: the
+ * vertices made into the batch for the lifted draw */
+static int gq_draw(void)
+{
+    const uint32_t B = gq.glb, D = gq.d3b, hb = D + 0x17040u, nv = MEM32(B + 0x12904u), ni = MEM32(B + 0x12900u);
+    gq_head *h = (gq_head *)(void *)gq_payload;
+    const uint32_t bytes = gq_head_fill(h);
+    const uint32_t dev = MEM32(D + 0x12564u), fvf = MEM32(D + 0x1121Cu);
+    int native = nv == 4 * gq.n && ni == 6 * gq.n && !MEM32(hb + 0x1634u) && fvf == 0x1E2u &&
+                 MEM32(dev) == dx6_device_vtable() && !dx6_recording() && GFX_NATIVE_ON("native_grid_draw");
+    if (native && !MEM32(hb + 0x1F9Cu) && MEM32(hb + 0x142Du) && MEM32(hb + 0x1448u))
+        native = 0;                             /* the hook's debug text */
+    if (!native) {
+        uint8_t *b = (uint8_t *)ADDR(MEM32(B + 0x12920u));
+        for (uint32_t k = 0; k < gq.n; k++)
+            gq_quad(h, gq.p[k], b + 128 * k);
+        return 0;
+    }
+    memcpy((uint8_t *)(h + 1) + (size_t)gq.n * 16, (const void *)ADDR(MEM32(B + 0x12908u)), (size_t)ni * 2);
+    memcpy((void *)(h + 1), gq.p, (size_t)gq.n * 16);
+    MEM32(D + 0x12764u) += ni;
+    d3d_draw_gen_indexed(4, fvf, nv, ni, gq_gen, gq_payload, bytes);
+    MEM32(D + 0x11FC4u) = 0;
+    MEM32(D + 0x12D64u) += 1;
+    static unsigned long drawn;
+    if (!(drawn++ & 1023))
+        fprintf(stderr, "[hle] exe 0x454500: %lu native draws (%u quads)\n", drawn, gq.n);
+    return 1;
+}
+
+/* `grid_verify`: the lifted batch's vertices against the generator's (the reserved word apart) */
+static void gq_verify(void)
+{
+    static unsigned long calls, quads, bad;
+    const uint32_t B = gq.glb, nv = MEM32(B + 0x12904u);
+    gq_head h;
+    gq_head_fill(&h);
+    int diff = nv != 4 * gq.n;
+    const uint8_t *b = (const uint8_t *)ADDR(MEM32(B + 0x12920u));
+    for (uint32_t k = 0; k < gq.n && !diff; k++) {
+        uint8_t o[128];
+        gq_quad(&h, gq.p[k], o);
+        for (int c = 0; c < 4; c++)
+            if (memcmp(o + 32 * c, b + 128 * k + 32 * c, 12) || memcmp(o + 32 * c + 16, b + 128 * k + 32 * c + 16, 16)) {
+                if (bad < 8) {
+                    float fo[8], fb[8];
+                    memcpy(fo, o + 32 * c, 32), memcpy(fb, b + 128 * k + 32 * c, 32);
+                    fprintf(stderr, "[hle] grid_verify: quad %u corner %d: %g %g %g %g %g / lifted %g %g %g %g %g\n", k, c,
+                            fo[0], fo[1], fo[2], fo[6], fo[7], fb[0], fb[1], fb[2], fb[6], fb[7]);
+                }
+                diff = 1;
+                break;
+            }
+    }
+    calls++, quads += gq.n, bad += diff;
+    if (!(calls & 255) || (diff && bad <= 8))
+        fprintf(stderr, "[hle] grid_verify: %lu batches, %lu quads, %lu batches differ\n", calls, quads, bad);
+}
+#endif
+
 /* exe:0x454500 (ecx the pass's object, count, index), thiscall ret 8: a pass
  * that draws `count` items (32 bytes each from [obj+0x20]) of the model
  * [[obj+0x18]+0xc] through the 3D device ([0x50b114]) as one batch (+0x68,
@@ -223,6 +399,14 @@ static int hle_454500(void)
     const uint32_t items = MEM32(obj + 0x20), model = MEM32(MEM32(obj + 0x18) + 0xc);
     WORK_ADD(WK_GRID_ITEMS, count);
     const int e30_native_ok = icall_fn4(m_100) == sr2_hle_e30_lifted;
+#ifdef SR2_NATIVE_GRID
+    static int gq_verify_on = -1;
+    if (gq_verify_on < 0)
+        gq_verify_on = hal_option("grid_verify", 0) != 0;
+    /* 1 native, 2 verify, 0 the lifted batch (the methods not MGameGL's, or a case it leaves) */
+    int gq_mode = gq_bases(v3) ? (gq_verify_on ? 2 : GFX_NATIVE_ON("native_grid") ? 1 : 0) : 0;
+    gq.n = 0;
+#endif
     uint32_t ebx = count, edi = 0;
     for (;;) {
         /* 0x454360 (out S+0x6c, the item, the origin S+0xc) */
@@ -290,8 +474,36 @@ static int hle_454500(void)
             flags_add(S - 0x10, 0x10);
             MEM32(S - 4) = S + 0x4c, MEM32(S - 8) = model, MEM32(S - 0xc) = d3;
             g_edx = model;
+#ifdef SR2_NATIVE_GRID
+            if (gq_mode == 1) {
+                const int r = gq_item(model, S + 0x4c);
+                if (r >= 0) {
+                    hle_x87_clear_from(7);      /* 0x1000e500's fld / fcomp pairs */
+                    goto gq_next;
+                }
+                gq_mode = 0;                    /* a case left to the lifted code: the quads so far made now */
+                {
+                    gq_head h;
+                    gq_head_fill(&h);
+                    uint8_t *b = (uint8_t *)ADDR(MEM32(gq.glb + 0x12920u));
+                    for (uint32_t k = 0; k < gq.n; k++)
+                        gq_quad(&h, gq.p[k], b + 128 * k);
+                    gq.n = 0;
+                }
+            } else if (gq_mode == 2) {
+                const uint32_t n0 = gq.n;
+                if (gq_item(model, S + 0x4c) < 0)
+                    gq_mode = 0;
+                if (gq.n != n0) {               /* undo its counters: the lifted call makes them */
+                    MEM32(gq.glb + 0x12C10u) -= 0x80, MEM32(gq.glb + 0x12904u) -= 4, MEM32(gq.glb + 0x12900u) -= 6;
+                }
+            }
+#endif
             gcall(S - 0xc, m_70);
         }
+#ifdef SR2_NATIVE_GRID
+gq_next:
+#endif
         const uint32_t cf = (uint32_t)(edi + 0x20u < edi);
         edi += 0x20;
         g_flag_k = FK_DEC, g_flag_a = ebx, g_flag_b = 1, g_flag_cf = cf;   /* dec ebx */
@@ -301,6 +513,11 @@ static int hle_454500(void)
     g_ebx = 0, g_edi = edi;
     g_eax = d3, g_ecx = v3;
     MEM32(S - 4) = d3;
+#ifdef SR2_NATIVE_GRID
+    if (gq_mode == 2 && gq.n)
+        gq_verify();
+    if (!(gq_mode == 1 && (!MEM32(gq.glb + 0x12904u) || gq_draw())))
+#endif
     gcall(S - 4, m_6c);                             /* the batch drawn */
     MEM32(S - 4) = 1, MEM32(S - 8) = d2, g_eax = d2, g_edx = v2;
     gcall(S - 8, m_fc);

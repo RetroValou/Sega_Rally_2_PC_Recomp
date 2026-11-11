@@ -47,6 +47,9 @@ freeze line when not zero. 0 the copy as before, 2 the array filled with
 0xFF instead (a proof run: any reader of the array would draw garbage).
 Arcade, SALU, champ10_1 with 1 and with 2: traces and shots identical to
 lf_*/lw_champ10_1, made 0, outside 0, gate 1 met (traces/ldf_*, ldp_*).
+`d3d_draw_gen` / `d3d_draw_gen_indexed` (fast builds): a draw whose vertices (and indices) a
+function makes on the render thread from a payload copied into the job: XYZRHW, or XYZ with the
+transforms set at the call; the sprite pass's and the grid pass's native draws (src/hle/exe).
 `freeze` (fast builds, on by default; « the scenery never
 changes »): the draws MGameGL's 0x1000d440 makes from a model's own pre-lit
 data (`d3d_static_hint`) are frozen after three draws: the render thread keeps

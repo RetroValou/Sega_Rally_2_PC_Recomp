@@ -317,6 +317,15 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   NEON `mul` checked in the object (q-register vmul/vadd, no fused multiply-add). To copy to ux0:/,
   install, and bench champ10_1 against run16.
 
+- Step 2b (owner: « do 2b »), the grid pass's native draw (exe 0x454500, fast builds, option
+  `native_grid`): each item's depth test and the batch's counters on core 0, its quad made on the
+  render thread (`d3d_draw_gen_indexed`). grid_verify 0 differ over 1.2 M quads; traces and
+  shots identical, gate 1 (traces/g1*, g3*); arcade's game thread −1.9 % of its instructions.
+  0x4547b0 draws nothing (its items are the native sprites'); the strip 0x425170 not done (0.11 ms,
+  mostly the visibility and the clamp that stay on core 0). Fixed: the render thread could read
+  guest memory freed at a stage change (crash under perf, arcade frame 1411): the freeze's reset
+  waits for the render thread's queue (`hal_gfx_sync`).
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
