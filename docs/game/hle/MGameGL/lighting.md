@@ -71,5 +71,6 @@ lights on, the colour word's low bits clear, the mask (c700's own for c830 / c84
 value's; anything else lit on the CPU as before. Measured (Linux, fast): traces identical;
 with `light_shader=1` (per vertex) the shots against the CPU's lighting: RMSE ≤ 0.0006 but one
 (arcade s11000, an exhaust flame's light: 0.0052), the colours kept in float instead of bytes;
-with the default 2 (point lights per pixel) up to 0.012 (that flame now lights the road under
+with 2 (point lights per pixel; the default until the owner found it bound the Vita's GPU in
+play, 1 since 2026-11-11) up to 0.012 (that flame now lights the road under
 the car, which per-vertex lighting of large triangles missed) (traces/lg_*, lg1_*).

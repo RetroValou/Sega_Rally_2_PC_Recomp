@@ -66,7 +66,7 @@ static void options_template(void)
           "# shader_variants=1  0: one shader for every case (slower)\n"
           "# native_bg=1        0: the patcher's own .bg picture copy (slower)\n"
           "# defer_light=1      0: the lighting on the game's core (slower)\n"
-          "# light_shader=2     that lighting by the GPU, point lights per pixel (1: per vertex, 0: the CPU's)\n"
+          "# light_shader=1     that lighting by the GPU, per vertex as the game (2: point lights per pixel, heavier on the GPU; 0: the CPU's)\n"
           "# freeze=1           0: the scenery's vertices copied at every draw (slower)\n"
           "# freeze_kb=8192     the memory the frozen scenery may take\n"
           "# (ux0:data/sr2/port/programs_<title>.txt: the drawing programs made ahead at the first loading picture)\n"

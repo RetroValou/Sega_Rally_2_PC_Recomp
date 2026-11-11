@@ -511,6 +511,9 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   card (not mounted): build/vita_pkg/sr2.vpk 59d2fd7f… (release, fast), sr2_diag.vpk 09b7d4b6…
   (hot probe + bench). To try in play with light_shader=2 and 1 (GPU load: [prof] « cpu waits on
   the gpu »).
+- **light_shader 1 by default** (owner, in play on the console: 2, the point lights per pixel on every
+  kind, bound the GPU): the lighting by the GPU per vertex, as the game; 2 stays an option. Linux:
+  arcade and champ10_1 identical to the light_shader=1 runs (traces/ls1_*).
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 

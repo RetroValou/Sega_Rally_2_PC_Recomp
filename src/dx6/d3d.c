@@ -598,14 +598,14 @@ static void draw_run(const void *data)
     uint32_t fvf = j->fvf, pos = j->pos;
 #ifdef SR2_FAST_INACCURACY
     /* `light_shader` (hal_option; the lighting as a shader,
-     * to improve the picture a little): 1 the GPU lights each vertex, 2 the
-     * point lights per pixel (the default); 0 the CPU
-     * here, as the game's arithmetic */
+     * to improve the picture a little): 1 the GPU lights each vertex (the
+     * default since 2026-11-11: the owner found 2 bound the Vita's GPU), 2 the
+     * point lights per pixel; 0 the CPU here, as the game's arithmetic */
     static int gpu_light = -1;
     static hal_light glight;
     static float nrm_buf[65536 * 3];
     if (gpu_light < 0) {
-        gpu_light = hal_option("light_shader", 2);
+        gpu_light = hal_option("light_shader", 1);
         if (gpu_light < 0 || gpu_light > 2)
             gpu_light = 0;
     }
