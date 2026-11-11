@@ -56,15 +56,14 @@ study/vita-optimisation.md « Steps 1 and 2 », « Step 2b », « run17 ». In o
    - Fewer far objects drawn (level of detail, wholly fogged objects): a picture change, the
      owner's call (taken out once, « The plan from here »).
    - The strip 0x425170's vertices on core 1: ~0.05 ms at most (the clamp and the visibility stay).
-4. **Study: why the game logic reads the visibility verdicts** (the owner, 2026-11-11: « strange that
-   the logic uses it »). The effects probe of 2026-11-10 counted 45 118 reads of exe 0x452570's
-   table (MGameGL 0x10003e30's sphere tests) under the step, from 0x63b030; the strip's height clamp
-   is likewise written only for drawn nodes and read by the step (docs/game/runtime.md « Frame
-   pacing changes the state »). Questions: which step functions read the table and what for (an AI
-   or sound cue for what is on screen, level of detail of the simulation, particles?), whether the
-   reads change the state or only its timing, and whether a cheaper exact source (the verdicts of
-   the last drawn frame, kept) would do. Tools: the effects probe's reads by site, Ghidra on the
-   readers (study/ghidra/), a drop run as a control. Into study/questions.md and docs/game/.
+4. ~~Study: why the game logic reads the visibility verdicts~~ (2026-11-11): **it does not**
+   (analysis/exe/visibility_logic.md: forced « visible », the traces stay identical; the strip's
+   +0xf8 test is the visibility the logic sees). Follow-ups, picture only, fast builds: the scene
+   list's verdicts a frame early on another core from a snapshot (radius inflated by a frame of
+   camera motion), or a cheaper test that never culls what the exact one keeps; weigh against
+   the draws a looser test adds (src/dx6's ~17 µs a draw with the probes).
+5. Step 3's rest: the registers a direct call writes and reads limited to the callee's (a lifter
+   analysis, leaves first).
 
 ## NOW — the readable layer (owner, 2026-11-09; D15, docs/readable-layer.md §5)
 

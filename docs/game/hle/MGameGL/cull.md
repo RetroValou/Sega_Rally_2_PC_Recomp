@@ -59,3 +59,9 @@ Check champ10_1 0x452570 20 993 calls, 0 differ, every routine's counts as
 traces/kqc_champ10_1 (arcade, SALU likewise); fast probe 7/7, menus 9/9, arcade
 5/5, SALU 5/5, champ10_1 6/6 shots and traces identical to lf_*/lw_champ10_1,
 gate 1 24/24 (traces/nvc_*, nvf_*). Console: not measured.
+
+## Who uses the verdicts (2026-11-11)
+
+Only the drawing: analysis/exe/visibility_logic.md. `e30_force` (hal_option, a diagnostic of the
+fast builds, never in check builds): every test answers « visible »; the game's state stays
+identical (arcade, SALU, champ10_1), only the picture changes.

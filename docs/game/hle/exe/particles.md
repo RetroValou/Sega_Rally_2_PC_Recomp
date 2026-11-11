@@ -39,3 +39,8 @@ champ10_1's check trace identical to rg_champ10_1; GAMEHLE=1 FAST=1 probe, menus
 champ10_1 traces and shots identical to their fast baselines, gate 1 24/24 (traces/kjc_*, kjf_*).
 **Weight**: 0.11 ms a frame incl on the console (run13, race windows); gain to measure.
 
+
+**`f8_force`** (hal_option, a diagnostic of the fast builds, never in check builds; 2026-11-11):
+every node's +0xf8 test answers « visible »: the game diverges (arcade's random generator from
+step 2157, champ10_1's from 2564): the height clamp of the drawn nodes is game state
+(analysis/exe/visibility_logic.md).

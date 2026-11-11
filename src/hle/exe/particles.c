@@ -131,6 +131,16 @@ static int hle_425170(void)
             g_eax = dev2, g_edx = vt2, g_ecx = E + 0x38, g_esp = E - 8;
             g_ebx = ebx, g_ebp = ebp, g_esi = esi, g_edi = edi;
             dev_call(MEM32(vt2 + 0xF8), 0x004251ECu);
+#ifndef SR2_GAME_HLE_CHECK
+            {                                   /* `f8_force` (a diagnostic, 0 by default): every node « visible »
+                                                   (analysis/exe/visibility_logic.md, the control) */
+                static int f8 = -1;
+                if (f8 < 0)
+                    f8 = hal_option("f8_force", 0) != 0;
+                if (f8)
+                    g_eax = 1, hle_flags_test(1);
+            }
+#endif
         }
         if (!g_eax) {
             g_eax = MEM32(0x4D6498u);

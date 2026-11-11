@@ -345,6 +345,14 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   packages now): the next Vita build is its first test there (a missed object without the flag does
   not link: it would say so).
 
+- **The sphere test and the logic** (owner's question; analysis/exe/visibility_logic.md): MGameGL
+  0x10003e30 serves the drawing only. All its callers run outside the step; forcing every verdict
+  to « visible » (`e30_force`) leaves arcade, SALU, champ10_1 identical (traces/vf_*); the « 45 118
+  step-side reads » of 2026-11-10 were the effects probe's blind spot (host writes unseen: a `.bg`
+  picture, textures, a loaded stage in memory a verdict table had used). The visibility the logic
+  does see is the strip's +0xf8 (0x10003da0): `f8_force` diverges (traces/vg_*). So 0x10003e30 may
+  move off core 0 or be approximated in fast builds (picture only); TODO.md item 4.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

@@ -68,7 +68,10 @@ The bridges, writer → step-side reader (where; reads over the race):
 - **0x425170 → 0x424e90**, the particles' block (90 k): what the frame side writes into the
   particles is read by their update, which draws the RNG: the pacing dependency of
   docs/game/runtime.md « Frame pacing changes the state », located.
-- **0x452af0 (visibility verdicts) → 0x63b030** (24 k) and → MGameGL's lighting.
+- ~~**0x452af0 (visibility verdicts) → 0x63b030** (24 k)~~ and → MGameGL's lighting. **Corrected 2026-11-11:**
+  not a bridge: the probe does not see the host's writes, and 0x63b030 (sr2-patcher's `.bg` row copy)
+  read a picture the host had loaded where a verdict table used to be; forcing every verdict to
+  « visible » leaves the traces identical (analysis/exe/visibility_logic.md).
 
 ### The bridges read (2026-11-09, night)
 
@@ -175,7 +178,7 @@ without a frame more of latency:
 - **calls lifted code** (one guest machine: core 0): 0x452570, 0x452af0, 0x45e2f0, 0x46cfc0,
   0x45d4a0, 0x454500, 0x454cf0, MGameGL 0x1000d440 and 0x1000db40;
 - **their writes read on core 0**: the sprites', grids' and strip's vertices (a lifted draw), the
-  strip's height clamp (the step), 0x452570's verdicts (the draws, 0x63b030).
+  strip's height clamp (the step), 0x452570's verdicts (the draws only: analysis/exe/visibility_logic.md).
 Already on core 1: the lighting (five kinds), the fades (0x4810b0, through mesh_color_fade), the
 vertex transform, the textures' conversion, the title's .bg. Kernels: mesh_color_fade runs on core
 1; strip_node_build, the terrain's and the matrix's stay on core 0 (bridge or awaited answer).

@@ -134,8 +134,8 @@ callers), kept in the registry's `core` and `core_why`:
 | entry | core | why |
 |---|---|---|
 | `exe:0x425170` | 0 (game thread) | its node writes (the height clamp, f_20) read by the step's particle update (RNG); its vertices read by a lifted draw on core 0. Movable only with a native draw (D14), the clamp kept on core 0 |
-| `exe:0x452570` | 0 (game thread) | calls lifted code (the device's +0x28, 0x46d240); its verdicts are read at once by the draws on core 0 and by 0x63b030 under the step (effects probe 2026-11-10: 45 118 step-side reads) |
-| `exe:0x452af0` | 0 (game thread) | its verdict (eax, the table) read at once; the table also read under the step (0x63b030) |
+| `exe:0x452570` | 0 (game thread) | calls lifted code (the device's +0x28, 0x46d240); its verdicts are read at once by the draws on core 0 (0x46d240); the logic does not read them (analysis/exe/visibility_logic.md: the « step-side reads » were the effects probe's artefact, e30_force leaves the traces identical) |
+| `exe:0x452af0` | 0 (game thread) | its verdict (eax, the table) read at once by the draw; never by the logic (analysis/exe/visibility_logic.md) |
 | `exe:0x454360` | 0 (game thread) | its output (the grid point) read by the caller at once |
 | `exe:0x4547b0` | 0 (game thread) | calls lifted code (the devices' methods) |
 | `exe:0x45a310` | 0 (game thread) | under the step: eax read by its caller, the object's +0x2c and +0x74 read by game logic |
