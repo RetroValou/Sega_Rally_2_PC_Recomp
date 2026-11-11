@@ -78,6 +78,12 @@ MODARCH := -mcpu=cortex-a9 -mfpu=neon -mthumb
 ARCH    := $(MODARCH) $(LTO_FLAG)
 FP      := -g -ffp-contract=off -fno-fast-math
 GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
+# pcrecomp PCR-42 (lighter calls, exact): the guest's registers and flags in one structure (every
+# object that includes recomp_types.h), the guest memory's base in a local of each lifted
+# function, a return to a rewritten address out of line. PCR42=0: without, for a comparison
+PCR42 ?= 1
+PCR42_DEF := $(if $(filter 1,$(PCR42)),-DRECOMP_CPU_STRUCT -DRECOMP_LOCAL_MEMBASE -DRECOMP_COLD_RET_JUMP)
+GUEST   += $(PCR42_DEF)
 # the lift only: no errno from sqrt & co (same results, no check-and-call around vsqrt)
 LIFTFP  := $(FP) -fno-math-errno
 # A/B builds side by side, each in its own output folder (the lift is recompiled):
@@ -91,6 +97,7 @@ HOSTOPT ?= -O2 -fno-strict-aliasing
 # PCR-24): parity checked on Linux with -O2 (probe, SALU with
 # gate 1, menus equal to their baselines, build/linux_fast)
 LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN -DRECOMP_NO_ICALL_TRACE -DRECOMP_LOOKUP_INLINE
+override LIFTDEF += $(PCR42_DEF)
 # PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
 # steps, the "[prof] gate:" line); the first PROF build recompiles the exe's files.
 WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
@@ -117,7 +124,7 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
+INC      := $(PCR42_DEF) $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/sampler.o $(OBJ)/hle_omitted.o \
@@ -172,7 +179,7 @@ $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(PROBE_H) $(COMMON)/module_b
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT) $(if $(call GHLE_MOD,$(1)),$(call GHLE_LIFT,$(1))) -DSR2HP_MODULE=\"$(1)\" -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) $(PCR42_DEF) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(DIAG_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@

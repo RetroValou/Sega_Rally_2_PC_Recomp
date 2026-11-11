@@ -485,9 +485,7 @@ void sr2hp_dump(void)
 /* ---- SR2FX: the effects ---- */
 #include <stddef.h>
 #include <sys/mman.h>
-extern uint32_t g_eax, g_esp, g_ebx, g_esi, g_edi, g_ebp, g_fs_base;
-extern int g_fp_top;
-extern ptrdiff_t g_mem_base;
+#include "recomp_types.h"                  /* the guest's registers, g_fs_base, g_mem_base */
 const char *hle_name(uint32_t va);      /* host_lite.c */
 
 /* set by RECOMP_CALL_SITE (RECOMP_TRACK_CALL_SITES); g_jump_slot unused here */

@@ -1318,3 +1318,26 @@ natively. The flat sections' step and every section's draw fell: the per-call sa
 Still slow: race 1's dense part (19.1 ms, 87 %) and race 2 (21.9 mean, 80 %); the ending's
 ceremony (410 draws, dx6 4.6 ms). Next on the console: c5cb76d (2b's grid pass and the freeze's
 sync), then TODO.md « NEXT ».
+
+## Step 3, first part: pcrecomp PCR-42, lighter calls (2026-11-11) ✅ on Linux / 🔶 on the console
+
+What a lifted call costs on the console's code, read in the Vita build's disassembly (exe
+`sub_0046B730`, three float subtractions: ~250 ARM instructions): each register, flag word and
+`g_cur_func` a global of its own, its address built before each access (movw/movt, two
+instructions), some forty such accesses a call and return; `g_mem_base` loaded again after
+every guest store (the store's type aliases everything); the rare `ret` to a rewritten address
+compiled inline at every return, with its lookup and call, the register pressure spilling the
+common path. Race 1's dense part on the console: ~6 400 lifted entries a frame (run17's hot probe;
+the Game HLE routines removed many).
+
+PCR-42 (patches/pcrecomp/0042, patches/modification_pc_recomp.md), exact by construction: the
+registers, flags, function running and x87/SSE state words in one structure (`g_cpu`, one base
+address); `g_mem_base` copied into a local of each lifted function; that return out of line.
+Linux: fast builds (default and the Vita's flags) traces and shots identical, exact builds match
+the oracle's baselines, gate 1 (traces/p1f_*, p2f_*, p3e_*, q4e_*). The game thread's
+instructions with the Vita's flags (-O2, local registers, plain memory), champ10_1: **−6.0 %**
+(generated/study/opt2/pv1 → pv2). Not built for the Vita yet (owner: no packages now).
+
+Left of B3: the registers a direct call writes out and reads back limited to those the callee
+reads and writes (a lifter analysis: leaves first; push/pop of saved registers make the simple
+analysis useless beyond leaves: 38 % of race 1's lifted entries are leaves without such pushes).

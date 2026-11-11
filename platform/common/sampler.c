@@ -26,7 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 
-extern uint32_t g_cur_func;
+#include "recomp_types.h"                  /* g_cur_func */
 extern volatile int sr2_waiting_render;    /* platform/gl/gfx_thread.c */
 void sr2_gfx_stall_check(void);            /* gfx_thread.c */
 #define WAIT_RENDER 0xfffffff0u           /* a pseudo address for those samples */

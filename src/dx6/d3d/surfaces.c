@@ -253,7 +253,6 @@ static void surface_locked_body(uint32_t s)
         if (lock_log < 0)
             lock_log = getenv("SR2_LOCKLOG") != NULL;
         if (lock_log) {
-            extern uint32_t g_cur_func;
             fprintf(stderr, "[lock] read back #%u at present %u, locked by guest 0x%08x\n", ++reads, presents, g_cur_func);
         }
         PROF_BEGIN(t_read);

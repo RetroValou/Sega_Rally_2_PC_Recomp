@@ -29,6 +29,12 @@ GUEST ?=
 FAST ?= 0
 FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
 override GUEST += $(FAST_DEF)
+# pcrecomp PCR-42 (lighter calls, exact): the guest's registers and flags in one structure (every
+# object), the guest memory's base in a local of each lifted function (with RECOMP_LOCAL_REGS), a
+# return to a rewritten address out of line. PCR42=0: without, for a comparison
+PCR42 ?= 1
+PCR42_DEF := $(if $(filter 1,$(PCR42)),-DRECOMP_CPU_STRUCT -DRECOMP_LOCAL_MEMBASE -DRECOMP_COLD_RET_JUMP)
+override GUEST += $(PCR42_DEF)
 # WORK=1: per-frame work counters as columns of the bench's bench.csv
 # (src/hal/work.h, SR2H_BENCH=1; TODO 4c); the Vita's BENCH=1 has them
 WORK ?= 0
@@ -42,6 +48,7 @@ LIFTOPT ?= -O1
 # -fno-strict-aliasing, checked with HOSTOPT='-O2 -fno-strict-aliasing'
 HOSTOPT ?= -O1
 LIFTDEF ?= -DRECOMP_LOOKUP_INLINE   # the dispatch cache read in the lift (pcrecomp PCR-38)
+override LIFTDEF += $(PCR42_DEF)
 # the per-function probes (platform/common/hotprobe.h; scripts/build_hotprobe.py
 # builds them, each in its own OUT): HOTPROBE=1 where the time goes; FX=1 also
 # what each function does to the game (GEN= the copy of the lift that
@@ -100,7 +107,7 @@ $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(PROBE_H) $(COMMON)/module_b
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(PROBE_LIFT) $(if $(call GHLE_MOD,$(1)),$(call GHLE_LIFT,$(1))) -DSR2HP_MODULE=\"$(1)\" -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(HOSTOPT) $(FP) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
+	$(CC) -std=gnu11 $(HOSTOPT) $(FP) $(PCR42_DEF) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) Makefile
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@

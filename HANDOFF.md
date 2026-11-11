@@ -337,6 +337,14 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   the other ideas kept there, and a study of why the logic reads the visibility verdicts
   (study/questions.md #29).
 
+- **Step 3, PCR-42** (pcrecomp: registers and flags in one structure `g_cpu`, `g_mem_base` a local of
+  each lifted function, the rewritten-return path out of line): exact by construction; Linux exact
+  builds (default and Vita flags) match the oracle's baselines, fast builds identical, gate 1
+  (traces/p1f_*, p2f_*, p3e_*, q4e_*); game thread −6.0 % instructions (Vita flags, champ10_1). Both
+  Makefiles take it (`PCR42=0` turns it off for a comparison). **Not built for the Vita** (owner: no
+  packages now): the next Vita build is its first test there (a missed object without the flag does
+  not link: it would say so).
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00
