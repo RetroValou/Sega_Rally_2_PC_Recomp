@@ -462,6 +462,8 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   fz_rest_ns; sampled with their draw). Fixed on the way: neither Makefile rebuilt harness.c, src/dx6
   or the HLE objects when src/hal/work.h changed (a stale harness kept the old counters' array:
   its columns missing, d3d.c writing past it); both now depend on work.h.
+- Vita diagnostics package of efdf27a (steps 1, 1b, 2 and every counter; hot probe + bench, as
+  run18): sr2_diag.vpk f82d71ae…, copied to the card's root: to install and bench champ10_1 (run20).
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
