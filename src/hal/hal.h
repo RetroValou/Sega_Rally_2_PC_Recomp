@@ -155,6 +155,26 @@ void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size);
  * hal_gfx_* call between the two */
 void *hal_gfx_job_space(void (*fn)(const void *data), size_t size);
 void hal_gfx_job_done(void);
+/* A job in two halves (2026-11-11): prep(data, rec) where the platform prepares (a thread of its
+ * own on core 2 when it has one, in the list's order), then issue(data, rec) where the picture
+ * calls are made; rec is rec_size bytes for prep to fill. prep's vertices and indices come from
+ * hal_gfx_prep_space / hal_gfx_prep_index, nv and ni their upper bounds. Fill the data, then
+ * hal_gfx_job_done(). Without a preparing thread both halves run where hal_gfx_job's would. */
+void *hal_gfx_job2_space(void (*prep)(const void *data, void *rec), void (*issue)(const void *data, const void *rec),
+                         size_t size, size_t rec_size, int nv, int ni);
+/* a job of pure computation that the preparations depend on (it makes no picture call): run
+ * where they are prepared, in order; the second form's data filled in place, then
+ * hal_gfx_job_done() */
+void hal_gfx_job_cpu(void (*fn)(const void *data), const void *data, size_t size);
+void *hal_gfx_job_cpu_space(void (*fn)(const void *data), size_t size);
+/* in a prep: memory for nv vertices / ni indices that the draw is made from (NULL from
+ * hal_gfx_prep_index: keep your own, no preparing thread), and whether it is the GPU's: 1
+ * yes, 0 the host's, -1 not prepared apart (hal_gfx_draw's own rules) */
+hal_vertex *hal_gfx_prep_space(int nv);
+uint16_t *hal_gfx_prep_index(int ni);
+int hal_gfx_prep_mapped(void);
+/* in an issue: a prepared draw (mapped from hal_gfx_prep_mapped) */
+void hal_gfx_draw_prepared(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, int mapped);
 /* every picture call made so far carried out and presented (a platform that
  * draws on a thread of its own is a frame late otherwise): before a
  * screenshot */

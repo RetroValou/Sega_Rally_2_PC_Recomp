@@ -480,6 +480,17 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   0.55 ms. A clock read costs ~1.2 µs on the console: each lap over all draws holds ~0.25 ms of
   it (study/vita-optimisation.md « run20 »). Core 2: vis_defer 1.15 ms a frame, room left.
   Packages of 299fb0e (+ the draw merge) copied to the card's root for run21.
+- **The draws prepared on core 2, issued by core 1, as they come** (owner: the release's first
+  championship race is bound by core 1; « au fil de l'eau »): platform/gl/gfx_thread.c's
+  preparing thread (core 2) walks the list the render thread is given; a draw is a two-halves job
+  (hal_gfx_job2_space: d3d.c draw_prep, all the computation: the lighting, the vertices, the
+  frozen copies, the fades, its vertices and indices written into one GPU scratch block the render
+  thread takes per list; draw_issue, the GL calls); the matrices, the lights and the freeze's reset
+  are pure-computation jobs run there in order (hal_gfx_job_cpu). The render thread issues each
+  draw as soon as it is prepared (a kernel semaphore when it waits, [prof] « prepwait »), and waits
+  for the preparing thread to finish the list before giving it back. Option `prep` (1). Linux:
+  without the render thread, with it, with it and SR2_GL_SCRATCH=1: five scenarios' traces and
+  shots identical (traces/pp0_*, pp1_*, pp2_*), the exact build too (ppe_*), gate 1 in each.
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 

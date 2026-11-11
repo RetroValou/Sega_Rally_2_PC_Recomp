@@ -52,7 +52,7 @@ int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const voi
     if (hal_gfx_ready() || !fn || hi <= lo)
         return 0;
     once("vertices lit where the draws run (fast-inaccuracy: MGameGL's lighting deferred)");
-    light_hdr *h = (light_hdr *)hal_gfx_job_space(light_job, sizeof *h + n);
+    light_hdr *h = (light_hdr *)hal_gfx_job_cpu_space(light_job, sizeof *h + n);
     h->gen = ++dl.gen ? dl.gen : ++dl.gen, h->n = n, h->fn = fn, h->to_gpu = to_gpu;
     memcpy(h + 1, snap, n);
     hal_gfx_job_done();
