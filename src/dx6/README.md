@@ -36,6 +36,17 @@ attribute: 1 per vertex (arcade's shots against the CPU's: RMSE 0.02-0.04 %),
 2 the point lights per pixel, an enhancement (smoother on the cars: s11000
 0.52 %). Traces equal either way. A lit draw is drawn at once, not held for
 the texture sort; it needs `shader_variants` (its own program).
+`lit_direct` (fast builds, 1 by default, 2026-11-10): the deferred vertex
+loop no longer copies the vertices to its output array on core 0; the array's
+first word gets a stamp, and a draw over that array reads the vertices from
+the loop's source instead (`lit_read_from`). The stamp gone (faces.c or
+lifted code wrote the array) the array is the draw's again; a draw only
+partly over the range gets the array made whole first (`made`), and a draw
+over a stale part outside it is counted (`outside`), both printed with the
+freeze line when not zero. 0 the copy as before, 2 the array filled with
+0xFF instead (a proof run: any reader of the array would draw garbage).
+Arcade, SALU, champ10_1 with 1 and with 2: traces and shots identical to
+lf_*/lw_champ10_1, made 0, outside 0, gate 1 met (traces/ldf_*, ldp_*).
 `freeze` (fast builds, on by default; « the scenery never
 changes »): the draws MGameGL's 0x1000d440 makes from a model's own pre-lit
 data (`d3d_static_hint`) are frozen after three draws: the render thread keeps

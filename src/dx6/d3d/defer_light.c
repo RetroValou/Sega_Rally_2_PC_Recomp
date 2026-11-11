@@ -9,7 +9,13 @@
  * latest such loop (lcur), sent in order with the draws (light_job). A draw
  * whose vertices lie in the range and still equal their source is lit in
  * its own copy, before anything reads it; any other draw is left alone. */
-static struct { int on; uint32_t lo, hi, src, gen; } dl;
+static struct {
+    int on, direct;      /* direct (`lit_direct`): the array not written, the draw reads the source */
+    uint32_t lo, hi, src, gen;
+    uint32_t slo, shi;   /* the part of the array left unwritten since it was last made whole */
+    uint32_t stamp;      /* the word put at the array's start (slo) by the last direct loop */
+} dl;
+static struct { uint32_t made, outside; } dl_stat;   /* lit_direct: arrays made for a partial draw; draws over a stale part */
 static struct {
     uint32_t gen;
     void (*fn)(const void *, uint8_t *);
@@ -40,7 +46,7 @@ static void light_job(const void *data)
 }
 
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n)
+                    int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n, int direct)
 {
     dl.on = 0;
     if (hal_gfx_ready() || !fn || hi <= lo)
@@ -50,8 +56,54 @@ int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const voi
     h->gen = ++dl.gen ? dl.gen : ++dl.gen, h->n = n, h->fn = fn, h->to_gpu = to_gpu;
     memcpy(h + 1, snap, n);
     hal_gfx_job_done();
-    dl.on = 1, dl.lo = lo, dl.hi = hi, dl.src = src;
+    dl.on = 1, dl.lo = lo, dl.hi = hi, dl.src = src, dl.direct = direct;
+    if (direct) {
+        /* a NaN the game never stores, at the array's first word: every
+         * writer of that array (the loop, the faces 0x1000cf30, their lifted
+         * code) starts there, so a draw finding it gone knows the array was
+         * written since and takes it as before (light_still) */
+        dl.stamp = 0xFFA50000u | (dl.gen & 0xFFFFu);
+        if (dl.slo != dl.shi && lo != dl.slo)
+            dl.slo = dl.shi = 0;                /* another array: the stamp tells only of its own */
+        memcpy(hle_ptr(lo), &dl.stamp, 4);
+        if (dl.slo == dl.shi)
+            dl.slo = lo, dl.shi = hi;
+        else
+            dl.slo = lo < dl.slo ? lo : dl.slo, dl.shi = hi > dl.shi ? hi : dl.shi;
+    } else if (lo <= dl.slo && hi >= dl.shi)
+        dl.slo = dl.shi = 0;
     return 1;
+}
+
+/* lit_direct: where a draw of vbytes at verts reads its vertices. Inside the
+ * range lit now (light_of): its source. Over another part of that range: the
+ * range made whole first (the copy the loop skipped), then as before. Over a
+ * part of the array left unwritten by an earlier loop: counted (it reads what
+ * an earlier copy left; the proof runs fill it with 0xff to show it). */
+static uint32_t lit_read_from(uint32_t verts, size_t vbytes, uint32_t light)
+{
+    if (!dl.slo && !dl.shi)
+        return verts;
+    uint32_t w;
+    memcpy(&w, hle_ptr(dl.slo), 4);
+    if (w != dl.stamp) {                        /* written since by another: as before */
+        dl.slo = dl.shi = 0, dl.direct = 0;
+        return verts;
+    }
+    if (dl.on && dl.direct && light)
+        return dl.src + (verts - dl.lo);
+    if (verts >= dl.shi || verts + vbytes <= dl.slo)
+        return verts;
+    if (dl.on && dl.direct && verts < dl.hi && verts + vbytes > dl.lo) {
+        memmove(hle_ptr(dl.lo), hle_ptr(dl.src), dl.hi - dl.lo);
+        dl.direct = 0, dl_stat.made++;
+        if (dl.lo <= dl.slo && dl.hi >= dl.shi)
+            dl.slo = dl.shi = 0;
+        if (verts >= dl.lo && verts + vbytes <= dl.hi)
+            return verts;
+    }
+    dl_stat.outside++;
+    return verts;
 }
 
 /* the deferred generation a draw of vbytes at verts may get, or 0: inside

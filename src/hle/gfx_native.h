@@ -92,5 +92,5 @@ void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const 
 /* the same, counted by who reads (src/dx6/d3d/freeze.c: 3 the lit path, 4 lifted draw paths, 5 flagged) */
 void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n);
+                    int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n, int direct);
 #endif

@@ -10,6 +10,8 @@ What the routines compute ([how to read these pages](../README.md)).
 
 **Check** ✅: « Notes and earlier checks » below (its lighting kinds' checks: [lighting.md](lighting.md))
 
+**Fast builds, `lit_direct`** ✅ (2026-11-10): when the lighting is deferred to the draw, the 24-byte copy to [BASE+0x12920] is skipped; the array's first word carries a stamp and the draw reads the source instead (src/dx6/README.md « lit_direct »). Proof: with the array filled with 0xFF (`lit_direct` 2) arcade, SALU and champ10_1 traces and shots stay identical to the baselines (traces/ldp_*), so nothing but the draw reads it there
+
 ## `MGameGL:0x1000db40` — `mesh_draw`
 
 **Computes** ✅: (this, mesh) stdcall 8: the device [0x1001274c]'s +0x148 (device, the matrix [0x10012c68]), then the mesh by its type (+0x18): 0xa 0x1000d440 (its routine called straight away, not in check builds), 0xb 0x1000d320, 1 0x1000d1f0, else 0x1000d290. ebp at sp-4, the method's arguments at sp-0x14, the mesh 8 below the method's esp; registers as the callees leave them, eax the mesh and edx its type at the draw's call, the flags of the last `add esp, 8`

@@ -280,6 +280,12 @@ async log, the check stall, the fades on core 1, the frame pacing (owner), graph
   fast traces and shots identical, gate 1 (traces/nvc_*, nvf_*; docs/game/hle/MGameGL/cull.md). Console
   not measured (owner: no Vita test now); the diagnostics app's self-check counts NEON against scalar.
 
+- Lever 1 done (`lit_direct`, fast builds, on by default): the deferred vertex loop no longer copies
+  its vertices to the output array; a stamp in the array's first word tells the draw to read the
+  source; faces.c and lifted writes remove the stamp. Proof runs with the array poisoned (0xFF):
+  traces and shots identical over arcade, SALU, champ10_1 (traces/ldf_*, ldp_*), gate 1. Lever 3
+  (NEON memcmp for light_still) is therefore not needed for these draws. Console not measured.
+
 ## What not to re-propose
 
 - **Removing the game's draw sorts in fast builds** (2026-11-10): there are two, exe 0x418b00

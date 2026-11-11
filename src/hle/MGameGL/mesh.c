@@ -10,6 +10,19 @@
  * that routine is 0x1000c850, 0x1000c870, 0x1000c810, 0x1000c830 or 0x1000c840 (called natively:
  * the indirect call's dispatch was most of the loop's cost); any other, an
  * empty list, or lights the lifted code alone handles, declined. */
+#ifdef SR2_DEFER_LIGHT
+static int lit_direct(void)                     /* hal_option `lit_direct`: 0, 1 (default), 2 (the output array filled with 0xff) */
+{
+    static int v = -1;
+    if (v < 0) {
+        v = hal_option("lit_direct", 1);
+        if (v < 0 || v > 2)
+            v = 1;
+    }
+    return v;
+}
+#endif
+
 static int hle_cce0(void)
 {
     const uint32_t B = BASE_MGameGL, sp = g_esp;
@@ -33,8 +46,17 @@ static int hle_cce0(void)
         const lsnap *S = light_snapshot(kind, &sz);
         const uint32_t src = MEM32(list), out = MEM32(B + 0x12920u);
         if (S && n <= 0x10000u) {
-            memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
-            if (d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, S, sz)) {
+            /* `lit_direct` (hal_option, 1 by default): the output array not
+             * written; the draw takes the vertices from their source (src/dx6
+             * d3d_defer_light, dl.direct). Only the draw reads that array
+             * between here and the next such loop (2 fills it with 0xff
+             * instead, to show any other reader: traces and shots) */
+            const int direct = lit_direct();
+            if (direct == 2)
+                memset((void *)ADDR(out), 0xFF, (size_t)n * 32);
+            else if (!direct)
+                memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
+            if (d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, S, sz, direct != 0)) {
                 MEM32(sp - 4) = ebp0;           /* the frame's pushes, as the routine leaves them */
                 MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
                 g_esp = sp + 4;

@@ -647,6 +647,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     j->has_idx = idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
     j->gen = NULL;
     j->light = light_of(verts, vbytes, stride);
+    const uint32_t vfrom = lit_read_from(verts, vbytes, j->light);   /* lit_direct: the source, else verts */
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     if (pos == 0x2 && wvp_dirty) {
@@ -688,7 +689,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         } else if (fd_n) {                     /* a fade over part of it only: made in the source, the output copied again */
             const uint32_t before = fd_stat.flushed;
             d3d_fade_flush_why(src, src + (uint32_t)vbytes, 2);
-            if (fd_stat.flushed != before)
+            if (fd_stat.flushed != before && vfrom == verts)   /* lit_direct: the draw reads the source itself */
                 memcpy(hle_ptr(verts), hle_ptr(src), vbytes);
         }
     } else if (fd_n && j->stride == 32) {      /* a pre-lit mesh whose fade was handed over (d3d_fade_defer) */
@@ -754,11 +755,11 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     WORK_ADD(WK_COPY_BYTES, vbytes + ibytes);
     WORK_ADD(WK_DRAW_LIT, j->light != 0);
     memcpy(buf, j, head);
-    memcpy(buf + head, hle_ptr(verts), vbytes);
+    memcpy(buf + head, hle_ptr(vfrom), vbytes);
     if (ibytes)
         memcpy(buf + head + vbytes, hle_ptr(idx), ibytes);
     PROF_END(PROF_B_VCOPY, t_vcopy);
-    if (j->light && !light_still(buf + head, verts, vbytes)) {
+    if (j->light && vfrom == verts && !light_still(buf + head, verts, vbytes)) {
         const uint32_t none = 0;
         memcpy(buf + offsetof(draw_job, light), &none, sizeof none);
     }
@@ -852,6 +853,9 @@ void d3d_present(void)
                 fd_stat.scans, fd_stat.flushed, fd_stat.why[0], fd_stat.why[1], fd_stat.why[2], fd_stat.why[3], fd_stat.why[4], fd_stat.why[5],
                 fd_stat.why[6], fd_stat.sent);
         fz_stat.frozen_b = fz_stat.kept_b = fz_stat.copied_b = 0;
+        if (dl_stat.made || dl_stat.outside)
+            fprintf(stderr, "[lit_direct] frame %u: %u output arrays made whole for a partial draw, %u draws over a part left unwritten\n",
+                    fz_frame, dl_stat.made, dl_stat.outside);
     }
 #endif
     pending_send();
