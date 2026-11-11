@@ -1460,3 +1460,21 @@ state ~0.15, litof ~0.05 ms. Finer laps on the console need a cheaper clock ❓.
 **Core 2** ([prof] « core 2 », 160 windows): the worker's jobs (vis_defer) 1.15 ms a frame on
 average, 1.46 at most; the sound's mixing 0 (no sound in the bench, as the oracle); vitaGL's GC
 not counted. Core 2 has room.
+
+## run21 on the console: the draws prepared on core 2 (c94c211), 2026-11-11 ✅
+
+sr2_diag of c94c211 (run20's build plus the draw merge 299fb0e and the core-2 preparation),
+the owner's run21 (traces/vita_probe_2026-11-11/champ_run21, run21_sr2.log, run21_hotprobe.txt):
+traces equal to run20; total 14.96 → 15.11 ms (bench frames are core 0's), core 0's wait for
+the render thread 0.12 → 0.35 ms (p95 2.07).
+
+| race 1 dense, ms a frame ([prof]) | run20 | run21 |
+|---|---|---|
+| core 1 busy | 14.4-18.5 (lighting 4.1-5.1, vertices 2.3-3.0, draws 2.5-3.6, swap ~1) | ~18 of which **waiting for core 2 10.3-10.9**; draws 5.2, swap ~1 |
+| core 2 | vis_defer ~1.2 | vertices 3.2-3.8, **lighting 4.1-4.7**, plus the frozen copies, fades, generated vertices, vis_defer, and the diagnostics' sampler and vitaGL's GC sharing the core |
+
+So the work moved, and core 2 became the render pipeline's limit. The next build (76d1ded)
+lights every kind on the GPU (−4-5 ms on core 2). Core 1's draw time rose 2.5-3.6 → ~5.2 ms:
+🔶 the draw merge (in this build for the first time), whose joined runs copy their vertices on
+core 1; to measure with `merge_draws=0`; a merge without that copy (one base in the list's block,
+the indices rewritten only) is the next step if it is the cause.

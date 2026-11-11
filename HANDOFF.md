@@ -499,6 +499,10 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   shots against the CPU's lighting RMSE ≤ 0.0006 per vertex (one 0.0052), up to 0.012 per pixel
   (an exhaust flame lighting the road). docs/game/hle/MGameGL/lighting.md. The CPU lighting
   (4-5 ms a frame on the render thread in run20) should be gone: to see on the console.
+- **run21** (c94c211, the core-2 preparation): traces equal; core 1 now waits 10-11 ms a frame
+  for core 2 (lighting 4-5 + vertices 3-4 there): core 2 limits the render; core 1's draws rose
+  to ~5.2 ms (🔶 the draw merge's copies). study/vita-optimisation.md « run21 ». Packages of
+  76d1ded (+ every light kind on the GPU) on the card: sr2.vpk c96c2bc3…, sr2_diag.vpk 2d257399….
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
