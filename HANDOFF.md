@@ -325,6 +325,8 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   mostly the visibility and the clamp that stay on core 0). Fixed: the render thread could read
   guest memory freed at a stage change (crash under perf, arcade frame 1411): the freeze's reset
   waits for the render thread's queue (`hal_gfx_sync`).
+- Vita packages of c5cb76d built, not on the card: build/vita_pkg/sr2_diag.vpk 4f1fd262… (hot probe +
+  bench) and sr2.vpk c9be9884… (release, fast). The bench to run: champ10_1 and arcade against run16.
 
 ## What not to re-propose
 
