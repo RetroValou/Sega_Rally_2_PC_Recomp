@@ -464,6 +464,15 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   its columns missing, d3d.c writing past it); both now depend on work.h.
 - Vita diagnostics package of efdf27a (steps 1, 1b, 2 and every counter; hot probe + bench, as
   run18): sr2_diag.vpk f82d71ae…, copied to the card's root: to install and bench champ10_1 (run20).
+- **Step 4a, the draws merged on the render thread** (platform/gl/gfx_gl/batch.c, fast builds,
+  option `merge_draws`, on): after batch.c's sort by texture, consecutive triangle lists whose state
+  is the same in every field (texture, render states, the shader's transform rows, no GPU lighting)
+  go as one vitaGL draw (vertices end to end in the scratch memory, indices moved). Exact: the same
+  triangles, order and state. Linux (SR2_GL_SCRATCH=1 for the Vita's path): five scenarios' traces
+  and shots identical, merge_draws=0 control identical, gate 1 (traces/mgf_*, mg0_arcade);
+  champ10_1 939 216 draws joined into 225 280 (~714 000 calls less, ~4.2 a join). Not yet on the
+  console. Step 4b (draws of different matrices joined, their vertices transformed on the CPU,
+  core 2) waits for the console's core 1 numbers.
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
