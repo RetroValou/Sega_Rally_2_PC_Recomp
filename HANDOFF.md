@@ -415,10 +415,17 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   16 384+ draws changed, none in arcade's five shots ❓. `draw_far` (86ccf8c) is the scenery's.
 
 - **Vita packages of b935330 built** (the first Vita build of PCR-42, vis_defer, native_quads and
-  the two routines above), not on the card: build/vita_pkg/sr2_diag.vpk 84e7745f… (hot probe +
-  bench, as run17) and sr2.vpk fb3897d2… (release, fast). Both a third smaller than c5cb76d's
+  the two routines above), not on the card: build/vita_pkg/sr2_diag.vpk fb3897d2… (hot probe +
+  bench, as run17) and sr2.vpk 84e7745f… (release, fast; the two hashes were swapped here first). Both a third smaller than c5cb76d's
   (21.7 / 18.5 MB against 31.5 / 28.4: PCR-42's lighter calls). To bench champ10_1 and arcade
   against run17, with core 2's load.
+
+- **run18 on the console** (the owner, sr2_diag of b935330): traces equal to run17 over every step;
+  **17.96 → 14.73 ms a frame (−18 %)**, over 16.67 ms 46.7 → 17.3 %; race 1 dense 19.1 → 16.4,
+  race 2 21.9 → 18.1, flat 15.2 → 12.3 (study/vita-optimisation.md « run18 »). Mostly PCR-42 🔶 (the
+  same gain in every section); the scene list's share smaller than estimated (its comparison with
+  the snapshot costs on the console about what the NEON batch did); vis_defer never late on core 2.
+  Left: race 1 dense (38 % over 16.67) and race 2 (34 %), the ceremony (49 %).
 
 ## What not to re-propose
 

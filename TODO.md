@@ -53,7 +53,8 @@ Estimates from run17's hot probe (champ10_1, core 0 a frame) 🔶: 0x452570 4.8 
    must be 0), traces identical, gate 1, shots.
 3. ~~**0x46d240's quads drawn natively on core 1**~~ (D14, `native_quads`, 2026-11-11): the depth tests
    (lane 2 only) stay on core 0, the vertices are made on core 1; quads_verify 0 differ.
-   Next: a console bench of both (champ10_1, arcade) against run17.
+   Console run18 (b935330 with PCR-42): 17.96 → 14.73 ms a frame; to separate vis_defer: a run with
+   `vis_defer=0`; arcade not run yet.
 4. The grid passes are already native (0x454500, step 2b, `native_grid`; 0x4547b0 draws nothing).
    Left: the strip's vertices (0x425170, ~0.05 ms at most: its clamp and visibility stay on core 0).
 Enhancement hooks (owner, 2026-11-11; fast builds, off by default, picture only): `draw_far` (the

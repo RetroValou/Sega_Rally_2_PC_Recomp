@@ -1341,3 +1341,31 @@ instructions with the Vita's flags (-O2, local registers, plain memory), champ10
 Left of B3: the registers a direct call writes out and reads back limited to those the callee
 reads and writes (a lifter analysis: leaves first; push/pop of saved registers make the simple
 analysis useless beyond leaves: 38 % of race 1's lifted entries are leaves without such pushes).
+
+## run18 on the console: b935330 (PCR-42, vis_defer, native_quads, cars' draw), 2026-11-11 ✅
+
+sr2_diag of b935330 (sr2.log « linked 2026-11-11 16:46:40, commit b935330 »), the owner's run18
+(traces/vita_probe_2026-11-11/champ_run18, run18_sr2.log, run18_hotprobe.txt). `vita_bench.py diff
+champ_run17 champ_run18 --from 1500 --to 24300`: **traces equal over every step**; **17.96 →
+14.73 ms a frame (−18 %)**, p95 24.5 → 20.6, p99 27.9 → 23.4; over 16.67 ms 46.7 → 17.3 %, over
+20 ms 17.7 → 5.7 %. gate (the step) 5.09 → 4.44, draw 12.09 → 9.70.
+
+| section (steps) | run17 mean / over 16.67 | run18 mean / over 16.67 | gate | draw |
+|---|--:|--:|--:|--:|
+| before race 1's start (1300-1449) | 23.57 / 66 % | 22.55 (−4 %) / 66 % | 6.74 → 5.98 | 13.86 → 13.38 |
+| race 1's start (1450-1999) | 15.61 / 25 % | 13.36 (−14 %) / 4 % | 3.71 → 2.86 | 11.09 → 9.86 |
+| race 1 dense (2000-3749) | 19.13 / 87 % | 16.41 (−14 %) / 38 % | 4.18 → 3.50 | 14.13 → 12.26 |
+| race 1's end (3750-5699) | 15.98 / 33 % | 12.73 (−20 %) / 5 % | 3.53 → 3.05 | 11.64 → 9.02 |
+| flat sections (5700-15999) | 15.16 / 17 % | 12.32 (−19 %) / 2 % | 4.17 → 3.75 | 10.15 → 7.79 |
+| race 2 in the rain (16300-22236) | 21.94 / 80 % | 18.06 (−18 %) / 34 % | 7.65 → 6.55 | 13.49 → 10.86 |
+| the end and ceremony (22237+) | 22.14 / 93 % | 18.83 (−15 %) / 49 % | 4.24 → 3.62 | 16.99 → 14.55 |
+
+(means of the frames per step from bench.csv, pre + gate + draw + render wait.) Where it comes
+from 🔶: the gain is about the same in every section, the flat ones too, where the scene list
+weighs little: mostly PCR-42 (the lifted calls). The scene list itself (hot probe, % of core 0 ×
+the section's frame): 0x452570 (with e30_defer, which the probe counts in it) race 1 dense ~0.92
+→ ~0.74 ms, race 2 ~1.73 → ~1.01 ms; 0x46d240 race 2 ~0.42 → ~0.19 ms. On the console the
+deferred path's comparison of the 1 420 entries with the snapshot costs most of what the NEON
+batch did (memory reads): its gain is smaller than estimated (0.9 / 1.9 ms). Core 2: vis_defer's
+« late » count is 0 over 16 384 frames (16 205 deferred), its job always done in time; its load
+is not otherwise measured ❓. To separate vis_defer's share: a run with `vis_defer=0`.
