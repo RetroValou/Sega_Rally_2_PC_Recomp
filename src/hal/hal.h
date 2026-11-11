@@ -118,6 +118,13 @@ typedef struct hal_light {
     float zero, k1;
     float lp[HAL_LIGHTS_MAX][4], ld[HAL_LIGHTS_MAX][4], lc[HAL_LIGHTS_MAX][4];
     float lr[HAL_LIGHTS_MAX][4], lf[HAL_LIGHTS_MAX][4];
+    /* the first colours (2026-11-11, all MGameGL's kinds on the GPU): kind 0 the directional
+     * colour above, the second colour 0; 1 that colour, and a second one, per channel k:
+     *   s = (dot(normal, dir2) + dir2[3]) base2[3];  s_k = max(s + base2_k, minv2_k)
+     * 2 the vertex's own colours (its diffuse and specular). The point lights then add to
+     * them (the second colour too), each one that got some clamped. */
+    uint8_t kind;
+    float dir2[4], base2[4], minv2[4];
     const float *normals;               /* three floats a vertex, the draw's own */
 } hal_light;
 

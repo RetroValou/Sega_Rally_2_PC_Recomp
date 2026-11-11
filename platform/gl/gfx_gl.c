@@ -83,7 +83,8 @@ static uint8_t tex_keyonly[MAX_TEX], tex_mip[MAX_TEX], tex_uploads[MAX_TEX];
  * uploaded or released. */
 enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE,
        U_XMODE, U_XR0, U_XR1, U_XR2, U_XR3, U_XFOG, U_XTL,
-       U_LDIR, U_LQ, U_LBASE, U_LMIN, U_LLO, U_LHI, U_LM0, U_LM1, U_LM2, U_LM3, U_LNFIX, U_LK, U_N };
+       U_LDIR, U_LQ, U_LBASE, U_LMIN, U_LLO, U_LHI, U_LM0, U_LM1, U_LM2, U_LM3, U_LNFIX, U_LK,
+       U_LDIR2, U_LBASE2, U_LMIN2, U_N };
 enum { L_P, L_D, L_C, L_R, L_F, L_N };                     /* the point lights' uniform arrays */
 static struct {
     int valid;
@@ -95,7 +96,8 @@ static struct {
 static const char *const U_NAME[U_N] = { "u_has_tex", "u_tex_alpha", "u_blend", "u_ckey", "u_spec", "u_fog",
                                          "u_fog_color", "u_fog_range", "u_xmode", "u_xr0", "u_xr1", "u_xr2",
                                          "u_xr3", "u_xfog", "u_xtl", "u_ldir", "u_lq", "u_lbase", "u_lmin",
-                                         "u_llo", "u_lhi", "u_lm0", "u_lm1", "u_lm2", "u_lm3", "u_lnfix", "u_lk" };
+                                         "u_llo", "u_lhi", "u_lm0", "u_lm1", "u_lm2", "u_lm3", "u_lnfix", "u_lk",
+                                         "u_ldir2", "u_lbase2", "u_lmin2" };
 static const char *const L_NAME[L_N] = { "u_lp", "u_ld", "u_lc", "u_lr", "u_lf" };
 /* a program of the scene and its uniforms: their places (-1: not in it) and
  * the values each was last given (a program keeps its own) */
@@ -638,6 +640,9 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             set_u(U_LM0 + r, 4, L->m[r][0], L->m[r][1], L->m[r][2], L->m[r][3]);
         set_u(U_LNFIX, 4, L->nfix[0], L->nfix[1], L->nfix[2], L->nfix[3]);
         set_u(U_LK, 4, L->zero, L->k1, L->rot_normal ? 1.0f : 0.0f, (float)L->n);
+        set_u(U_LDIR2, 4, L->dir2[0], L->dir2[1], L->dir2[2], L->dir2[3]);
+        set_u(U_LBASE2, 4, L->base2[0], L->base2[1], L->base2[2], L->base2[3]);
+        set_u(U_LMIN2, 4, L->minv2[0], L->minv2[1], L->minv2[2], (float)L->kind);
         if (L->n) {
             const float *arr[L_N] = { &L->lp[0][0], &L->ld[0][0], &L->lc[0][0], &L->lr[0][0], &L->lf[0][0] };
             for (int k = 0; k < L_N; k++)

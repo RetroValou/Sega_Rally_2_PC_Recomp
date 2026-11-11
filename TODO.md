@@ -165,7 +165,7 @@ frame, 42.9 % over 16.67 ms; course 1 (steps 2000-3999) ~20 ms, course 2
       does only the loading lag in the release?
 - Ideas kept, not to do unless asked: the inexact vertex cache (too risky, owner),
   supersampling, Cg shaders compiled on core 2 (study/vita-optimisation.md « vitaGL's
-  levers »), the lit kinds c830/c840 on the GPU (the shader's second term, D14).
+  levers »), ~~the lit kinds c830/c840 on the GPU~~ (done 2026-11-11, with c810).
 
 ## M6 — other platforms
 

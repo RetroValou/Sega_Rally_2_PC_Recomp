@@ -61,6 +61,15 @@ probe, arcade, SALU: 0 differ in every module (arcade MGameGL 23.1 M calls with
 5/5, SALU 5/5, menus 9/9 shots and the four traces equal to traces/gc_*.
 
 The lighting's inputs also as GPU uniforms (`light_to_gpu`, the `light_shader`
-option of src/dx6/README.md): kinds 0x1000c850 and 0x1000c870, at most
-HAL_LIGHTS_MAX point lights on, the colour word's low bits clear, the mask the
-absolute value's; anything else is lit on the CPU as before.
+option of src/dx6/README.md): every kind since 2026-11-11 (owner: the release's first
+championship race bound by the render thread, the CPU lighting 4-5 ms a frame there):
+0x1000c850 / c870 (c5f0's colour, hal_light kind 0), 0x1000c830 / c840 (c700's two colours:
+the second, (dot(n, l2) + k2) × [q+0x2c], max'd with q+0x20.. and the floor, kind 1), 0x1000c810
+(the source's colours, kind 2), then the point lights for c870, c810 and c840 added to both
+colours (the second from its own start, no longer from zero); at most HAL_LIGHTS_MAX point
+lights on, the colour word's low bits clear, the mask (c700's own for c830 / c840) the absolute
+value's; anything else lit on the CPU as before. Measured (Linux, fast): traces identical;
+with `light_shader=1` (per vertex) the shots against the CPU's lighting: RMSE ≤ 0.0006 but one
+(arcade s11000, an exhaust flame's light: 0.0052), the colours kept in float instead of bytes;
+with the default 2 (point lights per pixel) up to 0.012 (that flame now lights the road under
+the car, which per-vertex lighting of large triangles missed) (traces/lg_*, lg1_*).

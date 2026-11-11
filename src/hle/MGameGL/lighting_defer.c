@@ -263,7 +263,23 @@ static int light_to_gpu(const void *snap, hal_light *L)
 {
     const lsnap *S = (const lsnap *)snap;
     const uint32_t q30 = su(S->q, 0x30);
-    if ((S->kind != 1 && S->kind != 2) || (q30 & 0x00FFFFFFu) || S->mask != 0x7FFFFFFFu)
+    /* kinds 1, 2 (0x1000c850 / c870): c5f0's colour; 4, 5 (c830 / c840): c700's two colours;
+     * 3 (c810): the source's colours; then the point lights for 2, 3 and 5 (kind_lights) */
+    if (S->kind == 1 || S->kind == 2) {
+        if ((q30 & 0x00FFFFFFu) || S->mask != 0x7FFFFFFFu)
+            return 0;
+        L->kind = 0;
+    } else if (S->kind == 4 || S->kind == 5) {
+        if ((q30 & 0x00FFFFFFu) || S->mask2 != 0x7FFFFFFFu)
+            return 0;
+        L->kind = 1;
+        L->dir2[0] = S->l2[0], L->dir2[1] = S->l2[1], L->dir2[2] = S->l2[2], L->dir2[3] = S->k2;
+        for (int k = 0; k < 3; k++)
+            L->base2[k] = sf(S->q, 0x20 + 4u * (uint32_t)k), L->minv2[k] = sf(S->smin, 4u * (uint32_t)k);
+        L->base2[3] = sf(S->q, 0x2c), L->minv2[3] = 0;
+    } else if (S->kind == 3)
+        L->kind = 2;
+    else
         return 0;
     L->dir[0] = S->l[0], L->dir[1] = S->l[1], L->dir[2] = S->l[2], L->dir[3] = 0;
     L->q[0] = sf(S->q, 0x34), L->q[1] = sf(S->q, 0xc), L->q[2] = sf(S->q, 0x1c), L->q[3] = (float)(q30 >> 24) / 255.0f;
@@ -276,7 +292,7 @@ static int light_to_gpu(const void *snap, hal_light *L)
     }
     L->zero = S->zero, L->k1 = S->k1, L->rot_normal = S->f54 != 0;
     uint32_t n = 0;
-    if (S->kind == 2 && S->f58)
+    if (kind_lights((int)S->kind) && S->f58)
         for (uint32_t i = 0; i < S->nl; i++) {
             const uint8_t *P = S->lights + 64u * i;
             const uint32_t fl = su(P, 0x1c);

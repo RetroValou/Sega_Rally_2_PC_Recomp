@@ -493,6 +493,12 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   shots identical (traces/pp0_*, pp1_*, pp2_*), the exact build too (ppe_*), gate 1 in each.
 - Vita packages of c94c211 (+ the core-2 preparation), copied to the card's root: sr2.vpk
   ac853092… (release, fast), sr2_diag.vpk 5b6f3cf8… (hot probe + bench): run21 to come.
+- **Every MGameGL light kind on the GPU** (owner): c830/c840 (c700's two colours) and c810 (the
+  source's colours) join c850/c870 in the shader (hal_light kind, dir2/base2/minv2); the point
+  lights add to the second colour from its own start. Fast only (light_shader). Traces identical;
+  shots against the CPU's lighting RMSE ≤ 0.0006 per vertex (one 0.0052), up to 0.012 per pixel
+  (an exhaust flame lighting the road). docs/game/hle/MGameGL/lighting.md. The CPU lighting
+  (4-5 ms a frame on the render thread in run20) should be gone: to see on the console.
 - **Open (study/questions.md #30)**: one of nine Linux runs of champ10_1 with the render thread on
   diverged at step 21018 (RNG, then car0; traces/dw2a_champ10_1); eight identical. Not explained.
 
