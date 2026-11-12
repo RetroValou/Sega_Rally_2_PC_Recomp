@@ -47,8 +47,9 @@ static int by_texture(const void *a, const void *b)
  * start, their indices moved by each draw's place in it: no vertex copied, and the scratch
  * memory not read back (it is uncached on the Vita: run22's draw_joined, which copied the
  * vertices out of it, made core 1 the limit). The indices are read from held_i (ordinary
- * memory). Draws not mapped (no scratch memory) are joined by copying their vertices out of
- * held_v as before, up to 65 535 vertices a draw. */
+ * memory). Draws not mapped are joined by copying their vertices out of held_v, up to
+ * 65 535 vertices a draw, into the scratch memory when there is some, else into buffers of
+ * our own drawn as client arrays (draw_joined). */
 static int merge_on(void)
 {
     static int on = -1;
@@ -82,16 +83,33 @@ static void draw_held(const held_draw *h)
         draw_now(&h->s, h->prim, held_v + h->v, h->nv, ix, h->ni, 0);
 }
 
-/* held[k, e) joined into one draw; 0 when the scratch memory cannot hold it */
+static int grow(void **p, size_t *cap, size_t need, size_t size);
+
+/* held[k, e) joined into one draw; 0 when no memory can hold it. Without scratch memory
+ * (the Vita's default since 2026-11-11, and Linux) the joined vertices and indices go
+ * into buffers of our own, drawn as client arrays: vitaGL copies them inside the call. */
 static int draw_joined(int k, int e, int nv, int ni)
 {
+    static hal_vertex *own_v;
+    static uint16_t *own_i;
+    static size_t cap_ov, cap_oi;
     const hal_vertex *base = held[k].base;
     hal_vertex *mv = NULL;
+    uint16_t *mi = NULL;
+    int in_scratch = 1;
     if (!base && !(mv = (hal_vertex *)gl_host_scratch((size_t)nv * sizeof *mv)))
-        return 0;
-    uint16_t *mi = (uint16_t *)gl_host_scratch((size_t)ni * sizeof *mi);
-    if (!mi)
-        return 0;
+        in_scratch = 0;
+    if (in_scratch && !(mi = (uint16_t *)gl_host_scratch((size_t)ni * sizeof *mi))) {
+        if (base)
+            return 0;                   /* mapped vertices need their indices beside them */
+        in_scratch = 0;
+    }
+    if (!in_scratch) {
+        if (!grow((void **)&own_v, &cap_ov, (size_t)nv, sizeof *own_v) ||
+            !grow((void **)&own_i, &cap_oi, (size_t)ni, sizeof *own_i))
+            return 0;
+        mv = own_v, mi = own_i;
+    }
     int at = 0, ai = 0, top = 0;
     for (int q = k; q < e; q++) {
         const held_draw *h = &held[q];
@@ -110,7 +128,7 @@ static int draw_joined(int k, int e, int nv, int ni)
         if (first + h->nv > top)
             top = first + h->nv;
     }
-    draw_now(&held[k].s, HAL_TRIANGLES, base ? base : mv, base ? top : nv, mi, ni, 1);
+    draw_now(&held[k].s, HAL_TRIANGLES, base ? base : mv, base ? top : nv, mi, ni, in_scratch);
     merged_in += (unsigned long)(e - k), merged_out++;
     if (!(++merged_runs & 4095))
         fprintf(stderr, "[gfx] draws merged: %lu draws into %lu (merge_draws)\n", merged_in, merged_out);

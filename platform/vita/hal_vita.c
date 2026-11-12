@@ -554,8 +554,8 @@ int hal_option(const char *name, int def)
  * memory it copies client arrays into, kept three frames): `scratch=1` in
  * options.txt. Off by default (owner, 2026-11-11): with it, release builds
  * crash the GPU at championship race 1's start, cause not found (TODO.md);
- * off, the draws go as client arrays (vitaGL copies them) and the draw merge
- * does not run (it needs this memory for the joined block). */
+ * off, the draws go as client arrays (vitaGL copies them); the draw merge
+ * then joins into buffers of its own (batch.c draw_joined). */
 void *gl_host_scratch(size_t size)
 {
     static int on = -1;

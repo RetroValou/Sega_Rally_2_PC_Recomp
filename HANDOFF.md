@@ -583,6 +583,11 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   traces and shots identical to ls1_* (traces/li_*). Not seen on the console yet. The scratch
   (mapped) path still places the normals after the vertices: wrong too, off by default.
   Packages (not on the card, not mounted): build/vita_pkg/sr2.vpk fded1ac2… (release).
+- **The draw merge without scratch memory** (core 1): draw_joined joins into buffers of its own
+  (ordinary memory, drawn as client arrays, vitaGL copies them inside the call) when the scratch
+  pool gives nothing: the merge runs again on the Vita's default (scratch=0) and on Linux.
+  Linux fast: arcade, champ10_1 traces and shots identical to ls1_*, SALU to ar_/ah_ (traces/mc_*);
+  champ10_1 ~3.6 draws a merged draw. Nothing written into vitaGL's memory. Console not measured.
 
 ## What not to re-propose
 
