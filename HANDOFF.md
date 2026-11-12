@@ -107,6 +107,10 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   one packed stream: wrong normals, reads past the draw) fixed too: GPU-lit draws leave it for
   the interleaved client path. Vita objects compile; the path cannot run on Linux; scratch
   stays 0 until the console says (TODO.md).
+- Console, the same evening (87011b1, `scratch=1`): unlit polygons garbled, then a GPU **TA
+  lockup** near a race's start (psp2core-1794508249; no BIF fault: the index fix holds). Linux
+  with SR2_GL_SCRATCH=1 is pixel-identical (traces/sc1_arcade): a Vita-side cause; lead, the
+  circular pool's slices with `buffers=2` (TODO.md). Next console test: `scratch=1 buffers=3`.
 - Owner, in play: **in the release, core 1 binds in some phases of the courses** (the
   diagnostics bench showed core 0 binding). Core 1's levers (`scratch=1`, TODO.md item 6)
   count as much as core 0's; a release bench of champ10_1 says which phases.

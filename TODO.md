@@ -62,11 +62,21 @@ to vitaGL through an element buffer, which vitaGL passes to the GPU as it is. Fi
 as a client array (vitaGL copies them into GPU memory). The mapped path's other fault, the lit
 normals after the vertices in one packed stream (wrong normals, reads past the draw), fixed the
 same day: a draw lit by the GPU no longer takes it (the 48-byte interleaved client path, as with
-scratch=0). Left before `scratch=1` can come back (neither fix can run on Linux: the path is
-the Vita's only):
-1. The console: a release with `scratch=1` played to championship race 1 and beyond, the
-   cars' colours checked (championship race 2, snow).
-2. Then a bench against run23 (scratch saves vitaGL's vertex copy on core 1, lit draws aside).
+scratch=0). **Tried on the console the same evening (87011b1, release, `scratch=1`): the unlit polygons
+garbled, then a GPU crash near a race's start** (dumps/vita/psp2core-1794508249-GPUCRASH,
+gpucrash3_sr2.log): no BIF fault any more (the index fix holds) but a **TA lockup**, the GPU
+stuck in vertex processing (vertex frame 2179; no partial render, no error latch). The same
+code on Linux with SR2_GL_SCRATCH=1 (arcade, traces/sc1_arcade, 469 034 draws merged) is
+pixel-identical to lt_arcade: the arena, the merge and the moved indices are right; what is
+wrong is the Vita's side, the GPU reading vertices that are not what was written.
+Lead 🔶: vitaGL's circular pool is cut into one slice per display buffer and a slice is reset
+two frames later with `buffers=2`; the render thread and the GPU each run a frame behind, so
+the CPU may write a frame's vertices over a slice the GPU still reads (Linux's ring is 64 MB,
+never reset). Next, if scratch is still wanted:
+1. The console: `scratch=1` with `buffers=3` (three slices, a slice reused three frames later).
+   Garbled or not tells whether it is the slices' life.
+2. If so: keep scratch only with 3 buffers, or our own GPU-mapped ring sized for 3+ frames.
+Else scratch stays 0 (its gain is core 1's vertex copy, 0.5-1.5 ms a frame 🔶).
 
 ## The readable layer (D15, docs/readable-layer.md §5)
 
