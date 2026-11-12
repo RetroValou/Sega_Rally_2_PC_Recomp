@@ -63,6 +63,7 @@ static uint32_t n_frames;
 static uint32_t game_tid, real_getproc;     /* the thread that steps; the exe's GetProcAddress */
 static int shots = 1;
 void (*sr2_harness_quit_hook)(void);        /* the platform's last word before the scenario's quit */
+void sr2_autosave_register(void);           /* autosave.c */
 
 static void watch(uint32_t va)
 {
@@ -568,6 +569,7 @@ const uint8_t *sr2_harness_keys(void)
 void sr2_harness_register(void)
 {
     win32hle_register(clock_shims);
+    sr2_autosave_register();
 }
 
 /* after the exe is mapped and bound */

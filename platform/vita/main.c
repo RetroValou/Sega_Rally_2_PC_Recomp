@@ -79,7 +79,8 @@ static void options_template(void)
           "# mip_bias=-10       their bias in tenths: lower is sharper (the blur further away)\n"
           "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n"
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
-          "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n", f);
+          "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n"
+          "# autosave=1         0: the save (championship, records) written only when the game is quit from its menu\n", f);
     fclose(f);
 }
 

@@ -588,6 +588,18 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   pool gives nothing: the merge runs again on the Vita's default (scratch=0) and on Linux.
   Linux fast: arcade, champ10_1 traces and shots identical to ls1_*, SALU to ar_/ah_ (traces/mc_*);
   champ10_1 ~3.6 draws a merged draw. Nothing written into vitaGL's memory. Console not measured.
+- **The championship's progress lost on the console** (owner): the game writes SR2_SAVE.DAT only
+  from its shutdown (exe 0x428270 calls the writer 0x44f7c0 first; strace of a Linux champ10_1 run:
+  the file opened for writing 18 ms before the process ends, never before); an app closed from the
+  LiveArea is killed first. `platform/common/autosave.c` (option `autosave`, on on the Vita, Linux
+  SR2_OPT_AUTOSAVE=1): at src/dx6 d3d_present's new hook, every 180 frames, when what the writer
+  reads changed (or every 20th look), the game's writer runs with its CreateFileA/WriteFile/
+  CloseHandle IAT slots on do-nothing shims; the image (0x4fdd68, 0x7310 bytes) is written when it
+  changed, as SR2_SAVE.TMP then renamed; 0x4fdd60..0x505078 and the registers put back. Linux:
+  champ10_1 trace and shots identical to mc_ (traces/as2_, as3_), 16 runs of the writer (~0.4 ms
+  each on the PC), 2 writes; the last autosave image equals the game's own exit save byte for byte
+  (as3_, option autosave_copy). Exact build (hook null): probe identical to ppe_/rqe_/m2e_ (ase_).
+  Console not tried: the writer's time there unknown (a few ms every few looks).
 
 ## What not to re-propose
 

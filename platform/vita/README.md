@@ -105,6 +105,14 @@ in it. The `*.bak` can be left out; `music/` (394 MB) must be there, or the
 no test has run). The application writes `ux0:data/sr2/port/sr2.log` from its first
 instruction on (it creates both folders if they are missing): a missing exe is said there.
 
+**The save.** The game writes `SR2_SAVE.DAT` (settings, records, the
+championship's progress) only when it is quit from its own menu; an
+application closed from the LiveArea is killed before that. The port
+therefore runs the game's own writer every 3 s while it runs and writes the
+file when it changed (`platform/common/autosave.c`; `autosave=0` in
+options.txt turns it off). The file is written as `SR2_SAVE.TMP`, then put in
+place of `SR2_SAVE.DAT`.
+
 The port's own files live in `ux0:data/sr2/port/`, apart from the game's:
 `sr2.log`, `options.txt`, `prof.cfg`, `hotprobe.txt`,
 `trace.on`, `gfx_thread.off` and the bench's `bench/`. vitaGL keeps its

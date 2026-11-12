@@ -977,8 +977,14 @@ void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t
     PROF_END(PROF_B_CLEAR, t_clear);
 }
 
+/* the platform's call at each presented frame, on the game's thread, before
+ * the present (platform/common/autosave.c) */
+void (*dx6_frame_hook)(void);
+
 void d3d_present(void)
 {
+    if (dx6_frame_hook)
+        dx6_frame_hook();
     WORK_T0(t_present);
     presents++;
     static int vstat_asked;
