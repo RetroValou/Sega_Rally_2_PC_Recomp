@@ -134,6 +134,12 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   plan after the bench: 2a frozen meshes kept converted, 3 lit draws grouped with their
   uniforms set only on change, then 2b frozen meshes in GPU buffers, 4 NEON, 5 the sprites'
   divisions, 6 fewer draws (TODO.md).
+- **run24** (the owner's champ10_1 bench of d4723f0, no hot probe; study/vita-optimisation.md
+  « run24 »): traces equal to run23; core 0's wait for core 1 p95 2.05 ms (core 1 limits in
+  places, as in the release). Core 1, 15 busiest windows: **fz 6.77 ms** (fz_raw's compare of
+  every frozen draw with the game's bytes, each frame), draw 6.28, xform 3.75. Next: that
+  compare in NEON (exact), then the plan's 2a. The crash dump of `buffers=3` (psp2core-1794508861)
+  copied to dumps/vita, not read (scratch abandoned).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

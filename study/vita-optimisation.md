@@ -1580,3 +1580,28 @@ every merged draw drawn in place (sr2.log « draws merged »). No GPU crash over
 - **Autosave (the 3 s version in this build)**: the game's writer took 7.9 ms a run on the console
   (diagnostics build: the hot probe slows lifted code), 37-42 ms with the card's write. A periodic
   run would have cost a frame in a race; bce674b runs it only at a change of screen (a loading).
+
+## run24 on the console: d4723f0 (core 1's laps, 48-byte lit vertices, scratch removed), 2026-11-12 ✅ / 🔶
+
+sr2_diag of d4723f0 (sr2.log « linked 2026-11-12 20:13:39, commit d4723f0 »; **bench without the
+hot probe**, run23 had it), the owner's champ10_1 bench (traces/vita_probe_2026-11-12/champ_run24,
+run24_sr2.log). `vita_bench.py diff champ_run23 champ_run24`: **traces equal over every step**;
+total 15.04 → 14.41 ms, over 16.67 ms 22.0 → 16.9 % (the hot probe gone from core 0 counts in it:
+not a like-for-like gain); core 0's wait for core 1 mean 0.36 → 0.45, **p95 0.49 → 2.05 ms**: without
+the probe slowing core 0, core 1 limits again in places, as the owner sees in the release.
+
+Core 1 in the 153 windows of more than 100 draws (182 draws, 8 536 vertices a frame), and in the 15
+busiest (270 draws, 14 235 vertices), ms a frame, from sr2.log's « [prof] core 1 » lines:
+
+| | busy | fz | draw | xform | prod | gen | light | swap | blit | fade, flush, texgl | unnamed |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| > 100 draws | 12.78 | **2.96** | 4.00 | 2.22 | 0.37 | 0.24 | 0.46 | 1.01 | 0.20 | ~0.04 | 1.27 |
+| 15 busiest | 20.40 | **6.77** | 6.28 | 3.75 | 0.71 | 0.20 | 0 | 0.69 | 0.22 | ~0.03 | 1.74 |
+
+- ✅ **`fz` is the largest of what was unnamed, and it grows the most in the heavy windows**: fz_raw
+  compares every frozen draw's stored copy with the game's bytes at every frame (memcmp of all its
+  vertices and indices; same_nocol for faded meshes: two newlib memcmp calls a vertex). The
+  render thread reads the frozen scenery twice a frame to check it unchanged.
+- The fades, the flushes and the texture uploads are negligible in a race.
+- Next, exact: the comparison in NEON (equality only, no early exit per vertex), then the plan's
+  2a (frozen meshes kept converted, which also spares `xform` for them).
