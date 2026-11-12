@@ -163,8 +163,8 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   cores »): core 0's drawing pass +6.95 ms in slow frames (272 draws against 123), of which src/dx6's
   d3d_draw +2.2 (fz_decide 2.28 ms a slow frame), the rest the game's flat per-object code; core 1
   fz 3.69, draw 5.48. Next, ranked: fz_decide by draw place (core 0), fz's compare on core 2, plan
-  2b, d3d_draw's smaller laps. On the card also sr2_hot.vpk (hot probe + bench of 1b7806c) for a
-  function-level run later.
+  2b, d3d_draw's smaller laps. build/vita_pkg/sr2_hot.vpk (hot probe + bench of
+  1b7806c's code, not on the card: it was not mounted) for a function-level run later.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
