@@ -600,6 +600,12 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   each on the PC), 2 writes; the last autosave image equals the game's own exit save byte for byte
   (as3_, option autosave_copy). Exact build (hook null): probe identical to ppe_/rqe_/m2e_ (ase_).
   Console not tried: the writer's time there unknown (a few ms every few looks).
+  **Changed the same day (owner: no periodic check, and a championship quit right after its end
+  must be saved):** the writer runs at the frame after each change of screen (modules.c's new
+  sr2_screen_hook, after a MUSASHI DLL's DllMain attach or detach), no longer every 180 frames;
+  the file is still written only when the image changed (the card's wear). champ10_1: 31 runs of
+  the writer, 3 writes (settings in MSelect, the name in Record), trace and shots identical to lt_,
+  the last image equal to the exit's save (traces/as5_champ10_1).
 - **The held draws' vertices not copied again** (core 1, fast builds, no scratch): gfxgl_vertex_space
   gives out the end of batch.c's held_v when the platform has no memory (held_space), so d3d.c
   writes a draw's vertices where the batch keeps them (one copy of every held vertex less), and a

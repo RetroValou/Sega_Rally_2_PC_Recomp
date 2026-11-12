@@ -108,8 +108,9 @@ instruction on (it creates both folders if they are missing): a missing exe is s
 **The save.** The game writes `SR2_SAVE.DAT` (settings, records, the
 championship's progress) only when it is quit from its own menu; an
 application closed from the LiveArea is killed before that. The port
-therefore runs the game's own writer every 3 s while it runs and writes the
-file when it changed (`platform/common/autosave.c`; `autosave=0` in
+therefore runs the game's own writer at each change of screen (a screen is a
+DLL the game loads and frees: the menus, the championship, the records) and
+writes the file only when its contents changed (`platform/common/autosave.c`; `autosave=0` in
 options.txt turns it off). The file is written as `SR2_SAVE.TMP`, then put in
 place of `SR2_SAVE.DAT`.
 

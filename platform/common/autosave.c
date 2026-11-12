@@ -6,8 +6,10 @@
  * the process ends, never before). On the PS Vita an application closed from
  * the LiveArea is killed: that path never runs and the progress is lost.
  *
- * Here, every PERIOD presented frames (src/dx6 d3d_present's hook, on the
- * game's thread, inside the lifted model), the game's own writer is run with its three file calls
+ * Here, at each change of screen (a screen is a MUSASHI DLL the game loads,
+ * then frees: MSelect, Champagn, Record, MainMode...; modules.c's hook), the
+ * next presented frame (src/dx6 d3d_present's hook, on the game's thread,
+ * inside the lifted model) runs the game's own writer with its three file calls
  * (its IAT slots CreateFileA 0x4950cc, WriteFile 0x4950d0, CloseHandle
  * 0x4950e4, read by the writer through those slots) pointed at shims that do
  * nothing: it builds the file's image in guest memory (0x4fdd68, 0x7310
@@ -17,6 +19,10 @@
  * scratch word 0x4fdd60, the image and the checksum 0x505074) is put back as
  * it was, and hle_call_guest keeps the registers: the game sees no change.
  * The writer uses no x87 and no random draw (read in the lift, 2026-11-12).
+ *
+ * The save changes inside a screen (the settings in MSelect, the name entered
+ * in Record after a championship: champ10_1 on Linux) and is written as that
+ * screen is freed, during the loading of the next: no work between screens.
  *
  * `autosave` (hal_option): on by default on the Vita, off elsewhere (Linux:
  * SR2_OPT_AUTOSAVE=1). The game's own write at its exit stays as it is.
@@ -38,7 +44,6 @@
 #define KEEP_FROM 0x4fdd60u             /* what the writer writes at fixed addresses */
 #define KEEP_SIZE (IMAGE + IMAGE_SIZE - KEEP_FROM)
 #define FAKE_HANDLE 0x7ffffff0u
-#define PERIOD 180                      /* frames: 3 s at 60 a second */
 #ifdef __vita__
 #define AUTOSAVE_DEFAULT 1
 #else
@@ -50,6 +55,8 @@ static void autosave_frame(void);
 static uint8_t last[IMAGE_SIZE];
 static int have_last;
 static uint32_t frames, runs, writes;
+static volatile int pending;            /* a screen changed: the writer at the next frame */
+static void screen_changed(void) { pending = 1; }
 
 static void s_CreateFileA(void) { RET(FAKE_HANDLE, 7); }
 static void s_WriteFile(void)                   /* (h, buf, n, &written, ovl) */
@@ -96,7 +103,9 @@ void sr2_autosave_register(void)
         return;
     win32hle_register(shims);
     extern void (*dx6_frame_hook)(void);        /* src/dx6/d3d.c */
+    extern void (*sr2_screen_hook)(void);       /* modules.c */
     dx6_frame_hook = autosave_frame;
+    sr2_screen_hook = screen_changed;
     FILE *d = fopen("SR2_SAVE.DAT", "rb");
     if (d) {
         have_last = fread(last, 1, IMAGE_SIZE, d) == IMAGE_SIZE;
@@ -105,50 +114,16 @@ void sr2_autosave_register(void)
     } else if (rename("SR2_SAVE.TMP", "SR2_SAVE.DAT") == 0) {
         fprintf(stderr, "[autosave] SR2_SAVE.DAT restored from SR2_SAVE.TMP\n");
     }
-    fprintf(stderr, "[autosave] on: the save written when it changes, looked at every %d frames\n", PERIOD);
-}
-
-/* What the writer reads (read in the lift): the save block [0x50afe4] up to
- * +0xdb00 (its last read, 0xfb dwords from +0xd714), 0x29 dwords at
- * [0x50afdc], [0x50b108] +0x5c..+0x110 and [0x50b120] +0x18..+0x50, and those
- * four pointers. Compared with their copy at the last run of the writer: the
- * writer (~0.7 ms on the PC, several on the Vita) runs only when one changed,
- * and every FULL_EVERY looks whatever they say. */
-enum { N_SRC = 4, FULL_EVERY = 20 };
-static const struct { uint32_t ptr, off, size; } SRC[N_SRC] = {
-    { 0x50afe4u, 0, 0xdb00u }, { 0x50afdcu, 0, 0x29u * 4 }, { 0x50b108u, 0x5cu, 0x110u - 0x5cu }, { 0x50b120u, 0x18u, 0x50u - 0x18u },
-};
-static uint8_t src_copy[0xdb00u + 0x29u * 4 + (0x110u - 0x5cu) + (0x50u - 0x18u)];
-static uint32_t src_ptrs[N_SRC];
-static int src_valid;
-
-static int sources_changed(void)
-{
-    int changed = !src_valid;
-    uint8_t *c = src_copy;
-    for (int i = 0; i < N_SRC; i++) {
-        const uint32_t p = MEM32(SRC[i].ptr);
-        if (p != src_ptrs[i])
-            changed = 1, src_ptrs[i] = p;
-        if (p) {
-            const uint8_t *g = (const uint8_t *)hle_ptr(p + SRC[i].off);
-            if (memcmp(c, g, SRC[i].size))
-                changed = 1, memcpy(c, g, SRC[i].size);
-        }
-        c += SRC[i].size;
-    }
-    src_valid = 1;
-    return changed;
+    fprintf(stderr, "[autosave] on: the save written when it changed, at each change of screen\n");
 }
 
 /* at each presented frame, on the game's thread, inside the lifted model */
 static void autosave_frame(void)
 {
-    static uint32_t looks;
-    if (on <= 0 || ++frames % PERIOD || !MEM32(SAVE_PTR))
+    frames++;
+    if (!pending || !MEM32(SAVE_PTR))
         return;
-    if (!sources_changed() && ++looks % FULL_EVERY)
-        return;
+    pending = 0;
     static uint8_t keep[KEEP_SIZE];
     static uint32_t shim_create, shim_write, shim_close;
     if (!shim_create) {
@@ -181,8 +156,7 @@ static void autosave_frame(void)
     memcpy(hle_ptr(KEEP_FROM), keep, KEEP_SIZE);
     clock_gettime(CLOCK_MONOTONIC, &t1);
     runs++;
-    if (changed || runs == 1 || !(runs % 20))
-        fprintf(stderr, "[autosave] frame %u: %s (%ld us; %u runs of the writer, %u writes)\n", frames,
+    fprintf(stderr, "[autosave] frame %u: %s (%ld us; %u runs of the writer, %u writes)\n", frames,
                 changed ? "the save changed, written" : "the save unchanged", (long)((t1.tv_sec - t0.tv_sec) * 1000000L + (t1.tv_nsec - t0.tv_nsec) / 1000),
                 runs, writes);
 }

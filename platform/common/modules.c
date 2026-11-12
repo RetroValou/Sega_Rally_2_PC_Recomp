@@ -79,6 +79,9 @@ static const char *stem_of(const char *path, char *out, size_t n)
 /* a platform's look at a lifted DLL's image once mapped, before its DllMain
  * (the PS Vita's resolution table: platform/vita/resolution.c); NULL: none */
 void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);
+/* after a lifted DLL's DllMain, attach or detach (a screen of the game loaded
+ * or freed): platform/common/autosave.c; NULL: none */
+void (*sr2_screen_hook)(void);
 
 #ifdef SR2_STATIC_MODS
 /* the lifts linked in (Makefile `static`, the PS Vita): static_mods.c's
@@ -163,6 +166,8 @@ int hle_module_loaded(const char *host_path, const pe_image *img)
     uint32_t args[3] = { img->base, 1 /* DLL_PROCESS_ATTACH */, 0 };
     uint32_t ok = hle_call_guest(img->entry, 3, args);
     fprintf(stderr, "[sr2] %s DllMain -> %u\n", stem, ok);
+    if (sr2_screen_hook)
+        sr2_screen_hook();
     return 1;
 }
 
@@ -181,6 +186,8 @@ void hle_module_unloading(uint32_t base)
             mods[i] = mods[--nmods];
             sr2_modules_gen++;
             recomp_lookup_flush();
+            if (sr2_screen_hook)
+                sr2_screen_hook();
             return;
         }
 }
