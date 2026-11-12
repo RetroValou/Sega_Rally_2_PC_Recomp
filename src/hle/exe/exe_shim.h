@@ -49,14 +49,15 @@ static void call_at(uint32_t sp, recomp_func_t fn)
 static void vec3_at(uint32_t sp, int sub)
 {
     const uint32_t o = MEM32(sp + 4), a = MEM32(sp + 8), b = MEM32(sp + 0xc);
-    for (int k = 0; k < 3; k++) {
-        xmm_t x;
-        memset(&x, 0, sizeof x);
-        const float u = sse_f32(MEM32(a + 4u * (uint32_t)k)), v = sse_f32(MEM32(b + 4u * (uint32_t)k));
-        x.f32[0] = sub ? (float)(u - v) : (float)(u + v);
-        g_xmm[k] = x;
+    float u[3], v[3], r[3];
+    memcpy(u, (const void *)ADDR(a), 12), memcpy(v, (const void *)ADDR(b), 12);
+    for (int k = 0; k < 3; k++)                  /* each lane rounded to float, as subss/addss */
+        r[k] = sub ? (float)(u[k] - v[k]) : (float)(u[k] + v[k]);
+    for (int k = 0; k < 3; k++) {                /* movss: the result in lane 0, the others zero */
+        memcpy(&g_xmm[k].u32[0], &r[k], 4);
+        g_xmm[k].u32[1] = g_xmm[k].u32[2] = g_xmm[k].u32[3] = 0;
     }
-    MEM32(o) = g_xmm[0].u32[0], MEM32(o + 4) = g_xmm[1].u32[0], MEM32(o + 8) = g_xmm[2].u32[0];
+    memcpy((void *)ADDR(o), r, 12);              /* the three stores after the three operations */
     g_eax = o, g_ecx = a, g_edx = b;
 }
 

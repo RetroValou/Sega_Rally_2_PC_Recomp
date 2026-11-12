@@ -256,11 +256,29 @@ static uint64_t now_us(void)
 #ifdef SR2_WORK
 uint32_t sr2_work[WK_COUNT];                    /* src/hal/work.h: one frame's work, a line of bench.csv */
 uint32_t sr2_work_lap_n, sr2_work_lap_on;        /* work.h WORK_T0V: the calls, one in four timed */
-uint64_t sr2_work_ns(void)
+uint32_t sr2_work_clk_ns;                        /* one clock read, taken off each lap (work.h) */
+volatile uint8_t sr2_phase;                      /* work.h PHASE: the game thread's, sampled by sampler.c */
+static uint64_t work_clock(void)
 {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return (uint64_t)ts.tv_sec * 1000000000u + (uint64_t)ts.tv_nsec;
+}
+/* the clock is a system call on the PS Vita (~1.2 us): a lap held one read of it, times four
+ * when sampled, ~0.33 ms a frame a lap at ~270 draws (run26). Its cost measured once (the mean
+ * of 2 000 reads in a row) and taken off each lap. */
+uint64_t sr2_work_ns(void)
+{
+    static int calibrated;
+    if (!calibrated) {
+        calibrated = 1;
+        const uint64_t t0 = work_clock();
+        for (int i = 0; i < 2000; i++)
+            (void)work_clock();
+        sr2_work_clk_ns = (uint32_t)((work_clock() - t0) / 2001);
+        fprintf(stderr, "[bench] a clock read costs %u ns: taken off each work lap\n", sr2_work_clk_ns);
+    }
+    return work_clock();
 }
 #endif
 
@@ -536,7 +554,9 @@ void recomp_enter_watch(uint32_t va, uint32_t caller)
             game_tid = hle_thread_id();
         if (bench_csv && !b_step) {
             b_step = now_us();
+            PHASE(WK_PH_HARNESS);
             on_step();
+            PHASE(WK_PH_GAME);
             b_harness += now_us() - b_step;
         } else {
             on_step();

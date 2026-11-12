@@ -695,7 +695,8 @@ static void draw_run(const void *data)
         PROF_END(PROF_B_XFORM, t_xform);
         PROF_DRAW(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
         PROF_BEGIN(t_cdraw);
-        hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
+        if (!hal_gfx_draw_static(&st, (int)j->prim, (int)j->fz_id, fz_store[j->fz_id].cver, cv, (int)j->nv, idx, (int)j->ni))
+            hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);   /* plan 2b off, or no GL here */
         PROF_END(PROF_B_DRAW, t_cdraw);
         return;
     }
@@ -802,6 +803,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     j->light = light_of(verts, vbytes, stride);
     const uint32_t vfrom = lit_read_from(verts, vbytes, j->light);   /* lit_direct: the source, else verts */
     WORK_LAP(WK_D_LITOF_NS, tw);
+    PHASE(WK_PH_D_REC);
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     memcpy(j->world, world, sizeof world);
@@ -811,6 +813,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         j->lights.n = 0;
     PROF_END(PROF_B_REC, t_rec);
     WORK_LAP(WK_D_REC_NS, tw);
+    PHASE(WK_PH_D_STATE);
 #ifdef SR2_WORK
     {
         static uint32_t last_tex;
@@ -824,6 +827,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         memcpy(j->s_core, &ds_, DS_CORE);
     }
     WORK_LAP(WK_D_STATE_NS, tw);
+    PHASE(WK_PH_D_FZ);
     /* the header up to its last used light, then the vertices and indices
      * straight from guest memory into the job (one copy: no staging buffer
      * between them and the command list) */
@@ -833,6 +837,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 #ifdef SR2_FAST_INACCURACY
     fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
     WORK_LAP(WK_D_FZ_NS, tw);
+    PHASE(WK_PH_D_FADE);
     j->fz_i = idx, j->fz_epoch = fz_epoch;
     j->fd_apply = 0;
     const int in_dl = dl.on && verts >= dl.lo && verts + vbytes <= dl.hi && !((verts - dl.lo) & 31);
@@ -869,11 +874,13 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             d3d_fade_flush_why(verts, verts + (uint32_t)vbytes, j->fz_mode == 0 ? 0 : j->fz_mode == 1 ? 1 : 2);
     }
     WORK_LAP(WK_D_FADE_NS, tw);
+    PHASE(WK_PH_D_COPY);
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
         PROF_END(PROF_B_VCOPY, t_vcopy);
         WORK_LAP(WK_D_COPY_NS, tw);
+        PHASE(WK_PH_D_LSTILL);
         hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         fz_stat.frozen_b += vbytes + ibytes;
@@ -893,6 +900,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             memcpy(fb + head + (size_t)k * 8, g + (size_t)k * 32 + 16, 8);
         PROF_END(PROF_B_VCOPY, t_vcopy);
         WORK_LAP(WK_D_COPY_NS, tw);
+        PHASE(WK_PH_D_LSTILL);
         hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         WORK_ADD(WK_COPY_BYTES, nv * 8);
@@ -905,6 +913,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         memcpy(fb, j, head);
         PROF_END(PROF_B_VCOPY, t_vcopy);
         WORK_LAP(WK_D_COPY_NS, tw);
+        PHASE(WK_PH_D_LSTILL);
         hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         fz_stat.frozen_b += vbytes + ibytes;
@@ -925,6 +934,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         memcpy(buf + head + vbytes, hle_ptr(idx), ibytes);
     PROF_END(PROF_B_VCOPY, t_vcopy);
     WORK_LAP(WK_D_COPY_NS, tw);
+    PHASE(WK_PH_D_LSTILL);
     if (j->light && vfrom == verts && !light_still(buf + head, verts, vbytes)) {
         const uint32_t none = 0;
         memcpy(buf + offsetof(draw_job, light), &none, sizeof none);
@@ -939,7 +949,9 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
 {
     WORK_T0(t);                                 /* the bench's own count of src/dx6's time (work.h) */
+    PHASE(WK_PH_D_LITOF);
     draw_body(prim, fvf, verts, nv, idx, ni);
+    PHASE(WK_PH_GAME);
     WORK_NS(WK_DX6_DRAW_NS, t);
 }
 

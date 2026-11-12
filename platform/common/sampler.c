@@ -27,6 +27,7 @@
 #include <unistd.h>
 
 #include "recomp_types.h"                  /* g_cur_func */
+#include "work.h"                          /* the bench's per-frame counters: the phases (SR2_WORK) */
 extern volatile int sr2_waiting_render;    /* platform/gl/gfx_thread.c */
 void sr2_gfx_stall_check(void);            /* gfx_thread.c */
 #define WAIT_RENDER 0xfffffff0u           /* a pseudo address for those samples */
@@ -117,7 +118,16 @@ static void *run(void *arg)
     struct timespec t0, now;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     for (;;) {
+#ifdef SR2_WORK
+        usleep(250);                    /* the phases want more samples: ~60 a frame */
+        {                               /* the game thread's phase into this frame's bench line */
+            const unsigned ph = sr2_waiting_render ? WK_PH_WAIT - WK_PH_GAME : sr2_phase;
+            if (ph < WK_PH_COUNT)
+                __atomic_fetch_add(&sr2_work[WK_PH_GAME + ph], 1u, __ATOMIC_RELAXED);
+        }
+#else
         usleep(1000);
+#endif
         sr2_gfx_stall_check();
         count(sr2_waiting_render ? WAIT_RENDER : *(volatile uint32_t *)&g_cur_func);
         total++;

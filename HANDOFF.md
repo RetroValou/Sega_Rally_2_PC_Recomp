@@ -190,6 +190,21 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   `SR2_XINPUT_FUZZ=1` (src/dx6/xinput.c: pad 0 random at each call, a test only): 1 283 300 calls,
   ~90 000 answered, 0 differ; without a pad arcade, SALU, champ10_1 0 differ (traces/xz_arcade,
   xc_*); fast traces identical to lt_*, gate 1. 0x10007106 left lifted (its cost is its calls).
+- **Plan 2b, frozen meshes in GPU buffers** (gfx_gl.c `hal_gfx_draw_static`, option `static_vbo`,
+  1): a frozen mesh's kept conversion (plan 2a) and its indices uploaded once a version into GPU
+  buffers; its draws held and sorted as before, never merged, drawn from the buffers (no copy by
+  us or vitaGL). Replaced buffers deleted after the next flush (deleting at once flushed the run
+  and moved 430 pixels of arcade's s11000); a lit draw that is not sortable flushes the run as
+  before (a slip that moved the same pixels). Linux fast: arcade, SALU, champ10_1 traces and shots
+  identical to lt_*, champ10_1 with the render thread as ht_, gate 1 (traces/sv1_arcade, sv0_
+  (static_vbo=0), sw_*, swt_). Console: to bench (core 1's `draw`).
+- **vec3_at** (the sprite and grid passes' vector helper, perf 1.4 %): the three lanes computed in
+  locals, the xmm registers written once; exact (same traces and shots).
+- **Measurement** (owner: core 0's time judged better): the clock's own cost measured at start and
+  taken off each lap (work.h, prof.c; logged « a clock read costs N ns »); and the game thread's
+  phase (`PHASE`, a store) sampled ~4 000 times a second from core 2 into bench.csv's new
+  `ph_*` columns (game, d3d_draw's seven steps, harness, waiting): where core 0's time goes, frame by
+  frame, with no clock on it. Diagnostics/bench builds only; not run yet (the next console bench).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

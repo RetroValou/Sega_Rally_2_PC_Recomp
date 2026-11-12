@@ -83,6 +83,22 @@ uint64_t sr2_prof_now(void)
 }
 
 static __thread int prof_on_core2;
+/* one read of the clock (sceKernelGetProcessTimeWide: a system call, ~1.2 us), measured at
+ * sr2_prof_init and taken off each timing; the timings are whole microseconds, so what is
+ * taken off is carried per bucket and thread in nanoseconds: the totals are right on average */
+static uint32_t prof_clk_ns;
+static __thread int64_t prof_carry[PROF_B_COUNT];
+
+static uint32_t prof_net(int bucket, uint64_t d_us, uint32_t scale)
+{
+    int64_t v = ((int64_t)d_us * 1000 - (int64_t)prof_clk_ns) * scale + prof_carry[bucket];
+    if (v < 0) {
+        prof_carry[bucket] = v;
+        return 0;
+    }
+    prof_carry[bucket] = v % 1000;
+    return (uint32_t)(v / 1000);
+}
 
 void sr2_prof_core2(void)
 {
@@ -91,7 +107,7 @@ void sr2_prof_core2(void)
 
 void sr2_prof_add_scaled(int bucket, uint64_t t0, uint32_t scale)
 {
-    uint32_t d = (uint32_t)(sr2_prof_now() - t0) * scale;
+    uint32_t d = prof_net(bucket, sr2_prof_now() - t0, scale);
     if (sr2_prof_main_thread())
         cur.b[bucket] += d;
     else if (prof_on_core2)
@@ -102,7 +118,7 @@ void sr2_prof_add_scaled(int bucket, uint64_t t0, uint32_t scale)
 
 void sr2_prof_add(int bucket, uint64_t t0)
 {
-    uint32_t d = (uint32_t)(sr2_prof_now() - t0);
+    uint32_t d = prof_net(bucket, sr2_prof_now() - t0, 1);
     if (sr2_prof_main_thread())
         cur.b[bucket] += d;
     else if (prof_on_core2)
@@ -134,6 +150,13 @@ int sr2_prof_main_thread(void)
 void sr2_prof_init(void)
 {
     main_thread = pthread_self();
+    {                                           /* the clock's own cost (prof_net) */
+        const uint64_t t0 = sr2_prof_now();
+        for (int i = 0; i < 2000; i++)
+            (void)sr2_prof_now();
+        prof_clk_ns = (uint32_t)((sr2_prof_now() - t0) * 1000 / 2001);
+        fprintf(stderr, "[prof] a clock read costs %u ns: taken off each timing\n", prof_clk_ns);
+    }
     const char *cfgpath = getenv("SR2_PROF_CFG");   /* the PS Vita: its port folder */
     FILE *f = fopen(cfgpath && *cfgpath ? cfgpath : "prof.cfg", "r");
     char line[128];

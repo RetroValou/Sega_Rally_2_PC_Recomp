@@ -63,21 +63,43 @@ enum {
     WK_FZ_PROBE_NS,     /* the frozen scenery's hash table probed */
     WK_FZ_FADEGEN_NS,   /* the fades' generation table (fade_gen) */
     WK_FZ_REST_NS,      /* the dirty marks and the decision */
+    /* the game thread's phase, sampled from core 2 (sampler.c, ~4 000 times a second): the
+     * samples of each phase in this frame. No clock on the game's thread: it only stores its
+     * phase (PHASE below) as it goes; a sample may fall in the neighbouring frame's line */
+    WK_PH_GAME,         /* the lifted game, its HLE routines, every host call not named below */
+    WK_PH_D_LITOF,      /* d3d_draw's steps, as the WK_D_* laps above */
+    WK_PH_D_REC,
+    WK_PH_D_STATE,
+    WK_PH_D_FZ,
+    WK_PH_D_FADE,
+    WK_PH_D_COPY,
+    WK_PH_D_LSTILL,
+    WK_PH_HARNESS,      /* the bench's own work at a step */
+    WK_PH_WAIT,         /* waiting for the render thread */
     WK_COUNT
 };
+#define WK_PH_COUNT (WK_COUNT - WK_PH_GAME)
 
 #define WK_NAMES "fade_calls,fades,fade_verts,fade_sverts,fade_cold_ns,fade_hot_ns,mesh_prelit,mesh_lit," \
                  "lit_verts,draws,draw_verts,draw_frozen,copy_bytes,draw_lit,tex_uploads,tex_bytes,blt_pixels," \
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
-                 "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns"
+                 "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns," \
+                 "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 
 #ifdef SR2_WORK
 extern uint32_t sr2_work[WK_COUNT];     /* platform/common/harness.c */
+extern uint32_t sr2_work_clk_ns;        /* one clock read's cost, taken off each timing (harness.c) */
+static inline uint32_t sr2_work_net(uint64_t d)  /* a timing less the clock read it holds */
+{
+    return d > sr2_work_clk_ns ? (uint32_t)(d - sr2_work_clk_ns) : 0;
+}
 uint64_t sr2_work_ns(void);             /* a monotonic clock in nanoseconds */
 #define WORK_ADD(k, n) (sr2_work[(k)] += (uint32_t)(n))
+extern volatile uint8_t sr2_phase;      /* the game thread's phase (WK_PH_*), read by sampler.c */
+#define PHASE(p) (sr2_phase = (uint8_t)((p) - WK_PH_GAME))
 #define WORK_T0(t) const uint64_t t = sr2_work_ns()
-#define WORK_NS(k, t) (sr2_work[(k)] += (uint32_t)(sr2_work_ns() - (t)))
+#define WORK_NS(k, t) (sr2_work[(k)] += sr2_work_net(sr2_work_ns() - (t)))
 /* laps, on one call in four (the clock is a system call on the PS Vita: eight a draw would
  * slow the frame it measures): WORK_T0V(t) starts them (t 0 when this call is not sampled),
  * WORK_LAP(k, t) adds four times the time since t into k and moves t to now */
@@ -89,12 +111,13 @@ extern uint32_t sr2_work_lap_n, sr2_work_lap_on;
     do {                                                \
         if (t) {                                        \
             const uint64_t n_ = sr2_work_ns();          \
-            sr2_work[(k)] += (uint32_t)(4 * (n_ - (t)));\
+            sr2_work[(k)] += 4 * sr2_work_net(n_ - (t));\
             (t) = n_;                                   \
         }                                               \
     } while (0)
 #else
 #define WORK_ADD(k, n) ((void)0)
+#define PHASE(p) ((void)0)
 #define WORK_T0(t) ((void)0)
 #define WORK_NS(k, t) ((void)0)
 #define WORK_T0V(t) ((void)0)
