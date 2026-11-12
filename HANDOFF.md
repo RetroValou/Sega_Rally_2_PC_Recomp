@@ -37,7 +37,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   2026-11-01/02). Every change since is checked on probe, menus, arcade and SALU
   (traces, shots, gate 1), and champ10_1 for the championship's routines; the
   fast build (`FAST=1 GAMEHLE=1`) against its own fast baselines (the newest:
-  `traces/lt_*` and `cl_*`; `hs_*` before `lit_flush` 0 moved some shots).
+  `traces/lh_*` since `lit_hold` (plan 3), before it `lt_*` and `cl_*`).
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
   (lighter calls) the last, in every build.
 - **Game HLE**: 46 of 80 routines (43 game, 3 sr2-patcher), fast builds only;
@@ -151,6 +151,14 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   load, within twice `freeze_kb`. Linux fast: arcade, SALU, champ10_1 identical to lt_* (traces
   and shots), champ10_1 with the render thread = ht_'s trace, lt_'s shots (traces/cv_*, cvt_),
   gate 1; champ10_1 1 048 576+ draws from kept conversions, 340 KB kept. Console: to bench.
+- **run25** (the owner's bench of 9f09793): traces equal to run24; core 1's fz 5.80 → 3.69 ms in
+  the busiest windows (busy 20.49 → 17.85), total 14.41 → 14.29 ms, over 16.67 ms 16.9 → 15.5 %.
+- **Plan 3, GPU-lit draws held** (batch.c `lit_hold`, 1 by default; their hal_light copied into
+  held_light, their 48-byte vertices kept in held_v; never merged) and the point lights' uniform
+  arrays sent only when changed (gfx_gl.c, as set_u). `lit_flush` removed (`lit_hold=0` draws them
+  at once, as before). Linux fast: traces identical to lt_* (arcade, SALU, champ10_1, and with the
+  render thread), gate 1; shots: 9 of 16 differ by 1-63 pixels of 307 200, RMSE ≤ 0.0012 (opaque
+  draws of equal depth reordered, as the sort; traces/lh_*, lht_champ10_1). Console: to bench.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

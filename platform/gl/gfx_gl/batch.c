@@ -18,6 +18,7 @@ typedef struct {
     size_t v, i;                        /* the vertices in held_v, the indices in held_i */
 } held_draw;
 static held_draw held[HELD_MAX];
+static hal_light held_light[HELD_MAX];          /* a held GPU-lit draw's lighting (its state points here) */
 static int n_held;
 static hal_vertex *held_v;
 static uint16_t *held_i;
@@ -158,36 +159,48 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
     return 1;
 }
 
+/* `lit_hold` (hal_option, 1 by default; 2026-11-12, the owner's plan 3): an opaque draw lit by
+ * the GPU (cars, crowd) is held and sorted by texture with the others, its lighting copied
+ * (held_light) and its 48-byte vertices kept where d3d.c wrote them; it is never merged (its
+ * state's light). 0: drawn at once, the run held as it is (as before). Either way a reordering
+ * of opaque draws, as the sort's: pixels where two meet at the same depth may differ. */
+static int lit_hold_on(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("lit_hold", 1) != 0;
+    return on;
+}
+
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     const int own = v && v == own_space;    /* written by d3d.c straight into held_v (held_space) */
     own_space = NULL;
-    /* `lit_flush` (hal_option, 0 by default): an opaque draw lit by the GPU (cars, crowd) is
-     * drawn at once without drawing the held run first: one more reordering of opaque draws,
-     * as the sort's, instead of cutting the run (and its merges) at every lit model */
-    static int lit_flush = -1;
-    if (lit_flush < 0)
-        lit_flush = hal_option("lit_flush", 0) != 0;
-    if (s->light && !lit_flush && sortable(s) && nv > 0) {
+    if (s->light && sortable(s) && nv > 0 && !lit_hold_on()) {
         draw_now(s, prim, v, nv, idx, ni);
         return;
     }
-    if (!sortable(s) || nv <= 0 || s->light) {     /* lit by the GPU: its lighting and normals are for now */
+    if (!sortable(s) || nv <= 0) {
         flush_held();
         draw_now(s, prim, v, nv, idx, ni);
         return;
     }
     if (n_held == HELD_MAX)
         flush_held();
+    /* the room a draw takes in held_v: a lit one's 48-byte vertices in 36-byte units */
+    const size_t units = s->light ? ((size_t)nv * sizeof(hal_lit_vertex) + sizeof(hal_vertex) - 1) / sizeof(hal_vertex)
+                                  : (size_t)nv;
     size_t nidx = idx ? (size_t)ni : 0;
     if (!grow((void **)&held_i, &cap_i, used_i + nidx, sizeof *held_i) ||
-        !grow((void **)&held_v, &cap_v, used_v + (size_t)nv, sizeof *held_v)) {
+        !grow((void **)&held_v, &cap_v, used_v + units, sizeof *held_v)) {
         flush_held();
         draw_now(s, prim, v, nv, idx, ni);
         return;
     }
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
+    if (s->light)
+        held_light[n_held] = *s->light, h->s.light = &held_light[n_held];
     h->i = used_i;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);
@@ -195,11 +208,12 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
     h->v = used_v;
     /* in place when d3d.c wrote them there; moved down (no reallocation: the space was
      * reserved past it) when a flush since emptied the held list */
+    const size_t bytes = (size_t)nv * (s->light ? sizeof(hal_lit_vertex) : sizeof *v);   /* exactly the draw's */
     if (!own)
-        memcpy(held_v + used_v, v, (size_t)nv * sizeof *v);
+        memcpy(held_v + used_v, v, bytes);
     else if (v != held_v + used_v)
-        memmove(held_v + used_v, v, (size_t)nv * sizeof *v);
-    used_v += (size_t)nv;
+        memmove(held_v + used_v, v, bytes);
+    used_v += units;
     n_held++;
 }
 

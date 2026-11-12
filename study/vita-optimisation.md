@@ -1605,3 +1605,13 @@ busiest (270 draws, 14 235 vertices), ms a frame, from sr2.log's « [prof] core 
 - The fades, the flushes and the texture uploads are negligible in a race.
 - Next, exact: the comparison in NEON (equality only, no early exit per vertex), then the plan's
   2a (frozen meshes kept converted, which also spares `xform` for them).
+
+## run25 on the console: 9f09793 (fz's compare in NEON), 2026-11-12 ✅
+
+sr2_diag of 9f09793 (bench, no hot probe, as run24), the owner's champ10_1 bench
+(traces/vita_probe_2026-11-12/champ_run25, run25_sr2.log): **traces equal to run24 over every step**;
+total 14.41 → 14.29 ms, over 16.67 ms 16.9 → 15.5 %, p99 23.20 → 22.54 ms; core 0's wait for core 1
+p95 2.05 → 1.69 ms. Core 1, ms a frame: windows of more than 100 draws busy 12.78 → 12.01, **fz 2.96 →
+2.10**; run24's 15 busiest windows (the same windows in run25) busy 20.49 → 17.85, **fz 5.80 → 3.69**,
+draw 5.71 → 5.48, xform 3.25 → 3.01. The compare is still ~20 % of core 1 in the busiest windows:
+reading the frozen copies and the game's bytes is memory-bound now, not call-bound.
