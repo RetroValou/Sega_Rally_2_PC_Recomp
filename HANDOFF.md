@@ -164,10 +164,10 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 ## On the card
 
-Packages of 9f09793 on the card's root (sha256 checked): sr2.vpk 3d2341cd… (release, fast) and
-sr2_diag.vpk d5f0f09a… (bench, no hot probe, core 1's laps, as run24). To do: install both;
-bench champ10_1 with the diagnostics app against run24 (core 1's `fz` should drop); play the
-release in the heavy phases. `scratch=1` and `buffers=3` out of options.txt.
+Packages of 1b7806c on the card's root (sha256 checked): sr2.vpk b6adb5a1… (release, fast) and
+sr2_diag.vpk 75afc745… (bench, no hot probe, core 1's laps). They add plans 2a and 3 to run25's
+9f09793. To do: install both, bench champ10_1 against run25 (core 1's xform, draw), play the
+release in the heavy phases.
 
 **Next:** TODO.md, in order.
 
