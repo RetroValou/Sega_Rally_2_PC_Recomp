@@ -76,23 +76,12 @@ gl_method_at 992 → 627 M: −1 262 M, ~−2.5 % (the whole run −5.1 %, the r
 functions not touched).
 
 
-**The depth tests on the render thread too** (`quads_depth`, **0 by default**; 2026-11-11, after
-« Who reads the draw counters » below): core 0 hands every non-null entry of the list (at most
-1 000, one draw; more: the path above), each entry's four vertices (position, colour), the
-buffer's 12 bytes of slots [0, n) and its first 6n indices; `sq_gen1` on the render thread
-makes the same depth tests, writes the kept quads in order into the slots the lifted loop would
-give them (their 12 bytes from those slots) and makes the rest of the draw degenerate (zero
-vertices, zero indices: no pixel). Core 0 then keeps only the state calls, the list's reading
-and the copies. The draw hook's two counters are not written (their reader is debug only,
-below); its result [+0x11fc4] is (0, as DrawIndexedPrimitive's DD_OK). More than 1 000
-entries (SALU's replay cameras at times): the path above. `quads_verify` checks it too, on each
-call of one lifted draw: arcade 4 096+, champ10_1 8 192+, SALU 4 096+ calls, **0 differ**
-(traces/sdw_*; a first count said 4 and 11: the verify itself cut lists past 1 000 entries).
-Native with it on: the traces and shots as with it off. **Measured slower on core 0** (PC
-instructions, champ10_1, Vita flags, generated/study/opt2/sq1 → sd1): hle_46d240 + sq_fill
-507 → 562 M: every entry's vertices are copied for the render thread, the refused ones too,
-and a copy of 28 bytes a vertex costs more than the ten operations of its test. Kept as an
-option, off.
+**The depth tests on the render thread too** (`quads_depth`, tried 2026-11-11, removed
+2026-11-12): core 0 handed every entry of the list to the render thread, which made the depth
+tests itself. Exact (`quads_verify` 0 differ over arcade, champ10_1, SALU, traces/sdw_*), but
+**core 0 slower** (PC instructions, champ10_1, Vita flags: hle_46d240 + sq_fill 507 → 562 M):
+every entry's vertices are copied for the render thread, the refused ones too, and a copy of 28
+bytes a vertex costs more than the ten operations of its test. Off by default, then taken out.
 
 ### Who reads the draw counters (2026-11-11) ✅
 
@@ -108,8 +97,8 @@ to make the same addition). Its one caller is the exe's debug overlay 0x428140 (
 a successful load of `DebugDLL.DLL` and its `NagaSp` (0x427340), a file the installed game does
 not have. The effects probe saw no call of 0x10007880 in its twelve runs (traces/fxall/*).
 **Measured**: the native draw leaving both counters unwritten (`quads_nocount`): arcade,
-champ10_1 and SALU traces and shots identical, gate 1 (traces/sqn_*). So the native draw does
-not keep them when `quads_depth` is on.
+champ10_1 and SALU traces and shots identical, gate 1 (traces/sqn_*). So a native draw need
+not keep them.
 
 ## `exe:0x47bed0` — the scene drawn
 

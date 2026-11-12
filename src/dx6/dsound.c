@@ -499,9 +499,12 @@ static void d_CreateSoundBuffer(void)                    /* (this, &DSBUFFERDESC
     if (b->bits == 8 && !b->state)
         memset(b->data, 128, bytes);
     b->data_refs = malloc(sizeof(int));
-    *b->data_refs = 1;
-    gains(b);
-    uint32_t o = new_buffer(b);
+    uint32_t o = 0;
+    if (b->data_refs) {
+        *b->data_refs = 1;
+        gains(b);
+        o = new_buffer(b);
+    }
     if (!o) {
         hle_free(b->data);
         free(b->data_refs);

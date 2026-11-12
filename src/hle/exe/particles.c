@@ -113,8 +113,8 @@ static int hle_425170(void)
     MEM32(eax) = ecx;
     edx = MEM32(0x4B1DD0u);
     MEM32(E + 0x38) = 0, MEM32(E + 0x3C) = 0, MEM32(E + 0x40) = 0, MEM32(E + 0x44) = 0x3F000000u;
-    strip_x87 last;
-    strip_node_out last_o;
+    strip_x87 last = {0};                      /* set with `drawn` */
+    strip_node_out last_o = {0};
     int drawn = 0;
     for (;;) {
         if (MEM32(esi + 0x50) != 1)

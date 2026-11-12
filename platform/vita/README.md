@@ -53,10 +53,9 @@ the DLL lifts are linked in, the float mode is portable (design D10: no
 SSE estimate of the host, so replays are "close", not bit-exact), no
 network (PCR-21: Winsock answers nothing); the sound since 2026-11-04 (below).
 
-Speed (the bench, `arcade` in lockstep, race frames 2500-15000, 2026-11-02,
-before the GL state cache): a step 4.24 ms, the drawing 19.09 ms, a frame
-24.12 ms without the bench's own writes. Measured history and the plan:
-study/vita-optimisation.md.
+Speed (the bench, `champ10_1` in lockstep, run23 of 2026-11-12, fast build):
+15.04 ms a frame; the game's thread (core 0) binds, the render thread (core 1)
+no longer does. Measured history and the plan: study/vita-optimisation.md.
 
 **Resolution:** the game draws at the screen's size, 960x544 for 16:9 or
 720x540 for 4:3 (exactly 4:3: 724x544 lost the countdown), the only two sizes in Options → Graphic Settings
@@ -70,19 +69,20 @@ loading, course cards) are one quad per picture at any size (docs/design.md D14)
 a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 `bench/bench.txt`) stays silent, as every test run: the oracle has no audio.
 
-**options.txt** (`ux0:data/sr2/port/options.txt`, `name=value` a line, spaces allowed, `#` a comment; written at the first start when missing, every switch commented out at its default, so it changes nothing until a line is uncommented; `vsync` on by default since 2026-11-05; each line set is written to sr2.log as `[opt] options.txt: ...`; until 2026-11-05 evening only the file's first 1 023 bytes were read, so `buffers` and `pad_curve` uncommented in place were ignored):
-switches for paths written while the console was away (2026-11-04), all on
-by default: `sound` (the sound), `scratch` (vertices written straight into
-vitaGL's scratch memory, no copy at the draw). Set one to 0 when a build
-misbehaves, to tell which. Picture switches of the fast builds (on by default there,
-never in exact builds or parity checks): `uv_clamp` (a draw whose texture
-coordinates stay within [0, 1] is clamped at the edge: no line from the
-texture's opposite side at quads' borders when the picture is larger than
-640x480), `ckey_fix` (colour-keyed textures are premultiplied as converted:
-the shader divides by alpha, no dark halo at their edges), `mipmaps` (2
-trilinear, 1 nearest level, 0 none; power-of-two textures only; **0 by default on
-the Vita** while its speed is short, owner 2026-11-09). `msaa` (2 or 4) is **0 by
-default** for the same reason.
+**options.txt** (`ux0:data/sr2/port/options.txt`, `name=value` a line, `#` a
+comment): written at the first start when missing, every switch commented out at
+its default (platform/vita/main.c's template lists them), so it changes nothing
+until a line is uncommented; each line set is written to sr2.log as
+`[opt] options.txt: ...`. Set a switch to 0 when a build misbehaves, to tell
+which path is at fault. `scratch` (vertices written straight into vitaGL's
+scratch memory) is **0 by default**: it crashes the GPU in release builds
+(TODO.md). Picture switches of the fast builds (never in exact builds or parity
+checks): `uv_clamp` (a draw whose texture coordinates stay within [0, 1] is
+clamped at the edge: no line from the texture's opposite side at quads'
+borders), `ckey_fix` (colour-keyed textures premultiplied as converted: no dark
+halo at their edges), `mipmaps` (2 trilinear, 1 nearest level, 0 none; **0 by
+default on the Vita** while its speed is short) and `msaa` (2 or 4; **0 by
+default** for the same reason).
 `catchup` is **off** by default on the Vita
 (`catchup=1` puts it back): the game's gate runs up to 4
 steps without drawing when a frame is late; without it every step is drawn
