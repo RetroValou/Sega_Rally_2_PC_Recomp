@@ -787,6 +787,24 @@ weight   = "run16 (console, diagnostics build): 1.30 % of core 0's samples in ch
 gain     = "console run17 vs run16 (hot probe own): 0.31 -> 0.05 ms a frame in champ10_1 race 1, 0.17 -> 0.05 in race 2"
 
 [[routine]]
+key      = "MGInput_100078b0"
+va       = 0x100078B0
+module   = "MGInput"
+origin   = "game"
+file     = "MGInput/action.c"
+spec     = "MGInput/action.md"
+name     = "input_action_read"
+what     = "an action's state read from the device's bindings: the largest in magnitude, or the first that answers"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its answer is read at once by its caller (the game's input)"
+declines = "a call whose return slot is not the lifted call's"
+check    = "arcade 513 694, SALU 124 026, champ10_1 700 694 calls: 0 differ (2026-11-12, traces/mic_*)"
+weight   = "perf, Linux fast build, champ10_1 (2026-11-12): 1.91 % of the game thread's instructions"
+gain     = ""
+
+[[routine]]
 key      = "MGInput_10008630"
 va       = 0x10008630
 module   = "MGInput"

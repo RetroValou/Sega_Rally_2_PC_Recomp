@@ -178,6 +178,12 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   most of it dev_fa80's lanes written one by one into a struct then read back whole): dev_fa80's
   four lanes in locals, the same float operations in the same order, written once. Linux fast:
   arcade, SALU, champ10_1 identical to lt_* (traces/fa_*), gate 1. The check build: with MGInput's.
+- **MGInput 0x100078b0 `input_action_read` as Game HLE** (47 of 80; owner: « les touches »; perf:
+  1.91 % of the game thread): an action's state from the device's bindings. Check: arcade 513 694,
+  SALU 124 026, champ10_1 700 694 calls, 0 differ (traces/mic_*; the other modules' differences as
+  in cdc_*); fast traces and shots identical to lt_*, gate 1 (traces/mif_*). Not done:
+  0x10007106 (a loop of device method calls: little to gain) and 0x100056c0 (sr2-patcher's XInput
+  hook, get-EIP code). Console gain: to bench.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

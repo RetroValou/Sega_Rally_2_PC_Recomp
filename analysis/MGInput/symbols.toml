@@ -8,6 +8,13 @@
 # its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
 
 [[symbol]]
+addr = 0x100078B0
+name = "input_action_read"
+kind = "function"
+what = "an action's state read from the device's bindings: the largest in magnitude, or the first that answers"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGInput/action.md: arcade 513 694, SALU 124 026, champ10_1 700 694 calls: 0 differ (2026-11-12); registry MGInput_100078b0"
+
+[[symbol]]
 addr = 0x10008630
 name = "input_action_update"
 kind = "function"

@@ -12,9 +12,11 @@
 #include "hle_common.h"
 #include "hal.h"
 
-#include "MGInput/pad.c"     /* the routine (src/hle/README.md « Files ») */
+#include "MGInput/pad.c"     /* the routines (src/hle/README.md « Files ») */
+#include "MGInput/action.c"
 
 static const hle_entry hle_table[] = {
+    {0x100078B0u, hle_78b0, sub_100078B0},
     {0x10008630u, hle_8630, sub_10008630},
 };
 
