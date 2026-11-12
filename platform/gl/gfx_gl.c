@@ -560,6 +560,11 @@ static void arena_reset(void)
 }
 #endif
 
+#ifdef SR2_FAST_INACCURACY
+static hal_vertex *held_space(int nv);          /* batch.c */
+static const hal_vertex *own_space;             /* given out of held_v, not the platform's memory */
+#endif
+
 hal_vertex *gfxgl_vertex_space(int nv)
 {
     hal_vertex *v = NULL;
@@ -587,7 +592,14 @@ hal_vertex *gfxgl_vertex_space(int nv)
 #endif
     }
     space_v = v;
+#ifdef SR2_FAST_INACCURACY
+    own_space = NULL;
+    if (!v && nv > 0 && current())              /* no platform memory: the held draws' own */
+        own_space = held_space(nv);
+    return v ? v : (hal_vertex *)own_space;
+#else
     return v;
+#endif
 }
 
 #include "gfx_gl/programs.c"

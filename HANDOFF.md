@@ -600,6 +600,13 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   each on the PC), 2 writes; the last autosave image equals the game's own exit save byte for byte
   (as3_, option autosave_copy). Exact build (hook null): probe identical to ppe_/rqe_/m2e_ (ase_).
   Console not tried: the writer's time there unknown (a few ms every few looks).
+- **The held draws' vertices not copied again** (core 1, fast builds, no scratch): gfxgl_vertex_space
+  gives out the end of batch.c's held_v when the platform has no memory (held_space), so d3d.c
+  writes a draw's vertices where the batch keeps them (one copy of every held vertex less), and a
+  merged run whose draws follow each other in held_v is drawn from there (only its indices
+  written). Linux fast: arcade, champ10_1, SALU traces and shots identical to mc_* (traces/hs_*);
+  with SR2_GFX_THREAD=1 arcade identical to mc_, champ10_1 to ar_champ10_1 (traces/ht_*);
+  165 482 of 167 936 merged draws drawn in place. Console not measured.
 
 ## What not to re-propose
 
