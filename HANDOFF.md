@@ -210,10 +210,11 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 ## On the card
 
-Packages of 1b7806c on the card's root (sha256 checked): sr2.vpk b6adb5a1… (release, fast) and
-sr2_diag.vpk 75afc745… (bench, no hot probe, core 1's laps). They add plans 2a and 3 to run25's
-9f09793. To do: install both, bench champ10_1 against run25 (core 1's xform, draw), play the
-release in the heavy phases.
+Not copied yet (the card was not mounted), in build/vita_pkg/: sr2.vpk 8411d6d2… (release, fast)
+and sr2_diag.vpk 36159375… (bench, no hot probe, core 1's laps, the clock-corrected laps and the
+ph_* phase columns), both of 7d244f4. To do: copy both to the card's root, install, bench
+champ10_1 against run26 (core 1's draw with static_vbo; core 0's MGInput and ph_* in the slow
+frames), and play the release in the heavy phases.
 
 **Next:** TODO.md, in order.
 
