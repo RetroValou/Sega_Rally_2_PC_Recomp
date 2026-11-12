@@ -230,7 +230,10 @@ void sr2_prof_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int n
                 i0 = idx[i0], i1 = idx[i1], i2 = idx[i2];
             if (i0 >= nv || i1 >= nv || i2 >= nv)
                 continue;
-            float a = tri_px(s, &v[i0], &v[i1], &v[i2], &cur.nearclip);
+            const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof *v;   /* a lit draw's are 48 bytes */
+#define VAT(i) ((const hal_vertex *)(const void *)((const uint8_t *)v + (size_t)(i) * vs))
+            float a = tri_px(s, VAT(i0), VAT(i1), VAT(i2), &cur.nearclip);
+#undef VAT
             total += a;
             if (a > 0.25f * HAL_GFX_W * HAL_GFX_H)
                 cur.big++;

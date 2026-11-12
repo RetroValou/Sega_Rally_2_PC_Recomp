@@ -34,7 +34,8 @@ compiles one program per drawing case. Switches: `hal_option`.
 Vita's GPU in play, every light kind on the GPU; 2 was the owner's choice of 2026-11-05): that
 lighting made by the GPU instead, from the routines' inputs as uniforms
 (`hal_light`, src/hal/hal.h) and each vertex's normal as a sixth
-attribute: 1 per vertex (arcade's shots against the CPU's: RMSE 0.02-0.04 %),
+attribute, written beside the vertex by `copy_all` (`hal_lit_vertex`, 48 bytes:
+one stream for the GPU, no further copy on the render thread): 1 per vertex (arcade's shots against the CPU's: RMSE 0.02-0.04 %),
 2 the point lights per pixel, an enhancement (smoother on the cars: s11000
 0.52 %). Traces equal either way. A lit draw is drawn at once, not held for
 the texture sort; it needs `shader_variants` (its own program).

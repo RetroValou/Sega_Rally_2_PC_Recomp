@@ -144,7 +144,8 @@ static void carry_out(const cmdlist *l)
             const hal_draw_state *s = (const hal_draw_state *)d;
             const int32_t *a = (const int32_t *)(d + sizeof *s);
             const hal_vertex *v = (const hal_vertex *)(d + sizeof *s + 16);
-            const uint16_t *idx = a[2] ? (const uint16_t *)(v + a[1]) : NULL;
+            const size_t vb = (size_t)a[1] * (s->light ? sizeof(hal_lit_vertex) : sizeof *v);
+            const uint16_t *idx = a[2] ? (const uint16_t *)(const void *)((const uint8_t *)v + vb) : NULL;
             gfxgl_draw(s, a[0], v, a[1], idx, a[2]);
             break;
         }
@@ -363,7 +364,7 @@ void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv
     }
     if (nv <= 0 || !v)
         return;
-    size_t vb = (size_t)nv * sizeof *v, ib = idx ? (size_t)ni * 2 : 0;
+    size_t vb = (size_t)nv * (s->light ? sizeof(hal_lit_vertex) : sizeof *v), ib = idx ? (size_t)ni * 2 : 0;
     uint8_t *d = put(OP_DRAW, sizeof *s + 16 + vb + ib);
     memcpy(d, s, sizeof *s);
     int32_t a[4] = { prim, nv, idx ? ni : 0, 0 };

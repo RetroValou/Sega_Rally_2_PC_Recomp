@@ -725,50 +725,21 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         glCullFace(s->cull == 2 ? GL_FRONT : GL_BACK);
         gc.cullface = s->cull;
     }
-#if defined(__vita__) || defined(GFX_LIT_INTERLEAVE)
-    /* A lit draw's normals inside its vertices (48 bytes a vertex). vitaGL takes
-     * client arrays whose first two attributes lie within one stride as one
-     * interleaved stream (custom_shaders.c, is_packed): it copies nv x stride
-     * bytes from the first pointer and reads every attribute at its distance
-     * from that pointer, cut to 16 bits. Normals in an array of their own were
-     * read from the wrong place (wrong colours on the lit models: cars, crowd).
-     * vitaGL copies the data inside the draw call, so one buffer serves all. */
-    if (L) {
-        typedef struct { hal_vertex v; float n[3]; } lit_vertex;
-        static lit_vertex *lv;
-        static int lv_cap;
-        if (nv > lv_cap) {
-            lit_vertex *g = (lit_vertex *)realloc(lv, (size_t)nv * sizeof *lv);
-            if (g)
-                lv = g, lv_cap = nv;
-        }
-        if (nv <= lv_cap) {
-            for (int i = 0; i < nv; i++) {
-                lv[i].v = v[i];
-                memcpy(lv[i].n, L->normals + 3 * i, sizeof lv[i].n);
-            }
-            p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, sizeof *lv, &lv->v.x);
-            p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *lv, &lv->v.diffuse);
-            p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *lv, &lv->v.specular);
-            p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *lv, &lv->v.u);
-            p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *lv, &lv->v.fog);
-            p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, sizeof *lv, lv->n);
-            if (idx)
-                glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
-            else
-                glDrawArrays(MODE[prim], 0, nv);
-            p_glDisableVertexAttribArray(A_NRM);
-            return;
-        }
-    }
-#endif
-    p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, sizeof *v, &v->x);
-    p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->diffuse);
-    p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof *v, &v->specular);
-    p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, &v->u);
-    p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *v, &v->fog);
+    /* A draw lit by the GPU (s->light) comes as hal_lit_vertex, its normal after each vertex
+     * (48 bytes), written so by d3d.c: one interleaved stream. vitaGL takes client arrays
+     * whose first two attributes lie within one stride as one packed stream (custom_shaders.c
+     * is_packed) and reads every attribute at its distance from the first, cut to 16 bits:
+     * normals in an array of their own were read from the wrong place (wrong colours on the
+     * cars and the crowd). Its stride holds even when L was dropped above. */
+    const GLsizei vs = s->light ? (GLsizei)sizeof(hal_lit_vertex) : (GLsizei)sizeof *v;
+    const hal_lit_vertex *lv = (const hal_lit_vertex *)(const void *)v;
+    p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, &v->x);
+    p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, &v->diffuse);
+    p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, &v->specular);
+    p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, vs, &v->u);
+    p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, vs, &v->fog);
     if (L)
-        p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), L->normals);
+        p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, lv->n);
     if (idx)
         glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
     else

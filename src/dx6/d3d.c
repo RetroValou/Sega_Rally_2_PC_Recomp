@@ -505,11 +505,11 @@ static void shader_xform(const draw_job *j, const float *wv, const float *wvp, h
 #ifdef SR2_FAST_INACCURACY
 /* the fast builds' vertices are their fields copied (the shader transforms):
  * one loop per vertex format, its tests and sizes constants, no call */
-static inline __attribute__((always_inline)) void copy_fields(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stride,
-                                                              int rhw, int diff, int spec, int tex, uint32_t od,
-                                                              uint32_t os, uint32_t ot)
+static inline __attribute__((always_inline)) void copy_fields(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv,
+                                                              uint32_t stride, int rhw, int diff, int spec, int tex,
+                                                              uint32_t od, uint32_t os, uint32_t ot)
 {
-    for (uint32_t i = 0; i < nv; i++, p += stride, o++) {
+    for (uint32_t i = 0; i < nv; i++, p += stride, o = (hal_vertex *)(void *)((uint8_t *)o + ostride)) {
         float q[4];
         memcpy(q, p, rhw ? 16 : 12);
         o->x = q[0], o->y = q[1], o->z = q[2], o->w = rhw ? q[3] : 1.0f;
@@ -558,9 +558,10 @@ static int uv_inside(const uint8_t *p, uint32_t nv, uint32_t stride)
 }
 
 #define COPY_CASE(k) \
-    case k: copy_fields(o, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot); break
-static void copy_all(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stride, uint32_t fvf, uint32_t pos,
-                     uint32_t od, uint32_t os, uint32_t ot)
+    case k: copy_fields(o, ostride, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot); break
+/* ostride: sizeof(hal_vertex), or sizeof(hal_lit_vertex) for a draw lit by the GPU */
+static void copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv, uint32_t stride, uint32_t fvf,
+                     uint32_t pos, uint32_t od, uint32_t os, uint32_t ot)
 {
     switch ((pos == 0x4) << 3 | !!(fvf & 0x40) << 2 | !!(fvf & 0x80) << 1 | !!((fvf >> 8) & 0xf)) {
         COPY_CASE(0); COPY_CASE(1); COPY_CASE(2); COPY_CASE(3); COPY_CASE(4); COPY_CASE(5); COPY_CASE(6); COPY_CASE(7);
@@ -574,7 +575,7 @@ static void copy_all(hal_vertex *o, const uint8_t *p, uint32_t nv, uint32_t stri
 
 static void draw_run(const void *data)
 {
-    static hal_vertex vbuf[65536];
+    static hal_vertex vbuf[65536 * 4 / 3 + 1];  /* 65 536 vertices, or as many lit ones (48 bytes each) */
     const draw_job *j = data;
     const uint8_t *raw = (const uint8_t *)j + j->hdr;
 #ifdef SR2_FAST_INACCURACY
@@ -603,7 +604,6 @@ static void draw_run(const void *data)
      * point lights per pixel; 0 the CPU here, as the game's arithmetic */
     static int gpu_light = -1;
     static hal_light glight;
-    static float nrm_buf[65536 * 3];
     if (gpu_light < 0) {
         gpu_light = hal_option("light_shader", 1);
         if (gpu_light < 0 || gpu_light > 2)
@@ -638,12 +638,14 @@ static void draw_run(const void *data)
     PROF_BEGIN(t_xform);
     uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
     uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);
-    /* the platform's vertex memory when it gives one (the Vita: the GPU's own,
-     * no copy after this one), else ours */
+    /* the platform's vertex memory when it gives one (the fast builds: the batch's
+     * own, not copied again), else ours */
 #ifdef SR2_FAST_INACCURACY
-    /* with the GPU's lighting, each vertex's normal (the unlit copy's +0xc)
-     * follows the vertices in the same memory (one buffer on the Vita) */
-    const int extra = on_gpu ? (int)(((size_t)j->nv * 3 * sizeof(float) + sizeof(hal_vertex) - 1) / sizeof(hal_vertex)) : 0;
+    /* with the GPU's lighting, each vertex with its normal (the unlit copy's
+     * +0xc) after it: hal_lit_vertex, 48 bytes, as much memory as 4/3 vertices */
+    const size_t ostride = on_gpu ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
+    const int extra = on_gpu ? (int)(((size_t)j->nv * (sizeof(hal_lit_vertex) - sizeof(hal_vertex)) + sizeof(hal_vertex) - 1) /
+                                     sizeof(hal_vertex)) : 0;
     hal_vertex *v = hal_gfx_vertex_space((int)j->nv + extra);
     if (!v)
         v = vbuf;
@@ -653,10 +655,10 @@ static void draw_run(const void *data)
     if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() && uv_inside(raw + off_tex, j->nv, j->stride))
         st.tex_wrap = 0;
     if (on_gpu) {
-        float *n = v == vbuf ? nrm_buf : (float *)(void *)(v + j->nv);
+        hal_lit_vertex *lv = (hal_lit_vertex *)(void *)v;
         for (uint32_t i = 0; i < j->nv; i++)
-            memcpy(n + 3 * i, raw + (size_t)i * 32 + 0xc, 3 * sizeof(float));
-        glight.mode = (uint8_t)gpu_light, glight.normals = n;
+            memcpy(lv[i].n, raw + (size_t)i * 32 + 0xc, sizeof lv[i].n);
+        glight.mode = (uint8_t)gpu_light;
         st.light = &glight;
         once("vertex lighting by the GPU (light_shader)");
     }
@@ -668,7 +670,7 @@ static void draw_run(const void *data)
 #ifdef SR2_FAST_INACCURACY
     const hal_draw_state *ds = &st;
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
-        copy_all(v, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);
+        copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);
         goto drawn;
     }
 #else

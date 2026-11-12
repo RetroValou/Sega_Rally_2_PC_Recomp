@@ -75,6 +75,15 @@ typedef struct {
     float fog;                          /* the fog distance (table fog) or factor (vertex fog) */
 } hal_vertex;
 
+/* a vertex with its normal: the vertices of a draw lit by the GPU (its state's
+ * `light`, hal_light below) are these, 48 bytes each, so the GPU reads one
+ * interleaved stream (vitaGL needs it so, gfx_gl.c draw_now) and no one copies
+ * them to put the normals beside them */
+typedef struct {
+    hal_vertex v;
+    float n[3];
+} hal_lit_vertex;
+
 enum { HAL_POINTS = 1, HAL_LINES, HAL_LINE_STRIP, HAL_TRIANGLES, HAL_TRIANGLE_STRIP, HAL_TRIANGLE_FAN };
 enum { HAL_FOG_NONE, HAL_FOG_LINEAR, HAL_FOG_VERTEX };
 
@@ -134,7 +143,6 @@ typedef struct hal_light {
      * them (the second colour too), each one that got some clamped. */
     uint8_t kind;
     float dir2[4], base2[4], minv2[4];
-    const float *normals;               /* three floats a vertex, the draw's own */
 } hal_light;
 
 /* 0 on success; without a display the hal_gfx_* calls do nothing */

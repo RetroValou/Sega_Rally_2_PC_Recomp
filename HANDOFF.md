@@ -119,6 +119,13 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   on both hosts, the options.txt line; −276 lines. The open crashes and what was ruled out:
   TODO.md « Crashes still open ». Linux fast: arcade, SALU, champ10_1 traces and 16/16 shots
   identical to lt_*, arcade with the render thread too, gate 1 (traces/ns_*, nt_arcade).
+- **GPU-lit draws written as 48-byte vertices by d3d.c** (owner: lighten scratch=0): copy_all
+  writes each vertex with its normal after it (`hal_lit_vertex`), so draw_now no longer copies
+  them into an interleaved buffer on core 1 (one copy of every lit vertex less: cars, crowd);
+  the render thread's queue and prof's `area` know the stride. Linux fast: arcade, SALU,
+  champ10_1 traces and shots identical to lt_* (traces/lv_*), gate 1; champ10_1 with the
+  render thread = ar_/ht_champ10_1's trace, its shots = lt_'s (lvt_champ10_1). Console gain:
+  to bench (champ10_1, core 1's draw time).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
