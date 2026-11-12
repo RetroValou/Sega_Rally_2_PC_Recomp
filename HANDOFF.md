@@ -607,6 +607,9 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   written). Linux fast: arcade, champ10_1, SALU traces and shots identical to mc_* (traces/hs_*);
   with SR2_GFX_THREAD=1 arcade identical to mc_, champ10_1 to ar_champ10_1 (traces/ht_*);
   165 482 of 167 936 merged draws drawn in place. Console not measured.
+- Vita packages of bde45e9 (lit colours, merge on client arrays, autosave, held vertices in place),
+  not on the card (not mounted): build/vita_pkg/sr2.vpk 7f85ed52… (release), sr2_diag.vpk 366cdd60…
+  (hot probe + bench).
 
 ## What not to re-propose
 
