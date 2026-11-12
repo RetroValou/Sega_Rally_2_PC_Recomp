@@ -14,8 +14,10 @@
 
 #include "MGInput/pad.c"     /* the routines (src/hle/README.md « Files ») */
 #include "MGInput/action.c"
+#include "MGInput/xinput.c"
 
 static const hle_entry hle_table[] = {
+    {0x100056C0u, hle_56c0, sub_100056C0},
     {0x100078B0u, hle_78b0, sub_100078B0},
     {0x10008630u, hle_8630, sub_10008630},
 };

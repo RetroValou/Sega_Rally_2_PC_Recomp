@@ -787,6 +787,24 @@ weight   = "run16 (console, diagnostics build): 1.30 % of core 0's samples in ch
 gain     = "console run17 vs run16 (hot probe own): 0.31 -> 0.05 ms a frame in champ10_1 race 1, 0.17 -> 0.05 in race 2"
 
 [[routine]]
+key      = "MGInput_100056c0"
+va       = 0x100056C0
+module   = "MGInput"
+origin   = "patcher"
+file     = "MGInput/xinput.c"
+spec     = "MGInput/xinput.md"
+name     = "patcher_xinput_query"
+what     = "sr2-patcher's XInput query: a pressed pad button or a stick value below 10 000 answered from the pad's cached state"
+inlines  = ["0x1001801e", "0x10018d9f", "0x10018e19"]
+kernel   = ""
+core     = 0
+core_why = "its answer is read at once by its caller (the game's input)"
+declines = "every case the patch hands to the game's own query (not an XInput control, a released button, the triggers, a stick at 0 or at 10 000), and a call whose return slot is not the lifted call's"
+check    = "arcade 158 458, SALU 160 391, champ10_1 1 853 118 calls (no pad: nearly all declined); SR2_XINPUT_FUZZ arcade 1 283 300 calls, ~90 000 answered: 0 differ (2026-11-12, traces/xc_*, xz_arcade)"
+weight   = "perf, Linux fast build, champ10_1 (2026-11-12): 0.68 % of the game thread's instructions"
+gain     = ""
+
+[[routine]]
 key      = "MGInput_100078b0"
 va       = 0x100078B0
 module   = "MGInput"

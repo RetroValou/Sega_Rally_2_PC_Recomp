@@ -9,6 +9,7 @@
  * XINPUT_STATE: +0 packet number, +4 buttons (u16), +6 left trigger,
  * +7 right trigger (u8), +8 LX, +10 LY, +12 RX, +14 RY (s16, up positive). */
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "win32hle.h"
 #include "hal.h"
@@ -36,12 +37,54 @@ static uint8_t trigger(int16_t v)
     return (uint8_t)(v <= 0 ? 0 : v * 255 / 32767);
 }
 
+/* SR2_XINPUT_FUZZ=1 (a test of sr2-patcher's XInput code and its Game HLE shim under
+ * GAMEHLE=check, never a run compared with the oracle): pad 0 connected, its state random at
+ * each call (buttons, triggers, sticks, extremes included), so the patch's answering paths
+ * run; the game is driven by noise. Its own generator, not the game's. */
+static int xinput_fuzz(uint32_t user, uint32_t out)
+{
+    static int on = -1;
+    static uint32_t seed = 12345u, packet;
+    if (on < 0) {
+        const char *e = getenv("SR2_XINPUT_FUZZ");
+        on = e && *e == '1';
+        if (on)
+            fprintf(stderr, "[xinput] SR2_XINPUT_FUZZ: pad 0 random at each call (a test only)\n");
+    }
+    if (!on)
+        return 0;
+    if (user != 0)
+        return -1;                              /* the other pads: not connected */
+    if (out) {
+        uint32_t r[5];
+        for (int k = 0; k < 5; k++)
+            seed = seed * 1103515245u + 12345u, r[k] = seed >> 1;
+        static const int16_t ext[6] = { -32768, -32767, -1, 0, 1, 32767 };
+        MEM32(out) = ++packet;
+        MEM16(out + 4) = (uint16_t)(r[0] & (r[1] >> 7));         /* about a quarter of the buttons */
+        MEM8(out + 6) = (uint8_t)(r[1] >> 3), MEM8(out + 7) = (uint8_t)(r[2] >> 5);
+        for (int k = 0; k < 4; k++) {
+            const uint32_t q = r[2 + k / 2] >> (11 * (k & 1));
+            const int16_t v = (q & 7) == 7 ? ext[(q >> 3) % 6] : (int16_t)(q >> 8);
+            MEM16(out + 8u + 2u * (uint32_t)k) = (uint16_t)v;
+        }
+    }
+    return 1;
+}
+
 static void XInputGetState(void)                         /* (user index, XINPUT_STATE*) */
 {
     static uint8_t last[XUSER_MAX_COUNT][12];
     static uint32_t packet[XUSER_MAX_COUNT];
     static int told;
     uint32_t user = A32(0), out = A32(1);
+    {
+        const int f = xinput_fuzz(user, out);
+        if (f > 0)
+            RET(ERROR_SUCCESS, 2);
+        if (f < 0)
+            RET(ERROR_DEVICE_NOT_CONNECTED, 2);
+    }
     hal_pad p;
     if (!told) {
         told = 1;

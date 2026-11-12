@@ -57,8 +57,8 @@
 #define SR2_HLE_LIST(va) /* 2 */ \
     ((va) == 0x10005170u || (va) == 0x10005DD0u)
 #elif defined(SR2_HLE_MODULE_MGInput)
-#define SR2_HLE_LIST(va) /* 2 */ \
-    ((va) == 0x100078B0u || (va) == 0x10008630u)
+#define SR2_HLE_LIST(va) /* 3 */ \
+    ((va) == 0x100056C0u || (va) == 0x100078B0u || (va) == 0x10008630u)
 #elif defined(SR2_HLE_MODULE_Title)
 #define SR2_HLE_LIST(va) /* 1 */ \
     ((va) == 0x10131000u)

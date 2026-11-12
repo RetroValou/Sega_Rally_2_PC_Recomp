@@ -184,6 +184,12 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   in cdc_*); fast traces and shots identical to lt_*, gate 1 (traces/mif_*). Not done:
   0x10007106 (a loop of device method calls: little to gain) and 0x100056c0 (sr2-patcher's XInput
   hook, get-EIP code). Console gain: to bench.
+- **MGInput 0x100056c0, sr2-patcher's XInput query, as Game HLE** (48 of 80; owner: the patch's
+  heavy code): answers a pressed pad button or a stick value below 10 000 from the pad's cached
+  state, declines (before writing) every case the patch hands to the game's own query. Check with
+  `SR2_XINPUT_FUZZ=1` (src/dx6/xinput.c: pad 0 random at each call, a test only): 1 283 300 calls,
+  ~90 000 answered, 0 differ; without a pad arcade, SALU, champ10_1 0 differ (traces/xz_arcade,
+  xc_*); fast traces identical to lt_*, gate 1. 0x10007106 left lifted (its cost is its calls).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

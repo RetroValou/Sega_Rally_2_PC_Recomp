@@ -8,6 +8,13 @@
 # its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
 
 [[symbol]]
+addr = 0x100056C0
+name = "patcher_xinput_query"
+kind = "function"
+what = "sr2-patcher's XInput query: a pressed pad button or a stick value below 10 000 answered from the pad's cached state, else the game's own query"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGInput/xinput.md: with SR2_XINPUT_FUZZ (a random pad) arcade 1 283 300 calls, ~90 000 answered, 0 differ; arcade, SALU, champ10_1 without a pad 0 differ (2026-11-12); registry MGInput_100056c0"
+
+[[symbol]]
 addr = 0x100078B0
 name = "input_action_read"
 kind = "function"
