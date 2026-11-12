@@ -150,12 +150,10 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 ## On the card
 
-Not copied yet (the card was not mounted), in build/vita_pkg/: sr2.vpk 3a072446… (release, fast,
-abf39d1: scratch removed, the 48-byte lit vertices) and sr2_diag.vpk 704844b1… (hot probe + bench,
-d4723f0: also core 1's new laps). The card still holds 87011b1's release (57f529ea…) and
-bce674b's diagnostics: remove `scratch=1` and `buffers=3` from options.txt. To do: copy both,
-install, bench champ10_1 against run23 (core 1's laps in sr2.log's « [prof] core 1 » lines), and
-play the release in the heavy phases.
+Packages of 9f09793 on the card's root (sha256 checked): sr2.vpk 3d2341cd… (release, fast) and
+sr2_diag.vpk d5f0f09a… (bench, no hot probe, core 1's laps, as run24). To do: install both;
+bench champ10_1 with the diagnostics app against run24 (core 1's `fz` should drop); play the
+release in the heavy phases. `scratch=1` and `buffers=3` out of options.txt.
 
 **Next:** TODO.md, in order.
 
