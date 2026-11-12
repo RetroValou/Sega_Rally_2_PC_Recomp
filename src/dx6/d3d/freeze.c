@@ -278,8 +278,13 @@ static volatile uint16_t fz_dirty[FZ_IDS];
 static struct {                                 /* the render thread */
     uint8_t *raw;
     uint32_t vb, ib, v, i;
+    /* its vertices once converted for the platform (2026-11-12, the owner's plan 2a: run24's
+     * `xform` converted every frozen draw again at each frame): kept while the copy is unchanged */
+    hal_vertex *cv;
+    uint32_t ckey, cbytes;
+    uint8_t cuv;                                /* uv_inside's verdict on the copy */
 } fz_store[FZ_IDS];
-static size_t fz_bytes;
+static size_t fz_bytes, fz_conv_bytes;
 static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids, banned; } fz_stat;
 
 /* The lit meshes' sources (freeze_lit): an address seen with two sizes is a
@@ -314,12 +319,53 @@ static int freeze_on(void)
     return on;
 }
 
+/* the converted vertices of a frozen copy dropped (its copy replaced or recoloured) */
+static void fz_conv_drop(uint32_t id)
+{
+    if (fz_store[id].cv) {
+        fz_conv_bytes -= fz_store[id].cbytes;
+        free(fz_store[id].cv);
+        fz_store[id].cv = NULL;
+    }
+}
+
+/* a frozen copy's converted vertices, when they were made with the same layout (key) */
+static const hal_vertex *fz_conv_get(uint32_t id, uint32_t key, uint32_t bytes, int *uv_in)
+{
+    if (!fz_store[id].cv || fz_store[id].ckey != key || fz_store[id].cbytes != bytes)
+        return NULL;
+    static unsigned long hits;
+    ++hits;
+    if (!(hits & (hits - 1)))
+        fprintf(stderr, "[freeze] %lu frozen draws drawn from their kept conversion (%zu KB kept)\n", hits, fz_conv_bytes / 1024);
+    *uv_in = fz_store[id].cuv;
+    return fz_store[id].cv;
+}
+
+/* keep them (within twice the copies' budget: `freeze_kb`) */
+static void fz_conv_put(uint32_t id, uint32_t key, const hal_vertex *v, uint32_t bytes, int uv_in)
+{
+    static size_t budget;
+    if (!budget)
+        budget = (size_t)hal_option("freeze_kb", 8192) * 2048;
+    fz_conv_drop(id);
+    if (fz_conv_bytes + bytes > budget)
+        return;
+    hal_vertex *c = (hal_vertex *)malloc(bytes);
+    if (!c)
+        return;
+    memcpy(c, v, bytes);
+    fz_store[id].cv = c, fz_store[id].ckey = key, fz_store[id].cbytes = bytes, fz_store[id].cuv = (uint8_t)uv_in;
+    fz_conv_bytes += bytes;
+}
+
 static void fz_reset_job(const void *data)       /* the render thread: every copy freed */
 {
     (void)data;
     for (uint32_t k = 1; k < FZ_IDS; k++) {
         free(fz_store[k].raw);
         fz_store[k].raw = NULL;
+        fz_conv_drop(k);
     }
     fz_bytes = 0;
 }
@@ -516,6 +562,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
             return raw;
         }
         memcpy(c, raw, vb + ib);
+        fz_conv_drop(j->fz_id);
         if (fz_store[j->fz_id].raw)
             fz_bytes -= fz_store[j->fz_id].vb + fz_store[j->fz_id].ib, free(fz_store[j->fz_id].raw);
         fz_store[j->fz_id].raw = c, fz_store[j->fz_id].vb = (uint32_t)vb, fz_store[j->fz_id].ib = (uint32_t)ib;
@@ -526,6 +573,8 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     uint8_t *c = fz_store[j->fz_id].raw;
     if (!c || fz_store[j->fz_id].vb != vb || fz_store[j->fz_id].ib != ib)
         return NULL;
+    if (j->fz_mode == 4 || j->fz_mode == 5)     /* the copy's colours rewritten: its conversion too */
+        fz_conv_drop(j->fz_id);
     if (j->fz_mode == 4)                        /* a faded mesh's new colours into its copy */
         for (uint32_t k = 0; k < j->nv; k++)
             memcpy(c + (size_t)k * 32 + 16, raw + (size_t)k * 8, 8);

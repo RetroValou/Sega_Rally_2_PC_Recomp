@@ -660,21 +660,44 @@ static void draw_run(const void *data)
     const size_t ostride = on_gpu ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
     const int extra = on_gpu ? (int)(((size_t)j->nv * (sizeof(hal_lit_vertex) - sizeof(hal_vertex)) + sizeof(hal_vertex) - 1) /
                                      sizeof(hal_vertex)) : 0;
-    hal_vertex *v = hal_gfx_vertex_space((int)j->nv + extra);
-    if (!v)
+    /* a frozen draw whose copy is unchanged (fz_mode 2), not lit on the CPU and drawn by
+     * copy_all: its vertices converted once and kept (fz_conv_get), the same bytes as copy_all
+     * makes from that copy (the key: the layout; the copy replaced or recoloured drops them) */
+    const int cacheable = j->fz_mode == 2 && !j->gen && !j->fd_apply && (!j->light || on_gpu) &&
+                          (!(fvf & 0x10) || (fvf & 0x40));
+    const uint32_t ckey = fvf | (uint32_t)j->stride << 16 | (uint32_t)pos << 24 | (uint32_t)on_gpu << 31;
+    const uint32_t cbytes = j->nv * (uint32_t)ostride;
+    int uv_in = -1;
+    const hal_vertex *cv = cacheable ? fz_conv_get(j->fz_id, ckey, cbytes, &uv_in) : NULL;
+    hal_vertex *v = cv ? NULL : hal_gfx_vertex_space((int)j->nv + extra);
+    if (!v && !cv)
         v = vbuf;
     hal_draw_state st;
     draw_state_of(j, &st);
     shader_xform(j, wv, wvp, &st);
-    if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() && uv_inside(raw + off_tex, j->nv, j->stride))
-        st.tex_wrap = 0;
+    if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on()) {
+        if (uv_in < 0)
+            uv_in = uv_inside(raw + off_tex, j->nv, j->stride);
+        if (uv_in)
+            st.tex_wrap = 0;
+    }
     if (on_gpu) {
-        hal_lit_vertex *lv = (hal_lit_vertex *)(void *)v;
-        for (uint32_t i = 0; i < j->nv; i++)
-            memcpy(lv[i].n, raw + (size_t)i * 32 + 0xc, sizeof lv[i].n);
+        if (!cv) {
+            hal_lit_vertex *lv = (hal_lit_vertex *)(void *)v;
+            for (uint32_t i = 0; i < j->nv; i++)
+                memcpy(lv[i].n, raw + (size_t)i * 32 + 0xc, sizeof lv[i].n);
+        }
         glight.mode = (uint8_t)gpu_light;
         st.light = &glight;
         once("vertex lighting by the GPU (light_shader)");
+    }
+    if (cv) {                                   /* converted before: drawn as kept */
+        PROF_END(PROF_B_XFORM, t_xform);
+        PROF_DRAW(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
+        PROF_BEGIN(t_cdraw);
+        hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
+        PROF_END(PROF_B_DRAW, t_cdraw);
+        return;
     }
 #else
     hal_vertex *v = hal_gfx_vertex_space((int)j->nv);
@@ -685,6 +708,11 @@ static void draw_run(const void *data)
     const hal_draw_state *ds = &st;
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
         copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);
+        if (cacheable) {
+            if (uv_in < 0)                      /* the verdict kept too (texture coordinates only) */
+                uv_in = ((fvf >> 8) & 0xf) ? uv_inside(raw + off_tex, j->nv, j->stride) : 0;
+            fz_conv_put(j->fz_id, ckey, v, cbytes, uv_in);
+        }
         goto drawn;
     }
 #else

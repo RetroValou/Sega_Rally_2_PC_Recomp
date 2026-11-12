@@ -145,6 +145,12 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   595 264 cases against the memcmp logic, 0 differ (every byte flipped, sizes 0-4 160); Linux
   fast arcade, SALU, champ10_1 traces and shots identical to lt_* (traces/fq_*), gate 1, the
   same 83 « [freeze] found changed / vertices changed » lines as lt_champ10_1. Console: to bench.
+- **Plan 2a, frozen meshes kept converted** (d3d.c draw_run, freeze.c fz_conv_*): a frozen draw
+  whose copy is unchanged (fz_mode 2), not lit on the CPU, is drawn from its vertices converted
+  once (and uv_inside's verdict), dropped when its copy is replaced or recoloured, at a stage
+  load, within twice `freeze_kb`. Linux fast: arcade, SALU, champ10_1 identical to lt_* (traces
+  and shots), champ10_1 with the render thread = ht_'s trace, lt_'s shots (traces/cv_*, cvt_),
+  gate 1; champ10_1 1 048 576+ draws from kept conversions, 340 KB kept. Console: to bench.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
