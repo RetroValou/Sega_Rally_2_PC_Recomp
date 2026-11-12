@@ -1555,3 +1555,28 @@ too), the vertex layout cache (versioned on every pointer or buffer change).
 Update: with the normals on their own buffer object the release still crashed at the same place
 (owner). So that lead, though a real misuse of vitaGL's packing, was not (alone) the cause. The
 scratch path is off by default; TODO.md keeps the leads.
+
+## run23 on the console: 0f117b7 (scratch=0, merge on client arrays, held vertices in place, lit draws not cutting the run), 2026-11-12 ✅ / 🔶
+
+sr2_diag of 0f117b7 (sr2.log « linked 2026-11-12 07:00:48, commit 0f117b7 »; hot probe + bench),
+the owner's champ10_1 bench (traces/vita_probe_2026-11-12/champ_run23, run23_sr2.log,
+run23_hotprobe.txt). `vita_bench.py diff champ_run22 champ_run23`: **traces equal over every step**.
+
+| | run20 | run22 | run23 |
+|---|---|---|---|
+| total ms a frame (mean) | 14.94 | 15.42 | 15.04 |
+| over 16.67 ms | 20.5 % | 22.5 % | 22.0 % |
+| core 0's wait for core 1, mean / p95 | 0.42 / 1.72 | 0.85 / 3.74 | **0.36 / 0.49** |
+
+[prof] over the 148 windows of more than 100 draws a frame (run22 → run23, ms a frame): core 1
+busy 14.50 → 13.20, its draw (batch.c + vitaGL) 5.51 → 4.46, xform 2.69 → 2.31, swap 0.92 → 0.81;
+core 0's wait 0.62 → 0.13. The merge runs on the console with scratch=0: ~4.2 draws a merged draw,
+every merged draw drawn in place (sr2.log « draws merged »). No GPU crash over the whole bench.
+
+- **Core 1 no longer limits the race** (wait p95 0.49 ms); the frame time is core 0's, as in run20.
+  Core 0's own time per function (hot probe) is run22's within 1-4 % (the probe's noise): exe
+  0x452570 (scene list), MGameD3D 0x10005170 (d3d_draw), MGameGL 0x1000db40, 0x478390 (terrain).
+  The next gains are core 0's (TODO.md « NEXT — after run22 » item 7, the slow-frames plan).
+- **Autosave (the 3 s version in this build)**: the game's writer took 7.9 ms a run on the console
+  (diagnostics build: the hot probe slows lifted code), 37-42 ms with the card's write. A periodic
+  run would have cost a frame in a race; bce674b runs it only at a change of screen (a loading).

@@ -622,8 +622,13 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   Linux fast: traces identical to hs_*; shots: 7 of 16 differ by 1 to 18 pixels of 307 200, RMSE
   at most 0.0012 (arcade s11000), equal depths between opaque draws (traces/lt_*). Console not
   measured.
-- Vita packages of bce674b (everything above, autosave at screen changes), not on the card (not
-  mounted): build/vita_pkg/sr2.vpk a8c6706f… (release), sr2_diag.vpk e0a86d57… (hot probe + bench). To try: the cars' colours in
+- **run23** (console, champ10_1 bench of 0f117b7's diagnostics; study/vita-optimisation.md « run23 »):
+  traces equal to run22; 15.42 → 15.04 ms a frame; core 0's wait for core 1 0.85 → 0.36 ms (p95
+  3.74 → 0.49): core 1 no longer limits; core 1's draw 5.51 → 4.46 ms in the race windows; the merge
+  runs on the console with scratch=0 (~4.2 a merge, all in place); no crash. Core 0 binds again.
+  The game's save writer: 7.9 ms a run there (probe build), 37-42 ms with the write.
+- Vita packages of bce674b (everything above, autosave at screen changes) on the card's root
+  (sha256 checked): sr2.vpk a8c6706f… (release), sr2_diag.vpk e0a86d57… (hot probe + bench). To try: the cars' colours in
   championship race 2 (snow), a championship quit from the LiveArea then restarted (sr2.log's
   « [autosave] » lines give the writer's time on the console), a champ10_1 bench against run22.
 
