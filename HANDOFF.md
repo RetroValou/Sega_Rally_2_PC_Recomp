@@ -115,9 +115,12 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 ## On the card
 
-Vita packages of bce674b on the card's root (sha256 checked): sr2.vpk a8c6706f…
-(release), sr2_diag.vpk e0a86d57… (hot probe + bench). To try: TODO.md « NEXT —
-on the console ».
+ux0:/sr2.vpk 57f529ea… (release, fast, commit 87011b1: both scratch fixes, autosave, the
+lit colours; sha256 checked on the card). ux0:/sr2_diag.vpk still bce674b's e0a86d57…
+(hot probe + bench). To try: `scratch=1` added by hand to ux0:data/sr2/port/options.txt,
+championship race 1 and on (the GPU crash's place), the cars' colours in race 2 (snow),
+the phases where core 1 binds; a crash's .psp2dmp and sr2.log back for psp2-gpucrash-parse.
+Then TODO.md « NEXT — on the console ».
 
 **Next:** TODO.md, in order.
 
