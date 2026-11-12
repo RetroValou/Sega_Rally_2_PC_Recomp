@@ -23,6 +23,11 @@ static hal_vertex *held_v;
 static uint16_t *held_i;
 static size_t cap_v, cap_i, used_v, used_i;
 
+static int held_pending(void)
+{
+    return n_held != 0;
+}
+
 static int sortable(const hal_draw_state *s)
 {
     return !s->blend && s->z_test && s->z_write && (s->z_func == 2 || s->z_func == 4);

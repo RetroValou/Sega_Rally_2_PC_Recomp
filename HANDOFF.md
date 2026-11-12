@@ -126,6 +126,14 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   champ10_1 traces and shots identical to lt_* (traces/lv_*), gate 1; champ10_1 with the
   render thread = ar_/ht_champ10_1's trace, its shots = lt_'s (lvt_champ10_1). Console gain:
   to bench (champ10_1, core 1's draw time).
+- **Core 1's unnamed 6-9 ms get laps** (owner's plan for the heavy phases, point 1; diagnostics
+  builds only, PROF=1): `gen`, `fade`, `fz`, `prod` per draw, sampled one draw in four and
+  scaled (the console's clock is a system call), `flush` (the held run drawn from a non-draw
+  call) and `texgl` (a texture's upload on the render thread), in sr2.log's « [prof] core 1 »
+  line. Behaviour unchanged (arcade traces and shots identical to lt_, traces/pl_arcade). The
+  plan after the bench: 2a frozen meshes kept converted, 3 lit draws grouped with their
+  uniforms set only on change, then 2b frozen meshes in GPU buffers, 4 NEON, 5 the sprites'
+  divisions, 6 fewer draws (TODO.md).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

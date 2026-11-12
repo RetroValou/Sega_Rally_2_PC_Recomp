@@ -41,6 +41,14 @@ enum {                                  /* where the CPU's time goes */
     PROF_B_LCMP,                        /* d3d_draw: a deferred-lit draw's vertices compared with their source */
     PROF_B_AUX,                         /* core 2: the auxiliary worker's jobs (hal_aux_post: vis_defer) */
     PROF_B_MIX,                         /* core 2: the sound's mixing (the platform's audio thread) */
+    /* inside core 1's busy time, what xform and draw leave out (2026-11-12; the
+     * per-draw ones sampled, PROF_SBEGIN: one draw in PROF_SAMPLE timed, scaled) */
+    PROF_B_GEN,                         /* d3d_draw_gen's vertices made (sprites, grid, quads), per draw */
+    PROF_B_FADE,                        /* a handed-over fade made in the draw's copy (fd_apply), per draw */
+    PROF_B_FZ,                          /* the frozen scenery's copy found or stored (fz_raw), per draw */
+    PROF_B_PROD,                        /* the matrices' products (r_products), per draw */
+    PROF_B_FLUSH,                       /* the held run drawn from a clear, a texture, a target, a read or the present */
+    PROF_B_TEXGL,                       /* a texture's GL upload and its mipmaps, where the picture calls run */
     PROF_B_COUNT
 };
 
@@ -82,6 +90,12 @@ extern volatile uint32_t sr2_prof_writes;
 
 #define PROF_BEGIN(t)       uint64_t t = sr2_prof_now()
 #define PROF_END(b, t)      sr2_prof_add((b), (t))
+/* sampled: the clock is a system call on the console (~1.2 us a read), too dear for
+ * several laps a draw; `on` is true one call in PROF_SAMPLE, the time scaled by it */
+#define PROF_SAMPLE         4u
+void sr2_prof_add_scaled(int bucket, uint64_t t0, uint32_t scale);
+#define PROF_SBEGIN(t, on)  uint64_t t = (on) ? sr2_prof_now() : 0
+#define PROF_SEND(b, t, on) do { if (on) sr2_prof_add_scaled((b), (t), PROF_SAMPLE); } while (0)
 #define PROF_ABL(bit)       ((sr2_prof_ablate_mask & (unsigned)(bit)) != 0)
 #define PROF_FRAME()        sr2_prof_frame()
 #define PROF_DRAW(s, prim, v, nv, idx, ni)  sr2_prof_draw((s), (prim), (v), (nv), (idx), (ni))
@@ -91,6 +105,8 @@ extern volatile uint32_t sr2_prof_writes;
 #else
 #define PROF_BEGIN(t)       ((void)0)
 #define PROF_END(b, t)      ((void)0)
+#define PROF_SBEGIN(t, on)  ((void)0)
+#define PROF_SEND(b, t, on) ((void)0)
 #define PROF_ABL(bit)       0
 #define PROF_CORE2()        ((void)0)
 #define PROF_FRAME()        ((void)0)

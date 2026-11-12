@@ -174,7 +174,18 @@ static int ckey_fix(void)
 /* the held opaque draws (SR2_FAST_INACCURACY), drawn before anything else */
 #ifdef SR2_FAST_INACCURACY
 static void flush_held(void);
-#define FLUSH_HELD() flush_held()
+static int held_pending(void);                  /* batch.c */
+/* the held run drawn from a call that is not a draw: timed apart (prof.h PROF_B_FLUSH),
+ * the clock read only when something is held */
+static inline void flush_from_call(void)
+{
+    if (!held_pending())
+        return;
+    PROF_BEGIN(t_flush);
+    flush_held();
+    PROF_END(PROF_B_FLUSH, t_flush);
+}
+#define FLUSH_HELD() flush_from_call()
 #else
 #define FLUSH_HELD() ((void)0)
 #endif
@@ -384,11 +395,21 @@ void gfxgl_target(uint32_t w, uint32_t h)
     forget_texture(0);                  /* target_storage binds the target's texture */
 }
 
+static void texture_upload(int id, int w, int h, const uint8_t *rgba);
+
 void gfxgl_texture(int id, int w, int h, const uint8_t *rgba)   /* id: 1..GFXGL_MAX_TEX-1, gfx_thread.c's */
 {
     FLUSH_HELD();
     if (!current() || id <= 0 || id >= MAX_TEX)
         return;
+    PROF_BEGIN(t_texgl);
+    texture_upload(id, w, h, rgba);
+    PROF_END(PROF_B_TEXGL, t_texgl);
+}
+
+/* the texels scanned for alpha, the GL upload and its mipmaps */
+static void texture_upload(int id, int w, int h, const uint8_t *rgba)
+{
     if (!textures[id])
         glGenTextures(1, &textures[id]);
     int alpha = 0, keyonly = 1;

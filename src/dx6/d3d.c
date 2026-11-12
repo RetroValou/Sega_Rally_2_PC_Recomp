@@ -578,19 +578,30 @@ static void draw_run(const void *data)
     static hal_vertex vbuf[65536 * 4 / 3 + 1];  /* 65 536 vertices, or as many lit ones (48 bytes each) */
     const draw_job *j = data;
     const uint8_t *raw = (const uint8_t *)j + j->hdr;
+#ifdef SR2_PROF
+    static unsigned sample;                     /* this draw's laps timed (prof.h PROF_SBEGIN) */
+    const int sampled = ++sample % PROF_SAMPLE == 0;
+#endif
 #ifdef SR2_FAST_INACCURACY
     if (j->gen) {                               /* d3d_draw_gen: the vertices (and indices) made from the payload, on this thread */
         static uint8_t gen_buf[65536 * 32 + 3 * 65536 * 2];
         if ((size_t)j->nv * j->stride + (size_t)j->ni * 2 > sizeof gen_buf)
             return;
+        PROF_SBEGIN(t_gen, sampled);
         j->gen(raw, gen_buf, j->nv);
+        PROF_SEND(PROF_B_GEN, t_gen, sampled);
         raw = gen_buf;
     }
-    if (j->fd_apply)                            /* a handed-over fade (a lit draw's source): made in this copy first */
+    if (j->fd_apply) {                          /* a handed-over fade (a lit draw's source): made in this copy first */
+        PROF_SBEGIN(t_fade, sampled);
         mesh_color_fade((mesh_vertex *)(void *)(uintptr_t)raw, GUEST(mesh_vertex, j->fd_from), GUEST(mesh_vertex, j->fd_to), j->nv,
                         j->fd_t);
+        PROF_SEND(PROF_B_FADE, t_fade, sampled);
+    }
     if (j->fz_mode) {
+        PROF_SBEGIN(t_fz, sampled);
         raw = fz_raw(j, raw);
+        PROF_SEND(PROF_B_FZ, t_fz, sampled);
         if (!raw)
             return;
     }
@@ -633,8 +644,11 @@ static void draw_run(const void *data)
         PROF_END(PROF_B_LIGHT, t_light);
     }
     const float *wv = NULL, *wvp = NULL;
-    if (pos == 0x2)
+    if (pos == 0x2) {
+        PROF_SBEGIN(t_prod, sampled);
         r_products(j->world, &wv, &wvp);
+        PROF_SEND(PROF_B_PROD, t_prod, sampled);
+    }
     PROF_BEGIN(t_xform);
     uint32_t off_diff = (pos == 0x2 ? 12 : 16) + (fvf & 0x10 ? 12 : 0) + (fvf & 0x20 ? 4 : 0);
     uint32_t off_spec = off_diff + (fvf & 0x40 ? 4 : 0), off_tex = off_spec + (fvf & 0x80 ? 4 : 0);

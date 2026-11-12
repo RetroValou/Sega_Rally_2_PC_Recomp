@@ -296,7 +296,15 @@ frames (`interval`), each starting with `[prof]`:
   conversions (textures, Lock, Unlock), `texup` the texture uploads, `read`
   `glReadPixels` of the 640x480 target (it waits for the GPU), `write` the
   Unlock's upload and draw, `blit` the pass to the 960x544 screen, `swap` the
-  swap. `probe` is the probe's own work (the area computation): subtract it.
+  swap. Since 2026-11-12, what those leave out of core 1's `busy`: `gen` the
+  vertices d3d_draw_gen makes (the sprites, grid and quads drawn natively),
+  `fade` the handed-over fades made in a draw's copy, `fz` the frozen
+  scenery's copy found or stored, `prod` the matrices' products (these four
+  sampled: one draw in four timed, times four, the clock being a system call),
+  `flush` the held run drawn from a clear, a texture, a target, a read or the
+  present (from a draw it stays in `draw`), `texgl` a texture's GL upload and
+  mipmaps where the picture calls run. `probe` is the probe's own work (the
+  area computation): subtract it.
 - **cpu waits on the gpu**: `swap + read + finish`. The GPU runs behind the
   CPU; when the CPU has to wait for it (a full display queue, a readback) the
   frame is GPU-bound. Over 25 % of the frame it says "GPU-bound likely", under

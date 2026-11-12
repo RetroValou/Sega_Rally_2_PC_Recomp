@@ -41,7 +41,13 @@ Ranked; none started.
 5. **Graphics functions moved off core 0** (owner): from study/graphics-vs-logic.md's frame-side
    list, those proven graphics only, as Game HLE on core 1 or 2. The native draws done: the
    sprite pass, the grid pass, the scene list's quads; left the strip 0x425170 (~0.05 ms).
-6. **Core 1** (the limit in parts of the release): GPU-lit draws held and sorted like the others, their
+6. **Core 1** (the limit in parts of the release). The owner's plan (2026-11-12), in order:
+   (1) ~~name core 1's 6-9 ms~~ (laps `gen`, `fade`, `fz`, `prod`, `flush`, `texgl`: a bench
+   of the diagnostics package reads them); (2a) frozen meshes kept as converted hal_vertex,
+   not converted again each frame; (3) GPU-lit draws held and grouped, their uniforms set only
+   when the light changes; (2b) frozen meshes in GPU buffers (glBufferData once: vitaGL's copy
+   gone); (4) copy_all and the fades in NEON; (5) the sprites' per-pass divisions hoisted;
+   (6) fewer draws (merging lit draws of one light). Earlier notes: GPU-lit draws held and sorted like the others, their
    light uniforms set only when the light changes; frozen draws in GPU memory once (70-80 % of
    a race's draws); copy_all in NEON; laps naming core 1's unexplained 6-9 ms (run22).
 7. Smaller: MGameGL +0x70 (0x1000e710 and its builders) for its other callers (exe 0x456f90,

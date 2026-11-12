@@ -36,7 +36,8 @@
 unsigned sr2_prof_ablate_mask;
 
 enum { PX_ALL, PX_BLEND, PX_KEY, PX_FOG, PX_TEX, PX_NOZ, PX_COUNT };
-static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock", "light", "wait", "busy", "rec", "vcopy", "lcmp", "aux", "mix" };
+static const char *const B_NAME[PROF_B_COUNT] = { "xform", "draw", "clear", "conv", "texup", "read", "write", "finish", "blit", "swap", "sleep", "lock", "light", "wait", "busy", "rec", "vcopy", "lcmp", "aux", "mix",
+                                                   "gen", "fade", "fz", "prod", "flush", "texgl" };
 static const char *const ABL_NAME[PROF_ABL_COUNT] = { "nodraw", "tiny", "notex", "noblend", "nofog", "nodiscard", "nearest", "noreadback", "noblit" };
 static const char *const PX_NAME[PX_COUNT] = { "all", "blend", "key", "fog", "tex", "noz" };
 
@@ -86,6 +87,17 @@ static __thread int prof_on_core2;
 void sr2_prof_core2(void)
 {
     prof_on_core2 = 1;
+}
+
+void sr2_prof_add_scaled(int bucket, uint64_t t0, uint32_t scale)
+{
+    uint32_t d = (uint32_t)(sr2_prof_now() - t0) * scale;
+    if (sr2_prof_main_thread())
+        cur.b[bucket] += d;
+    else if (prof_on_core2)
+        __atomic_fetch_add(&cur.b2[bucket], d, __ATOMIC_RELAXED);
+    else
+        cur.b1[bucket] += d;
 }
 
 void sr2_prof_add(int bucket, uint64_t t0)
