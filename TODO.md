@@ -47,7 +47,16 @@ Ranked; none started.
    not converted again each frame; (3) GPU-lit draws held and grouped, their uniforms set only
    when the light changes; (2b) frozen meshes in GPU buffers (glBufferData once: vitaGL's copy
    gone); (4) copy_all and the fades in NEON; (5) the sprites' per-pass divisions hoisted;
-   (6) fewer draws (merging lit draws of one light). Earlier notes: GPU-lit draws held and sorted like the others, their
+   (6) fewer draws (merging lit draws of one light). Done: (1), (2a), (3), the compare in NEON.
+   Kept for later (owner, 2026-11-12: other optimisations first): **fz's compare on core 2**
+   (run25: still 3.69 ms of core 1 in the busiest windows). Core 1 draws its copy whatever the
+   compare says; only core 0 reads the result (fz_dirty, the next frame), so core 2 can make it.
+   Cost: a changed frozen mesh drawn one frame longer with its old copy (2-3 frames instead of
+   1-2; ~32 changes a championship on the console, picture only). Risks are the hand-over: core 2
+   only reads and raises a flag; each copy versioned, freed by core 1 only after the compare in
+   flight, a stale result ignored; `fz_c2=0` to undo; a Linux check counting the changes caught
+   later than today; played on the console before any bench (the core-2 preparation of 11-11 was
+   reverted for synchronisation problems in play). Earlier notes: GPU-lit draws held and sorted like the others, their
    light uniforms set only when the light changes; frozen draws in GPU memory once (70-80 % of
    a race's draws); copy_all in NEON; laps naming core 1's unexplained 6-9 ms (run22).
 7. Smaller: MGameGL +0x70 (0x1000e710 and its builders) for its other callers (exe 0x456f90,

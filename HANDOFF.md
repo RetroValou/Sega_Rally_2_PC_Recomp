@@ -159,6 +159,12 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   at once, as before). Linux fast: traces identical to lt_* (arcade, SALU, champ10_1, and with the
   render thread), gate 1; shots: 9 of 16 differ by 1-63 pixels of 307 200, RMSE ≤ 0.0012 (opaque
   draws of equal depth reordered, as the sort; traces/lh_*, lht_champ10_1). Console: to bench.
+- **The slow race frames read** (owner; study/vita-optimisation.md « The slow race frames, both
+  cores »): core 0's drawing pass +6.95 ms in slow frames (272 draws against 123), of which src/dx6's
+  d3d_draw +2.2 (fz_decide 2.28 ms a slow frame), the rest the game's flat per-object code; core 1
+  fz 3.69, draw 5.48. Next, ranked: fz_decide by draw place (core 0), fz's compare on core 2, plan
+  2b, d3d_draw's smaller laps. On the card also sr2_hot.vpk (hot probe + bench of 1b7806c) for a
+  function-level run later.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

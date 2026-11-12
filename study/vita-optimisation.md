@@ -1615,3 +1615,32 @@ p95 2.05 → 1.69 ms. Core 1, ms a frame: windows of more than 100 draws busy 12
 2.10**; run24's 15 busiest windows (the same windows in run25) busy 20.49 → 17.85, **fz 5.80 → 3.69**,
 draw 5.71 → 5.48, xform 3.25 → 3.01. The compare is still ~20 % of core 1 in the busiest windows:
 reading the frozen copies and the game's bytes is memory-bound now, not call-bound.
+
+## The slow race frames, both cores (owner: what to optimise next), 2026-11-12 ✅ / 🔶
+
+From the results at hand: run25's bench.csv (9f09793, no probe) for core 0's work counters, frame by
+frame; run23's hot probe (0f117b7) for core 0's functions, its 10 s windows split by draws a frame;
+run25's « [prof] core 1 » lines for core 1. Stage loads (131 frames whose gate took ~161 ms) left out.
+
+**Core 0, run25, slow race frames (> 16.67 ms, 3 512) against fast ones (≤ 14 ms, > 60 draws,
+13 757), ms a frame:** the gate (the step) 3.37 against 3.00; **the drawing pass 14.77 against 7.81
+(+6.95)**, with 272 draws against 123 (+149: 47 more frozen, 20 more lit, 57 more sprite items, 1 700
+more faded vertices). src/dx6's d3d_draw is 4.21 against 2.00 (+2.2); its laps (one draw in four,
+scaled): **fz_decide 2.28** (+1.12), the job's copy 1.22 (+0.60), the record 0.72, the fades' lookup
+0.56, the state 0.51, the lit check 0.40, light_still 0.21. The rest of the +6.95 is the game's own
+per-object code, flat (run23's hot probe, heavy windows against light: no lifted or HLE function
+grows by more than 0.3 ms; MGameD3D 0x10005170, our d3d_draw, +2.07).
+
+**Core 1, run25's busiest windows:** fz (the frozen copies' compare) 3.69, draw (batch + vitaGL)
+5.48, xform 3.01 (before plan 2a), prod 0.64.
+
+What is worth doing, by the slow frames' gain (🔶 estimates):
+1. core 0, **fz_decide by the draw's place in the frame** (the draws come in the same order frame
+   after frame: draw i checked against last frame's entry i, the hash table only on a miss): the
+   same entry found, exact; most of its 2.3 ms in slow frames.
+2. core 1, **fz's compare on core 2** (TODO.md): up to 3.7 ms of core 1 in the busiest windows.
+3. core 1, **plan 2b, frozen meshes in GPU buffers**: vitaGL's copy of their vertices gone from
+   `draw` (5.5 ms in the busiest windows; frozen are ~47 % of the slow frames' draws).
+4. core 0, d3d_draw's smaller laps (exact): draw_state rebuilt only after a state that changed, the
+   fades' lookup skipped when no fade can cover the draw, the lit check by place too: ~1 ms together.
+5. The game's per-object code is a flat tail: no single HLE rewrite there is worth more than ~0.3 ms.
