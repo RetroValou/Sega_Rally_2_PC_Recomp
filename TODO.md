@@ -90,6 +90,9 @@ index bounds, the race's 87 texture uploads, the vertex layout cache. Leads: the
 life against the GPU's lag (2 display buffers: a pool slice reused two frames later; acgc-vita-eplus
 keeps 3 slots for the same pattern), vitaGL's packed-stream rule for every mapped draw, release-only
 (LTO, timing) behaviour; a diagnostics build played (not benched) to the race, then `buffers=3`.
+The mapped path still puts the lit normals after the vertices in one packed stream (wrong normals,
+reads past the draw): before turning scratch back on, interleave them as the client path does since
+2026-11-12 (gfx_gl.c draw_now, 48-byte lit vertices).
 
 ## NEXT — after run22: core 1 binds again (2026-11-11; study/vita-optimisation.md « run22 »)
 

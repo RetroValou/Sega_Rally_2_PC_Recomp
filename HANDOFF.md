@@ -569,6 +569,21 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   scratch path crashes the GPU ». Packages built (build/vita_pkg, of d2da93e's code): sr2.vpk
   1e1912a7… (release), sr2_diag.vpk 3e82e8c7…; to copy to the card (it was not mounted).
 
+## 2026-11-12: the lit models' colours with scratch=0
+
+- **Wrong colours on the cars** (owner, console, championship race 2 in the snow, since d2da93e):
+  with `scratch=0` every draw is client arrays, and vitaGL takes client arrays whose first two
+  attributes lie within one stride as one packed stream (custom_shaders.c is_packed /
+  handle_packed_attrib): it copies nv x 36 bytes from a_pos's pointer and reads every attribute at
+  its distance from it, cut to 16 bits. The GPU lighting's normals (a separate array) were read from
+  the wrong place: wrong lighting on every lit model (cars, crowd). Fixed in gfx_gl.c draw_now: a
+  lit client-array draw copies each vertex and its normal into one 48-byte vertex (a buffer of the
+  render thread's, vitaGL copies it inside the call), all six attributes on that stream. Vita only
+  (`-DGFX_LIT_INTERLEAVE` compiles it on Linux for a test). Linux with it: arcade and champ10_1
+  traces and shots identical to ls1_* (traces/li_*). Not seen on the console yet. The scratch
+  (mapped) path still places the normals after the vertices: wrong too, off by default.
+  Packages (not on the card, not mounted): build/vita_pkg/sr2.vpk fded1ac2… (release).
+
 ## What not to re-propose
 
 - **The draws' preparation on core 2 with the render thread issuing them** (c94c211, reverted
