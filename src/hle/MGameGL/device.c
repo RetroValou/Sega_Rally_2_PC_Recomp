@@ -32,16 +32,24 @@ static void dev_fa80(uint32_t sp)
         g_esp = dev_ret(sp, 0xC);
         return;
     }
-    xmm_t x = bcast(hle_f32(in)), y = bcast(hle_f32(in + 4)), z = bcast(hle_f32(in + 8));
-    mul4m(&x, m), mul4m(&y, m + 0x10), mul4m(&z, m + 0x20);
+    /* the four lanes in locals, each operation rounded to float as mulps/addps do, in their
+     * order; the xmm registers and out written once (the lanes written one by one into a
+     * struct, then read back whole, were most of this method's cost: perf, 2026-11-12) */
+    const float X = hle_f32(in), Y = hle_f32(in + 4), Z = hle_f32(in + 8);
+    float row[4][4];
+    memcpy(row, (const void *)ADDR(m), sizeof row);
+    float xs[4], ys[4], zs[4];
     for (int k = 0; k < 4; k++) {
-        x.f32[k] = (float)(x.f32[k] + sse_f32(MEM32(m + 0x30 + 4u * (uint32_t)k)));   /* addps xmm0, row3 */
-        y.f32[k] = (float)(y.f32[k] + z.f32[k]);                                       /* addps xmm1, xmm2 */
-        x.f32[k] = (float)(x.f32[k] + y.f32[k]);                                       /* addps xmm0, xmm1 */
+        const float xk = (float)(X * row[0][k]);                /* mulps xmm0, row0 */
+        const float yk = (float)(Y * row[1][k]);                /* mulps xmm1, row1 */
+        const float zk = (float)(Z * row[2][k]);                /* mulps xmm2, row2 */
+        const float x3 = (float)(xk + row[3][k]);               /* addps xmm0, row3 */
+        const float yz = (float)(yk + zk);                      /* addps xmm1, xmm2 */
+        xs[k] = (float)(x3 + yz), ys[k] = yz, zs[k] = zk;       /* addps xmm0, xmm1 */
     }
-    g_xmm[0] = x, g_xmm[1] = y, g_xmm[2] = z;
+    memcpy(g_xmm[0].f32, xs, 16), memcpy(g_xmm[1].f32, ys, 16), memcpy(g_xmm[2].f32, zs, 16);
     hle_touch(out, 16);
-    memcpy((void *)ADDR(out), &x, 16);
+    memcpy((void *)ADDR(out), xs, 16);
     g_esp = dev_ret(sp, 0xC);
 }
 

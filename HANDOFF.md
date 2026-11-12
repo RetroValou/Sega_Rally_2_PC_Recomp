@@ -174,6 +174,10 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   GPU-lit draws drawn at once again (`lit_hold` gone); the point lights' uniform arrays still sent
   only on change (exact). Plan 2a kept: it is plan 2b's base (the converted vertices to upload).
   Linux fast: arcade, SALU, champ10_1 traces and shots identical to lt_* again (traces/r3_*), gate 1.
+- **gl_method_at lighter** (perf of champ10_1, 2026-11-12: 1.6 % of the game thread's instructions,
+  most of it dev_fa80's lanes written one by one into a struct then read back whole): dev_fa80's
+  four lanes in locals, the same float operations in the same order, written once. Linux fast:
+  arcade, SALU, champ10_1 identical to lt_* (traces/fa_*), gate 1. The check build: with MGInput's.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
