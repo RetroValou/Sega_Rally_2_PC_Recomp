@@ -610,6 +610,12 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
 - Vita packages of bde45e9 (lit colours, merge on client arrays, autosave, held vertices in place),
   not on the card (not mounted): build/vita_pkg/sr2.vpk 7f85ed52… (release), sr2_diag.vpk 366cdd60…
   (hot probe + bench).
+- **Lit draws no longer cut the held run** (fast builds, option `lit_flush`, 0 by default): an opaque
+  draw lit by the GPU is drawn at once without drawing the held run first (a reordering of opaque
+  draws, as the sort). champ10_1 merge 608 300 → 661 788 draws joined (3.62 → 3.76 a merged draw).
+  Linux fast: traces identical to hs_*; shots: 7 of 16 differ by 1 to 18 pixels of 307 200, RMSE
+  at most 0.0012 (arcade s11000), equal depths between opaque draws (traces/lt_*). Console not
+  measured.
 
 ## What not to re-propose
 

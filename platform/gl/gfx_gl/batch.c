@@ -191,6 +191,16 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
     int mapped = take_space(v, &base);
     const int own = v && v == own_space;    /* written by d3d.c straight into held_v (held_space) */
     own_space = NULL;
+    /* `lit_flush` (hal_option, 0 by default): an opaque draw lit by the GPU (cars, crowd) is
+     * drawn at once without drawing the held run first: one more reordering of opaque draws,
+     * as the sort's, instead of cutting the run (and its merges) at every lit model */
+    static int lit_flush = -1;
+    if (lit_flush < 0)
+        lit_flush = hal_option("lit_flush", 0) != 0;
+    if (s->light && !lit_flush && sortable(s) && nv > 0) {
+        draw_now(s, prim, v, nv, idx, ni, mapped && map_idx(&idx, ni));
+        return;
+    }
     if (!sortable(s) || nv <= 0 || s->light) {     /* lit by the GPU: its lighting and normals are for now */
         flush_held();
         draw_now(s, prim, v, nv, idx, ni, mapped && map_idx(&idx, ni));
