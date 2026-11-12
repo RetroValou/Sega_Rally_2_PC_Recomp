@@ -139,9 +139,12 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 ## On the card
 
-ux0:/sr2.vpk 57f529ea… (release, fast, commit 87011b1; it still has `scratch`, to leave at 0:
-remove the `scratch=1` and `buffers=3` lines from options.txt). ux0:/sr2_diag.vpk still
-bce674b's e0a86d57…. The next package carries the scratch path's removal.
+Not copied yet (the card was not mounted), in build/vita_pkg/: sr2.vpk 3a072446… (release, fast,
+abf39d1: scratch removed, the 48-byte lit vertices) and sr2_diag.vpk 704844b1… (hot probe + bench,
+d4723f0: also core 1's new laps). The card still holds 87011b1's release (57f529ea…) and
+bce674b's diagnostics: remove `scratch=1` and `buffers=3` from options.txt. To do: copy both,
+install, bench champ10_1 against run23 (core 1's laps in sr2.log's « [prof] core 1 » lines), and
+play the release in the heavy phases.
 
 **Next:** TODO.md, in order.
 
