@@ -140,6 +140,11 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   every frozen draw with the game's bytes, each frame), draw 6.28, xform 3.75. Next: that
   compare in NEON (exact), then the plan's 2a. The crash dump of `buffers=3` (psp2core-1794508861)
   copied to dumps/vita, not read (scratch abandoned).
+- **fz_raw's compare in NEON** (run24's lead): fz_equal and same_nocol compare 64 bytes a loop
+  (XOR/OR of 16-byte lanes) instead of newlib's memcmp (two calls a vertex in same_nocol). Exact:
+  595 264 cases against the memcmp logic, 0 differ (every byte flipped, sizes 0-4 160); Linux
+  fast arcade, SALU, champ10_1 traces and shots identical to lt_* (traces/fq_*), gate 1, the
+  same 83 « [freeze] found changed / vertices changed » lines as lt_champ10_1. Console: to bench.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

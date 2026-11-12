@@ -61,6 +61,7 @@ NE_CMP(vcltq_f32, x < y)
 NE_U2(vandq_u32, x & y)
 NE_U2(vorrq_u32, x | y)
 NE_U2(vbicq_u32, x & ~y)
+NE_U2(veorq_u32, x ^ y)
 #undef NE_U2
 
 static inline uint32x4_t vmvnq_u32(uint32x4_t a)
@@ -100,6 +101,13 @@ static inline float32x4_t vld1q_f32(const float *p)
     memcpy(r.v, p, 16);
     return r;
 }
+static inline uint32x4_t vld1q_u32(const uint32_t *p)
+{
+    uint32x4_t r;
+    memcpy(r.v, p, 16);
+    return r;
+}
+#define vgetq_lane_u32(a, lane) ((a).v[(lane)])
 static inline void vst1q_f32(float *p, float32x4_t a) { memcpy(p, a.v, 16); }
 static inline void vst1q_u32(uint32_t *p, uint32x4_t a) { memcpy(p, a.v, 16); }
 static inline float32x2_t vget_low_f32(float32x4_t a) { return (float32x2_t){ { a.v[0], a.v[1] } }; }
