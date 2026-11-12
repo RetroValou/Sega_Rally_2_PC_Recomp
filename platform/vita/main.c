@@ -66,7 +66,6 @@ static void options_template(void)
           "# vsync=1            the picture waits for the screen's refresh (0: no wait, may tear)\n"
           "# catchup=0          1: the game's own catch-up (skips drawn frames when late)\n"
           "# sound=1            0: no sound\n"
-          "# scratch=0          1: vertices straight into vitaGL's memory (faster; crashes the GPU in a race: TODO)\n"
           "# sema=1             0: plain sleeps between the game and render threads\n"
           "# shader_variants=1  0: one shader for every case (slower)\n"
           "# native_bg=1        0: the patcher's own .bg picture copy (slower)\n"

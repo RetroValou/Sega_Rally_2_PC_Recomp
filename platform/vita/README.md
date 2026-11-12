@@ -96,10 +96,9 @@ comment): written at the first start when missing, every switch commented out at
 its default (platform/vita/main.c's template lists them), so it changes nothing
 until a line is uncommented; each line set is written to sr2.log as
 `[opt] options.txt: ...`. Set a switch to 0 when a build misbehaves, to tell
-which path is at fault. `scratch` (vertices written straight into vitaGL's
-scratch memory) is **0 by default**: it crashed the GPU in release builds, a
-cause found and fixed on 2026-11-12, not yet tried on the console (« A crash on
-the console » below). Picture switches of the fast builds (never in exact builds or parity
+which path is at fault. (`scratch`, vertices written straight into vitaGL's
+scratch memory, was removed on 2026-11-12: it crashed the GPU on the console,
+TODO.md « Crashes still open ».) Picture switches of the fast builds (never in exact builds or parity
 checks): `uv_clamp` (a draw whose texture coordinates stay within [0, 1] is
 clamped at the edge: no line from the texture's opposite side at quads'
 borders), `ckey_fix` (colour-keyed textures premultiplied as converted: no dark
@@ -244,7 +243,9 @@ condition (`Page not mapped`) and the GPU address (`GPU virtual page`); then
 segment's base differing between the ELF and the dump), which the GPU cannot
 read: only vitaGL's pools are mapped for it. The crash of 2026-11-11 read so:
 the index fetch faulted on a page of sr2.elf's data, the indices a `scratch=1`
-draw handed through an element buffer (platform/gl/gfx_gl.c, draw_now).
+draw handed through an element buffer (a path since removed). A `GPU_TA_LOCKUP`
+(the GPU stuck in vertex processing, no address) says less: garbled vertices
+are a lead.
 `LOADED_MODULES` also lists the console's plugins loaded into the game
 (VitaGrafix and FuckPSSE on the owner's console).
 

@@ -21,8 +21,7 @@ The packages of bce674b are on the card (HANDOFF.md « On the card »):
 run23 (champ10_1, the diagnostics app in lockstep): 15.04 ms a frame, core 0's wait for core 1
 p95 0.49 ms. **But in the release, core 1 binds in some phases of the courses** (owner,
 2026-11-12, in play): the bench does not show what the release does (vsync, no lockstep,
-LTO, the release's options). So core 1's levers (item 6, `scratch=1`) count as much as core
-0's; first, which phases: a release bench of champ10_1 (« NEXT — on the console » 4).
+LTO, the release's options). So core 1's levers (item 6) count as much as core 0's; first, which phases: a release bench of champ10_1 (« NEXT — on the console » 4).
 Ranked; none started.
 1. **Core 0, the race's big frames** (more draws): fz_decide by the draw's place in the frame
    (no hash probe); the scene list's snapshot comparison in NEON (exe 0x452570, integer
@@ -42,8 +41,7 @@ Ranked; none started.
 5. **Graphics functions moved off core 0** (owner): from study/graphics-vs-logic.md's frame-side
    list, those proven graphics only, as Game HLE on core 1 or 2. The native draws done: the
    sprite pass, the grid pass, the scene list's quads; left the strip 0x425170 (~0.05 ms).
-6. **Core 1** (the limit in parts of the release): `scratch=1` again (its two faults fixed,
-   « The Vita's scratch path » below: vitaGL's vertex copy saved); GPU-lit draws held and sorted like the others, their
+6. **Core 1** (the limit in parts of the release): GPU-lit draws held and sorted like the others, their
    light uniforms set only when the light changes; frozen draws in GPU memory once (70-80 % of
    a race's draws); copy_all in NEON; laps naming core 1's unexplained 6-9 ms (run22).
 7. Smaller: MGameGL +0x70 (0x1000e710 and its builders) for its other callers (exe 0x456f90,
@@ -52,31 +50,26 @@ Ranked; none started.
 8. Later (owner): the frame pacing (catch-up) rewrite; fewer far objects drawn (a picture
    change, the owner's call).
 
-## The Vita's scratch path: the GPU crash's cause found (scratch off by default)
+## Crashes still open on the console: the scratch path, abandoned (owner, 2026-11-12)
 
-`scratch=1` crashed the GPU in release builds at championship race 1's first frames. Read on
-2026-11-12 with extern/psp2-gpucrash-parse (platform/vita/README.md « A crash on the console »):
-both dumps are a BIF fault of the index fetch, « page not mapped », on a page of sr2.elf's data.
-Since the arena (e5f382c) a mapped draw's indices live in ordinary memory, and gfx_gl.c gave them
-to vitaGL through an element buffer, which vitaGL passes to the GPU as it is. Fixed: the indices
-as a client array (vitaGL copies them into GPU memory). The mapped path's other fault, the lit
-normals after the vertices in one packed stream (wrong normals, reads past the draw), fixed the
-same day: a draw lit by the GPU no longer takes it (the 48-byte interleaved client path, as with
-scratch=0). **Tried on the console the same evening (87011b1, release, `scratch=1`): the unlit polygons
-garbled, then a GPU crash near a race's start** (dumps/vita/psp2core-1794508249-GPUCRASH,
-gpucrash3_sr2.log): no BIF fault any more (the index fix holds) but a **TA lockup**, the GPU
-stuck in vertex processing (vertex frame 2179; no partial render, no error latch). The same
-code on Linux with SR2_GL_SCRATCH=1 (arcade, traces/sc1_arcade, 469 034 draws merged) is
-pixel-identical to lt_arcade: the arena, the merge and the moved indices are right; what is
-wrong is the Vita's side, the GPU reading vertices that are not what was written.
-Lead 🔶: vitaGL's circular pool is cut into one slice per display buffer and a slice is reset
-two frames later with `buffers=2`; the render thread and the GPU each run a frame behind, so
-the CPU may write a frame's vertices over a slice the GPU still reads (Linux's ring is 64 MB,
-never reset). Next, if scratch is still wanted:
-1. The console: `scratch=1` with `buffers=3` (three slices, a slice reused three frames later).
-   Garbled or not tells whether it is the slices' life.
-2. If so: keep scratch only with 3 buffers, or our own GPU-mapped ring sized for 3+ frames.
-Else scratch stays 0 (its gain is core 1's vertex copy, 0.5-1.5 ms a frame 🔶).
+`scratch=1` (vertices written straight into vitaGL's scratch pool, drawn through a buffer
+object, no copy by vitaGL) is **given up and its code removed** (gfx_gl.c, batch.c,
+`gl_host_scratch`; the commit after 0bc6d6a: `git show` it to bring the path back). The Vita
+draws every vertex as client arrays (vitaGL copies them). What was still wrong when it was
+dropped, causes not found, for whoever reopens it:
+1. **GPU TA lockup** near a race's start (GPU stuck in vertex processing, no BIF fault, no
+   partial render): dumps/vita/psp2core-1794508249-GPUCRASH (87011b1, `buffers=2`); the owner
+   saw it with `buffers=3` too (its dump not read: the card was away).
+2. **Unlit polygons garbled** with `scratch=1`, `buffers=2` or 3. Fine with `scratch=1` before
+   2026-11-12 (owner); the commits since that touch the path: 83e981f, e276436, bde45e9,
+   0f117b7, 8f4db21, 87011b1. Linux with the scratch path emulated (SR2_GL_SCRATCH=1, a host
+   ring) was pixel-identical (traces/sc1_arcade): a Vita-side cause.
+3. Fixed before it was dropped: the index fetch's BIF fault (ordinary-memory indices handed
+   through an element buffer, 8f4db21) and the lit normals packed after the vertices (87011b1).
+Ruled out: the merged draws' bounds, the race's texture uploads, vitaGL's vertex layout cache
+(invalidated on a pointer or buffer change), vglBufferData (only sets the pointer), the slices'
+life alone (`buffers=3` neither cured the polygons nor the crash).
+Tool: extern/psp2-gpucrash-parse (platform/vita/README.md « A crash on the console »).
 
 ## The readable layer (D15, docs/readable-layer.md §5)
 
@@ -118,7 +111,7 @@ cost draws.
         reproduced on Linux; a screenshot and sr2.log would tell.
   - [ ] Options → Device Settings with the console's pad (fixed on Linux, 2026-11-02);
         not run on the console.
-  - [ ] Each options.txt switch's gain on the console (`defer_light`, `scratch`,
+  - [ ] Each options.txt switch's gain on the console (`defer_light`,
         `shader_variants`, `sema`, one at a time): a switch that gains nothing is a
         candidate for removal.
   - [ ] ❓ The card's SR2.CFG ends with two more [Display] sections (`Resolution=1280x800`,

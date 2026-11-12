@@ -566,29 +566,6 @@ int hal_option(const char *name, int def)
     return sr2_vita_option(name, def);
 }
 
-/* gfx_gl.c's vertices and indices straight into vitaGL's scratch pool (the
- * memory it copies client arrays into, kept three frames): `scratch=1` in
- * options.txt. Off by default (owner, 2026-11-11): with it, release builds
- * crash the GPU at championship race 1's start, cause not found (TODO.md);
- * off, the draws go as client arrays (vitaGL copies them); the draw merge
- * then joins into buffers of its own (batch.c draw_joined). */
-void *gl_host_scratch(size_t size)
-{
-    static int on = -1;
-    if (on < 0) {
-        on = sr2_vita_option("scratch", 0);
-        fprintf(stderr, "[gfx] vertices %s\n", on ? "written in vitaGL's scratch memory (no copy at the draw)" : "as client arrays (options.txt)");
-    }
-    if (!on)
-        return NULL;
-    /* vitaGL's temporary pool is a bump allocator that does not align: a
-     * 2-byte index list of odd length left the next vertices at an odd
-     * address, and the first float store into them took an alignment
-     * fault (console crash, d3d.c copy_fields). Aligned here. */
-    uintptr_t p = (uintptr_t)vglAllocFromScratch(size + 15);
-    return p ? (void *)((p + 15) & ~(uintptr_t)15) : NULL;
-}
-
 /* The sound: src/dx6/dsound.c's mixer (host code, no guest code
  * in it) called by a thread of its own on core 2, each block handed to a BGM
  * port at the game's 44 100 Hz (the MAIN port takes 48 kHz only); the

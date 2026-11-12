@@ -21,10 +21,9 @@ win32hle's COM objects in guest memory; talks to the platform through
 vertices and indices straight into the platform's command list
 (`hal_gfx_job_space`: one copy); `draw_run` makes the platform's vertices
 where the picture calls run (the render thread when there is one) into
-`hal_gfx_vertex_space` (with the Vita's `scratch=1`, vitaGL's scratch memory,
-read by the GPU with no further copy; with no such memory, the Vita's default
-and Linux, the fast builds give out batch.c's held vertices, else the draw
-copies them itself). The fast-inaccuracy builds (rules.md « Graphics that
+`hal_gfx_vertex_space` (the fast builds give out batch.c's held vertices, so a
+held draw's are not copied again; the exact builds none: the draw copies them
+itself). The fast-inaccuracy builds (rules.md « Graphics that
 give up authenticity », docs/design.md D14) also: leave the transform to
 the vertex shader (one matrix per draw), copy the fields with one loop per
 vertex format, draw sr2-patcher's `.bg` pictures as one quad

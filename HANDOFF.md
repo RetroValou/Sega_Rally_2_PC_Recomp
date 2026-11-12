@@ -114,17 +114,19 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 - Owner, in play: **in the release, core 1 binds in some phases of the courses** (the
   diagnostics bench showed core 0 binding). Core 1's levers (`scratch=1`, TODO.md item 6)
   count as much as core 0's; a release bench of champ10_1 says which phases.
+- **`scratch=1` abandoned, its code removed** (owner: `buffers=3` crashed too, the polygons
+  stayed garbled): gfx_gl.c's mapped path and arena, batch.c's mapped draws, `gl_host_scratch`
+  on both hosts, the options.txt line; −276 lines. The open crashes and what was ruled out:
+  TODO.md « Crashes still open ». Linux fast: arcade, SALU, champ10_1 traces and 16/16 shots
+  identical to lt_*, arcade with the render thread too, gate 1 (traces/ns_*, nt_arcade).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
 ## On the card
 
-ux0:/sr2.vpk 57f529ea… (release, fast, commit 87011b1: both scratch fixes, autosave, the
-lit colours; sha256 checked on the card). ux0:/sr2_diag.vpk still bce674b's e0a86d57…
-(hot probe + bench). To try: `scratch=1` added by hand to ux0:data/sr2/port/options.txt,
-championship race 1 and on (the GPU crash's place), the cars' colours in race 2 (snow),
-the phases where core 1 binds; a crash's .psp2dmp and sr2.log back for psp2-gpucrash-parse.
-Then TODO.md « NEXT — on the console ».
+ux0:/sr2.vpk 57f529ea… (release, fast, commit 87011b1; it still has `scratch`, to leave at 0:
+remove the `scratch=1` and `buffers=3` lines from options.txt). ux0:/sr2_diag.vpk still
+bce674b's e0a86d57…. The next package carries the scratch path's removal.
 
 **Next:** TODO.md, in order.
 

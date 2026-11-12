@@ -24,10 +24,6 @@ void gl_host_size(int *w, int *h);
 void gl_host_swap(void);
 /* the picture is now w x h (the game's resolution): a window may follow */
 void gl_host_picture(uint32_t w, uint32_t h);
-/* GPU-visible memory living at least until the frame after the next swap,
- * from a pool of the platform's (vitaGL's scratch pool), or NULL when it has
- * none; render thread only */
-void *gl_host_scratch(size_t size);
 /* a wait of at most us microseconds by the game's thread (GL_HOST_GAME) or the
  * render thread (GL_HOST_RENDER), which gl_host_wake(who) may end early; a
  * plain sleep where the platform has nothing better (gfx_thread.c tests its
