@@ -16,9 +16,14 @@ The packages of bce674b are on the card (HANDOFF.md « On the card »):
 3. A champ10_1 bench against run23 (15.04 ms a frame; study/vita-optimisation.md « run23 »).
 4. A release bench of champ10_1: only the diagnostics app has been measured.
 
-## The PS Vita's speed: core 0 binds (run23)
+## The PS Vita's speed: core 0 binds in the bench, core 1 in parts of the release
 
-run23 (champ10_1): 15.04 ms a frame, core 0's wait for core 1 p95 0.49 ms. Ranked; none started.
+run23 (champ10_1, the diagnostics app in lockstep): 15.04 ms a frame, core 0's wait for core 1
+p95 0.49 ms. **But in the release, core 1 binds in some phases of the courses** (owner,
+2026-11-12, in play): the bench does not show what the release does (vsync, no lockstep,
+LTO, the release's options). So core 1's levers (item 6, `scratch=1`) count as much as core
+0's; first, which phases: a release bench of champ10_1 (« NEXT — on the console » 4).
+Ranked; none started.
 1. **Core 0, the race's big frames** (more draws): fz_decide by the draw's place in the frame
    (no hash probe); the scene list's snapshot comparison in NEON (exe 0x452570, integer
    compares); MGInput's actions natively (0x100078b0, 0x10007106, 0x100056c0: ~165 queries a
@@ -37,7 +42,8 @@ run23 (champ10_1): 15.04 ms a frame, core 0's wait for core 1 p95 0.49 ms. Ranke
 5. **Graphics functions moved off core 0** (owner): from study/graphics-vs-logic.md's frame-side
    list, those proven graphics only, as Game HLE on core 1 or 2. The native draws done: the
    sprite pass, the grid pass, the scene list's quads; left the strip 0x425170 (~0.05 ms).
-6. Core 1 (no longer the limit, run23): GPU-lit draws held and sorted like the others, their
+6. **Core 1** (the limit in parts of the release): `scratch=1` again (its two faults fixed,
+   « The Vita's scratch path » below: vitaGL's vertex copy saved); GPU-lit draws held and sorted like the others, their
    light uniforms set only when the light changes; frozen draws in GPU memory once (70-80 % of
    a race's draws); copy_all in NEON; laps naming core 1's unexplained 6-9 ms (run22).
 7. Smaller: MGameGL +0x70 (0x1000e710 and its builders) for its other callers (exe 0x456f90,

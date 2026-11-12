@@ -107,6 +107,9 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   one packed stream: wrong normals, reads past the draw) fixed too: GPU-lit draws leave it for
   the interleaved client path. Vita objects compile; the path cannot run on Linux; scratch
   stays 0 until the console says (TODO.md).
+- Owner, in play: **in the release, core 1 binds in some phases of the courses** (the
+  diagnostics bench showed core 0 binding). Core 1's levers (`scratch=1`, TODO.md item 6)
+  count as much as core 0's; a release bench of champ10_1 says which phases.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
