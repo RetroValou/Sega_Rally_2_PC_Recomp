@@ -616,6 +616,10 @@ probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_*/lw_cham
   Linux fast: traces identical to hs_*; shots: 7 of 16 differ by 1 to 18 pixels of 307 200, RMSE
   at most 0.0012 (arcade s11000), equal depths between opaque draws (traces/lt_*). Console not
   measured.
+- Vita packages of 0f117b7 (everything above), not on the card (not mounted): build/vita_pkg/sr2.vpk
+  13ec1853… (release), sr2_diag.vpk fdf48f0b… (hot probe + bench). To try: the cars' colours in
+  championship race 2 (snow), a championship quit from the LiveArea then restarted (sr2.log's
+  « [autosave] » lines give the writer's time on the console), a champ10_1 bench against run22.
 
 ## What not to re-propose
 
