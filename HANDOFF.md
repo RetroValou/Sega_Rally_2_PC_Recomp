@@ -37,7 +37,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   2026-11-01/02). Every change since is checked on probe, menus, arcade and SALU
   (traces, shots, gate 1), and champ10_1 for the championship's routines; the
   fast build (`FAST=1 GAMEHLE=1`) against its own fast baselines (the newest:
-  `traces/lh_*` since `lit_hold` (plan 3), before it `lt_*` and `cl_*`).
+  `traces/lt_*`, `cl_*`, `r3_*`).
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
   (lighter calls) the last, in every build.
 - **Game HLE**: 46 of 80 routines (43 game, 3 sr2-patcher), fast builds only;
@@ -170,6 +170,10 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   data moved), busy 12.01 → 12.37; no net gain. The bench's d_*/fz_* laps are mostly the clock's
   own cost (study/vita-optimisation.md « run26 »): fz_decide's real cost is a few tenths of a ms.
   %zu (not in the Vita's newlib printf) replaced in three log lines.
+- **Plan 3's holding of lit draws removed** (owner, after run26: no gain, a few pixels moved):
+  GPU-lit draws drawn at once again (`lit_hold` gone); the point lights' uniform arrays still sent
+  only on change (exact). Plan 2a kept: it is plan 2b's base (the converted vertices to upload).
+  Linux fast: arcade, SALU, champ10_1 traces and shots identical to lt_* again (traces/r3_*), gate 1.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
