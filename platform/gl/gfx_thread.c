@@ -92,7 +92,7 @@ static void *put(int op, size_t size)
         WORK_ADD(WK_LIST_GROWS, 1);
         uint8_t *p = realloc(l->p, cap);
         if (!p) {
-            fprintf(stderr, "[gfx] out of memory for the command list (%zu bytes)\n", cap);
+            fprintf(stderr, "[gfx] out of memory for the command list (%lu bytes)\n", (unsigned long)cap);
             abort();
         }
         l->p = p, l->cap = cap;
@@ -437,7 +437,7 @@ void *hal_gfx_job_space(void (*fn)(const void *data), size_t size)
             job_buf = malloc(size);
             job_cap = job_buf ? size : 0;
             if (!job_buf) {
-                fprintf(stderr, "[gfx] out of memory for a job (%zu bytes)\n", size);
+                fprintf(stderr, "[gfx] out of memory for a job (%lu bytes)\n", (unsigned long)size);
                 abort();
             }
         }

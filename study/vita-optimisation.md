@@ -1644,3 +1644,20 @@ What is worth doing, by the slow frames' gain (🔶 estimates):
 4. core 0, d3d_draw's smaller laps (exact): draw_state rebuilt only after a state that changed, the
    fades' lookup skipped when no fade can cover the draw, the lit check by place too: ~1 ms together.
 5. The game's per-object code is a flat tail: no single HLE rewrite there is worth more than ~0.3 ms.
+
+## run26 on the console: 1b7806c (plans 2a and 3), 2026-11-12 ✅
+
+The owner's champ10_1 bench of 1b7806c's diagnostics (as run24/run25): **traces equal to run25**;
+total 14.29 → 14.44 ms (+1 %, core 0's draw 9.43 → 9.57: noise, neither plan touches core 0).
+Core 1, windows of more than 100 draws: **xform 2.21 → 1.56, draw 4.06 → 5.07, busy 12.01 → 12.37**;
+run25's 15 busiest windows: xform 2.82 → 1.90, draw 5.44 → 6.41, busy 18.44 → 18.29. 1 048 576+
+frozen draws from their kept conversion on the console too.
+- ✅ **2a moved the cost, it did not remove it**: a frozen draw's converted vertices are copied into
+  the batch's held_v (36 bytes a vertex, counted in `draw`), about what the conversion from 32
+  bytes cost. On core 1 what costs is moving vertex data: the conversion or that copy, then
+  vitaGL's own copy of every client array.
+- Plan 3 (lit draws held) shows no gain of its own in these figures.
+- Measurement note ✅: each lap of the bench's work counters (work.h) holds one clock read (~1.2 µs
+  on the console) times four (one draw in four): ~0.33 ms a frame of clock per lap at ~270 draws.
+  fz_decide's five sub-laps and its own make most of its 2.28 ms in slow frames; its real cost is
+  a few tenths of a ms 🔶. The d_* laps are inflated the same way.

@@ -337,7 +337,8 @@ static const hal_vertex *fz_conv_get(uint32_t id, uint32_t key, uint32_t bytes, 
     static unsigned long hits;
     ++hits;
     if (!(hits & (hits - 1)))
-        fprintf(stderr, "[freeze] %lu frozen draws drawn from their kept conversion (%zu KB kept)\n", hits, fz_conv_bytes / 1024);
+        fprintf(stderr, "[freeze] %lu frozen draws drawn from their kept conversion (%lu KB kept)\n", hits,
+                (unsigned long)(fz_conv_bytes / 1024));     /* no %zu in the Vita's newlib */
     *uv_in = fz_store[id].cuv;
     return fz_store[id].cv;
 }

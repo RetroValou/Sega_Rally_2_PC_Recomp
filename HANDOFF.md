@@ -165,6 +165,11 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   fz 3.69, draw 5.48. Next, ranked: fz_decide by draw place (core 0), fz's compare on core 2, plan
   2b, d3d_draw's smaller laps. build/vita_pkg/sr2_hot.vpk (hot probe + bench of
   1b7806c's code, not on the card: it was not mounted) for a function-level run later.
+- **run26** (the owner's bench of 1b7806c, plans 2a and 3): traces equal; core 1 xform 2.21 →
+  1.56 but draw 4.06 → 5.07 (2a's kept vertices copied into held_v instead of converted: the same
+  data moved), busy 12.01 → 12.37; no net gain. The bench's d_*/fz_* laps are mostly the clock's
+  own cost (study/vita-optimisation.md « run26 »): fz_decide's real cost is a few tenths of a ms.
+  %zu (not in the Vita's newlib printf) replaced in three log lines.
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 
