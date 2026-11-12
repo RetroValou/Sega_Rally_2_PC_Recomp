@@ -111,10 +111,11 @@ static scene_prog mainp;                                    /* the one program w
 static const scene_prog *cur_p;                             /* the one in use */
 static int16_t tex_param[MAX_TEX][3];                       /* mag, min, wrap: -1 unknown */
 #ifdef SR2_FAST_INACCURACY
-/* off by default on the Vita while its speed is short (owner, 2026-11-09); the
- * PC keeps trilinear (its fast baselines' shots are taken so) */
+/* off by default on the Vita while its speed is short (owner, 2026-11-09), on
+ * (trilinear) in its enhanced build; the PC keeps trilinear (its fast
+ * baselines' shots are taken so) */
 #ifdef __vita__
-#define SR2_MIPMAPS_DEFAULT 0
+#define SR2_MIPMAPS_DEFAULT SR2_ENH(0, 2)
 #else
 #define SR2_MIPMAPS_DEFAULT 2
 #endif
@@ -144,6 +145,19 @@ static float mip_bias(void)
         fprintf(stderr, "[gfx] mipmaps' bias %.1f\n", b / 10.0);
     }
     return (float)b / 10.0f;
+}
+
+/* `aniso` (hal_option; 0 by default, 1 in the enhanced builds): the textures'
+ * minification anisotropic (gl_host_tex_aniso), sharper on the road and the
+ * walls seen at a grazing angle */
+static int aniso_on(void)
+{
+    static int a = -1;
+    if (a < 0) {
+        a = hal_option("aniso", SR2_ENH(0, 1)) != 0;
+        fprintf(stderr, "[gfx] anisotropic filtering %s\n", a ? "on" : "off");
+    }
+    return a;
 }
 
 /* `ckey_fix` (hal_option, 1 by default): a colour-keyed texture's edges
@@ -671,8 +685,13 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         int16_t *tp = tex_param[t];
         if (tp[0] != mag)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag), tp[0] = mag;
-        if (tp[1] != min)
+        if (tp[1] != min) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min), tp[1] = min;
+#ifdef SR2_FAST_INACCURACY
+            if (min != GL_NEAREST && aniso_on())
+                gl_host_tex_aniso();
+#endif
+        }
         if (tp[2] != wrap) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);
@@ -776,9 +795,9 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     }
 #ifdef __vita__
     if (mapped) {
-        static GLuint vb, ib;
+        static GLuint vb;
         if (!vb)
-            glGenBuffers(1, &vb), glGenBuffers(1, &ib);
+            glGenBuffers(1, &vb);
         glBindBuffer(GL_ARRAY_BUFFER, vb);
         vglBufferData(GL_ARRAY_BUFFER, v);
 #define OFF(f) ((const void *)offsetof(hal_vertex, f))
@@ -792,12 +811,16 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
                                     (const void *)((const char *)L->normals - (const char *)v));
         glBindBuffer(GL_ARRAY_BUFFER, 0);       /* the attributes keep it; other draws use client arrays */
-        if (idx) {
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, ib);
-            vglBufferData(GL_ELEMENT_ARRAY_BUFFER, idx);
-            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        } else
+        /* The indices as a client array, never through an element buffer: with
+         * one bound, vitaGL hands our pointer to sceGxmDraw as it is (draw.c
+         * setup_elements_indices), and since the arena (e5f382c) the indices
+         * live in ordinary memory, which the GPU cannot read: the release's
+         * GPU crash at championship race 1 (dumps/vita/ GPUCRASH dumps, read with
+         * extern/psp2-gpucrash-parse: a BIF fault of the index fetch on a page
+         * of sr2.elf's data). A client array is copied into GPU memory. */
+        if (idx)
+            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
+        else
             glDrawArrays(MODE[prim], 0, nv);
         if (L)
             p_glDisableVertexAttribArray(A_NRM);

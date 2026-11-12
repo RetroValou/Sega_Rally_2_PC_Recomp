@@ -62,7 +62,9 @@ gives `build/vita_pkg/sr2.vpk`. Prerequisite, installed by hand once:
 `$VITASDK` or `/usr/local/vitasdk`. vitaGL and its libraries are fetched at
 pinned commits and built by the script itself (`scripts/setup_vita.py`).
 Without `--fast-inaccuracy` the build is the exact one (no game HLE, no
-speed paths). On the console: `ur0:data/libshacccg.suprx` and the game's
+speed paths). `--enhanced` (with `--release`, say) turns the picture's
+enhancements on by default: mipmaps, 4x multisampling, anisotropic filtering,
+the scenery and the cars drawn farther (platform/vita/README.md). On the console: `ur0:data/libshacccg.suprx` and the game's
 folder in `ux0:data/sr2/` (`platform/vita/README.md`).
 
 ## Where things are

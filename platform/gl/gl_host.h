@@ -48,6 +48,12 @@ const char *gl_host_shaders_marker(void);
  * Linux's SR2_GL_DIRECT=1, read back from the display); 0: through the
  * framebuffer object, as before */
 int gl_host_direct(void);
+/* the bound GL_TEXTURE_2D's minification made anisotropic (fast builds, the
+ * `aniso` option), called after each change of its GL_TEXTURE_MIN_FILTER
+ * (linear ones only). Linux: GL_EXT_texture_filter_anisotropic at its
+ * maximum; the Vita: vitaGL takes no anisotropy through GL, so the texture's
+ * sceGxm descriptor (vglGetGxmTexture) gets the anisotropic filter. */
+void gl_host_tex_aniso(void);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);

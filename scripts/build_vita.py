@@ -5,6 +5,8 @@
     extern/venv/bin/python scripts/build_vita.py --diagnostics       # the profiling build, its own app
     extern/venv/bin/python scripts/build_vita.py --release           # the fastest: no probe, LTO
     extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy   # speed over exactness (to play)
+    extern/venv/bin/python scripts/build_vita.py --release --enhanced
+                                                                     # the fastest, with the picture's enhancements
     extern/venv/bin/python scripts/build_vita.py --fast-inaccuracy --diagnostics --bench
                                                                      # the same, replaying a scenario alone, timed
     extern/venv/bin/python scripts/build_vita.py --bench             # a scenario replayed and timed (also with
@@ -38,6 +40,13 @@ The kinds and their folders:
                                             paths that give up exactness (design D10's
                                             portable mode, the game HLE)
   both              build/vita_fast_diag
+  --enhanced        <folder>_enh            + the picture's enhancements on by default
+                                            (ENHANCED=1, SR2_ENH in src/hal/hal.h): mipmaps
+                                            trilinear, msaa 4x, anisotropic filtering, the
+                                            scenery and the cars drawn farther (draw_far 150,
+                                            lod_far 200, view_far 150); each still set by
+                                            options.txt. Implies --fast-inaccuracy (the
+                                            enhancements live in the fast builds); slower
   --hotprobe        build/vita_hot          --diagnostics + every lifted function counted
                                             and sampled with its callees (HOTPROBE=1,
                                             platform/common/hotprobe.h): hotprobe.txt
@@ -111,6 +120,9 @@ def main() -> int:
     kind.add_argument("--hotprobe", action="store_true", help="--diagnostics + the time of every lifted function (HOTPROBE=1)")
     ap.add_argument("--fast-inaccuracy", action="store_true",
                     help="SR2_FAST_INACCURACY everywhere: speed paths that give up exactness (opaque draws sorted by texture)")
+    ap.add_argument("--enhanced", action="store_true",
+                    help="the picture's enhancements on by default: mipmaps, msaa 4x, anisotropic filtering, "
+                         "objects and cars drawn farther (implies --fast-inaccuracy)")
     ap.add_argument("--bench", action="store_true",
                     help="the bench mode: a scenario from ux0:data/sr2/port/bench/ replayed in lockstep and timed")
     ap.add_argument("--gpu-profile", action="store_true",
@@ -126,6 +138,9 @@ def main() -> int:
     if not GAME.is_dir() or not build.PYTHON.exists():
         sys.exit("[build_vita] no games/Raw_Comparison or extern/venv: run scripts/setup.py first")
 
+    if args.enhanced and not args.fast_inaccuracy:
+        print("[build_vita] --enhanced: --fast-inaccuracy too (the enhancements are in the fast builds)", flush=True)
+        args.fast_inaccuracy = True
     kind = ("fast_" if args.fast_inaccuracy else "") + ("diagnostics" if args.diagnostics else "release" if args.release else "")
     kind = kind.rstrip("_") or "normal"
     if args.hotprobe:                       # with --fast-inaccuracy: the game HLE's routines timed too
@@ -139,6 +154,8 @@ def main() -> int:
         if not args.diagnostics:
             sys.exit("[build_vita] --gpu-profile goes with --diagnostics")
         folder, kind = folder + "_gpu", kind + " gpu"
+    if args.enhanced:
+        folder, kind = folder + "_enh", kind + " enhanced"
     out = ROOT / "build" / folder
     measures = args.diagnostics or args.hotprobe or args.bench or args.gpu_profile
     app = "diagnostics" if measures else "release"
@@ -154,7 +171,8 @@ def main() -> int:
             f"OUT={out}", f"TITLE_ID={title_id}", f"TITLE={title}", f"KIND={kind}",
             f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
             f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}",
-            f"LTO={1 if args.release else 0}", f"GPUPROF={1 if args.gpu_profile else 0}"]
+            f"LTO={1 if args.release else 0}", f"GPUPROF={1 if args.gpu_profile else 0}",
+            f"ENHANCED={1 if args.enhanced else 0}"]
     run(make)
     pkg = ROOT / "build" / "vita_pkg"
     pkg.mkdir(exist_ok=True)
@@ -168,6 +186,7 @@ def main() -> int:
           f"  vitaGL    {'extern/vitagl/install-gpuprof: [vgl] profile lines every 30 frames' if args.gpu_profile else 'extern/vitagl/install (scripts/setup_vita.py)' if (ROOT / 'extern/vitagl/install/lib/libvitaGL.a').is_file() else 'VitaSDK packages'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
+          f"  picture   {'enhanced: mipmaps, msaa 4x, anisotropic filtering, draw_far 150, lod_far 200, view_far 150 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"
           f"  game data ux0:data/sr2: games/Raw_Comparison's files")
     return 0

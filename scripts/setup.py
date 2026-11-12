@@ -8,6 +8,9 @@ Everything that is not a system package goes under extern/ (git-ignored):
     extern/venv/           Python venv made with uv: unicorn, capstone, pefile, Pillow, pyflakes, vulture
     extern/sr2-patcher/    pairomaniac/sr2-patcher (MIT), via scripts/download_patch.py
     extern/sdl3/           SDL3 sources (built later by CMake)
+    extern/psp2-gpucrash-parse/  shoui520/psp2_gpucrash_parse (MIT, pure Python):
+                           reads the PS Vita's GPUCRASH core dumps (a development
+                           tool, never shipped; THIRD_PARTY.md)
     extern/wine/           Wine 10.0, portable wow64 build (Kron4ek/Wine-Builds):
                            runs the original game, no system Wine needed
     extern/wine-prefix/    the disposable Wine prefix of the oracle (audio off)
@@ -82,6 +85,12 @@ SDL3_TAG = "release-3.2.0"
 # the lifter (docs/prior-art.md, design D9). No tags upstream: a commit pin.
 PCRECOMP_URL = "https://github.com/sp00nznet/pcrecomp"
 PCRECOMP_COMMIT = "944e296fbcd7f7b71ccf2a0549c2d620c5719456"
+# psp2_gpucrash_parse (MIT): the PS Vita's psp2core-GPUCRASH-*.psp2dmp read
+# (SGX543 registers, the firmware's pipeline state, threads, modules); its
+# code read before the pin (2026-11-12: Python's standard library only, no
+# network; subprocess only for VitaSDK's objdump/addr2line). Version 0.8.0.
+GPUCRASH_URL = "https://github.com/shoui520/psp2_gpucrash_parse"
+GPUCRASH_COMMIT = "ac2a213bdaa5d17f12e8723c4a3728a401356f22"
 PIP_PACKAGES = ["unicorn", "capstone", "pefile", "Pillow", "pyflakes", "vulture"]
 # The wow64 build runs 32-bit programs without any i386 system library.
 WINE_VERSION = "10.0"
@@ -104,7 +113,8 @@ SYSTEM = {
     "i686-w64-mingw32-gcc": {"apt": "mingw-w64", "dnf": "mingw32-gcc", "pacman": "mingw-w64-gcc"},
 }
 
-COMPONENTS = ["system", "jdk", "ghidra", "venv", "sr2-patcher", "sdl3", "pcrecomp", "wine", "wine-prefix", "game"]
+COMPONENTS = ["system", "jdk", "ghidra", "venv", "sr2-patcher", "sdl3", "pcrecomp", "gpucrash", "wine", "wine-prefix",
+              "game"]
 DEPENDS = {"ghidra": ["jdk"], "wine-prefix": ["wine"], "game": ["sr2-patcher", "venv"]}
 
 ARGS: argparse.Namespace
@@ -537,6 +547,22 @@ def step_pcrecomp() -> None:
            patches=[p.name for p in pcrecomp_patches()])
 
 
+def step_gpucrash() -> None:
+    """The PS Vita's GPU crash dump reader at its pinned commit, run with the
+    venv's Python: extern/venv/bin/python extern/psp2-gpucrash-parse/psp2-gpucrash-parse
+    analyze <dump> (platform/vita/README.md « A crash on the console »)."""
+    dest = EXTERN / "psp2-gpucrash-parse"
+    if (dest / ".git").exists() and git_head(dest) == GPUCRASH_COMMIT and not ARGS.force:
+        log("psp2-gpucrash-parse already at the pinned commit")
+    else:
+        if dest.exists() and not ARGS.dry_run:
+            shutil.rmtree(dest)
+        run(["git", "clone", "--quiet", GPUCRASH_URL, str(dest)])
+        run(["git", "-C", str(dest), "checkout", "--quiet", GPUCRASH_COMMIT])
+    ensure_git_ignored(dest)
+    record("gpucrash", url=GPUCRASH_URL, commit=git_head(dest), license="MIT", path=str(dest))
+
+
 def wine_bin(name: str = "wine") -> Path:
     return EXTERN / "wine" / "bin" / name
 
@@ -620,7 +646,7 @@ def step_game() -> None:
 
 
 STEPS = {"pcrecomp": step_pcrecomp, "system": step_system, "jdk": step_jdk, "ghidra": step_ghidra,
-         "venv": step_venv, "sr2-patcher": step_patcher, "sdl3": step_sdl3,
+         "venv": step_venv, "sr2-patcher": step_patcher, "sdl3": step_sdl3, "gpucrash": step_gpucrash,
          "wine": step_wine, "wine-prefix": step_wine_prefix, "game": step_game}
 
 
@@ -693,6 +719,8 @@ def check() -> int:
         state = patch_series_state(pc)
         report(state == "applied", f"pcrecomp patches applied ({len(pcrecomp_patches())})",
                "" if state == "applied" else f"(working tree: {state})")
+    gc = EXTERN / "psp2-gpucrash-parse"
+    report((gc / ".git").exists() and git_head(gc) == GPUCRASH_COMMIT, "psp2-gpucrash-parse (pinned commit)")
     report(wine_bin().exists(), f"wine {WINE_VERSION}", f"({wine_version()})" if wine_bin().exists() else "")
     report((WINE_PREFIX / "system.reg").exists(), "wine-prefix")
     print("games/:")

@@ -46,19 +46,19 @@ run23 (champ10_1): 15.04 ms a frame, core 0's wait for core 1 p95 0.49 ms. Ranke
 8. Later (owner): the frame pacing (catch-up) rewrite; fewer far objects drawn (a picture
    change, the owner's call).
 
-## The Vita's scratch path crashes the GPU (scratch off by default)
+## The Vita's scratch path: the GPU crash's cause found (scratch off by default)
 
-`scratch=1` (vertices and indices written straight into vitaGL's scratch pool) crashes the GPU in
-release builds at championship race 1's first frames, every time (dumps/vita/*GPUCRASH*, their
-sr2.log). Off by default: draws go as client arrays, vitaGL copies them; the draw merge runs on
-buffers of its own. Known: crashes with `merge_draws=0`, with `arena=0`, and with the lit normals
-on their own buffer object (15d5dd2, reverted); not with `scratch=0`; the diagnostics benches of the
-same code did not crash. Ruled out: the merged draws' size and index bounds, the race's texture
-uploads, the vertex layout cache. Leads: the scratch memory's life against the GPU's lag (2 display
-buffers: a pool slice reused two frames later), vitaGL's packed-stream rule for every mapped draw,
-release-only (LTO, timing) behaviour; a diagnostics build played to the race, then `buffers=3`.
-Before turning scratch back on, the mapped path must interleave the lit normals as the client path
-does (gfx_gl.c draw_now, 48-byte lit vertices): today it puts them after the vertices (wrong).
+`scratch=1` crashed the GPU in release builds at championship race 1's first frames. Read on
+2026-11-12 with extern/psp2-gpucrash-parse (platform/vita/README.md « A crash on the console »):
+both dumps are a BIF fault of the index fetch, « page not mapped », on a page of sr2.elf's data.
+Since the arena (e5f382c) a mapped draw's indices live in ordinary memory, and gfx_gl.c gave them
+to vitaGL through an element buffer, which vitaGL passes to the GPU as it is. Fixed: the indices
+as a client array (vitaGL copies them into GPU memory). Left before `scratch=1` can come back:
+1. The console: a release with `scratch=1` played to championship race 1 and beyond.
+2. The mapped path still puts the lit normals after the vertices in one packed stream (wrong
+   normals, reads past the draw): interleave them as the client path does (draw_now, 48-byte
+   lit vertices) before turning scratch back on.
+3. Then a bench against run23 (scratch saves vitaGL's vertex copy, core 1).
 
 ## The readable layer (D15, docs/readable-layer.md §5)
 

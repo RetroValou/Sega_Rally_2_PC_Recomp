@@ -17,7 +17,7 @@ static double cd_lod_far(double c)
 #ifndef SR2_GAME_HLE_CHECK
     static int pct = -1;
     if (pct < 0) {
-        pct = hal_option("lod_far", 100);
+        pct = hal_option("lod_far", SR2_ENH(100, 200));
         if (pct <= 0)
             pct = 100;
         if (pct != 100)
@@ -34,7 +34,7 @@ static int cd_view_far(void)
 #ifndef SR2_GAME_HLE_CHECK
     static int pct = -1;
     if (pct < 0) {
-        pct = hal_option("view_far", 100);
+        pct = hal_option("view_far", SR2_ENH(100, 150));
         if (pct <= 0)
             pct = 100;
         if (pct != 100)

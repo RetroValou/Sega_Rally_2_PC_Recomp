@@ -16,6 +16,7 @@ check). Local changes to those sources go in `patches/vitagl/<name>-*.patch`.
 
 ```bash
 extern/venv/bin/python scripts/build_vita.py --release --fast-inaccuracy            # to play: build/vita_pkg/sr2.vpk
+extern/venv/bin/python scripts/build_vita.py --release --enhanced                   # to play, the picture enhanced (slower)
 extern/venv/bin/python scripts/build_vita.py --diagnostics --fast-inaccuracy --bench # timed bench: build/vita_pkg/sr2_diag.vpk
 extern/venv/bin/python scripts/build_vita.py --hotprobe --fast-inaccuracy --bench    # the same with every function's time
 ```
@@ -29,6 +30,27 @@ one of its kind. Each kind keeps its objects in its own folder under `build/`
 one; with it (rules.md « --fast-inaccuracy », D13, D14): the Game HLE
 (src/hle/), the lighting and vertex transform on the render thread, the frozen
 scenery, the picture options of `options.txt` (src/dx6/README.md).
+
+`--enhanced` (implies `--fast-inaccuracy`; its objects in `<folder>_enh`, the
+release app): the picture's enhancements on by default, `SR2_ENH(normal,
+enhanced)` in src/hal/hal.h choosing each option's default. Each stays an
+option of `options.txt`, which wins over the build's default:
+
+| Option | Default | `--enhanced` | What |
+|---|---|---|---|
+| `mipmaps` | 0 | 2 | the textures' smaller levels, trilinear: no shimmer far away |
+| `msaa` | 0 | 4 | the display's 4x multisampling: smooth edges |
+| `aniso` | 0 | 1 | anisotropic filtering: the road and walls sharp at a grazing angle (🔶 the sceGxm filter value, platform/vita/hal_vita.c `gl_host_tex_aniso`, not yet checked on the console) |
+| `draw_far` | 100 | 150 | the scenery drawn to 150 % of the game's distances (the game's fog and far plane still apply) |
+| `lod_far` | 100 | 200 | the cars' detailed models to twice the game's distances |
+| `view_far` | 100 | 150 | the cars the game hides far away drawn to 150 % of its threshold |
+
+All touch the picture only: the game's state is the same (arcade's trace with
+the last four on, Linux, traces/en_arcade). They cost GPU time (`msaa`,
+`mipmaps`, `aniso`) and draws (`draw_far`, `lod_far`, `view_far`); the game's
+thread already binds in a race, so this build runs slower than the plain
+release. An `options.txt` written by an earlier build keeps its lines: a line
+uncommented there (`mipmaps=0`, say) still wins.
 
 | File | What |
 |---|---|
@@ -75,8 +97,9 @@ its default (platform/vita/main.c's template lists them), so it changes nothing
 until a line is uncommented; each line set is written to sr2.log as
 `[opt] options.txt: ...`. Set a switch to 0 when a build misbehaves, to tell
 which path is at fault. `scratch` (vertices written straight into vitaGL's
-scratch memory) is **0 by default**: it crashes the GPU in release builds
-(TODO.md). Picture switches of the fast builds (never in exact builds or parity
+scratch memory) is **0 by default**: it crashed the GPU in release builds, a
+cause found and fixed on 2026-11-12, not yet tried on the console (« A crash on
+the console » below). Picture switches of the fast builds (never in exact builds or parity
 checks): `uv_clamp` (a draw whose texture coordinates stay within [0, 1] is
 clamped at the edge: no line from the texture's opposite side at quads'
 borders), `ckey_fix` (colour-keyed textures premultiplied as converted: no dark
@@ -200,6 +223,30 @@ A stall of the game waiting for the render thread is reported in `sr2.log` every
 hand-over's state) and `[gfx] render thread: status...` (what the kernel says:
 status 32 killed, the semaphore it waits on, run clocks growing if it spins). An
 empty file `ux0:data/sr2/port/gfx_thread.off` runs without the render thread.
+
+## A crash on the console
+
+The console writes a core dump to `ux0:data/` (`psp2core-<n>-<title>.psp2dmp`,
+`...-GPUCRASH.psp2dmp` for the GPU's). Copy it with that run's `sr2.log` and the
+`.elf` of the same build. For a GPU crash, `extern/psp2-gpucrash-parse`
+(scripts/setup.py, component `gpucrash`):
+
+```bash
+cd extern/psp2-gpucrash-parse
+../venv/bin/python psp2-gpucrash-parse analyze <dump>.psp2dmp     # the whole report
+../venv/bin/python psp2-gpucrash-parse gpu faults <dump>.psp2dmp  # the fault alone
+```
+
+Read first `FAULT_GROUP_0`: the GPU unit that faulted (`Requestor`), the
+condition (`Page not mapped`) and the GPU address (`GPU virtual page`); then
+`LOADED_MODULES`: an address inside `sr2.elf`'s `rw-` segment is our own data
+(a static buffer: find it with `arm-vita-eabi-nm -S` on the build's ELF, the
+segment's base differing between the ELF and the dump), which the GPU cannot
+read: only vitaGL's pools are mapped for it. The crash of 2026-11-11 read so:
+the index fetch faulted on a page of sr2.elf's data, the indices a `scratch=1`
+draw handed through an element buffer (platform/gl/gfx_gl.c, draw_now).
+`LOADED_MODULES` also lists the console's plugins loaded into the game
+(VitaGrafix and FuckPSSE on the owner's console).
 
 ## Which functions are hot
 

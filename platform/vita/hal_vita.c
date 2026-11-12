@@ -209,8 +209,8 @@ int hal_init(const char *title)
     vglSetupGarbageCollector(0x10000100, SCE_KERNEL_CPU_MASK_USER_2);
     /* `msaa` (options.txt): the display's multisampling (2, 4), the picture
      * then drawn straight on it (gl_host_direct); 0 by default while the
-     * console's speed is short (owner, 2026-11-09) */
-    const int msaa = sr2_vita_option("msaa", 0);
+     * console's speed is short (owner, 2026-11-09), 4 in the enhanced build */
+    const int msaa = sr2_vita_option("msaa", SR2_ENH(0, 4));
     direct = msaa == 2 || msaa == 4;
     /* `buffers` (2): the display's buffers, 2 (at most one
      * picture waiting for the screen: less latency) or 3 (vitaGL's default) */
@@ -543,6 +543,22 @@ void aux_host_wake(void)
     const SceUID s = aux_sema_get();
     if (s >= 0)
         sceKernelSignalSema(s, 1);
+}
+
+/* gl_host.h: the bound texture's minification anisotropic. vitaGL refuses any
+ * GL_TEXTURE_MAX_ANISOTROPY_EXT but 1, so the filter is set in the texture's
+ * sceGxm descriptor, which vitaGL hands out for that (vglGetGxmTexture): its
+ * first control word's two bits 10-11, 0 point and 1 linear, 2 and 3 their
+ * anisotropic forms (🔶: VitaSDK names 2 and 3 MIPMAP_LINEAR and MIPMAP_POINT;
+ * the anisotropic reading is not checked on the console). vitaGL writes the
+ * field again at each glTexParameteri of the filter, an upload and
+ * glGenerateMipmap; gfx_gl.c calls this after the first and forgets a texture's
+ * filters at the other two, so it is set again before the texture is drawn. */
+void gl_host_tex_aniso(void)
+{
+    uint32_t *cw = (uint32_t *)(void *)vglGetGxmTexture(GL_TEXTURE_2D);
+    if (cw)
+        cw[0] |= 2u << 10;
 }
 
 int hal_option(const char *name, int def)

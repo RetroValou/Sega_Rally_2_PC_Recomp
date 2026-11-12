@@ -39,6 +39,15 @@ const char *hal_pad_name(int i);
  * Linux: the environment's SR2_OPT_<NAME>, upper case), or def */
 int hal_option(const char *name, int def);
 
+/* an option's default in a normal build, and in an enhanced one (SR2_ENHANCED:
+ * build_vita.py --enhanced, Linux ENHANCED=1; with the fast builds only): the
+ * picture's enhancements on by default there, each still set by its option */
+#ifdef SR2_ENHANCED
+#define SR2_ENH(normal, enhanced) (enhanced)
+#else
+#define SR2_ENH(normal, enhanced) (normal)
+#endif
+
 /* ---- the sound (M5): one stereo stream of signed 16-bit samples at
  * HAL_AUDIO_RATE. The platform calls mix from its own audio thread for each
  * block it needs (frames: stereo pairs). 0 on success; -1 when there is no

@@ -88,6 +88,25 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   study/findings.md « Finished and superseded TODO items »), answered questions
   moved to study/questions.md's closed table, study/wip.md brought up to date.
 
+## 2026-11-12 evening: `--enhanced`, the GPU crash's cause
+
+- `build_vita.py --enhanced` (owner; implies `--fast-inaccuracy`, folder `<kind>_enh`,
+  the release app): the picture's enhancements on by default through `SR2_ENH(normal,
+  enhanced)` (src/hal/hal.h): `mipmaps` 2, `msaa` 4, `aniso` 1 (new), `draw_far` 150,
+  `lod_far` 200, `view_far` 150; options.txt still wins. Linux: `ENHANCED=1` with `FAST=1`.
+  `aniso`: Linux GL_EXT_texture_filter_anisotropic (16x); the Vita sets the sceGxm
+  descriptor's minification filter to its anisotropic form (vitaGL refuses anisotropy
+  through GL) 🔶 the value not checked on the console. Linux fast build, arcade: defaults
+  identical to lt_arcade (traces/en0_arcade, trace and 5/5 shots); the four options on
+  (SR2_OPT_*), trace identical, shots RMSE 0.010-0.018 (traces/en_arcade). Not built for the
+  Vita as a package (its objects compile, both ways).
+- The Vita's GPU crash with `scratch=1` read with psp2_gpucrash_parse (new in extern/,
+  setup.py `gpucrash`, THIRD_PARTY.md): the index fetch faulted on sr2.elf's data; gfx_gl.c
+  handed ordinary-memory indices through an element buffer, which vitaGL gives the GPU as
+  is. Fixed (client-array indices); scratch stays 0 until the console says (TODO.md).
+- Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
+  console): to keep in mind for any odd behaviour on the console.
+
 ## On the card
 
 Vita packages of bce674b on the card's root (sha256 checked): sr2.vpk a8c6706f…

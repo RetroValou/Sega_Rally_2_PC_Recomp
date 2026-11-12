@@ -203,6 +203,22 @@ const char *gl_host_program_path(void)        /* gl_host.h: none unless SR2_PROG
     return p && *p ? p : NULL;
 }
 
+/* gl_host.h: GL_EXT_texture_filter_anisotropic at the context's maximum, when
+ * it has the extension (a missing one leaves the filter as it was) */
+void gl_host_tex_aniso(void)
+{
+    static float max = -1.0f;
+    if (max < 0.0f) {
+        const char *ext = (const char *)glGetString(GL_EXTENSIONS);
+        max = 0.0f;
+        if (ext && strstr(ext, "GL_EXT_texture_filter_anisotropic"))
+            glGetFloatv(0x84FF, &max);          /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */
+        fprintf(stderr, "[gfx] anisotropic filtering: %s (%.0fx)\n", max > 1.0f ? "the GL extension" : "not available", max);
+    }
+    if (max > 1.0f)
+        glTexParameterf(GL_TEXTURE_2D, 0x84FE, max);   /* GL_TEXTURE_MAX_ANISOTROPY_EXT */
+}
+
 int gl_host_direct(void)                      /* gl_host.h: the framebuffer object, unless SR2_GL_DIRECT=1 (a test) */
 {
     static int d = -1;
