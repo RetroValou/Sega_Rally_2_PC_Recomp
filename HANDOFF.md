@@ -103,7 +103,10 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 - The Vita's GPU crash with `scratch=1` read with psp2_gpucrash_parse (new in extern/,
   setup.py `gpucrash`, THIRD_PARTY.md): the index fetch faulted on sr2.elf's data; gfx_gl.c
   handed ordinary-memory indices through an element buffer, which vitaGL gives the GPU as
-  is. Fixed (client-array indices); scratch stays 0 until the console says (TODO.md).
+  is. Fixed (client-array indices). The same path's lit normals (after the vertices, read as
+  one packed stream: wrong normals, reads past the draw) fixed too: GPU-lit draws leave it for
+  the interleaved client path. Vita objects compile; the path cannot run on Linux; scratch
+  stays 0 until the console says (TODO.md).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
 

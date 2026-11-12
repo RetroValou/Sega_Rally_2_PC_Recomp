@@ -794,7 +794,12 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         gc.cullface = s->cull;
     }
 #ifdef __vita__
-    if (mapped) {
+    /* A draw lit by the GPU (L) never takes this path: its normals cannot sit
+     * after the vertices in the same buffer (vitaGL reads both as one packed
+     * stream at the vertex's stride, the normals' offset cut to 16 bits:
+     * wrong normals, reads past the draw). It goes on to the interleaved
+     * 48-byte vertices below, as with scratch=0. */
+    if (mapped && !L) {
         static GLuint vb;
         if (!vb)
             glGenBuffers(1, &vb);
@@ -807,9 +812,6 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, sizeof *v, OFF(u));
         p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, sizeof *v, OFF(fog));
 #undef OFF
-        if (L)                                  /* in the same memory, after the vertices */
-            p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float),
-                                    (const void *)((const char *)L->normals - (const char *)v));
         glBindBuffer(GL_ARRAY_BUFFER, 0);       /* the attributes keep it; other draws use client arrays */
         /* The indices as a client array, never through an element buffer: with
          * one bound, vitaGL hands our pointer to sceGxmDraw as it is (draw.c
@@ -822,8 +824,6 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
         else
             glDrawArrays(MODE[prim], 0, nv);
-        if (L)
-            p_glDisableVertexAttribArray(A_NRM);
         return;
     }
 #else

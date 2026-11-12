@@ -53,12 +53,14 @@ run23 (champ10_1): 15.04 ms a frame, core 0's wait for core 1 p95 0.49 ms. Ranke
 both dumps are a BIF fault of the index fetch, « page not mapped », on a page of sr2.elf's data.
 Since the arena (e5f382c) a mapped draw's indices live in ordinary memory, and gfx_gl.c gave them
 to vitaGL through an element buffer, which vitaGL passes to the GPU as it is. Fixed: the indices
-as a client array (vitaGL copies them into GPU memory). Left before `scratch=1` can come back:
-1. The console: a release with `scratch=1` played to championship race 1 and beyond.
-2. The mapped path still puts the lit normals after the vertices in one packed stream (wrong
-   normals, reads past the draw): interleave them as the client path does (draw_now, 48-byte
-   lit vertices) before turning scratch back on.
-3. Then a bench against run23 (scratch saves vitaGL's vertex copy, core 1).
+as a client array (vitaGL copies them into GPU memory). The mapped path's other fault, the lit
+normals after the vertices in one packed stream (wrong normals, reads past the draw), fixed the
+same day: a draw lit by the GPU no longer takes it (the 48-byte interleaved client path, as with
+scratch=0). Left before `scratch=1` can come back (neither fix can run on Linux: the path is
+the Vita's only):
+1. The console: a release with `scratch=1` played to championship race 1 and beyond, the
+   cars' colours checked (championship race 2, snow).
+2. Then a bench against run23 (scratch saves vitaGL's vertex copy on core 1, lit draws aside).
 
 ## The readable layer (D15, docs/readable-layer.md §5)
 
