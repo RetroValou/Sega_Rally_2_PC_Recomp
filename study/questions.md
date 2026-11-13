@@ -48,3 +48,13 @@ course_lod line in the log), but the check build's dispatcher counts 0 calls ove
 and champ10_1 (traces/crc4_*), though its address is in game_hle.h and the lift was rebuilt.
 Its sibling 0x47bdb0 is counted. Either the check build's scenes take the other pass, or the
 entry hook is not reached; to find before its check can be claimed.
+
+**2026-11-13, later (partly answered) 🔶**: after the whole exe lift of the check build was
+rebuilt (game_hle.h changed: the frame gate), 0x47b8b0 is dispatched there (~9 400 calls over
+SALU and champ10_1, traces/pk2_*): the earlier check build's lift objects most likely predated
+its address in the list (platform/linux's Makefile rebuilds the lift when game_hle.h changes,
+not when the build's flags do). Run twice by the check (native, then lifted), the lifted pass
+spun forever in sub_0047B8B0 (perf of the hung process: 99.98 %) at a race's load, SALU frame
+1335, champ10_1 1429; it is now trace-only in the check build, as its siblings 0x47b470 and
+0x47bdb0 (exe_hle.c HLE_TRACE_ONLY_VAS). Why the second pass loops (the nodes the first one
+linked, deduced) is not read; its proof stays the fast build's traces and shots.

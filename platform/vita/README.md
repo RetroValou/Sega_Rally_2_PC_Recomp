@@ -110,8 +110,9 @@ borders), `ckey_fix` (colour-keyed textures premultiplied as converted: no dark
 halo at their edges), `mipmaps` (2 trilinear, 1 nearest level, 0 none; **0 by
 default on the Vita** while its speed is short) and `msaa` (2 or 4; **0 by
 default** for the same reason).
-`catchup` (the catch-up of late frames) is **2, smooth**, by default (since 2026-11-13, the
-frame gate in C: docs/game/hle/exe/gate.md): a frame a little late is repaid by the next ones,
+`catchup` (the catch-up of late frames) is **2, smooth**, by default in the release (since
+2026-11-13, the frame gate in C: docs/game/hle/exe/gate.md; **0** in the diagnostics, bench and
+hot-probe apps, owner): a frame a little late is repaid by the next ones,
 a step is skipped only when a whole step is lost. `catchup=1` is the game's own (a frame a
 little late is shown twice: the 30 fps flicker); `catchup=0` draws every step and a slow frame
 slows the game (platform/common/harness.c). The log's last `[harness] gate:` lines say how many

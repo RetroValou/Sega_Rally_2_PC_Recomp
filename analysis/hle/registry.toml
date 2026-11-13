@@ -769,6 +769,42 @@ weight   = "run13: 0.11 ms a frame incl (race windows)"
 gain     = ""
 
 [[routine]]
+key      = "exe_424e90"
+va       = 0x424e90
+module   = "exe"
+origin   = "game"
+file     = "exe/particles.c"
+spec     = "exe/particles.md"
+name     = "particles_update"
+what     = "the particles' step: 20 blocks of 40 nodes (0x54 bytes); a live node moved, its height shaken by the RNG, its velocity damped and its fall added, its size shrunk to a floor, its alpha from the size, its life counted down; a block with no live node let go"
+inlines  = ["0x46b6f0", "0x46b610", "0x424b80", "0x488630"]
+kernel   = ""
+core     = 0
+core_why = "draws the RNG once per live node (state 0x4cdc20, shared with the game's logic): stays on the game's thread"
+declines = "called with a real return address (never seen)"
+check    = "arcade 13 812, SALU 10 776, champ10_1 21 238 calls: 0 differ (2026-11-13, traces/wk_arcade, pk2_*); fast arcade, SALU, champ10_1 traces and shots identical to gf_*, gate 1 (traces/pf_*)"
+weight   = "run41 (champ10_1, hot probe): 48 us own, 72 us incl a frame, under the step only"
+gain     = "PC, SALU, the same fast build with SR2_HLE_SKIP: 41 samples of its lifted own code against 14 (+5 entry) for the routine with its callees (perf, 2026-11-13); console not measured"
+
+[[routine]]
+key      = "exe_453d20"
+va       = 0x453d20
+module   = "exe"
+origin   = "game"
+file     = "exe/weather.c"
+spec     = "exe/weather.md"
+name     = ""
+what     = "the falling particles' step: each view's camera copied (0x4540c0 lifted), a set of 0x20-byte items drifted by two RNG draws each, moved and wrapped under the floor (the 3D device locked around it), a set of 0x60-byte items moved and wrapped, their trails reset"
+inlines  = ["0x46b610", "0x46b6f0"]
+kernel   = ""
+core     = 0
+core_why = "draws the RNG twice an item (state 0x4cdc20, shared with the game's logic) and calls lifted code: stays on the game's thread"
+declines = "called with a real return address (never seen)"
+check    = "arcade 13 812, SALU 10 776, champ10_1 21 238 calls: 0 differ (2026-11-13, traces/wk_*); fast arcade, SALU, champ10_1 traces and shots identical to gf_*, gate 1 (traces/wf_*)"
+weight   = "run41 (champ10_1, hot probe): 81 us own, 243 us incl a frame, under the step only; the RNG user with the most own time"
+gain     = "PC, champ10_1, the same fast build with SR2_HLE_SKIP (perf): lifted 274 own + 50 in 0x46b610 + ~41 in 0x46b6f0 samples against 83 (+7 entry) for the routine with its callees, ~4x (2026-11-13); console not measured"
+
+[[routine]]
 key      = "exe_454cf0"
 va       = 0x454cf0
 module   = "exe"

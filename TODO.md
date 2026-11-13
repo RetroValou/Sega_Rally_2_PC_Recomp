@@ -68,7 +68,9 @@ Ranked; none started.
 8. ~~The frame pacing (catch-up) rewrite~~ (done 2026-11-13: the gate in C, `catchup=2` smooth
    by default; docs/game/hle/exe/gate.md). Left: the owner's eye in play on the console
    (`catchup=2` against `1`); the steps' own cost (each catch-up step is one: ~3.4 ms on the
-   console, flat; study/vita-optimisation.md « Core 0 and the catch-up steps »). Fewer far objects
+   console, flat; study/vita-optimisation.md « Core 0 and the catch-up steps »). The RNG users as
+   Game HLE (owner): 0x453d20 and 0x424e90 done; next 0x404120 (1 047 instructions, 37 µs own),
+   0x4247a0 (15 µs), 0x417bd0's own part. Fewer far objects
    drawn (a picture change, the owner's call).
 
 ## vitaGL: how we use it (owner, 2026-11-13)

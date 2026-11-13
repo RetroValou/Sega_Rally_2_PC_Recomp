@@ -56,6 +56,11 @@ static int tls_per_thread(void)
 #else
 #define ENH_S(normal, enhanced) normal
 #endif
+#if defined(SR2_PROF) || defined(SR2_HOTPROBE) || defined(SR2_BENCH)
+#define CATCHUP_S "0"                   /* the measuring apps: every step drawn (harness.c) */
+#else
+#define CATCHUP_S "2"
+#endif
 static void options_template(void)
 {
     FILE *f = fopen(PORT_DIR "/options.txt", "rb");
@@ -69,7 +74,7 @@ static void options_template(void)
           "# Each is shown at its default.\n"
           "#\n"
           "# vsync=" VSYNC_S "            the picture waits for the screen's refresh (0: no wait, may tear; off in the diagnostics apps)\n"
-          "# catchup=2          the catch-up of late frames: 2 smooth (a little late costs no picture), 1 the game's own (a frame a little late shown twice: 30 fps), 0 none (a late frame slows the game)\n"
+          "# catchup=" CATCHUP_S "          the catch-up of late frames: 2 smooth (a little late costs no picture), 1 the game's own (a frame a little late shown twice: 30 fps), 0 none (a late frame slows the game)\n"
           "# sound=1            0: no sound\n"
           "# sema=1             0: plain sleeps between the game and render threads\n"
           "# shader_variants=1  0: one shader for every case (slower)\n"

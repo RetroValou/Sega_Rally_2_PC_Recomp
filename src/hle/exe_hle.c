@@ -16,8 +16,10 @@
  * code calls lifted code whose writes the check cannot undo (the terrain's caller); the race
  * frame's relays (exe/raceframe.c), because checking them would run every routine under them
  * lifted (the check's nested calls decline) and the frame's tasks twice; the course's
- * collection reset (exe/course.c 0x47b470), which deletes last frame's nodes: twice, a double free */
-#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u, 0x0047B470u, 0x0047BDB0u
+ * collection reset (exe/course.c 0x47b470), which deletes last frame's nodes: twice, a double free;
+ * the collection 0x47b8b0: run twice, the lifted pass loops on the nodes the native one linked
+ * (SALU and champ10_1 hung there, 2026-11-13, once the check build's lift was rebuilt) */
+#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u, 0x0047B470u, 0x0047BDB0u, 0x0047B8B0u
 #include "hle_common.h"
 #include "gfx_native.h"
 #include "work.h"
@@ -42,6 +44,7 @@
 #include "exe/view.c"
 #include "exe/raceframe.c"
 #include "exe/course.c"
+#include "exe/weather.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -89,6 +92,8 @@ static const hle_entry hle_table[] = {
     {0x004810B0u, hle_4810b0, sub_004810B0},
     {0x00454CF0u, hle_454cf0, sub_00454CF0},
     {0x00425170u, hle_425170, sub_00425170},
+    {0x00424E90u, hle_424e90, sub_00424E90},
+    {0x00453D20u, hle_453d20, sub_00453D20},
     {0x0044C430u, hle_44c430, sub_0044C430},
     {0x00418F30u, hle_418f30, sub_00418F30},
 };

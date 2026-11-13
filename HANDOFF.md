@@ -40,7 +40,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   `traces/lt_*`, `cl_*`, `r3_*`).
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
   (lighter calls) the last, in every build.
-- **Game HLE**: 46 of 80 routines (43 game, 3 sr2-patcher), fast builds only;
+- **Game HLE**: 64 of 80 routines, fast builds only;
   `analysis/hle/registry.toml`, src/hle/README.md. Readable kernels in
   src/game/: the matrix, the terrain, the colour fade, the strip, the sprites.
 - **The PS Vita** (study/vita-optimisation.md): two apps (`build_vita.py`:
@@ -228,6 +228,17 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   No single step routine is worth a slot for the catch-up; the gate was the cause.
 - **Fast shot baselines**: gf_arcade, gf_replay_salu, gf_champ10_1 replace lt_*'s shots (87e1840's
   GL_CLAMP_TO_EDGE, RMSE 0.0004-0.003 at textured edges); lt_*'s traces still hold.
+
+## 2026-11-13 evening: the RNG users as Game HLE (owner)
+
+- The generator's users (study/log/2026-11-13.md): all under the step; heaviest 0x453d20, then
+  0x424e90, 0x404120, 0x4247a0. **Game HLE 64 of 80**: exe 0x424e90 `particles_update` and
+  0x453d20 (falling particles, docs/game/hle/exe/weather.md), both checked 0 differ, fast traces
+  and shots identical to gf_*, gate 1; PC perf ~2x and ~4x less. Console gain: tens of µs a step.
+- `SR2_HLE_SKIP=<va>` measures one routine on and off in one build. The check build's hang at a
+  race's load (0x47b8b0 run twice) fixed: trace-only (question #31).
+- `catchup` default: 2 in the release, 0 in the diagnostics, bench and hot-probe apps (owner).
+- The console's screen reports 59.9401 Hz; the owner takes it as 60 Hz (no clock scaling).
 
 ## On the card
 

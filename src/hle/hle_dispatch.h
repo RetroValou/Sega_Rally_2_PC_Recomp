@@ -46,11 +46,27 @@ static inline int hle_trace_only(uint32_t va)
  * routines the scan was 1.5 % of the game thread's instructions, the PC's perf count of
  * 2026-11-11); the same routine either way */
 #define HLE_SLOT(va) (((uint32_t)(va) * 2654435761u) >> 24)
+/* SR2_HLE_SKIP=<va>[,<va>...] (a measurement, never a setting): those routines left out of the
+ * table when the module loads, so their lifted code runs; the same build measured with and
+ * without one routine (rules.md « Game HLE »: each is measured) */
+static int hle_skipped(uint32_t va, const char *module)
+{
+    const char *e = getenv("SR2_HLE_SKIP");
+    for (; e && *e; e += strcspn(e, ","), e += *e == ',') {
+        if ((uint32_t)strtoul(e, NULL, 16) == va) {
+            fprintf(stderr, "[hle] %s 0x%08x left to the lifted code (SR2_HLE_SKIP)\n", module, va);
+            return 1;
+        }
+    }
+    return 0;
+}
 #define HLE_DISPATCH(name, module)                                              \
     static const hle_entry *hle_slot_[256];                                     \
     __attribute__((constructor)) static void hle_slots_make_(void)              \
     {                                                                           \
         for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0]; i++) { \
+            if (hle_skipped(hle_table[i].va, module))                           \
+                continue;                                                       \
             uint32_t k = HLE_SLOT(hle_table[i].va);                             \
             while (hle_slot_[k])                                                \
                 k = (k + 1) & 255;                                              \

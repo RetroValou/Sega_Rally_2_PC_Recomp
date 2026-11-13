@@ -71,8 +71,8 @@ proof = "called by pad_update when replaying; hook counter advances with it (29 
 addr = 0x424e90
 name = "particles_update"
 kind = "function"
-what = "moves 20 particles of 0x28 bytes at this+0x440, adds (randf()-0.5)*k; its RNG use depends on frame pacing"
-proof = "verify_facts (vtable pointer at 0x49b4e0); hook logcalls: extra randf calls from 0x424edb at 4x clock"
+what = "the particles' step: 20 block pointers at this+0x440, each 40 nodes of 0x54 bytes from its +0x1c; each live node (+0x50 == 1) moved and its height shaken by randf (0x424edb); its RNG use depends on frame pacing"
+proof = "verify_facts (vtable pointer at 0x49b4e0); hook logcalls: extra randf calls from 0x424edb at 4x clock; the loops read on the patched exe 2026-11-13 (corrected: was '20 particles of 0x28 bytes'), checked by its Game HLE routine (GAMEHLE=check, registry exe_424e90)"
 
 [[symbol]]
 addr = 0x4d64bc

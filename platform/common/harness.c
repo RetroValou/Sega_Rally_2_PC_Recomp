@@ -128,6 +128,13 @@ static void c_QueryPerformanceFrequency(void)
 #else
 #define CATCHUP_DEF 1
 #endif
+/* the default where the gate is in C: smooth in the release (and Linux), none in the measuring
+ * builds (owner, 2026-11-13: the diagnostics, bench and hot-probe apps measure every step drawn) */
+#if defined(SR2_PROF) || defined(SR2_HOTPROBE) || defined(SR2_BENCH)
+#define CATCHUP_GATE_DEF 0
+#else
+#define CATCHUP_GATE_DEF 2
+#endif
 /* the gate in C (src/hle/exe/gate.c, SR2_GATE builds), absent otherwise */
 extern int sr2_gate_pacing __attribute__((weak));
 extern uint32_t sr2_gate_debt __attribute__((weak));
@@ -166,7 +173,7 @@ static uint64_t game_clock(void)
     static uint32_t sim_ebx;            /* SR2_PACE_SIM: the steps already slept for in this frame */
     if (spin < 0) {
         spin = getenv("SR2_GATE_SPIN") && atoi(getenv("SR2_GATE_SPIN")) != 0;
-        catchup = hal_option("catchup", &sr2_gate_pacing ? 2 : CATCHUP_DEF);
+        catchup = hal_option("catchup", &sr2_gate_pacing ? CATCHUP_GATE_DEF : CATCHUP_DEF);
         if (catchup < 0 || catchup > 2 || (catchup == 2 && !&sr2_gate_pacing))
             catchup = 1;
         if (&sr2_gate_pacing)           /* lockstep keeps the game's pacing (sr2_harness_start too) */
