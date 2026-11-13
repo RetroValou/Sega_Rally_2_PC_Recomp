@@ -79,9 +79,12 @@ In order:
    index scan, no copy). To check first: how the vertex program gets our layout in that mode.
    Against the scratch crashes (above): no reuse before 8 frames, indices in the same mapped
    memory. If it works, 2b (static_vbo) is no longer needed.
-3. **vitaGL make flags**, each A/B: HAVE_CUSTOM_HEAP=1; CIRCULAR_POOL_SPEEDHACK=1 (carefully).
+3. **vitaGL make flags**, each A/B: HAVE_CUSTOM_HEAP=1 (in the profiles since 2026-11-13, to bench
+   against run33); CIRCULAR_POOL_SPEEDHACK=1 (carefully: one ring wrapping with no GPU sync).
    Not SINGLE_THREADED_GC: core 2 is nearly idle, the GC belongs there.
-4. **Enhanced build**: HAVE_ACCURATE_MSAA (per-FBO MSAA, new in e1473ff) to cut MSAA 4x's GPU cost;
+4. **Enhanced build**: HAVE_ACCURATE_MSAA (per-FBO MSAA, new in e1473ff): not taken (owner,
+   2026-11-13: only if the gain is real): race frames are drawn straight on the display, only the
+   menus' framebuffer object would lose its multisampling;
    shaders compiled at low precision (`vglUseLowPrecision`, vitaShaRK's unsafe optimisation in
    `vglSetupRuntimeShaderCompiler`), checked on the picture (far geometry may shimmer).
 5. **The scratch path retried, vertices only**: the abandoned scratch path (below) used
@@ -89,6 +92,9 @@ In order:
    kept pointers into that memory; the crashes were in the index fetch. The same API used for
    vertices alone, triangles unfolded as they are written and drawn with `glDrawArrays` (no
    index on the GPU side), is the form to try, behind an option, after item 2 or instead of it.
+   **Written 2026-11-13**: option `vscratch` (gfx_gl.c vscratch_draw), Linux arcade and
+   champ10_1 traces and shots identical with it on; to bench on the console (owner: if it works,
+   item 2 next).
 
 ## Crashes still open on the console: the scratch path, abandoned (owner, 2026-11-12)
 

@@ -178,6 +178,27 @@ const char *gl_host_program_path(void)        /* gl_host.h: none unless SR2_PROG
     return p && *p ? p : NULL;
 }
 
+/* gl_host.h vscratch: a heap block reused at each draw, which gfx_gl.c hands to glBufferData
+ * (the GL copies it: the Vita's no-copy is not reproduced, only the path and its unfolding) */
+void *gl_host_vscratch(size_t n)
+{
+    static void *b;
+    static size_t cap;
+    if (n > cap) {
+        void *nb = realloc(b, n);
+        if (!nb)
+            return NULL;
+        b = nb, cap = n;
+    }
+    return b;
+}
+
+int gl_host_vscratch_bind(void *p)
+{
+    (void)p;
+    return 0;
+}
+
 /* gl_host.h: GL_EXT_texture_filter_anisotropic at the context's maximum, when
  * it has the extension (a missing one leaves the filter as it was) */
 void gl_host_tex_aniso(void)

@@ -50,6 +50,16 @@ int gl_host_direct(void);
  * maximum; the Vita: vitaGL takes no anisotropy through GL, so the texture's
  * sceGxm descriptor (vglGetGxmTexture) gets the anisotropic filter. */
 void gl_host_tex_aniso(void);
+/* `vscratch` (fast builds, 2026-11-13): a draw's vertices written once into memory the GPU
+ * reads in place, then drawn with glDrawArrays. gl_host_vscratch(n) gives n bytes of it for
+ * this draw only (NULL: the client-array path); gl_host_vscratch_bind(p) makes them the
+ * bound GL_ARRAY_BUFFER's contents and returns 1, or returns 0 and gfx_gl.c gives them to
+ * glBufferData. The Vita: vitaGL's per-frame data pool (vglAllocFromScratch: one slice a
+ * display buffer, reused when that buffer comes back) and vglBufferData (the buffer points
+ * at it, no copy). Linux: a heap block, glBufferData (the same path, so the shots check the
+ * unfolding). */
+void *gl_host_vscratch(size_t n);
+int gl_host_vscratch_bind(void *p);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);

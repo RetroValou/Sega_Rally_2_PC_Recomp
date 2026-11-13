@@ -561,6 +561,17 @@ void gl_host_tex_aniso(void)
         cw[0] |= 2u << 10;
 }
 
+void *gl_host_vscratch(size_t n)               /* gl_host.h: vitaGL's data pool */
+{
+    return vglAllocFromScratch(n);
+}
+
+int gl_host_vscratch_bind(void *p)              /* the bound buffer points at it */
+{
+    vglBufferData(GL_ARRAY_BUFFER, p);
+    return 1;
+}
+
 int hal_option(const char *name, int def)
 {
     return sr2_vita_option(name, def);

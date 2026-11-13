@@ -66,6 +66,7 @@ PROFILES = {
         "HAVE_SHADER_CACHE": "1",         # the two shaders compiled once, cached on ux0:
         "TEXTURES_SPEEDHACK": "1",        # gfx_gl.c never calls glTexSubImage*
         "INDICES_SPEEDHACK": "1",         # 16-bit indices only (GL_UNSIGNED_SHORT), no instancing
+        "HAVE_CUSTOM_HEAP": "1",          # vitaGL's own allocator for its pools (owner, 2026-11-13: to bench)
     },
     # the release flags + vitaGL's profile (every 30 frames: the draws' time,
     # the wait for the display queue) printed through LOG_ERRORS's channel;
@@ -79,6 +80,7 @@ PROFILES = {
         "INDICES_SPEEDHACK": "1",
         "HAVE_PROFILING": "1",
         "LOG_ERRORS": "1",
+        "HAVE_CUSTOM_HEAP": "1",
     },
     "debug": {
         "LOG_ERRORS": "1",                # GL errors through sceClibPrintf
