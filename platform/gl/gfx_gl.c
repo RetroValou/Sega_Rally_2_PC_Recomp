@@ -598,53 +598,48 @@ static void static_reap(void)                   /* batch.c flush_held, at its en
 #endif
 
 #ifdef SR2_FAST_INACCURACY
-/* `vscratch` (options.txt, off by default; 2026-11-13): a draw's vertices written once, in the
- * order its indices give, into memory the GPU reads in place (gl_host_vscratch: the Vita's
- * per-frame data pool of vitaGL), bound as a buffer object's contents and drawn with
- * glDrawArrays: vitaGL copies neither vertices nor indices. The order of the indices is kept,
- * so strips and fans draw as before. Not taken (the client arrays as before) for a draw over
- * vitaGL's 0xC000 vertices of glDrawArrays, or one whose index goes past its vertices. The
- * abandoned scratch path (TODO.md) put the indices there too and kept pointers into that memory
- * across held draws: neither is done here, the memory is written right before its one draw. */
-static int vscratch_on(void)
+/* `ring` (options.txt, off by default; 2026-11-13): a draw's vertices and indices copied as they
+ * are, each in one block, into memory the GPU reads in place (gl_host_ring: the Vita's ring of
+ * 8 frame slices), bound as two buffer objects' contents and drawn with glDrawElements from
+ * them: vitaGL then copies nothing and scans no index (both arrays are buffer objects). Not
+ * taken (the client arrays as before) when the frame's slice is full. Replaces `vscratch`
+ * (run35: vitaGL's pool is uncached, and unfolding the indices wrote more). */
+static int ring_on(void)
 {
     static int on = -1;
     if (on < 0) {
-        on = hal_option("vscratch", 0) != 0;
-        fprintf(stderr, "[gfx] vertices %s\n", on ? "written once where the GPU reads them, drawn with glDrawArrays (vscratch)"
-                                                 : "as client arrays (vscratch=0, the default)");
+        on = hal_option("ring", 0) != 0;
+        fprintf(stderr, "[gfx] vertices %s\n", on ? "copied into a ring the GPU reads in place (ring)" : "as client arrays (ring=0, the default)");
     }
     return on;
 }
 
-static int vscratch_draw(int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, GLsizei vs, int lit)
+static int ring_draw(int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, GLsizei vs, int lit)
 {
     static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
-    static GLuint sbuf;
-    static unsigned long n_draws, n_verts;
-    const int n = idx ? ni : nv;
-    if (!vscratch_on() || !v || n <= 0 || n > 0xC000)
+    static GLuint rvb, rib;
+    static unsigned long n_draws;
+    if (!ring_on() || !v || nv <= 0 || (idx && ni <= 0))
         return 0;
-    const size_t bytes = (size_t)n * (size_t)vs;
-    uint8_t *d = (uint8_t *)gl_host_vscratch(bytes);
-    if (!d)
+    const size_t vb = (size_t)nv * (size_t)vs, ib = idx ? (size_t)ni * 2 : 0;
+    void *pv = gl_host_ring(vb);
+    if (!pv)
         return 0;
-    const uint8_t *src = (const uint8_t *)(const void *)v;
-    if (idx) {
-        const size_t w = (size_t)vs / 4;        /* 9 or 12 words a vertex */
-        uint32_t *o = (uint32_t *)(void *)d;
-        for (int k = 0; k < ni; k++, o += w) {
-            if (idx[k] >= (unsigned)nv)
-                return 0;                       /* the client arrays draw it as before */
-            memcpy(o, src + (size_t)idx[k] * (size_t)vs, (size_t)vs);
+    memcpy(pv, v, vb);
+    if (!rvb)
+        p_glGenBuffers(1, &rvb), p_glGenBuffers(1, &rib);
+    p_glBindBuffer(GL_ARRAY_BUFFER, rvb);
+    if (!gl_host_ring_bind(GL_ARRAY_BUFFER, pv))
+        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vb, pv, GL_STREAM_DRAW);
+    void *pi = NULL;
+    if (idx) {                                  /* after the vertices' bind: Linux reuses one block */
+        pi = gl_host_ring(ib);
+        if (!pi) {
+            p_glBindBuffer(GL_ARRAY_BUFFER, 0);
+            return 0;                           /* the client arrays (they set their own pointers) */
         }
-    } else
-        memcpy(d, src, bytes);
-    if (!sbuf)
-        p_glGenBuffers(1, &sbuf);
-    p_glBindBuffer(GL_ARRAY_BUFFER, sbuf);
-    if (!gl_host_vscratch_bind(d))
-        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)bytes, d, GL_STREAM_DRAW);
+        memcpy(pi, idx, ib);
+    }
 #define OFF(f) ((const void *)offsetof(hal_vertex, f))
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, OFF(x));
     p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, OFF(diffuse));
@@ -655,12 +650,19 @@ static int vscratch_draw(int prim, const hal_vertex *v, int nv, const uint16_t *
     if (lit)
         p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, (const void *)offsetof(hal_lit_vertex, n));
     p_glBindBuffer(GL_ARRAY_BUFFER, 0);         /* the attributes keep it */
-    glDrawArrays(MODE[prim], 0, n);
+    if (idx) {
+        p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, rib);
+        if (!gl_host_ring_bind(GL_ELEMENT_ARRAY_BUFFER, pi))
+            p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)ib, pi, GL_STREAM_DRAW);
+        glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
+        p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    } else
+        glDrawArrays(MODE[prim], 0, nv);
     if (lit)
         p_glDisableVertexAttribArray(A_NRM);
-    n_draws++, n_verts += (unsigned long)n;
+    n_draws++;
     if (!(n_draws & (n_draws - 1)) && n_draws >= 1024)
-        fprintf(stderr, "[gfx] vscratch: %lu draws, %lu vertices written\n", n_draws, n_verts);
+        fprintf(stderr, "[gfx] ring: %lu draws\n", n_draws);
     return 1;
 }
 #endif
@@ -875,7 +877,7 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     }
 #endif
 #ifdef SR2_FAST_INACCURACY
-    if (vscratch_draw(prim, v, nv, idx, ni, vs, L != NULL))
+    if (ring_draw(prim, v, nv, idx, ni, vs, L != NULL))
         return;
 #endif
     const hal_lit_vertex *lv = (const hal_lit_vertex *)(const void *)v;

@@ -96,6 +96,12 @@ In order:
    champ10_1 traces and shots identical with it on. **Console run35: no crash, but slower**
    (core 1 draw +2 to +2.7 ms): vitaGL's pool is uncached memory, small stores to it are slow.
    Item 2 must write cached memory and clean its range from the data cache before the draw.
+   **Replaced 2026-11-13 by option `ring`** (gfx_gl.c ring_draw, hal_vita.c): a draw's vertices
+   and indices copied as they are into a ring of 8 frame slices, bound by vglBufferData, drawn
+   by glDrawElements from both buffers (vitaGL copies nothing, scans no index). ring=1 the
+   newlib heap (cached; user mode has no dcache clean, vitaGL itself relies on its GPU memory
+   in that heap being seen), ring=2 an uncached block. Linux ring=1: traces and shots identical
+   (traces/ring_*). To bench: ring=1, then ring=2 if the picture breaks.
 
 ## Crashes still open on the console: the scratch path, abandoned (owner, 2026-11-12)
 

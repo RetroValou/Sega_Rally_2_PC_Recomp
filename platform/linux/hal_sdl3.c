@@ -178,12 +178,18 @@ const char *gl_host_program_path(void)        /* gl_host.h: none unless SR2_PROG
     return p && *p ? p : NULL;
 }
 
-/* gl_host.h vscratch: a heap block reused at each draw, which gfx_gl.c hands to glBufferData
- * (the GL copies it: the Vita's no-copy is not reproduced, only the path and its unfolding) */
-void *gl_host_vscratch(size_t n)
+/* gl_host.h ring: a heap block reused at each call, which gfx_gl.c hands to glBufferData at
+ * once (the GL copies it: the Vita's no-copy is not reproduced, only the path). On with
+ * SR2_OPT_RING=1 or 2, as the Vita's option. */
+void *gl_host_ring(size_t n)
 {
+    static int on = -1;
     static void *b;
     static size_t cap;
+    if (on < 0)
+        on = hal_option("ring", 0) != 0;
+    if (!on)
+        return NULL;
     if (n > cap) {
         void *nb = realloc(b, n);
         if (!nb)
@@ -193,10 +199,14 @@ void *gl_host_vscratch(size_t n)
     return b;
 }
 
-int gl_host_vscratch_bind(void *p)
+int gl_host_ring_bind(unsigned target, void *p)
 {
-    (void)p;
+    (void)target, (void)p;
     return 0;
+}
+
+void gl_host_ring_frame(void)
+{
 }
 
 /* gl_host.h: GL_EXT_texture_filter_anisotropic at the context's maximum, when

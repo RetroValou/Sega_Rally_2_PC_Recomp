@@ -3,12 +3,14 @@
  * No keys: the game reads the pad through the target's xinput patch. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <malloc.h>
 #include <string.h>
 #include <psp2/audioout.h>
 #include <psp2/ctrl.h>
 #include <psp2/io/stat.h>
 #include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/gxm.h>
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
 #include "gl_host.h"
@@ -424,6 +426,7 @@ static void mem_report(void)
 void gl_host_swap(void)
 {
     vglSwapBuffers(GL_FALSE);
+    gl_host_ring_frame();
     mem_report();
 }
 
@@ -561,15 +564,78 @@ void gl_host_tex_aniso(void)
         cw[0] |= 2u << 10;
 }
 
-void *gl_host_vscratch(size_t n)               /* gl_host.h: vitaGL's data pool */
+/* gl_host.h ring: 8 slices, one a frame (moved on at each swap: a slice is written again 8
+ * frames later, long after the GPU read it; the display holds 2 buffers). ring=1: memalign from
+ * the newlib heap (cached, mapped into sceGxm by vitaGL at its start); ring=2: an uncached
+ * memblock mapped here. A draw that does not fit in its frame's slice takes the client arrays. */
+#define RING_SLICES 8
+static uint8_t *ring_base;
+static size_t ring_slice, ring_pos, ring_end;
+static int ring_slot, ring_mode = -1;
+static unsigned long ring_full;
+
+static void ring_init(void)
 {
-    return vglAllocFromScratch(n);
+    ring_mode = sr2_vita_option("ring", 0);
+    if (ring_mode != 1 && ring_mode != 2) {
+        ring_mode = 0;
+        return;
+    }
+    for (size_t slice = 2u << 20; slice >= 512u << 10 && !ring_base; slice /= 2) {
+        const size_t total = slice * RING_SLICES;
+        if (ring_mode == 1)
+            ring_base = (uint8_t *)memalign(256, total);
+        else {
+            const SceUID id = sceKernelAllocMemBlock("sr2_ring", SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE, (SceSize)total, NULL);
+            void *b = NULL;
+            if (id >= 0 && sceKernelGetMemBlockBase(id, &b) >= 0 && b && sceGxmMapMemory(b, total, SCE_GXM_MEMORY_ATTRIB_READ) >= 0)
+                ring_base = (uint8_t *)b;
+            else if (id >= 0)
+                sceKernelFreeMemBlock(id);
+        }
+        if (ring_base)
+            ring_slice = slice;
+    }
+    if (!ring_base) {
+        fprintf(stderr, "[gfx] ring: no memory for it, client arrays\n");
+        ring_mode = 0;
+        return;
+    }
+    ring_pos = 0, ring_end = ring_slice;
+    fprintf(stderr, "[gfx] ring: %d x %u KB, %s\n", RING_SLICES, (unsigned)(ring_slice >> 10),
+            ring_mode == 1 ? "the newlib heap (cached)" : "an uncached block");
 }
 
-int gl_host_vscratch_bind(void *p)              /* the bound buffer points at it */
+void *gl_host_ring(size_t n)
 {
-    vglBufferData(GL_ARRAY_BUFFER, p);
+    if (ring_mode < 0)
+        ring_init();
+    if (!ring_mode)
+        return NULL;
+    n = (n + 15) & ~(size_t)15;
+    if (ring_pos + n > ring_end) {
+        ring_full++;
+        if (!(ring_full & (ring_full - 1)))
+            fprintf(stderr, "[gfx] ring: a frame's slice full %lu times (those draws as client arrays)\n", ring_full);
+        return NULL;
+    }
+    void *p = ring_base + ring_pos;
+    ring_pos += n;
+    return p;
+}
+
+int gl_host_ring_bind(unsigned target, void *p)
+{
+    vglBufferData((GLenum)target, p);
     return 1;
+}
+
+void gl_host_ring_frame(void)
+{
+    if (ring_mode <= 0)
+        return;
+    ring_slot = (ring_slot + 1) % RING_SLICES;
+    ring_pos = (size_t)ring_slot * ring_slice, ring_end = ring_pos + ring_slice;
 }
 
 int hal_option(const char *name, int def)
