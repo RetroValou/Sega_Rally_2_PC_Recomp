@@ -118,6 +118,11 @@ scene kept in a local.
   around the next call and +0xe4 (0) after; 0x46cfc0 (thiscall `[0x50b110]`; 0x54e2c0,
   the count, `[0x50afd8]`); 0x47b610 (thiscall the scene; argument 2).
 
+**The sort is needed** (2026-11-13, owner's question): its key is each item's material; the
+trackside banners are layers drawn in one plane (background, then text), and the material order
+is what draws them right. Skipped (a test, fast build), arcade's s11000 differed in 16 633 pixels
+on the banners (traces/nos_arcade), the traces equal. Kept.
+
 **The shim** (src/hle/exe/visibility.c `hle_47bed0`): the calls as the lifted code makes
 them; the sort natively on a copy of the keys and entries (`bed0_sort`, the same
 exchange, so the same order), written back with the frame's swap slot as its last swap
