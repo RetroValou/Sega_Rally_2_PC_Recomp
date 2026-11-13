@@ -1908,3 +1908,30 @@ default), options.txt without lines. Trace equal. Against run36 (frames under 10
 core 1 unchanged. The readable shims buy no speed (none was expected) and may cost ~0.1 ms
 (each method looked up by icall_fn4), at the edge of run-to-run noise. Kept: the base of the
 course's optimisation (a frozen, unchanged item's whole chain replayed).
+
+## run41: the hot probe with the course in Game HLE (2026-11-13) ✅
+
+sr2_hot.vpk 7b49697f (9288ed6, fast hot probe bench), champ10_1; trace equal. Its windows are
+the lines after run23's in the card's hotprobe.txt (traces/vita_probe_2026-11-12/run41_hotprobe.txt
+holds both; run41 from line 1 307 138). The gate's spin (the bench's lockstep) is ~40 % of the
+samples; shares below are of the race frame 0x418b00 (28.95 % incl):
+
+| part | of the race frame | own | calls/s |
+|---|--:|--:|--:|
+| the scene drawn (0x47c280 → 0x47bed0) | 48 % | | 39 |
+| its collection (0x47b470, 0x47b8b0, 0x47bdb0, 0x47bb00, 0x47c050) | 7 % | 5 % | |
+| the material sort (in 0x47bed0) | 1.2 % | 1.2 % | |
+| the opaque items 0x46cfc0 | 19 % | 1.9 % | |
+| their states 0x46cdd0 (with the state methods) | 3 % | 1 % | 2 800 |
+| their draws 0x46cef0 + 0x46d050 | 9 % | 1.1 % | 1 230 |
+| the fades 0x4810b0 | 1.9 % | 1.6 % | 2 370 |
+| the second pass and transparents 0x47b610 | 13 % | 1.6 % | |
+| every model's mesh_draw (MGameGL 0x1000db40) | 36 % | 7.5 % | 5 150 |
+| the patcher's hook with src/dx6's d3d_draw (0x10005170) | **26 %** | 26 % | 5 440 |
+| the scene list 0x452570 | 10 % | 10 % | |
+| the cars 0x44aec0 | 18 % | | |
+
+The course's own logic (collection, sort, states, item loop) is ~12 % of the race frame; the
+largest single part is d3d_draw itself (26 %), our layer, which redoes for every frozen draw what
+the frame before did (state, viewport, lights, freeze lookup, header). Next: a fast path there
+for a frozen draw whose state did not change (no game state touched), then mesh_draw's own 7.5 %.
