@@ -293,8 +293,12 @@ Detail: study/vita-optimisation.md « Core 1 when 3D models appear or change ».
 - On the card: sr2_diag.vpk c8ece9e5… (bench, 988d144: these changes and 064a9d7's
   near_models_draw): run49 read (traces equal to run48, total −1.5 %). **Core 1: fz is 20 % of
   its busy time** (2 ms a frame, p99 7 ms, ~100 MB/s); a new mesh's copy, conversion and GPU
-  upload together 0.1 % (upload 130 µs each, ≤ 1.3 ms a frame). Next: fz's NEON loop (fewer
-  lane moves, pld), study/vita-optimisation.md « run49 ».
+  upload together 0.1 % (upload 130 µs each, ≤ 1.3 ms a frame), study/vita-optimisation.md
+  « run49 ».
+- fz's NEON loop: 256 bytes a test, one lane move, both streams prefetched (`fz_pf`, 256). Same
+  answers (400 000 random cases against memcmp), Linux fast traces and shots = gf_* / c1t_*
+  (traces/fz_*, fzt_*), gate 1. **Not built for the console yet** (owner: the other session is
+  changing core 0); then a diagnostics bench of champ10_1 against run49's r_fz_ns.
 
 ## On the card
 

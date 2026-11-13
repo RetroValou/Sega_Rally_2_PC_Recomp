@@ -83,6 +83,7 @@ static void options_template(void)
           "# light_shader=1     that lighting by the GPU, per vertex as the game (2: point lights per pixel, heavier on the GPU; 0: the CPU's)\n"
           "# freeze=1           0: the scenery's vertices copied at every draw (slower)\n"
           "# freeze_kb=8192     the memory the frozen scenery may take\n"
+          "# fz_pf=256          how far ahead the frozen scenery's check asks the cache for bytes (0: not)\n"
           "# (ux0:data/sr2/port/programs_<title>.txt: the drawing programs made ahead at the first loading picture)\n"
           "# msaa=" ENH_S("0", "4") "             the display's multisampling: 2 or 4 (0: none, drawn through a texture)\n"
           "# buffers=2          the display's buffers: 2 (less latency) or 3 (vitaGL's default)\n"

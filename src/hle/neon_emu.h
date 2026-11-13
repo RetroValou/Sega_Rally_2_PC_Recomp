@@ -14,6 +14,7 @@
 typedef struct { float v[4]; } float32x4_t;
 typedef struct { float v[2]; } float32x2_t;
 typedef struct { uint32_t v[4]; } uint32x4_t;
+typedef struct { uint32_t v[2]; } uint32x2_t;
 typedef struct { float32x4_t val[2]; } float32x4x2_t;
 
 #define NE_F2(name, expr)                                                   \
@@ -113,6 +114,15 @@ static inline void vst1q_u32(uint32_t *p, uint32x4_t a) { memcpy(p, a.v, 16); }
 static inline float32x2_t vget_low_f32(float32x4_t a) { return (float32x2_t){ { a.v[0], a.v[1] } }; }
 static inline float32x2_t vget_high_f32(float32x4_t a) { return (float32x2_t){ { a.v[2], a.v[3] } }; }
 static inline float32x4_t vcombine_f32(float32x2_t a, float32x2_t b) { return (float32x4_t){ { a.v[0], a.v[1], b.v[0], b.v[1] } }; }
+static inline uint32x2_t vget_low_u32(uint32x4_t a) { return (uint32x2_t){ { a.v[0], a.v[1] } }; }
+static inline uint32x2_t vget_high_u32(uint32x4_t a) { return (uint32x2_t){ { a.v[2], a.v[3] } }; }
+static inline uint32x2_t vorr_u32(uint32x2_t a, uint32x2_t b) { return (uint32x2_t){ { a.v[0] | b.v[0], a.v[1] | b.v[1] } }; }
+/* the larger of each pair: (max(a0, a1), max(b0, b1)), as VPMAX.U32 */
+static inline uint32x2_t vpmax_u32(uint32x2_t a, uint32x2_t b)
+{
+    return (uint32x2_t){ { a.v[0] > a.v[1] ? a.v[0] : a.v[1], b.v[0] > b.v[1] ? b.v[0] : b.v[1] } };
+}
+#define vget_lane_u32(a, lane) ((a).v[(lane)])
 /* (a0 b0 a2 b2), (a1 b1 a3 b3), as VTRN.32 */
 static inline float32x4x2_t vtrnq_f32(float32x4_t a, float32x4_t b)
 {

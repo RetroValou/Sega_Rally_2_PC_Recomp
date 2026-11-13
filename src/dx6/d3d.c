@@ -227,24 +227,59 @@ void d3d_texture_handle(uint32_t handle, uint32_t surface)
 #endif
 /* Equality tests of a frozen copy against the game's bytes, at every frozen draw on the
  * render thread (fz_raw), and of a lit draw's copy against its source (light_still, core 0):
- * 16 bytes a lane, 64 a loop, in NEON (src/hle/neon_emu.h on the PC: the same lanes). Exact:
- * the same bytes compared, equal or not. They replace newlib's memcmp, a byte loop on the
- * Vita, two calls a vertex in same_nocol: run24's `fz` was 6.77 ms a frame of core 1 in
- * champ10_1's busiest windows. */
+ * 16 bytes a lane in NEON (src/hle/neon_emu.h on the PC: the same lanes). Exact: the same
+ * bytes compared, equal or not. They replace newlib's memcmp, a byte loop on the Vita, two
+ * calls a vertex in same_nocol: run24's `fz` was 6.77 ms a frame of core 1 in champ10_1's
+ * busiest windows.
+ * run49 (2026-11-13): still 20 % of core 1's busy time, ~100 MB/s. Each 64 bytes were tested
+ * with four NEON-to-ARM moves (each stalls the Cortex-A9's pipeline) and the two streams were
+ * read cold. Now the differences of 256 bytes are ORed in NEON and tested once, with one move
+ * (fz_any: vorr then vpmax), and both streams are prefetched `fz_pf` bytes ahead (hal_option,
+ * 256 by default, 0 none; a prefetch never faults, past the end either). A difference is seen
+ * up to 192 bytes later than before: the answer is the same. */
 static inline uint32x4_t fz_xor16(const uint8_t *a, const uint8_t *b)
 {
     return veorq_u32(vld1q_u32((const uint32_t *)(const void *)a), vld1q_u32((const uint32_t *)(const void *)b));
 }
 
-static inline int fz_any(uint32x4_t d)
+static inline int fz_any(uint32x4_t d)          /* any bit set: one move to the ARM side */
 {
-    return (vgetq_lane_u32(d, 0) | vgetq_lane_u32(d, 1) | vgetq_lane_u32(d, 2) | vgetq_lane_u32(d, 3)) != 0;
+    uint32x2_t t = vorr_u32(vget_low_u32(d), vget_high_u32(d));
+    t = vpmax_u32(t, t);
+    return vget_lane_u32(t, 0) != 0;
+}
+
+static int fz_pf(void)
+{
+    static int pf = -1;
+    if (pf < 0) {
+        pf = hal_option("fz_pf", 256);
+        pf = pf < 0 ? 0 : pf > 4096 ? 4096 : pf & ~31;
+    }
+    return pf;
+}
+
+/* both streams' next block asked of the cache, a line (32 bytes on the Cortex-A9) at a time */
+static inline void fz_prefetch(const uint8_t *a, const uint8_t *b, int pf)
+{
+    if (pf)
+        for (int k = 0; k < 256; k += 32)
+            __builtin_prefetch(a + pf + k), __builtin_prefetch(b + pf + k);
 }
 
 /* a and b the same over n bytes */
 static int fz_equal(const uint8_t *a, const uint8_t *b, size_t n)
 {
+    const int pf = fz_pf();
     size_t o = 0;
+    for (; o + 256 <= n; o += 256) {
+        fz_prefetch(a + o, b + o, pf);
+        uint32x4_t d = fz_xor16(a + o, b + o);
+        for (int k = 16; k < 256; k += 16)
+            d = vorrq_u32(d, fz_xor16(a + o + k, b + o + k));
+        if (fz_any(d))
+            return 0;
+    }
     for (; o + 64 <= n; o += 64) {
         const uint32x4_t d = vorrq_u32(vorrq_u32(fz_xor16(a + o, b + o), fz_xor16(a + o + 16, b + o + 16)),
                                        vorrq_u32(fz_xor16(a + o + 32, b + o + 32), fz_xor16(a + o + 48, b + o + 48)));

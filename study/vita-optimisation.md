@@ -2151,3 +2151,16 @@ over 20 ms 0.91 → 0.72 %. Core 1, race frames (21 976, diag ones out):
 - The start of race 1 after its load: core 1 10.4-11.9 ms a frame from 1434 (fz 1.0-3.2 ms), not
   over the budget; the 143 ms at 1431 is the load's textures (fz 0). The busiest race frames
   (27-56 ms) are loads and screen changes (fz 0, texture work), then the podium (fz 5.2-5.3 ms).
+
+### fz's NEON loop, proposal 1 done (2026-11-13) ✅ (Linux) / ❓ (console)
+
+d3d.c fz_equal and freeze.c same_nocol: the differences of 256 bytes ORed in NEON and tested once
+(fz_any: vorr, vpmax, one move to the ARM side, against four moves each 64 bytes before); both
+streams prefetched `fz_pf` bytes ahead (option, 256 by default, 0 none). Same answers: a
+scratch test of both against memcmp and a plain per-vertex reference, 400 000 random cases (sizes
+0-64 KB, offsets 0-63, 1-3 bytes changed anywhere), 0 differ (on the PC, through neon_emu.h's new
+vget_low/high_u32, vorr_u32, vpmax_u32). Linux fast (build/linux_fast_fz, HEAD 3a2331f + this
+only): arcade, SALU, champ10_1 traces and shots = gf_* (traces/fz_*), gate 1; with the render
+thread = c1t_* (traces/fzt_*). Console: not built yet (owner: wait while the other session works
+on core 0); then bench champ10_1 and read r_fz_ns against run49 (1.98 ms a frame), with fz_pf=0
+for the prefetch's share.

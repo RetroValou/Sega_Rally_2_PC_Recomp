@@ -206,7 +206,16 @@ static int same_nocol(const uint8_t *a, const uint8_t *b, size_t n)
 {
     static const uint32_t K[4] = { 0, 0, 0xFFFFFFFFu, 0xFFFFFFFFu };   /* bytes 24-31 of the second half */
     const uint32x4_t keep = vld1q_u32(K);
+    const int pf = fz_pf();
     size_t o = 0;
+    for (; o + 256 <= n; o += 256) {             /* eight vertices, one test (fz_equal's comment) */
+        fz_prefetch(a + o, b + o, pf);
+        uint32x4_t d = vorrq_u32(fz_xor16(a + o, b + o), vandq_u32(fz_xor16(a + o + 16, b + o + 16), keep));
+        for (int k = 32; k < 256; k += 32)
+            d = vorrq_u32(d, vorrq_u32(fz_xor16(a + o + k, b + o + k), vandq_u32(fz_xor16(a + o + k + 16, b + o + k + 16), keep)));
+        if (fz_any(d))
+            return 0;
+    }
     for (; o + 64 <= n; o += 64) {
         const uint32x4_t d = vorrq_u32(vorrq_u32(fz_xor16(a + o, b + o), vandq_u32(fz_xor16(a + o + 16, b + o + 16), keep)),
                                        vorrq_u32(fz_xor16(a + o + 32, b + o + 32),

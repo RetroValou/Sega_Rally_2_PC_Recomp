@@ -57,7 +57,8 @@ transforms set at the call; the sprite pass's and the grid pass's native draws (
 changes »): the draws MGameGL's 0x1000d440 makes from a model's own pre-lit
 data (`d3d_static_hint`) are frozen after three draws: the render thread keeps
 their vertices and indices (`freeze_kb`, 8 MB) and compares them with the
-game's memory at each draw; their later draws carry no vertices. One found
+game's memory at each draw (NEON, 256 bytes a test, both streams prefetched `fz_pf` bytes
+ahead); their later draws carry no vertices. One found
 changed is no scenery and is copied from then on (arcade: the countdown's
 sign, 16 vertices, positions and texture coordinates; one mesh of ~200
 vertices a course rewritten once at the start). Forgotten when a texture is
