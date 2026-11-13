@@ -210,16 +210,21 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 ## On the card
 
-Not copied yet (the card was not mounted), in build/vita_pkg/: sr2.vpk 8411d6d2… (release, fast)
-and sr2_diag.vpk 36159375… (bench, no hot probe, core 1's laps, the clock-corrected laps and the
-ph_* phase columns), both of 7d244f4. To do: copy both to the card's root, install, bench
-champ10_1 against run26 (core 1's draw with static_vbo; core 0's MGInput and ph_* in the slow
-frames), and play the release in the heavy phases.
+sr2.vpk 8411d6d2… (release, fast, 7d244f4, installed by the owner) and sr2_diag.vpk 13b02b00…
+(bench, 7d244f4 + the fix below), at the card's root, to install. The first diagnostics
+package of 7d244f4 (36159375…) froze at start, black screen: prof.c's new `__thread` carry is
+libgcc's emulated TLS on the Vita, whose first use takes a mutex, and pthread_mutex_lock is
+wrapped by prof_wrap.c to call sr2_prof_add: the game thread deadlocked on its own first lock
+(sr2.log stopped after « a clock read costs »). Fixed with plain per-kind arrays. To do:
+bench champ10_1 against run26 (core 1's draw with static_vbo; core 0's MGInput and ph_* in the
+slow frames), and play the release in the heavy phases.
 
 **Next:** TODO.md, in order.
 
 ## What not to re-propose
 
+- A `__thread` read or written from a profiler path (prof.c, prof_wrap.c) on the PS Vita: emulated
+  TLS takes a mutex the probe itself wraps; deadlock at start (2026-11-13).
 - **0x46d240's depth tests on the render thread too** (`quads_depth`, 2026-11-11, removed
   2026-11-12): exact, but core 0 slower (every entry's vertices copied for the render thread,
   the refused ones too: a copy costs more than the test). docs/game/hle/exe/visibility.md.

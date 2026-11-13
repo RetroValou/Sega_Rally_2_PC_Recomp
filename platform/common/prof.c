@@ -85,18 +85,23 @@ uint64_t sr2_prof_now(void)
 static __thread int prof_on_core2;
 /* one read of the clock (sceKernelGetProcessTimeWide: a system call, ~1.2 us), measured at
  * sr2_prof_init and taken off each timing; the timings are whole microseconds, so what is
- * taken off is carried per bucket and thread in nanoseconds: the totals are right on average */
+ * taken off is carried per bucket in nanoseconds: the totals are right on average. The carry
+ * is kept per kind of thread (the game's, core 2's, the others), never in a __thread: on the
+ * PS Vita a __thread is libgcc's emulated TLS, whose first use on a thread takes a mutex, and
+ * pthread_mutex_lock is wrapped by prof_wrap.c to call sr2_prof_add: the game thread locked
+ * itself out at start (7d244f4, owner 2026-11-13: black screen). The core-2 and other rows
+ * are shared by their threads: a carry lost to a race costs under a microsecond. */
 static uint32_t prof_clk_ns;
-static __thread int64_t prof_carry[PROF_B_COUNT];
+static int64_t prof_carry[3][PROF_B_COUNT];
 
-static uint32_t prof_net(int bucket, uint64_t d_us, uint32_t scale)
+static uint32_t prof_net(int64_t *carry, uint64_t d_us, uint32_t scale)
 {
-    int64_t v = ((int64_t)d_us * 1000 - (int64_t)prof_clk_ns) * scale + prof_carry[bucket];
+    int64_t v = ((int64_t)d_us * 1000 - (int64_t)prof_clk_ns) * scale + *carry;
     if (v < 0) {
-        prof_carry[bucket] = v;
+        *carry = v;
         return 0;
     }
-    prof_carry[bucket] = v % 1000;
+    *carry = v % 1000;
     return (uint32_t)(v / 1000);
 }
 
@@ -107,24 +112,24 @@ void sr2_prof_core2(void)
 
 void sr2_prof_add_scaled(int bucket, uint64_t t0, uint32_t scale)
 {
-    uint32_t d = prof_net(bucket, sr2_prof_now() - t0, scale);
+    const uint64_t d_us = sr2_prof_now() - t0;
     if (sr2_prof_main_thread())
-        cur.b[bucket] += d;
+        cur.b[bucket] += prof_net(&prof_carry[0][bucket], d_us, scale);
     else if (prof_on_core2)
-        __atomic_fetch_add(&cur.b2[bucket], d, __ATOMIC_RELAXED);
+        __atomic_fetch_add(&cur.b2[bucket], prof_net(&prof_carry[2][bucket], d_us, scale), __ATOMIC_RELAXED);
     else
-        cur.b1[bucket] += d;
+        cur.b1[bucket] += prof_net(&prof_carry[1][bucket], d_us, scale);
 }
 
 void sr2_prof_add(int bucket, uint64_t t0)
 {
-    uint32_t d = prof_net(bucket, sr2_prof_now() - t0, 1);
+    const uint64_t d_us = sr2_prof_now() - t0;
     if (sr2_prof_main_thread())
-        cur.b[bucket] += d;
+        cur.b[bucket] += prof_net(&prof_carry[0][bucket], d_us, 1);
     else if (prof_on_core2)
-        __atomic_fetch_add(&cur.b2[bucket], d, __ATOMIC_RELAXED);
+        __atomic_fetch_add(&cur.b2[bucket], prof_net(&prof_carry[2][bucket], d_us, 1), __ATOMIC_RELAXED);
     else
-        cur.b1[bucket] += d;
+        cur.b1[bucket] += prof_net(&prof_carry[1][bucket], d_us, 1);
 }
 
 int sr2_prof_cfg_int(const char *key, int dflt)
