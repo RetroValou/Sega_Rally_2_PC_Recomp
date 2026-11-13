@@ -19,6 +19,11 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
+The README states it the same way since 2026-11-13 (owner): the final aim is
+portability, any platform with standard OpenGL (the GL 2.1 / ES 2.0 subset,
+D11). Only the README changed; `docs/design.md` M6 still says « not designed
+yet », and no platform beyond the Vita is a declared target.
+
 ## State (2026-11-13)
 
 | Milestone | State |

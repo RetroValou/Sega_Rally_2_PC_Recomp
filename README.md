@@ -1,8 +1,10 @@
 # SEGA Rally Championship 2 (PC, 1999) — static recompilation
 
 Turns the x86 code of *SEGA Rally Championship 2* (European Pentium III
-build) into C by static recompilation, to run natively on Linux, checked
-step by step against the game running under Wine.
+build) into C by static recompilation, checked step by step against the
+game running under Wine. The final aim is portability: the same C running
+natively on other platforms, Linux first, then consoles and handhelds
+(the PS Vita build already runs).
 
 ## Goal
 
@@ -22,6 +24,14 @@ step by step against the game running under Wine.
   run, never edited. Beside it, the routines that decide the speed (at most 80)
   are rewritten as readable C checked call by call against the lifted code
   (`src/hle/`, `src/game/`, `docs/readable-layer.md`), in the fast builds only.
+- **Where it goes: any platform with standard OpenGL.** The game's code never
+  calls the host: it goes through the Win32 and DirectX 6 functions it uses,
+  reimplemented once (`src/win32/`, `src/dx6/`), above a small platform layer
+  (`src/hal/`). The picture is drawn with one OpenGL back end restricted to
+  the subset common to OpenGL 2.1 and OpenGL ES 2.0 (`platform/gl/`, design
+  D11), so a new platform needs only a window, inputs, sound and a GL
+  context: SDL3 on Linux, vitaGL on the PS Vita, the same approach for other
+  systems that offer OpenGL or OpenGL ES.
 
 **No game data is in this repository.** You need your own two discs; the
 project builds everything else from them, locally.
