@@ -1,0 +1,347 @@
+/* exe/course.c — the course's drawing, routine by routine, written for reading (owner,
+ * 2026-11-13: the course is a 3D model that hardly moves; readable, it can be optimised).
+ * Part of exe_hle.c, included there after raceframe.c (rf_push, rf_method): one translation
+ * unit per module, never compiled alone. Spec: docs/game/hle/exe/course.md. */
+
+/* exe:0x46d050 (ecx the renderer; batch), thiscall ret 4: the renderer's [this]'s +0x64 with
+ * the batch (the method that draws a batch of the scene's pieces). */
+static int hle_46d050(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    g_edx = MEM32(E + 4);
+    g_eax = MEM32(g_ecx);
+    g_ecx = MEM32(g_eax);
+    rf_push(g_edx);
+    rf_push(g_eax);
+    rf_method(MEM32(g_ecx + 0x64));
+    g_esp += 8;                                 /* ret 4 */
+    return 1;
+}
+
+/* exe:0x47b170 (ecx the scene), plain ret: the scene's distances from the camera's zoom.
+ * z = the renderer [0x50b110]'s +0x564c (its +0x5648 first stored at 0x5530e4, then
+ * overwritten: eax and edx keep them); the scene's +0x226c = z × its +0x28; [0x54de3c] =
+ * [0x553500] × z; [0x54e2bc] = z × the float at 0x4956fc. Each product an x87 multiply
+ * stored to float. */
+static int hle_47b170(void)
+{
+    if (MEM32(g_esp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t self = g_ecx;
+    g_eax = MEM32(0x50B110u);
+    g_edx = MEM32(g_eax + 0x5648u);
+    hle_touch(0x5530E4u, 4);
+    MEM32(0x5530E4u) = g_edx;
+    g_eax = MEM32(g_eax + 0x564Cu);
+    MEM32(0x5530E4u) = g_eax;
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x5530E4u));
+    g_st[0] *= (double)hle_f32(self + 0x28);
+    hle_touch(self + 0x226C, 4);
+    hle_put_f32(self + 0x226C, (float)fp_pop_impl(g_st, &g_fp_top));
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x553500u));
+    g_st[0] *= (double)hle_f32(0x5530E4u);
+    hle_touch(0x54DE3Cu, 4);
+    hle_put_f32(0x54DE3Cu, (float)fp_pop_impl(g_st, &g_fp_top));
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x5530E4u));
+    g_st[0] *= (double)hle_f32(0x4956FCu);
+    hle_touch(0x54E2BCu, 4);
+    hle_put_f32(0x54E2BCu, (float)fp_pop_impl(g_st, &g_fp_top));
+    g_esp += 4;                                 /* ret */
+    return 1;
+}
+
+/* exe:0x46cec0 (ecx the renderer), plain ret: after the scene's items, the 3D device
+ * [this+4]'s +0xf0 (0) and +0xe8 (0), and the current material [this+0x9a80] = -1. */
+static int hle_46cec0(void)
+{
+    if (MEM32(g_esp) != RECOMP_RETADDR)
+        return 0;
+    rf_push(g_esi);
+    g_esi = g_ecx;
+    g_eax = MEM32(g_esi + 4);
+    g_ecx = MEM32(g_eax);
+    rf_push(0);
+    rf_push(g_eax);
+    rf_method(MEM32(g_ecx + 0xF0));
+    g_eax = MEM32(g_esi + 4);
+    g_edx = MEM32(g_eax);
+    rf_push(0);
+    rf_push(g_eax);
+    rf_method(MEM32(g_edx + 0xE8));
+    hle_touch(g_esi + 0x9A80, 4);
+    MEM32(g_esi + 0x9A80) = 0xFFFFFFFFu;
+    g_esi = rf_pop();
+    g_esp += 4;                                 /* ret */
+    return 1;
+}
+
+/* exe:0x46cdd0 (ecx the renderer; item), thiscall ret 4: an item's states before its draw.
+ * Its material (+0xc) of 0x78 or more (and not -1) is made -1 in the item. When it is not the
+ * renderer's current one (+0x214): that becomes it, the 3D device [this+4]'s +0xac (material);
+ * then by the material's flags ([this+0x18][material]): none (or no material) the device's
+ * +0xf0 (0) and +0xe8 (0); bit 1 +0xf0 (1) and +0xe8 (0); else bit 3 +0xf0 (0) and +0xe8 (1);
+ * else nothing. Then when the item's mesh (+4) has another first word than the current
+ * texture [this+0x9a80]: that word becomes it and [this]'s +0x54 (the mesh). */
+static int hle_46cdd0(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    rf_push(g_esi);
+    rf_push(g_edi);
+    g_edi = MEM32(E + 4);
+    g_eax = MEM32(g_edi + 0xC);
+    flags_cmp(g_eax, 0xFFFFFFFFu);
+    g_esi = g_ecx;
+    if (g_eax < 0xFFFFFFFFu) {
+        flags_cmp(g_eax, 0x78);
+        if (!(g_eax < 0x78)) {
+            hle_touch(g_edi + 0xC, 4);
+            MEM32(g_edi + 0xC) = 0xFFFFFFFFu;
+        }
+    }
+    g_eax = MEM32(g_edi + 0xC);                 /* 0x46cdec */
+    flags_cmp(MEM32(g_esi + 0x214), g_eax);
+    if (MEM32(g_esi + 0x214) != g_eax) {
+        hle_touch(g_esi + 0x214, 4);
+        MEM32(g_esi + 0x214) = g_eax;
+        g_edx = MEM32(g_edi + 0xC);
+        g_eax = MEM32(g_esi + 4);
+        g_ecx = MEM32(g_eax);
+        rf_push(g_edx);
+        rf_push(g_eax);
+        rf_method(MEM32(g_ecx + 0xAC));
+        g_eax = MEM32(g_edi + 0xC);
+        flags_cmp(g_eax, 0xFFFFFFFFu);
+        int a = 0, b = 0, act = 1;              /* +0xf0 (a), +0xe8 (b) */
+        if (g_eax != 0xFFFFFFFFu) {
+            g_ecx = MEM32(g_esi + 0x18);
+            g_eax = MEM32(g_ecx + g_eax * 4);
+            hle_flags_test(g_eax);
+            if (g_eax) {
+                flags_narrow_test8(g_eax, 2);
+                if (g_eax & 2)
+                    a = 1;
+                else {
+                    flags_narrow_test8(g_eax, 8);
+                    if (g_eax & 8)
+                        b = 1;
+                    else
+                        act = 0;
+                }
+            }
+        }
+        if (act) {
+            g_eax = MEM32(g_esi + 4);
+            g_edx = MEM32(g_eax);
+            rf_push((uint32_t)a);
+            rf_push(g_eax);
+            rf_method(MEM32(g_edx + 0xF0));
+            g_eax = MEM32(g_esi + 4);
+            g_ecx = MEM32(g_eax);
+            rf_push((uint32_t)b);
+            rf_push(g_eax);
+            rf_method(MEM32(g_ecx + 0xE8));
+        }
+    }
+    g_edx = MEM32(g_edi + 4);                   /* 0x46ce63: the mesh's texture */
+    g_eax = MEM32(g_edx);
+    flags_cmp(MEM32(g_esi + 0x9A80), g_eax);
+    if (MEM32(g_esi + 0x9A80) != g_eax) {
+        hle_touch(g_esi + 0x9A80, 4);
+        MEM32(g_esi + 0x9A80) = g_eax;
+        g_ecx = MEM32(g_edi + 4);
+        g_esi = MEM32(g_esi);
+        g_eax = MEM32(g_esi);
+        rf_push(g_ecx);
+        rf_push(g_esi);
+        rf_method(MEM32(g_eax + 0x54));
+    }
+    g_edi = rf_pop();
+    g_esi = rf_pop();
+    g_esp += 8;                                 /* ret 4 */
+    return 1;
+}
+
+/* exe:0x46cef0 (ecx the renderer; item), thiscall ret 4: an item drawn. When its material
+ * (+0xc, not -1) has bit 3 in the flags table [this+0x18]: 0x46d8f0 (the item) does it all.
+ * Else: when the mesh's (+4) first word is not the current texture [this+0x9a80], [this]'s
+ * +0x54 (the mesh) and that word becomes it; when the material is not the current one
+ * (+0x214), the device [this+4]'s +0xac (material) and it becomes it; then [this]'s +0x64 with
+ * the item's +0 (its draw). */
+static int hle_46cef0(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    rf_push(g_esi);
+    rf_push(g_edi);
+    g_edi = MEM32(E + 4);
+    g_eax = MEM32(g_edi + 0xC);
+    flags_cmp(g_eax, 0xFFFFFFFFu);
+    g_esi = g_ecx;
+    if (g_eax != 0xFFFFFFFFu) {
+        g_ecx = MEM32(g_esi + 0x18);
+        const uint32_t f = MEM8(g_ecx + g_eax * 4);
+        flags_narrow_test8(f, 8);
+        if (f & 8) {
+            rf_push(g_edi);
+            g_ecx = g_esi;
+            RECOMP_CALL_SITE(0x0046CF0Cu);
+            rf_call(sub_0046D8F0);
+            g_edi = rf_pop();
+            g_esi = rf_pop();
+            g_esp += 8;
+            return 1;
+        }
+    }
+    g_ecx = MEM32(g_edi + 4);                   /* 0x46cf16 */
+    g_edx = MEM32(g_esi + 0x9A80);
+    flags_cmp(g_edx, MEM32(g_ecx));
+    if (g_edx != MEM32(g_ecx)) {
+        g_eax = MEM32(g_esi);
+        g_edx = MEM32(g_eax);
+        rf_push(g_ecx);
+        rf_push(g_eax);
+        rf_method(MEM32(g_edx + 0x54));
+        g_eax = MEM32(g_edi + 4);
+        g_ecx = MEM32(g_eax);
+        hle_touch(g_esi + 0x9A80, 4);
+        MEM32(g_esi + 0x9A80) = g_ecx;
+    }
+    g_ecx = MEM32(g_edi + 0xC);                 /* 0x46cf37 */
+    flags_cmp(MEM32(g_esi + 0x214), g_ecx);
+    if (MEM32(g_esi + 0x214) != g_ecx) {
+        g_eax = MEM32(g_esi + 4);
+        g_edx = MEM32(g_eax);
+        rf_push(g_ecx);
+        rf_push(g_eax);
+        rf_method(MEM32(g_edx + 0xAC));
+        g_eax = MEM32(g_edi + 0xC);
+        hle_touch(g_esi + 0x214, 4);
+        MEM32(g_esi + 0x214) = g_eax;
+    }
+    g_edx = MEM32(g_edi);                       /* 0x46cf58: the draw */
+    g_esi = MEM32(g_esi);
+    g_ecx = MEM32(g_esi);
+    rf_push(g_edx);
+    rf_push(g_esi);
+    rf_method(MEM32(g_ecx + 0x64));
+    g_edi = rf_pop();
+    g_esi = rf_pop();
+    g_esp += 8;                                 /* ret 4 */
+    return 1;
+}
+
+/* exe:0x46d8f0 (ecx the renderer; item), thiscall ret 4: a transparent item kept for later
+ * (0x47b610 draws the kept ones by material). Nothing when 0x100 are kept already
+ * ([this+0x9a84]). Else: the item's centre (+0x10, three words) through the 3D device
+ * [this]'s +0xe8, in place in a local; its depth z (lane 2) against the near plane
+ * [this+0x5640] (x87 fcomp): not beyond it, the key 0.0; else the device's +0x40 on z (a float
+ * in st0), 1.0 when it is not below the float at 0x495314. The entry [this + 0x9a88 + 0x58·n]:
+ * +0 = 1, +4 = the key's low 24 bits, +8 = the mesh's (+4) first word, +0xc = the material,
+ * +0x10.. the device's +0x8c (its current matrix), +0x50 = [this+0xf688], +0x54 = the item;
+ * [this + 0xf288 + 4n] = the entry; n + 1. The key lives in the argument's slot meanwhile. */
+static int hle_46d8f0(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    flags_cmp(g_esp, 0x10);
+    g_esp -= 0x10;
+    rf_push(g_esi);
+    g_esi = g_ecx;
+    flags_cmp(MEM32(g_esi + 0x9A84), 0x100);
+    if ((int32_t)MEM32(g_esi + 0x9A84) >= 0x100) {   /* 0x46da4f */
+        g_esi = rf_pop();
+        flags_add(g_esp, 0x10);
+        g_esp += 0x10 + 8;
+        return 1;
+    }
+    rf_push(g_ebx);
+    rf_push(g_edi);
+    const uint32_t S = g_esp;                   /* E - 0x1c */
+    g_edi = MEM32(S + 0x20);                    /* the item */
+    g_eax = g_edi + 0x10;
+    g_ecx = MEM32(g_eax);
+    g_edx = MEM32(g_eax + 4);
+    g_eax = MEM32(g_eax + 8);
+    MEM32(S + 0x10) = g_edx;
+    g_edx = S + 0xC;
+    rf_push(g_edx);
+    MEM32(g_esp + 0x18) = g_eax;
+    g_eax = MEM32(g_esi);
+    g_edx = g_esp + 0x10;
+    rf_push(g_edx);
+    MEM32(g_esp + 0x14) = g_ecx;
+    g_ecx = MEM32(g_eax);
+    rf_push(g_eax);
+    rf_method(MEM32(g_ecx + 0xE8));            /* the centre through the device, in place */
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(g_esp + 0x14));
+    {
+        const double z = g_st[0], near = (double)hle_f32(g_esi + 0x5640);
+        (void)fp_pop_impl(g_st, &g_fp_top);
+        g_eax = fnstsw_ax(g_eax, z, near);
+    }
+    flags_narrow_test8(g_eax >> 8, 0x41);
+    hle_touch(E + 4, 4);
+    if ((g_eax >> 8) & 0x41)                    /* not beyond the near plane */
+        MEM32(g_esp + 0x20) = 0;
+    else {
+        g_edx = MEM32(g_esp + 0x14);
+        g_eax = MEM32(g_esi);
+        g_ecx = MEM32(g_eax);
+        rf_push(g_edx);
+        rf_push(g_eax);
+        rf_method(MEM32(g_ecx + 0x40));        /* the distance, in st0 */
+        hle_put_f32(g_esp + 0x20, (float)g_st[0]);   /* fst */
+        {
+            const double d = g_st[0], lim = (double)hle_f32(0x495314u);
+            (void)fp_pop_impl(g_st, &g_fp_top);
+            g_eax = fnstsw_ax(g_eax, d, lim);
+        }
+        flags_narrow_test8(g_eax >> 8, 1);
+        if (!((g_eax >> 8) & 1))
+            MEM32(g_esp + 0x20) = 0x3F800000u;  /* 1.0 */
+    }
+    /* 0x46d979: the entry */
+    const uint32_t n = MEM32(g_esi + 0x9A84), ent = g_esi + n * 0x58 + 0x9A88;
+    hle_touch(ent, 0x58);
+    hle_touch(g_esi + n * 4 + 0xF288, 4);
+    hle_touch(g_esi + 0x9A84, 4);
+    g_ecx = MEM32(g_esp + 0x20);
+    MEM32(ent) = 1;
+    g_ecx &= 0xFFFFFFu;
+    hle_flags_test(g_ecx);
+    MEM32(ent + 4) = g_ecx;
+    g_ecx = MEM32(MEM32(g_edi + 4));
+    MEM32(ent + 8) = g_ecx;
+    g_ecx = MEM32(g_edi + 0xC);
+    MEM32(ent + 0xC) = g_ecx;
+    g_eax = ent + 0x10;
+    g_ecx = MEM32(g_esi);
+    g_edx = MEM32(g_ecx);
+    g_ebx = n + n * 4;
+    rf_push(g_eax);
+    rf_push(g_ecx);
+    rf_method(MEM32(g_edx + 0x8C));            /* the current matrix into the entry */
+    g_eax = MEM32(g_esi + 0xF688);
+    MEM32(ent + 0x50) = g_eax;
+    MEM32(ent + 0x54) = g_edi;
+    g_eax = MEM32(g_esi + 0x9A84);
+    g_ecx = ent;
+    g_edx = g_eax + (g_eax + g_eax * 4) * 2;
+    MEM32(g_esi + g_eax * 4 + 0xF288) = g_ecx;
+    g_eax = MEM32(g_esi + 0x9A84);
+    g_flag_k = FK_INC, g_flag_a = g_eax, g_flag_b = 1;
+    g_eax++;
+    g_edi = rf_pop();
+    MEM32(g_esi + 0x9A84) = g_eax;
+    g_ebx = rf_pop();
+    g_esi = rf_pop();
+    flags_add(g_esp, 0x10);
+    g_esp += 0x10 + 8;                          /* add esp, 0x10; ret 4 */
+    return 1;
+}

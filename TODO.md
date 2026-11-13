@@ -74,9 +74,15 @@ the frozen meshes' buffers in RAM (static_mem), vertices unfolded into vitaGL's 
 (vscratch: slower, the pool is uncached), a ring of our own (ring: no core-1 gain, core 0 4 %
 slower through the shared L2). Not taken: SINGLE_THREADED_GC (core 2 is idle, the GC belongs
 there), HAVE_ACCURATE_MSAA (the race is drawn on the display: no gain in a race).
-Left to try: CIRCULAR_POOL_SPEEDHACK (carefully: one ring wrapping with no GPU sync);
-low-precision shaders for the enhanced build (vglUseLowPrecision, vitaShaRK's unsafe
-optimisation; check the picture).
+Not now (owner, 2026-11-13): CIRCULAR_POOL_SPEEDHACK (one ring wrapping with no GPU sync: too
+strong an impact); low-precision shaders (vglUseLowPrecision, vitaShaRK's unsafe optimisation)
+only after the GPU's load has been measured.
+
+**Order of work (owner, 2026-11-13)**: optimise first, nothing moved to another core for now
+(the moves, e.g. fz_raw's comparison or the course's collection to core 2, later, with their
+impacts weighed: the shared L2, run37). Next: the course's drawing as Game HLE then optimised
+(exe/course.c), game logic still lifted (0x476dd0, 0x476e90, 0x4036e0), d3d_draw's cost for a
+frozen draw whose state did not change, fewer draws reaching vitaGL.
 
 ## Crashes still open on the console: the scratch path, abandoned (owner, 2026-11-12)
 

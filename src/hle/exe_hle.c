@@ -40,6 +40,7 @@
 #include "exe/cardraw.c"
 #include "exe/view.c"
 #include "exe/raceframe.c"
+#include "exe/course.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -71,6 +72,12 @@ static const hle_entry hle_table[] = {
     {0x0041B290u, hle_41b290, sub_0041B290},
     {0x0045F1A0u, hle_45f1a0, sub_0045F1A0},
     {0x0047C280u, hle_47c280, sub_0047C280},
+    {0x0046D050u, hle_46d050, sub_0046D050},
+    {0x0047B170u, hle_47b170, sub_0047B170},
+    {0x0046CEC0u, hle_46cec0, sub_0046CEC0},
+    {0x0046CDD0u, hle_46cdd0, sub_0046CDD0},
+    {0x0046CEF0u, hle_46cef0, sub_0046CEF0},
+    {0x0046D8F0u, hle_46d8f0, sub_0046D8F0},
     {0x0047C050u, hle_47c050, sub_0047C050},
     {0x00477600u, hle_477600, sub_00477600},
     {0x0045A310u, hle_45a310, sub_0045A310},
