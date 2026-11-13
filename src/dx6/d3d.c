@@ -908,6 +908,12 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     }
     WORK_LAP(WK_D_FADE_NS, tw);
     PHASE(WK_PH_D_COPY);
+#ifdef SR2_HOTPROBE
+    {
+        void sr2hp_draw_note(int kind, uint32_t nv);   /* platform/common/hotprobe.c: draws by function (study) */
+        sr2hp_draw_note(j->fz_mode == 2 || j->fz_mode == 4 || j->fz_mode == 5, nv);
+    }
+#endif
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
@@ -1033,6 +1039,10 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
 void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
     WORK_T0V(t);                                /* as d3d_draw: sampled, work_laps=1 */
+#ifdef SR2_HOTPROBE
+    void sr2hp_draw_note(int kind, uint32_t nv);
+    sr2hp_draw_note(2, nv);
+#endif
     draw_gen_body(prim, fvf, nv, 0, gen, payload, bytes);
     WORK_LAP(WK_DX6_DRAW_NS, t);
 }
@@ -1040,6 +1050,10 @@ void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const 
 void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
     WORK_T0V(t);                                /* as d3d_draw: sampled, work_laps=1 */
+#ifdef SR2_HOTPROBE
+    void sr2hp_draw_note(int kind, uint32_t nv);
+    sr2hp_draw_note(2, nv);
+#endif
     draw_gen_body(prim, fvf, nv, ni, gen, payload, bytes);
     WORK_LAP(WK_DX6_DRAW_NS, t);
 }

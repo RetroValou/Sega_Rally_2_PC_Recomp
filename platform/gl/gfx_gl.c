@@ -825,12 +825,17 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
 #include "gfx_gl/batch.c"
 
 #ifdef SR2_FAST_INACCURACY
+/* off by default since 2026-11-13 (runs 28/29, champ10_1, vsync=0, same package): on, core
+ * 1's own work 1.4 ms less a frame but its wait in the swap 0.5 -> 3.6-4.2 ms in the 60-200
+ * draw windows, the frame time unchanged (core 0 binds); the frozen draws are not merged
+ * (draws reaching vitaGL x4 fewer merges). static_vbo=1 to try it; a shared buffer per
+ * texture is the next form (study/vita-optimisation.md « run28/run29 ») */
 static int static_on(void)
 {
     static int on = -1;
     if (on < 0) {
-        on = hal_option("static_vbo", 1) != 0;
-        fprintf(stderr, "[gfx] frozen meshes %s\n", on ? "drawn from GPU buffers of their own (static_vbo)" : "copied at each draw (static_vbo=0)");
+        on = hal_option("static_vbo", 0) != 0;
+        fprintf(stderr, "[gfx] frozen meshes %s\n", on ? "drawn from GPU buffers of their own (static_vbo=1)" : "copied at each draw (static_vbo=0, the default)");
     }
     return on;
 }
@@ -855,16 +860,24 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
     if (!static_on() || id <= 0 || id >= GFX_STATIC_MAX || !ver || nv <= 0 || !current())
         return 0;
     const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
+    /* `static_mem` (a test, 2026-11-13: what the swap waits for with static_vbo=1): 0 the
+     * buffers as GL_STATIC_DRAW (vitaGL: its CDRAM heap first, beside the textures and the
+     * framebuffers), 1 as GL_DYNAMIC_DRAW (its RAM heap first; no scratch in this vitaGL) */
+    static GLenum usage;
+    if (!usage) {
+        usage = hal_option("static_mem", 0) == 1 ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
+        fprintf(stderr, "[gfx] frozen meshes' buffers: %s (static_mem)\n", usage == GL_STATIC_DRAW ? "GL_STATIC_DRAW, CDRAM first" : "GL_DYNAMIC_DRAW, RAM first");
+    }
     if (stat_buf[id].ver != ver) {              /* new, or its vertices changed: uploaded once */
         gfxgl_static_free(id);
         p_glGenBuffers(1, &stat_buf[id].vb);
         p_glBindBuffer(GL_ARRAY_BUFFER, stat_buf[id].vb);
-        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * vs), v, GL_STATIC_DRAW);
+        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * vs), v, usage);
         p_glBindBuffer(GL_ARRAY_BUFFER, 0);
         if (idx && ni > 0) {
             p_glGenBuffers(1, &stat_buf[id].ib);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, stat_buf[id].ib);
-            p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), idx, GL_STATIC_DRAW);
+            p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), idx, usage);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         }
         stat_buf[id].ver = ver;

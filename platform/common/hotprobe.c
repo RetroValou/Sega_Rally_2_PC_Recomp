@@ -478,8 +478,57 @@ sr2hp_ctx *sr2hp_new_ctx(void)
     return c;
 }
 
+/* Draws by function (study: which of the game's code draws the course, 2026-11-13): at each
+ * d3d_draw, every lifted function on the game thread's shadow stack (each once) gets the draw,
+ * its vertices, and whether it was drawn from the frozen scenery or made by a native gen path.
+ * The game's thread only; written by sr2hp_dump, sorted by draws. */
+#define DN_MAX 65536
+static struct { uint32_t draws, frozen, gen, verts, fverts, mark; } dn[DN_MAX];
+static sr2hp_rec *dn_rec[DN_MAX];
+static uint32_t dn_mark, dn_total, dn_ftotal, dn_gtotal;
+void sr2hp_draw_note(int kind, uint32_t nv)    /* kind 0 copied, 1 frozen, 2 gen */
+{
+    sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
+    if (!c)
+        return;
+    const uint32_t d = c->depth < SR2HP_DEPTH ? c->depth : SR2HP_DEPTH;
+    ++dn_mark;
+    dn_total++, dn_ftotal += kind == 1, dn_gtotal += kind == 2;
+    for (uint32_t i = 0; i < d; i++) {
+        sr2hp_rec *r = c->stack[i];
+        if (!r || r->id >= DN_MAX || dn[r->id].mark == dn_mark)
+            continue;
+        dn[r->id].mark = dn_mark, dn_rec[r->id] = r;
+        dn[r->id].draws++, dn[r->id].verts += nv;
+        if (kind == 1)
+            dn[r->id].frozen++, dn[r->id].fverts += nv;
+        dn[r->id].gen += kind == 2;
+    }
+}
+
+static int dn_cmp(const void *a, const void *b)
+{
+    const uint32_t x = dn[*(const uint32_t *)a].draws, y = dn[*(const uint32_t *)b].draws;
+    return x < y ? 1 : x > y ? -1 : 0;
+}
+
 void sr2hp_dump(void)
 {
+    static uint32_t order[DN_MAX];
+    uint32_t n = 0;
+    if (!dn_total)
+        return;
+    for (uint32_t i = 0; i < DN_MAX; i++)
+        if (dn[i].draws)
+            order[n++] = i;
+    qsort(order, n, sizeof order[0], dn_cmp);
+    fprintf(stderr, "[hotdraw] %u draws, %u from the frozen scenery, %u native gen\n", dn_total, dn_ftotal, dn_gtotal);
+    for (uint32_t k = 0; k < n && k < 400; k++) {
+        const uint32_t i = order[k];
+        fprintf(stderr, "[hotdraw] %s 0x%08x draws %u frozen %u gen %u verts %u fverts %u calls %u\n", dn_rec[i]->mod, dn_rec[i]->va,
+                dn[i].draws, dn[i].frozen, dn[i].gen, dn[i].verts, dn[i].fverts, dn_rec[i]->calls);
+    }
+    fflush(stderr);
 }
 #else
 /* ---- SR2FX: the effects ---- */

@@ -1779,3 +1779,29 @@ trace and the 5 shots byte-identical to sv1_arcade. Package sr2_diag.vpk f4a36b0
 run28 (vsync=0, static_vbo=1, the owner): swap in windows under 60 draws 8.76 → 0.74 ms (the
 vsync wait, confirmed), but in 100-200-draw windows still 4.15 ms (run26, vsync on, no 2b: 1.15):
 a real wait remains there, the GPU's or vitaGL's GC; run29 (static_vbo=0) will say which.
+
+## run28 / run29: plan 2b without vsync, on and off (2026-11-13) ✅
+
+The owner's champ10_1 benches of the same package (13b02b00), options.txt `vsync=0` and
+`static_vbo=1` (run28) then `=0` (run29). Traces equal to run27 in both. Core 1, ms a frame:
+
+| draws | swap vbo=1 | swap vbo=0 | draw vbo=1 | draw vbo=0 | busy vbo=1 | busy vbo=0 |
+|---|--:|--:|--:|--:|--:|--:|
+| < 60 | 0.74 | 0.62 | 0.65 | 1.02 | 4.41 | 4.99 |
+| 60-100 | 3.34 | 0.53 | 2.37 | 3.38 | 10.03 | 8.48 |
+| 100-200 | 4.15 | 0.54 | 3.01 | 4.13 | 12.87 | 10.62 |
+| 200+ | 1.99 | 0.53 | 4.35 | 5.35 | 13.60 | 13.24 |
+
+- ✅ **The first reading was right, its withdrawal wrong**: without vsync the swap waits 0.5 ms
+  with vbo=0 and 3.3-4.2 ms with vbo=1. 2b saves core 1 ~1.1 ms of `draw` and adds ~3.6 ms of
+  waiting in the swap: core 1 is busier with it. The vsync waits seen in run27's light windows
+  were real too, but they were not the whole story.
+- The frame times are equal (total 13.87 vs 14.06 ms, over 16.67 ms 17.1 vs 17.0 %): core 0
+  binds, core 1 has room either way.
+- The merges ([gfx] draws merged, whole run): vbo=1 213 143 draws into 53 248, vbo=0 865 331
+  into 212 992: with 2b the frozen draws are never joined. 🔶 What the swap waits for: the GPU
+  (more draws reaching it; frozen meshes read from vitaGL's CDRAM heap) or vitaGL's GC (the
+  swap waits for its last job); the heavier windows wait less (1.99 ms over 200 draws), as a
+  GPU working in parallel with a busier core 1 would.
+- **Decision**: `static_vbo` off by default (gfx_gl.c static_on), the code kept. Its next form,
+  if core 1 binds again: one shared buffer per texture for the frozen meshes, so they join.
