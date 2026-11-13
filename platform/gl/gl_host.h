@@ -49,7 +49,7 @@ int gl_host_direct(void);
  * (linear ones only). Linux: GL_EXT_texture_filter_anisotropic at its
  * maximum; the Vita: vitaGL takes no anisotropy through GL, so the texture's
  * sceGxm descriptor (vglGetGxmTexture) gets the anisotropic filter. */
-void gl_host_tex_aniso(void);
+void gl_host_tex_aniso(int on);     /* the bound texture's anisotropic filtering on or off */
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);

@@ -1977,3 +1977,12 @@ the probe's own weight); left in it: the copy 0.38, light_of 0.19, the fade 0.10
 
 Next: the gpu-profile diagnostics (sr2_diag.vpk fbe3f6e6, vitaGL HAVE_PROFILING): where vitaGL's
 time per draw goes on core 1 (the uniforms are the lead, not measured).
+
+**Update, the same day ✅**: the lines remained on the console. Linux enhanced boot (a scenario of
+shots every 20 steps to 700, traces/logo_*): the Empire and title pictures differ from the normal
+build's (190 515 pixels on the title); with `aniso=0` they are equal, the mip bias changes
+nothing. Two faults: anisotropy stays on a texture once set (a texture used in 3D then in 2D kept
+it), and the native .bg picture (xform 0, no mipmaps) took it. Now tracked per texture
+(`tex_param[t][3]`, gl_host_tex_aniso(on) sets or clears it) and on only for a mipmapped texture
+in a 3D draw. Linux: 35 of 35 boot shots equal to the normal build's; arcade normal trace and
+shots equal to sv0_arcade; arcade enhanced still sharper on the ground.

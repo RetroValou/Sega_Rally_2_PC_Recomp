@@ -112,7 +112,7 @@ typedef struct {
 } scene_prog;
 static scene_prog mainp;                                    /* the one program with every case */
 static const scene_prog *cur_p;                             /* the one in use */
-static int16_t tex_param[MAX_TEX][3];                       /* mag, min, wrap: -1 unknown */
+static int16_t tex_param[MAX_TEX][4];                       /* mag, min, wrap, anisotropy: -1 unknown */
 #ifdef SR2_FAST_INACCURACY
 /* off by default on the Vita while its speed is short (owner, 2026-11-09), on
  * (trilinear) in its enhanced build; the PC keeps trilinear (its fast
@@ -203,7 +203,7 @@ static void forget(void)
 static void forget_texture(int id)                         /* id 0: only the binding */
 {
     if (id > 0)
-        tex_param[id][0] = tex_param[id][1] = tex_param[id][2] = -1;
+        tex_param[id][0] = tex_param[id][1] = tex_param[id][2] = tex_param[id][3] = -1;
     gc.tex = 0;                                             /* the texture bound: unknown */
 }
 
@@ -670,13 +670,18 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         int16_t *tp = tex_param[t];
         if (tp[0] != mag)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag), tp[0] = mag;
-        if (tp[1] != min) {
+        const int min_set = tp[1] != min;
+        if (min_set)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min), tp[1] = min;
 #ifdef SR2_FAST_INACCURACY
-            if (min != GL_NEAREST && !flat2d && aniso_on())
-                gl_host_tex_aniso();
+        /* anisotropy only on a mipmapped texture drawn in 3D, and taken off again: it stays on a
+         * texture once set, and a texture without mipmaps (the native .bg picture) or a 2D draw took
+         * it from a 3D one before (owner, 2026-11-13: lines on the SEGA logo and the title; on Linux
+         * the title's picture equals the normal build's with aniso=0) */
+        const int16_t an = min != GL_NEAREST && tex_mip[t] && !flat2d && aniso_on();
+        if (min_set || tp[3] != an)
+            gl_host_tex_aniso(an), tp[3] = an;
 #endif
-        }
         if (tp[2] != wrap) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, wrap);

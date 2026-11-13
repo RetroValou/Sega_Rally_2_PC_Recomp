@@ -561,11 +561,11 @@ void aux_host_wake(void)
  * field again at each glTexParameteri of the filter, an upload and
  * glGenerateMipmap; gfx_gl.c calls this after the first and forgets a texture's
  * filters at the other two, so it is set again before the texture is drawn. */
-void gl_host_tex_aniso(void)
+void gl_host_tex_aniso(int on)
 {
     uint32_t *cw = (uint32_t *)(void *)vglGetGxmTexture(GL_TEXTURE_2D);
     if (cw)
-        cw[0] |= 2u << 10;
+        cw[0] = on ? cw[0] | 2u << 10 : cw[0] & ~(2u << 10);
 }
 
 int hal_option(const char *name, int def)
