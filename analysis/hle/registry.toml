@@ -85,6 +85,24 @@ weight   = "PC instruction count (perf, champ10_1, fast -O2 build): 2.6 % of the
 gain     = "console run17 vs run16 (hot probe own): 0.52 -> 0.17 ms a frame in champ10_1 race 1, 0.17 -> 0.07 in race 2"
 
 [[routine]]
+key      = "exe_47b610"
+va       = 0x47b610
+module   = "exe"
+origin   = "game"
+file     = "exe/visibility.c"
+spec     = "exe/visibility.md"
+name     = "scene_second_pass"
+what     = "the scene's second pass (after 0x46cfc0): the sorted items by material, then the 12 buckets of node chains, each piece asked +4 and drawn by +0x18; the methods called as the lifted code calls them, the lists walked natively"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "every piece is drawn through the game's own methods (lifted code): nothing to move"
+declines = "a return slot that is not the lift's"
+check    = "pending"
+weight   = "console run23 hot probe: 3.37 % incl, 0.29 % own; 14.8 % of champ10_1's draws (51 % frozen; hotprobe draw note, traces/hd_champ10_1, 2026-11-13)"
+gain     = "not measured yet"
+
+[[routine]]
 key      = "exe_47c050"
 va       = 0x47c050
 module   = "exe"

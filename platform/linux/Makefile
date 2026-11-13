@@ -165,7 +165,7 @@ $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(wildcard $(ROOT)/src/dx6/d3d/* $(ROOT)/src/dx6/com/*) $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h $(ROOT)/src/hal/prof.h
 	@mkdir -p $(dir $@)
-	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
 
 $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(wildcard $(ROOT)/platform/gl/gfx_gl/*) $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h
 	@mkdir -p $(dir $@)

@@ -1805,3 +1805,19 @@ The owner's champ10_1 benches of the same package (13b02b00), options.txt `vsync
   GPU working in parallel with a busier core 1 would.
 - **Decision**: `static_vbo` off by default (gfx_gl.c static_on), the code kept. Its next form,
   if core 1 binds again: one shared buffer per texture for the frozen meshes, so they join.
+
+## run30: static_mem=1, and the first bench without the per-draw laps (2026-11-13) ✅
+
+sr2_diag.vpk 2137c06c (e5baf5c + b6fa7b6: laps off unless work_laps=1, PROF rec/vcopy sampled,
+light_still in NEON, static_vbo off by default, static_mem), the owner's options vsync=0,
+static_vbo=1, static_mem=1. Trace equal to run27.
+
+- ✅ **Not the memory**: the frozen meshes' buffers in vitaGL's RAM heap (GL_DYNAMIC_DRAW) keep
+  the swap wait: 3.21 / 3.67 / 1.79 ms in the 60-100 / 100-200 / 200+ windows (run28, CDRAM:
+  3.34 / 4.15 / 1.99; run29, no 2b: 0.53). Left: the unmerged draws, or vitaGL's GC.
+- ✅ **The bench was slowed by its own probes**, as counted above. Against run29 (same build
+  but its laps): total 14.06 → **12.35 ms** (−12 %), draw 9.52 → 7.85, over 16.67 ms 17.0 →
+  **6.7 %**, over 20 ms 4.7 → **1.0 %**. Core 0's d3d_draw by ph_*: 1.95 → 1.23 ms in the
+  frames under 16.67 ms; ~2-2.7 ms in the slow ones (5.0 before).
+- With core 0 lighter, the frames over 20 ms (130) wait 5.66 ms for core 1: with static_vbo=1
+  core 1 now binds in places. static_vbo stays off by default.

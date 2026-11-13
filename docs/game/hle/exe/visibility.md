@@ -126,6 +126,44 @@ left it; the loop's registers as it ends.
 **Calls**: 1 a frame; ~100 entries (🔶, from the PC's instruction count).
 **Check** ✅: arcade 8 867, SALU 9 261, champ10_1 20 994 calls, 0 differ; GAMEHLE=1 probe, menus, arcade, SALU, champ10_1 traces and shots identical to the fast baselines, gate 1 (2026-11-11, traces/w3c_*, w3f_*).
 
+## `exe:0x47b610` — `scene_second_pass`, the scene's second pass
+
+**Computes** ✅ (read on the patched exe's lifted code, 2026-11-13; check below) —
+`(ecx the scene; arg)`, thiscall, `ret 4`, called last by 0x47bed0 (its third argument).
+The frame: `push ecx`, `push esi`, the scene stored over the pushed ecx; that slot later
+holds the buckets' count.
+- Skipped (`pop esi`, `pop ecx`, `ret 4`) when the race block `[0x50b108]`'s +0x38 is 4 and
+  bit 5 of its +0x44 is set.
+- `push ebx, ebp, edi`; the device `[0x50b118]`'s +0xf0 (1) and +0xe8 (1); the batch
+  `[0x5530e0]`'s +0x10 and +0xc = 0; the renderer `[0x50b110]`'s +0xf688 = 0 and its
+  `[+8]`'s +0x18 (0); edi = −2 (no material yet).
+- **The sorted items**: 0x47b810 (cdecl, the scene's `[+0x22d8]`'s +4) lists every piece of
+  that chain of chains (outer +8, inner +4) into the array at 0x5530fc and sorts it by the
+  piece's `[+0xc]`'s +0xc (the material key, descending order of the exchange it makes),
+  returning the count. Per item: when its key differs from the last one, 0x47b7a0 (the batch
+  `[0x5530e0]` drawn when it holds anything: +0xf688 = 0, `[+8]`'s +0x18 (0), the device
+  `[0x50b114]`'s +0x94, 0x46d050 (thiscall `[0x50b110]`, the batch), +0x98, the batch's +0xc
+  and +0x10 = 0), then the item's +0x14 and +0x20 (arg); every piece along its +8 chain
+  through +0x18; the item's +0x1c.
+- 0x47b7a0 again; +0xf688 = 1 and `[+8]`'s +0x18 (1).
+- **The 12 buckets** at the scene's `[+0x22d8]` + 0x10, 0xc bytes apart: in each, every node
+  of the chain (+8) and every piece of the node (+4, chained by +8); the bucket's first piece
+  gets +0x14 and +0x20 (arg); each piece +4 (a test: non-zero draws it) then +0x18; the first
+  piece's +0x1c at the bucket's end.
+- The device's +0xf0 (0) and +0xe8 (0); `pop edi, ebp, ebx, esi, ecx` (ecx then 0, the
+  count); `ret 4`. Registers otherwise as the last method leaves them, flags too.
+
+What it shows of the course 🔶: the scene's second half of the drawing, items grouped by
+material (the batch flushed between materials: the alpha-blended or sorted pieces), then
+12 ordered buckets (a draw order by layer). The hot probe's draw note (traces/hd_champ10_1):
+14.8 % of champ10_1's draws, 51 % of them from the frozen scenery.
+
+**The shim** (src/hle/exe/visibility.c `hle_47b610`): the lists walked natively, every
+method and both callees (0x47b810, 0x47b7a0) called as the lifted code calls them, with its
+registers at each call; dec's flags with the carry kept.
+
+**Calls**: 1 a frame. **Check**: pending.
+
 ## `exe:0x47c050` — the scene's nodes collected
 
 **Computes** ✅ (the check below; read on the patched exe's lifted code,

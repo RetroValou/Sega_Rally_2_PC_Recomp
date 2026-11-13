@@ -859,6 +859,21 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
 {
     if (!static_on() || id <= 0 || id >= GFX_STATIC_MAX || !ver || nv <= 0 || !current())
         return 0;
+    /* `static_min` (2026-11-13, runs 28-30: 2b's GPU wait while its frozen draws are never
+     * merged): a mesh of fewer vertices is copied and merged as with static_vbo=0; the big
+     * ones, whose copy is what costs core 1, keep their buffers */
+    static int smin = -1;
+    static unsigned long n_static, n_small;
+    if (smin < 0) {
+        smin = hal_option("static_min", 0);
+        fprintf(stderr, "[gfx] frozen meshes under %d vertices copied and merged (static_min)\n", smin);
+    }
+    const int small = nv < smin;
+    n_small += small, n_static += !small;
+    if (!((n_static + n_small) & (n_static + n_small - 1)) && n_static + n_small >= 1024)
+        fprintf(stderr, "[gfx] frozen draws: %lu from their buffers, %lu under static_min copied\n", n_static, n_small);
+    if (small)
+        return 0;
     const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
     /* `static_mem` (a test, 2026-11-13: what the swap waits for with static_vbo=1): 0 the
      * buffers as GL_STATIC_DRAW (vitaGL: its CDRAM heap first, beside the textures and the

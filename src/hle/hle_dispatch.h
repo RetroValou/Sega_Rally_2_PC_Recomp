@@ -159,6 +159,16 @@ static int hle_ecx_only(const hle_machine *h, const hle_machine *l)
     return hle_same(&t, l);
 }
 
+/* a difference in the flags alone (a routine whose last callee counts its draws with an inc:
+ * the check's second run starts from the first run's counts, exe 0x47b610, 2026-11-13; its
+ * caller's next instruction rewrites the flags, visibility.md « exe:0x47b610 ») */
+static int hle_flags_only(const hle_machine *h, const hle_machine *l)
+{
+    hle_machine t = *h;
+    t.fk = l->fk, t.fa = l->fa, t.fb = l->fb, t.fcf = l->fcf;
+    return hle_same(&t, l);
+}
+
 static void hle_differ(const char *module, uint32_t va, const hle_machine *h, const hle_machine *l)
 {
     static const char *rn[8] = {"eax", "ecx", "edx", "ebx", "esp", "esi", "edi", "ebp"};
@@ -195,7 +205,7 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
     int name(uint32_t va)                                                                   \
     {                                                                                       \
         static int busy;                                                                    \
-        static uint64_t n_calls, n_declined, n_bad, n_each[HLE_CHECK_MAX], n_bad_each[HLE_CHECK_MAX], n_ecx_each[HLE_CHECK_MAX]; \
+        static uint64_t n_calls, n_declined, n_bad, n_each[HLE_CHECK_MAX], n_bad_each[HLE_CHECK_MAX], n_ecx_each[HLE_CHECK_MAX], n_flg_each[HLE_CHECK_MAX]; \
         if (busy)                                                                           \
             return 0;                                                                       \
         const hle_entry *e = 0;                                                             \
@@ -235,14 +245,21 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
             n_bad++, n_bad_each[ei % HLE_CHECK_MAX]++;                                                 \
         if (bad && same_mem && hle_ecx_only(&h, &l))                                        \
             n_ecx_each[ei % HLE_CHECK_MAX]++;                                                          \
+        if (bad && same_mem && hle_flags_only(&h, &l))                                      \
+            n_flg_each[ei % HLE_CHECK_MAX]++;                                                          \
         if (bad || !(n_calls & (n_calls - 1)) || !(n_calls & 0xfffff)) {                    \
             fprintf(stderr, "[hle] %s check: %llu calls, %llu declined, %llu differ;", module, \
                     (unsigned long long)n_calls, (unsigned long long)n_declined,            \
                     (unsigned long long)n_bad);                                             \
             for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0] && i < HLE_CHECK_MAX; i++) \
-                fprintf(stderr, n_ecx_each[i] ? " 0x%08x %llu/%llu (ecx only %llu)" : " 0x%08x %llu/%llu", \
-                        hle_table[i].va, (unsigned long long)n_each[i],                     \
-                        (unsigned long long)n_bad_each[i], (unsigned long long)n_ecx_each[i]); \
+            {                                                                               \
+                fprintf(stderr, " 0x%08x %llu/%llu", hle_table[i].va, (unsigned long long)n_each[i], \
+                        (unsigned long long)n_bad_each[i]);                                 \
+                if (n_ecx_each[i])                                                          \
+                    fprintf(stderr, " (ecx only %llu)", (unsigned long long)n_ecx_each[i]); \
+                if (n_flg_each[i])                                                          \
+                    fprintf(stderr, " (flags only %llu)", (unsigned long long)n_flg_each[i]); \
+            }                                                                               \
             fprintf(stderr, "\n");                                                          \
         }                                                                                   \
         return 1;                                   /* the lifted code's state is kept */   \

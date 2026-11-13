@@ -871,6 +871,180 @@ static int hle_47bed0(void)
     return 1;
 }
 
+/* exe:0x47b610 (ecx the scene; arg), thiscall ret 4: the scene's second pass, after 0x46cfc0
+ * (0x47bed0 calls it last). Spec: docs/game/hle/exe/visibility.md « exe:0x47b610 ». Skipped when
+ * the race block's +0x38 is 4 and bit 5 of its +0x44 is set. Else, between the device
+ * [0x50b118]'s +0xf0 and +0xe8 set to 1 and back to 0: the batch [0x5530e0] emptied, the
+ * renderer [0x50b110]'s +0xf688 = 0 and its [+8]'s +0x18 (0); the items of the scene's
+ * [+0x22d8]'s +4 list sorted by 0x47b810 into 0x5530fc; per item, on a change of its material
+ * key (+0xc's +0xc) the batch flushed (0x47b7a0) and the item's +0x14, +0x20 (arg); every
+ * piece of its chain (+8) through +0x18; the item's +0x1c. Then the batch flushed, +0xf688 = 1
+ * and [+8]'s +0x18 (1); the 12 buckets at [+0x22d8] + 0x10 (0xc apart): each node chain (+8)
+ * of each bucket, its pieces (+4, chained by +8): the bucket's first piece's +0x14 and +0x20
+ * (arg), each piece's +4 (visible?) then +0x18 when it answers non-zero, the first piece's +0x1c
+ * at the bucket's end. The methods called as the lifted code calls them, with its registers. */
+static int hle_47b610(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t self = g_ecx;
+    MEM32(E - 4) = g_ecx;                       /* push ecx */
+    g_eax = MEM32(0x50B108u);
+    MEM32(E - 8) = g_esi;                       /* push esi */
+    g_esi = self;
+    flags_cmp(MEM32(g_eax + 0x38), 4);
+    MEM32(E - 4) = self;                        /* mov [esp + 4], esi */
+    if (MEM32(g_eax + 0x38) == 4) {
+        const uint32_t b = MEM8(g_eax + 0x44);
+        g_flag_k = FK_NARROW(FK_TEST, 24), g_flag_a = b << 24, g_flag_b = 0x20u << 24, g_flag_cf = 0;
+        if (b & 0x20) {                         /* 0x47b792: pop esi; pop ecx; ret 4 */
+            g_esi = MEM32(E - 8), g_ecx = MEM32(E - 4);
+            g_esp = E + 8;
+            return 1;
+        }
+    }
+    const uint32_t S = E - 0x14;                /* esp after push ebx, ebp, edi */
+    MEM32(E - 0xC) = g_ebx, MEM32(E - 0x10) = g_ebp, MEM32(E - 0x14) = g_edi;
+    uint32_t o = MEM32(0x50B118u);
+    g_eax = o, g_ecx = MEM32(o);
+    MEM32(S - 4) = 1, MEM32(S - 8) = o;
+    method_at(S - 8, MEM32(g_ecx + 0xF0));
+    o = MEM32(0x50B118u);
+    g_eax = o, g_edx = MEM32(o);
+    MEM32(S - 4) = 1, MEM32(S - 8) = o;
+    method_at(S - 8, MEM32(g_edx + 0xE8));
+    g_eax = MEM32(0x5530E0u);
+    g_ebx = 0;
+    hle_touch(g_eax + 0xC, 8);
+    MEM32(g_eax + 0x10) = 0;
+    g_ecx = MEM32(0x5530E0u);
+    MEM32(g_ecx + 0xC) = 0;
+    g_eax = MEM32(0x50B110u);
+    hle_touch(g_eax + 0xF688u, 4);
+    MEM32(g_eax + 0xF688u) = 0;
+    g_eax = MEM32(g_eax + 8);
+    g_edx = MEM32(g_eax);
+    MEM32(S - 4) = 0, MEM32(S - 8) = g_eax;
+    g_edi = 0xFFFFFFFEu;
+    method_at(S - 8, MEM32(g_edx + 0x18));
+    g_eax = MEM32(g_esi + 0x22D8u);
+    g_ecx = MEM32(g_eax + 4);
+    MEM32(S - 4) = g_ecx;
+    RECOMP_CALL_SITE(0x0047B687u);
+    call_at(S - 4, sub_0047B810);
+    g_ebp = g_eax;
+    flags_cmp(g_ebp, g_ebx);
+    if (g_ebp) {
+        g_ebx = 0x5530FCu;
+        do {
+            g_esi = MEM32(g_ebx);
+            g_edx = MEM32(g_esi + 0xC);
+            g_eax = MEM32(g_edx + 0xC);
+            flags_cmp(g_edi, g_eax);
+            if (g_edi != g_eax) {
+                g_edi = g_eax;
+                RECOMP_CALL_SITE(0x0047B6A8u);
+                call_at(S, sub_0047B7A0);
+                g_eax = MEM32(g_esi);
+                g_ecx = g_esi;
+                method_at(S, MEM32(g_eax + 0x14));
+                g_eax = MEM32(S + 0x18);            /* the argument */
+                g_edx = MEM32(g_esi);
+                MEM32(S - 4) = g_eax;
+                g_ecx = g_esi;
+                method_at(S - 4, MEM32(g_edx + 0x20));
+            }
+            do {                                /* 0x47b6c0: the item's pieces */
+                g_edx = MEM32(g_esi);
+                g_ecx = g_esi;
+                method_at(S, MEM32(g_edx + 0x18));
+                g_esi = MEM32(g_esi + 8);
+                hle_flags_test(g_esi);
+            } while (g_esi);
+            g_ecx = MEM32(g_ebx);
+            g_eax = MEM32(g_ecx);
+            method_at(S, MEM32(g_eax + 0x1C));
+            flags_add(g_ebx, 4);
+            g_ebx += 4;
+            g_flag_k = FK_DEC, g_flag_a = g_ebp, g_flag_b = 1;   /* dec ebp: the old value, the carry kept */
+            g_ebp--;
+        } while (g_ebp);
+        g_esi = MEM32(S + 0x10);                /* the scene, from the saved ecx slot */
+    }
+    RECOMP_CALL_SITE(0x0047B6DFu);
+    call_at(S, sub_0047B7A0);
+    g_eax = MEM32(0x50B110u);
+    hle_touch(g_eax + 0xF688u, 4);
+    MEM32(g_eax + 0xF688u) = 1;
+    g_eax = MEM32(g_eax + 8);
+    g_ecx = MEM32(g_eax);
+    MEM32(S - 4) = 1, MEM32(S - 8) = g_eax;
+    method_at(S - 8, MEM32(g_ecx + 0x18));
+    g_eax = MEM32(g_esi + 0x22D8u) + 0xC;
+    flags_add(g_eax - 0xC, 0xC);
+    g_ebp = g_eax + 4;
+    MEM32(S + 0x10) = 0xC;                      /* the buckets' count, in the saved ecx slot */
+    do {
+        g_ebx = MEM32(g_ebp);
+        g_ebp += 0xC;
+        g_edi = 0;
+        hle_flags_test(g_ebx);
+        while (g_ebx) {
+            g_esi = MEM32(g_ebx + 4);
+            hle_flags_test(g_esi);
+            while (g_esi) {
+                hle_flags_test(g_edi);
+                if (!g_edi) {
+                    g_edx = MEM32(g_esi);
+                    g_ecx = g_esi;
+                    g_edi = g_esi;
+                    method_at(S, MEM32(g_edx + 0x14));
+                    g_ecx = MEM32(S + 0x18);
+                    g_eax = MEM32(g_esi);
+                    MEM32(S - 4) = g_ecx;
+                    g_ecx = g_esi;
+                    method_at(S - 4, MEM32(g_eax + 0x20));
+                }
+                g_edx = MEM32(g_esi);
+                g_ecx = g_esi;
+                method_at(S, MEM32(g_edx + 4));
+                hle_flags_test(g_eax);
+                if (g_eax) {
+                    g_eax = MEM32(g_esi);
+                    g_ecx = g_esi;
+                    method_at(S, MEM32(g_eax + 0x18));
+                }
+                g_esi = MEM32(g_esi + 8);
+                hle_flags_test(g_esi);
+            }
+            g_ebx = MEM32(g_ebx + 8);
+            hle_flags_test(g_ebx);
+        }
+        hle_flags_test(g_edi);
+        if (g_edi) {
+            g_edx = MEM32(g_edi);
+            g_ecx = g_edi;
+            method_at(S, MEM32(g_edx + 0x1C));
+        }
+        const uint32_t was = MEM32(S + 0x10);    /* dec [esp + 0x10]: the old value, the carry kept */
+        MEM32(S + 0x10) = was - 1;
+        g_flag_k = FK_DEC, g_flag_a = was, g_flag_b = 1;
+    } while (MEM32(S + 0x10));
+    o = MEM32(0x50B118u);
+    g_eax = o, g_ecx = MEM32(o);
+    MEM32(S - 4) = 0, MEM32(S - 8) = o;
+    method_at(S - 8, MEM32(g_ecx + 0xF0));
+    o = MEM32(0x50B118u);
+    g_eax = o, g_edx = MEM32(o);
+    MEM32(S - 4) = 0, MEM32(S - 8) = o;
+    method_at(S - 8, MEM32(g_edx + 0xE8));
+    g_edi = MEM32(E - 0x14), g_ebp = MEM32(E - 0x10), g_ebx = MEM32(E - 0xC);
+    g_esi = MEM32(E - 8), g_ecx = MEM32(E - 4);
+    g_esp = E + 8;
+    return 1;
+}
+
 /* a method of MGameGL's device at its return slot sp: its routine when it is one of
  * gl_method_at's (MGameGL/device.c), else the method through its call (esp sp + 4 after
  * the call's push: the arguments below sp + 4) */
