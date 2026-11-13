@@ -81,19 +81,45 @@ static int hle_45d4a0(void)
             if (g_ecx)
                 continue;
             /* (dx, 0, dz) at L+0x10, its length against the float at 0x4956fc */
-            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(it));
-            g_st[0] -= (double)hle_f32(p);
-            g_edx = L + 0x10;
-            MEM32(L - 4) = L + 0x10;
-            hle_put_f32(L + 0x10, (float)fp_pop_impl(g_st, &g_fp_top));
-            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(it + 8));
-            MEM32(L + 0x14) = 0;
-            g_st[0] -= (double)hle_f32(p + 8);
-            hle_put_f32(L + 0x18, (float)fp_pop_impl(g_st, &g_fp_top));
-            g_esp = L - 4;
-            inl_len2(1);
-            const int c = FPU_CMP(g_st[0], (double)hle_f32(0x4956FCu));
-            (void)fp_pop_impl(g_st, &g_fp_top);
+            int c;
+            const int o = g_st_off;
+            if (o >= 3 && o <= 240) {
+                /* the same double operations as the sequence below (the subtractions, the
+                 * stores as float, 0x46b7c0's z² + (0² + x²), the root), without the x87
+                 * stack: its window written as the sequence leaves it (st0 the length,
+                 * st1 and st2 x², the three slots its pops bring in zeroed, every shadow 0).
+                 * Not where a push or pop would move the window (fp_st_recentre) */
+                const float fx = (float)((double)hle_f32(it) - (double)hle_f32(p));
+                const float fz = (float)((double)hle_f32(it + 8) - (double)hle_f32(p + 8));
+                const double x2 = (double)fx * (double)fx, z2 = (double)fz * (double)fz;
+                const double len = sqrt(z2 + (0.0 + x2));
+                g_edx = L + 0x10;
+                MEM32(L - 4) = L + 0x10;
+                hle_put_f32(L + 0x10, fx);
+                MEM32(L + 0x14) = 0;
+                hle_put_f32(L + 0x18, fz);
+                MEM32(L - 8) = RECOMP_RETADDR;          /* 0x46b7a0's return slot */
+                g_eax = L + 0x10;
+                g_st_buf[o - 1] = len, g_st_buf[o - 2] = 0.0 + x2, g_st_buf[o - 3] = x2;
+                g_st_i64_buf[o - 1] = g_st_i64_buf[o - 2] = g_st_i64_buf[o - 3] = 0;
+                g_st_buf[o + 5] = g_st_buf[o + 6] = g_st_buf[o + 7] = 0.0;
+                g_st_i64_buf[o + 5] = g_st_i64_buf[o + 6] = g_st_i64_buf[o + 7] = 0;
+                c = FPU_CMP(len, (double)hle_f32(0x4956FCu));
+            } else {
+                fp_push_impl(g_st, &g_fp_top, (double)hle_f32(it));
+                g_st[0] -= (double)hle_f32(p);
+                g_edx = L + 0x10;
+                MEM32(L - 4) = L + 0x10;
+                hle_put_f32(L + 0x10, (float)fp_pop_impl(g_st, &g_fp_top));
+                fp_push_impl(g_st, &g_fp_top, (double)hle_f32(it + 8));
+                MEM32(L + 0x14) = 0;
+                g_st[0] -= (double)hle_f32(p + 8);
+                hle_put_f32(L + 0x18, (float)fp_pop_impl(g_st, &g_fp_top));
+                g_esp = L - 4;
+                inl_len2(1);
+                c = FPU_CMP(g_st[0], (double)hle_f32(0x4956FCu));
+                (void)fp_pop_impl(g_st, &g_fp_top);
+            }
             g_esp = L;
             g_eax = (g_eax & 0xFFFF0000u) | (c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u);
             if (!((g_eax >> 8) & 0x41u))

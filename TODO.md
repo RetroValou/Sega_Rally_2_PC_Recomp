@@ -72,6 +72,16 @@ Ranked; none started.
    Game HLE (owner): 0x453d20 and 0x424e90 done; next 0x404120 (1 047 instructions, 37 µs own),
    0x4247a0 (15 µs), 0x417bd0's own part. Fewer far objects
    drawn (a picture change, the owner's call).
+9. **Idea, to evaluate (owner, 2026-11-13): the light change by steps** (study/heavy-stages.md
+   « The light change is a timed colour fade »). The jungle's (race 1) light change is exe
+   0x4810b0's fade, t 0 → 1 over ~1 750 frames: every faded mesh recoloured every frame
+   (90-113 meshes, 4.5-7 k vertices). Fast-inaccuracy (D14, picture only): the frozen copies on
+   core 1 coloured with t rounded to a step (`fade_step`, e.g. 32 or 64) and made again only when
+   that step changes; the game's fields (+0x70, +0x74, the cap counter) and every core-0 reader's
+   colours stay exact, so the traces stay equal. Gain bounded by the fades' cost, ~0.3-0.5 ms a
+   frame during a transition only 🔶 (the jungle's village is heavier mostly for its draws). To
+   evaluate first: the console's real cost of the fades in that window, the picture (jungle shots
+   against exact, RMSE, a visible « pop » at 1/16), the steps' count.
 
 ## vitaGL: how we use it (owner, 2026-11-13)
 

@@ -257,6 +257,25 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 - **run48** (sr2_diag 98619ff, champ10_1): traces equal to run39; total 12.54 → 12.45 ms, step
   3.92 → 3.87, over 16.67 ms 6.9 → 6.7 % (study/vita-optimisation.md « run48 »).
 
+## 2026-11-13 night: the heavy courses and the light change (owner's lead)
+
+Detail: study/heavy-stages.md. champ10_1's races in run48 (ms a frame): the jungle (race 1) 13.70
+in its village, the town (race 4) 14.18 with a step +1 ms all along, snow and tunnel ~10, the
+podium 17.36 (70 % of its frames over 16.67 ms).
+- **The light change is a timed fade** ✅: exe 0x4810b0 blends each mesh's two colour sets by the
+  course object's t; in the jungle t goes 0 → 1 linearly over ~1 750 frames (gdb, exact build,
+  traces/fg_champ10_1). During it every faded mesh is recoloured every frame; outside it none.
+  0x480460 / 0x480c60 (lifted) do the same blend for another class, without the « t moved » test.
+- **The freeze holds on these courses** ✅ (32 « found changed » over run48): a light change costs
+  nothing in our pipeline (frozen copies keyed on vertex bytes, the light a snapshot per draw).
+  The heavy parts are heavy for their draws, their fades and (town) the crowd's objects per step.
+- **near_models_draw (0x45d4a0)**: its x/z distance test in native double, the x87 window written
+  as the sequence leaves it; exact by construction. Check 0 differ (arcade 69 783, SALU 10 775,
+  champ10_1 95 502 calls, traces/nmc_*); fast traces and shots = kg_*, gate 1 (traces/nmf_*). The
+  proof builds held the other session's uncommitted d3d.c / freeze.c / work.h changes. Gain small:
+  the routine is ~65 µs a town frame on the PC (perf); ~0.1-0.15 ms on the console 🔶, to bench.
+- TODO.md « The PS Vita's speed » 9: the fade by steps (fast-inaccuracy), an idea to evaluate.
+
 ## On the card
 
 sr2.vpk 8411d6d2… (release, 7d244f4) and sr2_diag.vpk 13b02b00… (bench, 03837fc) installed.

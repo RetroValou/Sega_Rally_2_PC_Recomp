@@ -692,8 +692,8 @@ kernel   = ""
 core     = 0
 core_why = "calls the device's methods (lifted) for each model; nothing it writes is read by the step (2026-11-10), but the draws it calls run on core 0"
 declines = ""
-check    = "champ10_1 95 502 calls: 0 differ (2026-11-06)"
-weight   = "champ10_1 run2: 0.5 ms own, 0.9 ms with its callees a frame"
+check    = "arcade 69 783, SALU 10 775, champ10_1 95 502 calls: 0 differ (2026-11-13, the distance test in native double, traces/nmc_*); fast arcade, SALU, champ10_1 traces and shots identical to kg_*, gate 1 (traces/nmf_*)"
+weight   = "champ10_1 run2: 0.5 ms own, 0.9 ms with its callees a frame; perf on the PC (2026-11-13): ~65 µs a town frame, a third of it the distance test, a fifth the slots' loads"
 gain     = ""
 
 [[routine]]

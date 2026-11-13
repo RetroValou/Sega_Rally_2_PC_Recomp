@@ -16,7 +16,7 @@ What the routines compute ([how to read these pages](../README.md)).
 
 **Calls**: ~5 a frame on the championship's longest course (0.5 ms own, 0.9 incl, console run2)
 
-**Check** ✅: check champ10_1 95 502 calls, 0 differ
+**Check** ✅: check arcade 69 783, SALU 10 775, champ10_1 95 502 calls, 0 differ (2026-11-13: the x/z distance test computed in native double, the same operations as the x87 sequence, the x87 window written as that sequence leaves it; the sequence itself kept where a push or pop would move the window); fast arcade, SALU, champ10_1 traces and shots identical to traces/kg_*, gate 1 (traces/nmf_*)
 
 **Gain**: console ❓
 
