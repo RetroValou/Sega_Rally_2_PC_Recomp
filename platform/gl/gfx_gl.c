@@ -112,7 +112,9 @@ typedef struct {
 } scene_prog;
 static scene_prog mainp;                                    /* the one program with every case */
 static const scene_prog *cur_p;                             /* the one in use */
-static int16_t tex_param[MAX_TEX][4];                       /* mag, min, wrap, anisotropy: -1 unknown */
+static int32_t tex_param[MAX_TEX][4];                       /* mag, min, wrap, anisotropy: -1 unknown (32 bits:
+                                                               GL_CLAMP_TO_EDGE 0x812f is negative in 16, which
+                                                               vitaGL and Mesa refused: no texture was ever clamped) */
 #ifdef SR2_FAST_INACCURACY
 /* off by default on the Vita while its speed is short (owner, 2026-11-09), on
  * (trilinear) in its enhanced build; the PC keeps trilinear (its fast
@@ -655,8 +657,8 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             glBindTexture(GL_TEXTURE_2D, textures[t]);
             gc.tex = textures[t];
         }
-        int16_t mag = s->tex_linear_mag && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
-        int16_t min = s->tex_linear_min && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
+        int32_t mag = s->tex_linear_mag && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
+        int32_t min = s->tex_linear_min && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
 #ifdef SR2_FAST_INACCURACY
         /* mipmaps (and anisotropy, below) for the 3D only: a pretransformed (2D) draw keeps its
          * texture's full level (owner, 2026-11-13: lines around the HUD's gauges and on the SEGA
@@ -666,8 +668,8 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         if (tex_mip[t] && min == GL_LINEAR && !flat2d)
             min = mip_mode() == 2 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST;
 #endif
-        int16_t wrap = s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE;
-        int16_t *tp = tex_param[t];
+        int32_t wrap = s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE;
+        int32_t *tp = tex_param[t];
         if (tp[0] != mag)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, mag), tp[0] = mag;
         const int min_set = tp[1] != min;
@@ -678,7 +680,7 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
          * texture once set, and a texture without mipmaps (the native .bg picture) or a 2D draw took
          * it from a 3D one before (owner, 2026-11-13: lines on the SEGA logo and the title; on Linux
          * the title's picture equals the normal build's with aniso=0) */
-        const int16_t an = min != GL_NEAREST && tex_mip[t] && !flat2d && aniso_on();
+        const int32_t an = min != GL_NEAREST && tex_mip[t] && !flat2d && aniso_on();
         if (min_set || tp[3] != an)
             gl_host_tex_aniso(an), tp[3] = an;
 #endif

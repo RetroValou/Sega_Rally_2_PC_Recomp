@@ -1986,3 +1986,24 @@ it), and the native .bg picture (xform 0, no mipmaps) took it. Now tracked per t
 (`tex_param[t][3]`, gl_host_tex_aniso(on) sets or clears it) and on only for a mipmapped texture
 in a 3D draw. Linux: 35 of 35 boot shots equal to the normal build's; arcade normal trace and
 shots equal to sv0_arcade; arcade enhanced still sharper on the ground.
+
+## run44: vitaGL's own profile (2026-11-13) ✅
+
+sr2_diag.vpk fbe3f6e6 (vitaGL HAVE_PROFILING, c86471d), champ10_1; [vgl] blocks of 30 frames
+(traces/vita_probe_2026-11-12/run44_gpuprof_sr2.log). Over the 739 race blocks (> 60 draws a
+frame; the profile itself slows the frame, 23 ms):
+- vitaGL's draw call processing **1.75 ms a frame** (141 draws): about half of core 1's `draw`
+  (3-4.9 ms in run39); the rest is ours (the batch, the copies);
+- the GPU wait 0.03 ms a frame: the GPU is not the limit (and the enhanced run42 agrees);
+- the **vertex layout cache misses 73 %** (38 hits, 103 misses a frame) and each draw patches its
+  vertex shader (103 a frame, all found in the table, 158 us a frame): a lead, our attribute setup
+  changes between draws (stride, offsets, buffers) more than it needs to; not yet measured what a
+  miss costs;
+- the uniforms are not in its profile: still a lead.
+- **A bug it showed**: `glTexParameteri(..., 0xffff812f)` refused 60 times: GL_CLAMP_TO_EDGE
+  stored in gfx_gl.c's int16_t parameter cache became negative; no texture was ever clamped
+  (Mesa refused it as well). Fixed (32 bits): arcade's trace equal, its shots change at the
+  textured edges (1 400-2 900 pixels each: fence, hill, a seam on the road), the D3D clamp the
+  game asks for (TEXTUREADDRESS 3). **The Linux fast and exact shot baselines must be taken
+  again** (sv0_*, lt_*). glPixelStorei 0xcf5/0xd05 (UNPACK/PACK_ALIGNMENT) are refused by
+  vitaGL too: harmless (rows are tight).
