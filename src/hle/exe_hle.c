@@ -15,8 +15,9 @@
 /* run natively only by the check build (src/hle/hle_dispatch.h hle_trace_only): their native
  * code calls lifted code whose writes the check cannot undo (the terrain's caller); the race
  * frame's relays (exe/raceframe.c), because checking them would run every routine under them
- * lifted (the check's nested calls decline) and the frame's tasks twice */
-#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u
+ * lifted (the check's nested calls decline) and the frame's tasks twice; the course's
+ * collection reset (exe/course.c 0x47b470), which deletes last frame's nodes: twice, a double free */
+#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u, 0x0047B470u, 0x0047BDB0u
 #include "hle_common.h"
 #include "gfx_native.h"
 #include "work.h"
@@ -78,6 +79,8 @@ static const hle_entry hle_table[] = {
     {0x0046CDD0u, hle_46cdd0, sub_0046CDD0},
     {0x0046CEF0u, hle_46cef0, sub_0046CEF0},
     {0x0046D8F0u, hle_46d8f0, sub_0046D8F0},
+    {0x0047B470u, hle_47b470, sub_0047B470},
+    {0x0047BDB0u, hle_47bdb0, sub_0047BDB0},
     {0x0047C050u, hle_47c050, sub_0047C050},
     {0x00477600u, hle_477600, sub_00477600},
     {0x0045A310u, hle_45a310, sub_0045A310},

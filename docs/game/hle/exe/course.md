@@ -60,8 +60,35 @@ The entry at `this + 0x9a88 + 0x58·n`: +0 = 1, +4 = the key's low 24 bits, +8 =
 matrix), +0x50 = `[this+0xf688]`, +0x54 = the item; `[this + 0xf288 + 4n]` = the entry; n + 1.
 These are the pieces 0x47b610 draws by material after the opaque ones.
 
+## `exe:0x47b470` — `scene_collect_reset`
+
+**Computes** ✅ — `(ecx the scene)`, plain `ret`, at the start of each frame's scene (0x47bed0).
+`push ebx, ebp, esi, edi`. Bit 1 of each section's +0x14 cleared: `[this+0x18]` sections, 0x60
+bytes apart from `[this+0x20]` (a do-while: at least one). Then the 13 buckets at
+`[this+0x22d8]`, 0xc bytes apart: the first node (+4), when there is one, has its chain (+8)
+handed to 0x47b510 (thiscall the bucket) and cut, and is cut from the bucket; a node still at
++4 gets 0x45de70, then its deleting destructor (vtable +0, argument 1) and is cut; the second
+chain (+8) is deleted from its tail, node by node, by the same destructor. `[0x5534fc]` = 0;
+the registers popped. These are last frame's collected nodes, allocated again by the passes
+that follow (0x47b8b0 / 0x47bdb0).
+
+## `exe:0x47bdb0` — `scene_collect_section`
+
+**Computes** ✅ — `(ecx the scene; section index, camera point)`, thiscall, `ret 8`; the pass
+0x47bed0 takes when the scene's +0x22e4 is set and bit 4 of `[0x50b108]`'s +0x44 is clear.
+Nothing for a negative index. The section `s` = `[[this+0x22dc] + 4·index]` (0x60 bytes each
+from `[this+0x20]`), its first word `w`; the variant `v` = `[this+0x22e4]`, unless, by the race
+block's +0x54 (`k`): `k` = 2 with its mode (+0x38) 1, 2 or 3 → the byte after `w` in the pairs at
+0x4a13b0 (ended by 0xff), when `w` is there; `k` = 3 → `[0x54e244]` = 0, then the point's x below
+the float at 0x49debc → `[0x54e244]` = 1 and `v` = 0x10, else its z below the float at 0x495a40
+and its x below the float at 0x4a144c → `v` = 5 (x87 compares). Bit 2 of the race block's +0x44:
+`v` + 6. Then 0x485210 (`k`, the point) and 0x47bb00 (the section, `v`, that result). `v` lives
+in the first argument's slot. 🔶 The variants read as the course's parts per mode (the
+championship's courses, the stage's special zones) and a set +6 apart (bit 2: another lighting
+or season).
+
 **The shims** (src/hle/exe/course.c): the stack moved as the lifted code moves it
 (raceframe.c's `rf_push`/`rf_pop`), the methods called with its registers, the x87 window by
 the runtime's push and pop.
 
-**Check** (2026-11-13, traces/crc_*, crf_*): 0x47b170 0 differ over arcade, SALU, champ10_1; 0x46d050 differs in ecx alone (MGameD3D's draw counter counted twice by the check, as 0x1000d440); 0x46cec0 in stack words below esp only (the device's state methods take their early path on the check's second run). GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines. 0x46cdd0, 0x46cef0, 0x46d8f0: pending.
+**Check** (2026-11-13, traces/crc_*, crf_*): 0x47b170 0 differ over arcade, SALU, champ10_1; 0x46d050 differs in ecx alone (MGameD3D's draw counter counted twice by the check, as 0x1000d440); 0x46cec0 in stack words below esp only (the device's state methods take their early path on the check's second run). GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines. 0x46cef0 differs in ecx alone, 0x46cdd0 in ecx, edx and stack words below esp only (the device's state methods keep their current state: the check's second run takes their early path); traces/crc2_*, crf2_* traces and shots identical. 0x46d8f0 is never reached in arcade, SALU or champ10_1 (no material with bit 3): untested. 0x47b470 and 0x47bdb0, trace only in the check build (they delete and allocate the frame's nodes): GAMEHLE=1 traces and shots identical (traces/crf3_*), the check build's trace unchanged (traces/crc3_arcade).

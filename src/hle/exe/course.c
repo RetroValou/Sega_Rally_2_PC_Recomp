@@ -345,3 +345,236 @@ static int hle_46d8f0(void)
     g_esp += 0x10 + 8;                          /* add esp, 0x10; ret 4 */
     return 1;
 }
+
+/* exe:0x47b470 (ecx the scene), plain ret: the scene's collection reset at each frame. Bit 1
+ * of each section's +0x14 cleared (the [this+0x18] sections, 0x60 bytes apart from
+ * [this+0x20]); then the 13 buckets at [this+0x22d8] (0xc bytes apart): a bucket's first node
+ * (+4) has its chain (+8) handed to 0x47b510 (thiscall the bucket) and cut, the node cut from
+ * the bucket (a node still there: 0x45de70 on it, then its deleting destructor (vtable +0,
+ * argument 1)); its second chain (+8) deleted from the tail, node by node, with the same
+ * destructor. Then [0x5534fc] = 0. The check build runs it natively only (exe_hle.c
+ * HLE_TRACE_ONLY_VAS): run twice it would delete the same nodes twice. */
+static int hle_47b470(void)
+{
+    if (MEM32(g_esp) != RECOMP_RETADDR)
+        return 0;
+    g_eax = MEM32(g_ecx + 0x20);
+    g_edx = MEM32(g_ecx + 0x18);
+    rf_push(g_ebx);
+    rf_push(g_ebp);
+    rf_push(g_esi);
+    rf_push(g_edi);
+    flags_add(g_eax, 0x14);
+    g_eax += 0x14;
+    do {                                        /* each section: bit 1 of +0x14 cleared */
+        MEM32(g_eax) &= 0xFFFFFFFDu;
+        flags_add(g_eax, 0x60);
+        g_eax += 0x60;
+        flags_dec(g_edx);
+        g_edx--;
+    } while (g_edx);
+    g_esi = MEM32(g_ecx + 0x22D8);
+    g_ebp = 0xD;
+    g_ebx = 0;
+    do {                                        /* 0x47b493: a bucket */
+        g_edi = MEM32(g_esi + 4);
+        flags_cmp(g_edi, g_ebx);
+        if (g_edi) {
+            g_eax = MEM32(g_edi + 8);
+            flags_cmp(g_eax, g_ebx);
+            if (g_eax) {
+                rf_push(g_eax);
+                g_ecx = g_esi;
+                RECOMP_CALL_SITE(0x0047B4A4u);
+                rf_call(sub_0047B510);
+                MEM32(g_edi + 8) = g_ebx;
+            }
+            MEM32(g_esi + 4) = g_ebx;           /* 0x47b4ac */
+        }
+        g_ecx = MEM32(g_esi + 4);               /* 0x47b4af */
+        flags_cmp(g_ecx, g_ebx);
+        if (g_ecx) {
+            RECOMP_CALL_SITE(0x0047B4B6u);
+            rf_call(sub_0045DE70);
+            g_ecx = MEM32(g_esi + 4);
+            flags_cmp(g_ecx, g_ebx);
+            if (g_ecx) {
+                g_eax = MEM32(g_ecx);
+                rf_push(1);
+                rf_method(MEM32(g_eax));        /* its deleting destructor */
+            }
+            MEM32(g_esi + 4) = g_ebx;
+        }
+        flags_cmp(MEM32(g_esi + 8), g_ebx);     /* 0x47b4cb: the second chain, from its tail */
+        while (MEM32(g_esi + 8)) {
+            g_ecx = MEM32(g_esi + 8);
+            g_eax = MEM32(g_ecx + 8);
+            flags_cmp(g_eax, g_ebx);
+            g_edi = g_esi;
+            while (g_eax) {
+                g_edi = g_ecx;
+                g_ecx = g_eax;
+                g_eax = MEM32(g_ecx + 8);
+                flags_cmp(g_eax, g_ebx);
+            }
+            flags_cmp(g_ecx, g_ebx);
+            if (g_ecx) {
+                g_edx = MEM32(g_ecx);
+                rf_push(1);
+                rf_method(MEM32(g_edx));
+            }
+            MEM32(g_edi + 8) = g_ebx;
+            flags_cmp(MEM32(g_esi + 8), g_ebx);
+        }
+        flags_add(g_esi, 0xC);
+        g_esi += 0xC;
+        flags_dec(g_ebp);
+        g_ebp--;
+    } while (g_ebp);
+    g_edi = rf_pop();
+    g_esi = rf_pop();
+    g_ebp = rf_pop();
+    MEM32(0x5534FCu) = g_ebx;
+    g_ebx = rf_pop();
+    g_esp += 4;                                 /* ret */
+    return 1;
+}
+
+/* exe:0x47bdb0 (ecx the scene; section index, camera point), thiscall ret 8: one section of
+ * the course collected, the pass 0x47bed0 takes when the scene's +0x22e4 is set and bit 4 of
+ * the race block's +0x44 clear. Nothing for a negative index. The section s =
+ * [[this+0x22dc] + 4·index] (0x60 bytes each from [this+0x20]), its first word w; the variant v
+ * = [this+0x22e4], replaced, by the race block's +0x54 (k): k = 2 and its mode (+0x38) 1, 2 or 3:
+ * the byte after w in the pairs at 0x4a13b0 (ended by 0xff), when w is there; k = 3:
+ * [0x54e244] = 0, then the point's x below the float at 0x49debc → [0x54e244] = 1 and v = 0x10;
+ * else its z below the float at 0x495a40 and its x below the float at 0x4a144c → v = 5. Bit 2 of
+ * the race block's +0x44: v + 6. Then 0x485210 (k, the point) and 0x47bb00 (the section, v, that
+ * result). v lives in the first argument's slot. The check build runs it natively only: the
+ * passes allocate the frame's nodes. */
+static int hle_47bdb0(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    g_eax = MEM32(E + 4);
+    g_edx = 0;
+    flags_cmp(g_eax, g_edx);
+    rf_push(g_esi);
+    g_esi = g_ecx;
+    if ((int32_t)g_eax < 0) {                   /* 0x47bec7 */
+        g_esi = rf_pop();
+        g_esp += 12;                            /* ret 8 */
+        return 1;
+    }
+    g_ecx = MEM32(g_esi + 0x22DC);
+    g_eax = MEM32(g_ecx + g_eax * 4);
+    g_ecx = MEM32(g_esi + 0x22E4);
+    rf_push(g_ebx);
+    rf_push(g_ebp);
+    rf_push(g_edi);
+    const uint32_t S = g_esp;                   /* E - 0x10 */
+    g_edi = (g_eax * 3) << 5;
+    g_eax = MEM32(g_esi + 0x20);
+    g_ebp = MEM32(g_eax + g_edi);
+    g_eax = MEM32(0x50B108u);
+    g_ebx = MEM32(g_eax + 0x54);
+    flags_cmp(g_ebx, 2);
+    hle_touch(E + 4, 4);
+    MEM32(S + 0x14) = g_ecx;                    /* v */
+    if (g_ebx == 2) {
+        g_eax = MEM32(g_eax + 0x38);
+        flags_cmp(g_eax, 1);
+        int look = g_eax == 1 || g_eax == g_ebx;
+        if (!look) {
+            flags_cmp(g_eax, 3);
+            look = g_eax == 3;
+        }
+        if (look) {                             /* 0x47be05: w in the pairs at 0x4a13b0 */
+            g_eax = MEM32(0x4A13B0u) & 0xFFu;
+            hle_flags_test(g_eax);
+            flags_cmp(g_eax, g_ebp);
+            int found = g_eax == g_ebp;
+            if (!found) {
+                g_ecx = 0x4A13B0u;
+                for (;;) {
+                    g_flag_k = FK_INC, g_flag_a = g_edx, g_flag_b = 1;
+                    g_edx++;
+                    flags_add(g_ecx, 2);
+                    g_ecx += 2;
+                    flags_cmp(g_eax, 0xFF);
+                    if (g_eax == 0xFF)
+                        break;
+                    g_eax = MEM8(g_ecx);
+                    flags_cmp(g_eax, g_ebp);
+                    if (g_eax == g_ebp) {
+                        found = 1;
+                        break;
+                    }
+                }
+            }
+            if (found) {
+                g_eax = MEM8(g_edx * 2 + 0x4A13B1u);
+                MEM32(S + 0x14) = g_eax;
+            }
+        }
+    } else {
+        flags_cmp(g_ebx, 3);
+        if (g_ebx == 3) {
+            g_ecx = MEM32(S + 0x18);            /* the point */
+            hle_touch(0x54E244u, 4);
+            MEM32(0x54E244u) = g_edx;
+            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(g_ecx));
+            double x = g_st[0];
+            (void)fp_pop_impl(g_st, &g_fp_top);
+            g_eax = fnstsw_ax(g_eax, x, (double)hle_f32(0x49DEBCu));
+            flags_narrow_test8(g_eax >> 8, 1);
+            if ((g_eax >> 8) & 1) {
+                MEM32(0x54E244u) = 1;
+                MEM32(S + 0x14) = 0x10;
+            } else {
+                fp_push_impl(g_st, &g_fp_top, (double)hle_f32(g_ecx + 8));
+                x = g_st[0];
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                g_eax = fnstsw_ax(g_eax, x, (double)hle_f32(0x495A40u));
+                flags_narrow_test8(g_eax >> 8, 1);
+                if ((g_eax >> 8) & 1) {
+                    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(g_ecx));
+                    x = g_st[0];
+                    (void)fp_pop_impl(g_st, &g_fp_top);
+                    g_eax = fnstsw_ax(g_eax, x, (double)hle_f32(0x4A144Cu));
+                    flags_narrow_test8(g_eax >> 8, 1);
+                    if ((g_eax >> 8) & 1)
+                        MEM32(S + 0x14) = 5;
+                }
+            }
+        }
+    }
+    g_ecx = MEM32(0x50B108u);                   /* 0x47be93 */
+    flags_narrow_test8(MEM8(g_ecx + 0x44), 4);
+    if (MEM8(g_ecx + 0x44) & 4) {
+        flags_add(MEM32(S + 0x14), 6);
+        MEM32(S + 0x14) += 6;
+    }
+    g_edx = MEM32(S + 0x18);
+    rf_push(g_edx);
+    rf_push(g_ebx);
+    g_ecx = g_esi;
+    RECOMP_CALL_SITE(0x0047BEACu);
+    rf_call(sub_00485210);
+    g_ecx = MEM32(g_esi + 0x20);
+    rf_push(g_eax);
+    g_eax = MEM32(g_esp + 0x18);                /* v */
+    flags_add(g_ecx, g_edi);
+    g_ecx += g_edi;
+    rf_push(g_eax);
+    rf_push(g_ecx);
+    g_ecx = g_esi;
+    RECOMP_CALL_SITE(0x0047BEBFu);
+    rf_call(sub_0047BB00);
+    g_edi = rf_pop();
+    g_ebp = rf_pop();
+    g_ebx = rf_pop();
+    g_esi = rf_pop();
+    g_esp += 12;                                /* ret 8 */
+    return 1;
+}

@@ -829,6 +829,20 @@ static int hle_47bed0(void)
     hle_flags_test(n);
     if ((int32_t)n > 0) {                       /* push ebx, ebp, edi; the sort; pop */
         MEM32(F - 4) = g_ebx, MEM32(F - 8) = g_ebp, MEM32(F - 0xc) = g_edi;
+#ifdef SR2_FAST_INACCURACY
+        /* `scene_sort` (fast builds; 1 by default, owner 2026-11-13: « short-circuit the sorts,
+         * the depth buffer orders the picture »): 0 leaves the entries in the order they were
+         * collected. The key is each item's material (+0xc): the sort only groups the opaque
+         * items' state changes (the transparent ones are kept and sorted apart by 0x46d8f0 and
+         * 0x47b810), so only the picture's draw order changes; the batch sorts opaque draws by
+         * texture anyway. The entries, the swap slot and nothing else differ from the lift. */
+        static int sort_on = -1;
+        if (sort_on < 0) {
+            sort_on = hal_option("scene_sort", 1) != 0;
+            fprintf(stderr, "[hle] the scene's entries %s\n", sort_on ? "sorted by material, as the game (scene_sort)" : "left unsorted (scene_sort=0)");
+        }
+        if (sort_on)
+#endif
         bed0_sort(n, F + 8);
         /* the loop's registers end as: ebp n + 1, edx the entry after the last, eax n
          * (a compare with ecx n last), esi the scene; ebx, ebp, edi popped back */

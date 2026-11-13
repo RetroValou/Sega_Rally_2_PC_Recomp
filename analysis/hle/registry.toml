@@ -242,7 +242,7 @@ kernel   = ""
 core     = 0
 core_why = "the device state methods and the draws are game code"
 declines = "a return slot that is not the lift one"
-check    = "pending"
+check    = "arcade 254 343 of 718 438, SALU 269 267 of 839 178, champ10_1 458 690 of 1 270 552 calls differ, in ecx, edx and stack words below esp only (the device state methods keep a cache of the current state outside what the check puts back: their second run takes the early path); GAMEHLE=1 traces and shots identical (traces/crc2_*, crf2_*, 2026-11-13)"
 weight   = "run23: 0.59 % incl, 0.19 % own, ~2 000 calls a second"
 gain     = "none expected: written for reading the course (owner, 2026-11-13)"
 
@@ -260,7 +260,7 @@ kernel   = ""
 core     = 0
 core_why = "the device state methods and the draws are game code"
 declines = "a return slot that is not the lift one"
-check    = "pending"
+check    = "arcade 304 207, SALU 188 935, champ10_1 382 569 calls, every difference ecx alone (the draw counter counted twice); GAMEHLE=1 traces and shots identical (traces/crc2_*, crf2_*, 2026-11-13)"
 weight   = "run23: 1.53 % incl, 0.12 % own; 12.5 % of the champ10_1 draws under it"
 gain     = "none expected: written for reading the course (owner, 2026-11-13)"
 
@@ -278,8 +278,44 @@ kernel   = ""
 core     = 0
 core_why = "the device methods are game code; 0x47b610 reads the list in the same frame"
 declines = "a return slot that is not the lift one"
-check    = "pending"
+check    = "not reached: 0 calls over arcade, SALU, champ10_1 (no material with bit 3 there); untested, 2026-11-13"
 weight   = "run23: under 0.3 %"
+gain     = "none expected: written for reading the course (owner, 2026-11-13)"
+
+[[routine]]
+key      = "exe_47b470"
+va       = 0x47b470
+module   = "exe"
+origin   = "game"
+file     = "exe/course.c"
+spec     = "exe/course.md"
+name     = "scene_collect_reset"
+what     = "the scene collection reset at each frame: bit 1 of each section cleared, the 13 buckets last frame nodes handed to 0x47b510 or deleted"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "it deletes game objects (operator delete) on the game thread"
+declines = "a return slot that is not the lift one"
+check    = "trace only (run twice it would delete the same nodes twice): GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical (traces/crf3_*); the check build trace unchanged with it run natively (traces/crc3_arcade), 2026-11-13"
+weight   = "run23: 0.22 % incl, 0.20 % own"
+gain     = "none expected: written for reading the course (owner, 2026-11-13)"
+
+[[routine]]
+key      = "exe_47bdb0"
+va       = 0x47bdb0
+module   = "exe"
+origin   = "game"
+file     = "exe/course.c"
+spec     = "exe/course.md"
+name     = "scene_collect_section"
+what     = "one course section collected: its variant chosen by the race mode (a table of pairs, or the camera point against three thresholds), +6 with bit 2 of the race flags, then 0x485210 and 0x47bb00"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its callees allocate the frame nodes on the game thread"
+declines = "a return slot that is not the lift one"
+check    = "trace only (its callees allocate the frame nodes): GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical (traces/crf3_*); the check build trace unchanged (traces/crc3_arcade), 2026-11-13"
+weight   = "run23: 0.72 % incl, 0.01 % own"
 gain     = "none expected: written for reading the course (owner, 2026-11-13)"
 
 [[routine]]
