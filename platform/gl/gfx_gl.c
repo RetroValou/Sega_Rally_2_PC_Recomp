@@ -658,7 +658,12 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         int16_t mag = s->tex_linear_mag && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
         int16_t min = s->tex_linear_min && !PROF_ABL(PROF_ABL_NEAREST) ? GL_LINEAR : GL_NEAREST;
 #ifdef SR2_FAST_INACCURACY
-        if (tex_mip[t] && min == GL_LINEAR)
+        /* mipmaps (and anisotropy, below) for the 3D only: a pretransformed (2D) draw keeps its
+         * texture's full level (owner, 2026-11-13: lines around the HUD's gauges and on the SEGA
+         * logo in the enhanced build, the smaller levels blending a sprite's edges with what
+         * lies beside it in its texture) */
+        const int flat2d = s->xform == 2;
+        if (tex_mip[t] && min == GL_LINEAR && !flat2d)
             min = mip_mode() == 2 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR_MIPMAP_NEAREST;
 #endif
         int16_t wrap = s->tex_wrap ? GL_REPEAT : GL_CLAMP_TO_EDGE;
@@ -668,7 +673,7 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         if (tp[1] != min) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, min), tp[1] = min;
 #ifdef SR2_FAST_INACCURACY
-            if (min != GL_NEAREST && aniso_on())
+            if (min != GL_NEAREST && !flat2d && aniso_on())
                 gl_host_tex_aniso();
 #endif
         }

@@ -1956,3 +1956,11 @@ arcade: the course's items change textures at every draw) and the world matrix (
 camera: 2 203 of 1 048 576). Linux: reused for 1 031 506 of 1 048 576 frozen draws over arcade,
 1 012 177 of 1 048 576 over champ10_1, 276 860 of 524 288 over SALU; traces and shots identical
 (traces/sc2_arcade, sc3_*). sr2_diag.vpk 2191f2a5 to bench against run39.
+
+## Lines around the 2D in the enhanced build (2026-11-13) 🔶
+
+Owner: lines around the HUD's gauges and a stroke on the SEGA logo with --enhanced on the console.
+Cause deduced, not measured: the mipmaps (trilinear, bias -1.5) and the anisotropy reached the
+pretransformed (2D) draws, whose sprites share textures with neighbours. Now only the 3D
+(`xform != 2`) takes them (platform/gl/gfx_gl.c). Linux: arcade and menus traces and shots
+unchanged (the lines were not seen there). sr2_diag_enh.vpk ab041331 to check on the console.
