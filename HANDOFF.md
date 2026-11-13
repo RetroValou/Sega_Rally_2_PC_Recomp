@@ -239,7 +239,7 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   race's load (0x47b8b0 run twice) fixed: trace-only (question #31).
 - `catchup` default: 2 in the release, 0 in the diagnostics, bench and hot-probe apps (owner).
 - The console's screen reports 59.9401 Hz; the owner takes it as 60 Hz (no clock scaling).
-- Packages of 98619ff (normal, not enhanced; not on the card yet): release
+- Packages of 98619ff (normal, not enhanced; on the card root since 2026-11-13 evening, sr2.vpk and sr2_diag.vpk): release
   build/vita_fast_release/sr2.vpk 57c8f0c5… (catchup=2 by default), diagnostics bench
   build/vita_fast_diag_bench/sr2.vpk d80af545… (catchup=0). platform/vita/docs/pipeline.html
   brought up to date (it described 2026-11-04: scratch, 17 HLE routines, no vsync), with core 0's
