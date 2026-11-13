@@ -1887,3 +1887,15 @@ ms): mean 11.47 → 11.43, over 16.67 ms 6.1 → 5.9 %, over 20 ms 0.52 → 0.51
 vitaGL's GC (its semaphore): with the custom heap its frees end sooner. The 0.14 ms swap of
 run35 came from the heap, not from its non-indexed draws (corrected). **Kept** (setup_vita.py's
 profiles).
+
+## run37: ring=1 (2026-11-13) ✅ — no gain, core 0 slower
+
+sr2_diag.vpk 445b7cfe, options as run36 plus ring=1 (8 x 2 MB from the newlib heap, cached).
+Trace equal, no crash, the picture whole; 2 097 152+ draws through the ring. Core 1 draw by
+draws 60-100 / 100-200 / 200+: 2.96 / 3.67 / 4.87 (run36) → 2.95 / 3.53 / 4.77 ms: vitaGL's own
+copy and index scan were not what `draw` costs. Busy 7.52 / 9.69 / 12.50 → 8.03 / 9.95 / 12.64.
+**Core 0 ~4 % slower**: its game phase 9.74 → 10.15 ms in the frames under 16.67 ms, pre, gate and
+draw all up alike; frames mean 11.43 → 11.99 ms, over 16.67 ms 5.9 → 8.1 %, over 20 ms 0.51 →
+0.82 %. 🔶 The cores share the L2 cache: core 1 streaming ~1 MB a frame of cached writes evicts
+the game's data. Lessons: (1) vitaGL's copy is not `draw`'s cost; (2) large cached writes on
+core 1 slow core 0 through the shared L2 (to weigh before moving work between cores).
