@@ -1684,12 +1684,33 @@ Core 1 ([prof] windows of more than 100 draws, 151/149 windows; parsed by a scra
 
 - ✅ **2b removed what 2a moved**: core 1's `draw` −1.6 ms (−32 %); run26's 15 busiest windows
   7.25 → 4.98.
-- ✅ **But the GPU got slower**: the CPU's wait on the GPU (swap+read+finish) 8.4 % → **22.2 %**
-  of the frame, windows called GPU-bound 15 → 70 of ~200; core 1's swap +3.2 ms. Re-uploads are
-  not it (a little over 8 192 over 24 212 frames). 🔶 Leads: static draws are never joined
-  (batch.c joins()), so more GPU draws and state changes; or how vitaGL keeps and reads a
-  buffer object (cdram showed 0 KB free at start). To separate them: the same package with
-  `static_vbo=0` in options.txt (the owner's to set).
+- ❌ ~~But the GPU got slower~~ (written 2026-11-13 from the « cpu waits on the gpu » line,
+  withdrawn the same day): core 1's swap went 1.08 → 4.24 ms and that line's share 8.4 → 22.2 %
+  (windows called GPU-bound 15 → 70), but that line counts the whole of vglSwapBuffers, and
+  under vsync (the default) the swap also waits for the display: vitaGL's
+  sceGxmDisplayQueueAddEntry blocks until a display buffer is free (2 buffers, the flip at a
+  vblank: gxm.c's display callback, sceDisplayWaitVblankStartMulti), then the swap waits for
+  vitaGL's garbage collector (gc_mutex) before returning. ✅ run26 already shows it: windows
+  of fewer than 60 draws, where the GPU has almost nothing to do, spend **9.0 ms** in swap.
+  By draw count (run26 → run27, core 1, ms a frame):
+
+  | draws | swap | draw | idle |
+  |---|--:|--:|--:|
+  | 60-100 | 2.29 → 5.66 | 3.87 → 2.38 | 13.19 → 9.75 |
+  | 100-200 | 1.15 → 4.83 | 4.63 → 3.04 | 12.46 → 10.20 |
+  | 200+ | 0.82 → 2.35 | 5.95 → 4.34 | 11.85 → 14.46 |
+
+  🔶 The likelier reading: core 1 now has slack and spends it in the swap waiting for the
+  display, as run26 did in its light windows; whether the GPU itself got slower is not
+  measured. What vitaGL's code shows (dca4b9d): GL_STATIC_DRAW buffers go to its CDRAM heap
+  first (gpu_alloc_mapped_for_gpu), read by the GPU in place, indices too; client arrays are
+  copied each draw into its circular pool (the `draw` cost 2b removed). The one GPU-side
+  difference found: static draws are never joined (batch.c joins()), so more sceGxmDraw calls
+  a frame (draw_frozen ~100-145). The tests, the owner's to set in options.txt, same package:
+  `vsync=0` with `static_vbo=1` then `static_vbo=0` (without vsync the swap waits for the GPU
+  only); `static_vbo=0` alone gives run26's split back if nothing else moved.
+- The `[prof] cpu waits on the gpu` line and its « GPU-bound likely » are wrong under vsync:
+  they read the display's wait as the GPU's. Read the swap by draw count, or run with vsync=0.
 - MGInput (0x100078b0, 0x100056c0) and dev_fa80: inside gate/draw's −0.25 ms, not separable here.
 
 Core 0 by phase (the new ph_* columns: core 2's sampler reads the game thread's phase ~45-60

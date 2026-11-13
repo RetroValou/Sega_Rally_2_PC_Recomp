@@ -212,9 +212,10 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 sr2.vpk 8411d6d2… (release, 7d244f4) and sr2_diag.vpk 13b02b00… (bench, 03837fc) installed.
 run27 (champ10_1) read (study/vita-optimisation.md « run27 »): traces equal to run26, total
-14.44 → 14.17 ms. Plan 2b cut core 1's draw by 1.6 ms but the GPU got slower (CPU waits on it
-8 → 22 % of the frame, swap +3.2 ms): to test with `static_vbo=0` in the same package (the
-owner sets it). Core 0's slowest frames (> 20 ms): d3d_draw 4.9 ms (fz_decide 1.3, copy 1.2),
+14.44 → 14.17 ms. Plan 2b cut core 1's draw by 1.6 ms; its swap grew 3.2 ms, first read as a
+slower GPU, withdrawn: under vsync the swap waits for the display (run26's light windows spend
+9 ms there), so core 1's slack shows there. To know the GPU's share: `vsync=0` with
+static_vbo=1 then 0 (the owner sets options.txt). Core 0's slowest frames (> 20 ms): d3d_draw 4.9 ms (fz_decide 1.3, copy 1.2),
 the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) froze at start: a
 `__thread` in prof.c (emulated TLS takes a mutex that prof_wrap.c wraps), fixed in 03837fc.
 
@@ -222,6 +223,8 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
 
 ## What not to re-propose
 
+- Reading `[prof] cpu waits on the gpu` / « GPU-bound likely » as the GPU's time under vsync: the
+  swap holds the display's wait too (2026-11-13, run27).
 - A `__thread` read or written from a profiler path (prof.c, prof_wrap.c) on the PS Vita: emulated
   TLS takes a mutex the probe itself wraps; deadlock at start (2026-11-13).
 - **0x46d240's depth tests on the render thread too** (`quads_depth`, 2026-11-11, removed
