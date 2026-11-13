@@ -1854,3 +1854,12 @@ frame (run29 no buffers / run31 min 128 / run32 min 256):
 The swap wait gone, core 1 0.23-0.26 ms a frame less busy than without buffers in every
 bracket; the frame time unchanged (12.56 ms, over 20 ms 1.01 %: core 0 binds). **Default since
 then: static_vbo=1, static_min=256** (gfx_gl.c).
+
+## run33: vitaGL e1473ff (2026-11-13) ✅
+
+sr2_diag.vpk 32af1d7b (vitaGL dca4b9d → e1473ff), options as run32. Trace equal to run27. The new
+vitaGL did not take the old shader cache: 42 programs made in the run at ~700-750 ms each
+(frames of 0.7-2.4 s near the start; once only, the cache rewritten). Without the frames over
+100 ms (run32 / run33): mean 11.55 / 11.47 ms, over 16.67 ms 6.6 / 6.1 %, over 20 ms 0.57 /
+0.52 %; core 1 busy by draws 60-100 / 100-200 / 200+: 8.25 / 8.15, 10.36 / 10.24, 12.99 / 12.80
+ms. A small gain, kept.
