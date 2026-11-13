@@ -33,6 +33,9 @@
 #include "d3d_math.h"
 
 static uint32_t rs[256];                /* render states */
+/* bumped when SetViewport2 changes a viewport's fields: the state cache in draw_body keeps a
+ * draw's viewport (keyed by the viewport chosen) while it holds */
+uint32_t d3d_state_gen = 1;
 static float world[16], view[16], proj[16];   /* the game's thread's copies (GetTransform, the draws' world) */
 static uint32_t cur_vp, cur_tex;        /* viewport object, texture's surface */
 #define MAX_HANDLES 4096
@@ -806,6 +809,37 @@ drawn:
 
 #include "d3d/vstat.c"
 
+#ifdef SR2_FAST_INACCURACY
+/* The state cache (fast builds; option `state_cache`, 1 by default; 2026-11-13, run41: d3d_draw
+ * is ~8 us a draw on the console, mostly memory): a frozen draw (an fz id) that takes no light
+ * snapshot keeps what viewport_of and draw_state made for it; the next time it is drawn with the
+ * same viewport (the same one chosen, no SetViewport2 changing any since: d3d_state_gen), the same render states that
+ * draw_state reads (SC_RS), the same texture not rewritten and the same size, that
+ * is copied instead of made again (viewport_of's guest reads skipped). The job's bytes are the
+ * same either way. A global generation of every state change was tried first: the course's items
+ * change textures at every draw, so it never held (0 of 1 048 576 over arcade); the world matrix
+ * is not part of it (copied into the job as before: it holds the camera and changes each frame). */
+static const uint8_t SC_RS[] = { 3, 7, 9, 14, 17, 18, 19, 20, 21, 22, 23, 27, 28, 29, 34, 35, 36, 37, 41 };
+#define SC_NRS ((int)sizeof SC_RS)
+typedef struct {
+    uint32_t gen, epoch, fvf, tex, thal, tw, th, vp_obj;
+    uint32_t rs[sizeof SC_RS];
+    float vp[8];                        /* vx, vy, vw, vh, clip[4] */
+    uint8_t core[DS_CORE];
+} state_cache_ent;
+static state_cache_ent state_cache[FZ_IDS];
+
+static int state_cache_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        on = hal_option("state_cache", 1) != 0;
+        fprintf(stderr, "[d3d] the frozen draws' state %s\n", on ? "kept while nothing changes (state_cache)" : "made at every draw (state_cache=0)");
+    }
+    return on;
+}
+#endif
+
 static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
 {
     static draw_job hdr;                        /* filled first: draw_state may make a job of its own */
@@ -838,26 +872,64 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     WORK_LAP(WK_D_LITOF_NS, tw);
     PHASE(WK_PH_D_REC);
     float minz, maxz;
-    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
-    memcpy(j->world, world, sizeof world);
-    if ((fvf & 0x10) && !(fvf & 0x40))
-        lights_now(&j->lights);
-    else
-        j->lights.n = 0;
-    PROF_SEND(PROF_B_REC, t_rec, ps);
-    WORK_LAP(WK_D_REC_NS, tw);
-    PHASE(WK_PH_D_STATE);
-#ifdef SR2_WORK
-    {
-        static uint32_t last_tex;
-        if (cur_tex != last_tex)
-            WORK_ADD(WK_TEX_CHANGES, 1), last_tex = cur_tex;
+    const int lit_snap = (fvf & 0x10) && !(fvf & 0x40);
+#ifdef SR2_FAST_INACCURACY
+    fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices (reads no state) */
+    state_cache_ent *sc = NULL;
+    int reuse = 0;
+    if (j->fz_id && !lit_snap && state_cache_on()) {
+        sc = &state_cache[j->fz_id];
+        const uint32_t t = cur_tex, thal = t ? MEM32(t + S_HAL) : 0;
+        reuse = sc->gen == d3d_state_gen && sc->vp_obj == cur_vp && sc->epoch == fz_epoch && sc->fvf == fvf && sc->tex == t && sc->thal == thal &&
+                sc->tw == j->tw && sc->th == j->th && (!t || !MEM32(t + S_DIRTY));
+        for (int k = 0; reuse && k < SC_NRS; k++)
+            reuse = sc->rs[k] == rs[SC_RS[k]];
     }
+    if (sc) {                                   /* how often it holds: a line at each power of two */
+        static unsigned long sc_hit, sc_all;
+        sc_all++, sc_hit += (unsigned long)reuse;
+        if (!(sc_all & (sc_all - 1)) && sc_all >= 4096)
+            fprintf(stderr, "[d3d] state cache: %lu of %lu frozen draws reused their state\n", sc_hit, sc_all);
+    }
+    if (reuse) {                                /* the state as the last time: copied */
+        memcpy(&j->vx, sc->vp, sizeof sc->vp);
+        memcpy(j->world, world, sizeof world);
+        j->lights.n = 0;
+        memcpy(j->s_core, sc->core, DS_CORE);
+    } else
 #endif
     {
-        hal_draw_state ds_;
-        draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
-        memcpy(j->s_core, &ds_, DS_CORE);
+        viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
+        memcpy(j->world, world, sizeof world);
+        if (lit_snap)
+            lights_now(&j->lights);
+        else
+            j->lights.n = 0;
+        PROF_SEND(PROF_B_REC, t_rec, ps);
+        WORK_LAP(WK_D_REC_NS, tw);
+        PHASE(WK_PH_D_STATE);
+#ifdef SR2_WORK
+        {
+            static uint32_t last_tex;
+            if (cur_tex != last_tex)
+                WORK_ADD(WK_TEX_CHANGES, 1), last_tex = cur_tex;
+        }
+#endif
+        {
+            hal_draw_state ds_;
+            draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
+            memcpy(j->s_core, &ds_, DS_CORE);
+        }
+#ifdef SR2_FAST_INACCURACY
+        if (sc) {                               /* kept for this frozen draw's next time */
+            sc->gen = d3d_state_gen, sc->vp_obj = cur_vp, sc->epoch = fz_epoch, sc->fvf = fvf, sc->tex = cur_tex;
+            sc->thal = cur_tex ? MEM32(cur_tex + S_HAL) : 0, sc->tw = j->tw, sc->th = j->th;
+            memcpy(sc->vp, &j->vx, sizeof sc->vp);
+            memcpy(sc->core, j->s_core, DS_CORE);
+            for (int k = 0; k < SC_NRS; k++)
+                sc->rs[k] = rs[SC_RS[k]];
+        }
+#endif
     }
     WORK_LAP(WK_D_STATE_NS, tw);
     PHASE(WK_PH_D_FZ);
@@ -868,7 +940,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
     j->hdr = (uint32_t)head;
 #ifdef SR2_FAST_INACCURACY
-    fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
     WORK_LAP(WK_D_FZ_NS, tw);
     PHASE(WK_PH_D_FADE);
     j->fz_i = idx, j->fz_epoch = fz_epoch;

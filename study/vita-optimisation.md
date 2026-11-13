@@ -1935,3 +1935,24 @@ The course's own logic (collection, sort, states, item loop) is ~12 % of the rac
 largest single part is d3d_draw itself (26 %), our layer, which redoes for every frozen draw what
 the frame before did (state, viewport, lights, freeze lookup, header). Next: a fast path there
 for a frozen draw whose state did not change (no game state touched), then mesh_draw's own 7.5 %.
+
+## run42: the enhanced diagnostics (2026-11-13) ✅
+
+sr2_diag_enh.vpk c6bc228d (9288ed6, --enhanced: msaa 4x on the display, trilinear mipmaps with
+bias -1.5, anisotropic filtering, draw_far 150, lod_far 200, view_far 150, course_lod 200), vsync
+off. Trace equal. Against run39 (the normal diagnostics, same commit):
+- the GPU keeps up: core 1's swap 0.14 → 0.18-0.20 ms;
+- core 1: draw 3.00 / 3.68 / 4.88 → 3.33 / 4.46 / 5.37 ms (60-100 / 100-200 / 200+ draws), busy up to
+  +1 ms; core 0 still almost never waits for it (0.04 ms);
+- core 0 pays: frames (under 100 ms) mean 11.54 → 12.12 ms, over 16.67 ms 6.4 → 9.6 %, over 20 ms
+  0.53 → 1.82 % (more objects drawn: the game's drawing code for each).
+
+## The state cache in d3d_draw (2026-11-13)
+
+A frozen draw's viewport and draw_state kept and reused while the viewport (the same one, no
+SetViewport2 change), the 19 render states draw_state reads, the texture (not rewritten) and the
+size hold. Two keys failed first: a global generation of every state change (0 of 1 048 576 over
+arcade: the course's items change textures at every draw) and the world matrix (it holds the
+camera: 2 203 of 1 048 576). Linux: reused for 1 031 506 of 1 048 576 frozen draws over arcade,
+1 012 177 of 1 048 576 over champ10_1, 276 860 of 524 288 over SALU; traces and shots identical
+(traces/sc2_arcade, sc3_*). sr2_diag.vpk 2191f2a5 to bench against run39.

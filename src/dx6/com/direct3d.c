@@ -139,8 +139,13 @@ static void vp_GetViewport2(void)                        /* D3DVIEWPORT2: size, 
 static void vp_SetViewport2(void)
 {
     uint32_t v = A32(0), d = A32(1);
-    for (uint32_t i = 0; i < 10; i++)
+    int changed = 0;
+    for (uint32_t i = 0; i < 10; i++) {
+        changed |= MEM32(v + V_X + 4 * i) != MEM32(d + 4 + 4 * i);
         MEM32(v + V_X + 4 * i) = MEM32(d + 4 + 4 * i);
+    }
+    if (changed)
+        d3d_state_gen++;                /* d3d.c's state cache: a viewport's fields changed */
     dxrec_line("#%d.SetViewport2 %u,%u %ux%u clip=%08x,%08x,%08x,%08x z=%08x,%08x -> %08x", ID(v), MEM32(d + 4),
                MEM32(d + 8), MEM32(d + 12), MEM32(d + 16), MEM32(d + 20), MEM32(d + 24), MEM32(d + 28), MEM32(d + 32),
                MEM32(d + 36), MEM32(d + 40), DD_OK);
