@@ -1727,3 +1727,38 @@ times a frame; the bench's own work, ph_harness, left out and the rest scaled to
   The sampled laps' own clock reads fall inside these phases (one draw in four, ~0.7 µs each):
   🔶 ~0.5 ms of the 4.9 at ~430 draws.
 - The rest, 74 %, is the game's own code (the lifted code and the HLE), as before.
+
+### run27: where each core's time goes, and the candidates (2026-11-13) ✅
+
+Core 0, by phase (bench.csv ph_*, the bench's own work left out; % of the frame):
+
+| frames | game's code | d3d_draw | fz | copy | litof | rec | fade | state | lstill | wait core 1 |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| ≤ 16.67 ms (84 %) | 80.1 | 15.7 | 4.3 | 4.2 | 2.5 | 2.1 | 1.1 | 1.3 | 0.2 | 4.1 |
+| > 20 ms (4.4 %) | 73.8 | 22.1 | 5.8 | 5.4 | 3.4 | 2.8 | 2.1 | 1.8 | 0.8 | 4.1 |
+
+Core 0, by subsystem (the [sample] reports over the whole bench, menus and end screens
+included; frame_gate, its clock spin 0x4287a0 and the wait left out): MGameD3D 28.0 % (of which
+0x10005170 patcher_draw_indexed_hook with our d3d_draw 17.5 %, 0x10005120/26 the patcher's 2D
+paths 3.6 %), exe draw side 14.0 % (scene_list_draw 4.4, grid passes 2.3, near_models_draw 1.3,
+0x47c050 1.2, object_* 1.5, fade 0.6), exe logic 12.8 % (ground_contact 2.1, 0x476dd0 1.9,
+0x476e90 1.2, 0x4036e0 0.6), MGameGL 8.2 % (mesh_draw 2.8, faces_light 1.1), MGInput 1.7 %,
+other modules 4.5 %; functions under ~0.25 % are not reported: ~31 % spread thinly.
+
+Core 1, its work (busy less swap; idle and swap are slack under vsync, see above):
+
+| windows | work ms | draw | fz | xform | other | light | prod | gen | blit |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| all (201) | 8.68 | 35.1 % | 20.4 % | 13.6 % | 18.8 % | 4.2 % | 2.8 % | 2.4 % | 2.3 % |
+| > 200 draws (35) | 11.55 | 37.6 % | 18.9 % | 14.1 % | 22.3 % | 0.7 % | 3.1 % | 1.3 % | 1.7 % |
+
+`fz` on core 1 is fz_raw: each frozen mesh's kept copy compared with the game's bytes at each
+draw (vertices and indices, NEON). `other`: vitaGL's per-draw state, uniforms, the list's reading.
+
+Candidates, core 0 first (it binds): (1) d3d_draw's per-draw cost, 22 % of the slow frames
+(fz_decide, the job's copy, light_of and the record: ~11 µs a draw at ~430 draws; ~0.5 ms of it
+the laps' own clock, absent from the release); (2) lifted hot spots with no HLE yet: 0x476dd0,
+0x476e90 (car/terrain logic, read first), MGameD3D 0x10005360, 0x10005d90, the patcher's 2D
+paths 0x10005120/26 (mostly the end screens); 48 of 80 used. Core 1, for when core 0 is
+lighter: fz_raw's compare (move to core 2, TODO), vitaGL's copies of the non-static draws, and
+the draws 2b stopped joining (one shared buffer for the frozen meshes would let them join).

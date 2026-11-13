@@ -215,7 +215,7 @@ run27 (champ10_1) read (study/vita-optimisation.md « run27 »): traces equal to
 14.44 → 14.17 ms. Plan 2b cut core 1's draw by 1.6 ms; its swap grew 3.2 ms, first read as a
 slower GPU, withdrawn: under vsync the swap waits for the display (run26's light windows spend
 9 ms there), so core 1's slack shows there. To know the GPU's share: `vsync=0` with
-static_vbo=1 then 0 (the owner sets options.txt). Core 0's slowest frames (> 20 ms): d3d_draw 4.9 ms (fz_decide 1.3, copy 1.2),
+static_vbo=1 then 0 (the owner sets options.txt). Each core's split and the candidates: study/vita-optimisation.md « run27: where each core's time goes ». Core 0's slowest frames (> 20 ms): d3d_draw 4.9 ms (fz_decide 1.3, copy 1.2),
 the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) froze at start: a
 `__thread` in prof.c (emulated TLS takes a mutex that prof_wrap.c wraps), fixed in 03837fc.
 
