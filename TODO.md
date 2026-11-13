@@ -65,6 +65,31 @@ Ranked; none started.
 8. Later (owner): the frame pacing (catch-up) rewrite; fewer far objects drawn (a picture
    change, the owner's call).
 
+## vitaGL: how we use it (owner, 2026-11-13: « garde ces idées »)
+
+Read in vitaGL e1473ff's source and in other vitaGL ports (read for ideas only, nothing copied).
+In order:
+1. **Bench vitaGL e1473ff** against run32 (sr2_diag.vpk 32af1d7b…, options vsync=0 static_vbo=1
+   static_min=256): its uniform and glUseProgram fast paths aim at core 1's « other » (17-22 %).
+2. **A vertex ring and legacy draws** (option `ring=1`, off by default): vitaGL maps the whole
+   newlib heap into sceGxm at start (mem_utils.c), so a large malloc'd ring is GPU-readable;
+   core 1 writes vertices and indices into it, reused only after 8 frames; draws through
+   `vglVertexAttribPointerMapped`, `vglIndexPointerMapped`, `vglDrawObjects`
+   (ENABLE_LEGACY_PIPELINE=1: program, textures, uniforms, sceGxmDraw; no layout lookup, no
+   index scan, no copy). To check first: how the vertex program gets our layout in that mode.
+   Against the scratch crashes (above): no reuse before 8 frames, indices in the same mapped
+   memory. If it works, 2b (static_vbo) is no longer needed.
+3. **vitaGL make flags**, each A/B: HAVE_CUSTOM_HEAP=1; CIRCULAR_POOL_SPEEDHACK=1 (carefully).
+   Not SINGLE_THREADED_GC: core 2 is nearly idle, the GC belongs there.
+4. **Enhanced build**: HAVE_ACCURATE_MSAA (per-FBO MSAA, new in e1473ff) to cut MSAA 4x's GPU cost;
+   shaders compiled at low precision (`vglUseLowPrecision`, vitaShaRK's unsafe optimisation in
+   `vglSetupRuntimeShaderCompiler`), checked on the picture (far geometry may shimmer).
+5. **The scratch path retried, vertices only**: the abandoned scratch path (below) used
+   `vglAllocFromScratch` + `vglBufferData` for the vertices **and the indices**, and held draws
+   kept pointers into that memory; the crashes were in the index fetch. The same API used for
+   vertices alone, triangles unfolded as they are written and drawn with `glDrawArrays` (no
+   index on the GPU side), is the form to try, behind an option, after item 2 or instead of it.
+
 ## Crashes still open on the console: the scratch path, abandoned (owner, 2026-11-12)
 
 `scratch=1` (vertices written straight into vitaGL's scratch pool, drawn through a buffer
