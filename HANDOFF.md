@@ -210,14 +210,13 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
 
 ## On the card
 
-sr2.vpk 8411d6d2… (release, fast, 7d244f4, installed by the owner) and sr2_diag.vpk 13b02b00…
-(bench, 7d244f4 + the fix below), at the card's root, to install. The first diagnostics
-package of 7d244f4 (36159375…) froze at start, black screen: prof.c's new `__thread` carry is
-libgcc's emulated TLS on the Vita, whose first use takes a mutex, and pthread_mutex_lock is
-wrapped by prof_wrap.c to call sr2_prof_add: the game thread deadlocked on its own first lock
-(sr2.log stopped after « a clock read costs »). Fixed with plain per-kind arrays. To do:
-bench champ10_1 against run26 (core 1's draw with static_vbo; core 0's MGInput and ph_* in the
-slow frames), and play the release in the heavy phases.
+sr2.vpk 8411d6d2… (release, 7d244f4) and sr2_diag.vpk 13b02b00… (bench, 03837fc) installed.
+run27 (champ10_1) read (study/vita-optimisation.md « run27 »): traces equal to run26, total
+14.44 → 14.17 ms. Plan 2b cut core 1's draw by 1.6 ms but the GPU got slower (CPU waits on it
+8 → 22 % of the frame, swap +3.2 ms): to test with `static_vbo=0` in the same package (the
+owner sets it). Core 0's slowest frames (> 20 ms): d3d_draw 4.9 ms (fz_decide 1.3, copy 1.2),
+the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) froze at start: a
+`__thread` in prof.c (emulated TLS takes a mutex that prof_wrap.c wraps), fixed in 03837fc.
 
 **Next:** TODO.md, in order.
 

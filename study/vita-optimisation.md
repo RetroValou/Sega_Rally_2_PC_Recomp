@@ -1661,3 +1661,48 @@ frozen draws from their kept conversion on the console too.
   on the console) times four (one draw in four): ~0.33 ms a frame of clock per lap at ~270 draws.
   fz_decide's five sub-laps and its own make most of its 2.28 ms in slow frames; its real cost is
   a few tenths of a ms 🔶. The d_* laps are inflated the same way.
+
+## run27 on the console: 7d244f4 + 03837fc (plan 2b, MGInput, dev_fa80, ph_* columns), 2026-11-13 ✅
+
+The owner's champ10_1 bench of the diagnostics package 13b02b00 (7d244f4 with the profiler's
+deadlock fixed, 03837fc). Files: traces/vita_probe_2026-11-12/champ_run27, run27_sr2.log.
+**Traces equal to run26 over every step.**
+
+Bench (`vita_bench.py diff` run26 run27, 24 212 frames): total 14.44 → **14.17 ms** (−1.9 %),
+draw 9.57 → 9.32, gate 4.31 → 4.30; over 16.67 ms 15.8 → 16.9 %, over 20 ms 4.94 → 4.89 %;
+core 0's wait for the render thread 0.43 → 0.53 ms, p95 1.67 → 3.01.
+
+Core 1 ([prof] windows of more than 100 draws, 151/149 windows; parsed by a scratch script):
+
+| ms a frame | run26 | run27 |
+|---|--:|--:|
+| busy | 12.12 | 13.74 |
+| draw | 4.94 | **3.36** |
+| xform | 1.50 | 1.32 |
+| fz (fz_raw) | 2.18 | 1.96 |
+| swap | 1.08 | **4.24** |
+
+- ✅ **2b removed what 2a moved**: core 1's `draw` −1.6 ms (−32 %); run26's 15 busiest windows
+  7.25 → 4.98.
+- ✅ **But the GPU got slower**: the CPU's wait on the GPU (swap+read+finish) 8.4 % → **22.2 %**
+  of the frame, windows called GPU-bound 15 → 70 of ~200; core 1's swap +3.2 ms. Re-uploads are
+  not it (a little over 8 192 over 24 212 frames). 🔶 Leads: static draws are never joined
+  (batch.c joins()), so more GPU draws and state changes; or how vitaGL keeps and reads a
+  buffer object (cdram showed 0 KB free at start). To separate them: the same package with
+  `static_vbo=0` in options.txt (the owner's to set).
+- MGInput (0x100078b0, 0x100056c0) and dev_fa80: inside gate/draw's −0.25 ms, not separable here.
+
+Core 0 by phase (the new ph_* columns: core 2's sampler reads the game thread's phase ~45-60
+times a frame; the bench's own work, ph_harness, left out and the rest scaled to the frame):
+
+| frames | n | ms | game | d3d_draw | of which fz | copy | litof | rec | fade | state | lstill | wait |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|--:|
+| ≤ 16.67 | 19 946 | 12.02 | 9.63 | 1.89 | 0.52 | 0.51 | 0.30 | 0.25 | 0.13 | 0.16 | 0.03 | 0.49 |
+| 16.67-20 | 2 857 | 17.73 | 14.41 | 3.18 | 0.82 | 0.84 | 0.50 | 0.37 | 0.33 | 0.23 | 0.09 | 0.14 |
+| > 20 | 1 060 | 22.22 | 16.39 | **4.91** | 1.28 | 1.21 | 0.76 | 0.63 | 0.47 | 0.39 | 0.17 | 0.92 |
+
+- ✅ In the slowest frames d3d_draw is **22 %** of core 0 (4.9 ms), more than the laps said
+  (+2.2 ms over the fast frames, run25): fz_decide 1.3 ms and the job's copy 1.2 ms first.
+  The sampled laps' own clock reads fall inside these phases (one draw in four, ~0.7 µs each):
+  🔶 ~0.5 ms of the 4.9 at ~430 draws.
+- The rest, 74 %, is the game's own code (the lifted code and the HLE), as before.
