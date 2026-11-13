@@ -2066,3 +2066,68 @@ Over 16.67 ms 6.9 → 6.7 %, over 20 ms 1.02 → 0.92 %, p99 20.07 → 19.88. Th
 near the run-to-run noise (~0.1 ms). Core 1 busy 7.76 ms, idle 11.12 (the last window). The gate
 in C's count: 24 194 frames of one step, 90 of two (the bench's own clock at loads; traces equal,
 so the game's gate does the same).
+
+## Core 1 when 3D models appear or change (2026-11-13) ✅ / 🔶
+
+Owner: « when 3D models update or are new (the start's animation), core 1 coughs a little ».
+Read from run48 (champ10_1, 98619ff, traces/vita_probe_2026-11-12/champ_run48) ✅:
+- **The large waits are the courses' loads**: core 0 waits 120-145 ms for core 1 at frames
+  1429-1431, 6004-6006, 11552, 16293-16298 (27-50 textures uploaded, their mipmaps made by
+  vitaGL on core 1: `texgl` 1.24 ms a frame over that 120-frame window). Not the race.
+- **The start's animation is the lit meshes' probation** (FZ_LIT_PROBATION 30, d3d/freeze.c):
+  frames 1432-1459, 44-77 lit draws not frozen, 108-115 KB a frame copied for core 1 and
+  37-65 KB hashed on core 0; at 1459 `fz_new` 33 (their 30th draw) and from 1460 11 lit draws,
+  76 KB copied, 9 KB hashed. Each probation draw costs core 1 three passes over its vertices
+  (the normals interleaved, the conversion, vitaGL's copy). Again whenever a lit model comes
+  into view (the podium: 64 new at 22148, 95 lit).
+- **A mesh newly frozen** cost core 1 a copy (malloc + memcpy, fz_mode 1), then at its next
+  draw a second conversion and a second malloc + memcpy (fz_conv_put), then (≥ 256 vertices) a
+  GPU buffer (glGenBuffers + glBufferData). Frames with ≥ 20 new: core 0's wait 6.4 ms mean
+  (22 frames, inflated by load frame 11552), against 0.05 ms for frames with none.
+- **A fade** (fz_mode 4 and 5) freed the frozen mesh's conversion and its GPU copy; after the
+  fade the conversion was made, allocated and uploaded again.
+- Core 1 in the race windows (prof, 120 frames): busy median 9.4 ms a frame, p90 14.1, max 21;
+  `fz` (the frozen copies checked against the game's bytes) median 1.5, p90 3.8 ms: the
+  largest steady item tied to the freeze.
+
+**Changed (same picture by construction, core 1 only)**:
+1. A draw newly frozen (fz_mode 1) keeps its conversion when its copy was kept: the same
+   bytes fz_mode 2 would convert at the next draw, converted once (d3d.c `kept1`).
+2. A fade makes the conversion stale instead of freeing it (freeze.c fz_conv_stale): its GPU
+   copy is given up as before, its allocation kept and reused by the next fz_conv_put (no free
+   and malloc at each fade's start and end). The drawing paths are those of before.
+Linux fast (build/linux_fast_c1, HEAD + these only; the other session's src/hle/exe/objects.c
+left out): arcade, SALU, champ10_1 traces and shots identical to gf_* (traces/c1_*), gate 1.
+With the render thread (SR2_GFX_THREAD=1), HEAD (build/linux_fast_c0) against these: arcade and
+champ10_1 traces and shots identical (traces/c0t_*, c1t_*).
+First reading of the columns, Linux (PC, Mesa in software: not the console's costs; traces/
+c1w_champ10_1, WORK=1, render thread, trace and shots = c0t_): 13 945 conversions kept, 8 040 of
+them in their former allocation (the fades' ends); 5 137 copies kept at 0.9 µs each, conversions
+kept at 0.5 µs, 448 GPU uploads at 15.9 µs each (at most 9 in a frame, 118 µs); fz compares
+184 KB a frame on average (p99 486 KB). The console's own figures: the next diagnostics bench.
+
+**Measured per frame from now on** (bench.csv `r_*`, src/hal/work.h WR_*; the render thread's
+work in that frame's interval): busy, fz (sampled 1 in 8) and the bytes it compares, copies
+kept, conversions made, kept (reused), drawn from a kept conversion, fades made in a copy,
+GPU uploads (count, bytes, time) and copies given up. They judge: spreading the GPU uploads
+(owner: not wanted for now, to be judged on r_gpu_up_ns), an arena for the copies
+(r_fz_keep_ns, r_conv_put_ns), and fz (r_fz_ns). Linux's Makefile now gives platform/gl
+SR2_WORK (the Vita's already did).
+
+**fz, ways to lighten it** (proposed, not done; order: same picture first) 🔶. Today fz_equal
+(d3d.c) compares our copy with the game's bytes in NEON, 64 bytes a loop, and tests each 64
+bytes with four `vgetq_lane_u32` (NEON to ARM moves, which stall the Cortex-A9's pipeline);
+two full streams are read (~150-160 KB each a race frame on the console, run48 [freeze]).
+1. *Same picture*: test once per 256-512 bytes (OR the lanes in NEON, one `vpmax`/`vorr` to a
+   single lane, one move), and `pld` both streams 2-4 cache lines ahead. The memory latency
+   overlapped, the moves cut by 4-8.
+2. *Same picture*: don't compare a mesh's indices at each draw when its index bytes lie in
+   the model's own data (shint's range): the 5 096 « vertices changed » lines of every console
+   sr2.log (runs 23-48) all say « indices same »; to measure on r_fz_cmp_bytes first. Only
+   same picture if the indices are proven never written (a rule to check, not assumed).
+3. *Same picture*: if a mesh is drawn several times in one frame (one key; not counted yet ❓),
+   checked once a frame and its verdict reused.
+4. *Picture may differ, behind a flag*: a mesh unchanged for N frames checked one frame in K,
+   in rotation (its change seen up to K frames later instead of one).
+5. *Picture may differ, behind a flag*: a 64-bit NEON checksum of the game's bytes against the
+   copy's, one stream read instead of two (a change missed only on a collision).

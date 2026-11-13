@@ -276,6 +276,21 @@ podium 17.36 (70 % of its frames over 16.67 ms).
   the routine is ~65 µs a town frame on the PC (perf); ~0.1-0.15 ms on the console 🔶, to bench.
 - TODO.md « The PS Vita's speed » 9: the fade by steps (fast-inaccuracy), an idea to evaluate.
 
+## 2026-11-13 night: core 1 when models appear or change (owner)
+
+Detail: study/vita-optimisation.md « Core 1 when 3D models appear or change ».
+- run48 read ✅: core 1's big waits are the courses' loads (textures and their mipmaps, 120-145
+  ms); the start's animation is the lit meshes' 30-draw probation (frames 1432-1459: 44-77 lit
+  draws not frozen, then 11); a newly frozen mesh was converted twice and allocated twice; a
+  fade freed the conversion and its GPU copy.
+- Done, same picture by construction, core 1 only: a newly frozen draw keeps its conversion
+  (one conversion, not two); a fade makes the conversion stale and its allocation is reused.
+  Linux fast: arcade, SALU, champ10_1 = gf_* (traces/c1_*), gate 1; with the render thread
+  = HEAD's (c0t_*, c1t_*).
+- bench.csv's new `r_*` columns: core 1's work per frame (busy, fz, copies, conversions,
+  uploads). Linux's Makefile now builds platform/gl with WORK's define. Gains: to measure on
+  the console (the next diagnostics bench), with the fz proposals listed in the same section.
+
 ## On the card
 
 sr2.vpk 8411d6d2… (release, 7d244f4) and sr2_diag.vpk 13b02b00… (bench, 03837fc) installed.

@@ -323,6 +323,8 @@ static uint64_t now_us(void)
 
 #ifdef SR2_WORK
 uint32_t sr2_work[WK_COUNT];                    /* src/hal/work.h: one frame's work, a line of bench.csv */
+volatile uint32_t sr2_work_r[WR_COUNT];         /* work.h: the render thread's, cumulative (r_* columns) */
+static uint32_t work_r_seen[WR_COUNT];          /* their values at the line before */
 uint32_t sr2_work_lap_n, sr2_work_lap_on;        /* work.h WORK_T0V: the calls, one in four timed */
 uint32_t sr2_work_laps;                          /* work.h: options.txt work_laps=1, set with bench.csv */
 uint32_t sr2_work_clk_ns;                        /* one clock read, taken off each lap (work.h) */
@@ -377,6 +379,11 @@ static void bench_frame(void)                  /* at a frame's entry: the frame 
 #ifdef SR2_WORK
         for (int i = 0; i < WK_COUNT; i++)
             fprintf(bench_csv, ",%u", sr2_work[i]);
+        for (int i = 0; i < WR_COUNT; i++) {    /* the render thread's increase since the line before */
+            const uint32_t r = sr2_work_r[i];
+            fprintf(bench_csv, ",%u", r - work_r_seen[i]);
+            work_r_seen[i] = r;
+        }
 #endif
         fputc('\n', bench_csv);
         for (int i = 0; i < 5; i++)
@@ -701,7 +708,9 @@ void sr2_harness_start(void)
 #ifdef SR2_WORK
         sr2_work_laps = hal_option("work_laps", 0) != 0;
         fprintf(stderr, "[bench] d3d_draw's timed laps %s (options.txt work_laps)\n", sr2_work_laps ? "on" : "off: the ph_* columns only");
-        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag," WK_NAMES "\n");
+        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag," WK_NAMES "," WR_NAMES "\n");
+        for (int i = 0; i < WR_COUNT; i++)      /* the r_* columns count from here */
+            work_r_seen[i] = sr2_work_r[i];
 #else
         fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag\n");
 #endif

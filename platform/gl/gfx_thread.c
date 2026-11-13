@@ -193,7 +193,9 @@ static void *render_thread(void *arg)
         handed = -1, drawing = 1;
         pthread_mutex_unlock(&lock);
         PROF_BEGIN(t_busy);
+        WORK_R_T0(t_rbusy);                     /* bench.csv's r_busy_ns (work.h) */
         carry_out(&lists[k]);
+        WORK_R_NS(WR_BUSY_NS, t_rbusy);
         PROF_END(PROF_B_BUSY, t_busy);
         doing_op = -1;
         lists_done++;

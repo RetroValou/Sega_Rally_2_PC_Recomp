@@ -17,6 +17,7 @@
 #include "gfx_gl.h"
 #include "hal.h"
 #include "prof.h"
+#include "work.h"
 
 /* the GL 2.0 / ES 2.0 entry points beyond GL 1.1, and the framebuffer
  * objects (ES 2.0 core, GL 3.0 or ARB_framebuffer_object) */
@@ -866,6 +867,7 @@ void gfxgl_static_free(int id)
     if (!held_pending())
         static_reap();                          /* nothing held reads them */
     stat_buf[id].vb = stat_buf[id].ib = 0, stat_buf[id].ver = 0;
+    WORK_R_ADD(WR_GPU_FREE, 1);
 }
 
 int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
@@ -891,6 +893,7 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
     const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
     if (stat_buf[id].ver != ver) {              /* new, or its vertices changed: uploaded once */
         gfxgl_static_free(id);
+        WORK_R_T0(t_up);                        /* bench.csv's r_gpu_up* (work.h): to judge spreading them */
         p_glGenBuffers(1, &stat_buf[id].vb);
         p_glBindBuffer(GL_ARRAY_BUFFER, stat_buf[id].vb);
         p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * vs), v, GL_STATIC_DRAW);
@@ -902,6 +905,9 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         }
         stat_buf[id].ver = ver;
+        WORK_R_NS(WR_GPU_UP_NS, t_up);
+        WORK_R_ADD(WR_GPU_UP, 1);
+        WORK_R_ADD(WR_GPU_UP_BYTES, (size_t)nv * vs + (idx && ni > 0 ? (size_t)ni * 2 : 0));
         static unsigned long ups;
         ++ups;
         if (!(ups & (ups - 1)))

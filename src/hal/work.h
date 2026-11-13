@@ -87,6 +87,45 @@ enum {
                  "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns," \
                  "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 
+/* The render thread's own counters (core 1 on the PS Vita; 2026-11-13, owner: « when 3D
+ * models appear or change, core 1 coughs »): written by that thread only, never cleared;
+ * the harness writes each frame's increase as bench.csv's r_* columns (a uint32 difference:
+ * a wrap is harmless). The render thread runs about a frame behind, so a line's r_* are the
+ * work core 1 did during that frame's interval (mostly the frame before's list). Times are
+ * in ns, the clock's own cost taken off (sr2_work_net). Only rare events are timed, plus one
+ * clock pair a list and one draw in eight of the frozen copies' check (scaled). */
+enum {
+    WR_BUSY_NS,         /* carrying out the frame's lists (gfx_thread.c) */
+    WR_FZ_NS,           /* fz_raw: a frozen draw's copy checked against the game's bytes (sampled 1 in 8, x8) */
+    WR_FZ_CMP_BYTES,    /* the bytes that check compared (vertices and indices) */
+    WR_FZ_KEEP,         /* frozen copies made (fz_mode 1: a malloc and a copy) */
+    WR_FZ_KEEP_NS,      /* their time */
+    WR_CONV_VERTS,      /* vertices converted for the platform (copy_all and the per-vertex loop) */
+    WR_CONV_KEPT_VERTS, /* vertices drawn from a kept conversion (no conversion) */
+    WR_CONV_PUT,        /* conversions kept (fz_conv_put) */
+    WR_CONV_PUT_NS,     /* their time (the allocation, or its reuse, and the copy) */
+    WR_CONV_REUSE,      /* of those, kept in the former allocation (no free, no malloc) */
+    WR_FADE_COPY,       /* fades made in a frozen copy (fz_mode 4 and 5) */
+    WR_GPU_UP,          /* frozen meshes uploaded to GPU buffers (gfx_gl.c, plan 2b) */
+    WR_GPU_UP_BYTES,    /* their bytes (vertices and indices) */
+    WR_GPU_UP_NS,       /* their time (glGenBuffers and glBufferData) */
+    WR_GPU_FREE,        /* GPU copies given up (a recoloured or replaced mesh) */
+    WR_COUNT
+};
+#define WR_NAMES "r_busy_ns,r_fz_ns,r_fz_cmp_bytes,r_fz_keep,r_fz_keep_ns,r_conv_verts,r_conv_kept_verts," \
+                 "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free"
+
+#ifdef SR2_WORK
+extern volatile uint32_t sr2_work_r[WR_COUNT];  /* platform/common/harness.c; the render thread's */
+#define WORK_R_ADD(k, n) (sr2_work_r[(k)] += (uint32_t)(n))
+#define WORK_R_T0(t) const uint64_t t = sr2_work_ns()
+#define WORK_R_NS(k, t) (sr2_work_r[(k)] += sr2_work_net(sr2_work_ns() - (t)))
+#else
+#define WORK_R_ADD(k, n) ((void)0)
+#define WORK_R_T0(t) ((void)0)
+#define WORK_R_NS(k, t) ((void)0)
+#endif
+
 #ifdef SR2_WORK
 extern uint32_t sr2_work[WK_COUNT];     /* platform/common/harness.c */
 extern uint32_t sr2_work_clk_ns;        /* one clock read's cost, taken off each timing (harness.c) */

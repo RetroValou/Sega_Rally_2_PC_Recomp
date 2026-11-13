@@ -255,6 +255,7 @@ static struct {                                 /* the render thread */
      * `xform` converted every frozen draw again at each frame): kept while the copy is unchanged */
     hal_vertex *cv;
     uint32_t ckey, cbytes, cver;                /* cver: its version, for the platform's GPU copy (plan 2b) */
+    uint32_t ccap;                              /* cv's allocation in bytes (kept when its colours go stale) */
     uint8_t cuv;                                /* uv_inside's verdict on the copy */
 } fz_store[FZ_IDS];
 static size_t fz_bytes, fz_conv_bytes;
@@ -292,21 +293,34 @@ static int freeze_on(void)
     return on;
 }
 
-/* the converted vertices of a frozen copy dropped (its copy replaced or recoloured) */
+/* the converted vertices of a frozen copy dropped (its copy replaced, a stage load) */
 static void fz_conv_drop(uint32_t id)
 {
     if (fz_store[id].cv) {
-        fz_conv_bytes -= fz_store[id].cbytes;
+        fz_conv_bytes -= fz_store[id].ccap;
         free(fz_store[id].cv);
         fz_store[id].cv = NULL;
+        fz_store[id].ckey = 0;
         hal_gfx_static_free((int)id);           /* its GPU copy too */
+    }
+}
+
+/* A frozen copy recoloured (a fade, fz_mode 4 and 5): its conversion no longer valid, its GPU
+ * copy given up, but the allocation kept for the conversion made again after the fade
+ * (fz_conv_put reuses it: no free and malloc at each fade's start and end on the render
+ * thread). ckey 0 is no layout (a key holds the stride, never 0): fz_conv_get misses. */
+static void fz_conv_stale(uint32_t id)
+{
+    if (fz_store[id].cv && fz_store[id].ckey) {
+        fz_store[id].ckey = 0;
+        hal_gfx_static_free((int)id);
     }
 }
 
 /* a frozen copy's converted vertices, when they were made with the same layout (key) */
 static const hal_vertex *fz_conv_get(uint32_t id, uint32_t key, uint32_t bytes, int *uv_in)
 {
-    if (!fz_store[id].cv || fz_store[id].ckey != key || fz_store[id].cbytes != bytes)
+    if (!fz_store[id].cv || !key || fz_store[id].ckey != key || fz_store[id].cbytes != bytes)
         return NULL;
     static unsigned long hits;
     ++hits;
@@ -323,19 +337,30 @@ static void fz_conv_put(uint32_t id, uint32_t key, const hal_vertex *v, uint32_t
     static size_t budget;
     if (!budget)
         budget = (size_t)hal_option("freeze_kb", 8192) * 2048;
-    fz_conv_drop(id);
-    if (fz_conv_bytes + bytes > budget)
-        return;
-    hal_vertex *c = (hal_vertex *)malloc(bytes);
-    if (!c)
-        return;
+    WORK_R_T0(t_put);                           /* bench.csv's r_conv_put* (work.h) */
+    hal_vertex *c;
+    if (fz_store[id].cv && fz_store[id].ccap >= bytes) {   /* its former allocation (a fade's end) */
+        c = fz_store[id].cv;
+        if (fz_store[id].ckey)
+            hal_gfx_static_free((int)id);       /* a GPU copy of the former vertices */
+        WORK_R_ADD(WR_CONV_REUSE, 1);
+    } else {
+        fz_conv_drop(id);
+        if (fz_conv_bytes + bytes > budget)
+            return;
+        if (!(c = (hal_vertex *)malloc(bytes)))
+            return;
+        fz_store[id].ccap = bytes;
+        fz_conv_bytes += bytes;
+    }
     memcpy(c, v, bytes);
     static uint32_t ver;                        /* never 0, never reused (ids are, across stage loads) */
     if (!++ver)
         ver = 1;
     fz_store[id].cv = c, fz_store[id].ckey = key, fz_store[id].cbytes = bytes, fz_store[id].cuv = (uint8_t)uv_in;
     fz_store[id].cver = ver;
-    fz_conv_bytes += bytes;
+    WORK_R_NS(WR_CONV_PUT_NS, t_put);
+    WORK_R_ADD(WR_CONV_PUT, 1);
 }
 
 static void fz_reset_job(const void *data)       /* the render thread: every copy freed */
@@ -535,6 +560,8 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
         budget = hal_option("freeze_kb", 8192);
     const size_t vb = (size_t)j->nv * j->stride, ib = (size_t)j->ni * 2;
     if (j->fz_mode == 1) {                      /* keep a copy (within the budget) */
+        WORK_R_T0(t_keep);                      /* bench.csv's r_fz_keep* (work.h) */
+        WORK_R_ADD(WR_FZ_KEEP, 1);
         uint8_t *c = fz_bytes + vb + ib <= (size_t)budget * 1024 ? (uint8_t *)malloc(vb + ib) : NULL;
         if (!c) {
             fz_dirty[j->fz_id] = (uint16_t)(j->fz_epoch | 0x8000u);   /* no room: the game's thread copies it as before */
@@ -547,13 +574,20 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
         fz_store[j->fz_id].raw = c, fz_store[j->fz_id].vb = (uint32_t)vb, fz_store[j->fz_id].ib = (uint32_t)ib;
         fz_store[j->fz_id].v = j->fz_v, fz_store[j->fz_id].i = j->fz_i;
         fz_bytes += vb + ib;
+        WORK_R_NS(WR_FZ_KEEP_NS, t_keep);
         return raw;
     }
     uint8_t *c = fz_store[j->fz_id].raw;
     if (!c || fz_store[j->fz_id].vb != vb || fz_store[j->fz_id].ib != ib)
         return NULL;
-    if (j->fz_mode == 4 || j->fz_mode == 5)     /* the copy's colours rewritten: its conversion too */
-        fz_conv_drop(j->fz_id);
+    if (j->fz_mode == 4 || j->fz_mode == 5) {   /* the copy's colours rewritten: its conversion stale */
+        fz_conv_stale(j->fz_id);
+        WORK_R_ADD(WR_FADE_COPY, 1);
+    }
+#ifdef SR2_WORK
+    static uint32_t chk_n;                      /* the check below timed on one draw in eight */
+    const uint64_t t_chk = !(++chk_n & 7) ? sr2_work_ns() : 0;
+#endif
     if (j->fz_mode == 4)                        /* a faded mesh's new colours into its copy */
         for (uint32_t k = 0; k < j->nv; k++)
             memcpy(c + (size_t)k * 32 + 16, raw + (size_t)k * 8, 8);
@@ -567,6 +601,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     if (!same_i || (j->fz_fade ? !same_nocol(c, gv, vb) : !fz_equal(c, gv, vb))) {
         if (j->stride == 32 && same_i && same_nocol(c, gv, vb)) {
             fz_dirty[j->fz_id] = (uint16_t)(j->fz_epoch | 0x4000u);   /* colours only: a faded mesh gets them again */
+            WORK_R_ADD(WR_FZ_CMP_BYTES, vb + ib);
             return c;
         }
         if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
@@ -582,6 +617,11 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
         }
         fz_dirty[j->fz_id] = (uint16_t)j->fz_epoch;
     }
+    WORK_R_ADD(WR_FZ_CMP_BYTES, vb + ib);
+#ifdef SR2_WORK
+    if (t_chk)
+        sr2_work_r[WR_FZ_NS] += 8 * sr2_work_net(sr2_work_ns() - t_chk);
+#endif
     return c;
 }
 #endif

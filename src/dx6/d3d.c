@@ -691,8 +691,14 @@ static void draw_run(const void *data)
                                      sizeof(hal_vertex)) : 0;
     /* a frozen draw whose copy is unchanged (fz_mode 2), not lit on the CPU and drawn by
      * copy_all: its vertices converted once and kept (fz_conv_get), the same bytes as copy_all
-     * makes from that copy (the key: the layout; the copy replaced or recoloured drops them) */
-    const int cacheable = j->fz_mode == 2 && !j->gen && !j->fd_apply && (!j->light || on_gpu) &&
+     * makes from that copy (the key: the layout; the copy replaced drops them, recoloured makes
+     * them stale). A draw newly frozen (fz_mode 1) keeps its conversion too, when its copy was
+     * kept (2026-11-13, core 1 at the models' appearance): its job's vertices are the bytes
+     * fz_raw just copied (no fade made in them: fd_apply, nor made by gen), so the conversion is
+     * the one fz_mode 2 would make from that copy at the next draw, made once instead of twice. */
+    const int kept1 = j->fz_mode == 1 && fz_store[j->fz_id].raw && fz_store[j->fz_id].vb == j->nv * j->stride &&
+                      fz_store[j->fz_id].ib == j->ni * 2;
+    const int cacheable = (j->fz_mode == 2 || kept1) && !j->gen && !j->fd_apply && (!j->light || on_gpu) &&
                           (!(fvf & 0x10) || (fvf & 0x40));
     const uint32_t ckey = fvf | (uint32_t)j->stride << 16 | (uint32_t)pos << 24 | (uint32_t)on_gpu << 31;
     const uint32_t cbytes = j->nv * (uint32_t)ostride;
@@ -721,6 +727,7 @@ static void draw_run(const void *data)
         once("vertex lighting by the GPU (light_shader)");
     }
     if (cv) {                                   /* converted before: drawn as kept */
+        WORK_R_ADD(WR_CONV_KEPT_VERTS, j->nv);
         PROF_END(PROF_B_XFORM, t_xform);
         PROF_DRAW(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
         PROF_BEGIN(t_cdraw);
@@ -736,6 +743,7 @@ static void draw_run(const void *data)
 #endif
 #ifdef SR2_FAST_INACCURACY
     const hal_draw_state *ds = &st;
+    WORK_R_ADD(WR_CONV_VERTS, j->nv);
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
         copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);
         if (cacheable) {
