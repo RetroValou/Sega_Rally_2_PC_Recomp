@@ -290,6 +290,9 @@ Detail: study/vita-optimisation.md « Core 1 when 3D models appear or change ».
 - bench.csv's new `r_*` columns: core 1's work per frame (busy, fz, copies, conversions,
   uploads). Linux's Makefile now builds platform/gl with WORK's define. Gains: to measure on
   the console (the next diagnostics bench), with the fz proposals listed in the same section.
+- On the card: sr2_diag.vpk c8ece9e5… (bench, 988d144: these changes and 064a9d7's
+  near_models_draw), to bench champ10_1 (options.txt without lines, as run48); then read the
+  r_* columns against run48.
 
 ## On the card
 
