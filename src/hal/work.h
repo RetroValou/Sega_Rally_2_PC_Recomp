@@ -102,9 +102,13 @@ extern volatile uint8_t sr2_phase;      /* the game thread's phase (WK_PH_*), re
 #define WORK_NS(k, t) (sr2_work[(k)] += sr2_work_net(sr2_work_ns() - (t)))
 /* laps, on one call in four (the clock is a system call on the PS Vita: eight a draw would
  * slow the frame it measures): WORK_T0V(t) starts them (t 0 when this call is not sampled),
- * WORK_LAP(k, t) adds four times the time since t into k and moves t to now */
-extern uint32_t sr2_work_lap_n, sr2_work_lap_on;
-#define WORK_T0V(t) uint64_t t = (sr2_work_lap_on = !(++sr2_work_lap_n & 3)) ? sr2_work_ns() : 0
+ * WORK_LAP(k, t) adds four times the time since t into k and moves t to now. Off unless
+ * options.txt `work_laps=1` (sr2_work_laps, harness.c): even sampled, a draw's laps read the
+ * clock ~15 times (~1 us each), ~3.5 us a draw on average, ~1.5 ms of a 430-draw frame that
+ * the release does not have; the ph_* columns give d3d_draw's split without a clock
+ * (study/vita-optimisation.md « run27 »). Their columns then stay 0. */
+extern uint32_t sr2_work_lap_n, sr2_work_lap_on, sr2_work_laps;
+#define WORK_T0V(t) uint64_t t = (sr2_work_lap_on = sr2_work_laps && !(++sr2_work_lap_n & 3)) ? sr2_work_ns() : 0
 /* laps inside a call WORK_T0V timed: sampled with it (the same draw) */
 #define WORK_T0S(t) uint64_t t = sr2_work_lap_on ? sr2_work_ns() : 0
 #define WORK_LAP(k, t)                                  \

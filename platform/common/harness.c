@@ -256,6 +256,7 @@ static uint64_t now_us(void)
 #ifdef SR2_WORK
 uint32_t sr2_work[WK_COUNT];                    /* src/hal/work.h: one frame's work, a line of bench.csv */
 uint32_t sr2_work_lap_n, sr2_work_lap_on;        /* work.h WORK_T0V: the calls, one in four timed */
+uint32_t sr2_work_laps;                          /* work.h: options.txt work_laps=1, set with bench.csv */
 uint32_t sr2_work_clk_ns;                        /* one clock read, taken off each lap (work.h) */
 volatile uint8_t sr2_phase;                      /* work.h PHASE: the game thread's, sampled by sampler.c */
 static uint64_t work_clock(void)
@@ -630,6 +631,8 @@ void sr2_harness_start(void)
         fflush(T.events);
         setvbuf(T.events, NULL, _IOFBF, 1 << 20);
 #ifdef SR2_WORK
+        sr2_work_laps = hal_option("work_laps", 0) != 0;
+        fprintf(stderr, "[bench] d3d_draw's timed laps %s (options.txt work_laps)\n", sr2_work_laps ? "on" : "off: the ph_* columns only");
         fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag," WK_NAMES "\n");
 #else
         fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag\n");

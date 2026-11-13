@@ -225,6 +225,35 @@ void d3d_texture_handle(uint32_t handle, uint32_t surface)
 #else
 #include "../hle/neon_emu.h"                    /* the same lanes in plain C: the PC's traces test this path */
 #endif
+/* Equality tests of a frozen copy against the game's bytes, at every frozen draw on the
+ * render thread (fz_raw), and of a lit draw's copy against its source (light_still, core 0):
+ * 16 bytes a lane, 64 a loop, in NEON (src/hle/neon_emu.h on the PC: the same lanes). Exact:
+ * the same bytes compared, equal or not. They replace newlib's memcmp, a byte loop on the
+ * Vita, two calls a vertex in same_nocol: run24's `fz` was 6.77 ms a frame of core 1 in
+ * champ10_1's busiest windows. */
+static inline uint32x4_t fz_xor16(const uint8_t *a, const uint8_t *b)
+{
+    return veorq_u32(vld1q_u32((const uint32_t *)(const void *)a), vld1q_u32((const uint32_t *)(const void *)b));
+}
+
+static inline int fz_any(uint32x4_t d)
+{
+    return (vgetq_lane_u32(d, 0) | vgetq_lane_u32(d, 1) | vgetq_lane_u32(d, 2) | vgetq_lane_u32(d, 3)) != 0;
+}
+
+/* a and b the same over n bytes */
+static int fz_equal(const uint8_t *a, const uint8_t *b, size_t n)
+{
+    size_t o = 0;
+    for (; o + 64 <= n; o += 64) {
+        const uint32x4_t d = vorrq_u32(vorrq_u32(fz_xor16(a + o, b + o), fz_xor16(a + o + 16, b + o + 16)),
+                                       vorrq_u32(fz_xor16(a + o + 32, b + o + 32), fz_xor16(a + o + 48, b + o + 48)));
+        if (fz_any(d))
+            return 0;
+    }
+    return o == n || !memcmp(a + o, b + o, n - o);
+}
+
 /* every element 0 or 2^-40 <= |x| <= 2^40 (no NaN, no infinity): each product then is 0
  * or at least 2^-80, a multiple of 2^-103, and so is every partial sum; nothing nears
  * the denormals NEON flushes to zero, and its default NaN never arises */
@@ -783,14 +812,18 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     defaults();
     if (!nv || nv > 65536 || !verts || hal_gfx_ready())
         return;
-    PROF_BEGIN(t_rec);
-    WORK_T0V(tw);                               /* the split of WK_DX6_DRAW_NS (work.h) */
+    WORK_T0S(tw);                               /* the split of WK_DX6_DRAW_NS, sampled with it (work.h) */
+#ifdef SR2_PROF
+    static unsigned prof_n;                     /* rec and vcopy timed on one draw in PROF_SAMPLE (prof.h) */
+    const int ps = ++prof_n % PROF_SAMPLE == 0;
+#endif
+    PROF_SBEGIN(t_rec, ps);
     WORK_ADD(WK_DRAWS, 1);
     WORK_ADD(WK_DRAW_VERTS, nv);
     uint32_t pos = fvf & 0xe, stride = fvf_size(fvf);
     if (pos != 0x2 && pos != 0x4) {
         once("a vertex format without XYZ or XYZRHW: not drawn");
-        PROF_END(PROF_B_REC, t_rec);
+        PROF_SEND(PROF_B_REC, t_rec, ps);
         return;
     }
     if ((fvf & 0x10) && (fvf & 0x40))
@@ -811,7 +844,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         lights_now(&j->lights);
     else
         j->lights.n = 0;
-    PROF_END(PROF_B_REC, t_rec);
+    PROF_SEND(PROF_B_REC, t_rec, ps);
     WORK_LAP(WK_D_REC_NS, tw);
     PHASE(WK_PH_D_STATE);
 #ifdef SR2_WORK
@@ -831,7 +864,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     /* the header up to its last used light, then the vertices and indices
      * straight from guest memory into the job (one copy: no staging buffer
      * between them and the command list) */
-    PROF_BEGIN(t_vcopy);
+    PROF_SBEGIN(t_vcopy, ps);
     const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
     j->hdr = (uint32_t)head;
 #ifdef SR2_FAST_INACCURACY
@@ -878,7 +911,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
-        PROF_END(PROF_B_VCOPY, t_vcopy);
+        PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         WORK_LAP(WK_D_COPY_NS, tw);
         PHASE(WK_PH_D_LSTILL);
         hal_gfx_job_done();
@@ -889,7 +922,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         return;
     }
     if (j->fz_mode == 3) {                      /* SR2_FZ_HIDE: not drawn */
-        PROF_END(PROF_B_VCOPY, t_vcopy);
+        PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         return;
     }
     if (j->fz_mode == 4) {                      /* frozen, with a fade's new colours */
@@ -898,7 +931,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
         for (uint32_t k = 0; k < nv; k++)
             memcpy(fb + head + (size_t)k * 8, g + (size_t)k * 32 + 16, 8);
-        PROF_END(PROF_B_VCOPY, t_vcopy);
+        PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         WORK_LAP(WK_D_COPY_NS, tw);
         PHASE(WK_PH_D_LSTILL);
         hal_gfx_job_done();
@@ -911,7 +944,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     if (j->fz_mode == 2) {                      /* frozen: the header alone */
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
-        PROF_END(PROF_B_VCOPY, t_vcopy);
+        PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         WORK_LAP(WK_D_COPY_NS, tw);
         PHASE(WK_PH_D_LSTILL);
         hal_gfx_job_done();
@@ -932,7 +965,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     memcpy(buf + head, hle_ptr(vfrom), vbytes);
     if (ibytes)
         memcpy(buf + head + vbytes, hle_ptr(idx), ibytes);
-    PROF_END(PROF_B_VCOPY, t_vcopy);
+    PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
     WORK_LAP(WK_D_COPY_NS, tw);
     PHASE(WK_PH_D_LSTILL);
     if (j->light && vfrom == verts && !light_still(buf + head, verts, vbytes)) {
@@ -948,11 +981,11 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
 {
-    WORK_T0(t);                                 /* the bench's own count of src/dx6's time (work.h) */
+    WORK_T0V(t);                                /* src/dx6's time, with its laps: one draw in four, work_laps=1 (work.h) */
     PHASE(WK_PH_D_LITOF);
     draw_body(prim, fvf, verts, nv, idx, ni);
     PHASE(WK_PH_GAME);
-    WORK_NS(WK_DX6_DRAW_NS, t);
+    WORK_LAP(WK_DX6_DRAW_NS, t);
 }
 
 #ifdef SR2_FAST_INACCURACY
@@ -999,16 +1032,16 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
 
 void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
-    WORK_T0(t);
+    WORK_T0V(t);                                /* as d3d_draw: sampled, work_laps=1 */
     draw_gen_body(prim, fvf, nv, 0, gen, payload, bytes);
-    WORK_NS(WK_DX6_DRAW_NS, t);
+    WORK_LAP(WK_DX6_DRAW_NS, t);
 }
 
 void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
-    WORK_T0(t);
+    WORK_T0V(t);                                /* as d3d_draw: sampled, work_laps=1 */
     draw_gen_body(prim, fvf, nv, ni, gen, payload, bytes);
-    WORK_NS(WK_DX6_DRAW_NS, t);
+    WORK_LAP(WK_DX6_DRAW_NS, t);
 }
 #endif
 

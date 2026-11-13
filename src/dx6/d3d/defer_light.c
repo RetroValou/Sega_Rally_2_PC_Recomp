@@ -120,7 +120,12 @@ static uint32_t light_of(uint32_t verts, size_t vbytes, uint32_t stride)
 static int light_still(const uint8_t *copy, uint32_t verts, size_t vbytes)
 {
     PROF_BEGIN(t_lcmp);
+#ifdef SR2_FAST_INACCURACY
+    /* fz_equal: NEON, 64 bytes a loop; newlib's memcmp is a byte loop on the Vita (the same answer) */
+    int same = fz_equal(copy, (const uint8_t *)hle_ptr(dl.src + (verts - dl.lo)), vbytes);
+#else
     int same = !memcmp(copy, hle_ptr(dl.src + (verts - dl.lo)), vbytes);   /* else written since by someone else: as it is */
+#endif
     WORK_ADD(WK_CMP_BYTES, vbytes);
     PROF_END(PROF_B_LCMP, t_lcmp);
     return same;

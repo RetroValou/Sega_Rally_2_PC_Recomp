@@ -200,34 +200,7 @@ static uint64_t fz_hash_nocol(const uint8_t *p, size_t n)
 }
 
 /* the same bytes but the colours? (the render thread's comparison of a faded mesh) */
-/* Equality tests of a frozen copy against the game's bytes, at every frozen draw on the
- * render thread (fz_raw): 16 bytes a lane, 64 a loop, in NEON (src/hle/neon_emu.h on the
- * PC: the same lanes). Exact: the same bytes compared, equal or not. They replace newlib's
- * memcmp, a byte loop on the Vita, two calls a vertex in same_nocol: run24's `fz` was 6.77 ms
- * a frame of core 1 in champ10_1's busiest windows. */
-static inline uint32x4_t fz_xor16(const uint8_t *a, const uint8_t *b)
-{
-    return veorq_u32(vld1q_u32((const uint32_t *)(const void *)a), vld1q_u32((const uint32_t *)(const void *)b));
-}
-
-static inline int fz_any(uint32x4_t d)
-{
-    return (vgetq_lane_u32(d, 0) | vgetq_lane_u32(d, 1) | vgetq_lane_u32(d, 2) | vgetq_lane_u32(d, 3)) != 0;
-}
-
-/* a and b the same over n bytes */
-static int fz_equal(const uint8_t *a, const uint8_t *b, size_t n)
-{
-    size_t o = 0;
-    for (; o + 64 <= n; o += 64) {
-        const uint32x4_t d = vorrq_u32(vorrq_u32(fz_xor16(a + o, b + o), fz_xor16(a + o + 16, b + o + 16)),
-                                       vorrq_u32(fz_xor16(a + o + 32, b + o + 32), fz_xor16(a + o + 48, b + o + 48)));
-        if (fz_any(d))
-            return 0;
-    }
-    return o == n || !memcmp(a + o, b + o, n - o);
-}
-
+/* fz_equal, fz_xor16, fz_any: d3d.c, beside the NEON include (light_still uses them too) */
 /* the 32-byte vertices the same but their colours (bytes 16-23 of each) */
 static int same_nocol(const uint8_t *a, const uint8_t *b, size_t n)
 {

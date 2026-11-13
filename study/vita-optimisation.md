@@ -1762,3 +1762,20 @@ the laps' own clock, absent from the release); (2) lifted hot spots with no HLE 
 paths 0x10005120/26 (mostly the end screens); 48 of 80 used. Core 1, for when core 0 is
 lighter: fz_raw's compare (move to core 2, TODO), vitaGL's copies of the non-static draws, and
 the draws 2b stopped joining (one shared buffer for the frozen meshes would let them join).
+
+### The bench's own probes on the game thread (2026-11-13) ✅ counted, 🔶 their total
+
+run27's diagnostics package read the clock about 8 times a draw on core 0: PROF rec and vcopy
+(4 reads, sceKernelGetProcessTimeWide, 713 ns each in run27's log), d3d_draw's dx6_draw_ns (2
+reads, clock_gettime, 950 ns), and on one draw in four ~14 more for the work laps (d3d_draw's 7,
+fz_decide's 6): ~8 µs a draw on average, ~3.5 ms of a 430-draw frame, inside the ph_* phases
+that showed d3d_draw at 4.9 ms. So the release's d3d_draw is likely nearer 1.5-2 ms in those
+frames 🔶, and the bench's slow frames are slower than the release's. Changed: the work laps
+and dx6_draw_ns only with options.txt `work_laps=1` (their columns 0 otherwise), PROF rec and
+vcopy timed on one draw in four (PROF_SAMPLE) and scaled. Also light_still's memcmp (a byte
+loop in the Vita's newlib) replaced by fz_equal's NEON (the same answer). Linux fast arcade:
+trace and the 5 shots byte-identical to sv1_arcade. Package sr2_diag.vpk f4a36b00….
+
+run28 (vsync=0, static_vbo=1, the owner): swap in windows under 60 draws 8.76 → 0.74 ms (the
+vsync wait, confirmed), but in 100-200-draw windows still 4.15 ms (run26, vsync on, no 2b: 1.15):
+a real wait remains there, the GPU's or vitaGL's GC; run29 (static_vbo=0) will say which.
