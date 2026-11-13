@@ -47,7 +47,7 @@ PINS = {
     "vitaShaRK": ("https://github.com/Rinnegatamante/vitaShaRK.git",
                   "df24065e65098b2d1ac533760109ad4367573f28"),  # 2026-08-22
     "vitaGL": ("https://github.com/Rinnegatamante/vitaGL.git",
-               "dca4b9d143290d78ec043131a19be36c78cdc7b5"),  # 2026-10-07
+               "e1473ffa06246ca283a923cc4b92b0fbc80ec897"),  # 2026-11-08
 }
 
 # Dear ImGui (MIT): the PS Vita's own screens (platform/vita/ui.cpp: the shader

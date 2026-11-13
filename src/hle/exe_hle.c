@@ -13,8 +13,10 @@
  * SR2_GAME_HLE_CHECK: each call checked against the lifted code (hle_common.h). */
 #include <math.h>
 /* run natively only by the check build (src/hle/hle_dispatch.h hle_trace_only): their native
- * code calls lifted code whose writes the check cannot undo (the terrain's caller) */
-#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u
+ * code calls lifted code whose writes the check cannot undo (the terrain's caller); the race
+ * frame's relays (exe/raceframe.c), because checking them would run every routine under them
+ * lifted (the check's nested calls decline) and the frame's tasks twice */
+#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u
 #include "hle_common.h"
 #include "gfx_native.h"
 #include "work.h"
@@ -37,6 +39,7 @@
 #include "exe/objview.c"
 #include "exe/cardraw.c"
 #include "exe/view.c"
+#include "exe/raceframe.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -64,6 +67,10 @@ static const hle_entry hle_table[] = {
     {0x0046D240u, hle_46d240, sub_0046D240},
     {0x0047BED0u, hle_47bed0, sub_0047BED0},
     {0x0047B610u, hle_47b610, sub_0047B610},
+    {0x00418B00u, hle_418b00, sub_00418B00},
+    {0x0041B290u, hle_41b290, sub_0041B290},
+    {0x0045F1A0u, hle_45f1a0, sub_0045F1A0},
+    {0x0047C280u, hle_47c280, sub_0047C280},
     {0x0047C050u, hle_47c050, sub_0047C050},
     {0x00477600u, hle_477600, sub_00477600},
     {0x0045A310u, hle_45a310, sub_0045A310},

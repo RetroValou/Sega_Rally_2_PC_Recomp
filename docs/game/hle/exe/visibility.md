@@ -162,7 +162,7 @@ material (the batch flushed between materials: the alpha-blended or sorted piece
 method and both callees (0x47b810, 0x47b7a0) called as the lifted code calls them, with its
 registers at each call; dec's flags with the carry kept.
 
-**Calls**: 1 a frame. **Check**: pending.
+**Calls**: 1 a frame. **Check** (2026-11-13): arcade 13 797 calls, 10 509 differ: 9 611 in the flags alone, the rest in edx, the flags and one stack word below esp. The device's state methods keep their state outside what the check puts back, so its second (lifted) run finds them already set and they leave by their early path; a draw counter's `inc` counted twice gives the flags. All three are dead: 0x47bed0 ends with `add esp` (flags) and its caller 0x47c280 reloads edx at once. 0x47bed0's own check now shows the same 898 (0x47b610 checked inside its native run). Proof: GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines (traces/b6f_*, rff_*); the console's runs 31 and 32 (this shim on) give champ10_1's trace exactly.
 
 ## `exe:0x47c050` — the scene's nodes collected
 

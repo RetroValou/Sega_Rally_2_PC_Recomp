@@ -98,9 +98,81 @@ kernel   = ""
 core     = 0
 core_why = "every piece is drawn through the game's own methods (lifted code): nothing to move"
 declines = "a return slot that is not the lift's"
-check    = "pending"
+check    = "arcade 13 797 calls: 10 509 differ, 9 611 in the flags alone (a draw counter counted again by the check), the rest in edx, the flags and a stack word below esp (the device state methods take their early path on the check second run); all dead in the callers. Proof: GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines (traces/b6f_*, rff_*), console runs 31/32 traces equal (2026-11-13)"
 weight   = "console run23 hot probe: 3.37 % incl, 0.29 % own; 14.8 % of champ10_1's draws (51 % frozen; hotprobe draw note, traces/hd_champ10_1, 2026-11-13)"
 gain     = "not measured yet"
+
+[[routine]]
+key      = "exe_418b00"
+va       = 0x418b00
+module   = "exe"
+origin   = "game"
+file     = "exe/raceframe.c"
+spec     = "exe/raceframe.md"
+name     = "race_frame_draw"
+what     = "a race frame drawn: the cars marked visible, the tasks (the scene under them), the cars sorted far to near and drawn, the sky, the scene list, the end state"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread"
+declines = "a return slot that is not the lift one"
+check    = "trace only (its check would run everything under it lifted): GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines (traces/rff_*, 2026-11-13)"
+weight   = "console run23 hot probe: 31.3 % incl, 0.09 % own; 79.7 % of the champ10_1 draws under it"
+gain     = "none expected: written for reading (owner, 2026-11-13)"
+
+[[routine]]
+key      = "exe_41b290"
+va       = 0x41b290
+module   = "exe"
+origin   = "game"
+file     = "exe/raceframe.c"
+spec     = "exe/raceframe.md"
+name     = "task_draw_callback"
+what     = "a task draw callback (+0x14) called with its +0x1c when set"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread"
+declines = "a return slot that is not the lift one"
+check    = "trace only (its check would run everything under it lifted): GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines (traces/rff_*, 2026-11-13)"
+weight   = "run23: 12.6 % incl, 0.01 % own"
+gain     = "none expected: written for reading (owner, 2026-11-13)"
+
+[[routine]]
+key      = "exe_45f1a0"
+va       = 0x45f1a0
+module   = "exe"
+origin   = "game"
+file     = "exe/raceframe.c"
+spec     = "exe/raceframe.md"
+name     = "scene_relay"
+what     = "ecx = [0x505404], a jump to its vtable slot +8"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread"
+declines = "a return slot that is not the lift one"
+check    = "trace only (its check would run everything under it lifted): GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines (traces/rff_*, 2026-11-13)"
+weight   = "run23: 12.6 % incl, 0.01 % own"
+gain     = "none expected: written for reading (owner, 2026-11-13)"
+
+[[routine]]
+key      = "exe_47c280"
+va       = 0x47c280
+module   = "exe"
+origin   = "game"
+file     = "exe/raceframe.c"
+spec     = "exe/raceframe.md"
+name     = "scene_view_draw"
+what     = "the scene drawn between the device begin (+0x90) and end (+0x98), through the view and the owner +0x40 (0x47bed0)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread"
+declines = "a return slot that is not the lift one"
+check    = "trace only (its check would run everything under it lifted): GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical to the fast baselines (traces/rff_*, 2026-11-13)"
+weight   = "run23: 12.6 % incl, 0.03 % own"
+gain     = "none expected: written for reading (owner, 2026-11-13)"
 
 [[routine]]
 key      = "exe_47c050"

@@ -169,6 +169,22 @@ static int hle_flags_only(const hle_machine *h, const hle_machine *l)
     return hle_same(&t, l);
 }
 
+/* SR2_HLE_SHOW=<va> (hex): up to 20 more differences of that routine printed */
+static int hle_show_more(uint32_t va)
+{
+    static int init;
+    static uint32_t want, left = 20;
+    if (!init) {
+        const char *e = getenv("SR2_HLE_SHOW");
+        want = e ? (uint32_t)strtoul(e, NULL, 16) : 0;
+        init = 1;
+    }
+    if (!want || va != want || !left)
+        return 0;
+    left--;
+    return 1;
+}
+
 static void hle_differ(const char *module, uint32_t va, const hle_machine *h, const hle_machine *l)
 {
     static const char *rn[8] = {"eax", "ecx", "edx", "ebx", "esp", "esi", "edi", "ebp"};
@@ -236,8 +252,14 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
         busy = 0;                                                                           \
         hle_save(&l, sp);                                                                   \
         const int same_regs = hle_same(&h, &l);                                             \
-        const int show = n_bad_each[ei % HLE_CHECK_MAX] < 3;   /* the first differences of each routine */ \
-        const int same_mem = hle_tover || hle_touch_same(module, va, same_regs && show);    \
+        const int same_mem = hle_tover || hle_touch_same(module, va, 0);                    \
+        /* the first differences of each routine; and with SR2_HLE_SHOW=<va>, up to 20 more of \
+         * that routine that are not in its flags alone */                                  \
+        const int flg_only = !same_regs && same_mem && hle_flags_only(&h, &l);              \
+        const int show = n_bad_each[ei % HLE_CHECK_MAX] < 3 ||                              \
+                         ((!same_regs || !same_mem) && !flg_only && hle_show_more(va));     \
+        if (show && !same_mem && !hle_tover)                                                \
+            (void)hle_touch_same(module, va, 1);                                            \
         int bad = !same_regs || !same_mem;                                                  \
         if (!same_regs && show)                                                             \
             hle_differ(module, va, &h, &l);                                                 \

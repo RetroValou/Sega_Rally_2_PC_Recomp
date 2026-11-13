@@ -825,17 +825,17 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
 #include "gfx_gl/batch.c"
 
 #ifdef SR2_FAST_INACCURACY
-/* off by default since 2026-11-13 (runs 28/29, champ10_1, vsync=0, same package): on, core
- * 1's own work 1.4 ms less a frame but its wait in the swap 0.5 -> 3.6-4.2 ms in the 60-200
- * draw windows, the frame time unchanged (core 0 binds); the frozen draws are not merged
- * (draws reaching vitaGL x4 fewer merges). static_vbo=1 to try it; a shared buffer per
- * texture is the next form (study/vita-optimisation.md « run28/run29 ») */
+/* On by default with static_min=256 (2026-11-13, runs 28-32, champ10_1, vsync=0, the same
+ * package): every frozen mesh in its buffer made core 1 wait 3.6-4.2 ms in the swap (its draws
+ * never merged); with the meshes under 256 vertices copied and merged again, the wait is gone
+ * (0.55-0.64 ms, as with static_vbo=0) and core 1 is 0.23-0.26 ms a frame less busy than
+ * without buffers (study/vita-optimisation.md « run32 »). */
 static int static_on(void)
 {
     static int on = -1;
     if (on < 0) {
-        on = hal_option("static_vbo", 0) != 0;
-        fprintf(stderr, "[gfx] frozen meshes %s\n", on ? "drawn from GPU buffers of their own (static_vbo=1)" : "copied at each draw (static_vbo=0, the default)");
+        on = hal_option("static_vbo", 1) != 0;
+        fprintf(stderr, "[gfx] frozen meshes %s\n", on ? "drawn from GPU buffers of their own (static_vbo, the default)" : "copied at each draw (static_vbo=0)");
     }
     return on;
 }
@@ -865,7 +865,7 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
     static int smin = -1;
     static unsigned long n_static, n_small;
     if (smin < 0) {
-        smin = hal_option("static_min", 0);
+        smin = hal_option("static_min", 256);
         fprintf(stderr, "[gfx] frozen meshes under %d vertices copied and merged (static_min)\n", smin);
     }
     const int small = nv < smin;

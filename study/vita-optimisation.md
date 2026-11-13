@@ -1821,3 +1821,36 @@ static_vbo=1, static_mem=1. Trace equal to run27.
   frames under 16.67 ms; ~2-2.7 ms in the slow ones (5.0 before).
 - With core 0 lighter, the frames over 20 ms (130) wait 5.66 ms for core 1: with static_vbo=1
   core 1 now binds in places. static_vbo stays off by default.
+
+## run31: static_min=128 (2026-11-13) ✅
+
+sr2_diag.vpk b0bc601e (0b448fc), options vsync=0 static_vbo=1 static_min=128. Trace equal to
+run27 (also the console's first proof of exe 0x47b610's shim over champ10_1). 13 % of the frozen
+draws from their buffers (133 457 of 1 048 576 counted), the rest copied and merged: merges back
+to 758 261 draws (run29 865 331, run30 213 143). Core 1, ms a frame (run29 off / run30 full / run31):
+
+| draws | swap | draw | busy |
+|---|--:|--:|--:|
+| 60-100 | 0.53 / 3.21 / 0.96 | 3.38 / 2.48 / 2.79 | 8.48 / 10.13 / 8.12 |
+| 100-200 | 0.54 / 3.67 / 1.00 | 4.13 / 3.01 / 3.63 | 10.62 / 12.40 / 10.61 |
+| 200+ | 0.53 / 1.79 / 0.67 | 5.35 / 4.29 / 4.75 | 13.24 / 13.29 / 12.74 |
+
+- ✅ The swap wait follows the unmerged draws: it goes when the small frozen meshes merge again.
+- Net: core 1 slightly less busy than with 2b off (−0.36 / 0 / −0.5 ms), the frame time unchanged
+  (12.59 vs run30 12.35 ms: core 0 binds). Frames over 20 ms wait 2.08 ms for core 1 (run30 5.66).
+- Next: static_min=256, then the default.
+
+## run32: static_min=256, the default (2026-11-13) ✅
+
+Same package, options vsync=0 static_vbo=1 static_min=256; trace equal to run27. Core 1, ms a
+frame (run29 no buffers / run31 min 128 / run32 min 256):
+
+| draws | swap | busy |
+|---|--:|--:|
+| 60-100 | 0.53 / 0.96 / 0.60 | 8.48 / 8.12 / 8.25 |
+| 100-200 | 0.54 / 1.00 / 0.64 | 10.62 / 10.61 / 10.36 |
+| 200+ | 0.53 / 0.67 / 0.55 | 13.24 / 12.74 / 12.99 |
+
+The swap wait gone, core 1 0.23-0.26 ms a frame less busy than without buffers in every
+bracket; the frame time unchanged (12.56 ms, over 20 ms 1.01 %: core 0 binds). **Default since
+then: static_vbo=1, static_min=256** (gfx_gl.c).
