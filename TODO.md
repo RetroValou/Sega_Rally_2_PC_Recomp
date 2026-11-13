@@ -93,8 +93,9 @@ In order:
    vertices alone, triangles unfolded as they are written and drawn with `glDrawArrays` (no
    index on the GPU side), is the form to try, behind an option, after item 2 or instead of it.
    **Written 2026-11-13**: option `vscratch` (gfx_gl.c vscratch_draw), Linux arcade and
-   champ10_1 traces and shots identical with it on; to bench on the console (owner: if it works,
-   item 2 next).
+   champ10_1 traces and shots identical with it on. **Console run35: no crash, but slower**
+   (core 1 draw +2 to +2.7 ms): vitaGL's pool is uncached memory, small stores to it are slow.
+   Item 2 must write cached memory and clean its range from the data cache before the draw.
 
 ## Crashes still open on the console: the scratch path, abandoned (owner, 2026-11-12)
 

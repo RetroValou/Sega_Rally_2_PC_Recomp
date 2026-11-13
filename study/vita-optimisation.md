@@ -1863,3 +1863,17 @@ vitaGL did not take the old shader cache: 42 programs made in the run at ~700-75
 100 ms (run32 / run33): mean 11.55 / 11.47 ms, over 16.67 ms 6.6 / 6.1 %, over 20 ms 0.57 /
 0.52 %; core 1 busy by draws 60-100 / 100-200 / 200+: 8.25 / 8.15, 10.36 / 10.24, 12.99 / 12.80
 ms. A small gain, kept.
+
+## run35: vscratch=1 (2026-11-13) ✅
+
+sr2_diag.vpk ceb85399 (vitaGL e1473ff + HAVE_CUSTOM_HEAP), options vsync=0 static_vbo=1
+static_min=256 vscratch=1. Trace equal, no crash, no GPU dump: 2 097 152+ draws through it.
+**Slower**: core 1 draw 60-100 / 100-200 / 200+ draws 3.04 / 3.72 / 4.95 (run33) → 5.05 / 6.43 /
+7.64 ms; busy 200+ 12.80 → 15.28; the swap 0.55-0.64 → 0.14 (the GPU waits less). Frames (under
+100 ms): mean 11.47 → 11.59, over 20 ms 0.52 → 0.79 %. 🔶 Why: vitaGL's data pool lives in its RAM
+heap, allocated uncached (SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE without vglUseCachedMem):
+each of our 36/48-byte stores goes to the bus, where vitaGL's own copy is one bulk copy; and the
+unfolding writes a vertex per index. For a ring (TODO item 2) the memory must be cached (the
+newlib heap vitaGL maps is), and the written range cleaned from the data cache
+(sceKernelDcacheCleanRange) before its draw: the GPU does not see the CPU's cache.
+vscratch stays off by default.
