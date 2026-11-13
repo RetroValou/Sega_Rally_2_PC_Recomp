@@ -1877,3 +1877,13 @@ unfolding writes a vertex per index. For a ring (TODO item 2) the memory must be
 newlib heap vitaGL maps is), and the written range cleaned from the data cache
 (sceKernelDcacheCleanRange) before its draw: the GPU does not see the CPU's cache.
 vscratch stays off by default.
+
+## run36: HAVE_CUSTOM_HEAP alone (2026-11-13) ✅
+
+The same package as run35, vscratch=0. Trace equal. Against run33 (vitaGL e1473ff without the
+custom heap), core 1 by draws 60-100 / 100-200 / 200+: swap 0.60 / 0.64 / 0.55 → 0.14; busy 8.15 /
+10.24 / 12.80 → 7.52 / 9.69 / 12.50; draw 3.04 / 3.72 / 4.95 → 2.96 / 3.67 / 4.87. Frames (under 100
+ms): mean 11.47 → 11.43, over 16.67 ms 6.1 → 5.9 %, over 20 ms 0.52 → 0.51 %. 🔶 The swap waits for
+vitaGL's GC (its semaphore): with the custom heap its frees end sooner. The 0.14 ms swap of
+run35 came from the heap, not from its non-indexed draws (corrected). **Kept** (setup_vita.py's
+profiles).

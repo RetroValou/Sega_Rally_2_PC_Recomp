@@ -79,8 +79,8 @@ In order:
    index scan, no copy). To check first: how the vertex program gets our layout in that mode.
    Against the scratch crashes (above): no reuse before 8 frames, indices in the same mapped
    memory. If it works, 2b (static_vbo) is no longer needed.
-3. **vitaGL make flags**, each A/B: HAVE_CUSTOM_HEAP=1 (in the profiles since 2026-11-13, to bench
-   against run33); CIRCULAR_POOL_SPEEDHACK=1 (carefully: one ring wrapping with no GPU sync).
+3. **vitaGL make flags**, each A/B: HAVE_CUSTOM_HEAP=1 (kept: run36, core 1 −0.3 to −0.6 ms, the swap's GC wait
+   0.6 → 0.14 ms); CIRCULAR_POOL_SPEEDHACK=1 (carefully: one ring wrapping with no GPU sync).
    Not SINGLE_THREADED_GC: core 2 is nearly idle, the GC belongs there.
 4. **Enhanced build**: HAVE_ACCURATE_MSAA (per-FBO MSAA, new in e1473ff): not taken (owner,
    2026-11-13: only if the gain is real): race frames are drawn straight on the display, only the
