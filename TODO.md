@@ -65,43 +65,18 @@ Ranked; none started.
 8. Later (owner): the frame pacing (catch-up) rewrite; fewer far objects drawn (a picture
    change, the owner's call).
 
-## vitaGL: how we use it (owner, 2026-11-13: « garde ces idées »)
+## vitaGL: how we use it (owner, 2026-11-13)
 
-Read in vitaGL e1473ff's source and in other vitaGL ports (read for ideas only, nothing copied).
-In order:
-1. **Bench vitaGL e1473ff** against run32 (sr2_diag.vpk 32af1d7b…, options vsync=0 static_vbo=1
-   static_min=256): its uniform and glUseProgram fast paths aim at core 1's « other » (17-22 %).
-2. **A vertex ring and legacy draws** (option `ring=1`, off by default): vitaGL maps the whole
-   newlib heap into sceGxm at start (mem_utils.c), so a large malloc'd ring is GPU-readable;
-   core 1 writes vertices and indices into it, reused only after 8 frames; draws through
-   `vglVertexAttribPointerMapped`, `vglIndexPointerMapped`, `vglDrawObjects`
-   (ENABLE_LEGACY_PIPELINE=1: program, textures, uniforms, sceGxmDraw; no layout lookup, no
-   index scan, no copy). To check first: how the vertex program gets our layout in that mode.
-   Against the scratch crashes (above): no reuse before 8 frames, indices in the same mapped
-   memory. If it works, 2b (static_vbo) is no longer needed.
-3. **vitaGL make flags**, each A/B: HAVE_CUSTOM_HEAP=1 (kept: run36, core 1 −0.3 to −0.6 ms, the swap's GC wait
-   0.6 → 0.14 ms); CIRCULAR_POOL_SPEEDHACK=1 (carefully: one ring wrapping with no GPU sync).
-   Not SINGLE_THREADED_GC: core 2 is nearly idle, the GC belongs there.
-4. **Enhanced build**: HAVE_ACCURATE_MSAA (per-FBO MSAA, new in e1473ff): not taken (owner,
-   2026-11-13: only if the gain is real): race frames are drawn straight on the display, only the
-   menus' framebuffer object would lose its multisampling;
-   shaders compiled at low precision (`vglUseLowPrecision`, vitaShaRK's unsafe optimisation in
-   `vglSetupRuntimeShaderCompiler`), checked on the picture (far geometry may shimmer).
-5. **The scratch path retried, vertices only**: the abandoned scratch path (below) used
-   `vglAllocFromScratch` + `vglBufferData` for the vertices **and the indices**, and held draws
-   kept pointers into that memory; the crashes were in the index fetch. The same API used for
-   vertices alone, triangles unfolded as they are written and drawn with `glDrawArrays` (no
-   index on the GPU side), is the form to try, behind an option, after item 2 or instead of it.
-   **Written 2026-11-13**: option `vscratch` (gfx_gl.c vscratch_draw), Linux arcade and
-   champ10_1 traces and shots identical with it on. **Console run35: no crash, but slower**
-   (core 1 draw +2 to +2.7 ms): vitaGL's pool is uncached memory, small stores to it are slow.
-   Item 2 must write cached memory and clean its range from the data cache before the draw.
-   **Replaced 2026-11-13 by option `ring`** (gfx_gl.c ring_draw, hal_vita.c): a draw's vertices
-   and indices copied as they are into a ring of 8 frame slices, bound by vglBufferData, drawn
-   by glDrawElements from both buffers (vitaGL copies nothing, scans no index). ring=1 the
-   newlib heap (cached; user mode has no dcache clean, vitaGL itself relies on its GPU memory
-   in that heap being seen), ring=2 an uncached block. Linux ring=1: traces and shots identical
-   (traces/ring_*). To bench: ring=1, then ring=2 if the picture breaks.
+Kept: vitaGL e1473ff (run33: core 1 −0.1 to −0.2 ms), HAVE_CUSTOM_HEAP (run36: −0.3 to −0.6 ms,
+the swap's GC wait 0.6 → 0.14 ms), static_vbo with static_min=256 (run32: −0.25 ms).
+Tried and removed (study/vita-optimisation.md runs 30, 35, 37; HANDOFF « What not to re-propose »):
+the frozen meshes' buffers in RAM (static_mem), vertices unfolded into vitaGL's data pool
+(vscratch: slower, the pool is uncached), a ring of our own (ring: no core-1 gain, core 0 4 %
+slower through the shared L2). Not taken: SINGLE_THREADED_GC (core 2 is idle, the GC belongs
+there), HAVE_ACCURATE_MSAA (the race is drawn on the display: no gain in a race).
+Left to try: CIRCULAR_POOL_SPEEDHACK (carefully: one ring wrapping with no GPU sync);
+low-precision shaders for the enhanced build (vglUseLowPrecision, vitaShaRK's unsafe
+optimisation; check the picture).
 
 ## Crashes still open on the console: the scratch path, abandoned (owner, 2026-11-12)
 

@@ -50,18 +50,6 @@ int gl_host_direct(void);
  * maximum; the Vita: vitaGL takes no anisotropy through GL, so the texture's
  * sceGxm descriptor (vglGetGxmTexture) gets the anisotropic filter. */
 void gl_host_tex_aniso(void);
-/* `ring` (fast builds, 2026-11-13; options.txt, off by default): a draw's vertices and indices
- * copied once into memory the GPU reads in place, so that vitaGL copies nothing and scans no
- * index. gl_host_ring(n): n bytes (16-aligned) kept until the ring comes back to this frame's
- * slice, 8 frames on (NULL: full or off, the client arrays as before); gl_host_ring_bind(t, p)
- * makes p the contents of the buffer bound at target t and returns 1, or returns 0 and gfx_gl.c
- * gives them to glBufferData; gl_host_ring_frame(): the next frame's slice (at each swap).
- * The Vita: ring=1 a block of the newlib heap (cached; vitaGL maps that heap into sceGxm),
- * ring=2 an uncached block mapped apart; vglBufferData. Linux: a heap block and glBufferData
- * (the same path, so the shots check it). */
-void *gl_host_ring(size_t n);
-int gl_host_ring_bind(unsigned target, void *p);
-void gl_host_ring_frame(void);
 /* called first by the render thread (gfx_thread.c), if there is one: the
  * Vita puts it on its own core */
 void gl_host_render_thread(void);

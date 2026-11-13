@@ -599,76 +599,6 @@ static void static_reap(void)                   /* batch.c flush_held, at its en
 #define draw_ib 0u
 #endif
 
-#ifdef SR2_FAST_INACCURACY
-/* `ring` (options.txt, off by default; 2026-11-13): a draw's vertices and indices copied as they
- * are, each in one block, into memory the GPU reads in place (gl_host_ring: the Vita's ring of
- * 8 frame slices), bound as two buffer objects' contents and drawn with glDrawElements from
- * them: vitaGL then copies nothing and scans no index (both arrays are buffer objects). Not
- * taken (the client arrays as before) when the frame's slice is full. Replaces `vscratch`
- * (run35: vitaGL's pool is uncached, and unfolding the indices wrote more). */
-static int ring_on(void)
-{
-    static int on = -1;
-    if (on < 0) {
-        on = hal_option("ring", 0) != 0;
-        fprintf(stderr, "[gfx] vertices %s\n", on ? "copied into a ring the GPU reads in place (ring)" : "as client arrays (ring=0, the default)");
-    }
-    return on;
-}
-
-static int ring_draw(int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni, GLsizei vs, int lit)
-{
-    static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
-    static GLuint rvb, rib;
-    static unsigned long n_draws;
-    if (!ring_on() || !v || nv <= 0 || (idx && ni <= 0))
-        return 0;
-    const size_t vb = (size_t)nv * (size_t)vs, ib = idx ? (size_t)ni * 2 : 0;
-    void *pv = gl_host_ring(vb);
-    if (!pv)
-        return 0;
-    memcpy(pv, v, vb);
-    if (!rvb)
-        p_glGenBuffers(1, &rvb), p_glGenBuffers(1, &rib);
-    p_glBindBuffer(GL_ARRAY_BUFFER, rvb);
-    if (!gl_host_ring_bind(GL_ARRAY_BUFFER, pv))
-        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)vb, pv, GL_STREAM_DRAW);
-    void *pi = NULL;
-    if (idx) {                                  /* after the vertices' bind: Linux reuses one block */
-        pi = gl_host_ring(ib);
-        if (!pi) {
-            p_glBindBuffer(GL_ARRAY_BUFFER, 0);
-            return 0;                           /* the client arrays (they set their own pointers) */
-        }
-        memcpy(pi, idx, ib);
-    }
-#define OFF(f) ((const void *)offsetof(hal_vertex, f))
-    p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, OFF(x));
-    p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, OFF(diffuse));
-    p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, OFF(specular));
-    p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, vs, OFF(u));
-    p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, vs, OFF(fog));
-#undef OFF
-    if (lit)
-        p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, (const void *)offsetof(hal_lit_vertex, n));
-    p_glBindBuffer(GL_ARRAY_BUFFER, 0);         /* the attributes keep it */
-    if (idx) {
-        p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, rib);
-        if (!gl_host_ring_bind(GL_ELEMENT_ARRAY_BUFFER, pi))
-            p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)ib, pi, GL_STREAM_DRAW);
-        glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
-        p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-    } else
-        glDrawArrays(MODE[prim], 0, nv);
-    if (lit)
-        p_glDisableVertexAttribArray(A_NRM);
-    n_draws++;
-    if (!(n_draws & (n_draws - 1)) && n_draws >= 1024)
-        fprintf(stderr, "[gfx] ring: %lu draws\n", n_draws);
-    return 1;
-}
-#endif
-
 static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
@@ -878,10 +808,6 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         return;
     }
 #endif
-#ifdef SR2_FAST_INACCURACY
-    if (ring_draw(prim, v, nv, idx, ni, vs, L != NULL))
-        return;
-#endif
     const hal_lit_vertex *lv = (const hal_lit_vertex *)(const void *)v;
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, &v->x);
     p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, &v->diffuse);
@@ -951,24 +877,16 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
     if (small)
         return 0;
     const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
-    /* `static_mem` (a test, 2026-11-13: what the swap waits for with static_vbo=1): 0 the
-     * buffers as GL_STATIC_DRAW (vitaGL: its CDRAM heap first, beside the textures and the
-     * framebuffers), 1 as GL_DYNAMIC_DRAW (its RAM heap first; no scratch in this vitaGL) */
-    static GLenum usage;
-    if (!usage) {
-        usage = hal_option("static_mem", 0) == 1 ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW;
-        fprintf(stderr, "[gfx] frozen meshes' buffers: %s (static_mem)\n", usage == GL_STATIC_DRAW ? "GL_STATIC_DRAW, CDRAM first" : "GL_DYNAMIC_DRAW, RAM first");
-    }
     if (stat_buf[id].ver != ver) {              /* new, or its vertices changed: uploaded once */
         gfxgl_static_free(id);
         p_glGenBuffers(1, &stat_buf[id].vb);
         p_glBindBuffer(GL_ARRAY_BUFFER, stat_buf[id].vb);
-        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * vs), v, usage);
+        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * vs), v, GL_STATIC_DRAW);
         p_glBindBuffer(GL_ARRAY_BUFFER, 0);
         if (idx && ni > 0) {
             p_glGenBuffers(1, &stat_buf[id].ib);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, stat_buf[id].ib);
-            p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), idx, usage);
+            p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), idx, GL_STATIC_DRAW);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         }
         stat_buf[id].ver = ver;
