@@ -2131,3 +2131,23 @@ two full streams are read (~150-160 KB each a race frame on the console, run48 [
    in rotation (its change seen up to K frames later instead of one).
 5. *Picture may differ, behind a flag*: a 64-bit NEON checksum of the game's bytes against the
    copy's, one stream read instead of two (a change missed only on a collision).
+
+### run49: the r_* columns on the console (2026-11-13) ✅
+
+sr2_diag.vpk c8ece9e5 (988d144, with 064a9d7's near_models_draw), champ10_1, options.txt without
+lines (traces/vita_probe_2026-11-12/champ_run49; its sr2.log was overwritten by a later release
+start). `vita_bench.py diff champ_run48 champ_run49 --from 1500`: traces equal over every step;
+total 12.67 → 12.47 ms a frame (−1.5 %, core 0's; both commits in it), over 16.67 ms 6.7 → 5.9 %,
+over 20 ms 0.91 → 0.72 %. Core 1, race frames (21 976, diag ones out):
+- busy mean 9.92 ms, p50 9.56, p99 20.8; over 16.67 ms in 1 306 frames (5.9 %), where fz averages
+  4.26 ms.
+- **fz is 19.9 % of core 1's busy time**: mean 1.98 ms a frame, p50 1.46, p99 7.03, for 206 KB
+  compared on average: **9.8 µs a KB (~100 MB/s)**, far under the memory's speed: the
+  NEON-to-ARM moves and the cache misses (proposals above, 1 first).
+- What a newly frozen mesh costs is small: a copy kept 11.8 µs (5 562), a conversion kept 5.1 µs
+  (16 937, 10 629 of them reusing their allocation), a GPU upload 130 µs (533; at most 11 in a
+  frame, 1.29 ms). Together 0.1 % of core 1's busy time; the uploads' peaks ≤ 1.3 ms a frame.
+  Spreading the uploads (step 3) would buy at most that, on a few frames.
+- The start of race 1 after its load: core 1 10.4-11.9 ms a frame from 1434 (fz 1.0-3.2 ms), not
+  over the budget; the 143 ms at 1431 is the load's textures (fz 0). The busiest race frames
+  (27-56 ms) are loads and screen changes (fz 0, texture work), then the podium (fz 5.2-5.3 ms).
