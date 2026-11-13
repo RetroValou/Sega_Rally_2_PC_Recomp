@@ -46,6 +46,7 @@ their module's `<stem>_hle.c` and never compiled alone.
 | `exe/sprites.c` | screen-space sprites: 0x454cf0 |
 | `exe/collide.c` | a point against outlines' edges: 0x477600 (0x4770b0 inlined) |
 | `exe/objview.c` | an object's view check: 0x45a310 |
+| `exe/gate.c` | **not a Game HLE routine**: the frame gate 0x4287f0, its own translation unit in every build (`SR2_GATE`, rules.md « Frame gate in C »), the game's pacing and the smooth one (docs/game/hle/exe/gate.md) |
 | `MGameGL/gl_shim.h` | the SSE helpers |
 | `MGameGL/lighting.c` | vertex lighting: 0x1000c5f0, c850, c870, c700, c2d0 (and c810, c830, c840 reached from the vertex loop) |
 | `MGameGL/cull.c` | a sphere's visibility: 0x10003e30, 0x10003bf0, the batch |

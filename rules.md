@@ -257,6 +257,15 @@ what is known about the game, with its proof, is in `docs/game/`.
   noise, and is removed only when it makes the game slower (owner,
   2026-11-06; until then a routine without a measured gain was removed).
   It is an exception to « Platform seam » above, for speed only.
+- **Frame gate in C (owner, 2026-11-13).** The frame gate exe 0x4287f0, the game's pacing
+  and catch-up, is rewritten in C (`src/hle/exe/gate.c`, spec docs/game/hle/exe/gate.md) behind
+  its own build flag `SR2_GATE` (`GATE=1`, on by default in every build; `GATE=0` leaves it
+  lifted). It is not a Game HLE routine and does not count among the 80. With the game's pacing
+  it leaves the machine as the lifted code does, and every lockstep run (traces, gates,
+  baselines) uses that pacing. In real time it adds a smooth pacing (options `catchup=2`, the
+  default where the gate is in C): the frames' ends kept on the 60 Hz line, a lateness under one
+  step carried and repaid, so a frame a little late no longer costs a picture. Like the game's
+  own catch-up in real time, it changes which steps are drawn, never the car physics.
 - **Game HLE off core 0 (owner, 2026-11-06).** Every Game HLE routine, new or
   already written, is examined for moving its work off the game's thread
   (core 0 on the PS Vita): to the render thread (core 1) first, for

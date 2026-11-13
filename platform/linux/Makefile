@@ -75,6 +75,12 @@ GHLE_DEF := $(if $(filter 1 check,$(GAMEHLE)),-DSR2_GAME_HLE $(if $(filter check
 GHLE_LIFT_H := $(ROOT)/src/hle/game_hle.h
 GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h $(ROOT)/src/hal/work.h
 GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+# GATE=1 (the default; owner, 2026-11-13): the frame gate exe 0x4287f0 in C
+# (src/hle/exe/gate.c: the game's pacing, and the smooth one of options `catchup=2`),
+# hooked into the exe's lift by game_hle.h in every build; GATE=0 leaves it lifted
+GATE ?= 1
+GATE_DEF := $(if $(filter 1,$(GATE)),-DSR2_GATE)
+EXE_HLE_LIFT := $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_DEF) $(GATE_DEF) -DSR2_HLE_MODULE_exe -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
 # includes src/hle/<stem>/*: one translation unit per module), linked into it
 GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
@@ -90,6 +96,7 @@ HLE_C  := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c
 OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) $(OBJ)/main.o $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/hal_sdl3.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/sr2trace.o $(OBJ)/hle_omitted.o
 OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
 OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
+OBJS   += $(if $(GATE_DEF),$(OBJ)/gate.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -151,13 +158,17 @@ static: $(SDL3)/sdl3.pc $(OUT)/sr2_static
 $(OUT)/sr2_static: $(STATIC_OBJS)
 	$(CC) -o $@ $^ $(LIBS)
 
-$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(if $(GHLE_DEF),$(GHLE_LIFT_H))
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_LIFT_H))
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(call GHLE_LIFT,exe) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(FP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(EXE_HLE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) Makefile
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
+
+$(OBJ)/gate.o: $(ROOT)/src/hle/exe/gate.c $(RT_H) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h)
 	@mkdir -p $(dir $@)

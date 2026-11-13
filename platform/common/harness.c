@@ -101,39 +101,84 @@ static void c_QueryPerformanceFrequency(void)
  * catch-up test (0x42889e), and a sleep there that overshot the deadline
  * would itself cost a catch-up step. The spin's reads follow.
  *
- * The catch-up (off on the Vita). When a frame took more
- * than its budget, the gate runs up to 4 extra steps without drawing
- * (0x4288a6: elapsed > steps * budget). With `catchup=0` (hal_option) a
- * frame whose first read is late gets exactly its deadline: the test fails,
- * and the spin's next read is past it. The time lost is taken out of the
- * clock the game reads (clk_off), so the game slows down with the machine
- * instead of skipping drawn frames: every step is drawn. That changes which
- * steps are drawn (pacing is state: docs/game/runtime.md), so it stays on
- * on Linux and in the tests; lockstep reads its own clock. */
+ * The catch-up, options.txt `catchup`: 2 smooth, 1 the game's, 0 held.
+ * When a frame took more than its budget, the game's gate runs up to 4 extra
+ * steps without drawing (0x4288a6: elapsed > steps * budget) and then waits for
+ * the end of the next 1/60 s, so a frame a little late is shown for two.
+ * 2 (the default where the gate is in C, SR2_GATE: src/hle/exe/gate.c): the
+ * frames' ends kept on the 60 Hz line, a lateness under one step carried as a
+ * debt (sr2_gate_debt) that the next frames repay by waiting less (the sleep
+ * below aims at the gate's own deadline, the debt taken off), a catch-up step
+ * only when it reaches a whole step. 1: the game's gate as it is. 0: a frame
+ * whose first read is late gets exactly its deadline: the test fails, and the
+ * spin's next read is past it. The time lost is taken out of the clock the game
+ * reads (clk_off), so the game slows down with the machine instead of skipping
+ * drawn frames: every step is drawn. Each changes which steps are drawn (pacing
+ * is state: docs/game/runtime.md); lockstep reads its own clock and the gate
+ * keeps the game's pacing there (sr2_gate_pacing stays 1).
+ *
+ * SR2_PACE_SIM=work:spike:pct:step (ms, ms, percent, ms; a test only): a
+ * machine of the PS Vita's speed on a fast PC, each frame's work slept at its
+ * first read of the clock (work, plus spike in pct % of the frames) and each
+ * catch-up step's (step), so the pacings can be compared here (the gate's
+ * report at the exit: frames by steps and by the time between two ends). */
 #define GATE_CLOCK_READ 0x004287A0u
 #ifdef __vita__
 #define CATCHUP_DEF 0
 #else
 #define CATCHUP_DEF 1
 #endif
+/* the gate in C (src/hle/exe/gate.c, SR2_GATE builds), absent otherwise */
+extern int sr2_gate_pacing __attribute__((weak));
+extern uint32_t sr2_gate_debt __attribute__((weak));
+extern uint32_t sr2_gate_steps[6] __attribute__((weak));
+extern uint32_t sr2_gate_gap[3] __attribute__((weak));
 static uint64_t clk_off;                /* ticks taken out of the real clock */
 static unsigned gate_frames, late_frames;
 static int catchup = -1;
 static void catchup_report(void)
 {
+    static const char *const name[] = { "held", "the game's", "smooth" };
     if (gate_frames)
         fprintf(stderr, "[harness] gate: %u frames, %u late at the catch-up test (%s), %.1f s taken out of the clock\n",
-                gate_frames, late_frames, catchup ? "caught up" : "held", (double)clk_off / QPF);
+                gate_frames, late_frames, name[catchup < 0 ? 1 : catchup], (double)clk_off / QPF);
+    if (&sr2_gate_steps && &sr2_gate_gap && sr2_gate_gap[0] + sr2_gate_gap[1] + sr2_gate_gap[2])
+        fprintf(stderr, "[harness] gate in C: frames of 1/2/3/4/5 steps %u/%u/%u/%u/%u; ends apart <= 1.1 step %u, <= 2.1 %u, more %u\n",
+                sr2_gate_steps[1], sr2_gate_steps[2], sr2_gate_steps[3], sr2_gate_steps[4], sr2_gate_steps[5],
+                sr2_gate_gap[0], sr2_gate_gap[1], sr2_gate_gap[2]);
+}
+/* SR2_PACE_SIM: the work of a slower machine slept (a test of the pacings) */
+static struct { uint32_t work, spike, pct, step; } sim;
+static void sim_sleep(uint32_t us)
+{
+    uint64_t end = real_ticks() + (uint64_t)us * (QPF / 1000000);
+    hle_block_begin();
+    if (us > 200)
+        usleep(us - 200);
+    while (real_ticks() < end)
+        ;
+    hle_block_end();
 }
 static uint64_t game_clock(void)
 {
     static int spin = -1;               /* SR2_GATE_SPIN=1: the game's own spin, for a comparison */
     static uint32_t frame = 1;          /* the last time of the frame whose first read was seen */
+    static uint32_t sim_ebx;            /* SR2_PACE_SIM: the steps already slept for in this frame */
     if (spin < 0) {
         spin = getenv("SR2_GATE_SPIN") && atoi(getenv("SR2_GATE_SPIN")) != 0;
-        catchup = hal_option("catchup", CATCHUP_DEF) != 0;
-        if (!catchup)
-            fprintf(stderr, "[harness] catch-up off: a late frame slows the game instead of skipping draws\n");
+        catchup = hal_option("catchup", &sr2_gate_pacing ? 2 : CATCHUP_DEF);
+        if (catchup < 0 || catchup > 2 || (catchup == 2 && !&sr2_gate_pacing))
+            catchup = 1;
+        if (&sr2_gate_pacing)           /* lockstep keeps the game's pacing (sr2_harness_start too) */
+            sr2_gate_pacing = catchup == 2 && !(active && T.lockstep) ? 2 : 1;
+        fprintf(stderr, "[harness] catch-up: %s\n", catchup == 2 ? "smooth (the frames' ends on the 60 Hz line, a debt repaid)"
+                : catchup ? "the game's" : "off: a late frame slows the game instead of skipping draws");
+        const char *ps = getenv("SR2_PACE_SIM");
+        if (ps && sscanf(ps, "%u:%u:%u:%u", &sim.work, &sim.spike, &sim.pct, &sim.step) == 4) {
+            sim.work *= 1000, sim.spike *= 1000, sim.step *= 1000;
+            fprintf(stderr, "[harness] SR2_PACE_SIM: frame %u us, +%u us in %u %%, catch-up step %u us\n",
+                    sim.work, sim.spike, sim.pct, sim.step);
+        }
     }
     uint64_t now = real_ticks() - clk_off;
     if (g_cur_func != GATE_CLOCK_READ || !g_ecx || g_ebx < 1 || g_ebx > 5)
@@ -141,7 +186,23 @@ static uint64_t game_clock(void)
     uint32_t last = MEM32(g_ecx + 0x1c), budget = MEM32(g_ecx + 0x24);
     if (!budget || budget > QPF / 10)
         return now;
+    if (sim.work | sim.step) {
+        uint32_t us = 0;
+        if (frame != last) {
+            sim_ebx = g_ebx;
+            us = sim.work + ((uint32_t)rand() % 100u < sim.pct ? sim.spike : 0);
+        } else if (g_ebx > sim_ebx) {
+            us = (g_ebx - sim_ebx) * sim.step;
+            sim_ebx = g_ebx;
+        }
+        if (us) {
+            sim_sleep(us);
+            now = real_ticks() - clk_off;
+        }
+    }
     uint32_t elapsed = (uint32_t)now - last, target = g_ebx * budget;
+    if (catchup == 2 && &sr2_gate_debt)     /* the gate's own deadline: its debt repaid */
+        target -= sr2_gate_debt < target ? sr2_gate_debt : target;
     if (frame != last) {                /* the frame's first read */
         frame = last;
         gate_frames++;
@@ -642,6 +703,8 @@ void sr2_harness_start(void)
     for (int i = 0; i < T.ncounters; i++)
         watch(T.counters[i].addr);
     if (T.lockstep) {
+        if (&sr2_gate_pacing)
+            sr2_gate_pacing = 1;        /* the game's pacing: the baselines' */
         uint32_t q = iat_slot("KERNEL32.dll", "QueryPerformanceCounter"), t = iat_slot("WINMM.dll", "timeGetTime");
         if (q)
             MEM32(q) = hle_resolve("sr2.lockstep.QueryPerformanceCounter");

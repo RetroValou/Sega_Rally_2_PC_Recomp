@@ -2007,3 +2007,42 @@ frame; the profile itself slows the frame, 23 ms):
   game asks for (TEXTUREADDRESS 3). **The Linux fast and exact shot baselines must be taken
   again** (sv0_*, lt_*). glPixelStorei 0xcf5/0xd05 (UNPACK/PACK_ALIGNMENT) are refused by
   vitaGL too: harmless (rows are tight).
+
+## Core 0 and the catch-up steps (2026-11-13) ✅ / 🔶
+
+Owner: « what takes time on core 0 now », and the functions the catch-up runs (« enabling it
+gives a lot of 30 fps »). Read from run41 (the console's hot probe, champ10_1, 9288ed6; units ms,
+probe overhead included) crossed with which functions run under the simulation step
+(traces/tg_champ1, tg_champ2: SR2HP_TAG, the Linux hot build):
+- **The frame on core 0** (the gate's lockstep spin left out, ~10.5 ms a frame): the drawing
+  pass ~6 ms (0x418b00 race frame: the scene 0x47bed0 with mesh_draw and d3d_draw, the cars
+  0x44aec0, the scene list 0x452570), **one step ~3.4 ms** (0x470fd0 → 0x471010's tasks), the
+  rest the present, input and frame code. As in run27: no single hot spot left.
+- **What a catch-up step costs is one step**: ~3.4 ms on the console (bench gate 3.5-4.1 ms in
+  earlier runs). Under it the own time is flat: of ~2.5 ms own a frame (apportioned by the share
+  of calls under the step), the terrain 0x479040 (HLE) 0.22, then ~40 functions of 15-85 µs:
+  0x4547b0 (HLE), 0x453d20, 0x47af90 (a loop of virtual calls), MGameD3D 0x10003f90, 0x449db0
+  (an object's update in the step, draws the RNG: study/graphics-vs-logic.md), 0x4036e0 (the car's dynamics), 0x477600 (HLE),
+  MGLBackground 0x10003360/0x10002f80, 0x424e90 (the particles, RNG), 0x45a310 (HLE). HLE
+  routines are 0.5 ms of the 2.5. A rewrite of one of the others buys tens of µs (the shims of
+  call-heavy routines bought nothing in run39); the step gets faster only broadly (pcrecomp's
+  lighter calls, TODO « pcrecomp, step 3's rest »).
+- **Why `catchup=1` showed 30 fps** ✅ (read, docs/game/hle/exe/gate.md): the game's gate waits
+  for the end of the *next* 1/60 s once it has run a catch-up step, so any frame over 16.67 ms
+  (6.4 % of run39's race frames) is shown for 33.3 ms, and ~12 ms of it is spent waiting. The
+  cost of the step itself is not the cause; the gate's arithmetic is.
+- **The fix**: the gate in C (SR2_GATE, every build) with a smooth pacing (`catchup=2`): ends
+  on the 60 Hz line, lateness under a step carried and repaid. Linux, real clock, arcade to step
+  9000 with a slower machine simulated (`SR2_PACE_SIM=w:8:7:3`: w ms of work a frame, +8 ms in
+  7 %, 3 ms a catch-up step; llvmpipe's own cost on top), frames drawn for the same steps and the
+  share of frames of one step (traces/gp<w>_m1, _m2):
+
+| w (ms) | game's: frames | one-step frames | smooth: frames | one-step frames |
+|--:|--:|--:|--:|--:|
+| 5 | 6 802 | 74 % | 8 513 (+25 %) | 95 % |
+| 8 | 5 851 | 56 % | 7 051 (+21 %) | 74 % |
+| 10 | 5 167 | 41 % | 6 519 (+26 %) | 64 % |
+| 13 | 4 396 | 22 % | 5 415 (+23 %) | 40 % |
+
+  Without the simulation (traces/gp0_m*) both draw ~1 step a frame. 🔶 on the console until
+  played (TODO « NEXT — on the console » 5).

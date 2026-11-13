@@ -16,7 +16,7 @@
  * apart. */
 #ifndef SR2_GAME_HLE_H
 #define SR2_GAME_HLE_H
-#ifdef SR2_GAME_HLE
+#if defined(SR2_GAME_HLE) || defined(SR2_GATE)
 #include <stdint.h>
 
 #ifdef RECOMP_ENTER_EXTRA
@@ -94,6 +94,24 @@ int sr2_hle_Title(uint32_t va);                /* src/hle/Title_hle.c, linked in
 #define SR2_HLE_HAS(va) 0
 #define SR2_HLE_RUN(va) 0
 #endif
+#ifndef SR2_GAME_HLE                    /* the frame gate alone (SR2_GATE): none of the routines */
+#undef SR2_HLE_HAS
+#undef SR2_HLE_RUN
+#define SR2_HLE_HAS(va) 0
+#define SR2_HLE_RUN(va) 0
+#endif
+
+/* The frame gate exe 0x4287f0 in C (SR2_GATE, every build by default; owner, 2026-11-13;
+ * src/hle/exe/gate.c, docs/game/hle/exe/gate.md): not one of the Game HLE routines above
+ * (not fast-only, not in the registry's cap): the game's pacing, rewritten then improved. */
+#if defined(SR2_GATE) && defined(SR2_HLE_MODULE_exe)
+int sr2_gate_run(void);                         /* src/hle/exe/gate.c */
+#define SR2_GATE_HAS(va) ((va) == 0x004287F0u)
+#define SR2_GATE_RUN() sr2_gate_run()
+#else
+#define SR2_GATE_HAS(va) 0
+#define SR2_GATE_RUN() 0
+#endif
 
 #ifdef SR2_HLE_AFTER_PROBE
 #define RECOMP_ENTER_EXTRA(va) SR2HP_ENTER(va); SR2_HLE_ENTER(va)
@@ -101,10 +119,10 @@ int sr2_hle_Title(uint32_t va);                /* src/hle/Title_hle.c, linked in
 #define RECOMP_ENTER_EXTRA(va) SR2_HLE_ENTER(va)
 #endif
 #define SR2_HLE_ENTER(va)                              \
-    if (SR2_HLE_HAS(va)) {                             \
+    if (SR2_GATE_HAS(va) || SR2_HLE_HAS(va)) {         \
         RECOMP_FLAGS_OUT();                            \
         RECOMP_REGS_OUT();                             \
-        if (SR2_HLE_RUN(va))                           \
+        if (SR2_GATE_HAS(va) ? SR2_GATE_RUN() : SR2_HLE_RUN(va)) \
             return;                                    \
         RECOMP_REGS_IN();                              \
         RECOMP_FLAGS_IN();                             \

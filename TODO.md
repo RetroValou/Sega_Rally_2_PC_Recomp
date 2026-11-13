@@ -15,6 +15,9 @@ The packages of bce674b are on the card (HANDOFF.md « On the card »):
    « [autosave] » lines give the writer's time there).
 3. A champ10_1 bench against run23 (15.04 ms a frame; study/vita-optimisation.md « run23 »).
 4. A release bench of champ10_1: only the diagnostics app has been measured.
+5. **The smooth catch-up** (2026-11-13, the release --enhanced package): a race played with the
+   default `catchup=2`, then with `catchup=1` in options.txt (the game's: the 30 fps flicker the
+   owner saw). The bench cannot show it (lockstep keeps the game's pacing).
 
 ## The PS Vita's speed: core 0 binds in the bench, core 1 in parts of the release
 
@@ -62,8 +65,11 @@ Ranked; none started.
 7. Smaller: MGameGL +0x70 (0x1000e710 and its builders) for its other callers (exe 0x456f90,
    0x46c210); `gl_method_at`'s cost per call; course 2's step, +1.3 ms a frame ❓ (which
    function). Lever 4 stage B (the sprite pass's items) put off: only if the console shows it.
-8. Later (owner): the frame pacing (catch-up) rewrite; fewer far objects drawn (a picture
-   change, the owner's call).
+8. ~~The frame pacing (catch-up) rewrite~~ (done 2026-11-13: the gate in C, `catchup=2` smooth
+   by default; docs/game/hle/exe/gate.md). Left: the owner's eye in play on the console
+   (`catchup=2` against `1`); the steps' own cost (each catch-up step is one: ~3.4 ms on the
+   console, flat; study/vita-optimisation.md « Core 0 and the catch-up steps »). Fewer far objects
+   drawn (a picture change, the owner's call).
 
 ## vitaGL: how we use it (owner, 2026-11-13)
 

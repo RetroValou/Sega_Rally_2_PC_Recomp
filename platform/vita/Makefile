@@ -68,6 +68,12 @@ ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANC
 GHLE_LIFT_H := $(ROOT)/src/hle/game_hle.h
 GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h $(ROOT)/src/hal/work.h
 GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+# GATE=1 (the default; owner, 2026-11-13): the frame gate exe 0x4287f0 in C
+# (src/hle/exe/gate.c: the game's pacing, and the smooth one of options `catchup=2`),
+# hooked into the exe's lift by game_hle.h in every build; GATE=0 leaves it lifted
+GATE     ?= 1
+GATE_DEF := $(if $(filter 1,$(GATE)),-DSR2_GATE)
+EXE_HLE_LIFT := $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_DEF) $(GATE_DEF) -DSR2_HLE_MODULE_exe -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
 # includes src/hle/<stem>/*: one translation unit per module), linked into it
 GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
@@ -140,6 +146,7 @@ OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
 OBJS     += $(if $(PROBE_DEF),$(OBJ)/hotprobe.o)
 OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
+OBJS     += $(if $(GATE_DEF),$(OBJ)/gate.o)
 OBJS     += $(if $(filter 1,$(GPUPROF)),$(OBJ)/vgl_log.o)
 # the Vita's own screens (ui.cpp) on Dear ImGui (extern/imgui, scripts/setup_vita.py)
 IMGUI    := $(ROOT)/extern/imgui
@@ -169,12 +176,16 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< -a $(IMGUI)/LICENSE.txt=licenses/imgui.txt -a $(ROOT)/extern/pcrecomp/LICENSE=licenses/pcrecomp.txt -a $(ROOT)/extern/sr2-patcher/LICENSE=licenses/sr2-patcher.txt $@
 
 # the exe's lift
-$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(OUT)/lift.flag $(if $(GHLE_DEF),$(GHLE_LIFT_H))
+$(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(OUT)/lift.flag $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_LIFT_H))
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(call GHLE_LIFT,exe) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(EXE_HLE_LIFT) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
+
+$(OBJ)/gate.o: $(ROOT)/src/hle/exe/gate.c $(RT_H) $(OUT)/lift.flag
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
 # each DLL's lift: one relocatable object, its symbols local but its init and
 # lookup (as platform/linux's `make static`)
@@ -221,7 +232,7 @@ $(OUT)/host.flag: FORCE
 	@echo '$(HOSTOPT)' | cmp -s - $@ || echo '$(HOSTOPT)' > $@
 $(OUT)/lift.flag: FORCE
 	@mkdir -p $(OUT)
-	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF)' > $@
+	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF) $(GATE_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF) $(GATE_DEF)' > $@
 $(OUT)/mods.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' > $@

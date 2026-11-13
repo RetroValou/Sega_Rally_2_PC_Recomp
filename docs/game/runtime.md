@@ -117,6 +117,10 @@ Read on the binary 2026-10-24 (proof: verify_facts and capstone listings of
   1/60 s to draw: in real time the gate catches up about two steps out of
   three during races ✅ (counters: 2 400 steps, 850 drawn frames).
 
+The gate is rewritten in C in every build by default (`SR2_GATE`, owner 2026-11-13):
+docs/game/hle/exe/gate.md, with the smooth pacing of options `catchup=2` (the game's own
+pacing in every lockstep run).
+
 ### Frame pacing changes the state ✅
 
 Measured 2026-10-24 (`tests/oracle/compare.py` on runs of the SALU replay):

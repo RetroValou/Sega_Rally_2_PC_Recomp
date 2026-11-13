@@ -19,7 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-11-12)
+## State (2026-11-13)
 
 | Milestone | State |
 |---|---|
@@ -207,6 +207,27 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   frame, with no clock on it. Diagnostics/bench builds only; not run yet (the next console bench).
 - Both dumps show the VitaGrafix and FuckPSSE plugins loaded into the game (the owner's
   console): to keep in mind for any odd behaviour on the console.
+
+## 2026-11-13 afternoon: the frame gate in C, the smooth catch-up
+
+- **Why `catchup=1` gave 30 fps** (owner): the game's gate 0x4287f0, once a frame is late and a
+  catch-up step has run, waits for the end of the *next* 1/60 s: a 17 ms frame is shown 33 ms.
+  docs/game/hle/exe/gate.md.
+- **The gate in C** (owner: rewritten first, then improved, own build flag on by default):
+  src/hle/exe/gate.c, `SR2_GATE` (`GATE=1` in both Makefiles, every build; rules.md « Frame gate
+  in C »; not one of the 80). The game's pacing exact: exact build traces and shots identical to
+  rg_* on probe, menus, arcade, replay_salu, champ10_1 (traces/gx_*), gate 1; fast build traces
+  identical to lt_* (traces/gf_*), gate 1. Lockstep always keeps the game's pacing.
+- **The smooth pacing**, `catchup=2`, the default where the gate is in C (Linux and the Vita):
+  ends on the 60 Hz line, lateness under a step carried and repaid, a catch-up step only for a
+  whole step lost. Linux with a slower machine simulated (`SR2_PACE_SIM`, study scenario
+  arcade_pace.txt): +21 to +26 % frames drawn for the same steps (study/vita-optimisation.md
+  « Core 0 and the catch-up steps »). 🔶 on the console until played.
+- **Core 0 now** (run41 crossed with the step tags): drawing ~6 ms, one step ~3.4 ms (what each
+  catch-up step costs), flat under it (the terrain, HLE, 0.22 ms; then ~40 functions of 15-85 µs).
+  No single step routine is worth a slot for the catch-up; the gate was the cause.
+- **Fast shot baselines**: gf_arcade, gf_replay_salu, gf_champ10_1 replace lt_*'s shots (87e1840's
+  GL_CLAMP_TO_EDGE, RMSE 0.0004-0.003 at textured edges); lt_*'s traces still hold.
 
 ## On the card
 
