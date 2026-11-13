@@ -15,15 +15,20 @@
 Needs VitaSDK and scripts/setup_vita.py's vitaGL (else VitaSDK's packages).
 Lifts what is missing first (tools/lifter/lift.py, as scripts/build.py),
 then makes platform/vita with the kind's variables. Each kind has its own
-output folder under build/ (its objects kept apart), but there are only two
-apps on the console (owner, 2026-11-03), so a new build replaces the old one
-instead of installing beside it:
+output folder under build/ (its objects kept apart), but there are three apps
+on the console (owner, 2026-11-03: two; 2026-11-13: a third, the enhanced
+diagnostics, to compare both builds' load side by side), so a new build
+replaces the old one of its app instead of installing beside it:
 
   release      SRCH00002  "SEGA Rally 2"                build/vita_pkg/sr2.vpk
                normal, --release, --fast-inaccuracy without a probe or bench
   diagnostics  SRCH90002  "SEGA Rally 2 (diagnostics)"  build/vita_pkg/sr2_diag.vpk
                anything that measures: --diagnostics, --hotprobe, --bench,
                --gpu-profile
+  diagnostics, SRCH90003  "SEGA Rally 2 (diag enhanced)"  build/vita_pkg/sr2_diag_enh.vpk
+  enhanced     the same with --enhanced
+The apps share ux0:data/sr2 and its port/options.txt (a line set there wins in
+every app).
 
 The kind itself is in sr2.log's first line ("[sr2] PS Vita build <kind>, ...").
 The kinds and their folders:
@@ -93,9 +98,10 @@ KINDS = {  # the output folder under build/ (each kind's objects kept apart)
 }
 BENCH_KINDS = ("normal", "hotprobe", "fast_hotprobe", "diagnostics", "fast_diagnostics", "release")
 NAME = "SEGA Rally 2"
-# the only two apps on the console (owner, 2026-11-03): (title ID, title, package name)
+# the apps on the console (owner, 2026-11-03; the third 2026-11-13): (title ID, title, package name)
 APP_RELEASE = ("SRCH00002", NAME, "sr2.vpk")
 APP_DIAGNOSTICS = ("SRCH90002", f"{NAME} (diagnostics)", "sr2_diag.vpk")
+APP_DIAG_ENHANCED = ("SRCH90003", f"{NAME} (diag enhanced)", "sr2_diag_enh.vpk")
 
 
 def run(cmd: list, **kw) -> None:
@@ -158,8 +164,8 @@ def main() -> int:
         folder, kind = folder + "_enh", kind + " enhanced"
     out = ROOT / "build" / folder
     measures = args.diagnostics or args.hotprobe or args.bench or args.gpu_profile
-    app = "diagnostics" if measures else "release"
-    title_id, title, vpk_name = APP_DIAGNOSTICS if measures else APP_RELEASE
+    app = ("enhanced diagnostics" if args.enhanced else "diagnostics") if measures else "release"
+    title_id, title, vpk_name = (APP_DIAG_ENHANCED if args.enhanced else APP_DIAGNOSTICS) if measures else APP_RELEASE
 
     t0 = time.time()
     # vitaGL and its libraries at their pinned commits (a quick check when up to date)
@@ -186,7 +192,7 @@ def main() -> int:
           f"  vitaGL    {'extern/vitagl/install-gpuprof: [vgl] profile lines every 30 frames' if args.gpu_profile else 'extern/vitagl/install (scripts/setup_vita.py)' if (ROOT / 'extern/vitagl/install/lib/libvitaGL.a').is_file() else 'VitaSDK packages'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
-          f"  picture   {'enhanced: mipmaps (bias -1.5), msaa 4x, anisotropic filtering, draw_far 150, lod_far 200, view_far 150 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
+          f"  picture   {'enhanced: mipmaps (bias -1.5), msaa 4x, anisotropic filtering, draw_far 150, lod_far 200, view_far 150, course_lod 200 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"
           f"  game data ux0:data/sr2: games/Raw_Comparison's files")
     return 0

@@ -39,3 +39,12 @@ Close an entry by moving the answer, with its proof, to `docs/game/` (and
 | 6 | ~~Do the Jython Ghidra scripts run on Ghidra 12.2?~~ **Answered 2026-10-24: yes, once Jython is installed.** Ghidra 12.2 no longer installs Jython (PyGhidra is built in); it ships it as an optional extension, which `setup.py` now unpacks into `Ghidra/Extensions/`. Proof: `study/ghidra/FpCallers.py` ran headless on the patched exe (2 288 functions) |
 | 7 | ~~Meaning of the `frames.log` columns written by `frametrace`~~ — **moot** (2026-10-24): `frametrace` is no longer in the target, `frames.log` is not written; frame counts come from the hook |
 | 18 | Which read of the attract's demo 4 set-up (step 22609, SNWSS3) depends on the heap layout? One environment variable more moves the cars' state (docs/issues.md); an uninitialised field or local, probably in the code first run at that step (`0x455640` is the only exe function first run between 22000 and 22609, traces/m2a_first) or in a DLL | M3: the native heap differs; the value must be reproduced | dump the car object and its allocation at 22606–22609 in two environments, diff, find the writer with a watch | medium 🔶 2026-10-26 (M3 spike): natively, at step 12140, cars 0 and 1 equal the oracle's but for 25–26 heap-pointer dwords, and the RNG is identical over all 31 701 steps: likely unmasked pointer fields, not behaviour; to confirm under Wine with two environments and dumps (docs/m3-spike.md) |
+
+## #31 — exe 0x47b8b0 never dispatched in the check build (2026-11-13) ❓
+
+The course's collection pass 0x47b8b0, a Game HLE routine in exe/course.c, is called ~53 times a
+second in the fast build (the hot probe, traces/hd_champ10_1) and its shim runs there (its
+course_lod line in the log), but the check build's dispatcher counts 0 calls over arcade, SALU
+and champ10_1 (traces/crc4_*), though its address is in game_hle.h and the lift was rebuilt.
+Its sibling 0x47bdb0 is counted. Either the check build's scenes take the other pass, or the
+entry hook is not reached; to find before its check can be claimed.

@@ -21,11 +21,14 @@ extern/venv/bin/python scripts/build_vita.py --diagnostics --fast-inaccuracy --b
 extern/venv/bin/python scripts/build_vita.py --hotprobe --fast-inaccuracy --bench    # the same with every function's time
 ```
 
-There are only two apps on the console: **release**
-(SRCH00002, `sr2.vpk`: no probe, link-time optimisation) and **diagnostics**
+There are three apps on the console: **release**
+(SRCH00002, `sr2.vpk`: no probe, link-time optimisation), **diagnostics**
 (SRCH90002, `sr2_diag.vpk`: anything that measures: `--diagnostics`,
-`--hotprobe`, `--bench`, `--gpu-profile`); a new build replaces the previous
-one of its kind. Each kind keeps its objects in its own folder under `build/`
+`--hotprobe`, `--bench`, `--gpu-profile`) and, since 2026-11-13 (owner: the two
+builds' load side by side), **diagnostics enhanced** (SRCH90003,
+`sr2_diag_enh.vpk`: the same with `--enhanced`); a new build replaces the
+previous one of its app. They share `ux0:data/sr2/port/options.txt`: a line set
+there wins in every app, so leave the enhancements' lines commented to compare. Each kind keeps its objects in its own folder under `build/`
 (`build_vita.py --help`). Without `--fast-inaccuracy` the build is the exact
 one; with it (rules.md « --fast-inaccuracy », D13, D14): the Game HLE
 (src/hle/), the lighting and vertex transform on the render thread, the frozen
@@ -45,6 +48,7 @@ option of `options.txt`, which wins over the build's default:
 | `draw_far` | 100 | 150 | the scenery drawn to 150 % of the game's distances (the game's fog and far plane still apply) |
 | `lod_far` | 100 | 200 | the cars' detailed models to twice the game's distances |
 | `view_far` | 100 | 150 | the cars the game hides far away drawn to 150 % of its threshold |
+| `course_lod` | 100 | 200 | the course's sections keep their detailed models to twice the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
 
 All touch the picture only: the game's state is the same (arcade's trace with
 the last four on, Linux, traces/en_arcade). They cost GPU time (`msaa`,

@@ -578,3 +578,275 @@ static int hle_47bdb0(void)
     g_esp += 12;                                /* ret 8 */
     return 1;
 }
+
+/* a bucket's chain (+4, then +8 from node to node) with `node` at its end */
+static void course_chain_append(uint32_t bucket, uint32_t node)
+{
+    g_ecx = MEM32(bucket + 4);
+    hle_flags_test(g_ecx);
+    if (!g_ecx) {
+        hle_touch(bucket + 4, 4);
+        MEM32(bucket + 4) = node;
+        return;
+    }
+    g_eax = MEM32(g_ecx + 8);
+    hle_flags_test(g_eax);
+    while (g_eax) {
+        g_ecx = g_eax;
+        g_eax = MEM32(g_ecx + 8);
+        hle_flags_test(g_eax);
+    }
+    hle_touch(g_ecx + 8, 4);
+    MEM32(g_ecx + 8) = node;
+}
+
+/* `course_lod` (fast builds; percent of the game's switch distance, 100 by default, 200 in
+ * the enhanced build; owner 2026-11-13 « max le niveau de détail », as draw_far and lod_far):
+ * a section keeps its detailed node (+4) up to this percent of the scene's [this+0x226c], where
+ * the game takes its simpler node (+8). A huge value (10000) keeps every section detailed. Only
+ * the comparison is scaled: guest memory keeps the game's value. Picture only: what is collected
+ * is drawn and nothing else reads it (the traces say). */
+static double course_lod_scale(void)
+{
+#ifdef SR2_FAST_INACCURACY
+    static int pct = -1;
+    if (pct < 0) {
+        pct = hal_option("course_lod", SR2_ENH(100, 200));
+        pct = pct < 1 ? 1 : pct;
+        fprintf(stderr, "[hle] the course's detailed sections up to %d %% of the game's distance (course_lod)\n", pct);
+    }
+    return pct / 100.0;
+#else
+    return 1.0;
+#endif
+}
+
+/* exe:0x47b8b0 (ecx the scene; k, the camera point), thiscall ret 8: the course collected,
+ * section by section (the pass 0x47bed0 takes unless the scene's +0x22e4 is set). Spec:
+ * docs/game/hle/exe/course.md. The x87 pushes and pops as the lifted code makes them. */
+static int hle_47b8b0(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    flags_cmp(g_esp, 0x1C);
+    g_esp -= 0x1C;
+    g_edx = MEM32(E + 8);                       /* the point */
+    rf_push(g_ebx);
+    rf_push(g_ebp);
+    rf_push(g_esi);
+    rf_push(g_edi);
+    const uint32_t S = g_esp;                   /* E - 0x2c */
+    g_edi = g_ecx;
+    g_eax = MEM32(g_edi + 0x18);
+    g_ecx = MEM32(0x50B108u);
+    g_ebp = MEM32(g_edi + 0x20);
+    MEM32(S + 0x14) = g_eax;                    /* sections left */
+    g_eax = MEM32(g_ecx + 0x54);
+    rf_push(g_edx);
+    rf_push(g_eax);
+    g_ecx = g_edi;
+    RECOMP_CALL_SITE(0x0047B8D4u);
+    rf_call(sub_00485210);                      /* the sections' mask for this mode */
+    g_esi = g_ebp + 0x18;
+    MEM32(S + 0x18) = g_eax;
+    MEM32(S + 0x10) = g_esi;
+    hle_touch(E + 8, 4);                        /* the distance lives in the point's slot */
+    const double lod_scale = course_lod_scale();
+    do {
+        g_eax = MEM32(S + 0x18);
+        hle_flags_test(MEM32(g_esi - 4) & g_eax);
+        if (!(MEM32(g_esi - 4) & g_eax))
+            goto next;
+        /* the section's centre (+0x18) through the device +0xe8 into S+0x1c, its radius
+         * (+0x24) after it, the sphere test +0xf8 */
+        g_eax = MEM32(0x50B114u);
+        g_ecx = MEM32(g_eax);
+        rf_push(g_esi);
+        g_edx = g_esp + 0x20;
+        rf_push(g_edx);
+        rf_push(g_eax);
+        rf_method(MEM32(g_ecx + 0xE8));
+        g_eax = MEM32(g_esi + 0xC);
+        MEM32(S + 0x28) = g_eax;
+        g_eax = MEM32(0x50B114u);
+        g_ecx = MEM32(g_eax);
+        g_edx = S + 0x1C;
+        rf_push(g_edx);
+        rf_push(g_eax);
+        rf_method(MEM32(g_ecx + 0xF8));
+        hle_flags_test(g_eax);
+        if (!g_eax)
+            goto next;
+        /* its distance less its radius (a floor when inside it) */
+        g_eax = S + 0x1C;
+        rf_push(g_eax);
+        RECOMP_CALL_SITE(0x0047B92Cu);
+        rf_call(sub_0046B7A0);                  /* |point|, in st0 */
+        {
+            const double r = (double)hle_f32(S + 0x28);
+            g_eax = fnstsw_ax(g_eax, g_st[0], r);   /* fcom */
+            flags_add(g_esp, 4);
+            g_esp += 4;
+            flags_narrow_test8(g_eax >> 8, 1);
+            if ((g_eax >> 8) & 1) {
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x4952F4u));
+            } else
+                g_st[0] -= r;
+        }
+        hle_put_f32(S + 0x34, (float)g_st[0]);   /* fst: the distance */
+        {
+            const double d = g_st[0];
+            (void)fp_pop_impl(g_st, &g_fp_top);
+            const double sw = (double)hle_f32(g_edi + 0x226C);
+            g_eax = fnstsw_ax(g_eax, d, lod_scale == 1.0 ? sw : sw * lod_scale);
+        }
+        flags_narrow_test8(g_eax >> 8, 1);
+        /* the detail: near, the detailed node (+4); far, the simpler one (+8) if any */
+        if (!((g_eax >> 8) & 1)) {
+            g_eax = MEM32(g_esi - 0x10);
+            hle_flags_test(g_eax);
+            if (!g_eax)
+                g_eax = MEM32(g_esi - 0x14);
+        } else
+            g_eax = MEM32(g_esi - 0x14);
+        rf_push(g_eax);
+        g_ecx = g_edi;
+        RECOMP_CALL_SITE(0x0047B96Bu);
+        rf_call(sub_0047C050);
+        /* the section's lateral offset (lane 0) against the scene's +0x22f0, radius included */
+        int lateral_in;
+        {
+            const double x = (double)hle_f32(S + 0x1C), r = (double)hle_f32(S + 0x28);
+            fp_push_impl(g_st, &g_fp_top, x);
+            (void)fp_pop_impl(g_st, &g_fp_top);
+            const uint32_t st = fnstsw_ax(0, x, (double)hle_f32(0x4952F4u));
+            fp_push_impl(g_st, &g_fp_top, x);
+            g_eax = (g_eax & 0xFFFF0000u) | (st & 0xFFFFu);
+            flags_narrow_test8(g_eax >> 8, 1);
+            if (!((g_eax >> 8) & 1)) {          /* x not below 0: x - r against +0x22f0 */
+                g_st[0] -= r;
+                const double a = g_st[0];
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                g_eax = fnstsw_ax(g_eax, a, (double)hle_f32(g_edi + 0x22F0));
+                flags_narrow_test8(g_eax >> 8, 0x41);
+                lateral_in = ((g_eax >> 8) & 0x41) != 0;
+            } else {                            /* x + r against -[+0x22f0] */
+                g_st[0] += r;
+                fp_push_impl(g_st, &g_fp_top, (double)hle_f32(g_edi + 0x22F0));
+                g_st[0] = -g_st[0];
+                const double a = g_st[0], b = g_st[1];
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                g_eax = fnstsw_ax(g_eax, a, b);
+                flags_narrow_test8(g_eax >> 8, 0x41);
+                lateral_in = ((g_eax >> 8) & 0x41) != 0;
+            }
+        }
+        const double dist = (double)hle_f32(S + 0x34);
+        if (!lateral_in) {                      /* 0x47b99e: the section's own list, near enough */
+            fp_push_impl(g_st, &g_fp_top, dist);
+            (void)fp_pop_impl(g_st, &g_fp_top);
+            g_eax = fnstsw_ax(g_eax, dist, (double)hle_f32(0x54DE3Cu));
+            flags_narrow_test8(g_eax >> 8, 0x41);
+            if (!((g_eax >> 8) & 0x41))
+                goto next;
+            g_edx = MEM32(g_ebp);
+            fp_push_impl(g_st, &g_fp_top, dist);
+            g_eax = MEM32(g_edi + 0x22E0);
+            g_eax = MEM32(g_eax + g_edx * 4);
+            g_ecx = MEM32(0x5534FCu);
+            hle_touch(g_ecx * 4 + 0x54DE44u, 4);
+            hle_put_f32(g_ecx * 4 + 0x54DE44u, (float)fp_pop_impl(g_st, &g_fp_top));
+            flags_inc(g_ecx);
+            g_ecx++;
+            hle_touch(0x5534FCu, 4);
+            MEM32(0x5534FCu) = g_ecx;
+            g_edx = MEM32(g_edi + 0x2270);
+            g_ecx = g_eax * 3;
+            g_eax = MEM32(g_edx + g_ecx * 4 + 4);
+            hle_flags_test(g_eax);
+            g_edx = g_edx + g_ecx * 4;
+            if (!g_eax)
+                goto next;
+            g_eax = MEM32(g_edi + 0x22D8);
+            course_chain_append(g_eax, g_edx);
+            goto next;
+        }
+        /* 0x47ba31: the 13 buckets, each within its distance */
+        g_edx = MEM32(g_edi + 0x22E0);
+        g_ecx = MEM32(g_ebp);
+        g_ebx = MEM32(g_edx + g_ecx * 4);
+        g_edx = 0;
+        do {
+            hle_flags_test(g_edx);
+            int take;
+            if (!g_edx) {
+                fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x54DE3Cu));
+                const double c = g_st[0];
+                (void)fp_pop_impl(g_st, &g_fp_top);
+                g_eax = fnstsw_ax(g_eax, c, dist);
+                flags_narrow_test8(g_eax >> 8, 1);
+                take = !((g_eax >> 8) & 1);
+                if (take) {
+                    g_eax = MEM32(0x5534FCu);
+                    fp_push_impl(g_st, &g_fp_top, dist);
+                    hle_touch(g_eax * 4 + 0x54DE44u, 4);
+                    hle_put_f32(g_eax * 4 + 0x54DE44u, (float)fp_pop_impl(g_st, &g_fp_top));
+                    flags_inc(g_eax);
+                    g_eax++;
+                    hle_touch(0x5534FCu, 4);
+                    MEM32(0x5534FCu) = g_eax;
+                }
+            } else {
+                flags_cmp(g_edx, 8);
+                take = g_edx == 8;
+                if (!take) {
+                    flags_cmp(g_edx, 0xC);
+                    take = g_edx == 0xC;
+                }
+                if (!take) {
+                    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x54E2BCu));
+                    const double c = g_st[0];
+                    (void)fp_pop_impl(g_st, &g_fp_top);
+                    g_eax = fnstsw_ax(g_eax, c, dist);
+                    flags_narrow_test8(g_eax >> 8, 1);
+                    take = !((g_eax >> 8) & 1);
+                }
+            }
+            if (take) {                         /* 0x47ba87 */
+                g_ecx = MEM32(g_edi + g_edx * 4 + 0x2270);
+                g_eax = g_ebx * 3;
+                g_esi = g_ecx + g_eax * 4;
+                g_eax = MEM32(g_esi + 4);
+                hle_flags_test(g_eax);
+                if (g_eax) {
+                    g_ecx = MEM32(g_edi + 0x22D8);
+                    g_eax = g_ecx + g_edx * 12;
+                    course_chain_append(g_eax, g_esi);
+                }
+            }
+            flags_inc(g_edx);
+            g_edx++;
+            flags_cmp(g_edx, 0xD);
+        } while ((int32_t)g_edx < 0xD);
+        g_esi = MEM32(S + 0x10);
+    next:                                       /* 0x47bad9 */
+        g_eax = MEM32(S + 0x14);
+        flags_add(g_esi, 0x60);
+        g_esi += 0x60;
+        g_ebp += 0x60;
+        flags_dec(g_eax);
+        g_eax--;
+        MEM32(S + 0x10) = g_esi;
+        MEM32(S + 0x14) = g_eax;
+    } while (g_eax);
+    g_edi = rf_pop();
+    g_esi = rf_pop();
+    g_ebp = rf_pop();
+    g_ebx = rf_pop();
+    flags_add(g_esp, 0x1C);
+    g_esp += 0x1C + 12;                         /* add esp, 0x1c; ret 8 */
+    return 1;
+}

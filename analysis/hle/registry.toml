@@ -319,6 +319,24 @@ weight   = "run23: 0.72 % incl, 0.01 % own"
 gain     = "none expected: written for reading the course (owner, 2026-11-13)"
 
 [[routine]]
+key      = "exe_47b8b0"
+va       = 0x47b8b0
+module   = "exe"
+origin   = "game"
+file     = "exe/course.c"
+spec     = "exe/course.md"
+name     = "scene_collect_course"
+what     = "the course collected section by section: the mode mask, each section centre through the view and its sphere test, its distance less its radius, the detailed node near (under the scene switch distance) or the simpler one far, 0x47c050 on it, then the section extra lists into the 13 buckets by its lateral offset and two distance thresholds; option course_lod (fast builds) for the detailed nodes always"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the device methods and 0x47c050 run on the game thread; the buckets are read by the draw in the same frame"
+declines = "a return slot that is not the lift one"
+check    = "not reached by the check build (0 calls over arcade, SALU, champ10_1, while the fast build calls it ~53 times a second: open, study/questions.md); GAMEHLE=1 arcade, champ10_1, SALU traces and shots identical (traces/crf4_*), course_lod always detailed: traces identical, 18 px of one champ10_1 shot (traces/lod_*), 2026-11-13"
+weight   = "run23: 0.59 % incl, 0.18 % own"
+gain     = "none expected for speed; course_lod is a picture option (owner, 2026-11-13)"
+
+[[routine]]
 key      = "exe_47c050"
 va       = 0x47c050
 module   = "exe"

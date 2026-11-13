@@ -226,7 +226,14 @@ int hal_init(const char *title)
      * the screen's rate (logged below) through the render thread. `vsync=0` in
      * options.txt: as before (a frame over 16.7 ms then shows at once
      * instead of waiting a refresh) */
-    const int vsync = sr2_vita_option("vsync", 1) != 0;
+    /* off by default in the measuring builds (owner, 2026-11-13: the swap then waits for the
+     * GPU only, which says whether it keeps up, runs 28-30), on in the release */
+#ifdef SR2_PROF
+#define SR2_VSYNC_DEF 0
+#else
+#define SR2_VSYNC_DEF 1
+#endif
+    const int vsync = sr2_vita_option("vsync", SR2_VSYNC_DEF) != 0;
     vglWaitVblankStart(vsync ? GL_TRUE : GL_FALSE);
     float hz = 0;
     sceDisplayGetRefreshRate(&hz);      /* the screen's own rate (the game's gate runs at 60.000) */

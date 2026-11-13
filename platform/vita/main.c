@@ -46,6 +46,11 @@ static int tls_per_thread(void)
  * every switch, commented out, at its default (hal_vita.c reads the lines
  * `name=value`; a `#` line is ignored), so the file changes nothing until a
  * line is uncommented. An existing file is never touched. */
+#ifdef SR2_PROF                         /* vsync's default as text: off in the measuring builds */
+#define VSYNC_S "0"
+#else
+#define VSYNC_S "1"
+#endif
 #ifdef SR2_ENHANCED                     /* a default as text: the enhanced build's or the other's */
 #define ENH_S(normal, enhanced) enhanced
 #else
@@ -63,7 +68,7 @@ static void options_template(void)
     fputs("# SEGA Rally 2 (PS Vita) - switches, read at start. Remove the # of a line to use it.\n"
           "# Each is shown at its default.\n"
           "#\n"
-          "# vsync=1            the picture waits for the screen's refresh (0: no wait, may tear)\n"
+          "# vsync=" VSYNC_S "            the picture waits for the screen's refresh (0: no wait, may tear; off in the diagnostics apps)\n"
           "# catchup=0          1: the game's own catch-up (skips drawn frames when late)\n"
           "# sound=1            0: no sound\n"
           "# sema=1             0: plain sleeps between the game and render threads\n"
@@ -89,7 +94,8 @@ static void options_template(void)
           "# draw_far=" ENH_S("100", "150") "       the scenery drawn up to this percent of the game's distances (picture only)\n"
           "# lod_far=" ENH_S("100", "200") "        the cars' detailed models up to this percent of the game's distances\n"
           "# view_far=" ENH_S("100", "150") "       the cars the game hides far away drawn up to this percent of its threshold\n"
-          "# lod_bias=0         added to the level (0-3) of the cars' model the game picks\n", f);
+          "# lod_bias=0         added to the level (0-3) of the cars' model the game picks\n"
+          "# course_lod=" ENH_S("100", "200") "     the course's detailed sections up to this percent of the game's distance (10000: always)\n", f);
     fclose(f);
 }
 

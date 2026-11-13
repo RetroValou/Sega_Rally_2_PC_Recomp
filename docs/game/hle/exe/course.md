@@ -87,6 +87,35 @@ in the first argument's slot. 🔶 The variants read as the course's parts per m
 championship's courses, the stage's special zones) and a set +6 apart (bit 2: another lighting
 or season).
 
+## `exe:0x47b8b0` — `scene_collect_course`, the course's level of detail
+
+**Computes** ✅ — `(ecx the scene; k, the camera point)`, thiscall, `ret 8`, the pass 0x47bed0
+takes unless the scene's +0x22e4 is set. `sub esp, 0x1c`, four pushes. The mask m = 0x485210 (k
+= the race block's +0x54, the point). For each of the `[this+0x18]` sections (0x60 bytes from
+`[this+0x20]`) with `section+0x14 & m`:
+- its centre (+0x18) through the 3D device `[0x50b114]`'s +0xe8 into a local, its radius
+  (+0x24) after it, the device's sphere test +0xf8 on them; outside, the next section;
+- d = 0x46b7a0 (|centre|, x87) less the radius, or the float at 0x4952f4 when inside the
+  radius; d stored over the point's argument slot;
+- **the level of detail**: d below the scene's +0x226c (0x47b170: the zoom × the scene's
+  +0x28) → the section's **detailed node** (+4); else its **simpler node** (+8), or the
+  detailed one when there is none; 0x47c050 on it (the nodes collected for drawing);
+- the lateral offset (lane 0) with the radius against the scene's +0x22f0 (x − r, or −(x + r)
+  for a negative x): outside it, the section's own list (`[[this+0x22e0] + 4·w]`, w its first
+  word, an entry of `[this+0x2270]`) appended to bucket 0 when d is not above `[0x54de3c]`, d
+  recorded at `[0x54de44 + 4·[0x5534fc]]` and the count + 1; inside it, for each bucket k of 13
+  the section's entry of `[this + 0x2270 + 4k]` appended to bucket k: k = 0 when d is not above
+  `[0x54de3c]` (d recorded as above), k = 8 and 12 always, the others when d is not above
+  `[0x54e2bc]`.
+- `add esp, 0x1c`, `ret 8`.
+
+**Option `course_lod`** (fast builds; percent of the switch distance: 100 by default, 200 in the
+enhanced build; owner 2026-11-13: « max the level of detail », as `draw_far` and `lod_far`): the
+detailed node is kept up to that percent of the scene's +0x226c; a huge value (10000) keeps
+every section detailed. Only the shim's comparison is scaled, guest memory keeps the game's
+value. More geometry: more draws for core 0 and core 1 and more triangles for the GPU, hence
+the enhanced build only. Picture only, if the traces stay equal (below).
+
 **The shims** (src/hle/exe/course.c): the stack moved as the lifted code moves it
 (raceframe.c's `rf_push`/`rf_pop`), the methods called with its registers, the x87 window by
 the runtime's push and pop.
