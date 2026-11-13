@@ -14,6 +14,8 @@
 
 /* a 16-bit word of guest memory (may alias, as types.h's structs) */
 typedef uint16_t SR2_GUEST guest_u16;
+/* a 32-bit word of guest memory (a guest pointer slot, the random generator's state) */
+typedef uint32_t SR2_GUEST guest_u32;
 
 /* a point or vector as three floats, by value (not a guest structure) */
 typedef struct {

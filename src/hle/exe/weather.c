@@ -1,6 +1,8 @@
 /* exe/weather.c — the falling particles' step update (exe 0x453d20): two drifting sets that
  * draw the RNG (snow and rain by their shapes 🔶). Part of exe_hle.c, included there: one
- * translation unit per module, never compiled alone. Spec: docs/game/hle/exe/weather.md. */
+ * translation unit per module, never compiled alone. Spec: docs/game/hle/exe/weather.md.
+ * The two sets' loops are the kernels of src/game/weather.c. */
+#include "../../game/weather.c"
 
 static inline void wx_push(uint32_t v)
 {
@@ -15,23 +17,13 @@ static inline void wx_movsd13(void)
     g_esi += 13 * 4, g_edi += 13 * 4, g_ecx = 0;
 }
 
-/* exe:0x46b610 inline, its return slot at sp: the generator's step, st0 the float in [0, 1)
- * (fld1, fld, fsubrp: two deep), eax the float's bits, [0x5085dc] them */
-static inline double wx_randf(uint32_t sp)
+/* 0x46b6f0's results left in xmm0-2 (lane 0, the others zero): the item's position after the move */
+static inline void wx_lanes(const float moved[3])
 {
-    MEM32(sp) = RECOMP_RETADDR;
-    const uint32_t seed = MEM32(0x4CDC20u) * 0x41C64E6Du + 0x3039u;
-    MEM32(0x4CDC20u) = seed;
-    g_eax = (((uint32_t)((int32_t)seed >> 8)) & 0x7F0000u) | 0x3F800000u;
-    MEM32(0x5085DCu) = g_eax;
-    return (double)hle_f32(0x5085DCu) - 1.0;
-}
-
-/* fnstsw ax after fcomp of a with b, as the lift writes it */
-static inline uint32_t wx_fnstsw(uint32_t eax, double a, double b)
-{
-    const int c = FPU_CMP(a, b);
-    return (eax & 0xFFFF0000u) | (c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u);
+    for (int i = 0; i < 3; i++) {
+        memcpy(&g_xmm[i].u32[0], &moved[i], 4);
+        g_xmm[i].u32[1] = g_xmm[i].u32[2] = g_xmm[i].u32[3] = 0;
+    }
 }
 
 /* exe:0x453d20 (ecx this) plain ret. Spec: docs/game/hle/exe/weather.md.
@@ -47,8 +39,9 @@ static inline uint32_t wx_fnstsw(uint32_t eax, double a, double b)
  * 3. [this + 0x24]'s max([this + 0x30], [this + 0x34]) items of 0x60 bytes: position +=
  *    velocity (+0x10); y under the floor: y += the wrap, +0x40 and +0x50 = (100000, 100000,
  *    100000, w) with w the dword at [esp + 0x2c], a local the routine never writes.
- * The machine as the lifted code leaves it: the stack words below esp of the last call of each
- * kind, the registers of the last instructions run, the x87 window two deep after section 2
+ * Sections 2 and 3 are the kernels weather_drift and weather_fall (src/game/weather.c); the shim
+ * keeps section 1, the device's calls and the machine as the lifted code leaves it: the stack
+ * words below esp of the last call of each kind, the registers of the last instructions run, the x87 window two deep after section 2
  * (st6, st7 zero) or one after section 3 only (st7), xmm0-2 of the last 0x46b6f0, the flags of
  * the final add esp, 0x20. */
 static int hle_453d20(void)
@@ -139,7 +132,9 @@ static int hle_453d20(void)
         g_eax = MEM32(S + 0x18);
     }
     int depth = 0;                              /* the x87 window's deepest point, from 0 */
-    /* 2. the first set, the device locked around it */
+    const weather_consts k = {hle_f32(0x495314u), hle_f32(0x49580Cu), hle_f32(0x49D2B0u),
+                              hle_f32(0x495810u), hle_f32(0x49D2ACu), hle_f32(0x4956F8u)};
+    /* 2. the first set, the device locked around it (the kernel weather_drift) */
     g_ebx = MEM32(S + 0x18);
     g_eax = MEM32(g_ebx + 0x20);
     if (g_eax) {
@@ -152,37 +147,21 @@ static int hle_453d20(void)
             g_ecx = MEM32(g_eax);
             wx_push(g_eax);
             call_at(g_esp, icall_must(MEM32(g_ecx + 0x90), 0x453e48u));
-            g_edi = MEM32(g_ebx + 0x20);
-            g_esi = g_edi + 0x10;
-            const float c = hle_f32(0x495314u), k1 = hle_f32(0x49580Cu), k2 = hle_f32(0x49D2B0u);
-            const float damp = hle_f32(0x495810u), floor_y = hle_f32(0x49D2ACu), wrap = hle_f32(0x4956F8u);
+            const uint32_t items = MEM32(g_ebx + 0x20), n = g_ebp;
             hle_touch(0x4CDC20u, 4), hle_touch(0x5085DCu, 4);
-            hle_touch(g_edi, g_ebp * 0x20u);
-            do {
-                double r = wx_randf(S - 4);
-                r += r;
-                r -= (double)c;
-                r *= (double)k1;
-                r += (double)hle_f32(g_esi);
-                hle_put_f32(g_esi, (float)r);
-                hle_put_f32(g_esi, (float)((double)hle_f32(g_esi) * (double)damp));
-                double r2 = wx_randf(S - 4);
-                r2 += r2;
-                wx_push(g_esi);
-                wx_push(g_edi);
-                wx_push(g_edi);
-                r2 -= (double)c;
-                r2 *= (double)k2;
-                r2 += (double)hle_f32(g_esi + 8) * (double)damp;
-                hle_put_f32(g_esi + 8, (float)r2);
-                MEM32(g_esp - 4) = RECOMP_RETADDR;
-                vec3_at(g_esp - 4, 0);              /* 0x46b6f0 (item, item, its velocity) */
-                g_esp += 0xC;
-                g_eax = wx_fnstsw(g_eax, (double)hle_f32(g_esi - 0xC), (double)floor_y);
-                if (g_eax & 0x100u)
-                    hle_put_f32(g_esi - 0xC, (float)((double)hle_f32(g_esi - 0xC) + (double)wrap));
-                g_edi += 0x20, g_esi += 0x20;
-            } while (--g_ebp);
+            hle_touch(items, n * 0x20u);
+            const weather_last L = weather_drift(GUEST_W(drift_particle, items), n, &k,
+                                                 GUEST_W(guest_u32, 0x4CDC20u), items);   /* the kernel */
+            /* the last item's machine: 0x46b6f0's arguments and return slot (over 0x46b610's), its
+             * lanes, the float of its second draw; the registers and flags at the device's call */
+            MEM32(0x5085DCu) = L.random_bits;
+            MEM32(S - 4) = L.item + 0x10u, MEM32(S - 8) = L.item, MEM32(S - 0xC) = L.item;
+            MEM32(S - 0x10) = RECOMP_RETADDR;
+            wx_lanes(L.moved);
+            g_ecx = L.item, g_edx = L.item + 0x10u;
+            g_edi = items + n * 0x20u, g_esi = g_edi + 0x10u, g_ebp = 0;
+            g_flag_k = FK_DEC, g_flag_a = 1, g_flag_b = 1;
+            hle_x87_clear_from(6);              /* 0x46b610's two pushes */
             depth = 2;
             g_eax = MEM32(0x50B114u);
             g_edx = MEM32(g_eax);
@@ -190,7 +169,7 @@ static int hle_453d20(void)
             call_at(g_esp, icall_must(MEM32(g_edx + 0x98), 0x453eceu));
         }
     }
-    /* 3. the second set */
+    /* 3. the second set (the kernel weather_fall) */
     g_esi = MEM32(g_ebx + 0x24);
     if (g_esi) {
         g_eax = MEM32(g_ebx + 0x30);
@@ -199,39 +178,19 @@ static int hle_453d20(void)
             g_ebx = g_eax;
         if (g_ebx) {
             g_edi = MEM32(S + 0x2C);
-            const float floor_y = hle_f32(0x49D2ACu), wrap = hle_f32(0x4956F8u);
-            hle_touch(g_esi, g_ebx * 0x60u);
-            do {
-                g_eax = g_esi + 0x10;
-                wx_push(g_eax);
-                wx_push(g_esi);
-                wx_push(g_esi);
-                MEM32(g_esp - 4) = RECOMP_RETADDR;
-                vec3_at(g_esp - 4, 0);              /* 0x46b6f0 (item, item, its velocity) */
-                g_esp += 0xC;
-                g_eax = wx_fnstsw(g_eax, (double)hle_f32(g_esi + 4), (double)floor_y);
-                if (g_eax & 0x100u) {
-                    g_ecx = g_esi + 0x50;
-                    hle_put_f32(g_esi + 4, (float)((double)hle_f32(g_esi + 4) + (double)wrap));
-                    MEM32(S + 0x20) = 0x47C35000u;
-                    g_eax = 0x47C35000u;
-                    g_ebp = g_ecx;
-                    MEM32(g_ebp) = g_eax;
-                    MEM32(S + 0x24) = 0x47C35000u;
-                    g_ecx = 0x47C35000u;
-                    MEM32(g_ebp + 4) = g_ecx;
-                    MEM32(S + 0x28) = 0x47C35000u;
-                    g_edx = 0x47C35000u;
-                    MEM32(g_ebp + 8) = g_edx;
-                    MEM32(g_ebp + 0xC) = g_edi;
-                    g_ebp = g_esi + 0x40;
-                    MEM32(g_ebp) = g_eax;
-                    MEM32(g_ebp + 4) = g_ecx;
-                    MEM32(g_ebp + 8) = g_edx;
-                    MEM32(g_ebp + 0xC) = g_edi;
-                }
-                g_esi += 0x60;
-            } while (--g_ebx);
+            const uint32_t items = g_esi, n = g_ebx;
+            hle_touch(items, n * 0x60u);
+            const weather_last L = weather_fall(GUEST_W(falling_particle, items), n, &k, g_edi, items);
+            MEM32(S - 4) = L.item + 0x10u, MEM32(S - 8) = L.item, MEM32(S - 0xC) = L.item;
+            MEM32(S - 0x10) = RECOMP_RETADDR;
+            wx_lanes(L.moved);
+            if (L.any_raised)
+                MEM32(S + 0x20) = MEM32(S + 0x24) = MEM32(S + 0x28) = 0x47C35000u;
+            g_eax = (L.item & 0xFFFF0000u) | (L.compare == 2 ? 0x4500u : L.compare < 0 ? 0x0100u : L.compare == 0 ? 0x4000u : 0u);
+            if (L.compare < 0 || L.compare == 2)
+                g_eax = g_ecx = g_edx = 0x47C35000u;
+            else
+                g_ecx = L.item, g_edx = L.item + 0x10u;
             if (!depth)
                 depth = 1;
         }

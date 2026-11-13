@@ -36,3 +36,5 @@ Left as the lifted code leaves it: the registers of the last instructions run in
 section that ran (eax/ecx/edx of the device's +0x98, or of the last item of section 3, or
 [this + 0x30] when section 3's pointer is set but its count 0), ebx/ebp/esi/edi restored, xmm0-2
 of the last 0x46b6f0, st6/st7 (or st7) zero, the flags of the final `add esp, 0x20`.
+
+The kernels (2026-11-13, readable layer): `src/game/weather.c` `weather_drift` (section 2, on `drift_particle`) and `weather_fall` (section 3, on `falling_particle`); the shim keeps section 1 (lifted calls), the device's +0x90/+0x98 and the machine's side (the last item's frames, xmm0-2 its position after the move, before a raise).

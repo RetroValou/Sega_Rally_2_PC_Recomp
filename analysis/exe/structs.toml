@@ -200,8 +200,8 @@ proof  = "by computation: 0x4810b0's loop count (decremented to zero; the shim d
 
 [[struct]]
 name  = "strip_node"
-size  = 0
-proof = "by computation: exe 0x425170 walks a list of these by +8 (registry exe_425170, spec exe/particles.md); its size is not known"
+size  = 0x54
+proof = "by computation: exe 0x425170 walks a list of these by +8 (registry exe_425170, spec exe/particles.md); exe 0x424e90 walks blocks of 40 of them with a stride of 0x54 (registry exe_424e90)"
 
 [[struct.field]]
 offset = 0x8
@@ -216,16 +216,22 @@ name   = "position"
 proof  = "by computation: 0x425170 sends +0xc, +0x10, +0x14 through the current matrix and the visibility test (the device's +0xe8, +0xf8) and builds the strip's vertices around them"
 
 [[struct.field]]
-offset = 0x20
-type   = "f32"
-name   = "f_20"
-proof  = "by computation: 0x425170 sets it to 0 when it clamps the node's height, and multiplies it by the float at 0x4953b0 when the height over +0x2c is below the float at 0x49533c (its meaning not proved)"
+offset = 0x1c
+type   = "f32[3]"
+name   = "velocity"
+proof  = "by computation: exe 0x424e90 adds +0x1c, +0x20, +0x24 to the position +0xc, +0x10, +0x14 at each step (through 0x46b6f0; registry exe_424e90); 0x425170 sets +0x20 (y) to 0 when it clamps the node's height, and damps it by the float at 0x4953b0 below the float at 0x49533c"
 
 [[struct.field]]
 offset = 0x2c
 type   = "f32"
 name   = "ground"
 proof  = "by computation: 0x425170 measures the node's height from it (+0x10 - +0x2c) and clamps the height to it plus +0x44"
+
+[[struct.field]]
+offset = 0x30
+type   = "i32"
+name   = "life"
+proof  = "by computation: exe 0x424e90 decrements it at each step and ends the node (+0x50 = 0) when it goes below 0 (registry exe_424e90)"
 
 [[struct.field]]
 offset = 0x34
@@ -246,13 +252,77 @@ name   = "clamp_height"
 proof  = "by computation: 0x425170 clamps the node's height over +0x2c to it"
 
 [[struct.field]]
+offset = 0x38
+type   = "f32"
+name   = "size"
+proof  = "by computation: exe 0x424e90 takes +0x3c from it at each step, keeps it above the float at 0x49b4b0, and sets +0x48's top byte from it (registry exe_424e90)"
+
+[[struct.field]]
+offset = 0x3c
+type   = "f32"
+name   = "shrink"
+proof  = "by computation: exe 0x424e90 takes it from +0x38 at each step (registry exe_424e90)"
+
+[[struct.field]]
 offset = 0x48
 type   = "u32"
 name   = "f_48"
-proof  = "by computation: 0x425170 stores the first node's +0x48 at [[this + 0x24]] (its meaning not proved)"
+proof  = "by computation: 0x425170 stores the first node's +0x48 at [[this + 0x24]]; exe 0x424e90 sets its top byte to __ftol(size x the double at 0x49b4a8) and keeps its low 24 bits (registry exe_424e90; what it holds is not proved)"
+
+[[struct.field]]
+offset = 0x4c
+type   = "f32"
+name   = "fall"
+proof  = "by computation: exe 0x424e90 takes it from velocity y at each step, then scales it by the float at 0x4b1e5c (registry exe_424e90)"
 
 [[struct.field]]
 offset = 0x50
 type   = "u32"
 name   = "state"
-proof  = "by computation: 0x425170 draws the nodes while it is 1 and stops at the first that is not"
+proof  = "by computation: 0x425170 draws the nodes while it is 1 and stops at the first that is not; exe 0x424e90 updates the nodes where it is 1 and sets it to 0 when the node's life ends or its height falls under its ground (registry exe_424e90)"
+
+[[struct]]
+name  = "drift_particle"
+size  = 0x20
+proof = "by computation: exe 0x453d20 walks [this + 0x20]'s items with a stride of 0x20 (registry exe_453d20, spec exe/weather.md)"
+
+[[struct.field]]
+offset = 0x0
+type   = "f32[3]"
+name   = "position"
+proof  = "by computation: exe 0x453d20 adds +0x10..+0x18 to it through 0x46b6f0 at each step, and raises y (+4) by the float at 0x4956f8 when it falls under the float at 0x49d2ac"
+
+[[struct.field]]
+offset = 0x10
+type   = "f32[3]"
+name   = "velocity"
+proof  = "by computation: exe 0x453d20 adds it to +0..+8 at each step; x and z drift by one random draw each and are damped by the float at 0x495810"
+
+[[struct]]
+name  = "falling_particle"
+size  = 0x60
+proof = "by computation: exe 0x453d20 walks [this + 0x24]'s items with a stride of 0x60 (registry exe_453d20, spec exe/weather.md)"
+
+[[struct.field]]
+offset = 0x0
+type   = "f32[3]"
+name   = "position"
+proof  = "by computation: exe 0x453d20 adds +0x10..+0x18 to it through 0x46b6f0 at each step, and raises y (+4) by the float at 0x4956f8 when it falls under the float at 0x49d2ac"
+
+[[struct.field]]
+offset = 0x10
+type   = "f32[3]"
+name   = "velocity"
+proof  = "by computation: exe 0x453d20 adds it to +0..+8 at each step"
+
+[[struct.field]]
+offset = 0x40
+type   = "u32[4]"
+name   = "f_40"
+proof  = "by computation: exe 0x453d20 sets it to three floats 100000.0 and a fourth word (a local it never writes) when the item is raised (its meaning not proved)"
+
+[[struct.field]]
+offset = 0x50
+type   = "u32[4]"
+name   = "f_50"
+proof  = "by computation: exe 0x453d20 sets it as f_40 when the item is raised (its meaning not proved)"

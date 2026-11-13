@@ -75,3 +75,5 @@ restored, ecx (the colour's low 24 bits), edx (__ftol's high word) and xmm0-2 (0
 of the last live node, entry values when none; the last live node's stack words below esp
 (0x46b6f0's three arguments, the return slots, 0x424b80's two, __ftol's frame with ebp = the
 nodes left); st6 and st7 zero when a node was live; the flags of the final `add esp, 8`.
+
+The kernel (2026-11-13, readable layer): `src/game/particles.c` `particles_update` on `strip_node` (its fields velocity, life, size, shrink, fall named from this routine, analysis/exe/structs.toml; `f_20` was velocity y) and `src/game/random.c` (0x46b610); the shim keeps the machine's side: the last live node's frames, xmm0-2 (its position after the move, before the shake), ecx, edx, [0x5085dc].

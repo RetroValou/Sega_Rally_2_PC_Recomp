@@ -2,6 +2,7 @@
  * Part of exe_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
 #include "../../game/strip.c"   /* the kernels (readable layer) */
+#include "../../game/particles.c"
 
 #define S_FLD(v) fp_push_impl(g_st, &g_fp_top, (double)(v))
 #define S_POP() fp_pop_impl(g_st, &g_fp_top)
@@ -90,7 +91,7 @@ static void strip_replay(const strip_x87 *r, const strip_consts *k, const strip_
  * nodes from the argument (by +8, at most 40, while their +0x50 is 1), each node through the
  * 3D device's +0xe8 (the current matrix) and +0xf8 (its visibility, the sphere's radius the w
  * the transform leaves: the target's); a node not visible ends the strip unless [0x4d6498] is
- * set. Each node drawn: its height clamped or its f_20 damped, and 3 or 5 ([0x4b1dd0]) vertices
+ * set. Each node drawn: its height clamped or its vertical velocity damped, and 3 or 5 ([0x4b1dd0]) vertices
  * at [this + 0x20] (src/game/strip.c strip_node_build). Then, more than two nodes' vertices
  * made, one more slice extrapolated from the last two at the next node's x and ground; the index
  * and vertex counts at [[this + 0x2c] + 0x10] and + 0xc. Every stack slot, register, xmm, flag and
@@ -153,7 +154,7 @@ static int hle_425170(void)
         const strip_node *n = GUEST(strip_node, esi);
         const int five = MEM32(0x4B1DD0u) == 5;
         strip_x87 r = {n->position[0], n->position[1], n->position[2], n->ground, n->clamp_height, n->half_width,
-                       n->f_20, 0.0f, five};
+                       n->velocity[1], 0.0f, five};
         const strip_node_out o = strip_node_build(n, &k, five);   /* the kernel */
         r.half = o.half;
         hle_touch(edi, 12);
@@ -165,7 +166,7 @@ static int hle_425170(void)
             hle_put_f32(esi + 0x10, o.y);
         } else if (o.damped) {
             hle_touch(esi + 0x20, 4);
-            hle_put_f32(esi + 0x20, o.f_20);
+            hle_put_f32(esi + 0x20, o.velocity_y);
         }
         MEM32(edi + 8) = MEM32(esi + 0x14);
         /* the frame's slots, as the target leaves them before 0x46b880 */
@@ -256,119 +257,60 @@ end:
 #undef S_FLD
 #undef S_POP
 
-/* exe:0x424e90 (ecx this) plain ret: the particles' step update. Spec:
- * docs/game/hle/exe/particles.md. this+0x440 holds 20 block pointers; a block holds 40 nodes of
- * 0x54 bytes from its +0x1c (the strip's nodes, 0x425170). A live node (+0x50 == 1): its position
- * +0xc moved by its velocity +0x1c (exe 0x46b6f0, SSE), its height +0x10 shaken by the RNG
- * (0x46b610: (randf - c) * k), its velocity damped and its fall +0x4c added (two sets of
- * factors by the race's flag [[0x50b108] + 0x44] & 0x80), the fall scaled, its size +0x38 less
- * +0x3c kept above a floor, its colour's alpha +0x48 from the size (0x424b80: __ftol), its life
- * +0x30 counted down: below 0, or its height under its ground +0x2c (or unordered), it dies
- * (+0x50 = 0). A block with no live node is let go (its pointer 0). Everything inline, the
- * machine as the lifted code leaves it: the last live node's frames below esp (the callees'
- * pushes and return slots, __ftol's frame), xmm0-2 of its 0x46b6f0, ecx/edx of its 0x424b80,
- * the x87 window two deep (st6, st7 zero), eax 0 and the flags of the final `add esp, 8`. */
+/* exe:0x424e90 (ecx this) plain ret: the particles' step update; the kernel particles_update
+ * (src/game/particles.c) does the work. Spec: docs/game/hle/exe/particles.md. The shim leaves the
+ * machine as the lifted code does, from what the last live node left: its frames below esp
+ * (0x46b6f0's three arguments and return slot, 0x46b610's return slot over the first, 0x424b80's
+ * two arguments, __ftol's return slot and frame with ebp = the nodes left in its block), [esp + 0x10]
+ * its size, [0x5085dc] its draw's float, xmm0-2 its position after the move (0x46b6f0's lanes, before the height's shake), ecx its
+ * colour's low 24 bits, edx the high word of the alpha's __ftol; eax 0 (the blocks' count), the
+ * x87 window two deep (st6, st7 zero) when a node was live, the flags of the final add esp, 8. */
 static int hle_424e90(void)
 {
     const uint32_t E = g_esp;
     if (MEM32(E) != RECOMP_RETADDR)
         return 0;
     const uint32_t S = E - 0x18;                /* esp in the body: 8 bytes of locals, 4 registers */
-    const uint32_t ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi;
-    MEM32(E - 0xC) = ebx0, MEM32(E - 0x10) = ebp0, MEM32(E - 0x14) = esi0, MEM32(E - 0x18) = edi0;
-    const float rnd_c = hle_f32(0x4953B0u), rnd_k = hle_f32(0x495684u);
-    const float damp_a = hle_f32(0x4953B0u), damp_bx = hle_f32(0x49B4B4u), damp_bz = hle_f32(0x495680u);
-    const float fall_k = hle_f32(0x4B1E5Cu), size_min = hle_f32(0x49B4B0u);
-    double alpha_k;
-    memcpy(&alpha_k, (const void *)ADDR(0x49B4A8u), 8);
-    int deep = 0, rng_touched = 0;
-    uint32_t slot = g_ecx + 0x440u;
-    for (uint32_t n = 20; n; n--, slot += 4) {
-        MEM32(E - 4) = n;                       /* the slots' count at [esp + 0x14] */
-        const uint32_t blk = MEM32(slot);
-        if (!blk)
-            continue;
-        int live = 0;
-        uint32_t p = blk + 0x1Cu;               /* esi: the node's +0x1c */
-        for (uint32_t m = 40; m; m--, p += 0x54u) {
-            if (MEM32(p + 0x34) != 1)
-                continue;
-            if (!live)
-                hle_touch(blk, 0x1Cu + 40u * 0x54u + 0x38u);
-            live = 1;
-            /* 0x46b6f0 (position, position, velocity): its arguments and return slot */
-            MEM32(S - 4) = p, MEM32(S - 8) = p - 0x10u, MEM32(S - 0xC) = p - 0x10u;
-            MEM32(S - 0x10) = RECOMP_RETADDR;
-            vec3_at(S - 0x10, 0);
-            /* 0x46b610: the generator's step, a float in [1, 2) less one */
-            if (!rng_touched) {
-                hle_touch(0x4CDC20u, 4), hle_touch(0x5085DCu, 4);
-                rng_touched = 1;
-            }
-            MEM32(S - 4) = RECOMP_RETADDR;
-            const uint32_t seed = MEM32(0x4CDC20u) * 0x41C64E6Du + 0x3039u;
-            MEM32(0x4CDC20u) = seed;
-            const uint32_t bits = (((uint32_t)((int32_t)seed >> 8)) & 0x7F0000u) | 0x3F800000u;
-            MEM32(0x5085DCu) = bits;
-            double r = (double)hle_f32(0x5085DCu) - 1.0;
-            r -= (double)rnd_c;
-            r *= (double)rnd_k;
-            r += (double)hle_f32(p - 0xC);
-            hle_put_f32(p - 0xC, (float)r);
-            /* the velocity damped, the fall added */
-            const uint32_t race = MEM32(0x50B108u);
-            if (MEM8(race + 0x44) & 0x80) {
-                hle_put_f32(p + 4, (float)((double)hle_f32(p + 4) - (double)hle_f32(p + 0x30)));
-                hle_put_f32(p, (float)((double)hle_f32(p) * (double)damp_a));
-                hle_put_f32(p + 8, (float)((double)hle_f32(p + 8) * (double)damp_a));
-            } else {
-                hle_put_f32(p, (float)((double)hle_f32(p) * (double)damp_bx));
-                hle_put_f32(p + 4, (float)((double)hle_f32(p + 4) - (double)hle_f32(p + 0x30)));
-                hle_put_f32(p + 8, (float)((double)hle_f32(p + 8) * (double)damp_bz));
-            }
-            hle_put_f32(p + 0x30, (float)((double)fall_k * (double)hle_f32(p + 0x30)));
-            /* the size shrunk, kept above its floor (less, equal or unordered: the floor) */
-            const float sz = (float)((double)hle_f32(p + 0x1C) - (double)hle_f32(p + 0x20));
-            hle_put_f32(E - 8, sz);
-            hle_put_f32(p + 0x1C, sz);
-            const int c = FPU_CMP((double)sz, (double)size_min);
-            const float kept = (c == 2 || c <= 0) ? size_min : sz;
-            hle_put_f32(E - 8, kept);
-            hle_put_f32(p + 0x1C, kept);
-            /* 0x424b80 (size, colour): the alpha from the size through __ftol, the colour's rgb kept */
-            const uint32_t col = MEM32(p + 0x2C);
-            MEM32(S - 4) = col, MEM32(S - 8) = MEM32(E - 8), MEM32(S - 0xC) = RECOMP_RETADDR;
-            fp_push_impl(g_st, &g_fp_top, (double)kept);
-            g_st[0] *= alpha_k;
-            MEM32(S - 0x10) = RECOMP_RETADDR;
-            g_ebp = m;                          /* __ftol pushes ebp: the nodes' count */
-            ftol_at(S - 0x10);
-            g_ecx = col & 0x00FFFFFFu;
-            g_eax = (g_eax << 24) | g_ecx;
-            MEM32(p + 0x2C) = g_eax;
-            /* the life counted down; dead below 0 or under the ground */
-            const uint32_t life = MEM32(p + 0x14) - 1u;
-            MEM32(p + 0x14) = life;
-            int dead = (int32_t)life < 0;
-            if (!dead) {
-                const int cg = FPU_CMP((double)hle_f32(p - 0xC), (double)hle_f32(p + 0x10));
-                dead = cg == 2 || cg < 0;
-            }
-            if (dead)
-                MEM32(p + 0x34) = 0;
-            deep = 1;
+    MEM32(E - 0xC) = g_ebx, MEM32(E - 0x10) = g_ebp, MEM32(E - 0x14) = g_esi, MEM32(E - 0x18) = g_edi;
+    const uint32_t slots = g_ecx + 0x440u;
+#ifdef SR2_GAME_HLE_CHECK
+    hle_touch(slots, PARTICLE_BLOCKS * 4);
+    hle_touch(0x4CDC20u, 4), hle_touch(0x5085DCu, 4);
+    for (int b = 0; b < PARTICLE_BLOCKS; b++)
+        if (MEM32(slots + 4u * (uint32_t)b))
+            hle_touch(MEM32(slots + 4u * (uint32_t)b), PARTICLES_PER_BLOCK * (uint32_t)sizeof(strip_node));
+#endif
+    double alpha_scale;
+    memcpy(&alpha_scale, (const void *)ADDR(0x49B4A8u), 8);
+    const particle_consts k = {hle_f32(0x4953B0u), hle_f32(0x495684u), hle_f32(0x4953B0u), hle_f32(0x49B4B4u),
+                               hle_f32(0x495680u), hle_f32(0x4B1E5Cu), hle_f32(0x49B4B0u), alpha_scale};
+    const int race_flag = (MEM8(MEM32(0x50B108u) + 0x44) & 0x80) != 0;
+    const particles_last L = particles_update(GUEST_W(guest_u32, slots), &k, race_flag,
+                                              GUEST_W(guest_u32, 0x4CDC20u));    /* the kernel */
+    if (L.any) {
+        MEM32(0x5085DCu) = L.random_bits;
+        hle_put_f32(E - 8, L.size);
+        for (int i = 0; i < 3; i++) {           /* 0x46b6f0's results in xmm0-2, lane 0 */
+            memcpy(&g_xmm[i].u32[0], &L.moved[i], 4);
+            g_xmm[i].u32[1] = g_xmm[i].u32[2] = g_xmm[i].u32[3] = 0;
         }
-        if (!live) {
-            hle_touch(slot, 4);
-            MEM32(slot) = 0;
-        }
+        MEM32(S - 4) = L.colour_old;            /* 0x424b80 (size, colour), over 0x46b610's slot */
+        MEM32(S - 8) = MEM32(E - 8);
+        MEM32(S - 0xC) = RECOMP_RETADDR;
+        MEM32(S - 0x10) = RECOMP_RETADDR;       /* __ftol's return slot and frame */
+        const uint16_t cw = g_fpu_cw;
+        MEM32(S - 0x14) = L.left;
+        MEM16(S - 0x16) = cw;
+        MEM16(S - 0x18) = (uint16_t)(cw | 0x0C00u);
+        MEM64(S - 0x20) = (uint64_t)L.alpha;
+        g_ecx = L.colour_low;
+        g_edx = (uint32_t)((uint64_t)L.alpha >> 32);
+        hle_x87_clear_from(6);                  /* 0x46b610's two pushes */
     }
     MEM32(E - 4) = 0;
-    if (deep)
-        hle_x87_clear_from(6);                  /* 0x46b610's two pushes */
     g_eax = 0;
-    g_ebx = ebx0, g_ebp = ebp0, g_esi = esi0, g_edi = edi0;
-    g_flag_k = FK_ADD, g_flag_a = E - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(E - 8 + 8 < E - 8);
+    g_ebx = MEM32(E - 0xC), g_ebp = MEM32(E - 0x10), g_esi = MEM32(E - 0x14), g_edi = MEM32(E - 0x18);
+    g_flag_k = FK_ADD, g_flag_a = E - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(E < E - 8);
     g_esp = E + 4;                              /* ret */
     return 1;
 }

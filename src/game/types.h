@@ -104,32 +104,65 @@ typedef struct SR2_GUEST mesh {
 _Static_assert(offsetof(mesh, vertices) == 0x0, "mesh.vertices");
 _Static_assert(offsetof(mesh, vertex_count) == 0xc, "mesh.vertex_count");
 
-/* exe: by computation: exe 0x425170 walks a list of these by +8 (registry exe_425170, spec exe/particles.md); its size is not known */
+/* exe: by computation: exe 0x425170 walks a list of these by +8 (registry exe_425170, spec exe/particles.md); exe 0x424e90 walks blocks of 40 of them with a stride of 0x54 (registry exe_424e90) */
 typedef struct SR2_GUEST strip_node {
     uint8_t _0x0[0x8];
     gaddr next; /* -> strip_node */
     float position[3];
-    uint8_t _0x18[0x8];
-    float f_20;
-    uint8_t _0x24[0x8];
+    uint8_t _0x18[0x4];
+    float velocity[3];
+    uint8_t _0x28[0x4];
     float ground;
-    uint8_t _0x30[0x4];
+    int32_t life;
     uint16_t angle;
-    uint8_t _0x36[0xa];
+    uint8_t _0x36[0x2];
+    float size;
+    float shrink;
     float half_width;
     float clamp_height;
     uint32_t f_48;
-    uint8_t _0x4c[0x4];
+    float fall;
     uint32_t state;
 } strip_node;
 _Static_assert(offsetof(strip_node, next) == 0x8, "strip_node.next");
 _Static_assert(offsetof(strip_node, position) == 0xc, "strip_node.position");
-_Static_assert(offsetof(strip_node, f_20) == 0x20, "strip_node.f_20");
+_Static_assert(offsetof(strip_node, velocity) == 0x1c, "strip_node.velocity");
 _Static_assert(offsetof(strip_node, ground) == 0x2c, "strip_node.ground");
+_Static_assert(offsetof(strip_node, life) == 0x30, "strip_node.life");
 _Static_assert(offsetof(strip_node, angle) == 0x34, "strip_node.angle");
+_Static_assert(offsetof(strip_node, size) == 0x38, "strip_node.size");
+_Static_assert(offsetof(strip_node, shrink) == 0x3c, "strip_node.shrink");
 _Static_assert(offsetof(strip_node, half_width) == 0x40, "strip_node.half_width");
 _Static_assert(offsetof(strip_node, clamp_height) == 0x44, "strip_node.clamp_height");
 _Static_assert(offsetof(strip_node, f_48) == 0x48, "strip_node.f_48");
+_Static_assert(offsetof(strip_node, fall) == 0x4c, "strip_node.fall");
 _Static_assert(offsetof(strip_node, state) == 0x50, "strip_node.state");
+_Static_assert(sizeof(strip_node) == 0x54, "sizeof strip_node");
+
+/* exe: by computation: exe 0x453d20 walks [this + 0x20]'s items with a stride of 0x20 (registry exe_453d20, spec exe/weather.md) */
+typedef struct SR2_GUEST drift_particle {
+    float position[3];
+    uint8_t _0xc[0x4];
+    float velocity[3];
+    uint8_t _0x1c[0x4];
+} drift_particle;
+_Static_assert(offsetof(drift_particle, position) == 0x0, "drift_particle.position");
+_Static_assert(offsetof(drift_particle, velocity) == 0x10, "drift_particle.velocity");
+_Static_assert(sizeof(drift_particle) == 0x20, "sizeof drift_particle");
+
+/* exe: by computation: exe 0x453d20 walks [this + 0x24]'s items with a stride of 0x60 (registry exe_453d20, spec exe/weather.md) */
+typedef struct SR2_GUEST falling_particle {
+    float position[3];
+    uint8_t _0xc[0x4];
+    float velocity[3];
+    uint8_t _0x1c[0x24];
+    uint32_t f_40[4];
+    uint32_t f_50[4];
+} falling_particle;
+_Static_assert(offsetof(falling_particle, position) == 0x0, "falling_particle.position");
+_Static_assert(offsetof(falling_particle, velocity) == 0x10, "falling_particle.velocity");
+_Static_assert(offsetof(falling_particle, f_40) == 0x40, "falling_particle.f_40");
+_Static_assert(offsetof(falling_particle, f_50) == 0x50, "falling_particle.f_50");
+_Static_assert(sizeof(falling_particle) == 0x60, "sizeof falling_particle");
 
 #endif

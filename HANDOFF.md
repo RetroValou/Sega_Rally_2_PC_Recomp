@@ -245,6 +245,18 @@ findings moved from HANDOFF.md (2026-11-07 to 2026-11-12) ».
   brought up to date (it described 2026-11-04: scratch, 17 HLE routines, no vsync), with core 0's
   time per function and the lifted / native split (run41).
 
+## 2026-11-13 night: readable kernels, run48
+
+- **Readable layer**: kernels for 0x424e90 (`src/game/particles.c`, `random.c`) and 0x453d20's two
+  loops (`src/game/weather.c`); `strip_node` completed in analysis/exe/structs.toml (velocity —
+  was `f_20` —, life, size, shrink, fall; size 0x54), `drift_particle`, `falling_particle` new.
+  Check 0 differ (arcade 13 812, SALU 10 776, champ10_1 21 238 calls each), fast traces and shots
+  = gf_*, gate 1. A first try differed in xmm1 only (the lane after the move, not after the shake).
+  Not kernel-able as they stand: the heavy routines that are mostly calls to lifted code
+  (0x479040, 0x452570, mesh_draw, 0x10005170 whose content is d3d_draw): a kernel calls no lifted code.
+- **run48** (sr2_diag 98619ff, champ10_1): traces equal to run39; total 12.54 → 12.45 ms, step
+  3.92 → 3.87, over 16.67 ms 6.9 → 6.7 % (study/vita-optimisation.md « run48 »).
+
 ## On the card
 
 sr2.vpk 8411d6d2… (release, 7d244f4) and sr2_diag.vpk 13b02b00… (bench, 03837fc) installed.

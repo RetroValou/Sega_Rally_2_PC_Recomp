@@ -27,7 +27,7 @@ static inline vec3f strip_turn(gaddr table, uint32_t angle, vec3f in)
 
 /* the game's constants 0x425170 reads */
 typedef struct {
-    float low;          /* [0x49533c]: below it (height over the ground) f_20 is damped */
+    float low;          /* [0x49533c]: below it (height over the ground) the vertical velocity is damped */
     float damp;         /* [0x4953b0]: by this factor */
     float lift;         /* [0x4b1e70]: the strip's edges' height over the ground */
     float wide;         /* [0x49acec]: the outer half-width's factor (five vertices a node) */
@@ -35,12 +35,12 @@ typedef struct {
     gaddr table;        /* 0x5ba000: 0x46b880's table */
 } strip_consts;
 
-/* one node's work: the node's new height and f_20, its vertices (3 or 5), and the x87 values the
+/* one node's work: the node's new height and vertical velocity, its vertices (3 or 5), and the x87 values the
  * shim needs to leave the registers as the target does */
 typedef struct {
     int clamped;        /* its height over the ground was above clamp_height: set to it */
-    int damped;         /* not clamped, and below `low`: f_20 damped */
-    float y, f_20;      /* the node's height and f_20 after it */
+    int damped;         /* not clamped, and below `low`: the vertical velocity damped */
+    float y, velocity_y; /* the node's height and vertical velocity after it */
     float half;         /* the half-width: min(height over the ground, half_width) */
     vec3f a, b;         /* the half-width turned (b: times `wide`, five vertices only) */
     vec3f v[5];         /* the vertices: the top, [two inner edges], two outer edges */
@@ -48,7 +48,7 @@ typedef struct {
 } strip_node_out;
 
 /* exe:0x425170's work on one node (registry exe_425170): its height over the ground clamped to
- * clamp_height (f_20 then 0), else f_20 damped below `low`; then the vertices of its slice of the
+ * clamp_height (its vertical velocity then 0), else that velocity damped below `low`; then the vertices of its slice of the
  * strip: the top at the node (lifted by `lift` unless clamped), and edges at the turned
  * half-width, on the ground plus `lift` (and with five vertices, inner edges at the turned
  * half-width times `wide`, at the fraction `mid` of the node's height). The x87 compares as the
@@ -60,17 +60,17 @@ static inline strip_node_out strip_node_build(const strip_node *n, const strip_c
     const double h = (double)y0 - (double)g;
     o.clamped = h > (double)n->clamp_height;
     o.damped = 0;
-    o.f_20 = n->f_20;
+    o.velocity_y = n->velocity[1];
     float top;
     if (o.clamped) {
         const double t = (double)g + (double)n->clamp_height;
         o.y = top = (float)t;
-        o.f_20 = 0.0f;
+        o.velocity_y = 0.0f;
     } else {
         o.y = y0;
         if (!(h >= (double)k->low)) {           /* below, or unordered */
             o.damped = 1;
-            o.f_20 = (float)((double)n->f_20 * (double)k->damp);
+            o.velocity_y = (float)((double)n->velocity[1] * (double)k->damp);
         }
         top = (float)((double)k->lift + (double)y0);
     }

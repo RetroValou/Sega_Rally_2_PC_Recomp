@@ -2046,3 +2046,23 @@ probe overhead included) crossed with which functions run under the simulation s
 
   Without the simulation (traces/gp0_m*) both draw ~1 step a frame. 🔶 on the console until
   played (TODO « NEXT — on the console » 5).
+
+## run48: 98619ff, the gate in C and the two RNG routines (2026-11-13) ✅
+
+sr2_diag.vpk d80af545 (fast diagnostics bench, normal), champ10_1, vsync off; the card's run48
+(traces/vita_probe_2026-11-12/champ_run48, run48_sr2.log). **Traces equal to run39 over every
+step**: the gate in C keeps the game's pacing in lockstep (the exe's clock is the bench's, so no
+« [harness] catch-up » line: the smooth pacing is a release matter). Against run39 (the like-for-
+like base; run43 had the state cache, removed since):
+
+| ms a frame | run39 mean / p95 | run48 mean / p95 |
+|---|--:|--:|
+| gate (the step, present) | 3.92 / 4.25 | 3.87 / 4.16 |
+| draw | 8.07 / 13.28 | 8.00 / 13.27 |
+| total | 12.54 / 17.59 | 12.45 / 17.45 |
+
+Over 16.67 ms 6.9 → 6.7 %, over 20 ms 1.02 → 0.92 %, p99 20.07 → 19.88. The step −0.05 ms mean
+(−0.09 at p95): the size expected from 0x424e90 and 0x453d20 (~0.13 ms own in run41's probe),
+near the run-to-run noise (~0.1 ms). Core 1 busy 7.76 ms, idle 11.12 (the last window). The gate
+in C's count: 24 194 frames of one step, 90 of two (the bench's own clock at loads; traces equal,
+so the game's gate does the same).
