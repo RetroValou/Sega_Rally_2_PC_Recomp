@@ -1964,3 +1964,16 @@ Cause deduced, not measured: the mipmaps (trilinear, bias -1.5) and the anisotro
 pretransformed (2D) draws, whose sprites share textures with neighbours. Now only the 3D
 (`xform != 2`) takes them (platform/gl/gfx_gl.c). Linux: arcade and menus traces and shots
 unchanged (the lines were not seen there). sr2_diag_enh.vpk ab041331 to check on the console.
+
+## run43: the state cache on the console, removed (2026-11-13) ✅
+
+sr2_diag.vpk 2191f2a5 (state_cache on), champ10_1, vsync off; trace equal to run27. Reused for
+1 918 172 of 2 097 152 frozen draws. d3d_draw's split per frame (frames ≤ 16.67 ms), run39 → run43:
+rec 0.12 → 0.49 (fz_decide moved into it), state 0.13 → 0.06, fz 0.26 → 0.02: rec + state + fz
+0.51 → 0.57 ms; d3d_draw 1.20 → 1.26 ms. Frames mean 11.54 → 11.89 ms (the game's part 9.84 →
+10.01, noise between runs). No gain: what it skipped cost 0.5 ms a frame; removed (the rule:
+code without a gain goes). d3d_draw is ~1.2 ms of ~11 ms on the console (the hot probe's 26 % was
+the probe's own weight); left in it: the copy 0.38, light_of 0.19, the fade 0.10.
+
+Next: the gpu-profile diagnostics (sr2_diag.vpk fbe3f6e6, vitaGL HAVE_PROFILING): where vitaGL's
+time per draw goes on core 1 (the uniforms are the lead, not measured).

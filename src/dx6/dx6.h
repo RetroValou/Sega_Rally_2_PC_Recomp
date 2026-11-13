@@ -30,7 +30,6 @@ enum { K_DD = 1, K_SURF, K_CLIP, K_D3D, K_DEV, K_VP, K_LIGHT, K_MAT, K_TEX };
 /* texture: its surface */
 #define T_SURF 12u
 /* viewport: D3DVIEWPORT2's fields */
-extern uint32_t d3d_state_gen;    /* d3d.c: bumped when a draw's recorded state may change */
 #define V_X 12u
 #define V_Y 16u
 #define V_W 20u
