@@ -299,6 +299,8 @@ Detail: study/vita-optimisation.md « Core 1 when 3D models appear or change ».
   answers (400 000 random cases against memcmp), Linux fast traces and shots = gf_* / c1t_*
   (traces/fz_*, fzt_*), gate 1. **Not built for the console yet** (owner: the other session is
   changing core 0); then a diagnostics bench of champ10_1 against run49's r_fz_ns.
+- The console's checks of 988d144 and c94ebde, step by step: TODO.md « NEXT — on the console » 6
+  (another session takes them over).
 
 ## On the card
 

@@ -18,6 +18,22 @@ The packages of bce674b are on the card (HANDOFF.md « On the card »):
 5. **The smooth catch-up** (2026-11-13, the release --enhanced package): a race played with the
    default `catchup=2`, then with `catchup=1` in options.txt (the game's: the 30 fps flicker the
    owner saw). The bench cannot show it (lockstep keeps the game's pacing).
+6. **Core 1's commits 988d144 and c94ebde on the console** (checked on Linux only; another
+   session takes them over): build the diagnostics bench (`build_vita.py --diagnostics
+   --fast-inaccuracy --bench`), copy sr2_diag.vpk to the card, bench champ10_1 with options.txt
+   without lines (as run48/49). Then:
+   a. `vita_bench.py diff champ_run49 <new> --from 1500`: traces **equal over every step** (a
+      difference is a bug of these commits or of the other session's: bisect with fz_pf=0, then
+      freeze=0);
+   b. core 1's `r_fz_ns` against run49 (mean 1.98 ms, p50 1.46, p99 7.03 ms a frame, race frames
+      without diag ones; study/vita-optimisation.md « run49 »): expected 0.7-1.2 ms mean; also
+      `r_busy_ns` (run49 9.92 ms mean, 1 306 frames over 16.67 ms) and µs per KB compared
+      (run49 9.8);
+   c. the same bench again with `fz_pf=0` in options.txt: the prefetch's share of the gain (keep
+      256 if it helps, else set the default to 0);
+   d. play a race of the release with the console: frozen scenery still right (no model
+      flickering or drawn stale; if so `fz_pf=0`, then `freeze=0` to place it);
+   e. write the reading in study/vita-optimisation.md and HANDOFF.md.
 
 ## The PS Vita's speed: core 0 binds in the bench, core 1 in parts of the release
 
@@ -62,6 +78,12 @@ Ranked; none started.
    reverted for synchronisation problems in play). Earlier notes: GPU-lit draws held and sorted like the others, their
    light uniforms set only when the light changes; frozen draws in GPU memory once (70-80 % of
    a race's draws); copy_all in NEON; laps naming core 1's unexplained 6-9 ms (run22).
+   **fz, the other ways to lighten it** (study/vita-optimisation.md « Core 1 when 3D models
+   appear or change »), after 6's bench: the indices left out of the check when proven never
+   written (5 096 « changed » lines, all « indices same »: a proof to write, not assumed); a mesh
+   drawn several times a frame checked once (count first ❓); behind the fast-inaccuracy flag
+   with the owner's consent: a long-unchanged mesh checked one frame in K, or a 64-bit checksum
+   of the game's bytes (one stream read instead of two).
 7. Smaller: MGameGL +0x70 (0x1000e710 and its builders) for its other callers (exe 0x456f90,
    0x46c210); `gl_method_at`'s cost per call; course 2's step, +1.3 ms a frame ❓ (which
    function). Lever 4 stage B (the sprite pass's items) put off: only if the console shows it.
