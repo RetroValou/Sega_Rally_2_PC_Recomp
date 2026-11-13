@@ -186,7 +186,7 @@ def main() -> int:
           f"  vitaGL    {'extern/vitagl/install-gpuprof: [vgl] profile lines every 30 frames' if args.gpu_profile else 'extern/vitagl/install (scripts/setup_vita.py)' if (ROOT / 'extern/vitagl/install/lib/libvitaGL.a').is_file() else 'VitaSDK packages'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
-          f"  picture   {'enhanced: mipmaps, msaa 4x, anisotropic filtering, draw_far 150, lod_far 200, view_far 150 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
+          f"  picture   {'enhanced: mipmaps (bias -1.5), msaa 4x, anisotropic filtering, draw_far 150, lod_far 200, view_far 150 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"
           f"  game data ux0:data/sr2: games/Raw_Comparison's files")
     return 0

@@ -81,7 +81,7 @@ static void options_template(void)
           "# ckey_fix=1         0: the colour-keyed textures' dark halo at their edges, as before\n"
           "# mipmaps=" ENH_S("0", "2") "          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
           "# aniso=" ENH_S("0", "1") "            1: the textures' anisotropic filtering (sharper at a grazing angle)\n"
-          "# mip_bias=-10       their bias in tenths: lower is sharper (the blur further away)\n"
+          "# mip_bias=" ENH_S("-10", "-15") "       their bias in tenths: lower is sharper (the blur further away)\n"
           "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n"
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
           "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n"

@@ -138,12 +138,14 @@ static int mip_mode(void)
 /* `mip_bias` (hal_option, in tenths, -10 by default; « the
  * mipmaps blur too near »): the level of detail's bias in the drawing
  * programs (texture2D's third argument): -1.0 takes the next sharper level,
- * so the blur starts twice as far. No effect on a texture without mipmaps. */
+ * so the blur starts twice as far. No effect on a texture without mipmaps.
+ * The enhanced build: -15 (owner, 2026-11-13: « on the road far away it is a little
+ * blurred »): sharper far textures, a little more shimmer on fine patterns. */
 static float mip_bias(void)
 {
     static int b = 1000;
     if (b == 1000) {
-        b = hal_option("mip_bias", -10);
+        b = hal_option("mip_bias", SR2_ENH(-10, -15));
         b = b < -40 ? -40 : b > 40 ? 40 : b;
         fprintf(stderr, "[gfx] mipmaps' bias %.1f\n", b / 10.0);
     }

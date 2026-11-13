@@ -39,6 +39,7 @@ option of `options.txt`, which wins over the build's default:
 | Option | Default | `--enhanced` | What |
 |---|---|---|---|
 | `mipmaps` | 0 | 2 | the textures' smaller levels, trilinear: no shimmer far away |
+| `mip_bias` | -10 | -15 | the mipmaps' bias in tenths: lower is sharper far away (owner, 2026-11-13: the far road looked blurred), a little more shimmer on fine patterns |
 | `msaa` | 0 | 4 | the display's 4x multisampling: smooth edges |
 | `aniso` | 0 | 1 | anisotropic filtering: the road and walls sharp at a grazing angle (🔶 the sceGxm filter value, platform/vita/hal_vita.c `gl_host_tex_aniso`, not yet checked on the console) |
 | `draw_far` | 100 | 150 | the scenery drawn to 150 % of the game's distances (the game's fog and far plane still apply) |
