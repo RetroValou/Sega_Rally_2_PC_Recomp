@@ -1899,3 +1899,12 @@ draw all up alike; frames mean 11.43 → 11.99 ms, over 16.67 ms 5.9 → 8.1 %, 
 0.82 %. 🔶 The cores share the L2 cache: core 1 streaming ~1 MB a frame of cached writes evicts
 the game's data. Lessons: (1) vitaGL's copy is not `draw`'s cost; (2) large cached writes on
 core 1 slow core 0 through the shared L2 (to weigh before moving work between cores).
+
+## run39: the course's routines as Game HLE (2026-11-13) ✅
+
+sr2_diag.vpk 578ee478 (9288ed6: the course's drawing as Game HLE, 62 of 80; vsync off by
+default), options.txt without lines. Trace equal. Against run36 (frames under 100 ms): mean
+11.43 → 11.54 ms, core 0's draw 7.93 → 8.07, over 16.67 ms 5.9 → 6.4 %, over 20 ms 0.51 → 0.53 %;
+core 1 unchanged. The readable shims buy no speed (none was expected) and may cost ~0.1 ms
+(each method looked up by icall_fn4), at the edge of run-to-run noise. Kept: the base of the
+course's optimisation (a frozen, unchanged item's whole chain replayed).
