@@ -225,3 +225,18 @@ Left as they are:
   (Linux, Vita) now list src/hal/*.h for them. After a clean build: probe, menus, arcade_v2, arcade,
   SALU, champ10_1 traces and shots identical to the build before (traces/l16_* against lf_*; probe's
   f2100 identical too), gate 1.
+
+## run3: the leads and the limits on the console (2026-11-14) ✅
+
+av2_run3 (sr2_diag.vpk 63ecd3de, 3cdd4ac: the light snapshot 256, the depth sort native, the
+freeze's table 65 536, 16 GPU lights), traces equal to run2 over every step. Whole run: mean
+11.70 ms as run2, **over 16.67 ms 4.3 → 3.3 %, over 20 ms 1.67 → 0.80 %, p99 26.5 → 17.7 ms**.
+Medians a frame (ms), run1 / run2 / run3: town 14.24 / 13.84 / 13.88, its p90 17.37 / 17.00 /
+16.47, over 16.67 ms 15 / 11 / 8 %; the arcade's end over 16.67 ms 97 / 72 / 60 %; desert, mountain,
+snow within 0.1. Core 1 busy +0.1-0.3 ms a frame (what moved to it), its wait 0.12 → 0.09.
+Hot probe, town windows, own ms a frame: mesh_draw 0.92 → 0.56 (the town's heavy lit loops no
+longer on core 0: lead 1), nothing of the game's code up; the depth sort 0x46c510 0.15 → 0.15 (no
+gain visible on the console, though 37 k → 16.6 k instructions on the PC: its time is in the
+84-byte exchanges' memory, 🔶). So the gain is in the slow frames, where the heavy loops fell,
+not in the median. vitaGL's free VRAM 73 → 60 MB (lowest 57): more frozen meshes with GPU buffers
+of their own (the larger table). Next: run4, the same with 32 GPU lights (sr2_diag_l32.vpk).
