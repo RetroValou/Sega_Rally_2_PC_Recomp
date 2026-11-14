@@ -84,14 +84,8 @@ recomp_func_t recomp_lookup(uint32_t va)
     return sr2_lookup_any(va);
 }
 
-recomp_func_t sr2_lookup_shim(uint32_t va);          /* modules.c: win32hle's import shims */
-
 recomp_func_t recomp_lookup_import(uint32_t va)
 {
-#ifdef RECOMP_SHIM_BASE
-    if (va >= (uint32_t)(RECOMP_SHIM_BASE))   /* an import shim (PCR-43 sends those here first) */
-        return sr2_lookup_shim(va);
-#endif
     if (base != pref && va - pref < size)     /* a constant of the lift: preferred */
         return mod_lookup(va - pref + base);
     return NULL;

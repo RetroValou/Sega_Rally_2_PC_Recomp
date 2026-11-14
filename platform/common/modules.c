@@ -43,13 +43,6 @@ recomp_func_t sr2_lookup_any(uint32_t va)
     return f ? f : recomp_lookup_import(va);
 }
 
-/* win32hle's import shim at va (the host's recomp_lookup_import), for the modules: their own
- * recomp_lookup_import is the preferred-address one (module_glue.c) */
-recomp_func_t sr2_lookup_shim(uint32_t va)
-{
-    return recomp_lookup_import(va);
-}
-
 /* the modules whose lift has a function entry at preferred address va, by
  * name: "exe" below the DLLs' 0x10000000, else every loaded DLL whose
  * table has it (several when their preferred bases coincide and so do the

@@ -93,18 +93,24 @@ yet », and no platform beyond the Vita is a declared target.
   d3d_draw: the freeze lookup by the draw's place (70-82 % of lookups, exact; traces/bp_*). Next: the
   game's calls into the host (the call path), then the checksum check (performance-facts.md §4c).
   TODO « Ideas »: a frozen course item's chain short-circuited (core 0's largest lever, after the call path).
-  PCR-43 (imports resolved first): exact (oracle baselines), PC town −1.6 % instructions. Next: the
+  PCR-43 (imports resolved first) withdrawn (owner): run57 on the console no gain (+1.0 %, noise 0.5 %). Next: the
   freeze check's plan (performance-facts.md §4e): the model vertices' writers, a Vita audit build for
   the owner to play every course (study/wip.md: the approach is the writers, the same code on every course).
   First writers found (study/wip.md): most « changes » are freed memory reused (DLL unloads, heap frees:
   the freeze must forget those meshes), the real writers so far exe 0x482080 (UVs), exe 0x414840 (a
   3-vertex mesh every step), MGameGL 0x100189F0 (copies at loads), the fades. Vita packages on the card:
-  sr2_diag.vpk 82faa981, sr2.vpk 2aeb7561 (PCR-43, the lookup by place).
+  sr2_diag.vpk 82faa981, sr2.vpk 2aeb7561 (PCR-43, since withdrawn, the lookup by place).
   PCR-44 (hle_memory_freed) + the freeze's page generations: freed memory reused is a new mesh (needed
   before the per-frame check can go). Next: the real writers (exe 0x482080, 0x414840...) told to the freeze.
   run56 = run53 repeated (the old package): run-to-run noise ~0.5 %.
   The writers exe 0x482080 (gates' UVs) and 0x414840 (a 3-vertex mesh every step) tell the freeze
   (src/hle/exe/writers.c, 75/100): changes found late arcade_v2 14 → 10, champ10_1 29 → 21, SALU 2 → 0.
+  Two more (exe 0x484a50 morphs, 0x459610 UVs; 77/100): arcade_v2 → 8, arcade → 4. PCR-43 withdrawn
+  (exact baselines and fast traces re-checked without it). The Vita audit build: build_vita.py
+  --release --fast-inaccuracy --freeze-audit ([audit] lines in sr2.log) for the owner's years 2 and 3.
+  `fz_place=0` option: the lookup by place off (run57 +1 % on the console, to settle).
+  Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
+  a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock
@@ -430,6 +436,9 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
 
 ## What not to re-propose
 
+- PCR-43, host calls resolved first (the lifted indirect calls' shim range sent to the import lookup):
+  PC −1.6 % instructions, no gain on the console (run57 +1.0 % against run53, noise 0.5 %); withdrawn
+  by the owner (2026-11-14) as complex for a small gain (performance-facts.md §4d).
 - Skipping 0x47bed0's material sort (« the depth buffer orders the picture »): the trackside banners are
   layers in one plane (background, then text), the material order draws them right; unsorted, arcade's
   s11000 differs in 16 633 pixels (the banners, a magenta patch), for ~0.17 ms (2026-11-13, traces/nos_*).

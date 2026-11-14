@@ -126,13 +126,15 @@ cost is a few tenths of a ms; d3d_draw's whole is ~1.5 ms a Riviera frame, its r
   L2 traffic; a missed change ~2^-64, picture only: fast-inaccuracy), with the long-stable meshes
   checked less often and the risky ones every frame.
 
-## 4d. The game's calls into the host: imports resolved first (PCR-43, 2026-11-14) ✅ PC / 🔶 console
+## 4d. The game's calls into the host: imports resolved first (PCR-43, 2026-11-14) — withdrawn
 
-An indirect call to a host function (a Direct3D method of src/dx6, a Win32 shim) missed the lookup
-cache (host functions are never kept there) and searched the module tables, which always fail for
-it, before the import lookup. Now an address in the shims' range (≥ 0x7F000000, where no lifted
-code lies) goes to the import lookup at once. Exact: every oracle baseline matched by the exact
-build. PC town: the game thread −1.6 % instructions. Console: to bench.
+An indirect call to a host function (a Direct3D method, a Win32 shim) missed the lookup cache and
+searched the module tables before the import lookup; PCR-43 sent the shims' range (≥ 0x7F000000)
+to the import lookup at once. Exact (every oracle baseline). PC town: game thread −1.6 %
+instructions. Console, run57 (with the lookup by place) against run53: total +1.0 % (12.26 against
+12.13 ms, noise ~0.5 %), p99 19.42 against 19.16: no gain. **Withdrawn by the owner the same day**
+(a patch to pcrecomp and three companion changes for a gain too small to see on the console). A
+gain in PC instructions under ~2 % does not show on the Vita.
 
 ## 4e. The plan for the frozen copies' check (owner, 2026-11-14)
 
@@ -149,6 +151,12 @@ per-frame check becomes unnecessary (a slow round-robin check kept as a net):
    every change it finds (the mesh, its course, the frame, what changed, the writer when known);
    the owner plays every course of the game with it, and the log says whether any writer is
    missing (owner, 2026-11-14).
+   **Built** (2026-11-14): `scripts/build_vita.py --release --fast-inaccuracy --freeze-audit` (the
+   `AUDIT=1` flag, SR2_FREEZE_AUDIT; installed as the diagnostics app). The check always on; in
+   sr2.log one « [audit] change » line per mesh found changed (frame, course from the race block
+   [0x50b108]+0x54/+0x58, address, size, what changed), « [audit] notice » for the known writers,
+   « [audit] stage left » with each stage's count. Arcade and the first year are covered by the PC
+   scenarios; the owner plays years 2 and 3.
 
 ## 5. Traps met ✅
 

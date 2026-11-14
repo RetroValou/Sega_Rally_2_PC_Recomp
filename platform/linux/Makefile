@@ -34,11 +34,16 @@ override GUEST += $(FAST_DEF)
 ENHANCED ?= 0
 ENH_DEF := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED)
 override GUEST += $(ENH_DEF)
+# AUDIT=1 (with FAST=1; build_vita.py --freeze-audit): the freeze's audit, every change the
+# per-frame check finds written to the log as « [audit] » lines (src/dx6/d3d/freeze.c)
+AUDIT ?= 0
+AUDIT_DEF := $(if $(and $(filter 1,$(AUDIT)),$(filter 1,$(FAST))),-DSR2_FREEZE_AUDIT)
+override GUEST += $(AUDIT_DEF)
 # pcrecomp PCR-42 (lighter calls, exact): the guest's registers and flags in one structure (every
 # object), the guest memory's base in a local of each lifted function (with RECOMP_LOCAL_REGS), a
 # return to a rewritten address out of line. PCR42=0: without, for a comparison
 PCR42 ?= 1
-PCR42_DEF := $(if $(filter 1,$(PCR42)),-DRECOMP_CPU_STRUCT -DRECOMP_LOCAL_MEMBASE -DRECOMP_COLD_RET_JUMP) -DRECOMP_SHIM_BASE=0x7F000000u   # PCR-43: imports resolved first
+PCR42_DEF := $(if $(filter 1,$(PCR42)),-DRECOMP_CPU_STRUCT -DRECOMP_LOCAL_MEMBASE -DRECOMP_COLD_RET_JUMP)
 override GUEST += $(PCR42_DEF)
 # WORK=1: per-frame work counters as columns of the bench's bench.csv
 # (src/hal/work.h, SR2H_BENCH=1; TODO 4c); the Vita's BENCH=1 has them

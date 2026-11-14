@@ -26,3 +26,23 @@ static int hle_414840(void)
 #endif
     return 0;
 }
+
+/* exe:0x484a50 (a, b, t), thiscall ret 0xc: a key-framed mesh's vertices [this+0x10] made between
+ * two of its frames (a flag's or a banner's wave), every step: never frozen */
+static int hle_484a50(void)
+{
+#ifdef SR2_FREEZE_SCENERY
+    d3d_vertices_mobile(MEM32(g_ecx + 0x10));
+#endif
+    return 0;
+}
+
+/* exe:0x459610 (mesh, pairs), cdecl: the texture coordinates of the mesh's +0xc vertices (at [mesh])
+ * set from the pairs, every step for the animated ones: never frozen */
+static int hle_459610(void)
+{
+#ifdef SR2_FREEZE_SCENERY
+    d3d_vertices_mobile(MEM32(MEM32(g_esp + 4)));
+#endif
+    return 0;
+}

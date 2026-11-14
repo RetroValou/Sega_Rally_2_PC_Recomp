@@ -57,7 +57,13 @@ traces/wr_*): arcade_v2 14 → 10, arcade 8 → 6, SALU 2 → 0, champ10_1 29 �
 identical, gate 1. Left: the 16-vertex mesh (14 positions, 16 texture coordinates) at races' start
 and end (its writer not yet caught: the watch covered 8 bytes only), champ10_1's 20-, 50-, 120-vertex
 ones, and the whole meshes at loads (harmless, freed memory).
-**Next:** each kind's writer found (a hardware watchpoint on the PC at the logged address
+**Done (2026-11-14):** two more writers, exe 0x484a50 (a key-framed mesh blended every step: the
+16-vertex « 14 positions, 16 texture coordinates » change) and 0x459610 (texture coordinates from
+pairs), both never frozen (77 of 100). Changes found: arcade_v2 10 → 8, arcade 6 → 4. The audit
+build (AUDIT=1): over champ10_1 on the PC 8 changes left, by course: 10 (20 vertices all fields;
+208 whole), 14 (200 whole), 2 (171 whole), 3 (179 whole; 16 vertices UVs+positions; 12; a
+4-vertex UV-only). The whole ones are freed memory (harmless); the small ones' writers to find.
+ each kind's writer found (a hardware watchpoint on the PC at the logged address
 and frame), then the static search of every write through the models' vertex pointers (course.md,
 objects.md, mesh.md: a type-0xa mesh's vertices at [mesh], count +0xc), then the Vita audit build
 (a build flag of its own: the full check kept, every change logged with its mesh, course, frame and

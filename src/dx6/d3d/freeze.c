@@ -79,7 +79,8 @@ void hle_memory_freed(uint32_t va, uint32_t bytes)
     for (uint32_t p = p0; p <= p1; p++)
         fz_pg[fz_pg_slot(p)]++;
 }
-static uint32_t fz_mobile[256];
+#define FZ_MOBILE 1024u                         /* a power of two */
+static uint32_t fz_mobile[FZ_MOBILE];
 static int fz_is_mobile(uint32_t v);
 static inline uint32_t fz_pages(uint32_t lo, uint32_t n)
 {
@@ -463,11 +464,39 @@ static void fz_reset_job(const void *data)       /* the render thread: every cop
     fz_bytes = 0;
 }
 
+#ifdef SR2_FREEZE_AUDIT
+/* The audit build (`AUDIT=1`, build_vita.py --freeze-audit; owner, 2026-11-14: the owner plays
+ * every course with it): the per-frame check always on, and every change it finds written to the
+ * log as an « [audit] » line, with the course, the frame, the mesh and what changed, so that a
+ * writer of model vertices not yet told to the freeze (docs/game/hle/exe/writers.md) shows on
+ * whichever course it runs. The course: the race block [0x50b108]'s +0x54 and +0x58
+ * (docs/game/address-map.md). At most FA_MAX lines. */
+#define FA_MAX 20000u
+static uint32_t fa_lines, fa_stage_changes;
+static void fa_course(uint32_t *a, uint32_t *b)
+{
+    const uint32_t *rb = (const uint32_t *)hle_ptr(0x50B108u);
+    const uint32_t blk = rb ? *rb : 0;
+    const uint32_t *f = blk ? (const uint32_t *)hle_ptr(blk + 0x54u) : NULL;
+    *a = f ? f[0] : 0xFFFFFFFFu, *b = f ? f[1] : 0xFFFFFFFFu;
+}
+#define FA_LOG(...) do { if (fa_lines < FA_MAX) { fa_lines++; fprintf(stderr, __VA_ARGS__); } } while (0)
+#endif
+
 static void fz_reset(void)                       /* the game's thread: a stage load */
 {
     d3d_fade_flush_why(0, 0xFFFFFFFFu, 6);
     if (fz_next == 1)
         return;
+#ifdef SR2_FREEZE_AUDIT
+    {
+        uint32_t ca, cb;
+        fa_course(&ca, &cb);
+        FA_LOG("[audit] stage left at frame %u (course %d/%d): %u changes found; %u meshes made new by a free so far\n",
+               fz_frame, (int)ca, (int)cb, fa_stage_changes, fz_pg_new);
+        fa_stage_changes = 0;
+    }
+#endif
     /* the render thread's jobs queued so far carried out first: they compare frozen copies
      * with guest memory (and make fades from it) a frame late, and a stage change frees that
      * memory right after (VirtualFree: PROT_NONE on the PC, a crash under perf's slower
@@ -476,6 +505,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
     memset(fz_tab, 0, FZ_TAB * sizeof *fz_tab);
     memset(fz_src, 0, FZ_SRC * sizeof *fz_src);
     memset(fz_fade, 0, FZ_FADE * sizeof *fz_fade);
+    memset(fz_mobile, 0, sizeof fz_mobile);     /* a stage's addresses are reused by the next */
     fz_next = 1;
     fz_epoch = fz_epoch % 0x3FFFu + 1;
     const uint8_t none = 0;
@@ -598,7 +628,10 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
      * the same entry the probe would find (an entry's key is unique in the table), else the probe
      * as before. The place: fz_prefetch_next's count of this frame's draws so far (d). */
     const uint32_t place = fz_seq_n - 1, cur = fz_frame & 1;
-    if (place + 1 < FZ_SEQ && fz_seq[cur ^ 1][place].hit) {
+    static int by_place = -1;                   /* `fz_place=0`: the probe alone (run57: +1 % on the console) */
+    if (by_place < 0)
+        by_place = hal_option("fz_place", 1) != 0;
+    if (by_place && place + 1 < FZ_SEQ && fz_seq[cur ^ 1][place].hit) {
         fz_ent *t = &fz_tab[fz_seq[cur ^ 1][place].hit - 1];
         if (t->used && t->v == verts && t->vb == vb && t->i == idx && t->ib == ib)
             e = t, fz_by_place++;
@@ -618,7 +651,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
     if (place + 1 < FZ_SEQ)                     /* the slot this place found (or takes, below) */
         fz_seq[cur][place].hit = e ? (uint32_t)(e - fz_tab) + 1 : spare ? (uint32_t)(spare - fz_tab) + 1 : 0;
-    if (fz_mobile[(verts * 2654435761u) >> 24] && fz_is_mobile(verts))
+    if (fz_mobile[(verts * 2654435761u) >> 22] && fz_is_mobile(verts))
         lit_banned = 1;                         /* rewritten every step by the game (d3d_vertices_mobile) */
     const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
     if (e && e->pg != pg) {                     /* its memory freed since: another mesh at the same place */
@@ -760,7 +793,11 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
      * shared L2, performance-facts.md §2): never checked, a changed mesh drawn as it was frozen */
     static int check = -1;
     if (check < 0) {
+#ifdef SR2_FREEZE_AUDIT
+        check = 1;                              /* the audit build: always checked */
+#else
         check = hal_option("fz_check", 1) != 0;
+#endif
         if (!check)
             fprintf(stderr, "[freeze] fz_check=0: the frozen copies are not checked (a measurement only)\n");
     }
@@ -774,6 +811,23 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
             WORK_R_ADD(WR_FZ_CMP_BYTES, vb + ib);
             return c;
         }
+#ifdef SR2_FREEZE_AUDIT
+        if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch) {
+            uint32_t ca, cb, np = 0, nc = 0, nt = 0;
+            fa_course(&ca, &cb);
+            fa_stage_changes++;
+            if (j->stride == 32) {
+                for (size_t o = 0; o < vb; o += 32) {
+                    np += memcmp(c + o, gv + o, 12) != 0;
+                    nc += memcmp(c + o + 16, gv + o + 16, 8) != 0;
+                    nt += memcmp(c + o + 24, gv + o + 24, 8) != 0;
+                }
+            }
+            FA_LOG("[audit] change at frame %u, course %d/%d: %u bytes of vertices at 0x%08x (stride %u, %u indices at 0x%08x): positions %u, colours %u, texture coordinates %u; indices %s\n",
+                   fz_frame, (int)ca, (int)cb, (uint32_t)vb, j->fz_v, (uint32_t)j->stride, (uint32_t)(ib / 2), j->fz_i,
+                   np, nc, nt, same_i ? "same" : "changed");
+        }
+#endif
         if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
             const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
             uint32_t np = 0, nc = 0, nt = 0;
@@ -855,12 +909,12 @@ void d3d_fade_hint(uint32_t verts, uint32_t n)
  * d3d_vertices_written: a writer is about to rewrite [lo, lo + bytes) (exe 0x482080, a gate's
  * texture coordinates): its pages' generations raised, so a mesh there is taken as new at its next
  * draw (sent whole, frozen again three draws later) instead of drawn a frame from its old copy.
- * d3d_vertices_mobile: the mesh whose vertices start at v is rewritten every step (exe 0x414840):
- * never frozen. */
+ * d3d_vertices_mobile: the mesh whose vertices start at v is rewritten every step (exe 0x414840,
+ * 0x484a50, 0x459610): never frozen; forgotten at a stage load. */
 #ifdef SR2_FAST_INACCURACY
 static int fz_is_mobile(uint32_t v)
 {
-    for (uint32_t k = (v * 2654435761u) >> 24, p = 0; p < 256; p++, k = (k + 1) & 255) {
+    for (uint32_t k = (v * 2654435761u) >> 22, p = 0; p < FZ_MOBILE; p++, k = (k + 1) & (FZ_MOBILE - 1)) {
         if (fz_mobile[k] == v)
             return 1;
         if (!fz_mobile[k])
@@ -873,6 +927,9 @@ static int fz_is_mobile(uint32_t v)
 void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 {
 #ifdef SR2_FAST_INACCURACY
+#ifdef SR2_FREEZE_AUDIT
+    FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten (a known writer)\n", fz_frame, bytes, lo);
+#endif
     hle_memory_freed(lo, bytes);
 #else
     (void)lo, (void)bytes;
@@ -884,11 +941,17 @@ void d3d_vertices_mobile(uint32_t v)
 #ifdef SR2_FAST_INACCURACY
     if (!v || fz_is_mobile(v))
         return;
-    for (uint32_t k = (v * 2654435761u) >> 24, p = 0; p < 256; p++, k = (k + 1) & 255)
+    for (uint32_t k = (v * 2654435761u) >> 22, p = 0; p < FZ_MOBILE; p++, k = (k + 1) & (FZ_MOBILE - 1))
         if (!fz_mobile[k]) {
             fz_mobile[k] = v;
+#ifdef SR2_FREEZE_AUDIT
+            FA_LOG("[audit] notice at frame %u: the mesh at 0x%08x rewritten every step (a known writer)\n", fz_frame, v);
+#endif
             return;
         }
+    static int said;
+    if (!said++)
+        fprintf(stderr, "[freeze] limit reached: more than %u meshes rewritten every step (FZ_MOBILE): the others left to the check\n", FZ_MOBILE);
 #else
     (void)v;
 #endif

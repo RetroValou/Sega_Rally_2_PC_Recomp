@@ -110,6 +110,8 @@ static const hle_entry hle_table[] = {
     {0x0046C510u, hle_46c510, sub_0046C510},
     {0x00482080u, hle_482080, sub_00482080},
     {0x00414840u, hle_414840, sub_00414840},
+    {0x00484A50u, hle_484a50, sub_00484A50},
+    {0x00459610u, hle_459610, sub_00459610},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")

@@ -1,4 +1,4 @@
-# Two writers of model vertices (exe)
+# Writers of model vertices (exe)
 
 What the routines compute ([how to read these pages](../README.md)). Found 2026-11-14 under gdb
 (hardware watchpoints on the meshes the freeze found changed, study/wip.md); read on the patched
@@ -24,7 +24,24 @@ the specular from `[0x4d3a50]`; then the 3D device's push, translate (`this + 0x
 scale, the sphere test, the mesh drawn by 0x46d050 when visible, pop. Under the step's tasks
 (0x414e40), every step (15 956 writes to step 8 000 of champ10_1); its first fill by 0x414be0.
 
-**The shims** (src/hle/exe/writers.c): 0x482080 raises the freeze's page generations over the
+## `exe:0x484a50` — `morph_blend`
+
+**Computes** ✅ (capstone listing; its writes seen under gdb) — `(a, b, t)`, thiscall, `ret 0xc`: a
+key-framed mesh (`this`: `+0` its vertex count, `+0xc` its frames' table, `+0x10` the output
+vertices, 32 bytes each): for each vertex, the frames `a` and `b`'s positions blended by `t`
+(0x46b730's difference, 0x46b7e0's scale, added) into the output. From 0x484ae0 (the frame and its
+fraction from a time), under the course objects' loop (0x459440 from 0x47b030), every step from the
+race's start: a 16-vertex mesh of arcade_v2 rewritten 46 times a step, its contents changed only
+around the start and the finish (the freeze's « 14 positions, 16 texture coordinates » changes).
+
+## `exe:0x459610` — `mesh_uv_set`
+
+**Computes** ✅ (capstone listing 0x459610-0x459637) — `(mesh, pairs)`, cdecl: for each of `mesh`'s
+`[mesh + 0xc]` vertices (32 bytes each from `[mesh]`), the words +0x18 and +0x1c from the next pair.
+From 0x459440 with 0x484a50 (the same objects).
+
+**The shims** (src/hle/exe/writers.c): 0x484a50 and 0x459610 mark their mesh never frozen as
+0x414840's; 0x482080 raises the freeze's page generations over the
 vertices it is about to rewrite (d3d_vertices_written: the mesh is sent whole at its next draw,
 frozen again three draws later, no frame drawn from the old copy); 0x414840 marks its mesh never
 frozen (d3d_vertices_mobile). Both read only what the lifted code reads and decline.

@@ -64,6 +64,10 @@ GHLE_DEF := $(if $(filter 1,$(FAST)),-DSR2_GAME_HLE)
 # Not in the lift: the HLE objects and the host's files only
 ENHANCED ?= 0
 ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED)
+# AUDIT=1 (with FAST=1; build_vita.py --freeze-audit): the freeze's audit, every change the
+# per-frame check finds written to the log as « [audit] » lines (src/dx6/d3d/freeze.c)
+AUDIT ?= 0
+AUDIT_DEF := $(if $(and $(filter 1,$(AUDIT)),$(filter 1,$(FAST))),-DSR2_FREEZE_AUDIT)
 # the lift includes game_hle.h only; the HLE objects the rest (src/hle README « Files »)
 GHLE_LIFT_H := $(ROOT)/src/hle/game_hle.h
 GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h $(ROOT)/src/hal/work.h
@@ -94,7 +98,7 @@ GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
 # object that includes recomp_types.h), the guest memory's base in a local of each lifted
 # function, a return to a rewritten address out of line. PCR42=0: without, for a comparison
 PCR42 ?= 1
-PCR42_DEF := $(if $(filter 1,$(PCR42)),-DRECOMP_CPU_STRUCT -DRECOMP_LOCAL_MEMBASE -DRECOMP_COLD_RET_JUMP) -DRECOMP_SHIM_BASE=0x7F000000u   # PCR-43: imports resolved first
+PCR42_DEF := $(if $(filter 1,$(PCR42)),-DRECOMP_CPU_STRUCT -DRECOMP_LOCAL_MEMBASE -DRECOMP_COLD_RET_JUMP)
 GUEST   += $(PCR42_DEF)
 # the lift only: no errno from sqrt & co (same results, no check-and-call around vsqrt)
 LIFTFP  := $(FP) -fno-math-errno
@@ -136,7 +140,7 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := $(PCR42_DEF) $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(ENH_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
+INC      := $(PCR42_DEF) $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(ENH_DEF) $(AUDIT_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o \

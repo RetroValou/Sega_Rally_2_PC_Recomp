@@ -134,6 +134,8 @@ def main() -> int:
     ap.add_argument("--gpu-profile", action="store_true",
                     help="with --diagnostics: vitaGL's own profile (HAVE_PROFILING) in sr2.log as [vgl] lines; "
                          "its own folder (_gpu)")
+    ap.add_argument("--freeze-audit", action="store_true",
+                    help="with --fast-inaccuracy: every change the freeze's check finds logged as [audit] lines in sr2.log (AUDIT=1)")
     ap.add_argument("--no-setup", action="store_true", help="do not run scripts/setup_vita.py first")
     ap.add_argument("--relift", action="store_true", help="lift every module again")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
@@ -162,8 +164,12 @@ def main() -> int:
         folder, kind = folder + "_gpu", kind + " gpu"
     if args.enhanced:
         folder, kind = folder + "_enh", kind + " enhanced"
+    if args.freeze_audit:
+        if not args.fast_inaccuracy:
+            sys.exit("[build_vita] --freeze-audit goes with --fast-inaccuracy (the freeze is a fast build's)")
+        folder, kind = folder + "_audit", kind + " audit"
     out = ROOT / "build" / folder
-    measures = args.diagnostics or args.hotprobe or args.bench or args.gpu_profile
+    measures = args.diagnostics or args.hotprobe or args.bench or args.gpu_profile or args.freeze_audit
     app = ("enhanced diagnostics" if args.enhanced else "diagnostics") if measures else "release"
     title_id, title, vpk_name = (APP_DIAG_ENHANCED if args.enhanced else APP_DIAGNOSTICS) if measures else APP_RELEASE
 
@@ -176,7 +182,7 @@ def main() -> int:
     make = ["make", "-C", ROOT / "platform" / "vita", f"-j{args.jobs}", f"VITASDK={args.vitasdk}",
             f"OUT={out}", f"TITLE_ID={title_id}", f"TITLE={title}", f"KIND={kind}",
             f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
-            f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}",
+            f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}", f"AUDIT={1 if args.freeze_audit else 0}",
             f"LTO={1 if args.release else 0}", f"GPUPROF={1 if args.gpu_profile else 0}",
             f"ENHANCED={1 if args.enhanced else 0}"]
     run(make)

@@ -1387,3 +1387,39 @@ declines = "always (a notice only)"
 check    = "declines: the lifted code runs; fast traces and shots to compare"
 weight   = "every step"
 gain     = "no time: its frames drawn from an old frozen copy avoided"
+
+[[routine]]
+key      = "exe_484a50"
+va       = 0x484a50
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "morph_blend"
+what     = "a key-framed mesh's vertices blended between two frames every step: marked never frozen, then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every step, per animated object"
+gain     = "no time: its frames drawn from an old frozen copy avoided"
+
+[[routine]]
+key      = "exe_459610"
+va       = 0x459610
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "mesh_uv_set"
+what     = "a mesh's texture coordinates set from pairs (the animated objects): marked never frozen, then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every step, per animated object"
+gain     = "no time: its frames drawn from an old frozen copy avoided"
