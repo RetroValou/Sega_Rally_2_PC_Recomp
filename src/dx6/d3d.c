@@ -520,6 +520,7 @@ typedef struct {
     uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
 #ifdef SR2_FREEZE_AUDIT
     uint32_t fz_pg;                     /* the audit: the pages' generations at the draw (freeze.c fz_pages) */
+    uint32_t fz_dbg, fz_verts, fz_vfrom; /* the audit: light at the decision, the draw's vertices, where they were read */
 #endif
     d3d_vgen gen;                       /* d3d_draw_gen: the vertices made here from the job's payload (nv x stride) */
     float vx, vy, vw, vh, clip[4];
@@ -918,6 +919,9 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     WORK_LAP(WK_D_FZ_NS, tw);
     PHASE(WK_PH_D_FADE);
     j->fz_i = idx, j->fz_epoch = fz_epoch;
+#ifdef SR2_FREEZE_AUDIT
+    j->fz_dbg = (j->light != 0) | (dl.on && verts >= dl.lo && verts < dl.hi) << 1, j->fz_verts = verts, j->fz_vfrom = vfrom;
+#endif
     j->fd_apply = 0;
     const int in_dl = dl.on && verts >= dl.lo && verts + vbytes <= dl.hi && !((verts - dl.lo) & 31);
     if (fd_n && j->stride == 32 && in_dl) {    /* MGameGL's lit path's output: a copy of its source, which may carry
@@ -1023,6 +1027,12 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     if (j->light && vfrom == verts && !light_still(buf + head, verts, vbytes)) {
         const uint32_t none = 0;
         memcpy(buf + offsetof(draw_job, light), &none, sizeof none);
+#ifdef SR2_FAST_INACCURACY
+        if (j->fz_mode) {                       /* not its source's copy: nothing kept under the source's key */
+            memcpy(buf + offsetof(draw_job, fz_mode), &none, sizeof none);
+            fz_src_ban(j->fz_v);
+        }
+#endif
     }
     WORK_LAP(WK_D_LSTILL_NS, tw);
     hal_gfx_job_done();

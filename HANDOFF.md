@@ -110,8 +110,11 @@ yet », and no platform beyond the Vita is a declared target.
   --release --fast-inaccuracy --freeze-audit ([audit] lines in sr2.log) for the owner's years 2 and 3.
   The lookup by place withdrawn (owner: the course's scenery frozen as a whole is the stronger lever).
   Owner's Vita audit of years 2-3: no new writer (study/wip.md); the podium's Champagn 0x10004720 and
-  0x10006f20 now notices (79/100, a new HLE module Champagn). Next: confirm the 12-vertex whole change
-  (course 3) is freed memory, then drop the per-frame check (a slow round-robin net).
+  0x10006f20 now notices (79/100, a new HLE module Champagn). Then 0 changes left on the PC audit
+  (arcade_v2, arcade, champ10_1): the starter's MGameGL 0x10003fb0 (80/100; mobile marks are page
+  ranges), decommits told by PCR-44, and a freeze defect fixed (a lit draw whose output array was
+  refilled kept another mesh's bytes under its source's key: a one-frame wrong mesh, a likely cause
+  of the console's deformed polygons). Next: the owner's Vita audit again, then drop the check.
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).

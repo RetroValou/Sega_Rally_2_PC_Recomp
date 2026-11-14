@@ -22,7 +22,7 @@ static int hle_482080(void)
 static int hle_414840(void)
 {
 #ifdef SR2_FREEZE_SCENERY
-    d3d_vertices_mobile(MEM32(MEM32(MEM32(g_esp + 4))));
+    d3d_vertices_mobile(MEM32(MEM32(MEM32(g_esp + 4))), 3u * 32u);
 #endif
     return 0;
 }
@@ -32,7 +32,7 @@ static int hle_414840(void)
 static int hle_484a50(void)
 {
 #ifdef SR2_FREEZE_SCENERY
-    d3d_vertices_mobile(MEM32(g_ecx + 0x10));
+    d3d_vertices_mobile(MEM32(g_ecx + 0x10), MEM32(g_ecx) * 32u);
 #endif
     return 0;
 }
@@ -42,7 +42,10 @@ static int hle_484a50(void)
 static int hle_459610(void)
 {
 #ifdef SR2_FREEZE_SCENERY
-    d3d_vertices_mobile(MEM32(MEM32(g_esp + 4)));
+    {
+        const uint32_t mesh = MEM32(g_esp + 4);
+        d3d_vertices_mobile(MEM32(mesh), MEM32(mesh + 0xC) * 32u);
+    }
 #endif
     return 0;
 }

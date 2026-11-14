@@ -1,28 +1,32 @@
 --- a/runtime/win32hle/guest_mem.c
 +++ b/runtime/win32hle/guest_mem.c
-@@ -41,6 +41,12 @@
+@@ -41,6 +41,14 @@
  #define MAGIC 0x48454150u    /* 'HEAP' */
  #define GRAN  0x10000u       /* the reservation unit */
  
 +/* PCR-44: guest memory given back (a heap block freed, a reservation released:
 + * VirtualFree, a module unloaded, a view unmapped), after the fact; a host
 + * that keeps something keyed on guest addresses (a cache of the guest's
-+ * vertex data) forgets what lay there. Weak: nothing by default. */
++ * vertex data) forgets what lay there. Also a decommit (hle_vm_zero: the
++ * range reads as zero, no store a watchpoint would see). Weak: nothing by
++ * default. */
 +__attribute__((weak)) void hle_memory_freed(uint32_t va, uint32_t bytes) { (void)va; (void)bytes; }
 +
  #ifdef HLE_FLAT
  /* ================================================================ flat */
  
-@@ -53,7 +59,7 @@
+@@ -53,8 +61,8 @@
      if (va && (uint32_t)(uintptr_t)p != (va & ~0xFFFFu)) { munmap(p, size); return 0; }
      return (uint32_t)(uintptr_t)p;
  }
 -void hle_vm_release(uint32_t va, uint32_t size) { munmap((void *)(uintptr_t)va, size); }
+-void hle_vm_zero(uint32_t va, uint32_t size)    { madvise((void *)(uintptr_t)va, size, MADV_DONTNEED); }
 +void hle_vm_release(uint32_t va, uint32_t size) { munmap((void *)(uintptr_t)va, size); hle_memory_freed(va, size); }
- void hle_vm_zero(uint32_t va, uint32_t size)    { madvise((void *)(uintptr_t)va, size, MADV_DONTNEED); }
++void hle_vm_zero(uint32_t va, uint32_t size)    { madvise((void *)(uintptr_t)va, size, MADV_DONTNEED); hle_memory_freed(va, size); }
  
  void *hle_heap_alloc(uint32_t n, int zero) {
-@@ -66,7 +72,9 @@
+     uint8_t *p = (uint8_t *)(zero ? calloc(1, (size_t)n + HDR) : malloc((size_t)n + HDR));
+@@ -66,7 +74,9 @@
      if (!u) return;
      if (!hle_heap_ok(u)) { fprintf(stderr, "[win32hle] free of a block this heap did not hand out: %p\n", u); return; }
      ((uint32_t *)((uint8_t *)u - HDR))[1] = 0;
@@ -32,7 +36,7 @@
  }
  void *hle_heap_realloc(void *u, uint32_t n, int zero) {
      if (!u) return hle_heap_alloc(n, zero);
-@@ -250,10 +258,10 @@
+@@ -250,10 +260,10 @@
      }
  }
  void hle_vm_release(uint32_t va, uint32_t size) {
@@ -44,7 +48,20 @@
  }
  
  /* Decommit: the range reads as zero when touched again. Whole host pages are
-@@ -329,11 +337,13 @@
+@@ -261,10 +271,11 @@
+ void hle_vm_zero(uint32_t va, uint32_t size) {
+     uint64_t lo = va, hi = (uint64_t)va + size;
+     uint64_t plo = (lo + g_host_page - 1) & ~(uint64_t)(g_host_page - 1), phi = hi & ~(uint64_t)(g_host_page - 1);
+-    if (plo >= phi) { memset(host(va), 0, size); return; }
++    if (plo >= phi) { memset(host(va), 0, size); hle_memory_freed(va, size); return; }
+     memset(host((uint32_t)lo), 0, (size_t)(plo - lo));
+     remap((uint32_t)plo, phi - plo, PROT_READ | PROT_WRITE);
+     memset(host((uint32_t)phi), 0, (size_t)(hi - phi));
++    hle_memory_freed(va, size);
+ }
+ 
+ /* ---- the heap ----
+@@ -329,11 +340,13 @@
      if (!hle_heap_ok(u)) { fprintf(stderr, "[win32hle] free of a block this heap did not hand out: %p\n", u); return; }
      uint32_t *h = (uint32_t *)u - 4;
      uint32_t va = hle_va(h);

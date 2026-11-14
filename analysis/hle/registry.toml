@@ -1459,3 +1459,21 @@ declines = "always (a notice only)"
 check    = "declines: the lifted code runs; fast traces and shots to compare"
 weight   = "every step of the podium, per figure"
 gain     = "no time: its frames drawn from an old frozen copy avoided"
+
+[[routine]]
+key      = "MGameGL_10003fb0"
+va       = 0x10003fb0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/writers.c"
+spec     = "MGameGL/writers.md"
+name     = "mesh_compose"
+what     = "the starter's figure: its meshes' vertices made from a transformed array every step: marked never frozen, then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every step of a race"
+gain     = "no time: its frames drawn from an old frozen copy avoided"

@@ -161,6 +161,11 @@ per-frame check becomes unnecessary (a slow round-robin check kept as a net):
    [0x50b108]+0x54/+0x58, address, size, what changed), « [audit] notice » for the known writers,
    « [audit] stage left » with each stage's count. Arcade and the first year are covered by the PC
    scenarios; the owner plays years 2 and 3.
+   **Results (2026-11-14):** the owner's years 2 and 3 on the Vita: no new writer; then on the PC
+   every change explained (two podium writers in Champagn, the starter's MGameGL 0x10003fb0,
+   decommits, and a freeze defect on lit draws whose output array was refilled): 0 changes left
+   over arcade_v2, arcade and champ10_1 (study/wip.md). Next: the owner's audit again on the
+   console, then the per-frame check dropped behind a slow round-robin net.
 
 ## 5. Traps met ✅
 

@@ -1,0 +1,3 @@
+# arcade to 11560 (2026-11-14: the freeze audit's small whole mesh, watched under gdb)
+include ../arcade.txt
+11560 quit

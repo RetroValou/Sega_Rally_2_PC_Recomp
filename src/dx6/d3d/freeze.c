@@ -78,9 +78,20 @@ void hle_memory_freed(uint32_t va, uint32_t bytes)
     for (uint32_t p = p0; p <= p1; p++)
         fz_pg[fz_pg_slot(p)]++;
 }
-#define FZ_MOBILE 1024u                         /* a power of two */
-static uint32_t fz_mobile[FZ_MOBILE];
-static int fz_is_mobile(uint32_t v);
+/* the pages the game rewrites every step (d3d_vertices_mobile): one bit per 4 KB page of the
+ * 32-bit guest space (128 KB); a mesh touching one is never frozen (its neighbours on the same
+ * page with it: copied as before). Cleared at a stage load. */
+static uint32_t fz_mobile[1u << 15];
+static uint32_t fz_mobile_n;                    /* bits set since the stage's load */
+static inline int fz_is_mobile(uint32_t v, uint32_t n)
+{
+    if (!fz_mobile_n || !n)
+        return 0;
+    for (uint32_t p = v >> 12, e = (uint32_t)(((uint64_t)v + n - 1) >> 12); p <= e; p++)
+        if (fz_mobile[p >> 5] >> (p & 31) & 1)
+            return 1;
+    return 0;
+}
 static inline uint32_t fz_pages(uint32_t lo, uint32_t n)
 {
     uint32_t sum = fz_pg_all;
@@ -345,6 +356,9 @@ typedef struct {                                /* the render thread */
     uint32_t ckey, cbytes, cver;                /* cver: its version, for the platform's GPU copy (plan 2b) */
     uint32_t ccap;                              /* cv's allocation in bytes (kept when its colours go stale) */
     uint8_t cuv;                                /* uv_inside's verdict on the copy */
+#ifdef SR2_FREEZE_AUDIT
+    uint32_t kept_frame, kept_epoch;            /* the audit: when the copy was taken */
+#endif
 } fz_store_t;
 static fz_store_t *fz_store;
 static size_t fz_bytes, fz_conv_bytes;
@@ -372,6 +386,26 @@ static int fz_src_banned(uint32_t a, uint32_t vb)
     }
     fz_over.src++;
     return 1;                                   /* the table crowded: not frozen */
+}
+
+/* a lit source whose output was found not to be its copy (d3d.c, light_still failed: another
+ * writer refilled the output array): never frozen from then on, as a refilled buffer. Its draw
+ * must not keep its bytes under the source's key (2026-11-14: a kept copy of another mesh, drawn
+ * for that key until the check caught it a frame later: arcade step 11543, a 12-vertex mesh) */
+static void fz_src_ban(uint32_t a)
+{
+    uint32_t k = (a * 2654435761u >> 13) & (FZ_SRC - 1);
+    for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_SRC - 1)) {
+        if (!fz_src[k].used || fz_src[k].a == a) {
+            if (!fz_src[k].banned)
+                fz_stat.banned++;
+            if (!fz_src[k].used)
+                fz_src[k].vb = 0;
+            fz_src[k].used = 1, fz_src[k].a = a, fz_src[k].banned = 1;
+            return;
+        }
+    }
+    fz_over.src++;
 }
 
 static int freeze_on(void)
@@ -524,7 +558,8 @@ static void fz_reset(void)                       /* the game's thread: a stage l
     memset(fz_tab, 0, FZ_TAB * sizeof *fz_tab);
     memset(fz_src, 0, FZ_SRC * sizeof *fz_src);
     memset(fz_fade, 0, FZ_FADE * sizeof *fz_fade);
-    memset(fz_mobile, 0, sizeof fz_mobile);     /* a stage's addresses are reused by the next */
+    if (fz_mobile_n)                            /* a stage's addresses are reused by the next */
+        memset(fz_mobile, 0, sizeof fz_mobile), fz_mobile_n = 0;
     fz_next = 1;
     fz_epoch = fz_epoch % 0x3FFFu + 1;
     const uint8_t none = 0;
@@ -653,7 +688,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
             spare = t;
     }
     WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
-    if (fz_mobile[(verts * 2654435761u) >> 22] && fz_is_mobile(verts))
+    if (fz_is_mobile(verts, vb))
         lit_banned = 1;                         /* rewritten every step by the game (d3d_vertices_mobile) */
     const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
 #ifdef SR2_FREEZE_AUDIT
@@ -771,6 +806,20 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
             fz_bytes -= fz_store[j->fz_id].vb + fz_store[j->fz_id].ib, free(fz_store[j->fz_id].raw);
         fz_store[j->fz_id].raw = c, fz_store[j->fz_id].vb = (uint32_t)vb, fz_store[j->fz_id].ib = (uint32_t)ib;
         fz_store[j->fz_id].v = j->fz_v, fz_store[j->fz_id].i = j->fz_i;
+#ifdef SR2_FREEZE_AUDIT
+        fz_store[j->fz_id].kept_frame = fz_frame, fz_store[j->fz_id].kept_epoch = j->fz_epoch;
+        if (memcmp(c, hle_ptr(j->fz_v), vb) || (ib && memcmp(c + vb, hle_ptr(j->fz_i), ib)))
+            FA_LOG("[audit] id %u kept at frame %u: the draw's bytes are not the guest's at 0x%08x (%u vertices, light %u, mode %u)\n",
+                   j->fz_id, fz_frame, j->fz_v, (uint32_t)j->nv, (uint32_t)(j->light != 0), (uint32_t)j->fz_mode);
+        if (memcmp(c, hle_ptr(j->fz_v), vb)) {
+            const uint32_t *x = (const uint32_t *)(const void *)c, *g = (const uint32_t *)hle_ptr(j->fz_v);
+            FA_LOG("[audit]   at the decision: light %u, in the lit output %u, verts 0x%08x read from 0x%08x, fade %u\n", j->fz_dbg & 1, (j->fz_dbg >> 1) & 1,
+                   j->fz_verts, j->fz_vfrom, (uint32_t)j->fd_apply);
+            FA_LOG("[audit]   drawn %08x %08x %08x %08x %08x %08x %08x %08x\n", x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);
+            FA_LOG("[audit]   guest %08x %08x %08x %08x %08x %08x %08x %08x (pages %u at the draw, %u now)\n", g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7],
+                   j->fz_pg, fz_pages(j->fz_v, vb) + fz_pages(j->fz_i, ib) * 3u);
+        }
+#endif
         fz_bytes += vb + ib;
         WORK_R_NS(WR_FZ_KEEP_NS, t_keep);
         return raw;
@@ -828,6 +877,11 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
                     nt += memcmp(c + o + 24, gv + o + 24, 8) != 0;
                 }
             }
+            FA_LOG("[audit] id %u: kept at frame %u (epoch %u), this draw's epoch %u, now %u\n", j->fz_id,
+                   fz_store[j->fz_id].kept_frame, fz_store[j->fz_id].kept_epoch, j->fz_epoch, fz_epoch);
+            if (fz_store[j->fz_id].v != j->fz_v || fz_store[j->fz_id].i != j->fz_i)
+                FA_LOG("[audit] id %u: its kept copy is of 0x%08x/0x%08x, the draw's 0x%08x/0x%08x (epoch %u, now %u)\n", j->fz_id,
+                       fz_store[j->fz_id].v, fz_store[j->fz_id].i, j->fz_v, j->fz_i, j->fz_epoch, fz_epoch);
             FA_LOG("[audit] %s at frame %u (step %u), course %d/%d: %u bytes of vertices at 0x%08x (stride %u, %u indices at 0x%08x): positions %u, colours %u, texture coordinates %u; indices %s\n",
                    fa_noticed(j->fz_v, (uint32_t)vb) ? "known change (after a notice)"
                    : fz_pages(j->fz_v, vb) + fz_pages(j->fz_i, ib) * 3u != j->fz_pg ? "known change (memory freed since the draw)" : "change", fz_frame, fa_step(), (int)ca, (int)cb, (uint32_t)vb, j->fz_v, (uint32_t)j->stride, (uint32_t)(ib / 2), j->fz_i,
@@ -915,20 +969,9 @@ void d3d_fade_hint(uint32_t verts, uint32_t n)
  * d3d_vertices_written: a writer is about to rewrite [lo, lo + bytes) (exe 0x482080, a gate's
  * texture coordinates): its pages' generations raised, so a mesh there is taken as new at its next
  * draw (sent whole, frozen again three draws later) instead of drawn a frame from its old copy.
- * d3d_vertices_mobile: the mesh whose vertices start at v is rewritten every step (exe 0x414840,
- * 0x484a50, 0x459610): never frozen; forgotten at a stage load. */
-#ifdef SR2_FAST_INACCURACY
-static int fz_is_mobile(uint32_t v)
-{
-    for (uint32_t k = (v * 2654435761u) >> 22, p = 0; p < FZ_MOBILE; p++, k = (k + 1) & (FZ_MOBILE - 1)) {
-        if (fz_mobile[k] == v)
-            return 1;
-        if (!fz_mobile[k])
-            return 0;
-    }
-    return 0;
-}
-#endif
+ * d3d_vertices_mobile: [v, v + bytes) is rewritten every step (exe 0x414840, 0x484a50, 0x459610,
+ * Champagn's, MGameGL 0x10003fb0's composed figure, which is drawn in parts): the meshes on its
+ * pages never frozen; forgotten at a stage load. */
 
 void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 {
@@ -946,24 +989,25 @@ void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 #endif
 }
 
-void d3d_vertices_mobile(uint32_t v)
+void d3d_vertices_mobile(uint32_t v, uint32_t bytes)
 {
 #ifdef SR2_FAST_INACCURACY
-    if (!v || fz_is_mobile(v))
+    if (!v || !bytes || bytes > (16u << 20))    /* a count read wrong: left to the check */
         return;
-    for (uint32_t k = (v * 2654435761u) >> 22, p = 0; p < FZ_MOBILE; p++, k = (k + 1) & (FZ_MOBILE - 1))
-        if (!fz_mobile[k]) {
-            fz_mobile[k] = v;
+    int added = 0;
+    for (uint32_t p = v >> 12, e = (uint32_t)(((uint64_t)v + bytes - 1) >> 12); p <= e; p++)
+        if (!(fz_mobile[p >> 5] >> (p & 31) & 1))
+            fz_mobile[p >> 5] |= 1u << (p & 31), fz_mobile_n++, added = 1;
 #ifdef SR2_FREEZE_AUDIT
-            FA_LOG("[audit] notice at frame %u: the mesh at 0x%08x rewritten every step (a known writer)\n", fz_frame, v);
-#endif
-            return;
-        }
-    static int said;
-    if (!said++)
-        fprintf(stderr, "[freeze] limit reached: more than %u meshes rewritten every step (FZ_MOBILE): the others left to the check\n", FZ_MOBILE);
+    if (added)
+        FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten every step (a known writer)\n", fz_frame, bytes, v);
+    const uint32_t k = fa_note_n++ & 63;        /* its first write may meet a draw made before it */
+    fa_note[k].lo = v, fa_note[k].frame = fz_frame, fa_note[k].hi = v + bytes;
 #else
-    (void)v;
+    (void)added;
+#endif
+#else
+    (void)v, (void)bytes;
 #endif
 }
 

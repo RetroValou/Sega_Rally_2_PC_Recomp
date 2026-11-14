@@ -12,10 +12,10 @@ static int hle_10004720(void)
 #ifdef SR2_FREEZE_SCENERY
     const uint32_t B = BASE_Champagn, o = MEM32(B + 0xA69BCu);
     if (o) {
-        d3d_vertices_mobile(MEM32(MEM32(o)));
+        d3d_vertices_mobile(MEM32(MEM32(o)), 16u * 32u);
         const uint32_t k = MEM32(B + 0xA69B8u);
         if (k)
-            d3d_vertices_mobile(MEM32(k + 0x10));
+            d3d_vertices_mobile(MEM32(k + 0x10), MEM32(k) * 32u);
     }
 #endif
     return 0;
@@ -26,7 +26,7 @@ static int hle_10004720(void)
 static int hle_10006f20(void)
 {
 #ifdef SR2_FREEZE_SCENERY
-    d3d_vertices_mobile(MEM32(g_esp + 4));
+    d3d_vertices_mobile(MEM32(g_esp + 4), 4u * 32u);
 #endif
     return 0;
 }

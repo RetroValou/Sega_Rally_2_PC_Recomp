@@ -88,9 +88,9 @@ void d3d_fade_hint(uint32_t verts, uint32_t n);
 /* src/dx6/d3d/freeze.c: a game writer of model vertices is about to rewrite [lo, lo + bytes): the
  * meshes there taken as new at their next draw (exe 0x482080) */
 void d3d_vertices_written(uint32_t lo, uint32_t bytes);
-/* src/dx6/d3d/freeze.c: the mesh whose vertices start at v is rewritten every step: never frozen
- * (exe 0x414840) */
-void d3d_vertices_mobile(uint32_t v);
+/* src/dx6/d3d/freeze.c: [v, v + bytes) is rewritten every step: the meshes on its pages never
+ * frozen (exe 0x414840, 0x484a50, 0x459610, Champagn's, MGameGL 0x10003fb0) */
+void d3d_vertices_mobile(uint32_t v, uint32_t bytes);
 /* src/dx6/d3d/freeze.c: the n 32-byte vertices at verts are to take src/game/color.c's
  * mesh_color_fade(from, to, t), made where they are drawn; 1 taken (their colours are left
  * unwritten until a reader on the game's thread makes them, d3d_fade_flush), 0 not */
