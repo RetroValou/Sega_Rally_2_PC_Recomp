@@ -694,7 +694,7 @@ core_why = "calls the device's methods (lifted) for each model; nothing it write
 declines = ""
 check    = "arcade 69 783, SALU 10 775, champ10_1 95 502 calls: 0 differ (2026-11-13, the distance test in native double, traces/nmc_*); fast arcade, SALU, champ10_1 traces and shots identical to kg_*, gate 1 (traces/nmf_*)"
 weight   = "champ10_1 run2: 0.5 ms own, 0.9 ms with its callees a frame; perf on the PC (2026-11-13): ~65 µs a town frame, a third of it the distance test, a fifth the slots' loads"
-gain     = ""
+gain     = "2026-11-14: an out-of-range slot's writes kept and written once (check arcade_v2 100 758, champ10_1 95 502 calls, 0 differ; traces/nmc2_*): PC town 52.9 -> 45.0 k instructions a frame"
 
 [[routine]]
 key      = "exe_46cfc0"

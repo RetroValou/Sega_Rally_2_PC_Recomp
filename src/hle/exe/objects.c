@@ -16,6 +16,24 @@
  * +0x1c), visible: [0x50b124]'s +0x1c (the model's first word, +0x1c, +0x20,
  * the model's +0xc | 4, then three zeros), +0x98. At the end +0x98. Every
  * step as the lifted code makes it; the distance's helper inline. */
+/* what a tested slot of 0x45d4a0 leaves (the native distance test below): the frame's three floats
+ * at L+0x10, the two slots below L, edx, and the x87 window as the sequence leaves it (o the window's
+ * offset then) */
+static inline void nm_pend_write(uint32_t L, int o, float fx, float fz, double x2, double len)
+{
+    g_edx = L + 0x10;
+    MEM32(L - 4) = L + 0x10;
+    hle_put_f32(L + 0x10, fx);
+    MEM32(L + 0x14) = 0;
+    hle_put_f32(L + 0x18, fz);
+    MEM32(L - 8) = RECOMP_RETADDR;
+    g_st_buf[o - 1] = len, g_st_buf[o - 2] = 0.0 + x2, g_st_buf[o - 3] = x2;
+    g_st_i64_buf[o - 1] = g_st_i64_buf[o - 2] = g_st_i64_buf[o - 3] = 0;
+    g_st_buf[o + 5] = g_st_buf[o + 6] = g_st_buf[o + 7] = 0.0;
+    g_st_i64_buf[o + 5] = g_st_i64_buf[o + 6] = g_st_i64_buf[o + 7] = 0;
+    (void)fz;
+}
+
 static int hle_45d4a0(void)
 {
     const uint32_t E = g_esp;
@@ -66,8 +84,18 @@ static int hle_45d4a0(void)
         g_eax = d3, g_ecx = ecx, g_edx = v3;
         gcall(L - 4, m90);
         uint32_t ebp = p, esi = obj + 0x2068;
+        /* A slot out of range calls nothing: what its test writes (the frame's three floats and the
+         * slots below, the x87 window, edx, eax's status) is overwritten by the next tested slot, and
+         * read by nobody before. So it is kept here (pend) and written once: before a slot in range
+         * writes its own, or at the loop's end (2026-11-14, the town: most of the 128 slots are far,
+         * and those writes were half of the routine's time) */
+        int pend = 0, pend_eax = 0, pend_o = 0;
+        float pend_fx = 0, pend_fz = 0;
+        double pend_x2 = 0, pend_len = 0;
+        uint32_t pend_sw = 0;
         for (uint32_t ebx = 0; ebx < 0x80; ebx++, esi += 4) {
             g_ebx = ebx, g_esi = esi, g_ebp = ebp;
+            pend_eax = 0;                       /* this slot writes eax first */
             const uint32_t it = MEM32(esi);
             g_eax = it;
             if (!it)
@@ -93,6 +121,14 @@ static int hle_45d4a0(void)
                 const float fz = (float)((double)hle_f32(it + 8) - (double)hle_f32(p + 8));
                 const double x2 = (double)fx * (double)fx, z2 = (double)fz * (double)fz;
                 const double len = sqrt(z2 + (0.0 + x2));
+                c = FPU_CMP(len, (double)hle_f32(0x4956FCu));
+                const uint32_t sw = c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u;
+                if (!((sw >> 8) & 0x41u)) {     /* out of range: kept, written later */
+                    pend = 1, pend_eax = 1, pend_o = o;
+                    pend_fx = fx, pend_fz = fz, pend_x2 = x2, pend_len = len, pend_sw = sw;
+                    continue;
+                }
+                pend = 0;
                 g_edx = L + 0x10;
                 MEM32(L - 4) = L + 0x10;
                 hle_put_f32(L + 0x10, fx);
@@ -104,8 +140,11 @@ static int hle_45d4a0(void)
                 g_st_i64_buf[o - 1] = g_st_i64_buf[o - 2] = g_st_i64_buf[o - 3] = 0;
                 g_st_buf[o + 5] = g_st_buf[o + 6] = g_st_buf[o + 7] = 0.0;
                 g_st_i64_buf[o + 5] = g_st_i64_buf[o + 6] = g_st_i64_buf[o + 7] = 0;
-                c = FPU_CMP(len, (double)hle_f32(0x4956FCu));
             } else {
+                if (pend) {                     /* the window about to move: the kept slot first */
+                    nm_pend_write(L, pend_o, pend_fx, pend_fz, pend_x2, pend_len);
+                    pend = 0;
+                }
                 fp_push_impl(g_st, &g_fp_top, (double)hle_f32(it));
                 g_st[0] -= (double)hle_f32(p);
                 g_edx = L + 0x10;
@@ -154,6 +193,11 @@ static int hle_45d4a0(void)
             MEM32(L - 4) = d3, g_eax = d3, g_ecx = v3;
             gcall(L - 4, m98);
             ebp = MEM32(L + 0x54);
+        }
+        if (pend) {                             /* the last slot tested was out of range */
+            nm_pend_write(L, pend_o, pend_fx, pend_fz, pend_x2, pend_len);
+            if (pend_eax)                       /* nothing after it wrote eax */
+                g_eax = ((L + 0x10) & 0xFFFF0000u) | pend_sw;
         }
         g_ebp = ebp;
         MEM32(L - 4) = d3, g_eax = d3, g_edx = v3;

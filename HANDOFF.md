@@ -73,6 +73,9 @@ yet », and no platform beyond the Vita is a declared target.
   champ10_1 run51 read (note « champ10_1 on the console, run51 »): Riviera core 0-bound (23 % over
   16.67 ms; the town's object loops and the cars, not the AI), the jungle's core 1 busy 13-16 ms in the
   village (vitaGL submission 5-6.5, the frozen copies' check 2.7-3.7, conversion 2.1-2.6).
+  Riviera's heavy frames: twice the draws (the town's dense views), ~55 µs of core 0 a draw;
+  near_models_draw's far slots no longer write their frame (check 0 differ). Next: a champ10_1 bench with
+  options.txt work_laps=1 (d3d_draw's phases on the console), then the per-draw path.
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

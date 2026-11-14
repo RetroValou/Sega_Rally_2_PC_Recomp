@@ -312,3 +312,18 @@ not where the time goes** (the race update 0x417bd0 otherwise as on the other co
 **Core 0 in the jungle**: the scene 0x47c280 +1.64 (its opaque items 0x46cfc0 +0.87), mesh_draw
 +0.96, d3d_draw own +0.70 (186 draws a frame against 99-129), the fades (0x4810b0, 0x4811e0,
 0x462f50) +0.25.
+
+## Riviera, core 0: what grows in the heavy frames (run51) ✅, near_models_draw lighter ✅
+
+Riviera's single-step frames over 16.67 ms (1 092) against those under 13 (930), bench.csv: the
+drawing phase 13.2 against 7.7 ms, the step 4.3 against 3.6; draws 183 against 88, lit meshes 108
+against 41, state calls 538 against 296, bytes copied 150 against 82 KB, core 1 busy 14.1 against
+6.7 ms; the grid and sprite items the same. ~55 µs of core 0 a draw more: the view over the town's
+dense parts (the heavy frames gather in steps ~17 250, 18 000-18 500, 19 250-19 750, 21 000), not one
+routine. The hot probe's « slow frames » (27, 0.5 %) are the lockstep's catch-up spins (#32).
+
+near_models_draw 0x45d4a0: a slot out of range calls nothing, so what its distance test leaves (the
+frame's three floats, the slots below, edx, eax's status, the x87 window) is kept and written once,
+before the next slot in range or at the loop's end. Check arcade_v2 100 758, champ10_1 95 502 calls,
+0 differ (traces/nmc2_*); fast traces and shots identical, gate 1 (traces/nmf2_*). PC town 52.9 → 45.0
+k instructions a frame (the whole thread within the noise).
