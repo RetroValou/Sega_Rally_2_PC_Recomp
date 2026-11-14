@@ -169,6 +169,17 @@ cost draws.
 
 ## Ideas (owner, 2026-11-14; not started)
 
+- **A frozen course item's whole chain short-circuited** (core 0's largest lever, ~1-1.5 ms a dense
+  frame 🔶; after the call path). The scene pass (0x47bed0, 0x46cfc0, 0x47b610: Game HLE) makes about
+  half the draws, ~80 % of them frozen, yet the game's code still runs each item's device methods,
+  mesh_draw and d3d_draw every frame (~55 µs of core 0 a drawn object in Riviera's dense views, ~19 of
+  it in d3d_draw). When an item's draws were all frozen and nothing changed (model, level of detail,
+  states, texture), its method calls skipped and its frozen headers sent with the new matrix; the
+  game's visibility and level of detail still decide. To solve: the render states the skipped
+  methods set (kept in our state), MGameGL's globals they write (fast-inaccuracy only, the traces
+  equal), a cheap « nothing changed ». Not the whole game (cars, sky, sprites, crowd, podium each
+  their own path: too much).
+
 - **The point lights sent to the GPU by their count.** Each lit draw sends the shader's five light
   arrays at HAL_LIGHTS_MAX's size (gfx_gl.c, glUniform4fv) when they changed: with 32 the render
   thread's work grew on every course (run4, +0.1-0.24 ms on core 1, the arcade's end over the line).
