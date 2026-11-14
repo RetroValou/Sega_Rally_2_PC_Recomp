@@ -19,7 +19,7 @@
  * collection reset (exe/course.c 0x47b470), which deletes last frame's nodes: twice, a double free;
  * the collection 0x47b8b0: run twice, the lifted pass loops on the nodes the native one linked
  * (SALU and champ10_1 hung there, 2026-11-13, once the check build's lift was rebuilt) */
-#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u, 0x0047B470u, 0x0047BDB0u, 0x0047B8B0u
+#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u, 0x0047B470u, 0x0047BDB0u, 0x0047B8B0u, 0x0047AF90u, 0x0047B530u
 #include "hle_common.h"
 #include "gfx_native.h"
 #include "work.h"
@@ -40,6 +40,7 @@
 #include "exe/particles.c"
 #include "exe/collide.c"
 #include "exe/objview.c"
+#include "exe/objloop.c"
 #include "exe/cardraw.c"
 #include "exe/view.c"
 #include "exe/raceframe.c"
@@ -88,6 +89,14 @@ static const hle_entry hle_table[] = {
     {0x0047C050u, hle_47c050, sub_0047C050},
     {0x00477600u, hle_477600, sub_00477600},
     {0x0045A310u, hle_45a310, sub_0045A310},
+    {0x0047AF90u, hle_47af90, sub_0047AF90},
+    {0x0047B530u, hle_47b530, sub_0047B530},
+    {0x0047B030u, hle_47b030, sub_0047B030},
+    {0x00459FF0u, hle_459ff0, sub_00459FF0},
+    {0x0045A4E0u, hle_45a4e0, sub_0045A4E0},
+    {0x00458780u, hle_458780, sub_00458780},
+    {0x00457200u, hle_457200, sub_00457200},
+    {0x00458DB0u, hle_458db0, sub_00458DB0},
     {0x00491670u, hle_491670, sub_00491670},
     {0x004810B0u, hle_4810b0, sub_004810B0},
     {0x00454CF0u, hle_454cf0, sub_00454CF0},

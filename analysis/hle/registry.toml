@@ -1189,3 +1189,147 @@ check    = "arcade 9 473, SALU 9 782, champ10_1 20 994 calls: 0 differ; fast pro
 weight   = "once a frame"
 gain     = "none sought: rewritten at the owner's request (2026-11-11) as a place for a view enhancement; its threshold is read by the logic, so the cars drawn farther are 0x44c430's view_far"
 
+
+[[routine]]
+key      = "exe_47af90"
+va       = 0x47af90
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "objects_step"
+what     = "the step's loop over the placed course objects: each object's « active » test, then its wake or sleep checks and their follow-ups; then 0x47b530"
+inlines  = [0x455840, 0x456e10, 0x455850, 0x459fe0, 0x47ed20, 0x459f00, 0x483970, 0x401380, 0x47d810]
+kernel   = ""
+core     = 0
+core_why = "under the step: its callees change the objects' state and draw the RNG"
+declines = ""
+check    = "trace-only in the check build (its callees' writes cannot be undone): arcade 13 801, SALU 10 775, champ10_1 21 114 calls; fast traces and shots = gf_*, gate 1 (2026-11-14, traces/occ_*, ocf_*)"
+weight   = "console run41: ~0.8 ms a town frame with its callees (hot probe), own 0.28 ms"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"
+
+[[routine]]
+key      = "exe_47b530"
+va       = 0x47b530
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "objects_step_lists"
+what     = "the step's loop over the 12 category lists of course objects, each object as in 0x47af90"
+inlines  = [0x455840, 0x456e10, 0x455850, 0x459fe0, 0x47ed20, 0x459f00, 0x483970, 0x401380, 0x47d810]
+kernel   = ""
+core     = 0
+core_why = "under the step: its callees change the objects' state"
+declines = ""
+check    = "trace-only in the check build: arcade 13 801, SALU 10 775, champ10_1 21 114 calls; fast traces and shots = gf_*, gate 1 (2026-11-14, traces/occ_*, ocf_*)"
+weight   = "console run41: 0.05-0.15 ms a frame (hot probe)"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"
+
+[[routine]]
+key      = "exe_47b030"
+va       = 0x47b030
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "objects_draw"
+what     = "the draw loop over the placed course objects: each active one's draw method"
+inlines  = [0x455840, 0x456e10, 0x47ed20, 0x459fe0]
+kernel   = ""
+core     = 0
+core_why = "calls the objects' draws (lifted code)"
+declines = ""
+check    = "arcade 13 797, SALU 10 775, champ10_1 21 024 calls: 0 differ (2026-11-14, traces/occ_*); fast traces and shots = gf_*, gate 1 (traces/ocf_*)"
+weight   = "console run41: ~1.25 ms a town frame with its callees (lamps, billboards, crowd)"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"
+
+[[routine]]
+key      = "exe_459ff0"
+va       = 0x459ff0
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "street_lamp_draw"
+what     = "a street lamp (gaitou) drawn: sphere test, texture and states, its model at its place"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls the devices' methods (lifted) and the model's draw"
+declines = ""
+check    = "champ10_1 482 976 calls: 5 629 differ in one dead stack word only (esp-0x20, below the return), registers and written memory equal; arcade and SALU none (2026-11-14, traces/occ_*); fast traces and shots = gf_*"
+weight   = "console run41: ~0.55 ms a town frame with its callees, 72 calls a frame"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"
+
+[[routine]]
+key      = "exe_45a4e0"
+va       = 0x45a4e0
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "billboard_draw"
+what     = "a textured billboard (plTex) drawn: its place, sphere test, its quad handed to the renderer (0x45a580 inline: the origin's depth, 0x46d560)"
+inlines  = [0x45a580]
+kernel   = ""
+core     = 0
+core_why = "calls the devices' methods and the renderer (lifted)"
+declines = ""
+check    = "champ10_1 494 428 calls: 0 differ; arcade and SALU none (2026-11-14, traces/occ_*); fast traces and shots = gf_*"
+weight   = "console run41: ~0.45 ms a town frame with its callees, 79 calls a frame"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"
+
+[[routine]]
+key      = "exe_458780"
+va       = 0x458780
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "crowd_escape_walk"
+what     = "a person jumping out of the car's way: its body's node chain drawn (push, translate and turns for its frame, the part's model, the children, pop)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls the model draws (lifted) per body part"
+declines = ""
+check    = "arcade 46 104, champ10_1 49 692 calls: 0 differ (2026-11-14, traces/occ_*); fast traces and shots = gf_*"
+weight   = "console run41: up to 0.84 ms a frame in the jungle's village with its callees (~22 parts a frame)"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"
+
+[[routine]]
+key      = "exe_457200"
+va       = 0x457200
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "crowd_move_walk"
+what     = "a person of the moving crowd: its body's node chain drawn (push, translate, a turn for its frame, the part's model, the children, pop)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls the model draws (lifted) per body part"
+declines = ""
+check    = "arcade 13 142, champ10_1 44 912 calls: 0 differ (2026-11-14, traces/occ_*); fast traces and shots = gf_*"
+weight   = "console run41: 0.1-0.18 ms a town frame, 0.57 in race 3's first window"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"
+
+[[routine]]
+key      = "exe_458db0"
+va       = 0x458db0
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "starter_walk"
+what     = "the starter's node chain drawn (texture states, push, translate, turns, model, children, pop)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls the model draws (lifted) per part"
+declines = ""
+check    = "arcade 9 294 (663), champ10_1 12 766 (883) calls differ in one dead stack word only (esp-0x24, below the return), registers and written memory equal (2026-11-14, traces/occ_*); fast traces and shots = gf_*"
+weight   = "console run41: 0.3-0.84 ms a frame in each race's first window"
+gain     = "PC instructions (perf_ins, -O2 fast, champ10_1, game thread): the eight of 2026-11-14 together ~-55 M of 45 033 M, within the run's noise (study/crowd.md); console: to bench"

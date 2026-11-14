@@ -18,10 +18,9 @@ The packages of bce674b are on the card (HANDOFF.md « On the card »):
 5. **The smooth catch-up** (2026-11-13, the release --enhanced package): a race played with the
    default `catchup=2`, then with `catchup=1` in options.txt (the game's: the 30 fps flicker the
    owner saw). The bench cannot show it (lockstep keeps the game's pacing).
-6. **Core 1's commits 988d144 and c94ebde on the console** (checked on Linux only; another
-   session takes them over): build the diagnostics bench (`build_vita.py --diagnostics
-   --fast-inaccuracy --bench`), copy sr2_diag.vpk to the card, bench champ10_1 with options.txt
-   without lines (as run48/49). Then:
+6. **Core 1's commits 988d144 and c94ebde on the console** (checked on Linux only), with the
+   eight Game HLE routines of 2026-11-14 (study/crowd.md): sr2_diag.vpk 168748b9… on the card
+   (2026-11-14); bench champ10_1 with options.txt without lines (as run48/49). Then:
    a. `vita_bench.py diff champ_run49 <new> --from 1500`: traces **equal over every step** (a
       difference is a bug of these commits or of the other session's: bisect with fz_pf=0, then
       freeze=0);
@@ -33,7 +32,10 @@ The packages of bce674b are on the card (HANDOFF.md « On the card »):
       256 if it helps, else set the default to 0);
    d. play a race of the release with the console: frozen scenery still right (no model
       flickering or drawn stale; if so `fz_pf=0`, then `freeze=0` to place it);
-   e. write the reading in study/vita-optimisation.md and HANDOFF.md.
+   e. write the reading in study/vita-optimisation.md and HANDOFF.md;
+   f. the routines of 2026-11-14 (objects' loops, lamps, billboards, crowd walks): their own time
+      in the town and jungle windows against run48 (step and draw columns); `SR2_HLE_SKIP` is
+      Linux only, so a second bench with them off needs a package built without them.
 
 ## The PS Vita's speed: core 0 binds in the bench, core 1 in parts of the release
 

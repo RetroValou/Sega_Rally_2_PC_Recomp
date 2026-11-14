@@ -64,8 +64,9 @@ Windows classed by signature (fades, grid, sprites), compared with snow:
    loop runs the distance test through the emulated x87 for every slot; a kernel testing x/z
    in native double (the same 53-bit result) before entering the guest call sequence would
    leave only the slots in range. Exact if the comparison keeps the x87's precision; else fast.
-2. **Town: the step's objects** (+1 ms): 0x45a4e0 and 0x459ff0 (lifted view checks), 0x47af90 /
-   0x47b030's virtual loop, 0x455840: candidates for Game HLE (64 of 80 used); read first.
+2. **Town: the step's objects** (+1 ms): 0x45a4e0 and 0x459ff0 (not view checks: the
+   billboards' and street lamps' draws, study/crowd.md), 0x47af90 / 0x47b030's virtual loop,
+   0x455840. Made Game HLE 2026-11-14 (study/crowd.md: neutral on the PC's instruction count).
 3. **Podium**: the Champagn DLL's three routines (~1.2 ms) and its ~200 unfrozen draws a frame
    (refilled buffers of lit models, banned sources). Not gameplay, but 70 % of its frames late.
 4. **Jungle (race 1)**: the fades still made on core 0 (0x491670's 85) and the draw count; the course

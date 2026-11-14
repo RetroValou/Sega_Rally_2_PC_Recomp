@@ -24,7 +24,7 @@ portability, any platform with standard OpenGL (the GL 2.1 / ES 2.0 subset,
 D11). Only the README changed; `docs/design.md` M6 still says « not designed
 yet », and no platform beyond the Vita is a declared target.
 
-## State (2026-11-13)
+## State (2026-11-14)
 
 | Milestone | State |
 |---|---|
@@ -45,7 +45,7 @@ yet », and no platform beyond the Vita is a declared target.
   `traces/lt_*`, `cl_*`, `r3_*`).
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
   (lighter calls) the last, in every build.
-- **Game HLE**: 64 of 80 routines, fast builds only;
+- **Game HLE**: 72 of 80 routines, fast builds only;
   `analysis/hle/registry.toml`, src/hle/README.md. Readable kernels in
   src/game/: the matrix, the terrain, the colour fade, the strip, the sprites.
 - **The PS Vita** (study/vita-optimisation.md): two apps (`build_vita.py`:
@@ -307,7 +307,40 @@ Detail: study/vita-optimisation.md « Core 1 when 3D models appear or change ».
 - The console's checks of 988d144 and c94ebde, step by step: TODO.md « NEXT — on the console » 6
   (another session takes them over).
 
+## 2026-11-14: the crowd, the town's objects as Game HLE (owner)
+
+Detail: study/crowd.md. The owner asked for the crowd's code (display, cores 0 and 1) and ways
+to speed it up, then for levers 1-3 without the native crowd draw on core 1 (« retire la piste
+4 »), plus the street lamps' and billboards' draws as Game HLE.
+- **What the crowd is** ✅: course objects of the kind table 0x4ca698 (pools 0x4caba0, factory
+  0x45c5f0): standing crowd `hito.mot`, moving crowd `hito00-06`, people jumping aside
+  `esc_L/R0-7`, flashes `frash`. A person is a rigid node hierarchy: one mesh_draw per body part
+  (push, translate, turns, draw, pop). All on core 0; core 1 draws a part per GL draw. Its cost
+  (run41): up to 0.84 ms a frame in the jungle's village, ~0.4 ms in town. The town's heavy
+  objects are the street lamps (0x459ff0) and the billboards (`plTex`, 0x45a4e0), not the crowd
+  (heavy-stages.md's lead corrected).
+- **Game HLE 72 of 80** (src/hle/exe/objloop.c, docs/game/hle/exe/objects.md): 0x47af90, 0x47b530
+  (the step's object loops, trace-only in the check build), 0x47b030 (the draw loop), 0x459ff0,
+  0x45a4e0 (0x45a580 inline), 0x458780, 0x457200, 0x458db0 (the walks). Check 0 differ but one
+  dead stack word for 0x459ff0 and 0x458db0 (below the return; registers and memory equal; read
+  as the check's double run of nested calls ❓). Fast: probe, menus, arcade, SALU, champ10_1
+  traces = gf_*, shots = gf_* but probe f2100 (already different without these routines:
+  ocs_probe), gate 1 (traces/occ_*, ocf_*).
+- **Measured on the PC** (perf_ins, -O2, champ10_1): first version +1.23 % instructions (calls
+  through icall_fn4 and gl_method_at; native matrix methods dearer than their lifted SSE code:
+  dropped); final version: its own rows ≈ −55 M of 45 033 M, within the noise. **Neutral on the
+  PC**: these routines are mostly calls, the lifted code already makes them cheaply. Console: to
+  bench (kept unless slower, rules.md « Game HLE »).
+- d3d_draw's state-cache lever not redone (run43, « What not to re-propose »).
+- The other session's core 1 work (988d144, c94ebde) taken over (owner); its console checks:
+  TODO.md « NEXT — on the console » 6, with the packages below.
+
 ## On the card
+
+2026-11-14: sr2.vpk b1c398e2… (release, fast) and sr2_diag.vpk 168748b9… (diagnostics bench, fast):
+both with 988d144, c94ebde (fz NEON) and the eight routines of 2026-11-14. To do: TODO.md « NEXT
+— on the console » 6 (champ10_1 bench against run49, then fz_pf=0); the crowd's and the town's
+windows read against run48 for the routines' gain.
 
 sr2.vpk 8411d6d2… (release, 7d244f4) and sr2_diag.vpk 13b02b00… (bench, 03837fc) installed.
 run27 (champ10_1) read (study/vita-optimisation.md « run27 »): traces equal to run26, total
