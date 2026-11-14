@@ -179,11 +179,15 @@ cost draws.
   bench at 444/222, 333/222, 444/166. Gain: heat and battery, not speed.
 - **Classic or enhanced chosen in the game, one build.** `--enhanced` only switches defaults
   (SR2_ENH, 8 places: msaa, mipmaps, mip_bias, aniso, draw_far, lod_far, view_far, course_lod),
-  each already an options.txt switch: the defaults can become a runtime choice. Where to choose it:
-  the game's own OPTIONS screen (Options.dll, lifted: its item lists, its text from the message
-  DLLs, its saving to SR2.CFG; sr2-patcher added pad menus the same way: possible, to study first),
-  or our own screen (platform/vita/ui.cpp, Dear ImGui, already drawn at the first start) opened by a
-  button pair. msaa needs a restart (the display's buffers), mipmaps a course load (textures).
+  each already an options.txt switch: the defaults can become a runtime choice. Where (owner: the
+  game's own interface, not a screen of ours): a row « GRAPHICS: CLASSIC / ENHANCED » on Options.dll's
+  display page, drawn with the game's 14-px font and row plates, left/right as its other rows. The
+  patcher did as much (its Device Settings page, its resolution rows): extern/sr2-patcher/docs/MAP.md
+  §9 maps the screen (the state machine 0x10003af0, the cursor class 0x1000ba40, the string draw
+  0x1000df10, the plates, the item tables) — second-hand, to check on our binaries (rules.md #12).
+  The choice saved in our options file, not SR2.CFG; applied at the next course load (msaa at the
+  next start). The row changes the menu's state (its item count): fast builds only, never in the
+  exact build or a parity run.
 
 ## M6 — other platforms
 
