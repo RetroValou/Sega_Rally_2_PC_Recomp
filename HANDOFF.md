@@ -76,6 +76,9 @@ yet », and no platform beyond the Vita is a declared target.
   Riviera's heavy frames: twice the draws (the town's dense views), ~55 µs of core 0 a draw;
   near_models_draw's far slots no longer write their frame (check 0 differ). Next: a champ10_1 bench with
   options.txt work_laps=1 (d3d_draw's phases on the console), then the per-draw path.
+  run52 (work_laps=1) read: d3d_draw ~19 µs a draw, the freeze decision 45 %, the copies 31 %.
+  study/vita_microbench: a Vita app of its own (SRCH90009, microbench.vpk on the card) measuring the
+  copies, compares, hashes, clocks, calls, arithmetic, the shared cache and the cores' hand-over.
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock
