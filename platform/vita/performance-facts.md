@@ -111,7 +111,7 @@ small and 608 larger memcpy/memmove, 1 870 memcmp.
 - Without the hot probe the medians are lower than in run51: jungle 11.8 (13.2), Riviera 13.4 (14.9):
   the probe cost ~1.4 ms; compare runs of the same build only.
 
-## 4c. d3d_draw: the freeze lookup by the draw's place (2026-11-14) ✅ PC / 🔶 console
+## 4c. d3d_draw: the freeze lookup by the draw's place (2026-11-14) — withdrawn
 
 The draws come in nearly the same order frame after frame (run25's lead 1): fz_decide first tries
 the entry this draw's place found in the frame before, the hash table only on a miss; the same
@@ -121,6 +121,10 @@ fast traces and shots identical, gate 1 (traces/bp_*). Console gain: to bench. N
 fz_decide 1.14 ms was inflated by its own five laps (a clock read each, run26's note): its real
 cost is a few tenths of a ms; d3d_draw's whole is ~1.5 ms a Riviera frame, its realistic gain
 0.3-0.5 ms.
+**Console: no gain** (run57, with PCR-43: +1.0 % against run53, noise 0.5 %); **withdrawn by the
+owner** (2026-11-14): the freeze of the course's scenery as a whole (its chain short-circuited) is
+the stronger lever, and makes a cheaper lookup moot. Why 80 % fewer table probes do not show on the
+console is not measured (🔶 the probes may already be in cache through fz_prefetch_next).
 - Next for the check (owner, 2026-11-14): a Fletcher-like NEON checksum kept instead of comparing
   the kept copy (one stream read instead of two, adds only: ~half core 1's check time and half its
   L2 traffic; a missed change ~2^-64, picture only: fast-inaccuracy), with the long-stable meshes

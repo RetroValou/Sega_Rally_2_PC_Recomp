@@ -39,7 +39,6 @@ uint32_t sr2_fz_ids = 8192, sr2_fz_tab = 65536, sr2_fz_fade = 4096, sr2_fz_src =
          sr2_fz_seq = 4096, sr2_fz_lit_probation = 30, sr2_fz_evict = 120, sr2_fz_probe = 16;
 static uint32_t fz_ids_n, fz_tab_n, fz_fade_n, fz_src_n, fd_max_n, fz_seq_n_max;
 static struct { uint32_t ids, tab, fade, src, fd, seq; } fz_over;   /* each limit reached */
-static uint32_t fz_by_place, fz_probed;         /* entries found by their draw's place, by the probe */
 #define FZ_IDS fz_ids_n
 #define FZ_TAB fz_tab_n
 #define FZ_FADE fz_fade_n
@@ -480,6 +479,26 @@ static void fa_course(uint32_t *a, uint32_t *b)
     const uint32_t *f = blk ? (const uint32_t *)hle_ptr(blk + 0x54u) : NULL;
     *a = f ? f[0] : 0xFFFFFFFFu, *b = f ? f[1] : 0xFFFFFFFFu;
 }
+extern void (*dx6_now)(uint32_t *step, uint32_t *frame);   /* dxrec.c: the scenario's step (PC runs) */
+static uint32_t fa_step(void)
+{
+    uint32_t st = 0, f = 0;
+    if (dx6_now)
+        dx6_now(&st, &f);
+    return st;
+}
+/* the last notices of d3d_vertices_written (game's thread), read by the check (render thread): a
+ * change found over a region noticed in the last frames is the known writer's, seen by the check
+ * of a draw made before it wrote (the render thread is a frame late) */
+static struct { uint32_t lo, hi, frame; } fa_note[64];
+static uint32_t fa_note_n;
+static int fa_noticed(uint32_t lo, uint32_t n)
+{
+    for (uint32_t k = 0; k < 64; k++)
+        if (fa_note[k].hi && lo < fa_note[k].hi && lo + n > fa_note[k].lo && fz_frame - fa_note[k].frame <= 4)
+            return 1;
+    return 0;
+}
 #define FA_LOG(...) do { if (fa_lines < FA_MAX) { fa_lines++; fprintf(stderr, __VA_ARGS__); } } while (0)
 #endif
 
@@ -516,7 +535,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
  * fz_src took ~40 % of d3d_draw's samples): a frame draws its meshes in nearly the order of the
  * frame before, so each draw records where its probes start and asks the cache for the slots of
  * the draw that followed it a frame ago. A prefetch changes no result. */
-static struct fz_seq_t { uint32_t tab, fade, src, hit; } *fz_seq[2];   /* hit: the slot found + 1 (0 none) */
+static struct fz_seq_t { uint32_t tab, fade, src; } *fz_seq[2];
 static uint32_t fz_seq_n, fz_seq_frame;
 
 static inline void fz_prefetch_next(uint32_t tab, uint32_t fade, uint32_t src)
@@ -529,7 +548,7 @@ static inline void fz_prefetch_next(uint32_t tab, uint32_t fade, uint32_t src)
         fz_over.seq += d + 1 == FZ_SEQ;
         return;
     }
-    fz_seq[cur][d].tab = tab, fz_seq[cur][d].fade = fade, fz_seq[cur][d].src = src, fz_seq[cur][d].hit = 0;
+    fz_seq[cur][d].tab = tab, fz_seq[cur][d].fade = fade, fz_seq[cur][d].src = src;
     const uint32_t nt = fz_seq[cur ^ 1][d + 1].tab, nf = fz_seq[cur ^ 1][d + 1].fade, ns = fz_seq[cur ^ 1][d + 1].src;
     __builtin_prefetch(&fz_tab[nt & (FZ_TAB - 1)]);
     __builtin_prefetch(&fz_fade[nf & (FZ_FADE - 1)]);
@@ -623,23 +642,8 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         return;
     WORK_LAP(WK_FZ_LIT_NS, fz_tz);
     fz_ent *e = NULL, *spare = NULL;
-    /* By place first (run25's lead 1): the draws come in nearly the same order frame after frame,
-     * so the entry this draw found at its place in the frame before is tried before the hash table;
-     * the same entry the probe would find (an entry's key is unique in the table), else the probe
-     * as before. The place: fz_prefetch_next's count of this frame's draws so far (d). */
-    const uint32_t place = fz_seq_n - 1, cur = fz_frame & 1;
-    static int by_place = -1;                   /* `fz_place=0`: the probe alone (run57: +1 % on the console) */
-    if (by_place < 0)
-        by_place = hal_option("fz_place", 1) != 0;
-    if (by_place && place + 1 < FZ_SEQ && fz_seq[cur ^ 1][place].hit) {
-        fz_ent *t = &fz_tab[fz_seq[cur ^ 1][place].hit - 1];
-        if (t->used && t->v == verts && t->vb == vb && t->i == idx && t->ib == ib)
-            e = t, fz_by_place++;
-    }
-    if (!e)
-        fz_probed++;
     uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
-    for (uint32_t p = 0; !e && p < sr2_fz_probe; p++, k = (k + 1) & (FZ_TAB - 1)) {
+    for (uint32_t p = 0; p < sr2_fz_probe; p++, k = (k + 1) & (FZ_TAB - 1)) {
         fz_ent *t = &fz_tab[k];
         if (t->used && t->v == verts && t->vb == vb && t->i == idx && t->ib == ib) {
             e = t;
@@ -649,11 +653,12 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
             spare = t;
     }
     WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
-    if (place + 1 < FZ_SEQ)                     /* the slot this place found (or takes, below) */
-        fz_seq[cur][place].hit = e ? (uint32_t)(e - fz_tab) + 1 : spare ? (uint32_t)(spare - fz_tab) + 1 : 0;
     if (fz_mobile[(verts * 2654435761u) >> 22] && fz_is_mobile(verts))
         lit_banned = 1;                         /* rewritten every step by the game (d3d_vertices_mobile) */
     const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
+#ifdef SR2_FREEZE_AUDIT
+    j->fz_pg = pg;
+#endif
     if (e && e->pg != pg) {                     /* its memory freed since: another mesh at the same place */
         if (e->id)
             fz_pg_new++;
@@ -823,8 +828,9 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
                     nt += memcmp(c + o + 24, gv + o + 24, 8) != 0;
                 }
             }
-            FA_LOG("[audit] change at frame %u, course %d/%d: %u bytes of vertices at 0x%08x (stride %u, %u indices at 0x%08x): positions %u, colours %u, texture coordinates %u; indices %s\n",
-                   fz_frame, (int)ca, (int)cb, (uint32_t)vb, j->fz_v, (uint32_t)j->stride, (uint32_t)(ib / 2), j->fz_i,
+            FA_LOG("[audit] %s at frame %u (step %u), course %d/%d: %u bytes of vertices at 0x%08x (stride %u, %u indices at 0x%08x): positions %u, colours %u, texture coordinates %u; indices %s\n",
+                   fa_noticed(j->fz_v, (uint32_t)vb) ? "known change (after a notice)"
+                   : fz_pages(j->fz_v, vb) + fz_pages(j->fz_i, ib) * 3u != j->fz_pg ? "known change (memory freed since the draw)" : "change", fz_frame, fa_step(), (int)ca, (int)cb, (uint32_t)vb, j->fz_v, (uint32_t)j->stride, (uint32_t)(ib / 2), j->fz_i,
                    np, nc, nt, same_i ? "same" : "changed");
         }
 #endif
@@ -929,6 +935,10 @@ void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 #ifdef SR2_FAST_INACCURACY
 #ifdef SR2_FREEZE_AUDIT
     FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten (a known writer)\n", fz_frame, bytes, lo);
+    {
+        const uint32_t k = fa_note_n++ & 63;
+        fa_note[k].lo = lo, fa_note[k].frame = fz_frame, fa_note[k].hi = lo + bytes;
+    }
 #endif
     hle_memory_freed(lo, bytes);
 #else

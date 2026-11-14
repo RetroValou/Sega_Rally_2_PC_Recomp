@@ -46,8 +46,7 @@ p95 0.49 ms. **But in the release, core 1 binds in some phases of the courses** 
 2026-11-12, in play): the bench does not show what the release does (vsync, no lockstep,
 LTO, the release's options). So core 1's levers (item 6) count as much as core 0's; first, which phases: a release bench of champ10_1 (« NEXT — on the console » 4).
 Ranked; none started.
-1. **Core 0, the race's big frames** (more draws): fz_decide by the draw's place in the frame
-   (no hash probe); the scene list's snapshot comparison in NEON (exe 0x452570, integer
+1. **Core 0, the race's big frames** (more draws): the scene list's snapshot comparison in NEON (exe 0x452570, integer
    compares); MGInput's actions natively (0x100078b0, 0x10007106, 0x100056c0: ~165 queries a
    frame, ~1.5 % of core 0 in run16); 0x45d4a0 (race 2) for the readable layer. NEON on the
    game's own x87 math is fast-inaccuracy only (no f64 lanes on the Cortex-A9).

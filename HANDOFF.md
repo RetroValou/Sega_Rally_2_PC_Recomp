@@ -90,7 +90,7 @@ yet », and no platform beyond the Vita is a declared target.
   fast). run53-55 read (performance-facts.md §4b): the replacements exact on the console but no gain
   (29 divisions a frame); fz_check=0 frees core 0 0.2-0.45 ms and core 1 1-2 ms: next, check less often
   what never changes (with the glitch fix), then the per-draw path for Riviera.
-  d3d_draw: the freeze lookup by the draw's place (70-82 % of lookups, exact; traces/bp_*). Next: the
+  d3d_draw: the freeze lookup by the draw's place, since withdrawn (no console gain). Next: the
   game's calls into the host (the call path), then the checksum check (performance-facts.md §4c).
   TODO « Ideas »: a frozen course item's chain short-circuited (core 0's largest lever, after the call path).
   PCR-43 (imports resolved first) withdrawn (owner): run57 on the console no gain (+1.0 %, noise 0.5 %). Next: the
@@ -108,7 +108,10 @@ yet », and no platform beyond the Vita is a declared target.
   Two more (exe 0x484a50 morphs, 0x459610 UVs; 77/100): arcade_v2 → 8, arcade → 4. PCR-43 withdrawn
   (exact baselines and fast traces re-checked without it). The Vita audit build: build_vita.py
   --release --fast-inaccuracy --freeze-audit ([audit] lines in sr2.log) for the owner's years 2 and 3.
-  `fz_place=0` option: the lookup by place off (run57 +1 % on the console, to settle).
+  The lookup by place withdrawn (owner: the course's scenery frozen as a whole is the stronger lever).
+  Owner's Vita audit of years 2-3: no new writer (study/wip.md); the podium's Champagn 0x10004720 and
+  0x10006f20 now notices (79/100, a new HLE module Champagn). Next: confirm the 12-vertex whole change
+  (course 3) is freed memory, then drop the per-frame check (a slow round-robin net).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
@@ -436,6 +439,9 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
 
 ## What not to re-propose
 
+- The freeze lookup by the draw's place (the entry found at the same place a frame before tried
+  first): 70-82 % of lookups on the PC, no gain on the console (run57); withdrawn by the owner
+  (2026-11-14) for the course's scenery frozen as a whole (performance-facts.md §4c).
 - PCR-43, host calls resolved first (the lifted indirect calls' shim range sent to the import lookup):
   PC −1.6 % instructions, no gain on the console (run57 +1.0 % against run53, noise 0.5 %); withdrawn
   by the owner (2026-11-14) as complex for a small gain (performance-facts.md §4d).

@@ -1423,3 +1423,39 @@ declines = "always (a notice only)"
 check    = "declines: the lifted code runs; fast traces and shots to compare"
 weight   = "every step, per animated object"
 gain     = "no time: its frames drawn from an old frozen copy avoided"
+
+[[routine]]
+key      = "Champagn_10004720"
+va       = 0x10004720
+module   = "Champagn"
+origin   = "game"
+file     = "Champagn/writers.c"
+spec     = "Champagn/writers.md"
+name     = "podium_banner_step"
+what     = "the podium's 16-vertex banner blended and retextured every step: marked never frozen, then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every step of the podium"
+gain     = "no time: its frames drawn from an old frozen copy avoided"
+
+[[routine]]
+key      = "Champagn_10006f20"
+va       = 0x10006f20
+module   = "Champagn"
+origin   = "game"
+file     = "Champagn/writers.c"
+spec     = "Champagn/writers.md"
+name     = "podium_quad_uv"
+what     = "a podium figure's 4 vertices get a frame's texture coordinates every step: marked never frozen, then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every step of the podium, per figure"
+gain     = "no time: its frames drawn from an old frozen copy avoided"

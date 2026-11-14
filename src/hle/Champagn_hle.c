@@ -1,0 +1,14 @@
+/* Champagn_hle.c — Champagn.dll's routines as C (rules.md « Game HLE », README.md): the podium
+ * scene's writers of model vertices, told to the freeze before they write (src/dx6/d3d/freeze.c).
+ * Linked into the Champagn module's object, with its addresses (0x1000xxxx). */
+#include "hle_common.h"
+#include "gfx_native.h"
+
+#include "Champagn/writers.c"   /* the routines (src/hle/README.md « Files ») */
+
+static const hle_entry hle_table[] = {
+    {0x10004720u, hle_10004720, sub_10004720},
+    {0x10006F20u, hle_10006f20, sub_10006F20},
+};
+
+HLE_DISPATCH(sr2_hle_Champagn, "Champagn")

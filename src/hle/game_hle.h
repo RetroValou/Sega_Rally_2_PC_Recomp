@@ -69,6 +69,9 @@
 #elif defined(SR2_HLE_MODULE_Title)
 #define SR2_HLE_LIST(va) /* 1 */ \
     ((va) == 0x10131000u)
+#elif defined(SR2_HLE_MODULE_Champagn)
+#define SR2_HLE_LIST(va) /* 2 */ \
+    ((va) == 0x10004720u || (va) == 0x10006F20u)
 #else
 #define SR2_HLE_LIST(va) 0
 #endif
@@ -94,6 +97,10 @@ int sr2_hle_MGInput(uint32_t va);              /* src/hle/MGInput_hle.c, linked 
 int sr2_hle_Title(uint32_t va);                /* src/hle/Title_hle.c, linked into the module */
 #define SR2_HLE_HAS(va) SR2_HLE_LIST(va)
 #define SR2_HLE_RUN(va) sr2_hle_Title(va)
+#elif defined(SR2_HLE_MODULE_Champagn)
+int sr2_hle_Champagn(uint32_t va);             /* src/hle/Champagn_hle.c, linked into the module */
+#define SR2_HLE_HAS(va) SR2_HLE_LIST(va)
+#define SR2_HLE_RUN(va) sr2_hle_Champagn(va)
 #else
 #define SR2_HLE_HAS(va) 0
 #define SR2_HLE_RUN(va) 0
