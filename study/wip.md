@@ -44,6 +44,11 @@ a scratch gdb script; study/av2_q6300.txt, study/champ_q8000.txt):**
   tasks; first filled by 0x414be0's copy from 0x448e20); MGameGL **0x100189F0** (block copies into
   mesh buffers from 0x10019310, at loads); and the colour fades (exe 0x4810b0, already telling the
   freeze).
+**Done (2026-11-14):** PCR-44 (hle_memory_freed) and a generation per 4 KB page in the freeze: a mesh
+on a page freed since it was taken is a new mesh. Today's « whole mesh » changes turn out harmless
+(the mesh's last draw, then its memory freed and reused, then core 1's check a frame late: nothing
+wrong is drawn; 0 meshes made new over six scenarios); the generations matter once the per-frame
+check goes. The visible one-frame glitches come from the real writers (B).
 **Next:** each kind's writer found (a hardware watchpoint on the PC at the logged address
 and frame), then the static search of every write through the models' vertex pointers (course.md,
 objects.md, mesh.md: a type-0xa mesh's vertices at [mesh], count +0xc), then the Vita audit build

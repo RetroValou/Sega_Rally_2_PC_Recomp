@@ -1,0 +1,60 @@
+--- a/runtime/win32hle/guest_mem.c
++++ b/runtime/win32hle/guest_mem.c
+@@ -41,6 +41,12 @@
+ #define MAGIC 0x48454150u    /* 'HEAP' */
+ #define GRAN  0x10000u       /* the reservation unit */
+ 
++/* PCR-44: guest memory given back (a heap block freed, a reservation released:
++ * VirtualFree, a module unloaded, a view unmapped), after the fact; a host
++ * that keeps something keyed on guest addresses (a cache of the guest's
++ * vertex data) forgets what lay there. Weak: nothing by default. */
++__attribute__((weak)) void hle_memory_freed(uint32_t va, uint32_t bytes) { (void)va; (void)bytes; }
++
+ #ifdef HLE_FLAT
+ /* ================================================================ flat */
+ 
+@@ -53,7 +59,7 @@
+     if (va && (uint32_t)(uintptr_t)p != (va & ~0xFFFFu)) { munmap(p, size); return 0; }
+     return (uint32_t)(uintptr_t)p;
+ }
+-void hle_vm_release(uint32_t va, uint32_t size) { munmap((void *)(uintptr_t)va, size); }
++void hle_vm_release(uint32_t va, uint32_t size) { munmap((void *)(uintptr_t)va, size); hle_memory_freed(va, size); }
+ void hle_vm_zero(uint32_t va, uint32_t size)    { madvise((void *)(uintptr_t)va, size, MADV_DONTNEED); }
+ 
+ void *hle_heap_alloc(uint32_t n, int zero) {
+@@ -66,7 +72,9 @@
+     if (!u) return;
+     if (!hle_heap_ok(u)) { fprintf(stderr, "[win32hle] free of a block this heap did not hand out: %p\n", u); return; }
+     ((uint32_t *)((uint8_t *)u - HDR))[1] = 0;
++    const uint32_t va = hle_va(u), n = hle_heap_size(u);
+     free((uint8_t *)u - HDR);
++    hle_memory_freed(va, n);
+ }
+ void *hle_heap_realloc(void *u, uint32_t n, int zero) {
+     if (!u) return hle_heap_alloc(n, zero);
+@@ -250,10 +258,10 @@
+     }
+ }
+ void hle_vm_release(uint32_t va, uint32_t size) {
+-    (void)size;
+     pthread_mutex_lock(&g_mem_lock);
+     vm_release_locked(va);
+     pthread_mutex_unlock(&g_mem_lock);
++    hle_memory_freed(va, size);
+ }
+ 
+ /* Decommit: the range reads as zero when touched again. Whole host pages are
+@@ -329,11 +337,13 @@
+     if (!hle_heap_ok(u)) { fprintf(stderr, "[win32hle] free of a block this heap did not hand out: %p\n", u); return; }
+     uint32_t *h = (uint32_t *)u - 4;
+     uint32_t va = hle_va(h);
++    const uint32_t cap = capacity(h);
+     h[1] = 0;
+     pthread_mutex_lock(&g_mem_lock);
+     if (h[2] == LARGE) vm_release_locked(va);
+     else { *(uint32_t *)u = g_free[h[2]]; g_free[h[2]] = va; }
+     pthread_mutex_unlock(&g_mem_lock);
++    hle_memory_freed(va, cap + 16u);   /* the header (16 bytes) and the block */
+ }
+ 
+ void *hle_heap_realloc(void *u, uint32_t n, int zero) {

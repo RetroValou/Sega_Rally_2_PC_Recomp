@@ -1148,7 +1148,7 @@ void d3d_present(void)
                 fz_next - 1, (unsigned)(fz_bytes / 1024), fz_stat.dirty, fz_stat.full, fz_stat.banned, fd_stat.deferred,
                 fd_stat.scans, fd_stat.flushed, fd_stat.why[0], fd_stat.why[1], fd_stat.why[2], fd_stat.why[3], fd_stat.why[4], fd_stat.why[5],
                 fd_stat.why[6], fd_stat.sent);
-        fprintf(stderr, "[freeze] lookups: %u by the draw's place, %u probed\n", fz_by_place, fz_probed);
+        fprintf(stderr, "[freeze] lookups: %u by the draw's place, %u probed; %u frozen meshes made new by a free\n", fz_by_place, fz_probed, fz_pg_new);
         if (fz_over.ids | fz_over.tab | fz_over.fade | fz_over.src | fz_over.fd | fz_over.seq)
             fprintf(stderr, "[freeze] limits reached: ids %u, meshes %u, fades %u, lit sources %u, stale fades %u, prefetch %u\n",
                     fz_over.ids, fz_over.tab, fz_over.fade, fz_over.src, fz_over.fd, fz_over.seq);

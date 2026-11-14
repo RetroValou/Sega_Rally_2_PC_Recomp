@@ -54,7 +54,40 @@ typedef struct {
     uint8_t used, mobile, lit;
     uint32_t cgen;                              /* the fade generation its frozen copy's colours are of */
     uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
+    uint32_t pg;                                /* its pages' generations when it was last taken (fz_pages) */
 } fz_ent;
+
+/* Guest memory given back (pcrecomp PCR-44's hle_memory_freed: a heap block freed, a DLL unloaded, a
+ * VirtualFree): each 4 KB page has a generation, raised when memory there is freed; a mesh's entry
+ * keeps the sum of its pages' generations, and a different sum makes it a new mesh (2026-11-14: most
+ * of the « found changed » frozen meshes were not modified but freed, their memory reused for
+ * another mesh, a DLL or a texture: drawn a frame with the old one's copy). The generations only
+ * grow, so any free on one of its pages changes the sum. Hashed into 65 536 slots: a collision only
+ * makes a mesh new once more. */
+static uint32_t fz_pg[1u << 16], fz_pg_all;
+static uint32_t fz_pg_new;                      /* meshes made new by a free (the [freeze] line) */
+static inline uint32_t fz_pg_slot(uint32_t page) { return (page * 2654435761u) >> 16; }
+void hle_memory_freed(uint32_t va, uint32_t bytes)
+{
+    if (!bytes)
+        return;
+    const uint32_t p0 = va >> 12, p1 = (uint32_t)(((uint64_t)va + bytes - 1) >> 12);
+    if (p1 - p0 >= (1u << 16)) {
+        fz_pg_all++;
+        return;
+    }
+    for (uint32_t p = p0; p <= p1; p++)
+        fz_pg[fz_pg_slot(p)]++;
+}
+static inline uint32_t fz_pages(uint32_t lo, uint32_t n)
+{
+    uint32_t sum = fz_pg_all;
+    if (!n)
+        return sum;
+    for (uint32_t p = lo >> 12, e = (lo + n - 1) >> 12; p <= e; p++)
+        sum += fz_pg[fz_pg_slot(p)];
+    return sum;
+}
 
 /* The fades (exe 0x4810b0 recolours ~6 000
  * vertices a frame on the championship's first course; each such mesh was
@@ -583,6 +616,13 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
     if (place + 1 < FZ_SEQ)                     /* the slot this place found (or takes, below) */
         fz_seq[cur][place].hit = e ? (uint32_t)(e - fz_tab) + 1 : spare ? (uint32_t)(spare - fz_tab) + 1 : 0;
+    const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
+    if (e && e->pg != pg) {                     /* its memory freed since: another mesh at the same place */
+        if (e->id)
+            fz_pg_new++;
+        memset(e, 0, sizeof *e);
+        e->used = 1, e->v = verts, e->vb = vb, e->i = idx, e->ib = ib, e->pg = pg;
+    }
     if (lit_banned) {                           /* a refilled buffer: copied at every draw, its frozen copy dropped */
         if (e)
             e->id = 0, e->mobile = 1;
@@ -595,7 +635,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         }
         memset(spare, 0, sizeof *spare);
         e = spare;
-        e->used = 1, e->v = verts, e->vb = vb, e->i = idx, e->ib = ib;
+        e->used = 1, e->v = verts, e->vb = vb, e->i = idx, e->ib = ib, e->pg = pg;
     }
     e->last = fz_frame;
     if (e->mobile)
