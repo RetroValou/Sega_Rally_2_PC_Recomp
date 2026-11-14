@@ -141,3 +141,32 @@ gf_arcade_v2; arcade, replay_salu, champ10_1 traces and shots (5, 5, 6) equal to
 (traces/ls_*). The first try overflowed c2d0_pure's `float w[64]` (stack smashing in the town and
 champ10_1's race 4): sized to the count since. PC: the town's game thread −4.5 % instructions
 (2 378 → 2 272 k a frame), c2d0_at 60 → 2 k. Console: to bench.
+
+## Lead 3: which draws are not frozen in the town (2026-11-14) ✅
+
+The hot probe's draw note (build/linux_fast_hot, every lifted function on the stack at each
+d3d_draw), the town as run-to-21200 minus run-to-16800 and the snow as 16450 minus 12200 (traces/
+hdq_*): draws a frame 127 town against 87 snow, **not frozen 29.6 against 18.0** (+11.6):
+
+| from | town | snow |
+|---|--:|--:|
+| the sky / background, 0x463500 → MGLBackground 0x10003de0 | 4.9 | 0 |
+| the cars 0x44aec0 | 8.4 | 4.3 |
+| MGameGL's sprite quads 0x1000e6c0 (camera-facing, rebuilt each frame; docs/game/hle/exe/grid.md) | 5.7 | 2.0 |
+| the deferred transparents 0x46c210 | 4.7 | 1.3 |
+| the scene 0x47bed0 | 5.9 | 3.4 |
+
+Each is redrawn from new vertices every frame (cars moving, a background layer following the
+camera, billboards facing it, the transparents sorted by depth): the freeze (vertex bytes equal
+from frame to frame) cannot take them by construction. Their extra cost is the copy and the
+conversion of ~12 more draws a frame (core 0's copy, core 1's conversion); no lever found here
+short of changing what the freeze keys on. The console's bench counts more (53 against 19) as
+it also counts the HUD and 2D. Not pursued further.
+
+## Lead 2: the deferred list's depth sort as Game HLE (2026-11-14) ✅
+
+0x46c510 (docs/game/hle/exe/depthsort.md, src/hle/exe/depthsort.c; 73 of 100): a quicksort of the
+third deferred list by depth, x87 compares and 84-byte exchanges through the frame. Check: 33 003
+calls over arcade_v2, champ10_1, arcade, SALU, 0 differ (traces/dsc_*); fast traces and shots
+unchanged, gate 1 (traces/ds_*). PC: 37 k → 16.6 k instructions a town frame. The flush 0x46c210
+itself is not worth it: its own time is ~0.06 ms, the rest is the device's methods (lifted calls).

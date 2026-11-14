@@ -1333,3 +1333,21 @@ declines = ""
 check    = "arcade 9 294 (663), champ10_1 12 766 (883) calls differ in one dead stack word only (esp-0x24, below the return), registers and written memory equal (2026-11-14, traces/occ_*); fast traces and shots = gf_*"
 weight   = "console run41: 0.3-0.84 ms a frame in each race's first window"
 gain     = "PC instructions within the noise; console run50 vs run49: core 0's draw within the run-to-run spread (±0.15 ms), no measurable gain, not slower"
+
+[[routine]]
+key      = "exe_46c510"
+va       = 0x46c510
+module   = "exe"
+origin   = "game"
+file     = "exe/depthsort.c"
+spec     = "exe/depthsort.md"
+name     = "deferred_depth_sort"
+what     = "a quicksort of the deferred list's 0x54-byte items by the float at +0x4c, largest first (the scene's transparents, back to front)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller 0x46c210 draws the sorted list at once, through the device's methods (lifted)"
+declines = ""
+check    = "arcade_v2 11 694, champ10_1 14 844, arcade 6 009, SALU 456 calls: 0 differ (2026-11-14, traces/dsc_*); fast arcade_v2, arcade, SALU, champ10_1 traces and shots = ls_* / gf_*, gate 1 (traces/ds_*)"
+weight   = "console av2_run2 (hot probe): 0.15 ms own a frame in the town, 0 elsewhere"
+gain     = "PC instructions (build/linux_perf2, town frames): 37 k lifted -> 16.6 k native a frame; console: to bench"

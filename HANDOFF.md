@@ -56,7 +56,9 @@ yet », and no platform beyond the Vita is a declared target.
   52 lit meshes a frame), the scene's items +1.1, the course objects ~+1.4, 0x46c210 +0.5. Next:
   the cars' lit meshes (piste 1 of the note). Lead 1 done: the town has up to 72 point lights on,
   the deferred lighting's snapshot took 64 (the rest lit on core 0): now `sr2_light_snap_max` = 256
-  (PC: town game thread −4.5 % instructions; traces/ls_* = gf_*, gate 1; console to bench). A lockstep artefact (catch-up steps and ~160 ms clock
+  (PC: town game thread −4.5 % instructions; traces/ls_* = gf_*, gate 1; console to bench).
+  Lead 2: the deferred list's depth sort 0x46c510 as Game HLE (73/100, check 0 differ, PC 37 k → 16.6 k
+  instructions a town frame). Lead 3: the town's extra unfrozen draws are dynamic by nature (note). A lockstep artefact (catch-up steps and ~160 ms clock
   spins in 6 spans) is question #32. Tools: hotprobe.txt's P lines (`hot_report.py --steps`,
   `steps`), `vita_bench.py stages`.
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42

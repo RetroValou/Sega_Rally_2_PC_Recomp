@@ -46,6 +46,7 @@
 #include "exe/raceframe.c"
 #include "exe/course.c"
 #include "exe/weather.c"
+#include "exe/depthsort.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -105,6 +106,7 @@ static const hle_entry hle_table[] = {
     {0x00453D20u, hle_453d20, sub_00453D20},
     {0x0044C430u, hle_44c430, sub_0044C430},
     {0x00418F30u, hle_418f30, sub_00418F30},
+    {0x0046C510u, hle_46c510, sub_0046C510},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")
