@@ -6,7 +6,7 @@
 
 Reads analysis/hle/registry.toml and writes, between their markers:
 - src/hle/game_hle.h: SR2_HLE_LIST(va), each module's entry addresses;
-- src/hle/README.md: the routines' table with the « N of 80 » count, and the
+- src/hle/README.md: the routines' table with the « N of 100 » count, and the
   « Which core » table.
 Also checks the registry against the code: every routine's file exists and
 defines the function its module's hle_table names for its address, every
@@ -26,7 +26,7 @@ HLE = ROOT / "src/hle"
 HEADER = HLE / "game_hle.h"
 README = HLE / "README.md"
 SPECS = "docs/game/hle"          # as a path in the README; never read
-CAP = 80                         # rules.md « Game HLE » (owner, 2026-11-09)
+CAP = 100                        # rules.md « Game HLE » (owner, 2026-11-14)
 MODULES = ["exe", "MGameGL", "MGameD3D", "MGInput", "Title"]   # the order of game_hle.h
 FIELDS = ["key", "va", "module", "origin", "file", "spec", "name", "what", "inlines",
           "kernel", "core", "core_why", "declines", "check", "weight", "gain"]

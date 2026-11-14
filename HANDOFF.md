@@ -45,7 +45,7 @@ yet », and no platform beyond the Vita is a declared target.
   `traces/lt_*`, `cl_*`, `r3_*`).
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
   (lighter calls) the last, in every build.
-- **Game HLE**: 72 of 80 routines, fast builds only;
+- **Game HLE**: 72 of 100 routines (cap raised from 80, owner, 2026-11-14), fast builds only;
   `analysis/hle/registry.toml`, src/hle/README.md. Readable kernels in
   src/game/: the matrix, the terrain, the colour fade, the strip, the sprites.
 - **The PS Vita** (study/vita-optimisation.md): two apps (`build_vita.py`:

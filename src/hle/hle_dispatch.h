@@ -229,7 +229,7 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
 
 /* per-routine counters: one per entry of a module's table, up to the cap
  * (rules.md « Game HLE ») */
-#define HLE_CHECK_MAX 80
+#define HLE_CHECK_MAX 100
 
 /* the game ends in _exit, without atexit: the counts print at powers of two
  * and every 2^20 calls, and at each difference */

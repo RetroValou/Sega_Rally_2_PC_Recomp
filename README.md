@@ -21,7 +21,7 @@ natively on other platforms, Linux first, then consoles and handhelds
   unpatched binary byte for byte, or matching its code, is **not** a goal.
 - **Generated C, plus a readable layer for the hot code.** The lifted output is
   generated C addressed by original addresses (`MEM32(0x4d6a3c)`), compiled and
-  run, never edited. Beside it, the routines that decide the speed (at most 80)
+  run, never edited. Beside it, the routines that decide the speed (at most 100)
   are rewritten as readable C checked call by call against the lifted code
   (`src/hle/`, `src/game/`, `docs/readable-layer.md`), in the fast builds only.
 - **Where it goes: any platform with standard OpenGL.** The game's code never
