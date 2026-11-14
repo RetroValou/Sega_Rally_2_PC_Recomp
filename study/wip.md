@@ -29,7 +29,22 @@ round-robin check kept as a net). Plan: platform/vita/performance-facts.md §4e.
 arcade_v2, 8 in arcade, 2 in SALU, 29 in champ10_1, of three kinds: texture coordinates only (8
 vertices: an animated texture), positions and texture coordinates of a few vertices (12-20: a small
 animated object), a whole mesh rewritten (171-208 vertices, positions and colours: a recycled
-buffer). **Next:** each kind's writer found (a hardware watchpoint on the PC at the logged address
+buffer).
+**The writers found (2026-11-14, gdb hardware watchpoints on the fast build, build/gdb_wrap.sh with
+a scratch gdb script; study/av2_q6300.txt, study/champ_q8000.txt):**
+- **A. memory freed and reused, not a mesh modified** (every « whole mesh » change): arcade_v2's
+  0x11c3f260 lay in a DLL's image (mapped at step 998 by LoadLibraryA), reused by MGameGL 0x10003B50
+  after that DLL's unload (211 writes from step 2137); champ10_1's 0x11b00040 (100 vertices) in the
+  area where each screen's DLL is mapped (26 LoadLibraryA writes); the 20- and 16-vertex meshes
+  reused for new surfaces (hle_heap_alloc's memset) and texture loads (tex_Load). Fix in our own code,
+  exact: when a DLL is unloaded or a heap block freed, the freeze forgets the meshes inside.
+- **B. real writers of model vertices:** exe **0x482080** (texture coordinates: at the race's start
+  from 0x4820d0 / 0x482140 / 0x418290, then under the step from 0x44e6a0 / 0x44e020); exe **0x414840**
+  (a 3-vertex mesh rewritten every step, 15 956 writes to 8 000 steps, from 0x414e40 in the step's
+  tasks; first filled by 0x414be0's copy from 0x448e20); MGameGL **0x100189F0** (block copies into
+  mesh buffers from 0x10019310, at loads); and the colour fades (exe 0x4810b0, already telling the
+  freeze).
+**Next:** each kind's writer found (a hardware watchpoint on the PC at the logged address
 and frame), then the static search of every write through the models' vertex pointers (course.md,
 objects.md, mesh.md: a type-0xa mesh's vertices at [mesh], count +0xc), then the Vita audit build
 (a build flag of its own: the full check kept, every change logged with its mesh, course, frame and
