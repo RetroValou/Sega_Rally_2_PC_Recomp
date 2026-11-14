@@ -1351,3 +1351,39 @@ declines = ""
 check    = "arcade_v2 11 694, champ10_1 14 844, arcade 6 009, SALU 456 calls: 0 differ (2026-11-14, traces/dsc_*); fast arcade_v2, arcade, SALU, champ10_1 traces and shots = ls_* / gf_*, gate 1 (traces/ds_*)"
 weight   = "console av2_run2 (hot probe): 0.15 ms own a frame in the town, 0 elsewhere"
 gain     = "PC instructions (build/linux_perf2, town frames): 37 k lifted -> 16.6 k native a frame; console: to bench"
+
+[[routine]]
+key      = "exe_482080"
+va       = 0x482080
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "gate_uv_set"
+what     = "a gate's mesh gets the texture coordinates of a state's set: told to the freeze (its vertices taken as new), then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "about once a race"
+gain     = "no time: one frame of a gate drawn from its old copy avoided"
+
+[[routine]]
+key      = "exe_414840"
+va       = 0x414840
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "tri_mesh_step"
+what     = "a 3-vertex mesh rewritten and drawn every step: marked never frozen, then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every step"
+gain     = "no time: its frames drawn from an old frozen copy avoided"

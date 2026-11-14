@@ -1,0 +1,28 @@
+/* exe/writers.c — two of the game's writers of model vertices, told to the freeze before they
+ * write (src/dx6/d3d/freeze.c; study/wip.md). Spec: docs/game/hle/exe/writers.md. Both always
+ * decline: the lifted function then runs as before; they read what it reads and write nothing.
+ * Part of exe_hle.c, included there: one translation unit per module, never compiled alone
+ * (src/hle/README.md « Files »). */
+
+/* exe:0x482080 (state), thiscall ret 4: a gate's mesh [[this+0xc0]], when its type (+0x18) is 0xa,
+ * gets the texture coordinates of the state's set for its +0xc vertices: those 32-byte vertices at
+ * [mesh] taken as new by the freeze */
+static int hle_482080(void)
+{
+#ifdef SR2_FREEZE_SCENERY
+    const uint32_t mesh = MEM32(MEM32(g_ecx + 0xC0u));
+    if (MEM32(mesh + 0x18) == 0xA)
+        d3d_vertices_written(MEM32(mesh), MEM32(mesh + 0xC) * 32u);
+#endif
+    return 0;
+}
+
+/* exe:0x414840 (holder), thiscall ret 4: rewrites the three vertices of the mesh [holder] (at
+ * [[holder]]) every step, then draws it: never frozen */
+static int hle_414840(void)
+{
+#ifdef SR2_FREEZE_SCENERY
+    d3d_vertices_mobile(MEM32(MEM32(MEM32(g_esp + 4))));
+#endif
+    return 0;
+}

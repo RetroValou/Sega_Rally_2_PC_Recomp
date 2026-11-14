@@ -103,6 +103,8 @@ yet », and no platform beyond the Vita is a declared target.
   PCR-44 (hle_memory_freed) + the freeze's page generations: freed memory reused is a new mesh (needed
   before the per-frame check can go). Next: the real writers (exe 0x482080, 0x414840...) told to the freeze.
   run56 = run53 repeated (the old package): run-to-run noise ~0.5 %.
+  The writers exe 0x482080 (gates' UVs) and 0x414840 (a 3-vertex mesh every step) tell the freeze
+  (src/hle/exe/writers.c, 75/100): changes found late arcade_v2 14 → 10, champ10_1 29 → 21, SALU 2 → 0.
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

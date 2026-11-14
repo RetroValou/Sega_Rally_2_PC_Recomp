@@ -49,6 +49,14 @@ on a page freed since it was taken is a new mesh. Today's « whole mesh » chang
 (the mesh's last draw, then its memory freed and reused, then core 1's check a frame late: nothing
 wrong is drawn; 0 meshes made new over six scenarios); the generations matter once the per-frame
 check goes. The visible one-frame glitches come from the real writers (B).
+**Done (2026-11-14):** the two real writers told to the freeze, Game HLE notices that always decline
+(src/hle/exe/writers.c, docs/game/hle/exe/writers.md, 75 of 100): exe 0x482080 raises the page
+generations of the gate mesh it is about to retexture (sent whole at its next draw, no frame from
+the old copy), exe 0x414840's 3-vertex mesh is never frozen. Changes the check still finds (fast,
+traces/wr_*): arcade_v2 14 → 10, arcade 8 → 6, SALU 2 → 0, champ10_1 29 → 21; traces and shots
+identical, gate 1. Left: the 16-vertex mesh (14 positions, 16 texture coordinates) at races' start
+and end (its writer not yet caught: the watch covered 8 bytes only), champ10_1's 20-, 50-, 120-vertex
+ones, and the whole meshes at loads (harmless, freed memory).
 **Next:** each kind's writer found (a hardware watchpoint on the PC at the logged address
 and frame), then the static search of every write through the models' vertex pointers (course.md,
 objects.md, mesh.md: a type-0xa mesh's vertices at [mesh], count +0xc), then the Vita audit build

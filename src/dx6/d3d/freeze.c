@@ -79,6 +79,8 @@ void hle_memory_freed(uint32_t va, uint32_t bytes)
     for (uint32_t p = p0; p <= p1; p++)
         fz_pg[fz_pg_slot(p)]++;
 }
+static uint32_t fz_mobile[256];
+static int fz_is_mobile(uint32_t v);
 static inline uint32_t fz_pages(uint32_t lo, uint32_t n)
 {
     uint32_t sum = fz_pg_all;
@@ -616,6 +618,8 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
     if (place + 1 < FZ_SEQ)                     /* the slot this place found (or takes, below) */
         fz_seq[cur][place].hit = e ? (uint32_t)(e - fz_tab) + 1 : spare ? (uint32_t)(spare - fz_tab) + 1 : 0;
+    if (fz_mobile[(verts * 2654435761u) >> 24] && fz_is_mobile(verts))
+        lit_banned = 1;                         /* rewritten every step by the game (d3d_vertices_mobile) */
     const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
     if (e && e->pg != pg) {                     /* its memory freed since: another mesh at the same place */
         if (e->id)
@@ -845,3 +849,48 @@ void d3d_fade_hint(uint32_t verts, uint32_t n)
     (void)verts, (void)n;
 #endif
 }
+
+/* The game's writers of model vertices (study/wip.md, docs/game/hle/exe/writers.md; owner,
+ * 2026-11-14: the code that rewrites the models is the same on every course, find it once):
+ * d3d_vertices_written: a writer is about to rewrite [lo, lo + bytes) (exe 0x482080, a gate's
+ * texture coordinates): its pages' generations raised, so a mesh there is taken as new at its next
+ * draw (sent whole, frozen again three draws later) instead of drawn a frame from its old copy.
+ * d3d_vertices_mobile: the mesh whose vertices start at v is rewritten every step (exe 0x414840):
+ * never frozen. */
+#ifdef SR2_FAST_INACCURACY
+static int fz_is_mobile(uint32_t v)
+{
+    for (uint32_t k = (v * 2654435761u) >> 24, p = 0; p < 256; p++, k = (k + 1) & 255) {
+        if (fz_mobile[k] == v)
+            return 1;
+        if (!fz_mobile[k])
+            return 0;
+    }
+    return 0;
+}
+#endif
+
+void d3d_vertices_written(uint32_t lo, uint32_t bytes)
+{
+#ifdef SR2_FAST_INACCURACY
+    hle_memory_freed(lo, bytes);
+#else
+    (void)lo, (void)bytes;
+#endif
+}
+
+void d3d_vertices_mobile(uint32_t v)
+{
+#ifdef SR2_FAST_INACCURACY
+    if (!v || fz_is_mobile(v))
+        return;
+    for (uint32_t k = (v * 2654435761u) >> 24, p = 0; p < 256; p++, k = (k + 1) & 255)
+        if (!fz_mobile[k]) {
+            fz_mobile[k] = v;
+            return;
+        }
+#else
+    (void)v;
+#endif
+}
+
