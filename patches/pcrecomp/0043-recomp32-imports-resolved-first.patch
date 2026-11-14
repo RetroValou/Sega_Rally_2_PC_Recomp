@@ -1,0 +1,53 @@
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1370,9 +1370,30 @@
+ #define RECOMP_LOOKUP_CACHE 4096u
+ extern recomp_lookup_slot g_lookup_cache[RECOMP_LOOKUP_CACHE];
+ extern volatile unsigned g_lookup_gen, g_lookup_seen;
++/* RECOMP_SHIM_BASE (win32hle hosts, PCR-43): the import shims' addresses
++ * start there and no lifted function lies at or above it, so a target there
++ * goes to recomp_lookup_import at once instead of after the module tables'
++ * lookups, which fail for it (a host function is never kept in the cache:
++ * shim_entry is told which one by the lookup itself). The same answer. */
++#ifdef RECOMP_SHIM_BASE
++#define RECOMP_RESOLVE_MISS(rva, rfn) do { \
++    if ((uint32_t)(rva) >= (uint32_t)(RECOMP_SHIM_BASE)) (rfn) = recomp_lookup_import(rva); \
++    else { (rfn) = recomp_lookup_manual(rva); if (!(rfn)) (rfn) = recomp_lookup(rva); if (!(rfn)) (rfn) = recomp_lookup_import(rva); } \
++} while (0)
++#else
++#define RECOMP_RESOLVE_MISS(rva, rfn) do { \
++    (rfn) = recomp_lookup_manual(rva); if (!(rfn)) (rfn) = recomp_lookup(rva); if (!(rfn)) (rfn) = recomp_lookup_import(rva); \
++} while (0)
++#endif
+ #define RECOMP_RESOLVE(rva, rfn) do { \
+     const recomp_lookup_slot *_ls = &g_lookup_cache[((rva) ^ ((rva) >> 12)) & (RECOMP_LOOKUP_CACHE - 1)]; \
+     if (_ls->va == (rva) && _ls->fn && g_lookup_seen == g_lookup_gen) (rfn) = _ls->fn; \
++    else RECOMP_RESOLVE_MISS(rva, rfn); \
++} while (0)
++#else
++#ifdef RECOMP_SHIM_BASE
++#define RECOMP_RESOLVE(rva, rfn) do { \
++    if ((uint32_t)(rva) >= (uint32_t)(RECOMP_SHIM_BASE)) (rfn) = recomp_lookup_import(rva); \
+     else { (rfn) = recomp_lookup_manual(rva); if (!(rfn)) (rfn) = recomp_lookup(rva); if (!(rfn)) (rfn) = recomp_lookup_import(rva); } \
+ } while (0)
+ #else
+@@ -1380,6 +1401,7 @@
+     (rfn) = recomp_lookup_manual(rva); if (!(rfn)) (rfn) = recomp_lookup(rva); if (!(rfn)) (rfn) = recomp_lookup_import(rva); \
+ } while (0)
+ #endif
++#endif
+ 
+ /* Indirect call through dispatch */
+ #ifdef RECOMP_ICALL_PROBE
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -284,6 +284,9 @@
+  * Each shim gets a synthetic VA in a reserved range that no real image uses. */
+ #define SHIM_BASE  0x7F000000u
+ #define SHIM_STEP  16u
++#if defined(RECOMP_SHIM_BASE) && (RECOMP_SHIM_BASE) != SHIM_BASE
++#error "RECOMP_SHIM_BASE must be the shims' base (PCR-43)"
++#endif
+ #define MAX_SHIMS  2048
+ static struct { const char *name; recomp_func_t fn; uint32_t va; } g_shim[MAX_SHIMS];
+ static int g_shim_n;

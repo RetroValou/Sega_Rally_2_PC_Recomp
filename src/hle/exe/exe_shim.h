@@ -21,6 +21,10 @@ static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
     static recomp_func_t c_fn;
     if (c_fn && c_va == va && c_gen == sr2_modules_gen)
         return c_fn;
+#ifdef RECOMP_SHIM_BASE
+    if (va >= (uint32_t)(RECOMP_SHIM_BASE))     /* an import shim: no table holds it (PCR-43) */
+        return recomp_lookup_import(va);
+#endif
     recomp_func_t f = recomp_lookup_manual(va);
     if (!f)
         f = recomp_lookup(va);
@@ -70,6 +74,10 @@ static recomp_func_t icall_fn4(uint32_t va)
     const unsigned k = (va >> 2) & 15;
     if (c_fn[k] && c_va[k] == va && c_gen[k] == sr2_modules_gen)
         return c_fn[k];
+#ifdef RECOMP_SHIM_BASE
+    if (va >= (uint32_t)(RECOMP_SHIM_BASE))     /* an import shim: no table holds it (PCR-43) */
+        return recomp_lookup_import(va);
+#endif
     recomp_func_t f = recomp_lookup_manual(va);
     if (!f)
         f = recomp_lookup(va);

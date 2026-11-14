@@ -126,6 +126,30 @@ cost is a few tenths of a ms; d3d_draw's whole is ~1.5 ms a Riviera frame, its r
   L2 traffic; a missed change ~2^-64, picture only: fast-inaccuracy), with the long-stable meshes
   checked less often and the risky ones every frame.
 
+## 4d. The game's calls into the host: imports resolved first (PCR-43, 2026-11-14) ✅ PC / 🔶 console
+
+An indirect call to a host function (a Direct3D method of src/dx6, a Win32 shim) missed the lookup
+cache (host functions are never kept there) and searched the module tables, which always fail for
+it, before the import lookup. Now an address in the shims' range (≥ 0x7F000000, where no lifted
+code lies) goes to the import lookup at once. Exact: every oracle baseline matched by the exact
+build. PC town: the game thread −1.6 % instructions. Console: to bench.
+
+## 4e. The plan for the frozen copies' check (owner, 2026-11-14)
+
+Not a proof per course: the code that rewrites model vertices is shared by every course. Find every
+writer once, make each tell the freeze (as the colour fades already do, d3d_fade_hint), and the
+per-frame check becomes unnecessary (a slow round-robin check kept as a net):
+1. the course's loading and model structures (where the vertex arrays are, docs/game/hle/exe/course.md,
+   objects.md);
+2. statically, every code that writes through those vertex pointers (Ghidra's references to the
+   fields);
+3. on the PC, the model vertices write-protected over the scenarios we have: every writer met must
+   be in the static list, else the static search has a hole;
+4. **on the PS Vita, an audit build (a build flag of its own)** that keeps the full check and logs
+   every change it finds (the mesh, its course, the frame, what changed, the writer when known);
+   the owner plays every course of the game with it, and the log says whether any writer is
+   missing (owner, 2026-11-14).
+
 ## 5. Traps met ✅
 
 - **A frame count « over 16.67 ms » is unstable near the line**: the arcade's podium sits at 16.7 ms,
