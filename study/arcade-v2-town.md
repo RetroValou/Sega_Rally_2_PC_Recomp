@@ -280,3 +280,35 @@ Leads 🔶: (1) the 200 people's loop 0x10006e10 as Game HLE with the device's m
 (the visibility test first, so hidden people cost one test): its own 0.46 ms and part of the calls;
 (2) why the people's draws are not frozen (lit and animated? their lit source banned?): the draw
 note on a podium window; (3) the spray's bubble sort 0x10003c30 (own 0.28 ms).
+
+## champ10_1 on the console, run51: the jungle and Riviera (2026-11-14) ✅
+
+Hot probe bench of champ10_1 (sr2_diag.vpk 63929b94, bedf0b7: today's changes, 16 lights;
+traces/vita_probe_2026-11-14/champ_run51*). Per race (ms a frame): core 0 (pre + step + draw) and
+core 1 busy (bench r_busy_ns):
+
+| race | core 0 p50 / p90 / > 16.67 | core 1 p50 / p90 / > 16.67 |
+|---|---|---|
+| 1 jungle (1 629-5 789) | 13.18 / 16.34 / 8 % | **11.30** / 15.86 / 6 % |
+| 2 tunnel | 10.47 / 13.40 / 0 % | 8.22 / 13.14 / 2 % |
+| 3 snow | 10.92 / 12.32 / 0 % | 6.90 / 8.84 / 1 % |
+| 4 Riviera (16 495-21 750; the town course) | **14.86 / 18.09 / 23 %** | 10.37 / 15.39 / 8 % |
+| podium | 19.55 / 20.78 / 92 % | 18.12 / 20.62 / 65 % |
+
+**Core 1 in the jungle's village** ([prof] core 1 lines, steps ~2 400-3 000), against snow: busy 13-16
+against 6 ms; vitaGL's draw submission 5.0-6.5 (3.0), **the frozen copies' check `fz` 2.7-3.7 (0.65)**
+(273 KB compared a frame over the race, r_fz_cmp_bytes, against 160 KB in snow), the vertex
+conversion `xform` 2.1-2.6 (0.8). The check compares each frozen copy with guest memory a frame
+late; its result is only read at the next frame (fz_dirty), so it waits on nothing of the frame's
+draw: it could run beside it (core 2 is idle) 🔶.
+
+**Core 0 in Riviera** against tunnel and snow, inclusive: race_frame_draw +2.84 ms; the step
+0x470fd0 **+1.0 ms, of which the town's object loops 0x47b030 / 0x47af90 under it ~0.9** (Game HLE;
+their cost is their callees: the people's, lamps' and billboards' methods), so **the opponents' AI is
+not where the time goes** (the race update 0x417bd0 otherwise as on the other courses); the cars
+0x44aec0 +0.7; near_models_draw 0x45d4a0 0.73; own: the grid 0x4547b0 0.46, the sprites 0x454cf0
+0.33 (the town's people and billboards). 0x4287a0's 1.7 ms is the lockstep's spin (question #32).
+
+**Core 0 in the jungle**: the scene 0x47c280 +1.64 (its opaque items 0x46cfc0 +0.87), mesh_draw
++0.96, d3d_draw own +0.70 (186 draws a frame against 99-129), the fades (0x4810b0, 0x4811e0,
+0x462f50) +0.25.
