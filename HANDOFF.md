@@ -102,6 +102,7 @@ yet », and no platform beyond the Vita is a declared target.
   sr2_diag.vpk 82faa981, sr2.vpk 2aeb7561 (PCR-43, the lookup by place).
   PCR-44 (hle_memory_freed) + the freeze's page generations: freed memory reused is a new mesh (needed
   before the per-frame check can go). Next: the real writers (exe 0x482080, 0x414840...) told to the freeze.
+  run56 = run53 repeated (the old package): run-to-run noise ~0.5 %.
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

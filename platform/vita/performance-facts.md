@@ -152,6 +152,12 @@ per-frame check becomes unnecessary (a slow round-robin check kept as a net):
 
 ## 5. Traps met ✅
 
+- **Run-to-run noise** (run56 = run53 repeated, the same package and options, 2026-11-14): mean 12.13
+  against 12.20 ms (+0.5 %), p99 19.16 against 19.28, over 16.67 ms 5.5 against 5.6 %, traces equal.
+  A difference under ~0.5 % between two runs is not a result.
+- **Check the package in sr2.log's first line** before reading a run: run56 ran the package installed
+  before, not the one copied to the card (the vpk must be installed with VitaShell).
+
 - **A frame count « over 16.67 ms » is unstable near the line**: the arcade's podium sits at 16.7 ms,
   so 0.1 ms moves the share from 60 to 87 %. Read the median and p90 too.
 - **The bench's lockstep has a pacing artefact** (study/questions.md #32): a frame that reads the
