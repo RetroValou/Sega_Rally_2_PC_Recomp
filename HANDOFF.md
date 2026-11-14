@@ -95,7 +95,7 @@ yet », and no platform beyond the Vita is a declared target.
   TODO « Ideas »: a frozen course item's chain short-circuited (core 0's largest lever, after the call path).
   PCR-43 (imports resolved first): exact (oracle baselines), PC town −1.6 % instructions. Next: the
   freeze check's plan (performance-facts.md §4e): the model vertices' writers, a Vita audit build for
-  the owner to play every course.
+  the owner to play every course (study/wip.md: the approach is the writers, the same code on every course).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock
