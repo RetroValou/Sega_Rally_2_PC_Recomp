@@ -37,16 +37,32 @@ GPU 222 MHz (platform/vita/main.c). One L2 cache shared by the cores.
   helps core 0 too. Moving such work to core 2 does not help the cache (one L2). run37 (a ring of
   cached writes on core 1: core 0 ~4 % slower) and run4 (32 GPU lights: core 1 +0.1-0.2 ms, core 0
   slower at the arcade's end) said the same. ✅
-- **Integer division is the costliest common operation** (367 ns). 🔶 An exact 32-bit division
-  through the VFP's double (the truncated quotient corrected once by a multiply) would cost ~10 ns:
-  checked on the console by vita_microbench run 2 before any use; then it can replace
-  `__aeabi_uidiv`/`__aeabi_idiv` for all code at link time (`-Wl,--wrap`), the game's code
-  untouched. How many divisions a frame first (a counter in the bench).
+- **Integer division is the costliest common operation** (367 ns). ✅ An exact 32-bit division
+  through the VFP's double (the truncated quotient corrected once by a multiply): vita_microbench
+  run 2, unsigned 320 → **115 ns**, signed 249 → **128 ns**, **4 000 000 hard pairs, 0 wrong** (the
+  conversions and the check cost more than the division itself: not the ~10 ns first hoped).
+  Applied to every function of the build at link time (platform/vita/fastdiv.c, `-Wl,--wrap` of
+  `__aeabi_uidiv`, `__aeabi_idiv` and their `divmod`s; a zero divisor and INT_MIN / -1 to libgcc's;
+  options.txt `fastdiv=0` to undo). The binary holds ~420 call sites of 32-bit divisions (lift,
+  host, vitaGL) and ~130 of 64-bit ones (`__aeabi_uldivmod`: not replaced; mostly the C library and
+  the probes). The bench's `divs` column counts them a frame.
+- **Small copies and memcmp, link-time too** (platform/vita/fastmem.c): memcpy and memmove of 64 bytes
+  or less copied in place (the call to sceClibMemcpy cost more), memcmp through sceClibMemcmp;
+  `fastmem=0` to undo; the bench counts them (`mem_small`, `mem_big`, `memcmps`).
 - **memcpy is fine; NEON wins for compares, hashes, tiny copies.** ✅
 - **Avoid 64-bit integer arithmetic in hot loops** (the probation hash: 2× faster in 32-bit lanes). ✅
 - **Measuring costs**: a clock read is 0.4-2 µs; the bench's per-draw laps (`work_laps=1`) moved
   Riviera's median from 14.86 to 15.44 ms (run52). Compare runs with the same options only. ✅
 - **Cross-core hand-overs are slow** (34 µs a semaphore round trip): one a frame, never per draw. ✅
+
+- **Large transfers on core 1: the plan** (owner's question, 2026-11-14). The frozen copies' check
+  reads ~540 KB a frame in dense views (the game's bytes and the kept copy), about the whole L2.
+  First measured: `fz_check=0` (a test option, diagnostics: the check skipped) against the same
+  bench. Then, in order: compare a kept hash instead of the kept bytes (half the reads, the same
+  detection); check the long-stable meshes less often, the risky ones (lit, faded, once changed)
+  every frame; drop the kept copy and the check for model data proven never rewritten (a
+  write-protection run on the PC over every scenario, a slow round-robin check left as a net).
+  Moving the work to core 2 would not help core 0 (one L2).
 
 ## 3. What the port's frames are made of (bench and hot probe) ✅
 

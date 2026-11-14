@@ -149,6 +149,16 @@ int main(void)
     setenv("SR2HP_OUT", PORT_DIR "/hotprobe.txt", 0);    /* platform/common/hotprobe.c */
     setenv("SR2HP_SPIKE_REL", "6000", 0);               /* its slow frames: 6 ms over their neighbours */
     setenv("SR2_PROF_CFG", PORT_DIR "/prof.cfg", 0);     /* platform/common/prof.c */
+    {
+        extern int sr2_fastdiv;             /* fastdiv.c: the divisions through the VFP (exact) */
+        sr2_fastdiv = sr2_vita_option("fastdiv", 1) != 0;
+        if (!sr2_fastdiv)
+            fprintf(stderr, "[sr2] fastdiv=0: libgcc's divisions\n");
+        extern int sr2_fastmem;             /* fastmem.c: small copies inline, memcmp the system's */
+        sr2_fastmem = sr2_vita_option("fastmem", 1) != 0;
+        if (!sr2_fastmem)
+            fprintf(stderr, "[sr2] fastmem=0: newlib's memcpy, memmove, memcmp\n");
+    }
     sr2_cores_pin_game();
     scePowerSetArmClockFrequency(444);
     scePowerSetBusClockFrequency(222);

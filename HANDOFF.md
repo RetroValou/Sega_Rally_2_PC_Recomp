@@ -83,7 +83,11 @@ yet », and no platform beyond the Vita is a declared target.
   NEON compares and hash 1.6-2× faster, **a 32-bit division 367 ns**, core 1 streaming slows core 0 by 46 %.
   **platform/vita/performance-facts.md**: the console's measured facts for the optimisations (owner:
   very important): read before choosing one, add to it after each measurement.
-  On the card: sr2_diag.vpk 8a7f2bad (NEON probation hash, fz_hash_ns lap), microbench.vpk run 2.
+  Microbench run 2: the VFP division exact (4 M pairs) and 2-3× faster. Applied at link time to the
+  whole Vita build (fastdiv.c), with small memcpy/memmove in place and memcmp through sceClibMemcmp
+  (fastmem.c); options fastdiv=0, fastmem=0; bench columns divs, mem_small, mem_big, memcmps; test
+  option fz_check=0. On the card: sr2_diag.vpk 9fdc496d (diagnostics bench), sr2.vpk 6e7fe48e (release,
+  fast). Next: the owner's champ10_1 bench (trace equal to run51 = the replacements exact on the console).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

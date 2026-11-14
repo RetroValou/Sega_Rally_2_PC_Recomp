@@ -697,6 +697,16 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     /* still the game's bytes? (read while the game's thread may write them:
      * a difference seen by mistake only makes it copied again); a faded
      * mesh's colours left out (the game may have faded it again since) */
+    /* `fz_check=0` (a measurement only, 2026-11-14: what this check's reads cost core 0 through the
+     * shared L2, performance-facts.md §2): never checked, a changed mesh drawn as it was frozen */
+    static int check = -1;
+    if (check < 0) {
+        check = hal_option("fz_check", 1) != 0;
+        if (!check)
+            fprintf(stderr, "[freeze] fz_check=0: the frozen copies are not checked (a measurement only)\n");
+    }
+    if (!check)
+        return c;
     const uint8_t *gv = (const uint8_t *)hle_ptr(j->fz_v), *gi = ib ? (const uint8_t *)hle_ptr(j->fz_i) : NULL;
     const int same_i = !ib || fz_equal(c + vb, gi, ib);
     if (!same_i || (j->fz_fade ? !same_nocol(c, gv, vb) : !fz_equal(c, gv, vb))) {

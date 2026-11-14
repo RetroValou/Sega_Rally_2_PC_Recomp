@@ -138,7 +138,7 @@ HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 INC      := $(PCR42_DEF) $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(ENH_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
-            $(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
+            $(OBJ)/main.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
@@ -154,6 +154,9 @@ IMGUI_O  := $(OBJ)/imgui/imgui.o $(OBJ)/imgui/imgui_draw.o $(OBJ)/imgui/imgui_ta
 OBJS     += $(OBJ)/ui.o $(IMGUI_O)
 UI_CXX   := -std=gnu++17 $(HOSTOPT) $(ARCH) -fno-exceptions -fno-rtti -fno-threadsafe-statics -DIMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
 WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
+# every build: the 32-bit divisions through the VFP (fastdiv.c; performance-facts.md)
+DIVWRAP  := -Wl,--wrap=__aeabi_uidiv -Wl,--wrap=__aeabi_idiv -Wl,--wrap=__aeabi_uidivmod -Wl,--wrap=__aeabi_idivmod \
+            -Wl,--wrap=memcpy -Wl,--wrap=memmove -Wl,--wrap=memcmp   # fastmem.c
 VGLWRAP  := -Wl,--wrap=sceClibPrintf
 PROFLD   := $(if $(PROF_DEF),$(WRAPS)) $(if $(filter 1,$(GPUPROF)),$(VGLWRAP))
 
@@ -161,7 +164,7 @@ all: $(OUT)/sr2.vpk
 
 # linked again with pad.c's 8 KB when the code segment leaves vita-elf-create
 # no room at its end (elf_room.sh)
-LINK := $(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(PROFLD) $(ARCH) -O2
+LINK := $(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(DIVWRAP) $(PROFLD) $(ARCH) -O2
 $(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o
 	sh stamp.sh $(ROOT) > $(OBJ)/stamp.c
 	$(CC) -c $(ARCH) $(OBJ)/stamp.c -o $(OBJ)/stamp.o
@@ -255,7 +258,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o $(OBJ)/log.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o $(OBJ)/log.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' $(DIAGAPP_DEF) -c $< -o $@
 
