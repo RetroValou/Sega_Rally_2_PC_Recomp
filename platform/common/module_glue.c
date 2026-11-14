@@ -6,6 +6,7 @@
  * pointer read from memory is where the module is, a constant of the code
  * (a tail jump, get-EIP's) is at the preferred base; the lookups take both.
  * A target outside the module goes to the host (sr2_lookup_any). */
+#include <stdlib.h>
 #include <string.h>
 #include "recomp_types.h"
 
@@ -22,12 +23,20 @@ recomp_func_t sr2_lookup_any(uint32_t va);          /* modules.c */
  * when the module is placed again (mod_init: a new base); used only by
  * lifted code, under win32hle's machine lock (the sampler calls mod_lookup,
  * not this). */
-#define OWN_CACHE 2048u
-static struct { uint32_t va; recomp_func_t fn; } own_cache[OWN_CACHE];
+extern uint32_t sr2_module_cache_slots;        /* modules.c: the cache's slots (a power of two) */
+static struct own_ent { uint32_t va; recomp_func_t fn; } *own_cache;
+static uint32_t own_mask;
 
 EXPORT void mod_init(uint32_t b, uint32_t p, uint32_t s)
 {
-    memset(own_cache, 0, sizeof own_cache);
+    if (!own_cache) {
+        uint32_t n = 16;
+        while (n < sr2_module_cache_slots && n < (1u << 24))
+            n <<= 1;
+        own_cache = calloc(n, sizeof *own_cache);
+        own_mask = own_cache ? n - 1 : 0;
+    } else
+        memset(own_cache, 0, (size_t)(own_mask + 1) * sizeof *own_cache);
     base = b;
     pref = p;
     size = s;
@@ -63,12 +72,13 @@ recomp_func_t recomp_lookup_manual(uint32_t va)
 
 recomp_func_t recomp_lookup(uint32_t va)
 {
-    uint32_t slot = (va ^ (va >> 11)) & (OWN_CACHE - 1);
-    if (own_cache[slot].va == va && own_cache[slot].fn)
+    const uint32_t slot = (va ^ (va >> 11)) & own_mask;
+    if (own_cache && own_cache[slot].va == va && own_cache[slot].fn)
         return own_cache[slot].fn;
     recomp_func_t f = mod_lookup(va);
     if (f) {
-        own_cache[slot].va = va, own_cache[slot].fn = f;
+        if (own_cache)
+            own_cache[slot].va = va, own_cache[slot].fn = f;
         return f;
     }
     return sr2_lookup_any(va);

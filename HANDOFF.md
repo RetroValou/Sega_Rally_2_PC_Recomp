@@ -58,7 +58,10 @@ yet », and no platform beyond the Vita is a declared target.
   the deferred lighting's snapshot took 64 (the rest lit on core 0): now `sr2_light_snap_max` = 256
   (PC: town game thread −4.5 % instructions; traces/ls_* = gf_*, gate 1; console to bench).
   Lead 2: the deferred list's depth sort 0x46c510 as Game HLE (73/100, check 0 differ, PC 37 k → 16.6 k
-  instructions a town frame). Lead 3: the town's extra unfrozen draws are dynamic by nature (note). A lockstep artefact (catch-up steps and ~160 ms clock
+  instructions a town frame). Lead 3: the town's extra unfrozen draws are dynamic by nature (note).
+  The capacities written in the code are globals (sr2_fz_tab, sr2_fz_ids, sr2_gfx_static_max…, each
+  « limit reached » logged): the freeze's meshes' table was full (SALU 73 817 draws not frozen): now 65 536
+  (SALU copies 54 → 38 KB a frame). HAL_LIGHTS_MAX (8, the shader) still reached in the town: owner's call. A lockstep artefact (catch-up steps and ~160 ms clock
   spins in 6 spans) is question #32. Tools: hotprobe.txt's P lines (`hot_report.py --steps`,
   `steps`), `vita_bench.py stages`.
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42

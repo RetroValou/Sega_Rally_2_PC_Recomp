@@ -585,8 +585,19 @@ hal_vertex *gfxgl_vertex_space(int nv)
  * its indices kept in GPU buffers of their own, uploaded once a version (hal_gfx_draw_static):
  * its draws then copy nothing, neither here nor in vitaGL (run26: moving vertex data is what
  * costs core 1). Held and sorted as the others, never merged. `static_vbo=0` turns it off. */
-#define GFX_STATIC_MAX 8192
-static struct { GLuint vb, ib; uint32_t ver; } stat_buf[GFX_STATIC_MAX];
+/* the frozen meshes that may have buffers of their own: ids 1 .. sr2_gfx_static_max - 1 (a global,
+ * owner 2026-11-14: no limit written in the code; read once, at the first such draw); an id past it
+ * is drawn as a copy, counted (stat_over) */
+uint32_t sr2_gfx_static_max = 8192;
+static inline int pow2_hit(unsigned long *n)    /* 1 at the first count and each power of two */
+{
+    const unsigned long c = ++*n;
+    return !(c & (c - 1));
+}
+static struct stat_buf_t { GLuint vb, ib; uint32_t ver; } *stat_buf;
+static uint32_t stat_max;
+static unsigned long stat_over;
+#define GFX_STATIC_MAX ((int)stat_max)
 static GLuint draw_vb, draw_ib;                 /* draw_now's source when set: a static draw's buffers */
 /* buffers given up while held draws may still read them: deleted after the next flush (a
  * flush to delete them at once regrouped the sort: 430 pixels of arcade's s11000 moved) */
@@ -873,6 +884,14 @@ void gfxgl_static_free(int id)
 int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
                       const uint16_t *idx, int ni)
 {
+    if (!stat_buf && static_on()) {
+        stat_max = sr2_gfx_static_max < 2 ? 2 : sr2_gfx_static_max;
+        if (!(stat_buf = calloc(stat_max, sizeof *stat_buf)))
+            stat_max = 0;
+        fprintf(stderr, "[gfx] frozen meshes with buffers of their own: ids under %u (sr2_gfx_static_max)\n", stat_max);
+    }
+    if (static_on() && id >= GFX_STATIC_MAX && ver && nv > 0 && pow2_hit(&stat_over))
+        fprintf(stderr, "[gfx] limit reached: %lu frozen draws past sr2_gfx_static_max, copied\n", stat_over);
     if (!static_on() || id <= 0 || id >= GFX_STATIC_MAX || !ver || nv <= 0 || !current())
         return 0;
     /* `static_min` (2026-11-13, runs 28-30: 2b's GPU wait while its frozen draws are never

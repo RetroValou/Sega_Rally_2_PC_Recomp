@@ -306,8 +306,13 @@ static int light_to_gpu(const void *snap, hal_light *L)
             const uint32_t fl = su(P, 0x1c);
             if (fl & 0x80000000u)
                 continue;                       /* off: weight zero */
-            if (n == HAL_LIGHTS_MAX)
+            if (n == HAL_LIGHTS_MAX) {          /* lit on the render thread's CPU instead (light_vertex) */
+                static unsigned long over;
+                if (pow2_hit(&over))
+                    fprintf(stderr, "[hle] MGameGL: limit reached: %lu lit loops with more than HAL_LIGHTS_MAX (%d) point lights on, lit on the CPU\n",
+                            over, HAL_LIGHTS_MAX);
                 return 0;
+            }
             for (int k = 0; k < 4; k++) {
                 L->lp[n][k] = sf(P, 4u * (uint32_t)k), L->ld[n][k] = sf(P, 0x10 + 4u * (uint32_t)k);
                 L->lc[n][k] = sf(P, 0x20 + 4u * (uint32_t)k);

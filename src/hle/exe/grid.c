@@ -145,16 +145,35 @@ static int place_fast(uint32_t out, uint32_t q, uint32_t p)
  * frames, the draw path's stack slots: read by nothing but the draw (traces equal). Option
  * `grid_verify` (1): the lifted path runs, and the batch's vertices are compared with the
  * generator's (all but each vertex's reserved word, a stale register lane in the target). */
-#define GQ_MAX 2048u
+/* the quads one batch may hold (a global, owner 2026-11-14: no limit written in the code; read
+ * once, at the first batch): past it the rest of the pass is the lifted code's, counted (gq_over) */
+uint32_t sr2_grid_quads_max = 2048;
+static uint32_t gq_max;
+static unsigned long gq_over;
+#define GQ_MAX gq_max
 typedef struct {
     uint32_t kind, quads, ni, c4, c8;
     float tmpl[16], sx, sy, s5, s6;
 } gq_head;
 static struct {
     uint32_t glb, d3b, n, model, w, kind;
-    float p[GQ_MAX][4];
+    float (*p)[4];
 } gq;
-static uint8_t gq_payload[sizeof(gq_head) + GQ_MAX * 16 + GQ_MAX * 6 * 2];
+static uint8_t *gq_payload;
+
+static int gq_alloc(void)
+{
+    if (gq.p)
+        return 1;
+    gq_max = sr2_grid_quads_max < 1 ? 1 : sr2_grid_quads_max;
+    gq.p = calloc(gq_max, sizeof *gq.p);
+    gq_payload = malloc(sizeof(gq_head) + (size_t)gq_max * 16 + (size_t)gq_max * 6 * 2);
+    if (!gq.p || !gq_payload) {
+        free(gq.p), free(gq_payload), gq.p = NULL, gq_payload = NULL, gq_max = 0;
+        return 0;
+    }
+    return 1;
+}
 
 static void gq_quad(const gq_head *h, const float *P, uint8_t *o)   /* one quad's 4 vertices (128 bytes) */
 {
@@ -226,8 +245,13 @@ static int gq_item(uint32_t model, uint32_t sph)
         gq.model = model, gq.w = w, gq.kind = kind;
     else if (model != gq.model || w != gq.w)
         return -1;
-    if (gq.n >= GQ_MAX)
+    if (!gq_alloc())
         return -1;
+    if (gq.n >= GQ_MAX) {
+        if (pow2_hit(&gq_over))
+            fprintf(stderr, "[hle] exe 0x454500: limit reached: %lu grid batches past sr2_grid_quads_max, the rest lifted\n", gq_over);
+        return -1;
+    }
     memcpy(gq.p[gq.n++], (const void *)ADDR(MEM32(B + 0x11460u)), 16);
     MEM32(B + 0x12C10u) += 0x80, MEM32(B + 0x12904u) += 4, MEM32(B + 0x12900u) += 6;
     return 1;

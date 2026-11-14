@@ -25,8 +25,28 @@ void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1)
 void d3d_fade_hint(uint32_t verts, uint32_t n);
 
 #ifdef SR2_FAST_INACCURACY
-#define FZ_IDS 8192u
-#define FZ_TAB 16384u
+/* The freeze's limits, globals (owner, 2026-11-14: no limit written in the code; their values
+ * read once, at the first draw, which allocates the tables): the ids a stage may freeze (at most
+ * 65 535: 16-bit ids), the meshes' table, the fades', the lit sources', the stale fades' list, the
+ * prefetch's sequence (the table sizes rounded up to a power of two), the draws a lit mesh waits
+ * before it is frozen, the frames an unused entry without an id keeps its slot, and the slots a
+ * draw looks at in the meshes' table. The meshes' table was 16 384: full ~6 times a frame in SALU's
+ * replay (73 817 draws not frozen for want of a slot), 58 339 times over champ10_1; at 65 536 never,
+ * and the bytes copied for the render thread fall 54 -> 38 KB a frame in SALU, 78 -> 74 in
+ * champ10_1 (traces/fx_t64k_*, same traces and shots; a shorter eviction, 30, changed nothing). Each one
+ * reached is counted (fz_over, the [freeze] lines). */
+uint32_t sr2_fz_ids = 8192, sr2_fz_tab = 65536, sr2_fz_fade = 4096, sr2_fz_src = 8192, sr2_fd_max = 4096,
+         sr2_fz_seq = 4096, sr2_fz_lit_probation = 30, sr2_fz_evict = 120, sr2_fz_probe = 16;
+static uint32_t fz_ids_n, fz_tab_n, fz_fade_n, fz_src_n, fd_max_n, fz_seq_n_max;
+static struct { uint32_t ids, tab, fade, src, fd, seq; } fz_over;   /* each limit reached */
+#define FZ_IDS fz_ids_n
+#define FZ_TAB fz_tab_n
+#define FZ_FADE fz_fade_n
+#define FZ_SRC fz_src_n
+#define FD_MAX fd_max_n
+#define FZ_SEQ fz_seq_n_max
+#define FZ_LIT_PROBATION sr2_fz_lit_probation
+static void fz_alloc(void);
 typedef struct {
     uint32_t v, vb, i, ib, last;
     uint16_t id, seen;
@@ -44,11 +64,11 @@ typedef struct {
  * its colours (8 bytes a vertex, fz_mode 4) into the frozen copy, and the
  * render thread's comparison leaves its colours out. The game's thread only;
  * forgotten at a stage load. */
-#define FZ_FADE 4096u
-static struct { uint32_t v, n, gen; } fz_fade[FZ_FADE];
+static struct fz_fade_t { uint32_t v, n, gen; } *fz_fade;
 
 static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
 {
+    fz_alloc();
     uint32_t k = (v * 2654435761u >> 11) & (FZ_FADE - 1);
     for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_FADE - 1)) {
         if (fz_fade[k].v == v) {
@@ -63,6 +83,8 @@ static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
             return &fz_fade[k].gen;
         }
     }
+    if (add)
+        fz_over.fade++;
     return NULL;                                /* crowded: such a mesh is found changed, as before */
 }
 
@@ -80,9 +102,8 @@ static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
 #define GUEST_PTR(a) ((void *)hle_ptr(a))   /* what src/game/game.h's GUEST() reads through */
 #include "../../game/color.c"
 
-#define FD_MAX 4096u
 typedef struct { uint32_t v, from, to, n; float t; } fd_ent;
-static fd_ent fd_list[FD_MAX];                  /* the game's thread: meshes whose guest colours are stale */
+static fd_ent *fd_list;                  /* the game's thread: meshes whose guest colours are stale */
 static uint32_t fd_n;
 static struct { uint32_t deferred, flushed, sent, scans, why[8]; } fd_stat;
 static int fd_why;                              /* the reason of the flush under way (d3d_fade_flush_why) */
@@ -234,7 +255,6 @@ static int same_nocol(const uint8_t *a, const uint8_t *b, size_t n)
  * arcade at 1280x720: 369 found changed later, each drawn one frame with its
  * former vertices, 3 568 pixels of one shot differing); one that changes on
  * probation is never frozen. Costs a hash of its bytes per draw, on probation only. */
-#define FZ_LIT_PROBATION 30
 static uint64_t fz_hash(const uint8_t *p, size_t n)
 {
     uint64_t h = 0xcbf29ce484222325ull ^ n;
@@ -249,15 +269,15 @@ static uint64_t fz_hash(const uint8_t *p, size_t n)
         h = (h ^ p[i]) * 0x100000001b3ull;
     return h;
 }
-static fz_ent fz_tab[FZ_TAB];                   /* the game's thread */
+static fz_ent *fz_tab;                          /* the game's thread */
 static uint32_t fz_frame, fz_next = 1, fz_epoch = 1;
 /* written by the render thread, read by the game's: the epoch (fz_reset's
  * count) of the mark, bit 15 when it is « no room », bit 14 when only the
  * colours differed (a faded mesh: its colours sent again); a mark of another epoch
  * is stale (the render thread is a frame late: it may mark an id of the stage
  * before after the game's thread gave the number to another mesh) */
-static volatile uint16_t fz_dirty[FZ_IDS];
-static struct {                                 /* the render thread */
+static volatile uint16_t *fz_dirty;
+typedef struct {                                /* the render thread */
     uint8_t *raw;
     uint32_t vb, ib, v, i;
     /* its vertices once converted for the platform (2026-11-12, the owner's plan 2a: run24's
@@ -266,7 +286,8 @@ static struct {                                 /* the render thread */
     uint32_t ckey, cbytes, cver;                /* cver: its version, for the platform's GPU copy (plan 2b) */
     uint32_t ccap;                              /* cv's allocation in bytes (kept when its colours go stale) */
     uint8_t cuv;                                /* uv_inside's verdict on the copy */
-} fz_store[FZ_IDS];
+} fz_store_t;
+static fz_store_t *fz_store;
 static size_t fz_bytes, fz_conv_bytes;
 static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids, banned; } fz_stat;
 
@@ -274,8 +295,7 @@ static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids, 
  * buffer the game refills with several meshes (on the console: dozens
  * at one address in one frame), never frozen from then on; a model's own data
  * has one size per address. Forgotten at a stage load. */
-#define FZ_SRC 8192u
-static struct { uint32_t a, vb; uint8_t used, banned; } fz_src[FZ_SRC];
+static struct fz_src_t { uint32_t a, vb; uint8_t used, banned; } *fz_src;
 
 static int fz_src_banned(uint32_t a, uint32_t vb)
 {
@@ -291,6 +311,7 @@ static int fz_src_banned(uint32_t a, uint32_t vb)
             return fz_src[k].banned;
         }
     }
+    fz_over.src++;
     return 1;                                   /* the table crowded: not frozen */
 }
 
@@ -393,9 +414,9 @@ static void fz_reset(void)                       /* the game's thread: a stage l
      * memory right after (VirtualFree: PROT_NONE on the PC, a crash under perf's slower
      * render thread at arcade's frame 1411, traces/oa7_arcade, 2026-11-11) */
     hal_gfx_sync();
-    memset(fz_tab, 0, sizeof fz_tab);
-    memset(fz_src, 0, sizeof fz_src);
-    memset(fz_fade, 0, sizeof fz_fade);
+    memset(fz_tab, 0, FZ_TAB * sizeof *fz_tab);
+    memset(fz_src, 0, FZ_SRC * sizeof *fz_src);
+    memset(fz_fade, 0, FZ_FADE * sizeof *fz_fade);
     fz_next = 1;
     fz_epoch = fz_epoch % 0x3FFFu + 1;
     const uint8_t none = 0;
@@ -406,8 +427,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
  * fz_src took ~40 % of d3d_draw's samples): a frame draws its meshes in nearly the order of the
  * frame before, so each draw records where its probes start and asks the cache for the slots of
  * the draw that followed it a frame ago. A prefetch changes no result. */
-#define FZ_SEQ 4096u
-static struct { uint32_t tab, fade, src; } fz_seq[2][FZ_SEQ];
+static struct fz_seq_t { uint32_t tab, fade, src; } *fz_seq[2];
 static uint32_t fz_seq_n, fz_seq_frame;
 
 static inline void fz_prefetch_next(uint32_t tab, uint32_t fade, uint32_t src)
@@ -416,8 +436,10 @@ static inline void fz_prefetch_next(uint32_t tab, uint32_t fade, uint32_t src)
     if (fz_seq_frame != fz_frame)
         fz_seq_frame = fz_frame, fz_seq_n = 0;
     const uint32_t d = fz_seq_n++;
-    if (d + 1 >= FZ_SEQ)
+    if (d + 1 >= FZ_SEQ) {
+        fz_over.seq += d + 1 == FZ_SEQ;
         return;
+    }
     fz_seq[cur][d].tab = tab, fz_seq[cur][d].fade = fade, fz_seq[cur][d].src = src;
     const uint32_t nt = fz_seq[cur ^ 1][d + 1].tab, nf = fz_seq[cur ^ 1][d + 1].fade, ns = fz_seq[cur ^ 1][d + 1].src;
     __builtin_prefetch(&fz_tab[nt & (FZ_TAB - 1)]);
@@ -455,8 +477,37 @@ static int freeze_lit_on(void)
     return on;
 }
 
+static void fz_alloc(void)                       /* the tables, sized by the limits at the first draw */
+{
+    if (fz_tab)
+        return;
+    const uint32_t pw[4] = {sr2_fz_tab, sr2_fz_fade, sr2_fz_src, 0};
+    uint32_t r[3];
+    for (int k = 0; k < 3; k++) {
+        r[k] = 64;
+        while (r[k] < pw[k] && r[k] < (1u << 26))
+            r[k] <<= 1;
+    }
+    fz_tab_n = r[0], fz_fade_n = r[1], fz_src_n = r[2];
+    fz_ids_n = sr2_fz_ids < 2 ? 2 : sr2_fz_ids > 65535 ? 65535 : sr2_fz_ids;
+    fd_max_n = sr2_fd_max ? sr2_fd_max : 1;
+    fz_seq_n_max = sr2_fz_seq < 2 ? 2 : sr2_fz_seq;
+    fz_fade = calloc(fz_fade_n, sizeof *fz_fade), fz_src = calloc(fz_src_n, sizeof *fz_src);
+    fd_list = calloc(fd_max_n, sizeof *fd_list), fz_store = calloc(fz_ids_n, sizeof *fz_store);
+    fz_dirty = calloc(fz_ids_n, sizeof *fz_dirty);
+    fz_seq[0] = calloc(fz_seq_n_max, sizeof *fz_seq[0]), fz_seq[1] = calloc(fz_seq_n_max, sizeof *fz_seq[1]);
+    fz_tab = calloc(fz_tab_n, sizeof *fz_tab);
+    if (!fz_tab || !fz_fade || !fz_src || !fd_list || !fz_store || !fz_dirty || !fz_seq[0] || !fz_seq[1]) {
+        fprintf(stderr, "[freeze] out of memory for the tables\n");
+        abort();
+    }
+    fprintf(stderr, "[freeze] limits: ids %u, meshes %u (probe %u), fades %u, lit sources %u, stale fades %u, prefetch %u, lit probation %u, evict %u\n",
+            fz_ids_n, fz_tab_n, sr2_fz_probe, fz_fade_n, fz_src_n, fd_max_n, fz_seq_n_max, sr2_fz_lit_probation, sr2_fz_evict);
+}
+
 static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
 {
+    fz_alloc();
     j->fz_mode = j->fz_id = j->fz_fade = 0;
     j->fz_v = verts;
     if (!freeze_on())
@@ -481,13 +532,13 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     WORK_LAP(WK_FZ_LIT_NS, tz);
     uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
     fz_ent *e = NULL, *spare = NULL;
-    for (uint32_t p = 0; p < 16; p++, k = (k + 1) & (FZ_TAB - 1)) {
+    for (uint32_t p = 0; p < sr2_fz_probe; p++, k = (k + 1) & (FZ_TAB - 1)) {
         fz_ent *t = &fz_tab[k];
         if (t->used && t->v == verts && t->vb == vb && t->i == idx && t->ib == ib) {
             e = t;
             break;
         }
-        if (!spare && (!t->used || (!t->id && fz_frame - t->last > 120)))
+        if (!spare && (!t->used || (!t->id && fz_frame - t->last > sr2_fz_evict)))
             spare = t;
     }
     WORK_LAP(WK_FZ_PROBE_NS, tz);
@@ -497,8 +548,10 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         return;
     }
     if (!e) {
-        if (!spare)
+        if (!spare) {
+            fz_over.tab++;
             return;
+        }
         memset(spare, 0, sizeof *spare);
         e = spare;
         e->used = 1, e->v = verts, e->vb = vb, e->i = idx, e->ib = ib;
@@ -551,7 +604,11 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         }
         e->h = h, e->lit = 1;
     }
-    if (++e->seen >= (j->light ? FZ_LIT_PROBATION : 3) && fz_next < FZ_IDS) {
+    const uint32_t thr = j->light ? FZ_LIT_PROBATION : 3;
+    ++e->seen;
+    if (e->seen == thr && fz_next >= FZ_IDS)
+        fz_over.ids++;                          /* a mesh ready to freeze, no id left */
+    if (e->seen >= thr && fz_next < FZ_IDS) {
         e->id = (uint16_t)fz_next++;
         e->cgen = fg ? *fg : 0;
         j->fz_mode = 1, j->fz_id = e->id;
@@ -641,6 +698,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
 int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float t)
 {
 #ifdef SR2_FAST_INACCURACY
+    fz_alloc();
     if (!freeze_on() || !fade_defer_on() || !n || n > 0x10000u || !(fabsf(t) <= 100.0f))
         return 0;
     const uint32_t at = fd_lower(verts);
@@ -648,8 +706,10 @@ int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float
     if (at < fd_n && fd_list[at].v == verts)
         e = &fd_list[at];
     else {
-        if (fd_n == FD_MAX)
+        if (fd_n == FD_MAX) {
+            fz_over.fd++;
             return 0;
+        }
         memmove(&fd_list[at + 1], &fd_list[at], (fd_n - at) * sizeof fd_list[0]);
         fd_n++;
         e = &fd_list[at];

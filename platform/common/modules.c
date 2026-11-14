@@ -30,6 +30,10 @@ static struct { char stem[64]; uint32_t base, size, pref, entry; lookup_fn looku
 static int nmods;
 /* changes at each load and unload: a cached lookup (src/hle) is kept while it holds */
 uint32_t sr2_modules_gen;
+/* each module's cache of its own lookups (module_glue.c): its slots, rounded up to a power of
+ * two (a global, owner 2026-11-14: no limit written in the code; read at each module's first
+ * mod_init) */
+uint32_t sr2_module_cache_slots = 2048;
 
 /* any lifted function, by the address where it is now: the exe's table,
  * the DLLs', then win32hle's import shims (module_glue.c calls it) */

@@ -170,3 +170,37 @@ third deferred list by depth, x87 compares and 84-byte exchanges through the fra
 calls over arcade_v2, champ10_1, arcade, SALU, 0 differ (traces/dsc_*); fast traces and shots
 unchanged, gate 1 (traces/ds_*). PC: 37 k → 16.6 k instructions a town frame. The flush 0x46c210
 itself is not worth it: its own time is ~0.06 ms, the rest is the device's methods (lifted calls).
+
+## The limits written in the code, now globals (owner, 2026-11-14) ✅
+
+Every capacity a fast path gives up at is now a global with its default, read once (the tables
+allocated to it), and each one reached is counted in the log (« limit reached »):
+
+| global | default | where | reached (fast build: probe, menus, arcade_v2, arcade, SALU, champ10_1) |
+|---|--:|---|---|
+| sr2_light_snap_max | 256 (was 64) | deferred lighting's snapshot | the town's 72 lights: lead 1 |
+| sr2_fz_tab | **65 536 (was 16 384)** | the freeze's meshes' table | **SALU 73 817, champ10_1 58 339, arcade_v2 11 061 draws not frozen at 16 384; 0 at 65 536** |
+| sr2_fz_probe | 16 | slots a draw looks at in it | (with 65 536: never full) |
+| sr2_fz_ids | 8 192 | ids a stage may freeze (≤ 65 535) | never (most 1 937 a stage) |
+| sr2_fz_fade, sr2_fz_src, sr2_fd_max, sr2_fz_seq | 4 096, 8 192, 4 096, 4 096 | fades', lit sources', stale fades', prefetch | never |
+| sr2_fz_lit_probation, sr2_fz_evict | 30, 120 | tuning, not capacities | evict 30: no change |
+| sr2_gfx_static_max | 8 192 | frozen meshes with their own GPU buffers | never (ids stay under it) |
+| sr2_grid_quads_max | 2 048 | the grid pass's batch | never |
+| sr2_scene_sort_max | 1 024 | 0x47bed0's sort on a copy | never |
+| sr2_module_cache_slots | 2 048 | each module's lookup cache | (a cache: not counted) |
+
+The meshes' table at 65 536 (~2.6 MB instead of 0.65): the bytes copied for the render thread
+54 → 38 KB a frame in SALU, 78 → 74 in champ10_1, 61 → 61 in arcade_v2; traces and shots unchanged
+(traces/fx_t64k_*, lf_*), gate 1.
+
+Left as they are:
+- **HAL_LIGHTS_MAX (8)**, the point lights the GPU's shader takes: reached in the town and
+  champ10_1 (over 8 192 lit loops in each run), those loops lit by light_vertex on core 1's CPU. Its
+  value sizes the shader's uniform arrays (platform/gl), so raising it changes the GPU's work for
+  every lit draw: a picture/GPU change to measure on the console, with the owner's agreement.
+- SQ_MAX (1 000, visibility.c): the lifted batch's own flush (4 000 vertices), part of what the
+  routine leaves, not a capacity.
+- Direct3D's lighting tables (src/dx6/d3d/lighting.c, 256 materials, 16 lights, 64 a draw): used by
+  the few vertices Direct3D lights itself (the start-line marshal); their « more than » messages
+  never appear: no performance at stake.
+- The 65 536-vertex draw limit (16-bit indices) and protocol constants.

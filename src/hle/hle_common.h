@@ -11,4 +11,12 @@
 #include "game_hle.h"
 #include "hle_helpers.h"
 #include "hle_dispatch.h"
+
+/* a limit's counter (owner, 2026-11-14: each limit reached is counted): 1 at its first count and
+ * at each power of two, when the log line is written */
+static inline int pow2_hit(unsigned long *n)
+{
+    const unsigned long c = ++*n;
+    return !(c & (c - 1));
+}
 #endif

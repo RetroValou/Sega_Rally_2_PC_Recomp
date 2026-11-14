@@ -740,12 +740,21 @@ after:
  * order of their object's +0xc (unsigned) by the lifted code's exchange (each entry against
  * every later one, swapped when its key is above), on a copy of the keys: the same order,
  * equal keys included, and the frame's swap slot (tmp, 20 bytes) as the last swap left it */
-#define BED0_MAX 1024u
-static uint32_t bed0_ent[BED0_MAX][5], bed0_key[BED0_MAX];
+/* the entries sorted on a copy (a global, owner 2026-11-14: no limit written in the code; read
+ * once): more are sorted in guest memory, the same exchange, slower, counted (bed0_over) */
+uint32_t sr2_scene_sort_max = 1024;
+static uint32_t (*bed0_ent)[5], *bed0_key, bed0_max;
+static unsigned long bed0_over;
 static void bed0_sort(uint32_t n, uint32_t tmp)
 {
     const uint32_t A = 0x54E2C0u;
-    if (n > BED0_MAX) {                         /* the same exchange in guest memory */
+    if (!bed0_ent && sr2_scene_sort_max) {
+        bed0_ent = calloc(sr2_scene_sort_max, sizeof *bed0_ent), bed0_key = calloc(sr2_scene_sort_max, sizeof *bed0_key);
+        bed0_max = bed0_ent && bed0_key ? sr2_scene_sort_max : 0;
+    }
+    if (n > bed0_max) {                         /* the same exchange in guest memory */
+        if (pow2_hit(&bed0_over))
+            fprintf(stderr, "[hle] exe 0x47bed0: limit reached: %lu sorts of more than sr2_scene_sort_max entries, in guest memory\n", bed0_over);
         for (uint32_t i = 0; i + 1 < n; i++)
             for (uint32_t j = i + 1; j < n; j++)
                 if (MEM32(MEM32(A + 0x14 * i) + 0xC) > MEM32(MEM32(A + 0x14 * j) + 0xC)) {
