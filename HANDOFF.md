@@ -43,6 +43,13 @@ yet », and no platform beyond the Vita is a declared target.
   (traces, shots, gate 1), and champ10_1 for the championship's routines; the
   fast build (`FAST=1 GAMEHLE=1`) against its own fast baselines (the newest:
   `traces/lt_*`, `cl_*`, `r3_*`).
+- **arcade_v2** (2026-11-14, recorded by the owner): the whole arcade, the four stages to the
+  last one's finish (the night stage with its 15 opponents, which v1 `arcade` never reaches),
+  23 917 steps. Two headless replays identical (trace, 1 781 events, 7/7 shots; 1 300 s each),
+  baseline `tests/oracle/expected/arcade_v2.toml`. The recorded run itself (other environment)
+  equals the replays but for car1-3 from step 16 617 (the opponents appear): unmasked heap
+  bytes of the opponents' structs, the noise map having no dump of that stage ❓. Not yet run
+  natively, nor in the Vita's bench.
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
   (lighter calls) the last, in every build.
 - **Game HLE**: 72 of 100 routines (cap raised from 80, owner, 2026-11-14), fast builds only;

@@ -72,6 +72,7 @@ Committed scenarios. At the top: the product's scenarios, with baselines in
 | `probe.txt` | boot, logos, title, attract demo; screenshots every 300 steps | 2 400 |
 | `replay_salu.txt` | MODE SELECT → REPLAY GALLERY → SALU.SR2, the whole replay | 12 110 |
 | `attract.txt` | the attract mode with no input: the 12 ADV demos | 31 700 |
+| `arcade_v2.txt` | recorded by the owner (2026-11-14): MODE SELECT → OPTIONS, then ARCADE through its four stages to the last one's finish (v1 `arcade.txt` stops before it), records' name entry, EXIT; screenshots every 3 000 steps | 23 917 |
 | `menus.txt` | MODE SELECT → RECORDS (record.dll), OPTIONS (Options.dll), CAR SETTINGS (mselect.dll), each and back | 4 900 |
 | `study/menu_carprofiles.txt` | study Q17: CAR PROFILES, the first car's demo (BINDATA/CAR/COROLLA.REP) | 3 100 |
 | `study/carprofiles_all.txt` | study Q17: every position of the CAR PROFILES carousel, with `--winedebug +file` | 137 400 |
