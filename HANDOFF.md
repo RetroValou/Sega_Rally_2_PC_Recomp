@@ -61,7 +61,9 @@ yet », and no platform beyond the Vita is a declared target.
   instructions a town frame). Lead 3: the town's extra unfrozen draws are dynamic by nature (note).
   The capacities written in the code are globals (sr2_fz_tab, sr2_fz_ids, sr2_gfx_static_max…, each
   « limit reached » logged): the freeze's meshes' table was full (SALU 73 817 draws not frozen): now 65 536
-  (SALU copies 54 → 38 KB a frame). HAL_LIGHTS_MAX (8, the shader) still reached in the town: owner's call. A lockstep artefact (catch-up steps and ~160 ms clock
+  (SALU copies 54 → 38 KB a frame). HAL_LIGHTS_MAX (8, the shader) still reached in the town: owner's call.
+  On the card: sr2_diag.vpk f4a307b1 (c67ce97, hot probe bench): next, the owner's run3 of arcade_v2
+  against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock
   spins in 6 spans) is question #32. Tools: hotprobe.txt's P lines (`hot_report.py --steps`,
   `steps`), `vita_bench.py stages`.
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
