@@ -2164,3 +2164,22 @@ only): arcade, SALU, champ10_1 traces and shots = gf_* (traces/fz_*), gate 1; wi
 thread = c1t_* (traces/fzt_*). Console: not built yet (owner: wait while the other session works
 on core 0); then bench champ10_1 and read r_fz_ns against run49 (1.98 ms a frame), with fz_pf=0
 for the prefetch's share.
+
+## run50: fz's NEON loop and the course objects' Game HLE on the console (2026-11-14) ✅
+
+sr2_diag 168748b9 (1a96a56: 988d144, c94ebde's fz NEON loop with fz_pf 256, the eight routines of
+study/crowd.md), champ10_1, options.txt without lines; traces/vita_probe_2026-11-12/champ_run50,
+run50_sr2.log. `vita_bench.py diff champ_run49 champ_run50 --from 1500`: **traces equal over
+every step**; total 12.47 → 12.37 ms (−0.8 %), over 16.67 ms 5.8 → 5.7 % (without diag frames).
+- **Core 1** (race frames from step 1500, diag frames out): r_fz_ns mean 1.96 → **1.28 ms**
+  (p50 1.44 → 0.94, p99 7.00 → 4.88), 9.8 → 6.4 µs per KB compared (same bytes: 204.5 KB a
+  frame); r_busy_ns 9.80 → 9.17 ms, its frames over 16.67 ms 1 309 → 971.
+- **Core 0 by course** (mean ms; run48 / run49 / run50, run-to-run spread ~±0.1 on gate, ±0.15
+  on draw): the town's gate 6.12 / 6.18 / **5.63** (−0.55 ms: the step's object loops 0x47af90 /
+  0x47b530, ~500 objects a step there 🔶 — the only change on core 0's step side); the other
+  courses' gate −0.0 to −0.12; draw within the spread everywhere (town 9.61 / 9.27 / 9.23, jungle
+  village 9.97 / 9.81 / 9.84): the draw-side routines (lamps, billboards, crowd walks, 0x47b030)
+  do not show.
+- So the PC's instruction count (study/crowd.md: neutral) understated the step loops on the
+  console: the lifted indirect calls cost more there than the instructions say.
+- Still to do (TODO.md « NEXT — on the console » 6): c (fz_pf=0), d (a race of the release).

@@ -20,7 +20,9 @@ The packages of bce674b are on the card (HANDOFF.md « On the card »):
    owner saw). The bench cannot show it (lockstep keeps the game's pacing).
 6. **Core 1's commits 988d144 and c94ebde on the console** (checked on Linux only), with the
    eight Game HLE routines of 2026-11-14 (study/crowd.md): sr2_diag.vpk 168748b9… on the card
-   (2026-11-14); bench champ10_1 with options.txt without lines (as run48/49). Then:
+   (2026-11-14); bench champ10_1 with options.txt without lines (as run48/49). **run50 done**
+   (study/vita-optimisation.md « run50 »): a ✅ traces equal; b ✅ r_fz_ns 1.96 → 1.28 ms; f ✅
+   the town's step −0.55 ms. Remaining: c, d, e's HANDOFF part done.
    a. `vita_bench.py diff champ_run49 <new> --from 1500`: traces **equal over every step** (a
       difference is a bug of these commits or of the other session's: bisect with fz_pf=0, then
       freeze=0);

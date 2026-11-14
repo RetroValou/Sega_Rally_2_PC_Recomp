@@ -335,6 +335,14 @@ to speed it up, then for levers 1-3 without the native crowd draw on core 1 (« 
 - The other session's core 1 work (988d144, c94ebde) taken over (owner); its console checks:
   TODO.md « NEXT — on the console » 6, with the packages below.
 
+## 2026-11-14: run50 read
+
+champ_run50 (sr2_diag 168748b9, 1a96a56) against run49: traces equal over every step; total
+12.47 → 12.37 ms; core 1's fz 1.96 → 1.28 ms a frame (c94ebde's NEON loop), its busy time
+9.80 → 9.17 ms; core 0: the town's step 6.18 → 5.63 ms (the step's object loops, Game HLE of
+2026-11-14), the draw side within the spread. Next on the console: the same bench with
+`fz_pf=0` (TODO.md « NEXT — on the console » 6c), then a race of the release (6d).
+
 ## On the card
 
 2026-11-14: sr2.vpk b1c398e2… (release, fast) and sr2_diag.vpk 168748b9… (diagnostics bench, fast):
