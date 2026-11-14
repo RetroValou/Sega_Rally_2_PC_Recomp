@@ -64,6 +64,8 @@ yet », and no platform beyond the Vita is a declared target.
   (SALU copies 54 → 38 KB a frame). HAL_LIGHTS_MAX (8, the shader) still reached in the town: owner's call.
   HAL_LIGHTS_MAX 8 → 16 (shader loop stops at the lights on), Direct3D's tables 512/32 (space only);
   the Makefiles' HLE objects now depend on src/hal/*.h (a stale MGameGL garbled the lighting).
+  The light shader's arrays and loop take HAL_LIGHTS_MAX's value (one number to change); a 32-light
+  package to bench against 16 (owner: kept if it compiles and costs nothing).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock
   spins in 6 spans) is question #32. Tools: hotprobe.txt's P lines (`hot_report.py --steps`,

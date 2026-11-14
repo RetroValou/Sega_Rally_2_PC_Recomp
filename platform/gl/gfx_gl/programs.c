@@ -13,13 +13,16 @@
  * to the main program (as does `shader_variants=0`, hal_option). */
 /* MGameGL's vertex lighting (LIGHT 1 per vertex, 2 the point lights per
  * pixel; hal.h hal_light says what each uniform holds), in both stages */
+#define LIGHT_STR2(x) #x
+#define LIGHT_STR(x) LIGHT_STR2(x)
+#define LIGHT_N LIGHT_STR(HAL_LIGHTS_MAX)       /* the arrays' size and the loop's bound: hal.h's */
 static const char *LIGHT_FN =
     "#if LIGHT\n"
     "uniform vec4 u_llo, u_lhi, u_lk;\n"
-    "uniform vec4 u_lp[16], u_ld[16], u_lc[16], u_lr[16], u_lf[16];\n"
+    "uniform vec4 u_lp[" LIGHT_N "], u_ld[" LIGHT_N "], u_lc[" LIGHT_N "], u_lr[" LIGHT_N "], u_lf[" LIGHT_N "];\n"
     "void points(vec3 p, vec3 nb, inout vec3 c0, inout vec3 c1) {\n"
     "  vec3 s0 = vec3(0.0), s1 = vec3(0.0); float a0 = 0.0, a1 = 0.0;\n"
-    "  for (int i = 0; i < 16; i++) {\n"
+    "  for (int i = 0; i < " LIGHT_N "; i++) {\n"
     "    if (float(i) >= u_lk.w) break;\n"
     "    {\n"
     "      vec3 d = p - u_lp[i].xyz; float d2 = dot(d, d); float w = 0.0;\n"
