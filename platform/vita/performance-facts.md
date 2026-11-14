@@ -1,0 +1,96 @@
+# The PS Vita's performance facts
+
+What is known, measured, about making this port fast on the PS Vita (owner, 2026-11-14: « very
+important for the optimisations »). Read it before choosing an optimisation; add to it after
+every measurement that teaches something, the wrong turns included. Each fact says how it was
+measured (✅) or that it is a lead (🔶). The detailed runs: study/vita-optimisation.md,
+study/arcade-v2-town.md, study/heavy-stages.md; the micro-measurements: study/vita_microbench
+(its raw output under traces/, not committed).
+
+The console as the port runs it: 444 MHz ARM Cortex-A9, four cores (the game's thread on core 0,
+the render thread on core 1, the sampler, the aux worker and the probes on core 2), bus 222 MHz,
+GPU 222 MHz (platform/vita/main.c). One L2 cache shared by the cores.
+
+## 1. The hardware, measured apart from the game (vita_microbench run 1, 2026-11-14) ✅
+
+| what | cost | so |
+|---|---|---|
+| a 32-bit integer division (`__aeabi_uidiv`: the Cortex-A9 has no divider) | **~367 ns** | every x86 `div` of the lifted code pays it; a double division is 4.5 ns (see §2) |
+| a 32-bit multiply / a 64-bit multiply | 11 / 23 ns | 64-bit arithmetic is twice the 32-bit on this 32-bit core |
+| double multiply-add / float | 4.6 / 3.5 ns | the emulated x87's doubles are cheap |
+| double sqrt / float sqrt | 87 / 53 ns | |
+| an aligned / unaligned 32-bit load (through memcpy, as the lift reads guest memory) | 17 / 29 ns | |
+| a direct call / through a pointer / a lookup then a pointer / a shim through memory registers / an import | 23 / 23 / 39 / 40 / 44 ns | each lifted → host call costs ~20 ns more than a direct one |
+| a clock read: sceKernelGetProcessTimeWide / ProcessTimeLow / SystemTimeWide / clock_gettime / sceRtc | 689 / 388 / 1 930 / 875 / 2 237 ns | timing laps distort what they measure: a few per draw is microseconds |
+| a core 0 → core 1 → core 0 round trip by semaphores | **34 µs** | never hand over inside a loop; once a frame is fine |
+| memcpy (newlib's is a jump to sceClibMemcpy) against a NEON copy, warm | 32 B: 238 against **126** ns; 1 KB: **1.08** against 1.29 µs; 64 KB: **66** against 122 µs | **keep memcpy** from ~512 B up; a NEON copy only for tiny blocks (the call is the cost) |
+| the same, cold source | 64 KB: **199** against 340 µs | sceDmacMemcpy is slower still at these sizes |
+| equal-bytes compare of 64 KB: newlib memcmp / sceClibMemcmp / NEON | warm 320 / 243 / 184 µs; cold 889 / 805 / **446** µs | NEON compare with prefetch (src/dx6 fz_equal) is right |
+| prefetch distance for that compare, cold 64 KB | none 680 µs; 64-2 048 B ahead all ~446 µs | prefetch, any distance from a line up |
+| a 16 KB hash: 64-bit FNV-like / four NEON 32-bit lanes | warm 75.6 / **37.6** µs; cold 195 / **125** µs | hashes in NEON 32-bit lanes |
+| **core 0's work while core 1 streams 8 MB** / stays in 256 KB | **+46 %** / +2.7 % | the shared L2: core 1's large transfers slow core 0 |
+
+## 2. Rules that follow ✅ / 🔶
+
+- **Large memory traffic on any core costs core 0** (§1: +46 %). Lightening core 1's big transfers
+  (the frozen copies' check, ~270 KB a frame in champ10_1's jungle; vertex conversions; uploads)
+  helps core 0 too. Moving such work to core 2 does not help the cache (one L2). run37 (a ring of
+  cached writes on core 1: core 0 ~4 % slower) and run4 (32 GPU lights: core 1 +0.1-0.2 ms, core 0
+  slower at the arcade's end) said the same. ✅
+- **Integer division is the costliest common operation** (367 ns). 🔶 An exact 32-bit division
+  through the VFP's double (the truncated quotient corrected once by a multiply) would cost ~10 ns:
+  checked on the console by vita_microbench run 2 before any use; then it can replace
+  `__aeabi_uidiv`/`__aeabi_idiv` for all code at link time (`-Wl,--wrap`), the game's code
+  untouched. How many divisions a frame first (a counter in the bench).
+- **memcpy is fine; NEON wins for compares, hashes, tiny copies.** ✅
+- **Avoid 64-bit integer arithmetic in hot loops** (the probation hash: 2× faster in 32-bit lanes). ✅
+- **Measuring costs**: a clock read is 0.4-2 µs; the bench's per-draw laps (`work_laps=1`) moved
+  Riviera's median from 14.86 to 15.44 ms (run52). Compare runs with the same options only. ✅
+- **Cross-core hand-overs are slow** (34 µs a semaphore round trip): one a frame, never per draw. ✅
+
+## 3. What the port's frames are made of (bench and hot probe) ✅
+
+- **A draw costs core 0 ~19 µs in d3d_draw** on every course (run52, laps on): the freeze decision
+  45 %, the copies of vertices and indices 31 %, the rest the states, matrices, lights, fades.
+  The game's own code around each object adds more: **~55 µs of core 0 per extra draw** in
+  Riviera's heavy frames (run51). A heavy view is heavy for **the number of draws**, not one routine.
+- **Riviera (the town course)**: core 0-bound (23 % of frames over 16.67 ms in champ10_1); its heavy
+  frames draw twice the objects of its light ones (183 against 88). The opponents' AI is not where
+  the time goes (the race update costs the same as on other courses). The town's object loops
+  (people, lamps, billboards) ~0.9 ms of the step.
+- **The jungle (champ10_1 race 1)**: core 1-bound in its village: busy 13-16 ms, of it vitaGL's draw
+  submission 5-6.5, the frozen copies' check 2.7-3.7, the vertex conversion 2.1-2.6.
+- **The arcade's podium**: Champagn.dll draws ~200 people a frame (0x10006e10): 6.4 ms of core 0.
+- The lifted → host call path (ocall, shim_entry, lookups, gl_method_at) is ~8 % of the game
+  thread's instructions in the town (PC perf).
+
+## 4. What was tried, and what it gave ✅
+
+| change | result on the console |
+|---|---|
+| deferred lighting's snapshot 64 → 256 lights (`sr2_light_snap_max`): the town has up to 72 point lights on | mesh_draw own 0.92 → 0.56 ms a town frame; p99 26.5 → 17.7 ms (run3) |
+| the freeze's meshes' table 16 384 → 65 536 (`sr2_fz_tab`) | never full again (SALU had 73 817 draws not frozen); bytes copied for core 1 −31 % in SALU; VRAM free 73 → 60 MB |
+| GPU point lights 8 → 16 (HAL_LIGHTS_MAX), the shader's loop stopping at the lights on | kept |
+| GPU point lights 16 → 32 | **not kept**: no gain in the town, the arcade's end 60 → 87 % of frames late (run4): the light arrays sent at the cap's size cost core 1 on every lit draw |
+| the deferred list's depth sort 0x46c510 as Game HLE | 37 k → 16.6 k instructions on the PC, **no change on the console** (0.15 ms): its time is memory |
+| near_models_draw's far slots no longer writing their frame | PC −15 % for the routine; small |
+| the state cache in d3d_draw (2026-11-13, run43) | no gain, removed |
+| core 1's ring of cached writes (run37) | core 0 ~4 % slower (shared L2), removed |
+
+## 5. Traps met ✅
+
+- **A frame count « over 16.67 ms » is unstable near the line**: the arcade's podium sits at 16.7 ms,
+  so 0.1 ms moves the share from 60 to 87 %. Read the median and p90 too.
+- **The bench's lockstep has a pacing artefact** (study/questions.md #32): a frame that reads the
+  clock once more makes a catch-up step and spins ~160 ms; read medians, or leave those spans out.
+  The hot probe's « slow frames » are mostly that.
+- **The hot probe counts host code as its caller's own time**: a Game HLE routine's own time
+  includes the native code it calls (0x4547b0's 0.46 ms is its draw), and the gate's own time
+  includes the harness's trace writing.
+- **A header change must rebuild everything that includes it**: the HLE objects did not depend on
+  src/hal/*.h, and an 8-light MGameGL met a 16-light renderer (garbled lighting). Fixed in both
+  Makefiles; suspect a stale object first when the picture breaks after a header change.
+- **The PC's instruction count is not the console's time**: memory-bound code (the depth sort)
+  gains on the PC and not on the console; ARM-only costs (64-bit multiplies, division) do not show
+  on the PC. Measure on the console.
+- **A new shader set makes the console rebuild its shader cache** at the first start (~35 s).

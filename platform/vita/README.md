@@ -171,6 +171,12 @@ Controls: the console is one Xbox pad to the target's xinput patch
 `sr2.log` notes how far the left stick's x has gone (`[pad] left stick x
 seen lo..hi`), to check the stick's travel.
 
+## What is known about its performance
+
+**Read [performance-facts.md](performance-facts.md) before any optimisation**: the console's
+measured costs (a division, a copy, a call, a clock read, the shared cache), what the frames are
+made of, what was tried and what it gave, and the traps met. Add to it after each measurement.
+
 ## The bench
 
 To compare two builds on the same steps, not on two races played by hand:
