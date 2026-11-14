@@ -93,6 +93,24 @@ GPU 222 MHz (platform/vita/main.c). One L2 cache shared by the cores.
 | the state cache in d3d_draw (2026-11-13, run43) | no gain, removed |
 | core 1's ring of cached writes (run37) | core 0 ~4 % slower (shared L2), removed |
 
+## 4b. run53-55: the link-time replacements and the check's cost (2026-11-14) ✅
+
+The diagnostics bench (no hot probe, sr2_diag.vpk 9fdc496d) of champ10_1 three times: run54 A
+(`fastdiv=0 fastmem=0`), run53 B (defaults), run55 C (`fz_check=0`); **the three traces equal over
+every step** (the replacements exact on the console). Counts a frame (B): **29 divisions**, 246
+small and 608 larger memcpy/memmove, 1 870 memcmp.
+- **B against A: no measurable gain** (mean 12.15 → 12.13 ms, every race within 0.05): too few
+  divisions and small copies a frame for their per-call saving to show. Kept (exact, free), but
+  divisions and small copies are not a lever in this game.
+- **C against B, the frozen copies' check skipped**: core 0's median −0.17 to −0.45 ms (jungle
+  11.83 → 11.46, tunnel 9.33 → 8.88, Riviera 13.41 → 13.12, podium 17.61 → 17.00) through the shared
+  L2 alone (core 0 does none of that work); core 1 busy −0.9 to −2.0 ms (tunnel 8.02 → 5.99, podium
+  18.07 → 16.08); whole run over 16.67 ms 5.5 → 4.9 %. The check is a real lever for both cores.
+  Hashing instead of comparing would halve its reads but not its time (a cold NEON hash costs
+  about a cold compare a byte, §1): checking less often what never changes is the way.
+- Without the hot probe the medians are lower than in run51: jungle 11.8 (13.2), Riviera 13.4 (14.9):
+  the probe cost ~1.4 ms; compare runs of the same build only.
+
 ## 5. Traps met ✅
 
 - **A frame count « over 16.67 ms » is unstable near the line**: the arcade's podium sits at 16.7 ms,

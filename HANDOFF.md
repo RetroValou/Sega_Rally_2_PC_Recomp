@@ -87,7 +87,9 @@ yet », and no platform beyond the Vita is a declared target.
   whole Vita build (fastdiv.c), with small memcpy/memmove in place and memcmp through sceClibMemcmp
   (fastmem.c); options fastdiv=0, fastmem=0; bench columns divs, mem_small, mem_big, memcmps; test
   option fz_check=0. On the card: sr2_diag.vpk 9fdc496d (diagnostics bench), sr2.vpk 6e7fe48e (release,
-  fast). Next: the owner's champ10_1 bench (trace equal to run51 = the replacements exact on the console).
+  fast). run53-55 read (performance-facts.md §4b): the replacements exact on the console but no gain
+  (29 divisions a frame); fz_check=0 frees core 0 0.2-0.45 ms and core 1 1-2 ms: next, check less often
+  what never changes (with the glitch fix), then the per-draw path for Riviera.
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock
