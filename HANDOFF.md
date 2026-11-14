@@ -70,6 +70,8 @@ yet », and no platform beyond the Vita is a declared target.
   as run2 (the gain is in the slow frames). run4 (32 lights): no gain in the town, the arcade's end
   60 → 87 % over 16.67 ms: HAL_LIGHTS_MAX stays 16. Reinstall sr2_diag.vpk 63ecd3de (16) on the console.
   The podium read (note « The arcade's podium »): Champagn.dll draws ~200 people a frame (0x10006e10).
+  Next on the console: champ10_1's first race alone (study/champ10_1_race1.txt), hot probe bench
+  sr2_diag.vpk 63929b94 (owner: core 1 overloaded there).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

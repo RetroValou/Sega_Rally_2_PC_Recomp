@@ -1,0 +1,4 @@
+# champ10_1 to the end of its first race, the jungle (car0 traced 1 429-5 789), for the console's
+# hot probe bench of that race alone (owner, 2026-11-14: core 1 overloaded there).
+include ../champ10_1.txt
+5800 quit
