@@ -195,6 +195,7 @@ evening), `bench.txt`; `[bench]` lines every 600 frames in `sr2.log`. On the PC:
 extern/venv/bin/python study/tools/vita_bench.py report RUN --from 2000 --to 16000
 extern/venv/bin/python study/tools/vita_bench.py diff RUN_A RUN_B --from 2000
 extern/venv/bin/python study/tools/vita_bench.py work RUN    # the work counters, by slice and fitted
+extern/venv/bin/python study/tools/vita_bench.py stages RUN  # every column's mean a frame, per race
 ```
 
 A bench build also writes per-frame work counters as more columns of `bench.csv`
@@ -263,7 +264,9 @@ call stack in every lifted function, sampled from core 2:
 `ux0:data/sr2/port/hotprobe.txt` gets a window every 10 s, `[hot]` lines in `sr2.log`
 the top of each. The frames over 16.67 ms are profiled apart (`study/tools/hot_spikes.py`),
 with each function's calls in them; frames in which a diagnostic wrote are kept out. On the PC:
-`extern/venv/bin/python study/tools/hot_report.py time --hot hotprobe.txt --windows N-M`.
+`extern/venv/bin/python study/tools/hot_report.py time --hot hotprobe.txt --windows N-M`; since
+2026-11-14 each window's steps follow it (a `P <first> <last>` line, in a bench run), so
+`--steps A-B` takes the windows of a part of the scenario (`hot_report.py steps` lists them).
 The method: study/vita-optimisation-early.md A3; the results: study/vita-optimisation.md.
 
 ## Profiling

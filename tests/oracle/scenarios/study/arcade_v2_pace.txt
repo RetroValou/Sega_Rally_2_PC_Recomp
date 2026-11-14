@@ -1,0 +1,9 @@
+# Why the frames of arcade_v2 make two steps from 18 632 (and 20 628, 8 892, 14 523...) in
+# lockstep, the gate's clock spin growing (2026-11-14): the budget multiplier n and the
+# catch-up switch traced every step.
+include ../arcade_v2.txt
+trace n 0x4b2354 4
+trace catchup 0x4d6930 4
+trace net 0x4eaca8 4
+trace paused 0x4d6a6c 4
+21000 quit

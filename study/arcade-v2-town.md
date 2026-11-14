@@ -1,0 +1,121 @@
+# arcade_v2's last race, the town, on the console (2026-11-14)
+
+Owner: « the last course is overloaded at times ». arcade_v2 (recorded 2026-11-14) runs the whole
+arcade; its fourth race is the town course, the same as champ10_1's race 4 (study/heavy-stages.md).
+Read from the owner's bench **av2_run1** (traces/vita_probe_2026-11-14: bench.csv, the run's part of
+hotprobe.txt, sr2.log): the card's installed diagnostics app was the hot probe bench of **9288ed6**
+(2026-11-13), not the package of this morning, so the course objects' Game HLE of 1a96a56
+(0x47af90, 0x47b030, 0x459ff0, 0x45a4e0, the crowd walks) and the later fz/NEON work are **not** in
+it. Its hotprobe.txt has no P lines (they came later): its 50 windows were placed on the steps by
+summing bench.csv's frame times (≈ 496 s, 50 windows of 10 s). PC side: traces/wk_arcade_v2
+(build/linux_fast_work, the work counters), traces/hc_arcade_v2 (build/linux_fast_hot,
+SR2HP_CALLS=13000-18400: the calls of every function in each frame; the counts are the console's
+too, lockstep). Scripts: `vita_bench.py stages` (new), `call_spikes.py --heavy/--flat`, a one-off
+read of hotprobe.txt per window set (not committed).
+
+## The races (steps, from the trace: car0 traced) ✅
+
+desert 2136-6821, mountain 6830-12013, snow 12022-16608, **town 16617-22889** (its finish, then
+the arcade's end and CHAMPAGN.DLL at 22168).
+
+## Where the town is heavier ✅
+
+Medians a frame per 500 steps (console, ms): gate (the step) 3.3-3.5 against 2.8-3.1 elsewhere,
+**draw 10-11.2 against 6-7.5**; total 14-15.5, up to 18-26 % of the frames over 16.67 ms in some
+500-step slices (17250, 19750, 20250), none on the other courses. So ~+0.4 ms the step and
+**~+3.5 ms the drawing**, steadily over the race (the course's content, not a moment).
+
+Work a frame (vita_bench.py stages, the same on the PC):
+
+| | desert | mountain | snow | **town** |
+|---|--:|--:|--:|--:|
+| draws | 133 | 145 | 93 | **169** |
+| not frozen | 17 | 23 | 19 | **53** |
+| lit draws | 10 | 10 | 11 | **21** |
+| lit meshes | 20 | 22 | 33 | **52** |
+| bytes copied for core 1 | 54 K | 62 K | 62 K | **83 K** |
+| freeze compare bytes | 5.8 K | 6.3 K | 7.2 K | **12.6 K** |
+| state calls | 272 | 287 | 238 | **461** |
+| texture changes | 29 | 34 | 29 | **44** |
+
+The hot probe, inclusive ms a frame, race windows only (desert 5-11, mountain 14-16 19-23, snow
+26-28 30-32, town 34-37 40-43; the clock-spin windows and the end left out), town minus the most
+of the three others:
+
+| routine | town | others | extra |
+|---|--:|--:|--:|
+| 0x418b00 race_frame_draw | 9.51 | 5.17-5.45 | **+4.06** |
+| 0x44aec0 the cars (each car's +0x80) | 3.06 | 1.11-1.19 | **+1.86** |
+| 0x47c280 the scene | 4.24 | 2.00-2.87 | +1.37 |
+| 0x45d4a0 near_models_draw (HLE) | 1.04 | 0 | +1.04 |
+| MGameGL 0x1000db40 mesh_draw (HLE) | 2.89 | 1.47-2.02 | +0.87 |
+| 0x47b030 / 0x47af90 / 0x47e220 objects (HLE since 1a96a56) | 1.21 / 0.85 / 0.86 | ≤ 0.39 | +0.6-0.8 |
+| 0x46c210 the deferred lists' flush | 0.58 | ≤ 0.03 | +0.54 |
+| 0x45a4e0 billboards, 0x459ff0 lamps (HLE since 1a96a56) | 0.49, 0.38 | 0 | +0.9 |
+| 0x470fd0 the step | 3.33 | 2.71-3.00 | +0.33 |
+
+Calls a frame, town (16900-18400) against snow (13000-14500), PC hot probe: ~+200 each of
+MGameGL's sphere test 0x10003e30, the matrix methods 0x1000f370, 0x1000f1d0 (push), 0x1000f250
+(pop), 0x10003f40, 0x10003da0, 0x1000fa80 (a point through the matrix): one set per course object
+visited (lamps 0x459ff0 +72, billboards 0x45a4e0 +76, 0x45a310 +76, 0x45a240 +68, 0x477600 +57);
+d3d_draw +49, mesh_draw +45, MGameGL 0x1000e000/e500/e710 +45, 0x1000c2d0/c680/c8b0 +33 (town
+only), 0x46c140/0x46d560 +32.
+
+**0x46c210** (read in Ghidra, local only): the flush of the scene's deferred draw lists: two lists
+sorted by a key merged (+0x25a0 count +0x159f, +0x3ca2 count +0x26a1), drawn back to front with a
+state switched (device +0xfc) between the two kinds, items through 0x46d650 / 0x46dab0; then a
+third list (+0x8f, count +0x8e) sorted by 0x46c510 (a quicksort, 0.12 ms own in the town, 0
+elsewhere) and drawn with texture and states set per change. Called by race_frame_draw step 8
+(docs/game/hle/exe/raceframe.md), its argument depending on bit 2 of [race + 0x44] 🔶 (night?).
+
+## A bench artefact: the lockstep catch-up ✅
+
+In 6 spans of arcade_v2 (8892, 9291, 14523, 14791, 18422-18760, 20628-…) the frames make two steps
+and each spins the gate's clock 0x4287a0 ~140 000 times (window 45: 8.9 million reads for 64
+frames; console frames of ~160 ms; Linux and the Vita drift at the same steps). n [0x4b2354]
+stays 1, no pause, no network (traces/av2_pace, study/arcade_v2_pace.txt): these are catch-up
+steps. The harness's virtual clock (harness.c on_frame, sr2hook.c the same) gives each frame one
+budget less a tick, and every QueryPerformanceCounter or timeGetTime read adds a tick: a frame in
+which the game reads the clock once more than usual is seen one tick over budget, gets a catch-up
+step, then waits two budgets, a tick a read. The oracle does the same (traces equal), so it is
+the lockstep's pacing, not the game's on a real clock. For the bench: read medians or leave those
+spans out; the town's 18250 and 20750 slices (49 % and 18 % over 16.67 ms, means of 65 ms) are
+mostly this. Changing it changes the oracle's pacing (re-qualification): question #32.
+
+## Leads, by expected gain on the town 🔶
+
+1. **Bench again with today's package** (sr2_diag.vpk bce51edc… on the card root, the P lines,
+   the course objects in HLE): 9288ed6 lacked ~2 ms of the town's draw routines now native
+   (objects, lamps, billboards: run50 measured the town's step 6.18 → 5.63 ms in champ10_1). The
+   leads below are to rank on that run.
+2. **The cars at night, +1.9 ms**: lit draws and lit meshes ×2, the opponents near the player.
+   Next: which part of 0x44aec0's subtree (the car's +0x80 and +0x94, mesh_draw's lighting, the
+   point lights set and cleared per car) grows; a PC count of its callees in a town frame against
+   a snow frame (SR2HP_CALLS, already in traces/hc_arcade_v2).
+3. **0x46c210's flush, +0.54 ms**: the merge and the quicksort 0x46c510 as Game HLE (the draws
+   stay calls to the device, core 0). ~0.1-0.2 ms.
+4. **Unfrozen draws ×2.5 and bytes copied +35 %**: which draws are not frozen in the town (the
+   cars move; the deferred transparents?): the hot probe's draw note on a town window.
+5. **The course objects' leaf methods** (~200 more calls a frame of each): MGameGL's matrix methods
+   were tried natively 2026-11-14 and dropped on the PC's instruction count (study/crowd.md);
+   never measured on the console. Only with the owner's agreement.
+6. **The arcade's end (22250-22750)**: 97 % of the frames over 16.67 ms, draw p50 14 ms; the
+   same as champ10_1's podium (study/heavy-stages.md lead 3).
+
+## run2: today's package (2026-11-14) ✅
+
+av2_run2 (sr2_diag.vpk bce51edc, 7acb061 + the P lines: the course objects in Game HLE, fz NEON),
+traces equal to run1 over every step. Whole run 12.04 → 11.70 ms a frame, over 16.67 ms 5.5 → 4.3 %.
+Medians (ms): town total 14.24 → 13.84, draw 10.23 → 9.93, over 16.67 ms 15 → 11 %; the arcade's
+end 17.14 → 16.77 (97 → 72 %); desert, mountain unchanged, snow's step 2.71 → 2.22.
+
+The hot probe by steps (P lines; windows wholly inside a race, the spin spans left out; desert 7
+windows, mountain 6, snow 4, town 6), inclusive ms a frame, town minus the most of the others:
+race_frame_draw +3.50, **the cars 0x44aec0 +1.67** (the largest), the scene 0x47c280 +1.12
+(0x46d050 +0.35, 0x46cfc0 +0.30, 0x47bed0 +0.29), near_models_draw +0.80 (was +1.04), the
+objects 0x47b030 +0.60 (was +0.82), 0x46c210 +0.53, billboards +0.48, lamps +0.35. Own time:
+**mesh_draw 0.92 against 0.28-0.33** (+0.58: ~7.7 µs a call in the town against ~3.8, the lit
+meshes 52 against 20-33), near_models_draw 0.49, 0x45a310 0.23, the quicksort 0x46c510 0.15.
+
+So after today's HLE the town's extra is: the cars (~1.7 ms, mesh_draw's lit path the visible
+part), the scene's items (~1.1), the course objects (~1.4 together), the deferred lists (~0.5).

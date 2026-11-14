@@ -1760,3 +1760,4 @@ clock lockstep
 
 include ../noise/car.txt
 include ../noise/exe_data.txt
+include ../noise/car_town.txt

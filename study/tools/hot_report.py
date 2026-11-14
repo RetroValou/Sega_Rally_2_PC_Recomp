@@ -9,6 +9,9 @@ which graphics or sound code is hot, and could it leave the game's thread?
     extern/venv/bin/python study/tools/hot_report.py report --fx fx2.txt --hot hot.txt [--windows 3-9]
     # what the time goes to, alone (the console's hotprobe.txt)
     extern/venv/bin/python study/tools/hot_report.py time --hot hot.txt --windows 3-9
+    # the same over a part of the scenario (the windows' P lines), and the windows' steps
+    extern/venv/bin/python study/tools/hot_report.py time --hot hot.txt --steps 16600-23000
+    extern/venv/bin/python study/tools/hot_report.py steps --hot hot.txt
 
 A root's verdict, all of it measured but the eax liveness (static, from the
 lift's listing of each call site the run took; 🔶 until a drop run confirms):
@@ -76,19 +79,40 @@ def read_fx(path: Path):
     return funcs, edges, roots, escapes
 
 
-def read_hot(path: Path, windows: str | None):
-    """(per function: (self, incl, calls)), per import samples, totals"""
+def window_steps(path: Path) -> list[tuple[int, int, int] | None]:
+    """per W line, in file order: (window, first step, last step) from the P line
+    that follows it (hot probes since 2026-11-14), else None"""
+    out: list = []
+    for line in path.read_text().splitlines():
+        p = line.split(" ")
+        if p[0] == "W":
+            out.append([int(p[1]), None])
+        elif p[0] == "P" and out:
+            out[-1][1] = (int(p[1]), int(p[2]))
+    return [(w, *r) if r else None for w, r in out]
+
+
+def read_hot(path: Path, windows: str | None, steps: str | None = None):
+    """(per function: (self, incl, calls)), per import samples, totals.
+    steps A-B: only the windows whose steps lie within A..B (their P lines)"""
     lo, hi = (0, 1 << 30)
     if windows:
         a, _, b = windows.partition("-")
         lo, hi = int(a), int(b or a)
+    keep = None
+    if steps:
+        a, _, b = steps.partition("-")
+        slo, shi = int(a), int(b or a)
+        keep = [r is not None and slo <= r[1] and r[2] <= shi for r in window_steps(path)]
     per, hosts = collections.defaultdict(lambda: [0, 0, 0]), collections.Counter()
     tot = dict(seconds=0.0, samples=0, idle=0, wait=0, windows=0)
     on = False
+    nw = -1
     for line in path.read_text().splitlines():
         p = line.split(" ")
         if p[0] == "W":
-            on = lo <= int(p[1]) <= hi
+            nw += 1
+            on = lo <= int(p[1]) <= hi and (keep is None or keep[nw])
             if on:
                 tot["windows"] += 1
                 tot["seconds"] += float(p[2])
@@ -239,8 +263,13 @@ def name(f):
     return f"{f.mod}:0x{f.va:08x}"
 
 
+def cmd_steps(args):
+    for i, r in enumerate(window_steps(args.hot)):
+        print(f"W#{i} " + (f"window {r[0]}: steps {r[1]}-{r[2]}" if r else "(no P line)"))
+
+
 def cmd_time(args):
-    per, hosts, tot = read_hot(args.hot, args.windows)
+    per, hosts, tot = read_hot(args.hot, args.windows, args.steps)
     s = tot["samples"] or 1
     print(f"{tot['windows']} windows, {tot['seconds']:.0f} s, {tot['samples']} samples; idle {100 * tot['idle'] / s:.1f}%, waiting for the render thread {100 * tot['wait'] / s:.1f}%\n")
     print("By its own time:\n\n| self % | incl % | calls/s | function |\n|--:|--:|--:|---|")
@@ -331,8 +360,12 @@ def main():
     t = sub.add_parser("time")
     t.add_argument("--hot", type=Path, required=True)
     t.add_argument("--windows")
+    t.add_argument("--steps", help="A-B: the windows whose steps lie within (P lines, hot probes since 2026-11-14)")
     t.add_argument("-n", type=int, default=40)
     t.set_defaults(fn=cmd_time)
+    w = sub.add_parser("steps", help="each window's steps (its P line)")
+    w.add_argument("--hot", type=Path, required=True)
+    w.set_defaults(fn=cmd_steps)
     r = sub.add_parser("roots")
     r.add_argument("--fx", type=Path, required=True)
     r.add_argument("--hot", type=Path, required=True)

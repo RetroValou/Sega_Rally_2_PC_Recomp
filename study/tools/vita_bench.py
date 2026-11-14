@@ -11,6 +11,9 @@ lockstep, every drawn frame timed (platform/vita/bench.c, harness.c).
         the per-frame work counters (src/hal/work.h, bench builds since 2026-11-06):
         the work per slice, 0x4810b0's cold/warm time a vertex, the frame time
         fitted on the counters (µs per unit)
+    extern/venv/bin/python study/tools/vita_bench.py stages RUN [--skip N]
+        every bench.csv column's mean a frame per race (the races found in the
+        trace: car0 traced), to say what one course does more of than the others
 
 The build: scripts/build_vita.py --bench (also with --hotprobe, which then
 writes its hotprobe.txt over the same steps).
@@ -333,6 +336,57 @@ def work(args) -> int:
     return 0
 
 
+# ---------------------------------------------------------------- stages
+def races(run: Path, skip: int) -> list[tuple[int, int]]:
+    """the races of a run: the spans where car0 is traced (car0=- between them, while a
+    course loads), each without its first `skip` steps (the start)"""
+    out, start = [], None
+    for line in (run / "trace.txt").read_text().splitlines():
+        p = line.split()
+        if not p or p[0].startswith("#"):
+            continue
+        c0 = next((w for w in p if w.startswith("car0=")), None)
+        on = c0 is not None and c0 != "car0=-"
+        step = int(p[0])
+        if on and start is None:
+            start = step
+        elif not on and start is not None:
+            out.append((start, step - 1))
+            start = None
+    if start is not None:
+        out.append((start, step))
+    return [(a + skip, b) for a, b in out if b - a > skip + 600]
+
+
+def stages(args) -> int:
+    """mean a frame of every bench.csv column, per race (the frame's times in µs,
+    work counters as counted): what a course does more of than the others"""
+    spans = races(Path(args.run), args.skip)
+    with open(Path(args.run) / "bench.csv") as f:
+        head = f.readline().strip().split(",")
+        si, di = head.index("step"), head.index("diag") if "diag" in head else -1
+        sums = [[0.0] * len(head) for _ in spans]
+        n = [0] * len(spans)
+        for line in f:
+            p = line.strip().split(",")
+            if len(p) != len(head) or (di >= 0 and p[di] == "1"):
+                continue
+            st = int(p[si])
+            for k, (a, b) in enumerate(spans):
+                if a <= st <= b:
+                    n[k] += 1
+                    for i, v in enumerate(p):
+                        sums[k][i] += float(v)
+    cols = [i for i, c in enumerate(head) if c not in ("frame", "step", "diag") and any(s[i] for s in sums)]
+    print(f"races (car0 traced, the first {args.skip} steps left out; diag frames left out):\n")
+    print("| column | " + " | ".join(f"{a}-{b}" for a, b in spans) + " |")
+    print("|---|" + "--:|" * len(spans))
+    for i in cols:
+        print(f"| {head[i]} | " + " | ".join(f"{sums[k][i] / n[k]:.0f}" if n[k] else "-" for k in range(len(spans))) + " |")
+    print("| frames | " + " | ".join(str(x) for x in n) + " |")
+    return 0
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -356,6 +410,10 @@ def main() -> int:
     q.add_argument("--to", dest="hi", type=int, default=1 << 30)
     q.add_argument("--slice", type=int, default=1000, help="steps a slice")
     q.set_defaults(fn=work)
+    q = sub.add_parser("stages", help="every bench.csv column's mean a frame, per race (found in the trace)")
+    q.add_argument("run")
+    q.add_argument("--skip", type=int, default=200, help="steps left out at each race's start")
+    q.set_defaults(fn=stages)
     p.set_defaults(fn=pack)
     args = ap.parse_args()
     return args.fn(args)

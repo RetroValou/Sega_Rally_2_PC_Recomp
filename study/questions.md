@@ -58,3 +58,17 @@ spun forever in sub_0047B8B0 (perf of the hung process: 99.98 %) at a race's loa
 1335, champ10_1 1429; it is now trace-only in the check build, as its siblings 0x47b470 and
 0x47bdb0 (exe_hle.c HLE_TRACE_ONLY_VAS). Why the second pass loops (the nodes the first one
 linked, deduced) is not read; its proof stays the fast build's traces and shots.
+
+## #32 — the lockstep clock's catch-up steps (2026-11-14) ❓
+
+In lockstep (sr2hook.c and harness.c `on_frame`: a frame starts one budget less a tick after the
+last read, each QueryPerformanceCounter / timeGetTime read adds a tick) a frame in which the game
+reads the clock once more than usual is one tick over budget at the gate's catch-up test: it makes
+a catch-up step, then spins two budgets a tick a read (~166 000 reads; ~160 ms a frame on the
+Vita). arcade_v2 has 6 such spans (8892, 9291, 14523, 14791, 18422-18760, 20628-…; the same steps
+on Linux and the Vita, n = [0x4b2354] 1, no pause: study/arcade-v2-town.md). Which game code reads
+the clock there (the extra read), and should lockstep stop counting reads as time? Why: the bench's
+mean and tail on those spans measure the harness's spin, not the game; the oracle does the same,
+so any change to the clock changes every lockstep trace (re-qualification, rules.md #19-20). How:
+count the clock imports' callers in those frames (a counter on the IAT thunks); then decide with
+the owner. Priority: low (read medians meanwhile).

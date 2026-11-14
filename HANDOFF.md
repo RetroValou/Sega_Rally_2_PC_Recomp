@@ -43,13 +43,20 @@ yet », and no platform beyond the Vita is a declared target.
   (traces, shots, gate 1), and champ10_1 for the championship's routines; the
   fast build (`FAST=1 GAMEHLE=1`) against its own fast baselines (the newest:
   `traces/lt_*`, `cl_*`, `r3_*`).
-- **arcade_v2** (2026-11-14, recorded by the owner): the whole arcade, the four stages to the
-  last one's finish (the night stage with its opponent cars car1-3, which v1 `arcade` never reaches),
-  23 917 steps. Two headless replays identical (trace, 1 781 events, 7/7 shots; 1 300 s each),
-  baseline `tests/oracle/expected/arcade_v2.toml`. The recorded run itself (other environment)
-  equals the replays but for car1-3 from step 16 617 (the opponents appear): unmasked heap
-  bytes of the opponents' structs, the noise map having no dump of that stage ❓. Not yet run
-  natively, nor in the Vita's bench.
+- **arcade_v2** (2026-11-14, recorded by the owner): the whole arcade, the four races to the town's
+  finish (v1 `arcade` stops before it), 23 917 steps. Its town cars hold heap pointers the noise
+  map lacked: `tests/oracle/noise/car_town.txt` (28 offsets, oracle vs native dumps, included by
+  arcade_v2 only). Baseline from traces/arcade_v2/m1 (m2 identical, 1 470 s each); the exact
+  native build equals it over every step (traces/ex2_arcade_v2); the fast build's trace equals
+  the exact one (traces/gf_arcade_v2: its shots are the fast shot reference); GAMEHLE=check
+  (traces/occ_arcade_v2): the known kinds only (0x459ff0's dead stack word, as champ10_1).
+- **The town on the console** (study/arcade-v2-town.md): av2_run1 (9288ed6) and av2_run2 (today's
+  sr2_diag.vpk bce51edc, traces equal): town median 14.24 → 13.84 ms, over 16.67 ms 15 → 11 %;
+  still ~+3.5 ms of drawing over the other courses: the cars 0x44aec0 +1.7 (mesh_draw's lit path,
+  52 lit meshes a frame), the scene's items +1.1, the course objects ~+1.4, 0x46c210 +0.5. Next:
+  the cars' lit meshes (piste 1 of the note). A lockstep artefact (catch-up steps and ~160 ms clock
+  spins in 6 spans) is question #32. Tools: hotprobe.txt's P lines (`hot_report.py --steps`,
+  `steps`), `vita_bench.py stages`.
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42
   (lighter calls) the last, in every build.
 - **Game HLE**: 72 of 100 routines (cap raised from 80, owner, 2026-11-14), fast builds only;

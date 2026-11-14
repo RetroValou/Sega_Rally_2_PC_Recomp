@@ -238,6 +238,12 @@ static int by_incl(const void *a, const void *b)
     return x->incl < y->incl ? 1 : x->incl > y->incl ? -1 : 0;
 }
 
+/* the steps each window covers (the bench's frames, sr2hp_frame_calls): a line
+ * "P <first> <last>" after its W line, so a window is placed in the scenario
+ * (hot_report.py --steps). Written by the game's thread, read by the sampler:
+ * a step at a window's edge may land in either. */
+static volatile uint32_t win_first = UINT32_MAX, win_last;
+
 __attribute__((unused)) static void report(unsigned window, double seconds)
 {
     static sr2hp_rec **list;
@@ -256,6 +262,8 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
         for (uint32_t i = 0; i < nctx; i++)
             fprintf(f, " %u", ctxs[i]->samples);
         fprintf(f, "\n");
+        if (win_first != UINT32_MAX)
+            fprintf(f, "P %u %u\n", win_first, win_last);
         for (uint32_t i = 0; i < n; i++)
             fprintf(f, "T %s 0x%08x %u %u %u\n", list[i]->mod, list[i]->va, list[i]->calls - list[i]->calls_seen, list[i]->self, list[i]->incl);
         for (int i = 0; i < HOSTS && hosts[i].name; i++)
@@ -292,6 +300,7 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
         ctxs[i]->samples = 0;
     memset(hosts, 0, sizeof hosts);
     samples = idle = render_wait = 0;
+    win_first = UINT32_MAX;
 }
 
 static void *run(void *arg)
@@ -330,6 +339,9 @@ static void *run(void *arg)
 static void tag_frame(uint32_t step);
 void sr2hp_frame_calls(uint32_t step)
 {
+    if (win_first == UINT32_MAX)
+        win_first = step;
+    win_last = step;
     tag_frame(step);
     static int on = -1;
     static uint32_t from, to, *prev, cap;
