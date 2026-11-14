@@ -179,7 +179,7 @@ $(OUT)/sr2.vpk: $(OUT)/eboot.bin
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(OUT)/lift.flag $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_LIFT_H))
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(EXE_HLE_LIFT) -DSR2HP_MODULE=\"exe\" -ffunction-sections -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
-$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(OUT)/lift.flag
+$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 
@@ -197,7 +197,7 @@ $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(PROBE_H) $(COMMON)/module_b
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) $(PCR42_DEF) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(OUT)/lift.flag
+$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(DIAG_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)

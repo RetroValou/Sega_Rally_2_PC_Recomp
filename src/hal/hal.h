@@ -127,7 +127,10 @@ typedef struct {
  * w lc_i (lf_i[2]), the second colour w lr_i[2] lc_i (lf_i[3]); each colour
  * that got some clamped to [lo, hi]. mode 1: all per vertex; 2: the point
  * lights per pixel (an enhancement: smoother than the game's). */
-#define HAL_LIGHTS_MAX 8
+/* the point lights the shader takes (platform/gl/gfx_gl/programs.c: its arrays and its loop's
+ * bound, which stops at the lights on); more on a lit loop are lit on the render thread's CPU.
+ * 8 until 2026-11-14: the town course had over 8 on in thousands of loops (owner: 16) */
+#define HAL_LIGHTS_MAX 16
 typedef struct hal_light {
     uint8_t mode, rot_normal, n;
     float dir[4], q[4];                 /* q[3]: the colour's alpha, 0..1 */

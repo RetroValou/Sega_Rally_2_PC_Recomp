@@ -204,3 +204,24 @@ Left as they are:
   the few vertices Direct3D lights itself (the start-line marshal); their « more than » messages
   never appear: no performance at stake.
 - The 65 536-vertex draw limit (16-bit indices) and protocol constants.
+
+## The GPU's point lights to 16, Direct3D's tables to 32 and 512 (owner, 2026-11-14) ✅
+
+- **HAL_LIGHTS_MAX 8 → 16** (owner: the GPU has room). Not space only: the shader looped 8 times
+  per lit vertex whatever the lights on; its loop now runs to 16 and stops at the lights on (`break`),
+  so a draw with 2 lights costs what it did. The lit draws with point lights on, by count (fast
+  build, traces/hist_*, a temporary histogram): over 8: 14 560 (arcade_v2) and 15 796 (champ10_1),
+  over 16: 9 216 and 9 940, over 32: 3 788 and 5 048, over 64: 248 and 8 — those over the limit are
+  lit on core 1's CPU (light_vertex). 32 would take most of the rest but needs 160 vec4 uniforms a
+  stage (5 arrays): to try on the console only if 16 shows no GPU cost.
+- **Direct3D's materials 256 → 512, lights 16 → 32** (sr2_d3d_materials_max, sr2_d3d_lights_max):
+  space only (~27 KB); the searches stop at the first match or free slot, and those tables serve the
+  few vertices Direct3D lights itself; never reached at the old values.
+- The freeze's meshes' table stays at 65 536: never full there; more would be space (≈2.6 MB each
+  doubling) and a longer clear at each stage load, for nothing.
+- A Makefile fault found on the way: the Game HLE objects (exe_hle.o, each module's hle.o) did not
+  depend on src/hal/*.h. With hal.h's light count changed, MGameGL's routines kept a hal_light of 8
+  lights while platform/gl read 16: the lighting garbled (shots RMSE up to 0.36). Both Makefiles
+  (Linux, Vita) now list src/hal/*.h for them. After a clean build: probe, menus, arcade_v2, arcade,
+  SALU, champ10_1 traces and shots identical to the build before (traces/l16_* against lf_*; probe's
+  f2100 identical too), gate 1.

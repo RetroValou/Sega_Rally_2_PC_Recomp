@@ -8,11 +8,27 @@
  * one), D3DLIGHT2 by light object, each viewport's lights (AddLight), the
  * ambient colour (SetLightState 2). Only vertices with a normal and no
  * colour of their own are lit (the arcade's start-line marshal, FVF 0x112). */
-#define MAX_MATS 256
-#define MAX_LIGHTS 16
-static struct { uint32_t obj; float diffuse[4], ambient[4], emissive[4]; } mats[MAX_MATS];   /* by object */
-static uint32_t handle_mat[MAX_MATS];   /* material handle -> object */
-static struct { uint32_t obj, type, active; float color[3], dir[3]; } lights[MAX_LIGHTS];
+/* the materials and the lights kept (globals, owner 2026-11-14: 256 and 16 until then, never
+ * reached; read once, at the first use, which allocates the tables): space only, the searches
+ * stop at the first match or free slot */
+uint32_t sr2_d3d_materials_max = 512, sr2_d3d_lights_max = 32;
+static uint32_t mats_n, lights_n;
+#define MAX_MATS ((int)mats_n)
+#define MAX_LIGHTS ((int)lights_n)
+static struct d3d_mat { uint32_t obj; float diffuse[4], ambient[4], emissive[4]; } *mats;   /* by object */
+static uint32_t *handle_mat;            /* material handle -> object */
+static struct d3d_lt { uint32_t obj, type, active; float color[3], dir[3]; } *lights;
+static void lighting_alloc(void)
+{
+    if (mats)
+        return;
+    mats_n = sr2_d3d_materials_max ? sr2_d3d_materials_max : 1, lights_n = sr2_d3d_lights_max ? sr2_d3d_lights_max : 1;
+    mats = calloc(mats_n, sizeof *mats), handle_mat = calloc(mats_n, sizeof *handle_mat), lights = calloc(lights_n, sizeof *lights);
+    if (!mats || !handle_mat || !lights) {
+        fprintf(stderr, "[d3d] out of memory for the lighting's tables\n");
+        abort();
+    }
+}
 static struct { uint32_t vp, light[8]; } vp_lights[8];
 static uint32_t material_handle, ambient_rgb;
 
@@ -25,12 +41,13 @@ static float lfbits(uint32_t u)
 
 void d3d_material(uint32_t mat, const uint32_t *m)
 {
+    lighting_alloc();
     int k = -1;
     for (int i = 0; i < MAX_MATS && k < 0; i++)
         if (mats[i].obj == mat || !mats[i].obj)
             k = i;
     if (k < 0) {
-        once("more than 256 materials: one ignored");
+        once("limit reached: more materials than sr2_d3d_materials_max: one ignored");
         return;
     }
     mats[k].obj = mat;
@@ -43,18 +60,20 @@ void d3d_material(uint32_t mat, const uint32_t *m)
 
 void d3d_material_handle(uint32_t handle, uint32_t mat)
 {
-    if (handle < MAX_MATS)
+    lighting_alloc();
+    if (handle < mats_n)
         handle_mat[handle] = mat;
 }
 
 void d3d_light(uint32_t light, const uint32_t *l)
 {
+    lighting_alloc();
     int k = -1;
     for (int i = 0; i < MAX_LIGHTS && k < 0; i++)
         if (lights[i].obj == light || !lights[i].obj)
             k = i;
     if (k < 0) {
-        once("more than 16 lights: one ignored");
+        once("limit reached: more lights than sr2_d3d_lights_max: one ignored");
         return;
     }
     lights[k].obj = light;
@@ -114,7 +133,7 @@ static void lights_now(lightset *L)
 {
     static const float zero[4];
     const float *md = zero, *ma = zero, *me = zero;
-    uint32_t mo = material_handle < MAX_MATS ? handle_mat[material_handle] : 0;
+    uint32_t mo = material_handle < mats_n ? handle_mat[material_handle] : 0;
     for (int i = 0; mo && i < MAX_MATS; i++)
         if (mats[i].obj == mo) {
             md = mats[i].diffuse, ma = mats[i].ambient, me = mats[i].emissive;
@@ -136,7 +155,7 @@ static void lights_now(lightset *L)
                 if (lights[k].obj != lo || !lights[k].active || lights[k].type != 3)
                     continue;
                 if (L->n == JOB_LIGHTS) {
-                    once("more than 64 lights on a draw: the rest left out");
+                    once("limit reached: more than 64 lights on a draw: the rest left out");
                     continue;
                 }
                 memcpy(L->l[L->n], lights[k].color, 3 * sizeof(float));
