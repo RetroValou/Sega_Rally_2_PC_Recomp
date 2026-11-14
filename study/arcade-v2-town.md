@@ -327,3 +327,40 @@ frame's three floats, the slots below, edx, eax's status, the x87 window) is kep
 before the next slot in range or at the loop's end. Check arcade_v2 100 758, champ10_1 95 502 calls,
 0 differ (traces/nmc2_*); fast traces and shots identical, gate 1 (traces/nmf2_*). PC town 52.9 → 45.0
 k instructions a frame (the whole thread within the noise).
+
+## run52: d3d_draw's phases on the console (work_laps=1) ✅; the probation hash in NEON
+
+Same package as run51 (bedf0b7), options.txt work_laps=1 (the laps cost: Riviera's median 14.86 →
+15.44 ms). d3d_draw ~19 µs a draw on every course (Riviera 2.57 ms a frame, 135 draws): the freeze
+decision fz_decide 1.14 (45 %), the copies 0.80 (31 %), the light and matrices 0.16, the states 0.17,
+the fades 0.14, lit-of 0.13. fz_decide's own laps account for 0.33 ms only (probe 0.12, prefetch 0.08,
+lit sources 0.055, fade generations 0.047, rest 0.033): the rest ends in paths without a lap (a lit
+mesh's probation hash, a mobile or banned draw, a new id). PC perf of d3d_draw by line (town): the
+copies ~20 %, the prefetch and probe ~25 %, the probation hash ~9 %.
+Changed: (1) a lap for those ends, `fz_hash_ns` (bench.csv; fz_decide's clock kept across its
+paths); (2) the probation hash (fz_hash, fz_hash_nocol) in four NEON 32-bit lanes instead of 64-bit
+multiplies (several instructions each on the Vita's 32-bit core); src/hle/neon_emu.h gains vmulq_u32
+and vshrq_n_u32, so the PC runs the same lanes. Fast arcade_v2, arcade, SALU, champ10_1 traces and
+shots identical to nmf2_*, the same « found changed » counts (14, 8, 2, 29), gate 1 (traces/hz_*).
+
+## vita_microbench, run 1 (2026-11-14) ✅
+
+study/vita_microbench on the console (traces/vita_probe_2026-11-14/microbench_1.txt; it stopped at
+the pthread condition test: pthread calls from a kernel-made thread; fixed). At 444 MHz:
+- **copies**: the system's memcpy (newlib's is a jump to sceClibMemcpy) beats a NEON copy from 1 KB
+  up (64 KB: 66 against 122 µs warm, 199 against 340 cold); NEON wins under ~256 B (32 B: 126
+  against 238 ns warm: the call). sceDmacMemcpy slower at these sizes. So no NEON copy, but maybe
+  for the tiny headers.
+- **compares**: NEON twice newlib's memcmp and sceClibMemcmp cold (64 KB 446 against 889 / 805 µs);
+  prefetch 64-2048 B ahead all alike, none +50 %.
+- **the probation hash**: NEON lanes 2× the 64-bit one warm, 1.6× cold (the change above confirmed).
+- **a clock read**: sceKernelGetProcessTimeWide 689 ns, ProcessTimeLow 388, SystemTimeWide 1 930.
+- **a call**: direct 23 ns, lookup + pointer 39, a shim through memory registers 40, an import 44.
+- **arithmetic**: **a 32-bit division 367 ns** (__aeabi_uidiv: the Cortex-A9 has no divider), a
+  multiply 11, a 64-bit multiply 23, double multiply-add 4.6, double division 4.5, double sqrt 87,
+  an unaligned load 29 against 17.
+- **the shared L2**: core 0's 384 KB pointer walk **+46 % while core 1 streams 8 MB**, +2.7 % while it
+  stays in 256 KB: core 1's large transfers slow core 0.
+- **a core 0 → core 1 → core 0 round trip by semaphores: 34 µs**.
+Next in it (run 2): the pthread test fixed, and an exact 32-bit division through the VFP's double
+(the truncated quotient corrected once by a multiply), timed and checked over 4 M hard pairs.

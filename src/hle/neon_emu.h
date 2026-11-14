@@ -63,7 +63,9 @@ NE_U2(vandq_u32, x & y)
 NE_U2(vorrq_u32, x | y)
 NE_U2(vbicq_u32, x & ~y)
 NE_U2(veorq_u32, x ^ y)
+NE_U2(vmulq_u32, x * y)                         /* the low 32 bits of each product, as VMUL.I32 */
 #undef NE_U2
+#define vshrq_n_u32(a, n) ({ uint32x4_t r_ = (a); for (int i_ = 0; i_ < 4; i_++) r_.v[i_] >>= (n); r_; })
 
 static inline uint32x4_t vmvnq_u32(uint32x4_t a)
 {

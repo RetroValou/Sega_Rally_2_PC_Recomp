@@ -205,19 +205,48 @@ void d3d_fade_flush(uint32_t lo, uint32_t hi)
     }
 }
 
+/* A probation's hash, four 32-bit lanes in NEON (2026-11-14: the 64-bit multiplies of the
+ * former hash cost several instructions each on the PS Vita's 32-bit core; src/hle/neon_emu.h
+ * runs the same lanes on the PC). It only tells whether a mesh's bytes changed between two
+ * draws: each lane mixes its 4 bytes of every 16 by a multiply and a shift, the lanes folded
+ * at the end. mask: the 16-byte half's lanes kept (the colours left out: bytes 16-23 of each
+ * 32-byte vertex, the second half's first two lanes) */
+static inline uint32x4_t fzh_step(uint32x4_t h, uint32x4_t w)
+{
+    h = vmulq_u32(veorq_u32(h, w), vdupq_n_u32(0x01000193u));
+    return veorq_u32(h, vshrq_n_u32(h, 15));
+}
+static uint64_t fzh_fold(uint32x4_t h, const uint8_t *p, size_t o, size_t n)
+{
+    uint64_t r = ((uint64_t)(vgetq_lane_u32(h, 0) ^ vgetq_lane_u32(h, 2)) << 32) | (vgetq_lane_u32(h, 1) ^ vgetq_lane_u32(h, 3) * 0x9E3779B1u);
+    for (; o < n; o++)
+        r = (r ^ p[o]) * 0x100000001b3ull;
+    return r;
+}
+static inline uint32x4_t fzh_seed(size_t n)
+{
+    static const uint32_t S[4] = { 0x811C9DC5u, 0x9E3779B9u, 0x85EBCA6Bu, 0xC2B2AE35u };
+    return veorq_u32(vld1q_u32(S), vdupq_n_u32((uint32_t)n));
+}
+static inline uint32x4_t fzh_load(const uint8_t *p)
+{
+    uint32_t w[4];
+    memcpy(w, p, 16);                           /* the guest's bytes need not be aligned */
+    return vld1q_u32(w);
+}
+
 /* the hash of a probation without the colours (bytes 16-23 of each 32-byte vertex) */
 static uint64_t fz_hash_nocol(const uint8_t *p, size_t n)
 {
-    uint64_t h = 0xcbf29ce484222325ull ^ n;
-    for (size_t o = 0; o + 32 <= n; o += 32) {
-        uint64_t w[3];
-        memcpy(&w[0], p + o, 8), memcpy(&w[1], p + o + 8, 8), memcpy(&w[2], p + o + 24, 8);
-        for (int k = 0; k < 3; k++) {
-            h = (h ^ w[k]) * 0x100000001b3ull;
-            h ^= h >> 29;
-        }
+    static const uint32_t K[4] = { 0, 0, 0xFFFFFFFFu, 0xFFFFFFFFu };
+    const uint32x4_t keep = vld1q_u32(K);
+    uint32x4_t h = fzh_seed(n);
+    size_t o = 0;
+    for (; o + 32 <= n; o += 32) {
+        h = fzh_step(h, fzh_load(p + o));
+        h = fzh_step(h, vandq_u32(fzh_load(p + o + 16), keep));
     }
-    return h;
+    return fzh_fold(h, p, n, n);                /* a partial vertex was never hashed: as before */
 }
 
 /* the same bytes but the colours? (the render thread's comparison of a faded mesh) */
@@ -257,17 +286,11 @@ static int same_nocol(const uint8_t *a, const uint8_t *b, size_t n)
  * probation is never frozen. Costs a hash of its bytes per draw, on probation only. */
 static uint64_t fz_hash(const uint8_t *p, size_t n)
 {
-    uint64_t h = 0xcbf29ce484222325ull ^ n;
-    size_t i = 0;
-    for (; i + 8 <= n; i += 8) {
-        uint64_t w;
-        memcpy(&w, p + i, 8);
-        h = (h ^ w) * 0x100000001b3ull;
-        h ^= h >> 29;
-    }
-    for (; i < n; i++)
-        h = (h ^ p[i]) * 0x100000001b3ull;
-    return h;
+    uint32x4_t h = fzh_seed(n);
+    size_t o = 0;
+    for (; o + 16 <= n; o += 16)
+        h = fzh_step(h, fzh_load(p + o));
+    return fzh_fold(h, p, o, n);
 }
 static fz_ent *fz_tab;                          /* the game's thread */
 static uint32_t fz_frame, fz_next = 1, fz_epoch = 1;
@@ -505,14 +528,17 @@ static void fz_alloc(void)                       /* the tables, sized by the lim
             fz_ids_n, fz_tab_n, sr2_fz_probe, fz_fade_n, fz_src_n, fd_max_n, fz_seq_n_max, sr2_fz_lit_probation, sr2_fz_evict);
 }
 
-static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
+static uint64_t fz_tz;                           /* fz_decide's laps (the game's thread) */
+static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
 {
     fz_alloc();
     j->fz_mode = j->fz_id = j->fz_fade = 0;
     j->fz_v = verts;
     if (!freeze_on())
         return;
-    WORK_T0S(tz);                               /* sampled with its draw (d3d_draw's WORK_T0V) */
+#ifdef SR2_WORK
+    fz_tz = sr2_work_lap_on ? sr2_work_ns() : 0;  /* sampled with its draw (d3d_draw's WORK_T0V) */
+#endif
     int lit_banned = 0;
     const uint32_t lit_src = j->light ? dl.src + (verts - dl.lo) : 0;
     {
@@ -520,7 +546,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         fz_prefetch_next((kv * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1), (kv * 2654435761u >> 11) & (FZ_FADE - 1),
                          (kv * 2654435761u >> 13) & (FZ_SRC - 1));
     }
-    WORK_LAP(WK_FZ_PRE_NS, tz);
+    WORK_LAP(WK_FZ_PRE_NS, fz_tz);
     if (j->light) {
         if (!freeze_lit_on())
             return;
@@ -529,7 +555,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         lit_banned = fz_src_banned(verts, vb);
     } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1)))
         return;
-    WORK_LAP(WK_FZ_LIT_NS, tz);
+    WORK_LAP(WK_FZ_LIT_NS, fz_tz);
     uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
     fz_ent *e = NULL, *spare = NULL;
     for (uint32_t p = 0; p < sr2_fz_probe; p++, k = (k + 1) & (FZ_TAB - 1)) {
@@ -541,7 +567,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         if (!spare && (!t->used || (!t->id && fz_frame - t->last > sr2_fz_evict)))
             spare = t;
     }
-    WORK_LAP(WK_FZ_PROBE_NS, tz);
+    WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
     if (lit_banned) {                           /* a refilled buffer: copied at every draw, its frozen copy dropped */
         if (e)
             e->id = 0, e->mobile = 1;
@@ -561,7 +587,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         return;
     const uint32_t *fg = j->stride == 32 ? fade_gen(verts, vb, 0, 0) : NULL;
     j->fz_fade = fg != NULL;
-    WORK_LAP(WK_FZ_FADEGEN_NS, tz);
+    WORK_LAP(WK_FZ_FADEGEN_NS, fz_tz);
     const uint16_t mark = e->id ? fz_dirty[e->id] : 0;
     int marked = e->id && (mark & 0x3FFFu) == fz_epoch;
     if (marked && fg && (mark & 0x4000u)) {    /* a faded mesh's colours only: sent again, still frozen */
@@ -592,7 +618,7 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         j->fz_mode = 2, j->fz_id = e->id;
         if (fg && e->cgen != *fg)
             j->fz_mode = 4, e->cgen = *fg;
-        WORK_LAP(WK_FZ_REST_NS, tz);
+        WORK_LAP(WK_FZ_REST_NS, fz_tz);
         return;
     }
     if (j->light) {                             /* a lit mesh: on probation first */
@@ -615,6 +641,15 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         fz_stat.ids++;
         WORK_ADD(WK_FZ_NEW, 1);
     }
+}
+
+/* fz_decide_in, its laps' clock kept here so that the time after its last lap (the paths that end
+ * with none: a lit mesh's probation hash, a mobile or banned draw, a new id) is counted too */
+static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
+{
+    fz_tz = 0;
+    fz_decide_in(j, verts, vb, idx, ib);
+    WORK_LAP(WK_FZ_HASH_NS, fz_tz);
 }
 
 /* the render thread: a draw's vertices and indices, from its job or its copy;

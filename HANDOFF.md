@@ -79,6 +79,9 @@ yet », and no platform beyond the Vita is a declared target.
   run52 (work_laps=1) read: d3d_draw ~19 µs a draw, the freeze decision 45 %, the copies 31 %.
   study/vita_microbench: a Vita app of its own (SRCH90009, microbench.vpk on the card) measuring the
   copies, compares, hashes, clocks, calls, arithmetic, the shared cache and the cores' hand-over.
+  Its run 1 read (note « vita_microbench, run 1 »): memcpy stays (sceClibMemcpy beats NEON over 1 KB),
+  NEON compares and hash 1.6-2× faster, **a 32-bit division 367 ns**, core 1 streaming slows core 0 by 46 %.
+  On the card: sr2_diag.vpk 8a7f2bad (NEON probation hash, fz_hash_ns lap), microbench.vpk run 2.
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

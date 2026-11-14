@@ -63,6 +63,8 @@ enum {
     WK_FZ_PROBE_NS,     /* the frozen scenery's hash table probed */
     WK_FZ_FADEGEN_NS,   /* the fades' generation table (fade_gen) */
     WK_FZ_REST_NS,      /* the dirty marks and the decision */
+    WK_FZ_HASH_NS,      /* the other ends of fz_decide: a lit mesh's probation hash, a mobile or banned
+                           draw, a new id (2026-11-14: ~0.8 ms of run52's town was in none of the laps) */
     /* the game thread's phase, sampled from core 2 (sampler.c, ~4 000 times a second): the
      * samples of each phase in this frame. No clock on the game's thread: it only stores its
      * phase (PHASE below) as it goes; a sample may fall in the neighbouring frame's line */
@@ -84,7 +86,7 @@ enum {
                  "lit_verts,draws,draw_verts,draw_frozen,copy_bytes,draw_lit,tex_uploads,tex_bytes,blt_pixels," \
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
-                 "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns," \
+                 "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns,fz_hash_ns," \
                  "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 
 /* The render thread's own counters (core 1 on the PS Vita; 2026-11-13, owner: « when 3D

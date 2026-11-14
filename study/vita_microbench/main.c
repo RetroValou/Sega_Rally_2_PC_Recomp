@@ -341,6 +341,68 @@ static void test_arith(void)
     sink += acc + s;
 }
 
+/* ---- 32-bit division through the VFP (the Cortex-A9 has no integer divider) --------------------- */
+/* a / b for 32-bit unsigned a, b (b not 0): the double quotient rounded to nearest may exceed the
+ * true one by its last place when a/b is just under an integer, so it is truncated and corrected
+ * once by a multiply. Exact for every 32-bit pair (checked below against __aeabi_uidiv). */
+static inline uint32_t udiv_vfp(uint32_t a, uint32_t b)
+{
+    uint32_t q = (uint32_t)((double)a / (double)b);
+    if ((uint64_t)q * b > a)
+        q--;
+    return q;
+}
+static inline int32_t sdiv_vfp(int32_t a, int32_t b)   /* x86 idiv's truncation; INT_MIN / -1 left out */
+{
+    int32_t q = (int32_t)((double)a / (double)b);
+    const int64_t p = (int64_t)q * b;
+    if (a >= 0 ? p > a : p < a)
+        q += (a >= 0) == (b > 0) ? -1 : 1;
+    return q;
+}
+static void test_division(void)
+{
+    LOG("\n# 10. 32-bit division: __aeabi_uidiv / idivmod against the VFP's double with a correction, ns; and the check\n");
+    const unsigned n = 2000000;
+    volatile uint32_t vb = 7;
+    uint32_t u = 0x12345678u, w = 0x12345678u, bad = 0;
+    uint64_t t0 = now_us();
+    for (unsigned i = 0; i < n; i++)
+        u = u / (vb + (i & 15)) + 0x9E3779B9u;
+    const double t_soft = (double)(now_us() - t0) * 1000.0 / n;
+    t0 = now_us();
+    for (unsigned i = 0; i < n; i++)
+        w = udiv_vfp(w, vb + (i & 15)) + 0x9E3779B9u;
+    const double t_vfp = (double)(now_us() - t0) * 1000.0 / n;
+    LOG("unsigned: __aeabi_uidiv %.2f | vfp %.2f | same chain %s\n", t_soft, t_vfp, u == w ? "yes" : "NO");
+    volatile int32_t sb = -7;
+    int32_t a = 0x12345678, c = 0x12345678;
+    t0 = now_us();
+    for (unsigned i = 0; i < n; i++)
+        a = a / (sb - (int32_t)(i & 15)) * 3 + 0x1234567;
+    const double s_soft = (double)(now_us() - t0) * 1000.0 / n;
+    t0 = now_us();
+    for (unsigned i = 0; i < n; i++)
+        c = sdiv_vfp(c, sb - (int32_t)(i & 15)) * 3 + 0x1234567;
+    const double s_vfp = (double)(now_us() - t0) * 1000.0 / n;
+    LOG("signed: __aeabi_idiv %.2f | vfp %.2f | same chain %s\n", s_soft, s_vfp, a == c ? "yes" : "NO");
+    /* exactness over hard pairs: near-integer quotients, the extremes, random ones */
+    uint32_t x = 0x2545F491u;
+    unsigned checked = 0;
+    for (unsigned i = 0; i < 4000000; i++) {
+        x ^= x << 13, x ^= x >> 17, x ^= x << 5;
+        uint32_t b = (i & 3) == 0 ? (x | 1) : (i & 3) == 1 ? (x >> (i % 31)) | 1 : (i & 3) == 2 ? 0xFFFFFFFFu - (i & 255) : (i % 65535) + 1;
+        uint32_t aa = (i & 7) == 0 ? 0xFFFFFFFFu - (i & 1023) : (i & 7) == 1 ? b * (x % (0xFFFFFFFFu / b + 1)) - 1 : x * 2654435761u;
+        if (udiv_vfp(aa, b) != aa / b)
+            bad++;
+        const int32_t sa = (int32_t)aa, sbb = (int32_t)b;
+        if (sbb != 0 && !(sa == (int32_t)0x80000000 && sbb == -1) && sdiv_vfp(sa, sbb) != sa / sbb)
+            bad++;
+        checked++;
+    }
+    LOG("pairs checked %u, wrong %u\n", checked, bad);
+}
+
 /* ---- two cores: the shared cache, the hand-over ------------------------------------------------ */
 static volatile int stop_noise;
 static int noise_kind;
@@ -405,9 +467,10 @@ static int pong_sema(SceSize args, void *argp)
     }
     return 0;
 }
-static int pong_cond(SceSize args, void *argp)
+static void *pong_cond(void *argp)
 {
-    (void)args, (void)argp;
+    (void)argp;
+    sceKernelChangeThreadCpuAffinityMask(0, SCE_KERNEL_CPU_MASK_USER_1);
     for (int i = 0; i < pong_n; i++) {
         pthread_mutex_lock(&mx);
         while (turn != 1)
@@ -416,7 +479,7 @@ static int pong_cond(SceSize args, void *argp)
         pthread_cond_signal(&cv);
         pthread_mutex_unlock(&mx);
     }
-    return 0;
+    return NULL;
 }
 static int pong_spin(SceSize args, void *argp)
 {
@@ -443,8 +506,8 @@ static void test_handover(void)
     LOG("semaphores | %.2f\n", (double)(now_us() - t0) / pong_n);
     sceKernelWaitThreadEnd(t, NULL, NULL), sceKernelDeleteThread(t);
     turn = 0;
-    t = sceKernelCreateThread("pongc", pong_cond, 0x10000100, 0x4000, 0, SCE_KERNEL_CPU_MASK_USER_1, NULL);
-    sceKernelStartThread(t, 0, NULL);
+    pthread_t pt;                               /* pthread calls from a pthread (a kernel thread crashed them, run 1) */
+    pthread_create(&pt, NULL, pong_cond, NULL);
     t0 = now_us();
     for (int i = 0; i < pong_n; i++) {
         pthread_mutex_lock(&mx);
@@ -455,7 +518,7 @@ static void test_handover(void)
         pthread_mutex_unlock(&mx);
     }
     LOG("pthread condition | %.2f\n", (double)(now_us() - t0) / pong_n);
-    sceKernelWaitThreadEnd(t, NULL, NULL), sceKernelDeleteThread(t);
+    pthread_join(pt, NULL);
     turn = 0;
     t = sceKernelCreateThread("pongs", pong_spin, 0x10000100, 0x4000, 0, SCE_KERNEL_CPU_MASK_USER_1, NULL);
     sceKernelStartThread(t, 0, NULL);
@@ -492,6 +555,7 @@ int main(void)
     test_clocks();
     test_calls();
     test_arith();
+    test_division();
     test_copies();
     test_compares();
     test_hashes();
