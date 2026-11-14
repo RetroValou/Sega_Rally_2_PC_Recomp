@@ -169,6 +169,11 @@ cost draws.
 
 ## Ideas (owner, 2026-11-14; not started)
 
+- **The point lights sent to the GPU by their count.** Each lit draw sends the shader's five light
+  arrays at HAL_LIGHTS_MAX's size (gfx_gl.c, glUniform4fv) when they changed: with 32 the render
+  thread's work grew on every course (run4, +0.1-0.24 ms on core 1, the arcade's end over the line).
+  Sending only the lights on (n) would lighten core 1 at 16 too.
+
 - **The Vita's clocks per load.** The CPU is set to 444 MHz, the GPU to 222 (platform/vita/main.c).
   Estimated from av2_run3 (diagnostics build, probes on): at 333 MHz the desert, mountain and snow
   medians 12-14 ms, the town 17.4-18.5 ms (over the frame), so a fixed 333 is out for now. Idea: an

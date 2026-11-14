@@ -251,3 +251,32 @@ the line: a little more GPU-side work tips it). Whole run over 16.67 ms 3.3 → 
 was meant to help, a small cost elsewhere: HAL_LIGHTS_MAX stays 16 (owner's rule: 32 kept only if
 it costs nothing). The lit loops over 32 lights are rare (the console's counter reached 4 096 over the
 run against more than 8 192 over 16).
+
+## The arcade's podium (steps 22 432-22 833, run3's window 49) ✅ / 🔶
+
+Hot probe, inclusive ms a frame, the podium against the three courses (392 frames, one window):
+race_frame_draw 0x418b00 **11.97 against 5.1-5.4**; of it Champagn.dll's Draw (0x10002a80, through exe
+0x412cc0) **6.39**: 0x10006d40 / 0x10006e10 2.76 (own 0.46), its model draw 0x10009760 2.44 (own 0.38),
+0x10003f60 / 0x10003010 1.16, 0x10003c30 0.98 (own 0.28), 0x100027e0 0.85; d3d_draw own 2.93 against
+1.3-1.8; mesh_draw incl 4.28 against 1.5-1.9. The course's own routines are still drawn behind.
+
+What those routines do (Ghidra on the patched Champagn.dll, local only; 🔶 until a measure):
+- **0x10006e10** (called three times by 0x10006d40, items 0-0x42, 0x42-0x84, 0x84-200): up to 200
+  people around the podium, each: the device's +0x90 (push), +0xa8 (translate), +0xd4 (turn), +0xe8
+  (a point through the matrix), +0xf8 (the sphere's test), when visible +0x50 and the model drawn by
+  0x10009760 (the device's +100 on it), +0x98 (pop); the model set again (0x10006f20) only when it
+  changes. The same shape as the exe's crowd walks (0x457200, made Game HLE: neutral on the PC,
+  within the noise on the console).
+- **0x10003010**: a model's node tree drawn (push, the node's turn 0x10002f60, draw, its children,
+  pop), for the two podium models (0x10003f60).
+- **0x10003c30**: the champagne's spray (64-byte particles): a list bubble-sorted by the float at
+  +0x38, then each drawn by the device's +0x74.
+- **0x100027e0**: the cameras' set-up (two views), no draws of its own.
+So the podium is heavy for drawing ~390 draws a frame (champ10_1's podium: ~200 not frozen,
+study/heavy-stages.md), most of them the 200 people's models; the CPU time is the device's calls per
+person and d3d_draw per draw.
+
+Leads 🔶: (1) the 200 people's loop 0x10006e10 as Game HLE with the device's methods called natively
+(the visibility test first, so hidden people cost one test): its own 0.46 ms and part of the calls;
+(2) why the people's draws are not frozen (lit and animated? their lit source banned?): the draw
+note on a podium window; (3) the spray's bubble sort 0x10003c30 (own 0.28 ms).
