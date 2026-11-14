@@ -67,7 +67,8 @@ yet », and no platform beyond the Vita is a declared target.
   The light shader's arrays and loop take HAL_LIGHTS_MAX's value (one number to change); a 32-light
   package to bench against 16 (owner: kept if it compiles and costs nothing).
   run3 (16 lights, 63ecd3de) read: over 16.67 ms 4.3 → 3.3 %, p99 26.5 → 17.7 ms, the town's median
-  as run2 (the gain is in the slow frames); sr2_diag_l32.vpk 065ea7b5 on the card for run4.
+  as run2 (the gain is in the slow frames). run4 (32 lights): no gain in the town, the arcade's end
+  60 → 87 % over 16.67 ms: HAL_LIGHTS_MAX stays 16. Reinstall sr2_diag.vpk 63ecd3de (16) on the console.
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

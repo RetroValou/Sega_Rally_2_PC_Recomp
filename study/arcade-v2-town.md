@@ -240,3 +240,14 @@ gain visible on the console, though 37 k → 16.6 k instructions on the PC: its 
 84-byte exchanges' memory, 🔶). So the gain is in the slow frames, where the heavy loops fell,
 not in the median. vitaGL's free VRAM 73 → 60 MB (lowest 57): more frozen meshes with GPU buffers
 of their own (the larger table). Next: run4, the same with 32 GPU lights (sr2_diag_l32.vpk).
+
+## run4: 32 GPU lights, not kept (2026-11-14) ✅
+
+av2_run4 (sr2_diag_l32.vpk 065ea7b5: ae29a5c with HAL_LIGHTS_MAX 32), traces equal to run3. The
+shaders compiled (42 programs, made again at the first start since they changed: 35 s). Medians
+(ms) run3 → run4: the town 13.88 → 13.89 (over 16.67 ms 8 → 8 %), desert, mountain, snow +0.01 to
++0.05, core 1 busy +0.1-0.24; **the arcade's end 16.71 → 16.83, over 16.67 ms 60 → 87 %** (it sits on
+the line: a little more GPU-side work tips it). Whole run over 16.67 ms 3.3 → 3.9 %. No gain where it
+was meant to help, a small cost elsewhere: HAL_LIGHTS_MAX stays 16 (owner's rule: 32 kept only if
+it costs nothing). The lit loops over 32 lights are rare (the console's counter reached 4 096 over the
+run against more than 8 192 over 16).
