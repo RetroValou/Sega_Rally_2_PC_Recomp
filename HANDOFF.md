@@ -90,6 +90,8 @@ yet », and no platform beyond the Vita is a declared target.
   fast). run53-55 read (performance-facts.md §4b): the replacements exact on the console but no gain
   (29 divisions a frame); fz_check=0 frees core 0 0.2-0.45 ms and core 1 1-2 ms: next, check less often
   what never changes (with the glitch fix), then the per-draw path for Riviera.
+  d3d_draw: the freeze lookup by the draw's place (70-82 % of lookups, exact; traces/bp_*). Next: the
+  game's calls into the host (the call path), then the checksum check (performance-facts.md §4c).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
   On the card: sr2_diag.vpk 63ecd3de (3cdd4ac, hot probe bench): next, the owner's run3 of arcade_v2
   against av2_run2 (same bench pack). A lockstep artefact (catch-up steps and ~160 ms clock

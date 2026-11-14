@@ -111,6 +111,21 @@ small and 608 larger memcpy/memmove, 1 870 memcmp.
 - Without the hot probe the medians are lower than in run51: jungle 11.8 (13.2), Riviera 13.4 (14.9):
   the probe cost ~1.4 ms; compare runs of the same build only.
 
+## 4c. d3d_draw: the freeze lookup by the draw's place (2026-11-14) ✅ PC / 🔶 console
+
+The draws come in nearly the same order frame after frame (run25's lead 1): fz_decide first tries
+the entry this draw's place found in the frame before, the hash table only on a miss; the same
+entry by construction (a key is never twice in the table). Found by place: 80 % of the lookups in
+arcade_v2, 82 % in arcade, 70 % in champ10_1, 70 % in SALU's replay (the [freeze] « lookups » line);
+fast traces and shots identical, gate 1 (traces/bp_*). Console gain: to bench. Note: run52's
+fz_decide 1.14 ms was inflated by its own five laps (a clock read each, run26's note): its real
+cost is a few tenths of a ms; d3d_draw's whole is ~1.5 ms a Riviera frame, its realistic gain
+0.3-0.5 ms.
+- Next for the check (owner, 2026-11-14): a Fletcher-like NEON checksum kept instead of comparing
+  the kept copy (one stream read instead of two, adds only: ~half core 1's check time and half its
+  L2 traffic; a missed change ~2^-64, picture only: fast-inaccuracy), with the long-stable meshes
+  checked less often and the risky ones every frame.
+
 ## 5. Traps met ✅
 
 - **A frame count « over 16.67 ms » is unstable near the line**: the arcade's podium sits at 16.7 ms,

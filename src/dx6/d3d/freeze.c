@@ -39,6 +39,7 @@ uint32_t sr2_fz_ids = 8192, sr2_fz_tab = 65536, sr2_fz_fade = 4096, sr2_fz_src =
          sr2_fz_seq = 4096, sr2_fz_lit_probation = 30, sr2_fz_evict = 120, sr2_fz_probe = 16;
 static uint32_t fz_ids_n, fz_tab_n, fz_fade_n, fz_src_n, fd_max_n, fz_seq_n_max;
 static struct { uint32_t ids, tab, fade, src, fd, seq; } fz_over;   /* each limit reached */
+static uint32_t fz_by_place, fz_probed;         /* entries found by their draw's place, by the probe */
 #define FZ_IDS fz_ids_n
 #define FZ_TAB fz_tab_n
 #define FZ_FADE fz_fade_n
@@ -450,7 +451,7 @@ static void fz_reset(void)                       /* the game's thread: a stage l
  * fz_src took ~40 % of d3d_draw's samples): a frame draws its meshes in nearly the order of the
  * frame before, so each draw records where its probes start and asks the cache for the slots of
  * the draw that followed it a frame ago. A prefetch changes no result. */
-static struct fz_seq_t { uint32_t tab, fade, src; } *fz_seq[2];
+static struct fz_seq_t { uint32_t tab, fade, src, hit; } *fz_seq[2];   /* hit: the slot found + 1 (0 none) */
 static uint32_t fz_seq_n, fz_seq_frame;
 
 static inline void fz_prefetch_next(uint32_t tab, uint32_t fade, uint32_t src)
@@ -463,7 +464,7 @@ static inline void fz_prefetch_next(uint32_t tab, uint32_t fade, uint32_t src)
         fz_over.seq += d + 1 == FZ_SEQ;
         return;
     }
-    fz_seq[cur][d].tab = tab, fz_seq[cur][d].fade = fade, fz_seq[cur][d].src = src;
+    fz_seq[cur][d].tab = tab, fz_seq[cur][d].fade = fade, fz_seq[cur][d].src = src, fz_seq[cur][d].hit = 0;
     const uint32_t nt = fz_seq[cur ^ 1][d + 1].tab, nf = fz_seq[cur ^ 1][d + 1].fade, ns = fz_seq[cur ^ 1][d + 1].src;
     __builtin_prefetch(&fz_tab[nt & (FZ_TAB - 1)]);
     __builtin_prefetch(&fz_fade[nf & (FZ_FADE - 1)]);
@@ -556,9 +557,21 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1)))
         return;
     WORK_LAP(WK_FZ_LIT_NS, fz_tz);
-    uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
     fz_ent *e = NULL, *spare = NULL;
-    for (uint32_t p = 0; p < sr2_fz_probe; p++, k = (k + 1) & (FZ_TAB - 1)) {
+    /* By place first (run25's lead 1): the draws come in nearly the same order frame after frame,
+     * so the entry this draw found at its place in the frame before is tried before the hash table;
+     * the same entry the probe would find (an entry's key is unique in the table), else the probe
+     * as before. The place: fz_prefetch_next's count of this frame's draws so far (d). */
+    const uint32_t place = fz_seq_n - 1, cur = fz_frame & 1;
+    if (place + 1 < FZ_SEQ && fz_seq[cur ^ 1][place].hit) {
+        fz_ent *t = &fz_tab[fz_seq[cur ^ 1][place].hit - 1];
+        if (t->used && t->v == verts && t->vb == vb && t->i == idx && t->ib == ib)
+            e = t, fz_by_place++;
+    }
+    if (!e)
+        fz_probed++;
+    uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
+    for (uint32_t p = 0; !e && p < sr2_fz_probe; p++, k = (k + 1) & (FZ_TAB - 1)) {
         fz_ent *t = &fz_tab[k];
         if (t->used && t->v == verts && t->vb == vb && t->i == idx && t->ib == ib) {
             e = t;
@@ -568,6 +581,8 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
             spare = t;
     }
     WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
+    if (place + 1 < FZ_SEQ)                     /* the slot this place found (or takes, below) */
+        fz_seq[cur][place].hit = e ? (uint32_t)(e - fz_tab) + 1 : spare ? (uint32_t)(spare - fz_tab) + 1 : 0;
     if (lit_banned) {                           /* a refilled buffer: copied at every draw, its frozen copy dropped */
         if (e)
             e->id = 0, e->mobile = 1;
