@@ -139,6 +139,14 @@ static inline xmm_t rowmul(float f, const uint8_t *m)  /* bcast(f) * the row m *
     return x;
 }
 
+/* the most point lights a snapshot carries (a global, owner 2026-11-14: one place to set
+ * it; read once, at the first snapshot, which sizes its buffer). The town course
+ * (arcade_v2's race 4, champ10_1's race 4) has up to 72 on at once
+ * (study/arcade-v2-town.md); a loop over more is lit on the game's core as before,
+ * every vertex through every light: with 64 those loops were most of mesh_draw's extra
+ * time there */
+uint32_t sr2_light_snap_max = 256;
+
 /* 0x1000c2d0's colours for the source vertex vin into out+0x10/+0x14 */
 static void c2d0_pure(const lsnap *S, const uint8_t *vin, uint8_t *out)
 {
@@ -157,7 +165,7 @@ static void c2d0_pure(const lsnap *S, const uint8_t *vin, uint8_t *out)
     memcpy(&t, S->mat + 0x30, 16);
     add4(&p, &t);
     add4(&p1, &p2), add4(&p, &p1);
-    float w[64];
+    float w[S->nl ? S->nl : 1];                 /* S->nl <= sr2_light_snap_max (light_snapshot) */
     uint32_t lit_n = 0;
     for (uint32_t i = 0; i < S->nl; i++) {
         const uint8_t *L = S->lights + 64u * i;
@@ -317,12 +325,18 @@ static int light_to_gpu(const void *snap, hal_light *L)
 static const lsnap *light_snapshot(int kind, uint32_t *size)
 {
     const uint32_t B = BASE_MGameGL;
-    static uint8_t buf[sizeof(lsnap) + 64 * 64];
+    static uint8_t *buf;
+    static uint32_t max;
+    if (!buf) {
+        max = sr2_light_snap_max;
+        if (!(buf = (uint8_t *)malloc(sizeof(lsnap) + 64u * (size_t)max)))
+            return NULL;
+    }
     lsnap *S = (lsnap *)buf;
     S->kind = (uint32_t)kind, S->mxcsr = g_mxcsr;
     S->f58 = MEM32(B + 0x12958u), S->f54 = MEM32(B + 0x12954u);
     S->nl = kind_lights(kind) && S->f58 ? MEM32(B + 0x1295Cu) : 0;
-    if (S->nl > 64)
+    if (S->nl > max)
         return NULL;
     const uint32_t l = MEM32(B + 0x1288Cu), q = MEM32(B + 0x129ACu);
     S->l[0] = hle_f32(l), S->l[1] = hle_f32(l + 4), S->l[2] = hle_f32(l + 8);

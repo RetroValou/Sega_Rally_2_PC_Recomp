@@ -54,7 +54,9 @@ yet », and no platform beyond the Vita is a declared target.
   sr2_diag.vpk bce51edc, traces equal): town median 14.24 → 13.84 ms, over 16.67 ms 15 → 11 %;
   still ~+3.5 ms of drawing over the other courses: the cars 0x44aec0 +1.7 (mesh_draw's lit path,
   52 lit meshes a frame), the scene's items +1.1, the course objects ~+1.4, 0x46c210 +0.5. Next:
-  the cars' lit meshes (piste 1 of the note). A lockstep artefact (catch-up steps and ~160 ms clock
+  the cars' lit meshes (piste 1 of the note). Lead 1 done: the town has up to 72 point lights on,
+  the deferred lighting's snapshot took 64 (the rest lit on core 0): now `sr2_light_snap_max` = 256
+  (PC: town game thread −4.5 % instructions; traces/ls_* = gf_*, gate 1; console to bench). A lockstep artefact (catch-up steps and ~160 ms clock
   spins in 6 spans) is question #32. Tools: hotprobe.txt's P lines (`hot_report.py --steps`,
   `steps`), `vita_bench.py stages`.
 - **pcrecomp**: 42 local patches (patches/modification_pc_recomp.md); PCR-42

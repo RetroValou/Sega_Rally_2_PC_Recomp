@@ -1,0 +1,3 @@
+# perf slice: arcade_v2 to step 16450 (2026-11-14, study/arcade-v2-town.md)
+include ../arcade_v2.txt
+16450 quit

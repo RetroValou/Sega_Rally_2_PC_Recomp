@@ -119,3 +119,25 @@ meshes 52 against 20-33), near_models_draw 0.49, 0x45a310 0.23, the quicksort 0x
 
 So after today's HLE the town's extra is: the cars (~1.7 ms, mesh_draw's lit path the visible
 part), the scene's items (~1.1), the course objects (~1.4 together), the deferred lists (~0.5).
+
+## Lead 1 done: the town's point lights deferred too (2026-11-14) ✅
+
+PC perf (build/linux_perf2: -O2, registers as locals, fast + Game HLE, render thread on; the
+instructions of the game thread by function, the town as run-to-21200 minus run-to-16800, snow as
+16450 minus 12200, scenarios study/av2_q*.txt; generated/study/town): a town frame 2.38 M
+instructions against 1.56 M in the snow (harness and the lockstep spin left out). The largest
+town-only item, c2d0_at (the point lights, 0x1000c2d0) +59 k a frame, came from hle_cce0 lighting
+on the game's core (a call-graph perf: 453 of 475 samples c870_at <- hle_cce0). A counter in
+hle_cce0 (temporary) showed why: the town has **up to 72 point lights on at once** (the street
+lamps); light_snapshot took at most 64, so a loop over more was lit on core 0, every vertex
+through ~70 lights (840 such loops by step 21200, rare but each heavy). The snapshot's limit is
+now the global `sr2_light_snap_max` (256, owner: one variable to set it; the buffer sized to it at
+the first snapshot, c2d0_pure's weights sized to the count). Those loops are deferred as the others
+(lit on the render thread; more than 8 lights on is never sent to the GPU, light_vertex lights them
+on core 1 as before).
+
+Checks (build/linux_fast): arcade_v2's trace equal to the exact build's (ex2), its 7 shots equal to
+gf_arcade_v2; arcade, replay_salu, champ10_1 traces and shots (5, 5, 6) equal to gf_*; gate 1 24/24
+(traces/ls_*). The first try overflowed c2d0_pure's `float w[64]` (stack smashing in the town and
+champ10_1's race 4): sized to the count since. PC: the town's game thread −4.5 % instructions
+(2 378 → 2 272 k a frame), c2d0_at 60 → 2 k. Console: to bench.
