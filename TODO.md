@@ -167,6 +167,24 @@ more detailed car model farther (`lod_force`, the table 0x4bc398 read by 0x44bba
 patcher's notes: traces and gate 1 first, the car code being near the physics). On the Vita they
 cost draws.
 
+## Ideas (owner, 2026-11-14; not started)
+
+- **The Vita's clocks per load.** The CPU is set to 444 MHz, the GPU to 222 (platform/vita/main.c).
+  Estimated from av2_run3 (diagnostics build, probes on): at 333 MHz the desert, mountain and snow
+  medians 12-14 ms, the town 17.4-18.5 ms (over the frame), so a fixed 333 is out for now. Idea: an
+  automatic governor, each race started at 333 and raised to 444 for the rest of the race when the
+  frames come near 16.67 ms, back to 333 at the next load (the switch made during a load); the same
+  for the GPU at 166 if it has room (core 1's swap wait ~0.1 ms says it finishes in time, not by how
+  much). First a measuring package without probes, options `arm_mhz` and `gpu_mhz`, the arcade_v2
+  bench at 444/222, 333/222, 444/166. Gain: heat and battery, not speed.
+- **Classic or enhanced chosen in the game, one build.** `--enhanced` only switches defaults
+  (SR2_ENH, 8 places: msaa, mipmaps, mip_bias, aniso, draw_far, lod_far, view_far, course_lod),
+  each already an options.txt switch: the defaults can become a runtime choice. Where to choose it:
+  the game's own OPTIONS screen (Options.dll, lifted: its item lists, its text from the message
+  DLLs, its saving to SR2.CFG; sr2-patcher added pad menus the same way: possible, to study first),
+  or our own screen (platform/vita/ui.cpp, Dear ImGui, already drawn at the first start) opened by a
+  button pair. msaa needs a restart (the display's buffers), mipmaps a course load (textures).
+
 ## M6 — other platforms
 
 - [ ] **Test on other platforms and compare.** Everything so far is
