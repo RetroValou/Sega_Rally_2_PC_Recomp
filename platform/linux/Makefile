@@ -38,6 +38,11 @@ CORR_DEF := $(if $(filter 1,$(CORRECTED)),-DSR2_CORRECTED)
 override GUEST += $(CORR_DEF)
 # ENHANCED=1 (with FAST=1): the picture's enhancements on by default (SR2_ENH,
 # src/hal/hal.h), as the Vita's build_vita.py --enhanced; never for a baseline
+# WSET=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1): write sets measured (wset.c,
+# SR2_WSET_FRAMES=from:count; exe 0x46cfc0's item chains)
+WSET ?= 0
+WSET_DEF := $(if $(filter 1,$(WSET)),-DSR2_WSET)
+override GUEST += $(WSET_DEF)
 ENHANCED ?= 0
 ENH_DEF := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED)
 override GUEST += $(ENH_DEF)
@@ -109,6 +114,7 @@ OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.
 OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
 OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS   += $(if $(GATE_DEF),$(OBJ)/gate.o)
+OBJS   += $(if $(WSET_DEF),$(OBJ)/wset.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -212,3 +218,7 @@ clean:
 	rm -rf $(OBJ) $(OUT)/sr2 $(OUT)/mods
 
 .PHONY: all clean static
+
+$(OBJ)/wset.o: wset.c Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(HOSTOPT) -Wall -Wextra -c $< -o $@

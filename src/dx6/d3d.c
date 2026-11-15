@@ -978,6 +978,14 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         sr2hp_draw_note(j->fz_mode == 2 || j->fz_mode == 4 || j->fz_mode == 5, nv);
     }
 #endif
+#ifdef SR2_WSET
+    {
+        extern uint32_t sr2_wset_draws, sr2_wset_frozen;   /* platform/linux/wset.c */
+        sr2_wset_draws++;
+        if (j->fz_mode == 2 && !j->light)
+            sr2_wset_frozen++;
+    }
+#endif
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);

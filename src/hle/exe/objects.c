@@ -229,6 +229,12 @@ static int hle_46cfc0(void)
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
+#ifdef SR2_WSET
+    {
+        extern long sr2_wset_call46;
+        sr2_wset_call46++;
+    }
+#endif
     const uint32_t cnt = MEM32(sp + 8), edi0 = g_edi, self = g_ecx;
     MEM32(sp - 4) = edi0;                       /* mov eax, [esp+8]; test eax, eax; push edi; mov edi, ecx */
     g_eax = cnt;
@@ -264,6 +270,29 @@ static int hle_46cfc0(void)
             RECOMP_CALL_SITE(0x0046D007u);
             call_at(e - 4, sub_0046D8F0);
         } else {
+#ifdef SR2_WSET
+            /* the item's chain measured (platform/linux/wset.c): SR2_WSET_FRAMES=from:count of this
+             * routine's calls (one a race frame) */
+            extern void sr2_wset_init(uintptr_t), sr2_wset_begin(int), sr2_wset_end(int, uint32_t);
+            extern uint32_t sr2_wset_draws, sr2_wset_frozen;
+            static long ws_from = -2, ws_n;
+            extern long sr2_wset_call46;
+            const long ws_call = sr2_wset_call46;
+            static uint32_t ws_frame = 0xFFFFFFFFu;
+            if (ws_from == -2) {
+                const char *v = getenv("SR2_WSET_FRAMES");
+                ws_from = v ? strtol(v, NULL, 10) : -1, ws_n = v && strchr(v, ':') ? strtol(strchr(v, ':') + 1, NULL, 10) : 0;
+                if (ws_from >= 0)
+                    sr2_wset_init((uintptr_t)ADDR(0));
+            }
+            const int ws_on = ws_from >= 0 && ws_call >= ws_from && ws_call < ws_from + ws_n;
+            const uint32_t ws_esp = g_esp;
+            if (ws_on) {
+                sr2_wset_draws = sr2_wset_frozen = 0;
+                sr2_wset_begin(ws_frame != (uint32_t)ws_call);
+                ws_frame = (uint32_t)ws_call;
+            }
+#endif
             MEM32(e - 4) = esi;                 /* push esi; mov ecx, edi; call 0x46cdd0 */
             g_ecx = edi;
             RECOMP_CALL_SITE(0x0046D011u);
@@ -285,6 +314,10 @@ static int hle_46cfc0(void)
             g_edx = edx, g_eax = o2, g_ecx = vt2;
             RECOMP_CALL_SITE(0x0046D030u);
             call_at(e - 8, icall_must(MEM32(vt2 + 0x64), 0x0046D02Du));
+#ifdef SR2_WSET
+            if (ws_on)                          /* 0 every draw frozen unchanged and unlit, 1 the others, 2 no draw */
+                sr2_wset_end(!sr2_wset_draws ? 2 : sr2_wset_draws == sr2_wset_frozen ? 0 : 1, ws_esp);
+#endif
         }
         e = g_esp;                              /* dec dword [esp+0x18]; jne */
         const uint32_t old = MEM32(e + 0x18);
@@ -293,6 +326,17 @@ static int hle_46cfc0(void)
         if (old == 1)
             break;
     }
+#ifdef SR2_WSET
+    {
+        extern void sr2_wset_report(const char *const names[4]);
+        extern long sr2_wset_call46;
+        const char *v = getenv("SR2_WSET_FRAMES");
+        if (v && sr2_wset_call46 == strtol(v, NULL, 10) + (strchr(v, ':') ? strtol(strchr(v, ':') + 1, NULL, 10) : 0)) {
+            static const char *const names[4] = { "every draw frozen, unchanged, unlit", "other draws", "no draw", "-" };
+            sr2_wset_report(names);
+        }
+    }
+#endif
     g_ecx = g_edi;                              /* mov ecx, edi; call 0x46cec0 */
     RECOMP_CALL_SITE(0x0046D03Du);
     call_at(g_esp, sub_0046CEC0);

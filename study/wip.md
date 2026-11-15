@@ -146,4 +146,29 @@ are undercounted; the inner shares hold. The short-circuit is worth at most ~7 %
 thread's instructions in the town (console hot probe +0.30 ms, study/arcade-v2-town.md), less what
 stays (the headers sent, the matrix). Next: the write sets of 0x46cdd0, [this+8]+0x20 and
 [this]+0x64 over arcade_v2, champ10_1, SALU (what core 0 reads after them).
+**The owner's direction (2026-11-15):** understand the course's loading so that the static scenery
+is frozen and skipped by construction, not checked map by map. The entries 0x46cfc0 draws are
+rebuilt each frame by the course walk (0x47b470, then 0x47bdb0 / 0x47b8b0: visibility), each
+pointing to an item and a matrix made at the course's load; for a static, unlit, unfaded item the
+chain's work is the same every frame (the camera is applied on the render thread).
+**The chain's write set, measured ✅** (2026-11-15, platform/linux/wset.c, a WSET=1 study build:
+the guest's writable memory read-only during each item's four calls, the pages written copied and
+compared, the writer named by the faulting instruction; arcade_v2's town, 300 frames from the
+16 000th call of 0x46cfc0, traces/ws_town; 2 956 items whose draws were all frozen unchanged and
+unlit, 13 176 others): only ~42 words, all « the last item drawn » state or counters:
+- the renderer (exe 0x4d6e18)'s current material +0x214 and texture +0x9a80 (0x46cdd0);
+- MGameGL's draw state, by 0x1000d870: +0x113f4, +0x12910-1291c, +0x12958, +0x129e8-129f4,
+  +0x12c0c-12c18;
+- one word at +0x34 of each 64-byte entry of a heap array (0x1042a7f4 + 0x40 k, up to 9), by
+  MGameGL 0x1000b520 ❓ what it is (a matrix stack's entries?);
+- MGameD3D's draw path, by 0x10005360: +0x1224, +0x1238, +0x1258, +0x2764 (the index total),
+  +0x2d64-2d70 (the draw counter and two words).
+(The 64 bytes at 0x103ffd74 were 0x46cfc0's own argument slots below esp: dead; the tool now
+excludes from the calls' esp down.) Nothing else, no RNG.
+**Plan:** (1) what 0x1000b520's array is, and which of those words anything reads before they are
+written again; (2) a replay record per item (the final values of those words, the counters as
+deltas, the draw jobs' headers) with a verify mode that runs the full chain and compares, as
+crowd_verify; (3) the skip itself in 0x46cfc0 when the item, its matrix, its material and
+texture and its frozen meshes are unchanged since its record; (4) traces, shots, a console bench
+against the baseline probe bench of champ10_1.
 
