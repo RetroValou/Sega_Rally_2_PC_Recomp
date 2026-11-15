@@ -1,0 +1,4 @@
+# vita_run2 to 10100 (2026-11-15: the course 11 colour change at step 10004)
+#!put games/Replays/SR2_SAVE_vita_run2.DAT SR2_SAVE.DAT
+include vita_run2.txt
+10100 quit

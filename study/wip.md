@@ -77,7 +77,8 @@ over arcade_v2, arcade, champ10_1 now finds 0 changes, colour-only ones included
 600f485+changes):** 12 courses, no geometry change; 3 colour-only changes: the podium's champagne
 drop (frame 26892, fixed since by Champagn 0x10004cb0), and two unknown: course 3 (14 vertices,
 24 indices, frame 44840, ~365 frames into the race; the 4th race of year 3 by the loads' order 🔶)
-and course 11 (22 vertices, 36 indices, frame 57991, ~1 900 frames in; year 4's 2nd race 🔶). Not
+and course 11 (22 vertices, 36 indices, frame 57991, ~1 900 frames in; year 3's 2nd race: the owner
+played years 3 then 4, the first reading had them swapped). Not
 0x4811e0's (its three branches are covered). To find: a replay of those races saved on the
 console (the game writes .SR2 there), played on the PC under the audit and gdb.
 
@@ -89,6 +90,14 @@ remembers the Dreamcast version flickering: maybe the game's own). Next: which o
 a time, static_vbo first: a GPU buffer replaced while the GPU still draws from it).
 The owner's first replay saved on the console (it overwrote SALU.SR2 there, no name entry; the
 original put back): games/Replays/vita_2026-11-15_1.SR2.
+
+**Done (2026-11-15):** course 11's colour writer found with the owner's console recording (the
+audit build records the keys; vita_run2 replayed on the PC: the same change at step 10004): exe
+0x4579d0, a course object's method capping its mesh's colours by the race block's +0x10 colour; a
+fade notice when the cap changes (85 of 100). The PC audit of vita_run2 (to step 13409, where the
+replay leaves the console's run) and of the three scenarios: 0 changes. Left: Riviera in year 4
+(4th race), and five colour changes at step 4122 on the console (before the first race) that the
+PC's replay does not show.
 
 ## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
 

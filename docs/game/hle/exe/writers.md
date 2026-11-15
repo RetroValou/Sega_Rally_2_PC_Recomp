@@ -53,7 +53,19 @@ course 10, 50-, 100- and 120-vertex meshes. Without the freeze's per-frame check
 their frozen copies kept the first colours: champ10_1's shots s3000, s19000, s23000 off by RMSE
 0.22-0.25 (a wrong sky).
 
-**The shims** (src/hle/exe/writers.c): the sky's three call d3d_fade_hint (the mesh stays
+## `exe:0x4579d0` — `object_light_cap`
+
+**Computes** ✅ (capstone listing 0x4579d0-0x457aae; its writes seen under gdb, the owner's console
+recording of year 3, traces/gw_c11b) — `(this)`, thiscall: 0x483930, then 0x482690 (this + 0xf0;
+this + 0x30, `[this + 0xec]`); the mesh `m = [[this + 0x28]]` (its `+0xc` set to −1 when 0); the
+cap `c` = the race block `[0x50b108]`'s +0x10 colour; for each of `m`'s `[m + 0xc]` vertices
+(32 bytes from `[m]`) the colour word (+0x10) rebuilt with each of red, green and blue lowered to
+`c`'s, alpha 0xff. A course object's method under the step's object loop (0x47af90), every step:
+year 3's second race (course 11), a 22-vertex mesh recoloured at step 10004 (10 of its vertices)
+when the cap changed; the freeze audit's colour-only change there.
+
+**The shims** (src/hle/exe/writers.c): 0x4579d0 calls d3d_fade_hint when the cap differs from the
+last one its mesh met (else nothing changes); the sky's three call d3d_fade_hint (the mesh stays
 frozen, its colours sent with its next draw, as 0x4810b0's fades); 0x484a50 and 0x459610 mark their mesh never frozen as
 0x414840's; 0x482080 raises the freeze's page generations over the
 vertices it is about to rewrite (d3d_vertices_written: the mesh is sent whole at its next draw,

@@ -1549,3 +1549,21 @@ declines = "always (a notice only)"
 check    = "declines: the lifted code runs; fast traces and shots to compare"
 weight   = "per drop, every step of the podium"
 gain     = "no time: lets the per-frame check go without stale drops"
+
+[[routine]]
+key      = "exe_4579d0"
+va       = 0x4579d0
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "object_light_cap"
+what     = "a course object's mesh colours capped by the course's colour: told to the freeze when the cap changes, then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every step, per such object"
+gain     = "no time: lets the per-frame check go without stale colours"

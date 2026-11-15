@@ -62,3 +62,24 @@ static int hle_sky_colours(void)
 #endif
     return 0;
 }
+
+/* exe:0x4579d0 (an object), thiscall: every vertex of the mesh [[this+0x28]] has its colour's red,
+ * green and blue each lowered to the race block [0x50b108]'s +0x10 colour's (a course object's
+ * light under the course's own, every step). Nothing changes while that cap stays: the freeze is
+ * told only when it differs from the last one this mesh met (a small table; a collision or a
+ * table full only tells it once more) */
+static int hle_4579d0(void)
+{
+#ifdef SR2_FREEZE_SCENERY
+    static struct { uint32_t v, cap; } seen[1024];
+    const uint32_t m = MEM32(MEM32(g_ecx + 0x28)), rb = MEM32(0x50B108u);
+    if (!m || !rb)
+        return 0;
+    const uint32_t v = MEM32(m), cap = MEM32(rb + 0x10) & 0xFFFFFFu, k = (v * 2654435761u) >> 22;
+    if (seen[k].v != v || seen[k].cap != cap) {
+        seen[k].v = v, seen[k].cap = cap;
+        d3d_fade_hint(v, MEM32(m + 0xC));
+    }
+#endif
+    return 0;
+}

@@ -862,9 +862,15 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
             if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch || !(fz_dirty[j->fz_id] & 0x4000u)) {
                 uint32_t ca, cb;
                 fa_course(&ca, &cb);
-                FA_LOG("[audit] %s at frame %u (step %u), course %d/%d: %u vertices at 0x%08x, colours only (fade %u)\n",
+                char which[96];
+                int w = 0;
+                for (uint32_t q = 0; q < vb / 32 && w < 80; q++)
+                    if (memcmp(c + q * 32 + 16, gv + q * 32 + 16, 8))
+                        w += snprintf(which + w, sizeof which - (size_t)w, " %u", q);
+                which[w] = 0;
+                FA_LOG("[audit] %s at frame %u (step %u), course %d/%d: %u vertices at 0x%08x, colours only (fade %u); vertices%s\n",
                        fa_noticed(j->fz_v, (uint32_t)vb) ? "known colour change (after a notice)" : "colour change", fz_frame, fa_step(),
-                       (int)ca, (int)cb, (uint32_t)(vb / 32), j->fz_v, (uint32_t)j->fz_fade);
+                       (int)ca, (int)cb, (uint32_t)(vb / 32), j->fz_v, (uint32_t)j->fz_fade, which);
             }
 #endif
             fz_dirty[j->fz_id] = (uint16_t)(j->fz_epoch | 0x4000u);   /* colours only: a faded mesh gets them again */

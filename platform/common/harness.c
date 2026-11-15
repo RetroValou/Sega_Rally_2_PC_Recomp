@@ -525,6 +525,7 @@ static void post_keys(const uint8_t *keys)
  * records too, its pad given as keys. */
 static FILE *rec_f;
 static uint8_t rec_live[256], rec_cur[256];
+static uint32_t rec_step_frames;                /* n_frames at the last step: a pause makes frames without steps */
 static uint64_t rec_next_ns;
 static int rec_fast;
 /* at each change of screen too (the save's hook, modules.c; owner 2026-11-15): a console
@@ -551,6 +552,7 @@ static uint64_t rec_now_ns(void)
 }
 static void record_step(void)
 {
+    rec_step_frames = n_frames;
     for (int k = 0; k < 256; k++) {
         const uint8_t v = (rec_live[k] | T.keys[k]) ? 0x80 : 0;
         if (v != rec_cur[k]) {
@@ -724,7 +726,22 @@ void recomp_enter_watch(uint32_t va, uint32_t caller)
 /* the scenario's key state, for dinput.c's GetDeviceState */
 const uint8_t *sr2_harness_keys(void)
 {
-    return !active ? NULL : rec_f ? rec_cur : T.keys;
+    if (!active)
+        return NULL;
+    if (!rec_f)
+        return T.keys;
+    /* the game paused (a race's pause menu: frames, no step for half a second): the player's
+     * keys go straight to it, not recorded (a scenario's clock is its steps: its replay stops
+     * there), so the pause's menu answers (owner 2026-11-15: stuck in it) */
+    if (n_frames - rec_step_frames > 30) {
+        static uint32_t said_at;
+        if (said_at != T.frame) {
+            said_at = T.frame;
+            sr2t_event(&T, "paused at step %u: the keys not recorded until the steps go on", T.frame);
+        }
+        return rec_live;
+    }
+    return rec_cur;
 }
 
 /* before recomp_host_init (the clock's names win over win32hle's) */

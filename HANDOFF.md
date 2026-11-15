@@ -133,6 +133,9 @@ yet », and no platform beyond the Vita is a declared target.
   Still too slow on the owner's PC: the Vita's audit build records too (platform/vita/record.c, record_keys=0
   turns it off): the pad as the keyboard's default bindings, port/record/runN/ (keys written at each change
   of screen and at EXIT, the starting save), no sound; study/tools/vita_record.py makes the PC scenario.
+  The recording's pause fixed (no steps in a pause: the keys go straight to the game then; START unmapped).
+  Course 11's colour writer exe 0x4579d0 (an object's colour cap) a fade notice (85/100), found by replaying
+  the owner's recording (#!put lines are read in the top scenario only: a truncated one repeats it).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
