@@ -14,7 +14,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    with NaN at a change of screen), no unknown vertex writer (year 4's Riviera change, step
    16925 of run3, is « known » in run5). The owner's lead: a lighting jump (Riviera's barriers at
    night, textures suddenly dark). Fixed in the shader (`inversesqrt(max(d2, 1e-20))`, the fog's
-   zero range): release 6d28e5e5 on the card. Then the second package (PCR-45, the Vita's FPSCR
+   zero range): release 6d28e5e5 on the card (sr2.vpk). Then the second, sr2_v2.vpk a3b7cc59 (d80f007: PCR-45, the Vita's FPSCR
    in IEEE mode, NaN draws not drawn): a race of Riviera at night and year 2's first snow; sr2.log's
    `[cores]` lines give the old FPSCR. If the flashes stay: `light_shader=0` (all on the CPU), then
    `merge_draws=0`, `vis_defer=0` one at a time.

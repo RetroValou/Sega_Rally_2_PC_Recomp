@@ -152,6 +152,8 @@ yet », and no platform beyond the Vita is a declared target.
   position not drawn. Left: an invalid operation's default NaN is negative on x86, positive on
   ARM (only code testing a NaN's sign sees it). Year 4's Riviera change (run3 step 16925) is
   « known » in run5.
+  On the card: sr2.vpk 6d28e5e5 (the shader fix alone), sr2_v2.vpk a3b7cc59 (d80f007, everything;
+  the same app: install one, test, then the other).
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),
   sr2.vpk 86366dfb (release), sr2_bench.vpk abd13d9c. The order to follow: TODO.md « NEXT — from 2026-11-15 » (the short-circuit before the fog).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
