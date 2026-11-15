@@ -72,8 +72,8 @@
 #define SR2_HLE_LIST(va) /* 1 */ \
     ((va) == 0x10131000u)
 #elif defined(SR2_HLE_MODULE_Champagn)
-#define SR2_HLE_LIST(va) /* 2 */ \
-    ((va) == 0x10004720u || (va) == 0x10006F20u)
+#define SR2_HLE_LIST(va) /* 3 */ \
+    ((va) == 0x10004720u || (va) == 0x10004CB0u || (va) == 0x10006F20u)
 #else
 #define SR2_HLE_LIST(va) 0
 #endif

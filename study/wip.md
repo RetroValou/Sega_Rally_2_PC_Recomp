@@ -69,6 +69,10 @@ objects.md, mesh.md: a type-0xa mesh's vertices at [mesh], count +0xc), then the
 (a build flag of its own: the full check kept, every change logged with its mesh, course, frame and
 writer) for the owner to play every course.
 
+**Done (2026-11-15):** the podium's champagne drops (Champagn 0x10004cb0: the shared quad's alpha
+rewritten per drop) found by the audit's colour-only log; a fade notice (84 of 100). The PC audit
+over arcade_v2, arcade, champ10_1 now finds 0 changes, colour-only ones included.
+
 ## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
 
 **Goal:** a frozen course item (the scene pass 0x46cfc0) no longer run through the game's chain

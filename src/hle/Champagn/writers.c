@@ -30,3 +30,17 @@ static int hle_10006f20(void)
 #endif
     return 0;
 }
+
+/* Champagn:0x10004cb0 (item, _), cdecl: one drop of the spray drawn: the shared quad mesh
+ * [[B+0xa69c0]]'s vertices all get an alpha from the item's +0x4c (+0x10, the colour word), then
+ * it is drawn: a frozen mesh stays frozen, its colours sent with its next draw (as the fades) */
+static int hle_10004cb0(void)
+{
+#ifdef SR2_FREEZE_SCENERY
+    const uint32_t h = MEM32(BASE_Champagn + 0xA69C0u);
+    const uint32_t m = h ? MEM32(h) : 0;
+    if (m)
+        d3d_fade_hint(MEM32(m), MEM32(m + 0xC));
+#endif
+    return 0;
+}

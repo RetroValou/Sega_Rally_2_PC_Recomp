@@ -1531,3 +1531,21 @@ declines = "always (a notice only)"
 check    = "declines: the lifted code runs; fast traces and shots to compare"
 weight   = "every few steps"
 gain     = "no time: lets the per-frame check go without a wrong sky"
+
+[[routine]]
+key      = "Champagn_10004cb0"
+va       = 0x10004cb0
+module   = "Champagn"
+origin   = "game"
+file     = "Champagn/writers.c"
+spec     = "Champagn/writers.md"
+name     = "spray_drop_draw"
+what     = "one champagne drop drawn: the shared quad's alpha rewritten: told to the freeze (stays frozen, its colours sent), then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "per drop, every step of the podium"
+gain     = "no time: lets the per-frame check go without stale drops"

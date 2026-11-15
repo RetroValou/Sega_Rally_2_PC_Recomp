@@ -122,6 +122,7 @@ yet », and no platform beyond the Vita is a declared target.
   Next (owner): the scenery's chain short-circuited (study/wip.md: plan, expected ~1 ms of Riviera's dense frames).
   run58 (bench, check off): −2.7 % a frame, core 1 −1 to −2 ms. Lit draws ~70 % frozen already (§4f): next
   mesh_draw's copy for frozen lit draws, then the chain short-circuit (scenery and lit objects).
+  The podium's champagne drops (Champagn 0x10004cb0) a fade notice (84/100): PC audit 0 changes, colours included.
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
