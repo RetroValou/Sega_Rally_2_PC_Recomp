@@ -105,7 +105,7 @@ PC only with the render thread (SR2_GFX_THREAD=1, as the console): the fades han
 (d3d_fade_defer) leave the colours unwritten but the last vertex, which 0x4810b0's shim makes at
 once; the render thread, a frame late, checks a draw made before the fade against guest memory
 already changed. Harmless (the next draw carries the fade); the audit now counts the fades as
-notices (« known colour change »). Steps 4122 of the console's earlier runs are likely the same.
+notices (« known colour change »). Steps 4122 of the console's earlier runs are likely the same (commit 6ffc3ee).
 
 ## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
 

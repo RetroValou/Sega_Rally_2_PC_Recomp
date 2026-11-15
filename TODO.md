@@ -7,6 +7,33 @@ finishes it, then move it out (finished items: study/findings.md
 run.py are frozen during a phase and re-qualified (`tests/oracle/qualify.py`)
 after a change. Every speed figure below is 🔶 until a console bench says it.
 
+## NEXT — from 2026-11-15 (the order to follow)
+
+1. **Read the owner's console runs** with the audit package (sr2_audit.vpk, draw_guard on, the keys
+   recorded in port/record/runN, the audit's lines in port/sr2.log):
+   - `[guard]` lines: where the screen-wide stretched polygons' vertices come from (sr2_draw_src
+     bits: frozen, made on the render thread, fades, lit); none while the owner saw them: the
+     cause is after us (vitaGL or the GPU), look there (the vitaGL pool reuse theory was checked
+     and dropped: the display queue holds the CPU, 32 MB pools);
+   - `[audit] change` / `colour change` lines not « known »: a writer still missing; turn the run
+     into a scenario (study/tools/vita_record.py; a truncated scenario repeats its `#!put`),
+     replay it on the PC with the audit build **and SR2_GFX_THREAD=1** (as the console), then gdb
+     (build/gdb_wrap.sh, WATCHES) on the vertices the audit lists.
+2. **Year 4's Riviera** (the change at step 16925 of run3, 14 vertices): check it is a fade seen a
+   frame late (now « known »), else find its writer the same way.
+3. **The screen-wide polygons** (when the console lags, with the opponents): from 1's result.
+4. **The fog's reach** (« Ideas » below): the same view in the original, the exact build and the
+   console.
+5. **The scenery's chain short-circuited on core 0** (study/wip.md « The scenery's chain
+   short-circuited »): the perf profile with call graph on the town first (build/linux_perf2,
+   build/perf_wrap_cg.sh; the last run gave nothing usable), then what the skipped calls write
+   (the current material and texture, MGameGL's globals), then the cache, the traces, a bench.
+   `lit_direct` already skips mesh_draw's copy for lit draws (step (b) was done).
+6. **A console bench** (champ10_1) with an up-to-date bench package: the effect of the check gone
+   (run58: −2.7 %), static_vbo removed, the notices.
+7. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
+   OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
+
 ## NEXT — on the console (the owner)
 
 The packages of bce674b are on the card (HANDOFF.md « On the card »):
