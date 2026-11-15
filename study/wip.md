@@ -96,6 +96,12 @@ Vita's GPU 🔶. The shader's `e * inversesqrt(d2)` and the fog's `/ (end - star
 infinity or NaN, which the GPU turns black or white: both guarded (release 6d28e5e5 on the card).
 Then the whole code read for host-dependent extremes (PCR-45, FPSCR, NaN draws dropped:
 study/log/2026-11-15.md). Waiting for the owner's test.
+**Solved (2026-11-15 evening, owner on the console, release 5228bef):** the owner placed it on the
+crowd. The standing crowd is 2D quads in MGameGL's batch, whose vertices live in the array
+[MGameGL+0x12920] that our deferred lighting (its output and stamp) and the freeze also watch.
+With the batch made natively (exe 0x4562a0 / 0x456f90 / 0x456710, quads on the render thread from a
+snapshot, nothing written in that array) the owner sees no crowd flicker and no broken polygon any
+more ✅. Which of our paths misread that array was not isolated (the bypass removes them all) ❓.
 The owner's first replay saved on the console (it overwrote SALU.SR2 there, no name entry; the
 original put back): games/Replays/vita_2026-11-15_1.SR2.
 

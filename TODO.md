@@ -9,7 +9,10 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
-1. **The console's flashes and screen-wide polygons: the owner's test of the shader fix**
+1. ~~The console's flashes and screen-wide polygons~~ **solved** (2026-11-15 evening, owner):
+   the flashes by the shader guards (d80f007), the crowd's broken polygons and flicker by its batch
+   made natively (5228bef, study/wip.md). Left: which path misread MGameGL's array (❓, only if it
+   matters elsewhere). Earlier notes:
    (2026-11-15, study/log/2026-11-15.md). The audit run5 read: one `[guard]` line (a 2D draw
    with NaN at a change of screen), no unknown vertex writer (year 4's Riviera change, step
    16925 of run3, is « known » in run5). The owner's lead: a lighting jump (Riviera's barriers at
@@ -264,9 +267,11 @@ cost draws.
   - [ ] SELECT GAME / SELECT CAR / SELECT YEAR titles cut at the top at 720x540 (owner); not
         reproduced on Linux started at 720x540. The owner's screenshot of 2026-11-15 (SELECT YEAR,
         cut straight across the text at y≈45 of 544) came after a switch 960x544 → 720x540 in
-        OPTIONS during the run (sr2.log « the picture at 720x540 » at frame ~77300): a value made
-        for the first size and not made again? To check: the console restarted at 720x540 (cut or
-        not), then Linux with a size change in the run.
+        OPTIONS during the run; still cut after a restart at 720x540 (owner). Not the scissor: the
+        clamp of a viewport past the picture (5228bef) never ran in the owner's 720x540 session
+        (sr2.log, no « viewport past the picture » line) — that guess was wrong; the clamp stays
+        (harmless, exact in GL). Next: dump the title draw's state on the console (its viewport,
+        vertices, texture) at 720x540 against the PC's.
   - [ ] Options → Device Settings with the console's pad (fixed on Linux, 2026-11-02);
         not run on the console.
   - [ ] Each options.txt switch's gain on the console (`defer_light`,

@@ -174,6 +174,8 @@ yet », and no platform beyond the Vita is a declared target.
   shots = nf_*, gate 1. Console: does the glitch go (sr2.log « object batches' crowd quads »).
   Title cut at 720x540 (SELECT YEAR): scissor cut to the picture (vitaGL's two conversions of a
   region past the framebuffer disagree); to see on the console. Card copies: traces/vita_card_2026-11-15.
+  **Crowd glitch solved** (owner, release 5228bef: no crowd flicker, no broken polygon). The title cut
+  at 720x540 is not the scissor (the clamp never ran there): still open.
   On the card (5228bef): sr2_crowd.vpk 214df151 (release), sr2_bench_crowd.vpk f6f0dfd9 (bench app,
   replays run3 = year 4; options.txt carries ieee_fp=0 for it, to remove after).
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),
