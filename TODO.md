@@ -57,7 +57,8 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
       🔶 0.4-0.6 ms a busy frame. Measure first: fz_decide's laps on the console (work_laps=1).
    b. ~~MGInput's actions natively~~: already done (owner was right): 0x100056c0 (sr2-patcher's
       XInput query), 0x100078b0 (an action read) and 0x10008630 (an action's update) are Game HLE
-      (analysis/hle/registry.toml); 0x10007106 is no entry. The run16 figure predates them.
+      (analysis/hle/registry.toml); 0x10007106 left lifted on purpose (a loop of device method calls:
+      its cost is its calls, HANDOFF.md). The run16 figure predates them.
    c. **Course 2's step, +1.3 ms a frame** against the others, unexplained: a hot-probe bench of
       champ10_1's second race (the step's own functions) to find the routine, then its HLE.
 4. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
@@ -71,7 +72,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — on the console (the owner)
 
-The packages of bce674b are on the card (HANDOFF.md « On the card »):
+What is on the card: HANDOFF.md « On the card ». Checked by the owner on 2026-11-15: 1, 2, 5.
 1. ~~The cars' colours in championship race 2 (snow)~~ ✅ right on the console (owner, 2026-11-15).
 2. ~~A championship quit from the LiveArea, then restarted~~ ✅ the progress kept (owner, 2026-11-15).
 3. A champ10_1 bench against run23 (15.04 ms a frame; study/vita-optimisation.md « run23 »).
@@ -107,8 +108,8 @@ p95 0.49 ms. **But in the release, core 1 binds in some phases of the courses** 
 LTO, the release's options). So core 1's levers (item 6) count as much as core 0's; first, which phases: a release bench of champ10_1 (« NEXT — on the console » 4).
 Ranked; none started.
 1. **Core 0, the race's big frames** (more draws): the scene list's snapshot comparison in NEON (exe 0x452570, integer
-   compares); MGInput's actions natively (0x100078b0, 0x10007106, 0x100056c0: ~165 queries a
-   frame, ~1.5 % of core 0 in run16); 0x45d4a0 (race 2) for the readable layer. NEON on the
+   compares); ~~MGInput's actions natively~~ (done: Game HLE, 0x10007106 left lifted on purpose);
+   0x45d4a0 (race 2) for the readable layer. NEON on the
    game's own x87 math is fast-inaccuracy only (no f64 lanes on the Cortex-A9).
 2. **vis_defer's own share**: a champ10_1 run with `vis_defer=0`, the rest as run18 (the hot
    probe gave ~0.2 ms race 1, ~0.7 ms race 2). Kept idea: the comparison with the snapshot on

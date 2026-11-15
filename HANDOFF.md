@@ -24,7 +24,15 @@ portability, any platform with standard OpenGL (the GL 2.1 / ES 2.0 subset,
 D11). Only the README changed; `docs/design.md` M6 still says « not designed
 yet », and no platform beyond the Vita is a declared target.
 
-## State (2026-11-14)
+## State (2026-11-15)
+
+**Today in short** (study/log/2026-11-15.md): the console's flashes (shader NaN guards) and the
+crowd's broken polygons (the standing crowd's batch as native Game HLE, 88/100) are solved, the owner
+confirmed on the console; `--corrected` build flag (the original's bug fixes, on by default: the
+smooth catch-up); PC/Vita extremes removed (PCR-45, NaN draws); the Vita's FPU: RunFast in fast
+builds (−1.5 %, run60), IEEE in exact ones; champ10_1 run60 12.18 ms a frame (run58 12.01).
+Next: TODO.md « NEXT — from 2026-11-15 » 2 (the lighting as Game HLE, then the frozen skip).
+
 
 | Milestone | State |
 |---|---|
@@ -505,10 +513,14 @@ champ_run50 (sr2_diag 168748b9, 1a96a56) against run49: traces equal over every 
 
 ## On the card
 
-2026-11-14: sr2.vpk b1c398e2… (release, fast) and sr2_diag.vpk 168748b9… (diagnostics bench, fast):
-both with 988d144, c94ebde (fz NEON) and the eight routines of 2026-11-14. To do: TODO.md « NEXT
-— on the console » 6 (champ10_1 bench against run49, then fz_pf=0); the crowd's and the town's
-windows read against run48 for the routines' gain.
+2026-11-15 (the latest): sr2.vpk b1e4ec95 (release, fast, cf11ffc: RunFast, the native crowd,
+the guards); sr2_bench_champ.vpk ae2615d0 (diagnostics bench, e131d0b; port/bench set to champ10_1;
+runs run59 IEEE and run60 RunFast read, copies in traces/vita_card_2026-11-15b). Older packages
+there (sr2_v2, sr2_crowd, sr2_bench_crowd, sr2_bench_year4, sr2_audit…) are superseded.
+options.txt: no ieee_fp line (RunFast is the fast default).
+
+Earlier, 2026-11-14: sr2.vpk b1c398e2… (release, fast) and sr2_diag.vpk 168748b9… (diagnostics
+bench, fast): both with 988d144, c94ebde (fz NEON) and the eight routines of 2026-11-14.
 
 sr2.vpk 8411d6d2… (release, 7d244f4) and sr2_diag.vpk 13b02b00… (bench, 03837fc) installed.
 run27 (champ10_1) read (study/vita-optimisation.md « run27 »): traces equal to run26, total

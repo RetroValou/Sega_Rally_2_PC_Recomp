@@ -109,7 +109,13 @@ clamped at the edge: no line from the texture's opposite side at quads'
 borders), `ckey_fix` (colour-keyed textures premultiplied as converted: no dark
 halo at their edges), `mipmaps` (2 trilinear, 1 nearest level, 0 none; **0 by
 default on the Vita** while its speed is short) and `msaa` (2 or 4; **0 by
-default** for the same reason).
+default** for the same reason). Other switches added 2026-11-15: `ieee_fp` (1 the FPU in IEEE mode as
+x86, 0 the system's RunFast: denormals flushed; **0 by default in fast builds** (−1.5 % a frame),
+1 in exact ones; platform/vita/cores.c), `native_crowd` (1: the standing crowd's quads made on
+the render thread, the fix of the crowd's broken polygons; docs/game/hle/exe/grid.md) and
+`crowd_verify` (a study check). The build flag `--corrected` / `--no-corrected`
+(scripts/build_vita.py, on by default) holds the original's bug fixes (docs/issues.md
+« Corrections »).
 `catchup` (the catch-up of late frames) is **2, smooth**, by default in the release (since
 2026-11-13, the frame gate in C: docs/game/hle/exe/gate.md; **0** in the diagnostics, bench and
 hot-probe apps, owner): a frame a little late is repaid by the next ones,

@@ -10,8 +10,9 @@ finished, its section is removed and the results live in docs/.
 ## PS Vita build (owner's request, 2026-10-31; M6)
 
 **For:** the game on the owner's Vita at full speed (platform/vita/README.md).
-**Where it stands (2026-11-12):** boots, plays every screen; race on the console
-(bench, lockstep, run23): champ10_1 15.04 ms a frame, core 0 binds. Two apps: release
+**Where it stands (2026-11-15):** boots, plays every screen; race on the console
+(bench, lockstep): champ10_1 run60 12.18 ms a frame (run23 15.04), 5.1 % of frames over
+16.67 ms, core 0 binds in the busy parts (Riviera's end, 17-19 ms). Two apps: release
 and diagnostics (`scripts/build_vita.py`; vitaGL by `scripts/setup_vita.py`). **Next, in
 order:** TODO.md « NEXT — on the console », then « The PS Vita's speed » and M6's Vita
 list (picture, menus cut, Device Settings with the pad). The measurements:
