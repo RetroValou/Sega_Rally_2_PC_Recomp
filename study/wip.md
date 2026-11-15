@@ -73,6 +73,14 @@ writer) for the owner to play every course.
 rewritten per drop) found by the audit's colour-only log; a fade notice (84 of 100). The PC audit
 over arcade_v2, arcade, champ10_1 now finds 0 changes, colour-only ones included.
 
+**The owner's Vita audit of years 2, 3 and 4 (2026-11-15, traces/vita_audit_2026-11-15, package
+600f485+changes):** 12 courses, no geometry change; 3 colour-only changes: the podium's champagne
+drop (frame 26892, fixed since by Champagn 0x10004cb0), and two unknown: course 3 (14 vertices,
+24 indices, frame 44840, ~365 frames into the race; the 4th race of year 3 by the loads' order 🔶)
+and course 11 (22 vertices, 36 indices, frame 57991, ~1 900 frames in; year 4's 2nd race 🔶). Not
+0x4811e0's (its three branches are covered). To find: a replay of those races saved on the
+console (the game writes .SR2 there), played on the PC under the audit and gdb.
+
 ## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
 
 **Goal:** a frozen course item (the scene pass 0x46cfc0) no longer run through the game's chain
