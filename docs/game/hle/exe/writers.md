@@ -40,7 +40,21 @@ around the start and the finish (the freeze's « 14 positions, 16 texture coordi
 `[mesh + 0xc]` vertices (32 bytes each from `[mesh]`), the words +0x18 and +0x1c from the next pair.
 From 0x459440 with 0x484a50 (the same objects).
 
-**The shims** (src/hle/exe/writers.c): 0x484a50 and 0x459610 mark their mesh never frozen as
+## `exe:0x480460`, `0x480790`, `0x480c60` — the sky's and the sea's colours
+
+**Computes** ✅ (capstone listings; their writes seen under gdb, champ10_1 steps 2034-2400,
+traces/gw_sky) — each takes the mesh `m` as its first stack argument and writes the colour word
+(+0x10) of its `[m + 0xc]` vertices (32 bytes each from `[m]`): 0x480460 (thiscall, `ret 8`) and
+0x480c60 (thiscall) blend two colour sets of the object (`this + 0x2c`, `+ 0x30`, offset by the
+mesh's place in `this + 0x18`) through 0x491670, 0x480c60 with an alpha from a time; 0x480790
+(`ret 8`) sets one colour. Called from 0x4804c0, 0x480d00, 0x4807b0 under 0x4811e0 (from
+0x462f50, the course's sky and sea, `.SKY`/`.SEA`, 0x462b80), every few steps: champ10_1's
+course 10, 50-, 100- and 120-vertex meshes. Without the freeze's per-frame check (fz_check=0)
+their frozen copies kept the first colours: champ10_1's shots s3000, s19000, s23000 off by RMSE
+0.22-0.25 (a wrong sky).
+
+**The shims** (src/hle/exe/writers.c): the sky's three call d3d_fade_hint (the mesh stays
+frozen, its colours sent with its next draw, as 0x4810b0's fades); 0x484a50 and 0x459610 mark their mesh never frozen as
 0x414840's; 0x482080 raises the freeze's page generations over the
 vertices it is about to rewrite (d3d_vertices_written: the mesh is sent whole at its next draw,
 frozen again three draws later, no frame drawn from the old copy); 0x414840 marks its mesh never

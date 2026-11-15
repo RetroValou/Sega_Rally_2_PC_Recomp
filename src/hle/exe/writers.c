@@ -49,3 +49,16 @@ static int hle_459610(void)
 #endif
     return 0;
 }
+
+/* exe:0x480460, 0x480790, 0x480c60 (mesh, ...): the sky's and the sea's colours (0x4811e0 under
+ * 0x462f50), the mesh's [mesh+0xc] vertices at [mesh] recoloured (+0x10): a frozen mesh stays
+ * frozen, its colours sent with its next draw (as exe 0x4810b0's fades) */
+static int hle_sky_colours(void)
+{
+#ifdef SR2_FREEZE_SCENERY
+    const uint32_t mesh = MEM32(g_esp + 4);
+    if (mesh)
+        d3d_fade_hint(MEM32(mesh), MEM32(mesh + 0xC));
+#endif
+    return 0;
+}

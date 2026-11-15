@@ -164,8 +164,13 @@ per-frame check becomes unnecessary (a slow round-robin check kept as a net):
    **Results (2026-11-14):** the owner's years 2 and 3 on the Vita: no new writer; then on the PC
    every change explained (two podium writers in Champagn, the starter's MGameGL 0x10003fb0,
    decommits, and a freeze defect on lit draws whose output array was refilled): 0 changes left
-   over arcade_v2, arcade and champ10_1 (study/wip.md). Next: the owner's audit again on the
-   console, then the per-frame check dropped behind a slow round-robin net.
+   over arcade_v2, arcade and champ10_1 (study/wip.md).
+   **The per-frame check dropped (owner, 2026-11-15), with no slow net either**: off by default
+   (`fz_check=1` brings it back; the audit build always checks). The shots with it off first
+   showed a wrong sky in champ10_1 (RMSE 0.22-0.25): colour-only changes, which the audit did not
+   log, by exe 0x480460, 0x480790, 0x480c60 (the sky's and sea's colours), now fade notices; then
+   identical over six scenarios. To measure on the console: run55 (check off) gave core 1 -0.9 to
+   -2.0 ms a frame, core 0 -0.17 to -0.45 ms.
 
 ## 5. Traps met ✅
 

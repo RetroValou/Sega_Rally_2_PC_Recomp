@@ -843,17 +843,23 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     /* still the game's bytes? (read while the game's thread may write them:
      * a difference seen by mistake only makes it copied again); a faded
      * mesh's colours left out (the game may have faded it again since) */
-    /* `fz_check=0` (a measurement only, 2026-11-14: what this check's reads cost core 0 through the
-     * shared L2, performance-facts.md §2): never checked, a changed mesh drawn as it was frozen */
+    /* Off by default (owner, 2026-11-15: no per-frame check, no slow net either): every writer of
+     * model vertices the game has tells the freeze (docs/game/hle/exe/writers.md and its
+     * Champagn, MGameGL pages; PCR-44 for freed memory), checked by the audit build over the
+     * scenarios (0 changes) and by the shots with the check off (identical over six scenarios).
+     * A writer missed shows as a mesh kept in its old shape until the stage's end: picture only,
+     * fast builds only. `fz_check=1` turns the check back on (to look into such a mesh); the
+     * audit build (AUDIT=1) always checks and logs. Its cost: run55, core 1 -0.9 to -2.0 ms a
+     * frame, core 0 -0.17 to -0.45 (performance-facts.md §4b). */
     static int check = -1;
     if (check < 0) {
 #ifdef SR2_FREEZE_AUDIT
         check = 1;                              /* the audit build: always checked */
 #else
-        check = hal_option("fz_check", 1) != 0;
+        check = hal_option("fz_check", 0) != 0;
 #endif
-        if (!check)
-            fprintf(stderr, "[freeze] fz_check=0: the frozen copies are not checked (a measurement only)\n");
+        if (check)
+            fprintf(stderr, "[freeze] fz_check=1: the frozen copies checked at every draw\n");
     }
     if (!check)
         return c;
@@ -861,6 +867,15 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     const int same_i = !ib || fz_equal(c + vb, gi, ib);
     if (!same_i || (j->fz_fade ? !same_nocol(c, gv, vb) : !fz_equal(c, gv, vb))) {
         if (j->stride == 32 && same_i && same_nocol(c, gv, vb)) {
+#ifdef SR2_FREEZE_AUDIT
+            if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch || !(fz_dirty[j->fz_id] & 0x4000u)) {
+                uint32_t ca, cb;
+                fa_course(&ca, &cb);
+                FA_LOG("[audit] %s at frame %u (step %u), course %d/%d: %u vertices at 0x%08x, colours only (fade %u)\n",
+                       fa_noticed(j->fz_v, (uint32_t)vb) ? "known colour change (after a notice)" : "colour change", fz_frame, fa_step(),
+                       (int)ca, (int)cb, (uint32_t)(vb / 32), j->fz_v, (uint32_t)j->fz_fade);
+            }
+#endif
             fz_dirty[j->fz_id] = (uint16_t)(j->fz_epoch | 0x4000u);   /* colours only: a faded mesh gets them again */
             WORK_R_ADD(WR_FZ_CMP_BYTES, vb + ib);
             return c;

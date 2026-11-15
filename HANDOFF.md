@@ -114,7 +114,10 @@ yet », and no platform beyond the Vita is a declared target.
   (arcade_v2, arcade, champ10_1): the starter's MGameGL 0x10003fb0 (80/100; mobile marks are page
   ranges), decommits told by PCR-44, and a freeze defect fixed (a lit draw whose output array was
   refilled kept another mesh's bytes under its source's key: a one-frame wrong mesh, a likely cause
-  of the console's deformed polygons). Next: the owner's Vita audit again, then drop the check.
+  of the console's deformed polygons). Then the per-frame check dropped (owner, 2026-11-15: no net;
+  fz_check=1 brings it back, the audit build keeps it): the sky's colours (exe 0x480460, 0x480790,
+  0x480c60, 83/100) found by the shots with the check off. Next: the owner's bench and audit on the
+  console, then a frozen course item's chain short-circuited (core 0, Riviera).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
@@ -442,6 +445,8 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
 
 ## What not to re-propose
 
+- A slow round-robin re-check of the frozen copies once the per-frame check is gone: the owner
+  wants none (2026-11-15); a missed writer is looked into with fz_check=1 or the audit build.
 - The freeze lookup by the draw's place (the entry found at the same place a frame before tried
   first): 70-82 % of lookups on the PC, no gain on the console (run57); withdrawn by the owner
   (2026-11-14) for the course's scenery frozen as a whole (performance-facts.md §4c).

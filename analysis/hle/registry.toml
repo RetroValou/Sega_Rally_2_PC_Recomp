@@ -1477,3 +1477,57 @@ declines = "always (a notice only)"
 check    = "declines: the lifted code runs; fast traces and shots to compare"
 weight   = "every step of a race"
 gain     = "no time: its frames drawn from an old frozen copy avoided"
+
+[[routine]]
+key      = "exe_480460"
+va       = 0x480460
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "sky_colours_480460"
+what     = "the sky's or the sea's mesh recoloured: told to the freeze (stays frozen, its colours sent), then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every few steps"
+gain     = "no time: lets the per-frame check go without a wrong sky"
+
+[[routine]]
+key      = "exe_480790"
+va       = 0x480790
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "sky_colours_480790"
+what     = "the sky's or the sea's mesh recoloured: told to the freeze (stays frozen, its colours sent), then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every few steps"
+gain     = "no time: lets the per-frame check go without a wrong sky"
+
+[[routine]]
+key      = "exe_480c60"
+va       = 0x480c60
+module   = "exe"
+origin   = "game"
+file     = "exe/writers.c"
+spec     = "exe/writers.md"
+name     = "sky_colours_480c60"
+what     = "the sky's or the sea's mesh recoloured: told to the freeze (stays frozen, its colours sent), then the lifted code runs"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
+declines = "always (a notice only)"
+check    = "declines: the lifted code runs; fast traces and shots to compare"
+weight   = "every few steps"
+gain     = "no time: lets the per-frame check go without a wrong sky"
