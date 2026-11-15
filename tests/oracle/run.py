@@ -438,7 +438,8 @@ def main() -> int:
                     help="accept a scenario without the noise masks (tests/oracle/noise.py, which measures the noise)")
     ap.add_argument("--record", metavar="NAME", help="a player plays in a window on this display; their keys, "
                     "sampled once per step, become traces/record/NAME/NAME.txt, a scenario that replays the run "
-                    "(the scenario argument is its base, default scenarios/record_base.txt)")
+                    "(the scenario argument is its base, default scenarios/record_base.txt); with --target "
+                    "recomp the native build plays (full speed: the Wine game crawls on some PCs)")
     ap.add_argument("--ddrec", metavar="FROM:TO", help="record the DirectDraw / Direct3D calls of these steps "
                     "to ddraw.txt (tests/oracle/ddrec, docs/testing/ddraw-record.md); 0:999999 for all")
     args = ap.parse_args()
@@ -533,11 +534,16 @@ def main() -> int:
             for name in ("XAUTHORITY", "XDG_RUNTIME_DIR"):
                 if os.environ.get(name):
                     env[name] = os.environ[name]
-            env["SR2H_RECORD"] = winpath(work / "recorded_keys.txt")
             if os.environ.get("SR2_RECORD_FAST") == "1":     # no 60 Hz pacing (tests)
                 env["SR2H_RECORD_FAST"] = "1"
-            cmd = [str(WINE), *([] if os.environ.get("SR2_RECORD_DESKTOP") == "0" else
-                                ["explorer", "/desktop=SR2,640x480"]), EXE]
+            if args.target == "recomp":
+                # the native build (owner 2026-11-15: even in hardware GL the game under
+                # Wine crawled): an SDL window on this display, the same keys file
+                env["SR2H_RECORD"] = str(work / "recorded_keys.txt")
+            else:
+                env["SR2H_RECORD"] = winpath(work / "recorded_keys.txt")
+                cmd = [str(WINE), *([] if os.environ.get("SR2_RECORD_DESKTOP") == "0" else
+                                    ["explorer", "/desktop=SR2,640x480"]), EXE]
         else:
             xvfb, display = start_xvfb(slot)
         env["DISPLAY"] = display

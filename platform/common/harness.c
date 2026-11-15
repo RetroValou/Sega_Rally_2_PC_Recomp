@@ -515,6 +515,53 @@ static void post_keys(const uint8_t *keys)
     }
 }
 
+/* Recording (SR2H_RECORD, run.py --record NAME --target recomp; owner 2026-11-15: the game
+ * under Wine crawled on the PC even in hardware GL): the player plays the native build in its
+ * window; their keys, sampled once per step (the game sees that sample, as with the hook's
+ * recorder), are written as « <step> down|up 0x<dik> » lines when they change, the hook's
+ * format; each step then waits for its 1/60 s of real time (lockstep stays: the replay's
+ * steps are the recording's). */
+static FILE *rec_f;
+static uint8_t rec_live[256], rec_cur[256];
+static uint64_t rec_next_ns;
+static int rec_fast;
+void sr2_harness_live_keys(const uint8_t *keys)
+{
+    if (rec_f)
+        memcpy(rec_live, keys, 256);
+}
+static uint64_t rec_now_ns(void)
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+}
+static void record_step(void)
+{
+    for (int k = 0; k < 256; k++) {
+        const uint8_t v = (rec_live[k] | T.keys[k]) ? 0x80 : 0;
+        if (v != rec_cur[k]) {
+            fprintf(rec_f, "%u %s 0x%02x\n", T.frame - 1, v ? "down" : "up", k);
+            fflush(rec_f);
+        }
+        rec_cur[k] = v;
+    }
+    if (rec_fast)
+        return;
+    uint64_t now = rec_now_ns();
+    if (!rec_next_ns || now > rec_next_ns + 1000000000u)
+        rec_next_ns = now;                      /* first step, or after a pause: no catching up */
+    rec_next_ns += 1000000000u / 60;
+    while ((now = rec_now_ns()) < rec_next_ns) {
+        const uint64_t d = rec_next_ns - now;
+        struct timespec w = { 0, (long)(d > 1000000 ? d - 500000 : 0) };
+        if (w.tv_nsec)
+            nanosleep(&w, NULL);
+        else
+            sched_yield();
+    }
+}
+
 /* played, no scenario (hal_keyboard, the machine held): the player's keys reach
  * the same window messages */
 void sr2_harness_play_keys(const uint8_t *keys)
@@ -588,6 +635,10 @@ static void on_step(void)
     int act = sr2t_step(&T, shot, sizeof shot);
     if (act & SR2T_ACT_KEYS)
         post_keys(T.keys);
+    if (rec_f) {
+        record_step();
+        post_keys(rec_cur);                     /* the menus' text keys too */
+    }
     if (act & SR2T_ACT_SHOT)
         take_shot(shot);
     if (act & SR2T_ACT_QUIT) {
@@ -658,7 +709,7 @@ void recomp_enter_watch(uint32_t va, uint32_t caller)
 /* the scenario's key state, for dinput.c's GetDeviceState */
 const uint8_t *sr2_harness_keys(void)
 {
-    return active ? T.keys : NULL;
+    return !active ? NULL : rec_f ? rec_cur : T.keys;
 }
 
 /* before recomp_host_init (the clock's names win over win32hle's) */
@@ -691,6 +742,16 @@ void sr2_harness_start(void)
     }
     watch(STEP_ADDR);
     watch(FRAME_ADDR);
+    {
+        const char *rec = getenv("SR2H_RECORD"), *fast = getenv("SR2H_RECORD_FAST");
+        if (rec && *rec && !(rec_f = fopen(rec, "w"))) {
+            fprintf(stderr, "[harness] cannot write %s\n", rec);
+            exit(3);
+        }
+        rec_fast = fast && *fast == '1';
+        if (rec_f)
+            fprintf(stderr, "[harness] recording the player's keys to %s%s\n", rec, rec_fast ? " (no pacing)" : ", 60 steps a second");
+    }
     if (bench && *bench == '1') {
         char path[600];
         snprintf(path, sizeof path, "%s/bench.csv", out);

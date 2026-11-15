@@ -128,6 +128,8 @@ yet », and no platform beyond the Vita is a declared target.
   the crowd's flicker stays (maybe the game's own). TODO: the Vita's keyboard for text entry.
   static_vbo (plan 2b) removed: the polygons' cause. Recording runs (run.py --record) now use hardware GL
   (the software one crawled); record_base_vita.txt puts the owner's console save (study/test-saves.md).
+  Still too slow under Wine: run.py --record NAME --target recomp records with the native build (harness.c,
+  SR2H_RECORD: the keys sampled once per step, the hook's format, 60 steps a second).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
