@@ -18,7 +18,9 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    build/perf_wrap_step.sh); next what the skipped calls write
    (the current material and texture, MGameGL's globals), then the cache, the traces, a bench.
    `lit_direct` already skips mesh_draw's copy for lit draws (step (b) was done).
-3. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit): the same view in the original, the exact build and the
+3. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
+   console (2026-11-15 evening): the shader's fog guard (d80f007) made it better, **not enough: the
+   reach is still too short**: the same view in the original, the exact build and the
    console.
 4. **A console bench** (champ10_1) with an up-to-date bench package: the effect of the check gone
    (run58: −2.7 %), static_vbo removed, the notices.
@@ -28,14 +30,12 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 ## NEXT — on the console (the owner)
 
 The packages of bce674b are on the card (HANDOFF.md « On the card »):
-1. The cars' colours in championship race 2 (snow): wrong since d2da93e, fixed on Linux only.
-2. A championship quit from the LiveArea, then restarted: the progress kept (sr2.log's
-   « [autosave] » lines give the writer's time there).
+1. ~~The cars' colours in championship race 2 (snow)~~ ✅ right on the console (owner, 2026-11-15).
+2. ~~A championship quit from the LiveArea, then restarted~~ ✅ the progress kept (owner, 2026-11-15).
 3. A champ10_1 bench against run23 (15.04 ms a frame; study/vita-optimisation.md « run23 »).
 4. A release bench of champ10_1: only the diagnostics app has been measured.
-5. **The smooth catch-up** (2026-11-13, the release --enhanced package): a race played with the
-   default `catchup=2`, then with `catchup=1` in options.txt (the game's: the 30 fps flicker the
-   owner saw). The bench cannot show it (lockstep keeps the game's pacing).
+5. ~~The smooth catch-up~~ ✅ validated by the owner in play (2026-11-15; `catchup=2`, now the
+   `--corrected` default).
 6. **Core 1's commits 988d144 and c94ebde on the console** (checked on Linux only), with the
    eight Game HLE routines of 2026-11-14 (study/crowd.md): sr2_diag.vpk 168748b9… on the card
    (2026-11-14); bench champ10_1 with options.txt without lines (as run48/49). **run50 done**
