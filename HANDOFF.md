@@ -190,7 +190,8 @@ yet », and no platform beyond the Vita is a declared target.
   (cores.c; exact builds IEEE). sr2.vpk of this commit on the card; options.txt's ieee_fp line removed.
   Owner: the short-circuit will take the lit items too (skip all but the light); first the lighting and
   light functions as Game HLE to understand them (TODO.md NEXT 2).
-  Then (owner) TODO.md NEXT 3: d3d_draw's per-draw cost (a cache by site), MGInput natively, course 2's step.
+  Then (owner) TODO.md NEXT 3: d3d_draw's per-draw cost (a cache by site), course 2's step (MGInput was
+  already Game HLE: 0x100056c0, 0x100078b0, 0x10008630).
   On the card (5228bef): sr2_crowd.vpk 214df151 (release), sr2_bench_crowd.vpk f6f0dfd9 (bench app,
   replays run3 = year 4; options.txt carries ieee_fp=0 for it, to remove after).
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),

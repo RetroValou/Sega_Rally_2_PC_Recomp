@@ -55,8 +55,9 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
       the freeze's decision fz_decide: the table probe, prefetch, lit-source checks): a cache by the
       draw's site (the same source as last frame → the same frozen id, no probe), exact; estimate
       🔶 0.4-0.6 ms a busy frame. Measure first: fz_decide's laps on the console (work_laps=1).
-   b. **MGInput's actions natively** (0x100078b0, 0x10007106, 0x100056c0: ~165 queries a frame,
-      ~1.5 % of core 0 in run16): Game HLE, checked as the others; estimate 🔶 0.15-0.2 ms.
+   b. ~~MGInput's actions natively~~: already done (owner was right): 0x100056c0 (sr2-patcher's
+      XInput query), 0x100078b0 (an action read) and 0x10008630 (an action's update) are Game HLE
+      (analysis/hle/registry.toml); 0x10007106 is no entry. The run16 figure predates them.
    c. **Course 2's step, +1.3 ms a frame** against the others, unexplained: a hot-probe bench of
       champ10_1's second race (the step's own functions) to find the routine, then its HLE.
 4. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
