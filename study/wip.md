@@ -129,4 +129,15 @@ objects ~1.4 (lit, not frozen) are larger. Heavy frames: lit meshes 108 against 
 **Next:** a console bench and a hot probe of Riviera with the check off (the new packages), then
 the static look at the chain's callees (course.md has 0x46cdd0, 0x46cef0, 0x46cec0, 0x46d050),
 then the write-set measurement.
+**The PC call-graph profile of the town (2026-11-15) 🔶:** build/linux_perf2 at d80f007 (-O2,
+registers as locals, fast + Game HLE, render thread on), arcade_v2 to step 21200, perf from step
+17544 for 15 s (build/perf_wrap_step.sh starts it at a step read from the trace; `-c 400000`,
+dwarf 8 KB: 4.5 GB; 16 KB / 20 000 made 20 GB), the game thread only (`--tid`), inclusive
+instructions as a share of the game thread's (generated/study/town_cg): the scene 0x47c280 23 %,
+0x47bed0 15 %, MGameGL 0x1000d440 (mesh_draw) 10 %, **0x46cfc0 7.5 %** (of it 0x46cdd0 1.3 %,
+0x4810b0 0.3 %, 0x46cec0 0.3 %), 0x46d050 1.9 %. The stacks are cut at 8 KB, so the outer frames
+are undercounted; the inner shares hold. The short-circuit is worth at most ~7 % of the game
+thread's instructions in the town (console hot probe +0.30 ms, study/arcade-v2-town.md), less what
+stays (the headers sent, the matrix). Next: the write sets of 0x46cdd0, [this+8]+0x20 and
+[this]+0x64 over arcade_v2, champ10_1, SALU (what core 0 reads after them).
 

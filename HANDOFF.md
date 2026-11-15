@@ -154,6 +154,8 @@ yet », and no platform beyond the Vita is a declared target.
   « known » in run5.
   On the card: sr2.vpk 6d28e5e5 (the shader fix alone), sr2_v2.vpk a3b7cc59 (d80f007, everything;
   the same app: install one, test, then the other).
+  The short-circuit (TODO 2): the town's call-graph profile puts 0x46cfc0 at ~7.5 % of core 0's
+  instructions there (study/wip.md); next, the skipped calls' write sets.
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),
   sr2.vpk 86366dfb (release), sr2_bench.vpk abd13d9c. The order to follow: TODO.md « NEXT — from 2026-11-15 » (the short-circuit before the fog).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
