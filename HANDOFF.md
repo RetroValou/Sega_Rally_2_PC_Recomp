@@ -120,6 +120,8 @@ yet », and no platform beyond the Vita is a declared target.
   console, then a frozen course item's chain short-circuited (core 0, Riviera).
   TODO idea: the frozen copies' raw bytes freed once converted (~3-5 MB RAM a course; not needed now).
   Next (owner): the scenery's chain short-circuited (study/wip.md: plan, expected ~1 ms of Riviera's dense frames).
+  run58 (bench, check off): −2.7 % a frame, core 1 −1 to −2 ms. Lit draws ~70 % frozen already (§4f): next
+  mesh_draw's copy for frozen lit draws, then the chain short-circuit (scenery and lit objects).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
@@ -447,6 +449,9 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
 
 ## What not to re-propose
 
+- Keying the frozen lit sources by address and size (the « two sizes » ban relaxed): the sources
+  are buffers the game refills, they change in probation; +2 frozen draws a frame, removed
+  (2026-11-15, performance-facts.md §4f).
 - A slow round-robin re-check of the frozen copies once the per-frame check is gone: the owner
   wants none (2026-11-15); a missed writer is looked into with fz_check=1 or the audit build.
 - The freeze lookup by the draw's place (the entry found at the same place a frame before tried

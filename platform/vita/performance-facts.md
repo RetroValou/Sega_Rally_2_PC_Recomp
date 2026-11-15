@@ -171,6 +171,21 @@ per-frame check becomes unnecessary (a slow round-robin check kept as a net):
    log, by exe 0x480460, 0x480790, 0x480c60 (the sky's and sea's colours), now fade notices; then
    identical over six scenarios. To measure on the console: run55 (check off) gave core 1 -0.9 to
    -2.0 ms a frame, core 0 -0.17 to -0.45 ms.
+   **Measured, run58** (2026-11-15, bench package 600f485, check off by default, champ10_1,
+   traces equal to run53): total 12.13 → 11.80 ms a frame (−2.7 %), p99 19.16 → 18.79, over
+   16.67 ms 5.5 → 5.1 %. Core 1 medians: jungle 10.95 → 9.88, tunnel 8.02 → 5.99, snow 6.80 →
+   5.93, Riviera 10.40 → 9.55, podium 18.07 → 15.97. Core 0: jungle 11.83 → 11.52, tunnel 9.33 →
+   8.88, Riviera 13.41 → 13.14 (over 16.67 ms 8.9 → 7.7 %), podium 17.61 → 17.22. As run55.
+
+## 4f. The lit draws and the freeze (PC, arcade_v2's town, 2026-11-15) ✅
+
+A temporary count (SR2_FZ_LITSTAT, removed since) of the lit draws by what the freeze made of
+them, per 600 frames in the town: frozen 24 500-26 400 (~70 %), banned for two sizes 9 400 (~27 %),
+probation and changed a few %. So most lit draws already go as a header: what lit objects still
+cost core 0 is the game's chain and mesh_draw's copy into the lit output, not d3d_draw's copy.
+Keying the lit sources by address and size (`fz_lit_sizes`, tried and removed, owner): banned 9 400
+→ 7 400 but changed in probation 300-900 → 1 500-2 300 (they are buffers the game refills), frozen
++~2 draws a frame: nothing gained. Traces and shots were identical.
 
 ## 5. Traps met ✅
 
