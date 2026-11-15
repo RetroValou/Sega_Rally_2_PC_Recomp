@@ -143,7 +143,7 @@ yet », and no platform beyond the Vita is a declared target.
   queue holds the CPU; 32 MB pools). Year 5 audit: no unknown writer (fades seen a frame late: now
   counted as known). TODO: the fog's reach.
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),
-  sr2.vpk 86366dfb (release), sr2_bench.vpk abd13d9c. The order to follow: TODO.md « NEXT — from 2026-11-15 ».
+  sr2.vpk 86366dfb (release), sr2_bench.vpk abd13d9c. The order to follow: TODO.md « NEXT — from 2026-11-15 » (the short-circuit before the fog).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).

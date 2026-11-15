@@ -22,13 +22,13 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 2. **Year 4's Riviera** (the change at step 16925 of run3, 14 vertices): check it is a fade seen a
    frame late (now « known »), else find its writer the same way.
 3. **The screen-wide polygons** (when the console lags, with the opponents): from 1's result.
-4. **The fog's reach** (« Ideas » below): the same view in the original, the exact build and the
-   console.
-5. **The scenery's chain short-circuited on core 0** (study/wip.md « The scenery's chain
+4. **The scenery's chain short-circuited on core 0** (study/wip.md « The scenery's chain
    short-circuited »): the perf profile with call graph on the town first (build/linux_perf2,
    build/perf_wrap_cg.sh; the last run gave nothing usable), then what the skipped calls write
    (the current material and texture, MGameGL's globals), then the cache, the traces, a bench.
    `lit_direct` already skips mesh_draw's copy for lit draws (step (b) was done).
+5. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit): the same view in the original, the exact build and the
+   console.
 6. **A console bench** (champ10_1) with an up-to-date bench package: the effect of the check gone
    (run58: −2.7 %), static_vbo removed, the notices.
 7. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
