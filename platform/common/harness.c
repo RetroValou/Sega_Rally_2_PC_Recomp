@@ -519,12 +519,25 @@ static void post_keys(const uint8_t *keys)
  * under Wine crawled on the PC even in hardware GL): the player plays the native build in its
  * window; their keys, sampled once per step (the game sees that sample, as with the hook's
  * recorder), are written as « <step> down|up 0x<dik> » lines when they change, the hook's
- * format; each step then waits for its 1/60 s of real time (lockstep stays: the replay's
- * steps are the recording's). */
+ * format, to the card or disk at each change of screen and at the end (a quit, the game's
+ * EXIT; owner 2026-11-15: not at each change, not on a timer); each step then waits for its 1/60 s of real time (lockstep stays: the replay's
+ * steps are the recording's). The PS Vita's audit build (AUDIT=1, platform/vita/record.c)
+ * records too, its pad given as keys. */
 static FILE *rec_f;
 static uint8_t rec_live[256], rec_cur[256];
 static uint64_t rec_next_ns;
 static int rec_fast;
+/* at each change of screen too (the save's hook, modules.c; owner 2026-11-15): a console
+ * closed from the LiveArea loses the keys since the last screen; the game's own EXIT goes
+ * through on_exit_process */
+static void (*rec_prev_screen_hook)(void);
+static void rec_screen(void)
+{
+    if (rec_f)
+        fflush(rec_f);
+    if (rec_prev_screen_hook)
+        rec_prev_screen_hook();
+}
 void sr2_harness_live_keys(const uint8_t *keys)
 {
     if (rec_f)
@@ -542,7 +555,6 @@ static void record_step(void)
         const uint8_t v = (rec_live[k] | T.keys[k]) ? 0x80 : 0;
         if (v != rec_cur[k]) {
             fprintf(rec_f, "%u %s 0x%02x\n", T.frame - 1, v ? "down" : "up", k);
-            fflush(rec_f);
         }
         rec_cur[k] = v;
     }
@@ -554,9 +566,8 @@ static void record_step(void)
     rec_next_ns += 1000000000u / 60;
     while ((now = rec_now_ns()) < rec_next_ns) {
         const uint64_t d = rec_next_ns - now;
-        struct timespec w = { 0, (long)(d > 1000000 ? d - 500000 : 0) };
-        if (w.tv_nsec)
-            nanosleep(&w, NULL);
+        if (d > 1000000)
+            usleep((unsigned)((d - 500000) / 1000));
         else
             sched_yield();
     }
@@ -620,6 +631,8 @@ static void on_exit_process(int code)
     (void)code;
     catchup_report();
     bench_close();
+    if (rec_f)
+        fflush(rec_f);
     sr2t_close(&T);
     dxrec_flush();
 #ifdef SR2_HOTPROBE
@@ -644,6 +657,8 @@ static void on_step(void)
     if (act & SR2T_ACT_QUIT) {
         catchup_report();
         bench_close();
+        if (rec_f)
+            fflush(rec_f);
         sr2t_close(&T);
         dxrec_flush();
 #ifdef SR2_HOTPROBE
@@ -747,6 +762,12 @@ void sr2_harness_start(void)
         if (rec && *rec && !(rec_f = fopen(rec, "w"))) {
             fprintf(stderr, "[harness] cannot write %s\n", rec);
             exit(3);
+        }
+        if (rec_f) {
+            setvbuf(rec_f, NULL, _IOFBF, 1u << 20);  /* a race's keys held: written at the screen's end */
+            extern void (*sr2_screen_hook)(void);   /* modules.c */
+            rec_prev_screen_hook = sr2_screen_hook;
+            sr2_screen_hook = rec_screen;
         }
         rec_fast = fast && *fast == '1';
         if (rec_f)

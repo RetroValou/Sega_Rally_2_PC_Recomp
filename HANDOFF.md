@@ -130,6 +130,9 @@ yet », and no platform beyond the Vita is a declared target.
   (the software one crawled); record_base_vita.txt puts the owner's console save (study/test-saves.md).
   Still too slow under Wine: run.py --record NAME --target recomp records with the native build (harness.c,
   SR2H_RECORD: the keys sampled once per step, the hook's format, 60 steps a second).
+  Still too slow on the owner's PC: the Vita's audit build records too (platform/vita/record.c, record_keys=0
+  turns it off): the pad as the keyboard's default bindings, port/record/runN/ (keys written at each change
+  of screen and at EXIT, the starting save), no sound; study/tools/vita_record.py makes the PC scenario.
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).

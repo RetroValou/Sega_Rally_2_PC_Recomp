@@ -173,6 +173,9 @@ int main(void)
 #ifdef SR2_BENCH
     sr2_bench_setup();                      /* port/bench/bench.txt: a scenario in lockstep, timed (before the shims: it says if sound may play) */
 #endif
+#ifdef SR2_FREEZE_AUDIT
+    sr2_record_setup();                     /* the audit build records the player's keys (record.c) */
+#endif
     dx6_register();
     /* the sound when played; a bench, like every test run, keeps the
      * oracle's « no audio device » (platform/linux/main.c does the same) */

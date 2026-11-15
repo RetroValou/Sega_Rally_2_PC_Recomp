@@ -302,6 +302,25 @@ int hal_quit_requested(void)
 
 const uint8_t *hal_keyboard(void)
 {
+#ifdef SR2_FREEZE_AUDIT
+    /* a recording (record.c): the pad as the keyboard's default bindings (docs/game/musashi.md:
+     * LEFT / RIGHT steer, X accelerator, C brake, UP / DOWN the gears and the menus, V the view,
+     * RETURN select or pause, ESCAPE back), so the keys replay on the PC */
+    if (getenv("SR2H_RECORD")) {
+        const unsigned b = pad.buttons & ~pad_hidden;
+        memset(keys, 0, sizeof keys);
+        keys[0xcb] = (b & SCE_CTRL_LEFT) || pad.lx < 64 ? 0x80 : 0;
+        keys[0xcd] = (b & SCE_CTRL_RIGHT) || pad.lx > 192 ? 0x80 : 0;
+        keys[0xc8] = b & SCE_CTRL_UP ? 0x80 : 0;
+        keys[0xd0] = b & SCE_CTRL_DOWN ? 0x80 : 0;
+        keys[0x2d] = b & SCE_CTRL_RTRIGGER ? 0x80 : 0;
+        keys[0x2e] = b & SCE_CTRL_LTRIGGER ? 0x80 : 0;
+        keys[0x1c] = b & (SCE_CTRL_CROSS | SCE_CTRL_START) ? 0x80 : 0;
+        keys[0x01] = b & SCE_CTRL_CIRCLE ? 0x80 : 0;
+        keys[0x2f] = b & SCE_CTRL_TRIANGLE ? 0x80 : 0;
+    }
+#endif
+    sr2_harness_live_keys(keys);
     const uint8_t *scripted = sr2_harness_keys();
     if (scripted)
         return scripted;
