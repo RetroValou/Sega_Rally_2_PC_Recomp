@@ -136,6 +136,9 @@ yet », and no platform beyond the Vita is a declared target.
   The recording's pause fixed (no steps in a pause: the keys go straight to the game then; START unmapped).
   Course 11's colour writer exe 0x4579d0 (an object's colour cap) a fade notice (85/100), found by replaying
   the owner's recording (#!put lines are read in the top scenario only: a truncated one repeats it).
+  Screen-wide stretched polygons for a frame on the console when it lags (catch-up frames, with the
+  opponents): not the freeze (the audit sees no shape change); draw_guard=1 (fast builds) checks every
+  draw's vertices; none in lockstep on the PC, a catch-up run (SR2_PACE_SIM) under way. TODO: the fog's reach.
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).

@@ -1,0 +1,5 @@
+# champ10_1 on the real clock with a slow machine (SR2_PACE_SIM): the catch-up frames (2026-11-15: the console's
+# screen-wide polygons come when it lags, with the opponents)
+include ../champ10_1.txt
+clock real
+21800 quit

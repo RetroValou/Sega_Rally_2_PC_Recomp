@@ -168,6 +168,13 @@ cost draws.
 
 ## Ideas (owner, 2026-11-14; not started)
 
+- **The fog does not reach far enough** (owner, 2026-11-15, on the console): far polygons pop in at
+  the back in their normal colour, then turn white in the fog, then come in little by little; an
+  object appearing at the drawing distance should already be wholly fogged. Leads: our fog end too
+  far (depth against distance, Direct3D 6's fog table converted), a draw path that does not pass
+  the fog when an object first appears (newly frozen, GPU-lit), vitaGL's fog against the PC's, or
+  the original's own behaviour. First: the same view in the original under Wine, our exact build
+  and the console's fast build (fog_start/fog_end of hal_draw_state logged for those draws).
 - **The PS Vita's on-screen keyboard where the game asks for text** (owner, 2026-11-15): the
   replay save's name (and any other name entry) cannot be typed on the console, so a replay saved
   there takes the default name and overwrote SALU.SR2. The system's IME dialog

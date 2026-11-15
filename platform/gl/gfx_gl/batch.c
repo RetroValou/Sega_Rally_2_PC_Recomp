@@ -71,6 +71,7 @@ static unsigned long merged_in, merged_out, merged_runs, merged_in_place;
 
 static void draw_held(const held_draw *h)
 {
+    draw_guard("held", &h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
     draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
 }
 
@@ -107,6 +108,7 @@ static int draw_joined(int k, int e, int nv, int ni)
         ai += ix ? h->ni : h->nv;
         at += h->nv;
     }
+    draw_guard("merged", &held[k].s, HAL_TRIANGLES, mv, nv, mi, ni);
     draw_now(&held[k].s, HAL_TRIANGLES, mv, nv, mi, ni);
     merged_in += (unsigned long)(e - k), merged_out++, merged_in_place += (unsigned long)in_place;
     if (!(++merged_runs & 4095))
@@ -160,6 +162,7 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
 
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
+    draw_guard("in", s, prim, v, nv, idx, ni);
     const int own = v && v == own_space;    /* written by d3d.c straight into held_v (held_space) */
     own_space = NULL;
     /* an opaque draw lit by the GPU (cars, crowd: its lighting is d3d.c's one static

@@ -769,6 +769,7 @@ static void draw_run(const void *data)
         WORK_R_ADD(WR_CONV_KEPT_VERTS, j->nv);
         PROF_END(PROF_B_XFORM, t_xform);
         PROF_DRAW(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
+        sr2_draw_src = 1u | 4u | (j->light ? 8u : 0u) | (on_gpu ? 16u : 0u);
         PROF_BEGIN(t_cdraw);
         hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
         PROF_END(PROF_B_DRAW, t_cdraw);
@@ -845,6 +846,9 @@ drawn:
 #endif
     PROF_END(PROF_B_XFORM, t_xform);
     PROF_DRAW(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
+#ifdef SR2_FAST_INACCURACY
+    sr2_draw_src = (j->gen ? 2u : 0u) | (j->fz_mode ? 4u : 0u) | (j->light ? 8u : 0u) | (on_gpu ? 16u : 0u) | (j->fd_apply ? 32u : 0u);
+#endif
     PROF_BEGIN(t_draw);
     hal_gfx_draw(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);
     PROF_END(PROF_B_DRAW, t_draw);

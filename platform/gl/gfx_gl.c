@@ -790,6 +790,54 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         p_glDisableVertexAttribArray(A_NRM);
 }
 
+#ifdef SR2_FAST_INACCURACY
+/* `draw_guard=1` (hal.h sr2_draw_src): each draw's vertices checked before they go to GL, where
+ * d3d hands them (« in »), after a merge (« merged ») and as a held draw (« held »): a position
+ * not a number or infinite, beyond 1e6 (1e5 pixels for pretransformed ones), a negative rhw, an
+ * index past the vertices; at most 300 lines in the log */
+uint32_t sr2_draw_src;
+static int guard_on(void)
+{
+    static int on = -1;
+    if (on < 0) {
+        on = hal_option("draw_guard", 0) != 0;
+        if (on)
+            fprintf(stderr, "[guard] draw_guard=1: every draw's vertices checked\n");
+    }
+    return on;
+}
+static void draw_guard(const char *where, const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+{
+    static unsigned said;
+    if (!guard_on() || !v || said >= 300)
+        return;
+    const size_t stride = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
+    const float lim = s->xform == 2 ? 1e5f : 1e6f;
+    const char *why = NULL;
+    int at = -1;
+    for (int i = 0; i < nv && !why; i++) {
+        const hal_vertex *p = (const hal_vertex *)(const void *)((const uint8_t *)v + (size_t)i * stride);
+        const float a[4] = { p->x, p->y, p->z, p->w };
+        for (int k = 0; k < 4 && !why; k++)
+            if (a[k] != a[k] || a[k] > 1e30f || a[k] < -1e30f)
+                why = "not a number or infinite", at = i;
+        if (!why && (p->x > lim || p->x < -lim || p->y > lim || p->y < -lim))
+            why = "beyond the limit", at = i;
+        if (!why && s->xform == 2 && p->w < 0)
+            why = "negative rhw", at = i;
+    }
+    for (int t = 0; idx && t < ni && !why; t++)
+        if (idx[t] >= nv)
+            why = "index past the vertices", at = t;
+    if (!why)
+        return;
+    said++;
+    const hal_vertex *p = (const hal_vertex *)(const void *)((const uint8_t *)v + (size_t)(at < nv ? at : 0) * stride);
+    fprintf(stderr, "[guard] %s: %s at %d: prim %d, %d vertices, %d indices, xform %u, light %d, source 0x%x, texture %u; vertex %g %g %g %g\n",
+            where, why, at, prim, nv, ni, (unsigned)s->xform, s->light != NULL, sr2_draw_src, (unsigned)s->texture, p->x, p->y, p->z, p->w);
+}
+#endif
+
 #include "gfx_gl/batch.c"
 
 

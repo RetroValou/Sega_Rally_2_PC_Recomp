@@ -111,6 +111,11 @@ typedef struct {
     float xr[4][4], xfog[4], xtl[4];
     const struct hal_light *light;      /* the colours made by the GPU (below), or NULL */
 } hal_draw_state;
+/* `draw_guard=1` (fast builds, a diagnostic; owner 2026-11-15: screen-wide stretched polygons
+ * for a frame on the console): where src/dx6 made the next hal_gfx_draw's vertices, as bits:
+ * 1 a frozen mesh's kept conversion, 2 made on the render thread (d3d_draw_gen), 4 a frozen
+ * mesh (any mode), 8 lit by deferred lighting, 16 lit by the GPU, 32 a fade made in the copy */
+extern uint32_t sr2_draw_src;
 
 /* MGameGL's vertex lighting made by the GPU (fast-inaccuracy builds, the
  * `light_shader` option; src/hle/MGameGL/lighting.c's routines 0x1000c5f0 and
