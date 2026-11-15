@@ -13,7 +13,20 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    console): the shader's NaN guards (d80f007) and the crowd's batch made natively (5228bef);
    study/wip.md, study/log/2026-11-15.md. Left, only if it matters elsewhere: which of our paths
    misread MGameGL's array [+0x12920] ❓.
-2. **The scenery's chain short-circuited on core 0** (study/wip.md « The scenery's chain
+2. **The scenery's chain short-circuited on core 0** — **where it stopped (2026-11-15 night,
+   e131d0b; owner: stop, credits)**: done (a) the town's call-graph profile (0x46cfc0 ≤ ~7.5 % of core
+   0 there); (b) the item chain's write set measured (WSET=1 study build, platform/linux/wset.c):
+   ~42 words of « last item » state and counters, no RNG (study/wip.md); (c) 0x1000b520 read: the
+   point lights chosen per mesh, every light's flag rewritten at each call. **Next, in order:**
+   (1) prove every reader of the light flags / [MGameGL+0x12958] calls 0x1000b520 for its own mesh
+   first (else a skipped item changes the next lit draw's lights); (2) a replay record per item
+   (the final values of the write set, the counters as deltas, its draws' headers) with a verify
+   mode running the full chain and comparing (as crowd_verify); (3) the skip in 0x46cfc0 when the
+   item, its matrix, material, texture and frozen meshes are unchanged since its record; (4) traces,
+   shots, then a console bench against the baseline below. **Baseline bench on the card**
+   (2026-11-15): sr2_bench_champ.vpk ae2615d0 (diagnostics bench, e131d0b, champ10_1 in
+   port/bench): the owner runs it; read with `vita_bench.py report` against run58.
+   Earlier notes: (study/wip.md « The scenery's chain
    short-circuited »): the town's call-graph profile is done (0x46cfc0 ~7.5 % of core 0 there,
    build/perf_wrap_step.sh); next what the skipped calls write
    (the current material and texture, MGameGL's globals), then the cache, the traces, a bench.

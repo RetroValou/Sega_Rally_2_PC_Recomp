@@ -182,6 +182,8 @@ yet », and no platform beyond the Vita is a declared target.
   ~42 words of « last item » state and counters (study/wip.md); 0x1000b520 = the lights chosen per
   mesh (rewrites every light flag: dead if every reader is preceded by its own call, to prove);
   next the replay record and its verify.
+  Stopped there (owner, credits). On the card: sr2_bench_champ.vpk ae2615d0 (champ10_1 baseline bench,
+  e131d0b; bench.txt = champ10_1; options.txt's ieee_fp line removed). Next: TODO.md NEXT 2 (1)-(4).
   On the card (5228bef): sr2_crowd.vpk 214df151 (release), sr2_bench_crowd.vpk f6f0dfd9 (bench app,
   replays run3 = year 4; options.txt carries ieee_fp=0 for it, to remove after).
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),
