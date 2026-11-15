@@ -32,6 +32,19 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    run59, its trace equal to run58's over every step: RunFast is now the fast builds' default
    (owner). Left against run58: +1.4 % (the NaN draw check, PCR-45's range tests, the crowd batch:
    not separated).
+   **The lit items too (owner, 2026-11-15): skip everything but the light.** ~80 % of the town's
+   items at night are lit, so most of the gain is theirs (estimate 🔶: ~0.8-1 ms a town frame,
+   frames over 16.67 ms ~5 % → 2-3 %, against ~0.3 ms for the unlit ones alone). For a frozen lit
+   item: replay its draws' headers (mesh_draw and d3d_draw skipped) and keep the light: its choice of
+   lamps (0x1000b520) and the lighting snapshot sent with the replayed draw; a static item under
+   static lamps keeps the same choice, so only moving lights (headlights? ❓) would be tested again.
+   **Owner's order: first the lighting and light functions as Game HLE, to understand them, before
+   touching the frozen skip**: 0x1000b520 (the lamps chosen per mesh, its +0x108 reach test), the
+   light manager's methods that place and switch the lamps (who writes the 64-byte lights at
+   [MGameGL+0x12964] and their count +0x1295c; which lights move), the lighting kinds already
+   read (docs/game/hle/MGameGL/lighting.md: 0x1000c2d0, c5f0, c700, c850, c870, cce0), and every
+   reader of the lights' flags and [MGameGL+0x12958] (step (1) above). Each with its spec in
+   docs/game/hle/MGameGL/, its check (GAMEHLE=check) and the traces, as the other routines.
    Earlier notes: (study/wip.md « The scenery's chain
    short-circuited »): the town's call-graph profile is done (0x46cfc0 ~7.5 % of core 0 there,
    build/perf_wrap_step.sh); next what the skipped calls write
