@@ -9,21 +9,13 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
-1. ~~The console's flashes and screen-wide polygons~~ **solved** (2026-11-15 evening, owner):
-   the flashes by the shader guards (d80f007), the crowd's broken polygons and flicker by its batch
-   made natively (5228bef, study/wip.md). Left: which path misread MGameGL's array (❓, only if it
-   matters elsewhere). Earlier notes:
-   (2026-11-15, study/log/2026-11-15.md). The audit run5 read: one `[guard]` line (a 2D draw
-   with NaN at a change of screen), no unknown vertex writer (year 4's Riviera change, step
-   16925 of run3, is « known » in run5). The owner's lead: a lighting jump (Riviera's barriers at
-   night, textures suddenly dark). Fixed in the shader (`inversesqrt(max(d2, 1e-20))`, the fog's
-   zero range): release 6d28e5e5 on the card (sr2.vpk). Then the second, sr2_v2.vpk a3b7cc59 (d80f007: PCR-45, the Vita's FPSCR
-   in IEEE mode, NaN draws not drawn): a race of Riviera at night and year 2's first snow; sr2.log's
-   `[cores]` lines give the old FPSCR. If the flashes stay: `light_shader=0` (all on the CPU), then
-   `merge_draws=0`, `vis_defer=0` one at a time.
+1. ~~The console's flashes and the crowd's broken polygons~~ **solved** (2026-11-15, owner on the
+   console): the shader's NaN guards (d80f007) and the crowd's batch made natively (5228bef);
+   study/wip.md, study/log/2026-11-15.md. Left, only if it matters elsewhere: which of our paths
+   misread MGameGL's array [+0x12920] ❓.
 2. **The scenery's chain short-circuited on core 0** (study/wip.md « The scenery's chain
-   short-circuited »): the perf profile with call graph on the town first (build/linux_perf2,
-   build/perf_wrap_cg.sh; the last run gave nothing usable), then what the skipped calls write
+   short-circuited »): the town's call-graph profile is done (0x46cfc0 ~7.5 % of core 0 there,
+   build/perf_wrap_step.sh); next what the skipped calls write
    (the current material and texture, MGameGL's globals), then the cache, the traces, a bench.
    `lit_direct` already skips mesh_draw's copy for lit draws (step (b) was done).
 3. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit): the same view in the original, the exact build and the
