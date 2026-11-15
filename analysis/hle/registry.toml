@@ -1317,6 +1317,60 @@ weight   = "console run41: 0.1-0.18 ms a town frame, 0.57 in race 3's first wind
 gain     = "PC instructions within the noise; console run50 vs run49: core 0's draw within the run-to-run spread (±0.15 ms), no measurable gain, not slower"
 
 [[routine]]
+key      = "exe_4562a0"
+va       = 0x4562a0
+module   = "exe"
+origin   = "game"
+file     = "exe/crowd.c"
+spec     = "exe/grid.md"
+name     = "objects_batch_open"
+what     = "a category's batch opened: the 3D device's +0x68 (MGameGL 0x1000e640); natively, the crowd's kept quads reset"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls MGameGL's open (lifted): device state on core 0"
+declines = "a return slot not the lift's"
+check    = "arcade 11 788, champ10_1 8 200 calls: 0 differ (2026-11-15, traces/cc_*); fast probe, menus, arcade_v2, arcade, SALU, champ10_1 traces and shots = nf_*, gate 1 (traces/cn_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_456f90"
+va       = 0x456f90
+module   = "exe"
+origin   = "game"
+file     = "exe/crowd.c"
+spec     = "exe/grid.md"
+name     = "crowd_stand_draw"
+what     = "a standing person: the sphere test (far 150), the night colour, its billboard quad into MGameGL's batch (+0x70)"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "the native batch (D14, option native_crowd, fast builds): each quad's depth decision and the counters on core 0, a snapshot kept, the quad made on the render thread (d3d_draw_gen_indexed); nothing written in MGameGL's shared vertex array"
+declines = "a return slot not the lift's; the device's methods not found"
+check    = "trace-only: its +0x70 advances MGameGL's batch counters, played twice by the check (arcade 101 591 of 190 699 calls, the kept quads; champ10_1 28 155 of 54 806; 2026-11-15, traces/cc_*); crowd_verify 0 differ over 305 152 quads (arcade_v2 to 21200) and 214 016 (champ10_1), traces/cv_*; fast traces and shots = nf_*, gate 1 (traces/cn_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_456710"
+va       = 0x456710
+module   = "exe"
+origin   = "game"
+file     = "exe/crowd.c"
+spec     = "exe/grid.md"
+name     = "objects_batch_draw"
+what     = "a category's batch drawn: the 3D device's +0x6c (MGameGL 0x1000e6c0); natively, the crowd's quads made on the render thread"
+inlines  = []
+kernel   = ""
+core     = 1
+core_why = "with only native crowd quads in the batch: MGameD3D's draw path left as its routine leaves memory, d3d_draw_gen_indexed; else the kept quads written into their slots and the lifted draw"
+declines = "a return slot not the lift's"
+check    = "trace-only: its +0x6c draws (MGameD3D's counters), played twice by the check (arcade 5 397 of 11 788, the batches with vertices; 2026-11-15, traces/cc_*); fast traces and shots = nf_*, gate 1 (traces/cn_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
 key      = "exe_458db0"
 va       = 0x458db0
 module   = "exe"

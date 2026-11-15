@@ -34,6 +34,7 @@
 #include "exe/bg.c"
 #include "exe/crt.c"
 #include "exe/grid.c"
+#include "exe/crowd.c"
 #include "exe/objects.c"
 #include "exe/fade.c"
 #include "exe/sprites.c"
@@ -56,6 +57,9 @@ static const hle_entry hle_table[] = {
     {0x00452570u, hle_452570, sub_00452570},
     {0x00454360u, hle_454360, sub_00454360},
     {0x00454500u, hle_454500, sub_00454500},
+    {0x004562A0u, hle_4562a0, sub_004562A0},
+    {0x00456710u, hle_456710, sub_00456710},
+    {0x00456F90u, hle_456f90, sub_00456F90},
     {0x004547B0u, hle_4547b0, sub_004547B0},
     {0x0045D4A0u, hle_45d4a0, sub_0045D4A0},
     {0x00488A77u, hle_488a77, sub_00488A77},

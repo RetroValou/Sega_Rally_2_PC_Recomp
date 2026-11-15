@@ -607,6 +607,23 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         gc.vp[0] = ox, gc.vp[1] = oy, gc.vp[2] = (int)tw, gc.vp[3] = (int)th;
     }
     int sc[4] = { s->vp_x + ox, (int)th - s->vp_y - s->vp_h + oy, s->vp_w, s->vp_h };
+    {
+        /* the game's viewport can reach past the picture (the wide patch's 4:3 menus: above its
+         * top); the scissor cut to the picture first, the same pixels in GL, because vitaGL
+         * converts a region past its framebuffer's edge two ways (its stencil mask and its tile
+         * clip) that then disagree: a band cut off the top of SELECT YEAR / GAME / CAR at
+         * 720x540 on the console (owner, 2026-11-15) */
+        const int x0 = sc[0] > ox ? sc[0] : ox, y0 = sc[1] > oy ? sc[1] : oy;
+        const int x1 = sc[0] + sc[2] < ox + (int)tw ? sc[0] + sc[2] : ox + (int)tw;
+        const int y1 = sc[1] + sc[3] < oy + (int)th ? sc[1] + sc[3] : oy + (int)th;
+        if (x0 != sc[0] || y0 != sc[1] || x1 != sc[0] + sc[2] || y1 != sc[1] + sc[3]) {
+            static unsigned said;
+            if (said < 8 && said++ < 8)
+                fprintf(stderr, "[gfx] a viewport past the picture (%d %d %d %d, picture %ux%u): the scissor cut to it\n",
+                        s->vp_x, s->vp_y, s->vp_w, s->vp_h, tw, th);
+            sc[0] = x0, sc[1] = y0, sc[2] = x1 > x0 ? x1 - x0 : 0, sc[3] = y1 > y0 ? y1 - y0 : 0;
+        }
+    }
     if (PROF_ABL(PROF_ABL_TINY))
         sc[0] = sc[1] = 0, sc[2] = sc[3] = 1;
     if (full || memcmp(sc, gc.sc, sizeof sc)) {

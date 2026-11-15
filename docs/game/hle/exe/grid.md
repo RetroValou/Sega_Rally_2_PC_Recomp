@@ -80,3 +80,50 @@ the builders' xmm registers and frames, the draw path's stack slots.
 all but the reserved word): arcade 3 840 batches, 557 833 quads, champ10_1 4 608 batches, 642 369
 quads, 0 differ (traces/g1v_*); native: probe, menus, arcade, SALU, champ10_1 traces and shots
 identical to lf_*/lw_champ10_1, gate 1 (traces/g1f_*).
+
+## The standing crowd's batch (2026-11-15): `exe:0x4562a0`, `exe:0x456f90`, `exe:0x456710`
+
+What they compute (✅ read on the patched exe, 2026-11-15; the category loop in exe 0x47b610):
+the race frame's object categories are drawn by 0x47b610 (« the 12 category lists »): per
+category, its first object's +0x14, +0x20 (an argument), then every active object's +0x18, then
+the first object's +0x1c. The standing crowd (`hito.mot`, pool 5, vtable 0x49d6ac) and five
+other classes (vtables 0x49d5b0, 0x49d61c, 0x49d780, 0x49d7ec, 0x49d9f8: their slots +0x14 and
++0x1c) share +0x14 and +0x1c:
+- **`exe:0x4562a0`** (ecx an object) plain `ret`: the 3D device ([0x50b114]) +0x68 — MGameGL's
+  batch opened (0x1000e640: counters 0, the cursor [BASE+0x12c10] to the array [BASE+0x12920],
+  the device's +0x124, +0x94 (FVF 0x1e2, 8), +0x148).
+- **`exe:0x456f90`** (ecx a standing person) plain `ret`, the standing crowd's +0x18: the
+  device's +0x100 on the sphere at +0xa0 with far 150.0; visible: 0x4812c0 (ecx [0x50afd8]); when
+  that answers, +0x94 = [[0x50b108]+0x10] | 0xff000000 (the night colour of the race block); then
+  the device's +0x70 (model = the object's +0x90, sphere = its +0xc): one billboard quad into the
+  batch (0x1000e710 → 0x1000e500's decision and builder, then the counters: cursor +0x80,
+  vertices +4, indices +6). esi pushed and popped.
+- **`exe:0x456710`** (ecx an object) plain `ret`: the device's +0x6c — the batch drawn
+  (0x1000e6c0: with vertices, the device's +0xc4 = MGameD3D 0x10005170 with [BASE+0x12920], the
+  vertex count, [BASE+0x12908], the index count).
+
+The standing crowd's spheres have no size (the word +0xc of the sphere is 0) and the model's flag
+0x2 (bit 1 clear): 0x1000e500 takes **0x1000e430** (✅ read 2026-11-15): each corner c of the
+model's 16-float template T gives the position `(T[4c] sx + p0, T[4c+1] sy + p1, p2, p3)` (SSE
+single products and sums; (sx, sy) the scale at [BASE+0x128fc], p the position at
+[[BASE+0x11460]]), the colours +4 and +8, the uv `(T[4c+2], T[4c+3])`; no turn. (0x1000e370, the
+sizeless builder with flag 1, is not taken natively.)
+
+So each standing person is one 2D quad of a batch that lives in MGameGL's vertex array
+[BASE+0x12920], the same array MGameGL's lighting writes its output to.
+
+**Natively** (fast builds, D14, option `native_crowd`, on by default): the same calls on the
+game's thread (open, the sphere test, 0x4812c0, the colour), but each quad's decision (0x1000e500's
+depth test, as the grid pass: `gq_place`) and its counters made there and a snapshot kept (the
+position, the model's template, colours and kind, the scale and the size's turn pair); the batch
+drawn by `d3d_draw_gen_indexed` with MGameD3D's draw path left as its routine leaves memory (as
+the grid pass), the quads made on the render thread: nothing written in the shared array. A case
+it leaves (a zero size, the limit, an item added by the lifted +0x70 in the same batch, the draw
+path not in its state) writes the kept quads into their slots and lets the lifted draw run.
+Option `crowd_verify` (1): the lifted path runs, each lifted quad compared with the generator's.
+
+**Proof** (2026-11-15): crowd_verify 0 differ over 305 152 quads (arcade_v2 to step 21200) and
+214 016 (champ10_1) (traces/cv_*); native: probe, menus, arcade_v2, arcade, SALU, champ10_1
+traces and shots identical to the fast baselines nf_*, gate 1 24/24 (traces/cn_*); every crowd
+batch drawn natively there. GAMEHLE=check: 0x4562a0 0 differ; 0x456f90 and 0x456710 trace-only
+(their callees' counters run twice by the check, as the object loops').

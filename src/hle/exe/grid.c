@@ -215,11 +215,11 @@ static int gq_bases(uint32_t v3)
     return 1;
 }
 
-/* MGameGL 0x1000e500's decision for (model, sphere), its position written as it writes it;
- * 1 kept (the position snapshot), 0 refused, -1 a case left to the lifted code */
-static int gq_item(uint32_t model, uint32_t sph)
+/* MGameGL 0x1000e500's depth decision for (model, sphere) in the module at B, its position
+ * written as it writes it ([B+0x12c20]); 1 kept, 0 refused (shared with exe/crowd.c) */
+static int gq_place(uint32_t B, uint32_t model, uint32_t sph)
 {
-    const uint32_t B = gq.glb, P = B + 0x12C20u;
+    const uint32_t P = B + 0x12C20u;
     if (MEM32(model + 0xC) & 0x100) {
         MEM32(P) = MEM32(sph), MEM32(P + 4) = MEM32(sph + 4), MEM32(P + 8) = MEM32(sph + 8);
     } else {
@@ -235,7 +235,15 @@ static int gq_item(uint32_t model, uint32_t sph)
         memcpy((void *)ADDR(P), r, 16);
     }
     const float z = hle_f32(P + 8);
-    if (z > hle_f32(B + 0x128F4u) || !(z >= hle_f32(B + 0x128F8u)))
+    return !(z > hle_f32(B + 0x128F4u) || !(z >= hle_f32(B + 0x128F8u)));
+}
+
+/* MGameGL 0x1000e500's decision for (model, sphere), its position written as it writes it;
+ * 1 kept (the position snapshot), 0 refused, -1 a case left to the lifted code */
+static int gq_item(uint32_t model, uint32_t sph)
+{
+    const uint32_t B = gq.glb;
+    if (!gq_place(B, model, sph))
         return 0;
     const uint32_t w = MEM32(sph + 0xC);
     if (!(w & 0x7FFFFFFFu))
