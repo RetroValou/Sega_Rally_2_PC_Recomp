@@ -165,6 +165,15 @@ unlit, 13 176 others): only ~42 words, all « the last item drawn » state or co
   +0x2d64-2d70 (the draw counter and two words).
 (The 64 bytes at 0x103ffd74 were 0x46cfc0's own argument slots below esp: dead; the tool now
 excludes from the calls' esp down.) Nothing else, no RNG.
+**0x1000b520 ✅ (read 2026-11-15): the point lights chosen for a mesh.** (this = the mesh, a second
+argument) stdcall 8: with lights ([BASE+0x1295c] not 0): [BASE+0x12958] = 0, mesh+0x14 = 1; for each
+light (64 bytes from [BASE+0x12964]) the device's +0x108 (its reach for this mesh, x87) compared
+with the float at BASE+0x14dc4: in reach, the light's +0x1c &= 0xffffff (on), [BASE+0x12958]++,
+mesh+0x14 = 0; else +0x1c |= 0x80000000 (off). Without lights: mesh+0x14 = 0x80004005. So every
+call rewrites **every** light's on bit and the count: what a skipped item leaves there is dead if
+each reader of those words (the lighting loop 0x1000cce0 and its light snapshot, any other) has a
+call of 0x1000b520 for its own mesh before it ❓ (to prove: who calls 0x1000b520, and that no
+reader goes without it).
 **Plan:** (1) what 0x1000b520's array is, and which of those words anything reads before they are
 written again; (2) a replay record per item (the final values of those words, the counters as
 deltas, the draw jobs' headers) with a verify mode that runs the full chain and compares, as
