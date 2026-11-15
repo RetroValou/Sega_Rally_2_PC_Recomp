@@ -81,6 +81,15 @@ and course 11 (22 vertices, 36 indices, frame 57991, ~1 900 frames in; year 4's 
 0x4811e0's (its three branches are covered). To find: a replay of those races saved on the
 console (the game writes .SR2 there), played on the PC under the audit and gdb.
 
+**The console's one-frame glitches (owner, 2026-11-15):** nonsense polygons for one frame and the
+crowd flickering, on some courses (year 2's first snow), in the release and the audit packages and
+before today. The audit's check found nothing there: not the freeze's copies. With `static_vbo=0`,
+`merge_draws=0`, `vis_defer=0` together the polygons are gone, the crowd still flickers (the owner
+remembers the Dreamcast version flickering: maybe the game's own). Next: which of the three (one at
+a time, static_vbo first: a GPU buffer replaced while the GPU still draws from it).
+The owner's first replay saved on the console (it overwrote SALU.SR2 there, no name entry; the
+original put back): games/Replays/vita_2026-11-15_1.SR2.
+
 ## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
 
 **Goal:** a frozen course item (the scene pass 0x46cfc0) no longer run through the game's chain

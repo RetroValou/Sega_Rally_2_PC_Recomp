@@ -168,6 +168,10 @@ cost draws.
 
 ## Ideas (owner, 2026-11-14; not started)
 
+- **The PS Vita's on-screen keyboard where the game asks for text** (owner, 2026-11-15): the
+  replay save's name (and any other name entry) cannot be typed on the console, so a replay saved
+  there takes the default name and overwrote SALU.SR2. The system's IME dialog
+  (sceImeDialog) opened when the game's text entry starts, its result fed as key presses.
 - **The frozen copies' raw bytes freed once converted** (memory only, no speed): since the per-frame
   check is off (2026-11-15) the raw copy serves only to convert again when a fade or the sky
   recolours a mesh, and to rebuild a dropped GPU buffer; kept for the recoloured meshes only it

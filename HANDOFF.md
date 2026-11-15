@@ -124,6 +124,8 @@ yet », and no platform beyond the Vita is a declared target.
   mesh_draw's copy for frozen lit draws, then the chain short-circuit (scenery and lit objects).
   The podium's champagne drops (Champagn 0x10004cb0) a fade notice (84/100): PC audit 0 changes, colours included.
   Owner's Vita audit years 2-4: 2 unknown colour writers left (course 3 year 3, course 11 year 4): replays asked.
+  Console one-frame nonsense polygons gone with static_vbo=0 + merge_draws=0 + vis_defer=0 (bisect next);
+  the crowd's flicker stays (maybe the game's own). TODO: the Vita's keyboard for text entry.
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
