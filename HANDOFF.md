@@ -118,6 +118,7 @@ yet », and no platform beyond the Vita is a declared target.
   fz_check=1 brings it back, the audit build keeps it): the sky's colours (exe 0x480460, 0x480790,
   0x480c60, 83/100) found by the shots with the check off. Next: the owner's bench and audit on the
   console, then a frozen course item's chain short-circuited (core 0, Riviera).
+  TODO idea: the frozen copies' raw bytes freed once converted (~3-5 MB RAM a course; not needed now).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).

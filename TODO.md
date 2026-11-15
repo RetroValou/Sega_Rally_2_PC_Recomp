@@ -168,6 +168,11 @@ cost draws.
 
 ## Ideas (owner, 2026-11-14; not started)
 
+- **The frozen copies' raw bytes freed once converted** (memory only, no speed): since the per-frame
+  check is off (2026-11-15) the raw copy serves only to convert again when a fade or the sky
+  recolours a mesh, and to rebuild a dropped GPU buffer; kept for the recoloured meshes only it
+  would save ~3-5 MB of RAM a course (champ10_1 on the PC: up to 1 513 frozen, 4.9 MB kept). Not
+  needed today (the console's log: ~60 of 97 MB RAM free); for when RAM runs short.
 - **A frozen course item's whole chain short-circuited** (core 0's largest lever, ~1-1.5 ms a dense
   frame 🔶; after the call path). The scene pass (0x47bed0, 0x46cfc0, 0x47b610: Game HLE) makes about
   half the draws, ~80 % of them frozen, yet the game's code still runs each item's device methods,
