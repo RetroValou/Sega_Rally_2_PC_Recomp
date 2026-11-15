@@ -95,7 +95,8 @@ def pack(args) -> int:
             if "/" in dest or "\\" in dest:
                 sys.exit(f"#!put {dest}: only files at the game folder's top are supported")
             shutil.copy2(ROOT / src, PACK / "files" / dest)
-            files.append(dest)
+            if dest not in files:              # a #!put over a pristine file (the save): listed once,
+                files.append(dest)             # or bench.c would set the player's file aside twice
     name = scen.stem
     rel = scen.relative_to(base).as_posix()
     (PACK / "bench.txt").write_text(f"scenario port/bench/{rel}\nout port/bench/out_{name}\n"

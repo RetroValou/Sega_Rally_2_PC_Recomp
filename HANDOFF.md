@@ -161,6 +161,11 @@ yet », and no platform beyond the Vita is a declared target.
   docs/issues.md « Corrections »); today the smooth catch-up (catchup=2 its default; CORRECTED=0: 1).
   The crowd's deformation (owner: only the crowd, Riviera too): oracle vs exact vs fast town shots
   under way (traces/or_town, ex_town, ls_town1fix) to tell whether the original has it.
+  Town window 18000-18400: no crowd deformation on the PC (fast vs exact: edge pixels only).
+  The console's game thread ran in RunFast (FPSCR 0x03000000) before d80f007; `ieee_fp=0` keeps it.
+  A self-running year-4 diagnostic (owner): run3 as scenario study/vita_run3 in the bench folder
+  on the card (bench pack fixed: a #!put file listed once), the diagnostics bench package building.
+  PC replay of run3 with Riviera shots every 3 steps: traces/rf_run3 (fast), rx_run3 (exact).
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),
   sr2.vpk 86366dfb (release), sr2_bench.vpk abd13d9c. The order to follow: TODO.md « NEXT — from 2026-11-15 » (the short-circuit before the fog).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then

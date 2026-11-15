@@ -261,8 +261,12 @@ cost draws.
         -1.0 (tune if asked), the textures' edges (`uv_clamp`, `ckey_fix`).
   - [ ] The menu logo's lines: not explained; a START+SELECT screenshot
         (ux0:data/sr2/port/screenshots/) is needed.
-  - [ ] SELECT GAME / SELECT CAR titles cut at the top at 720x540 (owner); not
-        reproduced on Linux; a screenshot and sr2.log would tell.
+  - [ ] SELECT GAME / SELECT CAR / SELECT YEAR titles cut at the top at 720x540 (owner); not
+        reproduced on Linux started at 720x540. The owner's screenshot of 2026-11-15 (SELECT YEAR,
+        cut straight across the text at y≈45 of 544) came after a switch 960x544 → 720x540 in
+        OPTIONS during the run (sr2.log « the picture at 720x540 » at frame ~77300): a value made
+        for the first size and not made again? To check: the console restarted at 720x540 (cut or
+        not), then Linux with a size change in the run.
   - [ ] Options → Device Settings with the console's pad (fixed on Linux, 2026-11-02);
         not run on the console.
   - [ ] Each options.txt switch's gain on the console (`defer_light`,

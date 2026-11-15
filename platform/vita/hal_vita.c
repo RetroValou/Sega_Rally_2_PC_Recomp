@@ -141,6 +141,12 @@ static void shot_take(void)
     do                                  /* the next free number (the folder is emptied at start) */
         snprintf(j->path, sizeof j->path, SHOT_DIR "/shot_%04u.bmp", ++n);
     while (sceIoGetstat(j->path, &st) >= 0 && n < 9999);
+    {
+        void sr2h_note(const char *what);       /* harness.c: events.txt at this step (a recording) */
+        char note[128];
+        snprintf(note, sizeof note, "vita screenshot %s", j->path);
+        sr2h_note(note);
+    }
     pthread_t t;
     if (pthread_create(&t, NULL, shot_write, j) == 0)
         pthread_detach(t);

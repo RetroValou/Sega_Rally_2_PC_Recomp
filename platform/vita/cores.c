@@ -12,6 +12,7 @@
 #include <psp2/kernel/cpu.h>
 #include <psp2/kernel/threadmgr.h>
 #include "vita.h"
+#include "hal.h"
 
 #define CORE_GAME SCE_KERNEL_CPU_MASK_USER_0
 #define CORE_OTHERS SCE_KERNEL_CPU_MASK_USER_2
@@ -30,9 +31,13 @@ struct start {
  * says (d3d.c, cull.c: guarded). FPSCR is per thread: each thread sets its own. Returns the old one. */
 static unsigned ieee_fpscr(void)
 {
+    static int on = -1;                         /* options.txt `ieee_fp=0`: the FPSCR left as the system sets it
+                                                   (a recording made before 2026-11-15 replays in its own mode) */
+    if (on < 0)
+        on = hal_option("ieee_fp", 1) != 0;
     unsigned v;
     __asm__ volatile("vmrs %0, fpscr" : "=r"(v));
-    const unsigned w = v & ~(3u << 24);
+    const unsigned w = on ? v & ~(3u << 24) : v;
     if (w != v)
         __asm__ volatile("vmsr fpscr, %0" : : "r"(w));
     return v;
@@ -70,7 +75,7 @@ void sr2_cores_pin_render(void)
 {
     const unsigned f = ieee_fpscr();
     int r = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), CORE_RENDER);
-    fprintf(stderr, "[cores] render thread on core 1%s (fpscr 0x%08x, FZ DN cleared)\n", r < 0 ? " FAILED" : "", f);
+    fprintf(stderr, "[cores] render thread on core 1%s (fpscr 0x%08x, ieee_fp: FZ DN cleared unless 0)\n", r < 0 ? " FAILED" : "", f);
 }
 
 /* the calling thread (main: the game's) onto core 0 */
@@ -78,6 +83,6 @@ void sr2_cores_pin_game(void)
 {
     const unsigned f = ieee_fpscr();
     int r = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), CORE_GAME);
-    fprintf(stderr, "[cores] game thread on core 0%s; the render thread on core 1, the others on core 2 (fpscr 0x%08x, FZ DN cleared)\n",
+    fprintf(stderr, "[cores] game thread on core 0%s; the render thread on core 1, the others on core 2 (fpscr 0x%08x, ieee_fp: FZ DN cleared unless 0)\n",
             r < 0 ? " FAILED" : "", f);
 }

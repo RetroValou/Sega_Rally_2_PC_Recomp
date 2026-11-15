@@ -74,7 +74,7 @@ reached in a scenario.
 |---|---|---|
 | C's cast of a NaN, infinity or out-of-range double to an integer | x86 gives the x87's « integer indefinite », ARM saturates and makes a NaN 0: a lifted `fistp` could store different values | PCR-45: the x87's indefinite on every host |
 | `rcpss`/`rsqrtss` portable form (`1/x`, `1/sqrt(x)`) | the instructions take a denormal input as zero (an infinity) and flush a denormal result; the plain division does not | PCR-45: the edges kept |
-| VFP flush-to-zero and default NaN (FPSCR FZ, DN) | denormals and NaN payloads differ from x86's SSE and x87 | cleared on every Vita thread (platform/vita/cores.c), the old value logged |
+| VFP flush-to-zero and default NaN (FPSCR FZ, DN) | denormals and NaN payloads differ from x86's SSE and x87. ✅ measured on the console (sr2.log, d80f007): the game's thread started with FPSCR 0x03000000 (RunFast: FZ and DN on), the render thread 0x00000000 | cleared on every Vita thread (platform/vita/cores.c), the old value logged; options.txt `ieee_fp=0` keeps the system's (to replay a recording made before 2026-11-15 in its own mode) |
 | A GPU given a NaN or infinity (a vertex, a lighting or fog term) | undefined: black or white pixels, screen-wide triangles, differently by GPU | the shaders' `inversesqrt` and fog divisions guarded; a fast draw with a NaN/inf position not drawn |
 | The default NaN of an invalid operation (0/0, inf − inf) | negative on x86 (0xFFC00000), positive on ARM (0x7FC00000) | left: only code testing a NaN's sign bit sees it; no cheap fix |
 | NEON flushes denormals whatever FPSCR says | a NEON lane and its scalar twin differ on denormals | the NEON paths take a lane only where none can arise (d3d.c, cull.c) |

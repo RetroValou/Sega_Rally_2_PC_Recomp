@@ -588,6 +588,14 @@ void sr2_harness_play_keys(const uint8_t *keys)
 /* ---- the probe ---- */
 /* a screenshot as the hook takes one: <out>/shot.req names it, run.py grabs
  * the display (the last presented frame) and deletes the file */
+/* a note in events.txt at the current step (the Vita's START+SELECT screenshot, so that a
+ * recording names the step the player saw something at); nothing when no scenario runs */
+void sr2h_note(const char *what)
+{
+    if (active)
+        sr2t_event(&T, "%s", what);
+}
+
 static void take_shot(const char *name)
 {
     char req[600];
