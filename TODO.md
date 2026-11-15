@@ -28,9 +28,10 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    port/bench): **run59 read** (traces/vita_card_2026-11-15b/champ_run59): 12.36 ms a frame against
    run58's 12.01 (+2.9 %: gate +3.9 %, draw +2.5 %), over 16.67 ms 5.4 % against 4.9 %; the traces
    part at step 2546 — expected, the game's thread now computes in IEEE mode (FPSCR was RunFast,
-   d80f007), so the floats differ from there. To separate the cost: the same bench with
-   `ieee_fp=0` in options.txt (denormals flushed again; the Cortex-A9 may take IEEE denormals more
-   slowly) against run59; then the NaN draw check, PCR-45, the crowd batch.
+   d80f007), so the floats differ from there. **run60** (`ieee_fp=0`, RunFast): 12.18 ms, −1.5 % on
+   run59, its trace equal to run58's over every step: RunFast is now the fast builds' default
+   (owner). Left against run58: +1.4 % (the NaN draw check, PCR-45's range tests, the crowd batch:
+   not separated).
    Earlier notes: (study/wip.md « The scenery's chain
    short-circuited »): the town's call-graph profile is done (0x46cfc0 ~7.5 % of core 0 there,
    build/perf_wrap_step.sh); next what the skipped calls write
