@@ -515,11 +515,17 @@ static uint32_t fa_step(void)
 /* the last notices of d3d_vertices_written (game's thread), read by the check (render thread): a
  * change found over a region noticed in the last frames is the known writer's, seen by the check
  * of a draw made before it wrote (the render thread is a frame late) */
-static struct { uint32_t lo, hi, frame; } fa_note[64];
+#define FA_NOTES 1024u                          /* a power of two: a frame's fades fit */
+static struct { uint32_t lo, hi, frame; } fa_note[FA_NOTES];
 static uint32_t fa_note_n;
+static void fa_note_add(uint32_t lo, uint32_t bytes)
+{
+    const uint32_t k = fa_note_n++ & (FA_NOTES - 1);
+    fa_note[k].lo = lo, fa_note[k].frame = fz_frame, fa_note[k].hi = lo + bytes;
+}
 static int fa_noticed(uint32_t lo, uint32_t n)
 {
-    for (uint32_t k = 0; k < 64; k++)
+    for (uint32_t k = 0; k < FA_NOTES; k++)
         if (fa_note[k].hi && lo < fa_note[k].hi && lo + n > fa_note[k].lo && fz_frame - fa_note[k].frame <= 4)
             return 1;
     return 0;
@@ -946,6 +952,10 @@ int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float
     }
     e->v = verts, e->from = from, e->to = to, e->n = n, e->t = t;
     (void)fade_gen(verts, 0, 1, n);            /* a new colour generation for the frozen copies */
+#ifdef SR2_FREEZE_AUDIT
+    fa_note_add(verts, n * 32u);                /* the routine writes the last vertex now: a draw made
+                                                   before it, checked a frame late, sees that (2026-11-15) */
+#endif
     fd_stat.deferred++;
     return 1;
 #else
@@ -969,8 +979,12 @@ void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why)
 void d3d_fade_hint(uint32_t verts, uint32_t n)
 {
 #ifdef SR2_FAST_INACCURACY
-    if (freeze_on() && verts && n)
+    if (freeze_on() && verts && n) {
         (void)fade_gen(verts, 0, 1, n);
+#ifdef SR2_FREEZE_AUDIT
+        fa_note_add(verts, n * 32u);
+#endif
+    }
 #else
     (void)verts, (void)n;
 #endif
@@ -990,10 +1004,7 @@ void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 #ifdef SR2_FAST_INACCURACY
 #ifdef SR2_FREEZE_AUDIT
     FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten (a known writer)\n", fz_frame, bytes, lo);
-    {
-        const uint32_t k = fa_note_n++ & 63;
-        fa_note[k].lo = lo, fa_note[k].frame = fz_frame, fa_note[k].hi = lo + bytes;
-    }
+    fa_note_add(lo, bytes);
 #endif
     hle_memory_freed(lo, bytes);
 #else
@@ -1013,8 +1024,7 @@ void d3d_vertices_mobile(uint32_t v, uint32_t bytes)
 #ifdef SR2_FREEZE_AUDIT
     if (added)
         FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten every step (a known writer)\n", fz_frame, bytes, v);
-    const uint32_t k = fa_note_n++ & 63;        /* its first write may meet a draw made before it */
-    fa_note[k].lo = v, fa_note[k].frame = fz_frame, fa_note[k].hi = v + bytes;
+    fa_note_add(v, bytes);                      /* its first write may meet a draw made before it */
 #else
     (void)added;
 #endif

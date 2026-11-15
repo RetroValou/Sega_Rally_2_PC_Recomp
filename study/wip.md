@@ -99,6 +99,14 @@ replay leaves the console's run) and of the three scenarios: 0 changes. Left: Ri
 (4th race), and five colour changes at step 4122 on the console (before the first race) that the
 PC's replay does not show.
 
+**The owner's year 5 (2026-11-15, vita_run4):** no unknown writer. Its colour-only changes
+(course 4 step 7983: each mesh's last vertex; course 11 step 14265: ~30 meshes whole) appear on the
+PC only with the render thread (SR2_GFX_THREAD=1, as the console): the fades handed over
+(d3d_fade_defer) leave the colours unwritten but the last vertex, which 0x4810b0's shim makes at
+once; the render thread, a frame late, checks a draw made before the fade against guest memory
+already changed. Harmless (the next draw carries the fade); the audit now counts the fades as
+notices (« known colour change »). Steps 4122 of the console's earlier runs are likely the same.
+
 ## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
 
 **Goal:** a frozen course item (the scene pass 0x46cfc0) no longer run through the game's chain

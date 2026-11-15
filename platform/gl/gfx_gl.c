@@ -800,7 +800,11 @@ static int guard_on(void)
 {
     static int on = -1;
     if (on < 0) {
+#ifdef SR2_FREEZE_AUDIT
+        on = hal_option("draw_guard", 1) != 0;  /* the audit build: on (owner, 2026-11-15) */
+#else
         on = hal_option("draw_guard", 0) != 0;
+#endif
         if (on)
             fprintf(stderr, "[guard] draw_guard=1: every draw's vertices checked\n");
     }
