@@ -40,6 +40,9 @@ machine near 60 frames a second flips to 30 on every frame that slips. On the PS
 
 ## The smooth pacing (`catchup=2`)
 
+The default in `--corrected` builds (the default build; owner, 2026-11-15, docs/issues.md
+« Corrections »); `CORRECTED=0` defaults to `catchup=1`, the game's.
+
 The same calls in the same order; only two decisions differ, and they are what a machine of
 another speed would have made the game decide:
 - **debt**: how far the last frame's end fell after the 60 Hz line (`sr2_gate_debt`, under one

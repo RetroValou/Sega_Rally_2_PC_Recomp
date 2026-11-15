@@ -1,7 +1,8 @@
 # Issues: bugs of the original, and Wine vs Windows
 
 Bugs are reproduced by the recompiled build until parity is reached; fixes
-then become toggles, off by default (rules.md, standing rules). Marks as in
+then go behind the build flag `--corrected`, on by default (owner, 2026-11-15;
+« Corrections » below; rules.md, standing rules). Marks as in
 [game/overview.md](game/overview.md).
 
 ## Bugs of the original 🔶
@@ -25,6 +26,22 @@ From the sr2-patcher notes; the patch that fixes each is in brackets.
 | `FindPlayerByIndex` | must return an object even for an empty slot (lobby reads it anyway) |
 | Guest loop without timeout | `0x4402a0` waits for its index forever |
 | Turn arrow on the podium ✅ | the co-driver's red turn sign (the HUD's pace note) stays on screen during the podium after champ10_1's race 2 (steps 22300-22700): in the oracle (the patched game under Wine, traces/kro2_oracle_podium) as in the exact and fast recompiled builds (kre_podium, krn_podium; RMSE 0.002-0.004 against the oracle, its usual noise); seen by the owner on the Vita (2026-11-10). The game's or the patch set's, not found in the notes; reproduced (parity) |
+
+## Corrections (`--corrected`, on by default) ✅
+
+The fixes of the original's own bugs and shortcomings, behind one build flag (owner, 2026-11-15;
+rules.md « Enhancements »): `SR2_CORRECTED`, Linux `make CORRECTED=1` (the default; 0 the
+original's behaviour), the Vita `scripts/build_vita.py --corrected` (the default) or
+`--no-corrected`. Most bugs of the list above are fixed by sr2-patcher in the target itself; what
+is left to fix goes here.
+
+| Correction | What the original does | With `--corrected` | Lockstep (traces, gates) |
+|---|---|---|---|
+| The smooth catch-up (pacing, platform/common/harness.c, src/hle/exe/gate.c) | a frame a little late costs a drawn picture: up to 4 steps run without drawing, then a wait for the next 1/60 s (the 30 fps flicker) | `catchup=2` by default: the frames' ends kept on the 60 Hz line, a lateness under one step carried and repaid, the most pictures drawn; options.txt `catchup=1` gives the game's | unchanged (lockstep keeps the game's pacing) |
+
+Candidates (not fixed): the desert glow drift, the turn arrow on the podium, the guest loop
+without timeout (above); the crowd's deformation on the console (2026-11-15) if the original has
+it too (study/wip.md).
 
 ## Behaviour that matters for testing ✅
 

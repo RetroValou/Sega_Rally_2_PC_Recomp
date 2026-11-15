@@ -29,6 +29,13 @@ GUEST ?=
 FAST ?= 0
 FAST_DEF := $(if $(filter 1,$(FAST)),-DSR2_FAST_INACCURACY)
 override GUEST += $(FAST_DEF)
+# CORRECTED=1 (the default; owner, 2026-11-15; build_vita.py --corrected / --no-corrected): the
+# fixes of the original game's own bugs and shortcomings (SR2_CORRECTED; the list: docs/issues.md
+# « Corrections »), today the smooth catch-up (catchup=2) as the pacing's default; CORRECTED=0 the
+# original's behaviour. Lockstep runs (traces, gates, baselines) keep the game's pacing either way
+CORRECTED ?= 1
+CORR_DEF := $(if $(filter 1,$(CORRECTED)),-DSR2_CORRECTED)
+override GUEST += $(CORR_DEF)
 # ENHANCED=1 (with FAST=1): the picture's enhancements on by default (SR2_ENH,
 # src/hal/hal.h), as the Vita's build_vita.py --enhanced; never for a baseline
 ENHANCED ?= 0
@@ -185,7 +192,7 @@ $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/
 
 $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(wildcard $(ROOT)/platform/gl/gfx_gl/*) $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h
 	@mkdir -p $(dir $@)
-	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(ENH_DEF) $(WORK_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(WORK_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 $(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@

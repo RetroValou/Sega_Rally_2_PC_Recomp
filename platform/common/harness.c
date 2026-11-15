@@ -132,8 +132,10 @@ static void c_QueryPerformanceFrequency(void)
  * builds (owner, 2026-11-13: the diagnostics, bench and hot-probe apps measure every step drawn) */
 #if defined(SR2_PROF) || defined(SR2_HOTPROBE) || defined(SR2_BENCH)
 #define CATCHUP_GATE_DEF 0
-#else
+#elif defined(SR2_CORRECTED)    /* --corrected (owner, 2026-11-15): the smooth pacing, the most frames drawn */
 #define CATCHUP_GATE_DEF 2
+#else                           /* the original's catch-up */
+#define CATCHUP_GATE_DEF 1
 #endif
 /* the gate in C (src/hle/exe/gate.c, SR2_GATE builds), absent otherwise */
 extern int sr2_gate_pacing __attribute__((weak));

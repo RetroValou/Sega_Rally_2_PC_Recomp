@@ -136,6 +136,9 @@ def main() -> int:
                          "its own folder (_gpu)")
     ap.add_argument("--freeze-audit", action="store_true",
                     help="with --fast-inaccuracy: every change the freeze's check finds logged as [audit] lines in sr2.log (AUDIT=1)")
+    ap.add_argument("--corrected", action=argparse.BooleanOptionalAction, default=True,
+                    help="the fixes of the original game's own bugs and shortcomings, on by default "
+                         "(SR2_CORRECTED, docs/issues.md « Corrections »: the smooth catch-up); --no-corrected the original's")
     ap.add_argument("--no-setup", action="store_true", help="do not run scripts/setup_vita.py first")
     ap.add_argument("--relift", action="store_true", help="lift every module again")
     ap.add_argument("-j", "--jobs", type=int, default=os.cpu_count() or 4)
@@ -184,7 +187,7 @@ def main() -> int:
             f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
             f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}", f"AUDIT={1 if args.freeze_audit else 0}",
             f"LTO={1 if args.release else 0}", f"GPUPROF={1 if args.gpu_profile else 0}",
-            f"ENHANCED={1 if args.enhanced else 0}"]
+            f"ENHANCED={1 if args.enhanced else 0}", f"CORRECTED={1 if args.corrected else 0}"]
     run(make)
     pkg = ROOT / "build" / "vita_pkg"
     pkg.mkdir(exist_ok=True)
@@ -197,6 +200,7 @@ def main() -> int:
           f"  bench     {'on: ux0:data/sr2/port/bench/bench.txt replayed, results in its out folder' if args.bench else 'off'}\n"
           f"  vitaGL    {'extern/vitagl/install-gpuprof: [vgl] profile lines every 30 frames' if args.gpu_profile else 'extern/vitagl/install (scripts/setup_vita.py)' if (ROOT / 'extern/vitagl/install/lib/libvitaGL.a').is_file() else 'VitaSDK packages'}\n"
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
+          f"  corrected {'on: the original\'s bugs fixed (docs/issues.md « Corrections »)' if args.corrected else 'off: the original\'s behaviour'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
           f"  picture   {'enhanced: mipmaps (bias -1.5), msaa 4x, anisotropic filtering, draw_far 150, lod_far 200, view_far 150, course_lod 200 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"

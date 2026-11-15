@@ -156,6 +156,11 @@ yet », and no platform beyond the Vita is a declared target.
   the same app: install one, test, then the other).
   The short-circuit (TODO 2): the town's call-graph profile puts 0x46cfc0 at ~7.5 % of core 0's
   instructions there (study/wip.md); next, the skipped calls' write sets.
+  `--corrected` (owner, 2026-11-15): the original's bug fixes behind one build flag, on by default
+  (Linux CORRECTED=1, build_vita.py --corrected / --no-corrected; rules.md « Enhancements »,
+  docs/issues.md « Corrections »); today the smooth catch-up (catchup=2 its default; CORRECTED=0: 1).
+  The crowd's deformation (owner: only the crowd, Riviera too): oracle vs exact vs fast town shots
+  under way (traces/or_town, ex_town, ls_town1fix) to tell whether the original has it.
   On the card at the session's end: sr2_audit.vpk a1f5b794 (6ffc3ee: audit + keys recorded + draw_guard),
   sr2.vpk 86366dfb (release), sr2_bench.vpk abd13d9c. The order to follow: TODO.md « NEXT — from 2026-11-15 » (the short-circuit before the fog).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then

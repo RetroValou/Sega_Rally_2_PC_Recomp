@@ -264,7 +264,7 @@ what is known about the game, with its proof, is in `docs/game/`.
   lifted). It is not a Game HLE routine and does not count among the 100. With the game's pacing
   it leaves the machine as the lifted code does, and every lockstep run (traces, gates,
   baselines) uses that pacing. In real time it adds a smooth pacing (options `catchup=2`, the
-  default where the gate is in C): the frames' ends kept on the 60 Hz line, a lateness under one
+  default where the gate is in C and the build is `--corrected`, « Enhancements » below): the frames' ends kept on the 60 Hz line, a lateness under one
   step carried and repaid, so a frame a little late no longer costs a picture. Like the game's
   own catch-up in real time, it changes which steps are drawn, never the car physics.
 - **Game HLE off core 0 (owner, 2026-11-06).** Every Game HLE routine, new or
@@ -356,6 +356,14 @@ what is known about the game, with its proof, is in `docs/game/`.
   parity and regression checks run that way. 2D lives in a logical 640x480
   space scaled by the backend. Bugs of the original (see `docs/issues.md`) are
   reproduced until parity is reached; fixes are toggles afterwards.
+  **Corrections (owner, 2026-11-15): the fixes of the original's own bugs and
+  shortcomings are grouped behind one build flag, `--corrected`
+  (`SR2_CORRECTED`; Linux `CORRECTED=1`, `scripts/build_vita.py
+  --corrected`), on by default**; `CORRECTED=0` (`--no-corrected`) is the
+  original's behaviour. Each correction is listed in `docs/issues.md`
+  « Corrections ». A correction that changes game state in lockstep makes
+  the parity and regression checks run a `CORRECTED=0` build; one that acts
+  only in real time (the pacing) or on the picture leaves them as they are.
 - **One rendering semantics.** The fixed-function Direct3D 6 behaviour is
   implemented once in `src/dx6/` and emits neutral commands; platforms do not
   fork it.
