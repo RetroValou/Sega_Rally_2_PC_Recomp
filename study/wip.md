@@ -68,3 +68,19 @@ and frame), then the static search of every write through the models' vertex poi
 objects.md, mesh.md: a type-0xa mesh's vertices at [mesh], count +0xc), then the Vita audit build
 (a build flag of its own: the full check kept, every change logged with its mesh, course, frame and
 writer) for the owner to play every course.
+
+## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
+
+**Goal:** a frozen course item (the scene pass 0x46cfc0) no longer run through the game's chain
+on core 0 each frame: when all its draws are frozen and its material, texture and level of detail
+are unchanged, its frozen headers sent with the new matrix; 0x46cdd0's device state calls, the
+object's +0x20, 0x4810b0 and [this]'s +0x64 (mesh_draw, d3d_draw) skipped. Fast builds only; what
+is skipped must be proven to write nothing the game reads (write sets over arcade_v2, champ10_1,
+SALU; no RNG draw; traces equal), rules.md « Readable layer » 7.
+**What it can give (study/arcade-v2-town.md, runs 2 and 51):** the scene's part of Riviera's extra
+is ~1.1 ms (0x47c280: 0x46d050 0.35, 0x46cfc0 0.30, 0x47bed0 0.29); the cars ~1.7 and the town's
+objects ~1.4 (lit, not frozen) are larger. Heavy frames: lit meshes 108 against 41.
+**Next:** a console bench and a hot probe of Riviera with the check off (the new packages), then
+the static look at the chain's callees (course.md has 0x46cdd0, 0x46cef0, 0x46cec0, 0x46d050),
+then the write-set measurement.
+
