@@ -126,6 +126,8 @@ yet », and no platform beyond the Vita is a declared target.
   Owner's Vita audit years 2-4: 2 unknown colour writers left (course 3 year 3, course 11 year 4): replays asked.
   Console one-frame nonsense polygons gone with static_vbo=0 + merge_draws=0 + vis_defer=0 (bisect next);
   the crowd's flicker stays (maybe the game's own). TODO: the Vita's keyboard for text entry.
+  static_vbo (plan 2b) removed: the polygons' cause. Recording runs (run.py --record) now use hardware GL
+  (the software one crawled); record_base_vita.txt puts the owner's console save (study/test-saves.md).
   Order after (owner): the audit clean, then the per-frame check dropped (round-robin net), then
   a frozen course item's chain short-circuited (only the drawing part; no game state, proven).
   TODO « Ideas »: the clocks per load (a governor), classic/enhanced chosen in the game's own OPTIONS screen (owner).
@@ -453,6 +455,9 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
 
 ## What not to re-propose
 
+- Frozen meshes in GPU buffers of their own (plan 2b, `static_vbo`): one-frame nonsense polygons on
+  the console (a buffer replaced while the GPU still drew from it; gone with static_vbo=0, owner
+  2026-11-15), for −0.25 ms of core 1 (run32) now that core 1 has 1-2 ms more room: removed.
 - Keying the frozen lit sources by address and size (the « two sizes » ban relaxed): the sources
   are buffers the game refills, they change in probation; +2 frozen draws a frame, removed
   (2026-11-15, performance-facts.md §4f).

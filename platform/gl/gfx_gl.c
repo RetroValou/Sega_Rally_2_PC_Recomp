@@ -38,9 +38,7 @@
     X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) X(PFNGLGENRENDERBUFFERSPROC, glGenRenderbuffers) \
     X(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer) X(PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage) \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
-    X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate) \
-    X(PFNGLGENBUFFERSPROC, glGenBuffers) X(PFNGLBINDBUFFERPROC, glBindBuffer) X(PFNGLBUFFERDATAPROC, glBufferData) \
-    X(PFNGLDELETEBUFFERSPROC, glDeleteBuffers)
+    X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate)
 #ifdef __vita__                         /* vitaGL exports them: their own types */
 #define DECLARE(type, name) static __typeof__(&name) p_##name;
 #else
@@ -580,38 +578,6 @@ hal_vertex *gfxgl_vertex_space(int nv)
 
 #include "gfx_gl/programs.c"
 
-#ifdef SR2_FAST_INACCURACY
-/* Plan 2b (owner, 2026-11-12): a frozen mesh's vertices, once converted (d3d.c, plan 2a), and
- * its indices kept in GPU buffers of their own, uploaded once a version (hal_gfx_draw_static):
- * its draws then copy nothing, neither here nor in vitaGL (run26: moving vertex data is what
- * costs core 1). Held and sorted as the others, never merged. `static_vbo=0` turns it off. */
-/* the frozen meshes that may have buffers of their own: ids 1 .. sr2_gfx_static_max - 1 (a global,
- * owner 2026-11-14: no limit written in the code; read once, at the first such draw); an id past it
- * is drawn as a copy, counted (stat_over) */
-uint32_t sr2_gfx_static_max = 8192;
-static inline int pow2_hit(unsigned long *n)    /* 1 at the first count and each power of two */
-{
-    const unsigned long c = ++*n;
-    return !(c & (c - 1));
-}
-static struct stat_buf_t { GLuint vb, ib; uint32_t ver; } *stat_buf;
-static uint32_t stat_max;
-static unsigned long stat_over;
-#define GFX_STATIC_MAX ((int)stat_max)
-static GLuint draw_vb, draw_ib;                 /* draw_now's source when set: a static draw's buffers */
-/* buffers given up while held draws may still read them: deleted after the next flush (a
- * flush to delete them at once regrouped the sort: 430 pixels of arcade's s11000 moved) */
-static GLuint stat_dead[1024];
-static int stat_ndead;
-static void static_reap(void)                   /* batch.c flush_held, at its end */
-{
-    if (stat_ndead)
-        p_glDeleteBuffers(stat_ndead, stat_dead), stat_ndead = 0;
-}
-#else
-#define draw_vb 0u
-#define draw_ib 0u
-#endif
 
 static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
@@ -808,30 +774,6 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
      * normals in an array of their own were read from the wrong place (wrong colours on the
      * cars and the crowd). Its stride holds even when L was dropped above. */
     const GLsizei vs = s->light ? (GLsizei)sizeof(hal_lit_vertex) : (GLsizei)sizeof *v;
-#ifdef SR2_FAST_INACCURACY
-    if (draw_vb) {                              /* a static draw: from its GPU buffers, no copy */
-        p_glBindBuffer(GL_ARRAY_BUFFER, draw_vb);
-#define OFF(f) ((const void *)offsetof(hal_vertex, f))
-        p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, OFF(x));
-        p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, OFF(diffuse));
-        p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, OFF(specular));
-        p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, vs, OFF(u));
-        p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, vs, OFF(fog));
-#undef OFF
-        if (L)
-            p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, (const void *)offsetof(hal_lit_vertex, n));
-        p_glBindBuffer(GL_ARRAY_BUFFER, 0);     /* the attributes keep it; the next draws set theirs */
-        if (draw_ib) {
-            p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, draw_ib);
-            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
-            p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        } else
-            glDrawArrays(MODE[prim], 0, nv);
-        if (L)
-            p_glDisableVertexAttribArray(A_NRM);
-        return;
-    }
-#endif
     const hal_lit_vertex *lv = (const hal_lit_vertex *)(const void *)v;
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, &v->x);
     p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, &v->diffuse);
@@ -850,92 +792,6 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
 
 #include "gfx_gl/batch.c"
 
-#ifdef SR2_FAST_INACCURACY
-/* On by default with static_min=256 (2026-11-13, runs 28-32, champ10_1, vsync=0, the same
- * package): every frozen mesh in its buffer made core 1 wait 3.6-4.2 ms in the swap (its draws
- * never merged); with the meshes under 256 vertices copied and merged again, the wait is gone
- * (0.55-0.64 ms, as with static_vbo=0) and core 1 is 0.23-0.26 ms a frame less busy than
- * without buffers (study/vita-optimisation.md « run32 »). */
-static int static_on(void)
-{
-    static int on = -1;
-    if (on < 0) {
-        on = hal_option("static_vbo", 1) != 0;
-        fprintf(stderr, "[gfx] frozen meshes %s\n", on ? "drawn from GPU buffers of their own (static_vbo, the default)" : "copied at each draw (static_vbo=0)");
-    }
-    return on;
-}
-
-void gfxgl_static_free(int id)
-{
-    if (id <= 0 || id >= GFX_STATIC_MAX || !stat_buf[id].vb || !current())
-        return;
-    if (stat_ndead + 2 > (int)(sizeof stat_dead / sizeof stat_dead[0]))
-        FLUSH_HELD();                           /* the list full: drawn, then deleted (rare) */
-    stat_dead[stat_ndead++] = stat_buf[id].vb;
-    if (stat_buf[id].ib)
-        stat_dead[stat_ndead++] = stat_buf[id].ib;
-    if (!held_pending())
-        static_reap();                          /* nothing held reads them */
-    stat_buf[id].vb = stat_buf[id].ib = 0, stat_buf[id].ver = 0;
-    WORK_R_ADD(WR_GPU_FREE, 1);
-}
-
-int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
-                      const uint16_t *idx, int ni)
-{
-    if (!stat_buf && static_on()) {
-        stat_max = sr2_gfx_static_max < 2 ? 2 : sr2_gfx_static_max;
-        if (!(stat_buf = calloc(stat_max, sizeof *stat_buf)))
-            stat_max = 0;
-        fprintf(stderr, "[gfx] frozen meshes with buffers of their own: ids under %u (sr2_gfx_static_max)\n", stat_max);
-    }
-    if (static_on() && id >= GFX_STATIC_MAX && ver && nv > 0 && pow2_hit(&stat_over))
-        fprintf(stderr, "[gfx] limit reached: %lu frozen draws past sr2_gfx_static_max, copied\n", stat_over);
-    if (!static_on() || id <= 0 || id >= GFX_STATIC_MAX || !ver || nv <= 0 || !current())
-        return 0;
-    /* `static_min` (2026-11-13, runs 28-30: 2b's GPU wait while its frozen draws are never
-     * merged): a mesh of fewer vertices is copied and merged as with static_vbo=0; the big
-     * ones, whose copy is what costs core 1, keep their buffers */
-    static int smin = -1;
-    static unsigned long n_static, n_small;
-    if (smin < 0) {
-        smin = hal_option("static_min", 256);
-        fprintf(stderr, "[gfx] frozen meshes under %d vertices copied and merged (static_min)\n", smin);
-    }
-    const int small = nv < smin;
-    n_small += small, n_static += !small;
-    if (!((n_static + n_small) & (n_static + n_small - 1)) && n_static + n_small >= 1024)
-        fprintf(stderr, "[gfx] frozen draws: %lu from their buffers, %lu under static_min copied\n", n_static, n_small);
-    if (small)
-        return 0;
-    const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
-    if (stat_buf[id].ver != ver) {              /* new, or its vertices changed: uploaded once */
-        gfxgl_static_free(id);
-        WORK_R_T0(t_up);                        /* bench.csv's r_gpu_up* (work.h): to judge spreading them */
-        p_glGenBuffers(1, &stat_buf[id].vb);
-        p_glBindBuffer(GL_ARRAY_BUFFER, stat_buf[id].vb);
-        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * vs), v, GL_STATIC_DRAW);
-        p_glBindBuffer(GL_ARRAY_BUFFER, 0);
-        if (idx && ni > 0) {
-            p_glGenBuffers(1, &stat_buf[id].ib);
-            p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, stat_buf[id].ib);
-            p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), idx, GL_STATIC_DRAW);
-            p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        }
-        stat_buf[id].ver = ver;
-        WORK_R_NS(WR_GPU_UP_NS, t_up);
-        WORK_R_ADD(WR_GPU_UP, 1);
-        WORK_R_ADD(WR_GPU_UP_BYTES, (size_t)nv * vs + (idx && ni > 0 ? (size_t)ni * 2 : 0));
-        static unsigned long ups;
-        ++ups;
-        if (!(ups & (ups - 1)))
-            fprintf(stderr, "[gfx] %lu frozen meshes uploaded to GPU buffers\n", ups);
-    }
-    static_draw(s, prim, stat_buf[id].vb, stat_buf[id].ib, nv, idx && ni > 0 ? ni : 0);
-    return 1;
-}
-#endif
 
 void gfxgl_read(uint8_t *rgba)
 {

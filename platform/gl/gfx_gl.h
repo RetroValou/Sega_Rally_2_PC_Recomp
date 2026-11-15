@@ -15,9 +15,6 @@ void gfxgl_texture(int id, int w, int h, const uint8_t *rgba);
 void gfxgl_texture_free(int id);
 void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z);
 hal_vertex *gfxgl_vertex_space(int nv);
-int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
-                      const uint16_t *idx, int ni);
-void gfxgl_static_free(int id);
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
 void gfxgl_read(uint8_t *rgba);
 void gfxgl_write(const uint8_t *rgba);

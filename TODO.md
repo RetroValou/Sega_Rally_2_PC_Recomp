@@ -111,7 +111,7 @@ Ranked; none started.
 ## vitaGL: how we use it (owner, 2026-11-13)
 
 Kept: vitaGL e1473ff (run33: core 1 −0.1 to −0.2 ms), HAVE_CUSTOM_HEAP (run36: −0.3 to −0.6 ms,
-the swap's GC wait 0.6 → 0.14 ms), static_vbo with static_min=256 (run32: −0.25 ms).
+the swap's GC wait 0.6 → 0.14 ms), static_vbo with static_min=256 (run32: −0.25 ms; removed 2026-11-15: one-frame nonsense polygons on the console).
 Tried and removed (study/vita-optimisation.md runs 30, 35, 37; HANDOFF « What not to re-propose »):
 the frozen meshes' buffers in RAM (static_mem), vertices unfolded into vitaGL's data pool
 (vscratch: slower, the pool is uncached), a ring of our own (ring: no core-1 gain, core 0 4 %

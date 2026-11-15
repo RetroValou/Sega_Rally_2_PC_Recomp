@@ -770,8 +770,7 @@ static void draw_run(const void *data)
         PROF_END(PROF_B_XFORM, t_xform);
         PROF_DRAW(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
         PROF_BEGIN(t_cdraw);
-        if (!hal_gfx_draw_static(&st, (int)j->prim, (int)j->fz_id, fz_store[j->fz_id].cver, cv, (int)j->nv, idx, (int)j->ni))
-            hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);   /* plan 2b off, or no GL here */
+        hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
         PROF_END(PROF_B_DRAW, t_cdraw);
         return;
     }

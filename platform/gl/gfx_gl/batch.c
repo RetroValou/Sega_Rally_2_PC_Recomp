@@ -16,7 +16,6 @@ typedef struct {
     hal_draw_state s;
     int prim, nv, ni, order;
     size_t v, i;                        /* the vertices in held_v, the indices in held_i */
-    GLuint vb, ib;                      /* a static draw's GPU buffers instead (gfxgl_draw_static) */
 } held_draw;
 static held_draw held[HELD_MAX];
 static int n_held;
@@ -72,12 +71,6 @@ static unsigned long merged_in, merged_out, merged_runs, merged_in_place;
 
 static void draw_held(const held_draw *h)
 {
-    if (h->vb) {                                /* from its GPU buffers */
-        draw_vb = h->vb, draw_ib = h->ib;
-        draw_now(&h->s, h->prim, NULL, h->nv, NULL, h->ni);
-        draw_vb = draw_ib = 0;
-        return;
-    }
     draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
 }
 
@@ -125,15 +118,13 @@ static int draw_joined(int k, int e, int nv, int ni)
 /* can held[e] join the run that starts at h */
 static int joins(const held_draw *h, const held_draw *n, int nv)
 {
-    return n->prim == HAL_TRIANGLES && !h->vb && !n->vb && nv + n->nv <= 65535 && same_state(&n->s, &h->s);
+    return n->prim == HAL_TRIANGLES && nv + n->nv <= 65535 && same_state(&n->s, &h->s);
 }
 
 static void flush_held(void)
 {
-    if (!n_held) {
-        static_reap();
+    if (!n_held)
         return;
-    }
     qsort(held, (size_t)n_held, sizeof *held, by_texture);
     for (int k = 0; k < n_held;) {
         const held_draw *h = &held[k];
@@ -151,7 +142,6 @@ static void flush_held(void)
         k++;
     }
     n_held = 0, used_v = used_i = 0;
-    static_reap();                              /* the static buffers given up, now unread */
 }
 
 static int grow(void **p, size_t *cap, size_t need, size_t size)
@@ -196,7 +186,6 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
     }
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
-    h->vb = h->ib = 0;
     h->i = used_i;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);
@@ -209,26 +198,6 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
     else if (v != held_v + used_v)
         memmove(held_v + used_v, v, (size_t)nv * sizeof *v);
     used_v += (size_t)nv;
-    n_held++;
-}
-
-/* a static draw (gfxgl_draw_static): held and sorted as the others when it would be, from its
- * GPU buffers (vb, ib), never merged; else drawn at once, as gfxgl_draw would */
-static void static_draw(const hal_draw_state *s, int prim, GLuint vb, GLuint ib, int nv, int ni)
-{
-    if (s->light || !sortable(s)) {             /* as gfxgl_draw: a lit opaque one at once, the rest after the run */
-        if (!sortable(s))
-            flush_held();
-        draw_vb = vb, draw_ib = ib;
-        draw_now(s, prim, NULL, nv, NULL, ni);
-        draw_vb = draw_ib = 0;
-        return;
-    }
-    if (n_held == HELD_MAX)
-        flush_held();
-    held_draw *h = &held[n_held];
-    h->s = *s, h->prim = prim, h->nv = nv, h->ni = ni, h->order = n_held;
-    h->v = h->i = 0, h->vb = vb, h->ib = ib;
     n_held++;
 }
 

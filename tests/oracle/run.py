@@ -523,11 +523,12 @@ def main() -> int:
     xvfb = video = game = None
     try:
         if args.record:
-            # the player's display; hardware OpenGL (the recorded run is not a
-            # reference: its replay, headless, is); a Wine virtual desktop of
-            # 640x480 so the game's mode change does not touch the desktop
+            # the player's display; hardware OpenGL by default (the recorded run is
+            # not a reference: its replay, headless, is; software GL made the game
+            # crawl for the player, owner 2026-11-15; SR2_RECORD_HWGL=0 for it); a
+            # Wine virtual desktop of 640x480 so the mode change spares the desktop
             display = os.environ["DISPLAY"]
-            if os.environ.get("SR2_RECORD_HWGL") == "1":
+            if os.environ.get("SR2_RECORD_HWGL", "1") != "0":
                 env.pop("LIBGL_ALWAYS_SOFTWARE", None)
             for name in ("XAUTHORITY", "XDG_RUNTIME_DIR"):
                 if os.environ.get(name):

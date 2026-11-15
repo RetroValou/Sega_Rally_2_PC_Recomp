@@ -353,7 +353,7 @@ typedef struct {                                /* the render thread */
     /* its vertices once converted for the platform (2026-11-12, the owner's plan 2a: run24's
      * `xform` converted every frozen draw again at each frame): kept while the copy is unchanged */
     hal_vertex *cv;
-    uint32_t ckey, cbytes, cver;                /* cver: its version, for the platform's GPU copy (plan 2b) */
+    uint32_t ckey, cbytes;
     uint32_t ccap;                              /* cv's allocation in bytes (kept when its colours go stale) */
     uint8_t cuv;                                /* uv_inside's verdict on the copy */
 #ifdef SR2_FREEZE_AUDIT
@@ -424,20 +424,17 @@ static void fz_conv_drop(uint32_t id)
         free(fz_store[id].cv);
         fz_store[id].cv = NULL;
         fz_store[id].ckey = 0;
-        hal_gfx_static_free((int)id);           /* its GPU copy too */
     }
 }
 
-/* A frozen copy recoloured (a fade, fz_mode 4 and 5): its conversion no longer valid, its GPU
- * copy given up, but the allocation kept for the conversion made again after the fade
+/* A frozen copy recoloured (a fade, fz_mode 4 and 5): its conversion no longer valid, but the
+ * allocation kept for the conversion made again after the fade
  * (fz_conv_put reuses it: no free and malloc at each fade's start and end on the render
  * thread). ckey 0 is no layout (a key holds the stride, never 0): fz_conv_get misses. */
 static void fz_conv_stale(uint32_t id)
 {
-    if (fz_store[id].cv && fz_store[id].ckey) {
+    if (fz_store[id].cv)
         fz_store[id].ckey = 0;
-        hal_gfx_static_free((int)id);
-    }
 }
 
 /* a frozen copy's converted vertices, when they were made with the same layout (key) */
@@ -464,8 +461,6 @@ static void fz_conv_put(uint32_t id, uint32_t key, const hal_vertex *v, uint32_t
     hal_vertex *c;
     if (fz_store[id].cv && fz_store[id].ccap >= bytes) {   /* its former allocation (a fade's end) */
         c = fz_store[id].cv;
-        if (fz_store[id].ckey)
-            hal_gfx_static_free((int)id);       /* a GPU copy of the former vertices */
         WORK_R_ADD(WR_CONV_REUSE, 1);
     } else {
         fz_conv_drop(id);
@@ -477,11 +472,7 @@ static void fz_conv_put(uint32_t id, uint32_t key, const hal_vertex *v, uint32_t
         fz_conv_bytes += bytes;
     }
     memcpy(c, v, bytes);
-    static uint32_t ver;                        /* never 0, never reused (ids are, across stage loads) */
-    if (!++ver)
-        ver = 1;
     fz_store[id].cv = c, fz_store[id].ckey = key, fz_store[id].cbytes = bytes, fz_store[id].cuv = (uint8_t)uv_in;
-    fz_store[id].cver = ver;
     WORK_R_NS(WR_CONV_PUT_NS, t_put);
     WORK_R_ADD(WR_CONV_PUT, 1);
 }

@@ -210,3 +210,12 @@ Keying the lit sources by address and size (`fz_lit_sizes`, tried and removed, o
   gains on the PC and not on the console; ARM-only costs (64-bit multiplies, division) do not show
   on the PC. Measure on the console.
 - **A new shader set makes the console rebuild its shader cache** at the first start (~35 s).
+
+## 4g. The frozen meshes' GPU buffers removed (2026-11-15) ✅
+
+Plan 2b (`static_vbo`, run32: core 1 −0.25 ms) drew some frozen meshes from GPU buffers of their
+own. On the console it gave one-frame nonsense polygons (year 2's snow and others; gone with
+`static_vbo=0`, the owner's test): a buffer replaced or freed while the GPU still read it (vitaGL
+does not wait for the GPU there; the PC's GL driver does, so the PC's shots never showed it).
+Removed (owner): the gain was small and core 1 has had 1-2 ms more room since the check went.
+
