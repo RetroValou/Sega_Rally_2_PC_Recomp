@@ -251,6 +251,8 @@ static const char *VS =
 static const char *FS =
     "uniform sampler2D u_tex; uniform float u_has_tex, u_tex_alpha, u_blend, u_ckey, u_spec, u_fog;\n"
     "uniform vec4 u_fog_color; uniform vec2 u_fog_range;\n"
+    "float fog_k(float f) { float r = u_fog_range.y - u_fog_range.x;\n"
+    "  return r != 0.0 ? clamp((u_fog_range.y - f) / r, 0.0, 1.0) : (f < u_fog_range.y ? 1.0 : 0.0); }\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
     "void main() {\n"
     "  vec4 c = v_diff;\n"
@@ -267,7 +269,7 @@ static const char *FS =
     "  }\n"
     "  if (u_spec > 0.5) c.rgb = min(c.rgb + v_spec.rgb, 1.0);\n"
     "  if (u_fog > 0.5) {\n"
-    "    float f = u_fog > 1.5 ? v_spec.a : clamp((u_fog_range.y - v_fog) / (u_fog_range.y - u_fog_range.x), 0.0, 1.0);\n"
+    "    float f = u_fog > 1.5 ? v_spec.a : fog_k(v_fog);\n"
     "    c.rgb = mix(u_fog_color.rgb, c.rgb, f);\n"
     "  }\n"
     "  gl_FragColor = c;\n"

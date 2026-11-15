@@ -9,29 +9,25 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
-1. **Read the owner's console runs** with the audit package (sr2_audit.vpk, draw_guard on, the keys
-   recorded in port/record/runN, the audit's lines in port/sr2.log):
-   - `[guard]` lines: where the screen-wide stretched polygons' vertices come from (sr2_draw_src
-     bits: frozen, made on the render thread, fades, lit); none while the owner saw them: the
-     cause is after us (vitaGL or the GPU), look there (the vitaGL pool reuse theory was checked
-     and dropped: the display queue holds the CPU, 32 MB pools);
-   - `[audit] change` / `colour change` lines not « known »: a writer still missing; turn the run
-     into a scenario (study/tools/vita_record.py; a truncated scenario repeats its `#!put`),
-     replay it on the PC with the audit build **and SR2_GFX_THREAD=1** (as the console), then gdb
-     (build/gdb_wrap.sh, WATCHES) on the vertices the audit lists.
-2. **Year 4's Riviera** (the change at step 16925 of run3, 14 vertices): check it is a fade seen a
-   frame late (now « known »), else find its writer the same way.
-3. **The screen-wide polygons** (when the console lags, with the opponents): from 1's result.
-4. **The scenery's chain short-circuited on core 0** (study/wip.md « The scenery's chain
+1. **The console's flashes and screen-wide polygons: the owner's test of the shader fix**
+   (2026-11-15, study/log/2026-11-15.md). The audit run5 read: one `[guard]` line (a 2D draw
+   with NaN at a change of screen), no unknown vertex writer (year 4's Riviera change, step
+   16925 of run3, is « known » in run5). The owner's lead: a lighting jump (Riviera's barriers at
+   night, textures suddenly dark). Fixed in the shader (`inversesqrt(max(d2, 1e-20))`, the fog's
+   zero range): release 6d28e5e5 on the card. Then the second package (PCR-45, the Vita's FPSCR
+   in IEEE mode, NaN draws not drawn): a race of Riviera at night and year 2's first snow; sr2.log's
+   `[cores]` lines give the old FPSCR. If the flashes stay: `light_shader=0` (all on the CPU), then
+   `merge_draws=0`, `vis_defer=0` one at a time.
+2. **The scenery's chain short-circuited on core 0** (study/wip.md « The scenery's chain
    short-circuited »): the perf profile with call graph on the town first (build/linux_perf2,
    build/perf_wrap_cg.sh; the last run gave nothing usable), then what the skipped calls write
    (the current material and texture, MGameGL's globals), then the cache, the traces, a bench.
    `lit_direct` already skips mesh_draw's copy for lit draws (step (b) was done).
-5. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit): the same view in the original, the exact build and the
+3. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit): the same view in the original, the exact build and the
    console.
-6. **A console bench** (champ10_1) with an up-to-date bench package: the effect of the check gone
+4. **A console bench** (champ10_1) with an up-to-date bench package: the effect of the check gone
    (run58: −2.7 %), static_vbo removed, the notices.
-7. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
+5. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
    OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
 
 ## NEXT — on the console (the owner)

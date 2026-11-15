@@ -28,7 +28,7 @@ static const char *LIGHT_FN =
     "      vec3 d = p - u_lp[i].xyz; float d2 = dot(d, d); float w = 0.0;\n"
     "      if (d2 < u_lr[i].x && (u_lf[i].x < 0.5 || dot(d, u_ld[i].xyz) > u_lk.x)) {\n"
     "        w = u_lk.y - u_lr[i].y * d2;\n"
-    "        if (u_lf[i].y > 0.5) { float e = dot(d, nb); w = e < u_lk.x ? w * (u_lk.x - e * inversesqrt(d2)) : 0.0; }\n"
+    "        if (u_lf[i].y > 0.5) { float e = dot(d, nb); w = e < u_lk.x ? w * (u_lk.x - e * inversesqrt(max(d2, 1e-20))) : 0.0; }\n"
     "      }\n"
     "      if (w != 0.0) {\n"
     "        s0 += w * u_lc[i].rgb * u_lf[i].z; a0 = max(a0, u_lf[i].z);\n"
@@ -88,6 +88,8 @@ static const char *VS_V =
     "}\n";
 static const char *FS_V =
     "uniform sampler2D u_tex; uniform vec4 u_fog_color; uniform vec2 u_fog_range;\n"
+    "float fog_k(float f) { float r = u_fog_range.y - u_fog_range.x;\n"
+    "  return r != 0.0 ? clamp((u_fog_range.y - f) / r, 0.0, 1.0) : (f < u_fog_range.y ? 1.0 : 0.0); }\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
     "void main() {\n"
     "#if LIGHT == 2\n"
@@ -130,7 +132,7 @@ static const char *FS_V =
     "  c.rgb = min(c.rgb + sp.rgb, 1.0);\n"
     "#endif\n"
     "#if FOG == 1\n"
-    "  c.rgb = mix(u_fog_color.rgb, c.rgb, clamp((u_fog_range.y - v_fog) / (u_fog_range.y - u_fog_range.x), 0.0, 1.0));\n"
+    "  c.rgb = mix(u_fog_color.rgb, c.rgb, fog_k(v_fog));\n"
     "#elif FOG == 2\n"
     "  c.rgb = mix(u_fog_color.rgb, c.rgb, sp.a);\n"
     "#endif\n"

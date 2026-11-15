@@ -188,9 +188,9 @@ static uint32_t lit(const float *n, const float *world, const lightset *L)
     }
     uint32_t out = 0;
     for (int k = 0; k < 3; k++) {
-        float x = c[k] < 0 ? 0 : c[k] > 1 ? 1 : c[k];
+        float x = !(c[k] > 0) ? 0 : c[k] > 1 ? 1 : c[k];   /* a NaN as 0 (a cast of it differs by CPU) */
         out |= (uint32_t)(x * 255.0f + 0.5f) << (16 - 8 * k);
     }
-    float a = L->md[3] < 0 ? 0 : L->md[3] > 1 ? 1 : L->md[3];
+    float a = !(L->md[3] > 0) ? 0 : L->md[3] > 1 ? 1 : L->md[3];
     return out | (uint32_t)(a * 255.0f + 0.5f) << 24;
 }

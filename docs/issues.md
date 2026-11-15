@@ -46,3 +46,18 @@ From the sr2-patcher notes; the patch that fixes each is in brackets.
 | Software rendering (llvmpipe) on Xvfb | a race frame takes longer than 1/60 s to draw | lockstep makes it irrelevant for comparisons; runs take ~2× real time |
 | No vblank wait under Wine | the game runs free at 60 Hz on the QPC spin | lockstep replaces the clock |
 | Audio driver disabled in the oracle prefix | no DirectSound device; the game runs without sound ✅ | — |
+
+## PC (x86) vs PS Vita (ARM)
+
+Extremes whose result depends on the host were removed rather than kept host-dependent (owner,
+2026-11-15; study/log/2026-11-15.md). 🔶: each is a range test read and built, none was seen
+reached in a scenario.
+
+| Difference | Effect | Status |
+|---|---|---|
+| C's cast of a NaN, infinity or out-of-range double to an integer | x86 gives the x87's « integer indefinite », ARM saturates and makes a NaN 0: a lifted `fistp` could store different values | PCR-45: the x87's indefinite on every host |
+| `rcpss`/`rsqrtss` portable form (`1/x`, `1/sqrt(x)`) | the instructions take a denormal input as zero (an infinity) and flush a denormal result; the plain division does not | PCR-45: the edges kept |
+| VFP flush-to-zero and default NaN (FPSCR FZ, DN) | denormals and NaN payloads differ from x86's SSE and x87 | cleared on every Vita thread (platform/vita/cores.c), the old value logged |
+| A GPU given a NaN or infinity (a vertex, a lighting or fog term) | undefined: black or white pixels, screen-wide triangles, differently by GPU | the shaders' `inversesqrt` and fog divisions guarded; a fast draw with a NaN/inf position not drawn |
+| The default NaN of an invalid operation (0/0, inf − inf) | negative on x86 (0xFFC00000), positive on ARM (0x7FC00000) | left: only code testing a NaN's sign bit sees it; no cheap fix |
+| NEON flushes denormals whatever FPSCR says | a NEON lane and its scalar twin differ on denormals | the NEON paths take a lane only where none can arise (d3d.c, cull.c) |

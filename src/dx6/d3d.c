@@ -572,15 +572,20 @@ static void shader_xform(const draw_job *j, const float *wv, const float *wvp, h
 
 #ifdef SR2_FAST_INACCURACY
 /* the fast builds' vertices are their fields copied (the shader transforms):
- * one loop per vertex format, its tests and sizes constants, no call */
-static inline __attribute__((always_inline)) void copy_fields(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv,
+ * one loop per vertex format, its tests and sizes constants, no call; 0 when a
+ * position is not a number or infinite (q - q is a NaN only then: a sum, no
+ * branch), a draw the GPUs would make differently (screen-wide triangles on the
+ * Vita's), so not drawn */
+static inline __attribute__((always_inline)) int copy_fields(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv,
                                                               uint32_t stride, int rhw, int diff, int spec, int tex,
                                                               uint32_t od, uint32_t os, uint32_t ot)
 {
+    float bad = 0;
     for (uint32_t i = 0; i < nv; i++, p += stride, o = (hal_vertex *)(void *)((uint8_t *)o + ostride)) {
         float q[4];
         memcpy(q, p, rhw ? 16 : 12);
         o->x = q[0], o->y = q[1], o->z = q[2], o->w = rhw ? q[3] : 1.0f;
+        bad += (q[0] - q[0]) + (q[1] - q[1]) + (q[2] - q[2]) + (rhw ? q[3] - q[3] : 0.0f);
         o->fog = 0;
         if (diff)
             memcpy(&o->diffuse, p + od, 4);
@@ -595,6 +600,7 @@ static inline __attribute__((always_inline)) void copy_fields(hal_vertex *o, siz
         else
             o->u = o->v = 0;
     }
+    return bad == 0;
 }
 
 /* `uv_clamp` (hal_option, 1 by default): a draw whose
@@ -626,15 +632,16 @@ static int uv_inside(const uint8_t *p, uint32_t nv, uint32_t stride)
 }
 
 #define COPY_CASE(k) \
-    case k: copy_fields(o, ostride, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot); break
+    case k: return copy_fields(o, ostride, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot)
 /* ostride: sizeof(hal_vertex), or sizeof(hal_lit_vertex) for a draw lit by the GPU */
-static void copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv, uint32_t stride, uint32_t fvf,
+static int copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv, uint32_t stride, uint32_t fvf,
                      uint32_t pos, uint32_t od, uint32_t os, uint32_t ot)
 {
     switch ((pos == 0x4) << 3 | !!(fvf & 0x40) << 2 | !!(fvf & 0x80) << 1 | !!((fvf >> 8) & 0xf)) {
         COPY_CASE(0); COPY_CASE(1); COPY_CASE(2); COPY_CASE(3); COPY_CASE(4); COPY_CASE(5); COPY_CASE(6); COPY_CASE(7);
         COPY_CASE(8); COPY_CASE(9); COPY_CASE(10); COPY_CASE(11); COPY_CASE(12); COPY_CASE(13); COPY_CASE(14); COPY_CASE(15);
     }
+    return 1;
 }
 #undef COPY_CASE
 #endif
@@ -784,7 +791,11 @@ static void draw_run(const void *data)
     const hal_draw_state *ds = &st;
     WORK_R_ADD(WR_CONV_VERTS, j->nv);
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
-        copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex);
+        if (!copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex)) {
+            once("a draw with a position not a number or infinite: not drawn");
+            PROF_END(PROF_B_XFORM, t_xform);
+            return;
+        }
         if (cacheable) {
             if (uv_in < 0)                      /* the verdict kept too (texture coordinates only) */
                 uv_in = ((fvf >> 8) & 0xf) ? uv_inside(raw + off_tex, j->nv, j->stride) : 0;

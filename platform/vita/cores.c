@@ -24,8 +24,23 @@ struct start {
     void *arg;
 };
 
+/* the VFP's mode as x86's SSE and x87 compute (IEEE): FPSCR's flush-to-zero (FZ, bit 24) and
+ * default-NaN (DN, bit 25) cleared, so a denormal stays one and a NaN keeps its payload as on the PC;
+ * the Cortex-A9's VFP takes denormals in hardware (no trap). NEON keeps its own flush whatever this
+ * says (d3d.c, cull.c: guarded). FPSCR is per thread: each thread sets its own. Returns the old one. */
+static unsigned ieee_fpscr(void)
+{
+    unsigned v;
+    __asm__ volatile("vmrs %0, fpscr" : "=r"(v));
+    const unsigned w = v & ~(3u << 24);
+    if (w != v)
+        __asm__ volatile("vmsr fpscr, %0" : : "r"(w));
+    return v;
+}
+
 static void *pinned(void *p)
 {
+    ieee_fpscr();
     struct start s = *(struct start *)p;
     free(p);
     int r = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), CORE_OTHERS);
@@ -53,14 +68,16 @@ int __wrap_pthread_create(pthread_t *t, const pthread_attr_t *attr, void *(*star
  * vitaGL call) onto core 1, kept for it */
 void sr2_cores_pin_render(void)
 {
+    const unsigned f = ieee_fpscr();
     int r = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), CORE_RENDER);
-    fprintf(stderr, "[cores] render thread on core 1%s\n", r < 0 ? " FAILED" : "");
+    fprintf(stderr, "[cores] render thread on core 1%s (fpscr 0x%08x, FZ DN cleared)\n", r < 0 ? " FAILED" : "", f);
 }
 
 /* the calling thread (main: the game's) onto core 0 */
 void sr2_cores_pin_game(void)
 {
+    const unsigned f = ieee_fpscr();
     int r = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), CORE_GAME);
-    fprintf(stderr, "[cores] game thread on core 0%s; the render thread on core 1, the others on core 2\n",
-            r < 0 ? " FAILED" : "");
+    fprintf(stderr, "[cores] game thread on core 0%s; the render thread on core 1, the others on core 2 (fpscr 0x%08x, FZ DN cleared)\n",
+            r < 0 ? " FAILED" : "", f);
 }

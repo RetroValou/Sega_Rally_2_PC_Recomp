@@ -88,6 +88,14 @@ before today. The audit's check found nothing there: not the freeze's copies. Wi
 `merge_draws=0`, `vis_defer=0` together the polygons are gone, the crowd still flickers (the owner
 remembers the Dreamcast version flickering: maybe the game's own). Next: which of the three (one at
 a time, static_vbo first: a GPU buffer replaced while the GPU still draws from it).
+**Afternoon (2026-11-15):** static_vbo is removed, yet flashes remain (Riviera at night, textures
+suddenly dark: the owner reads them as a lighting jump). Audit run5: one `[guard]` (a 2D NaN at a
+change of screen), so not the vertices. The town has lit loops with more than 16 point lights,
+lit on the CPU instead of the shader; on the PC both paths agree (shots, traces/ls_town*), so the
+Vita's GPU 🔶. The shader's `e * inversesqrt(d2)` and the fog's `/ (end - start)` can make an
+infinity or NaN, which the GPU turns black or white: both guarded (release 6d28e5e5 on the card).
+Then the whole code read for host-dependent extremes (PCR-45, FPSCR, NaN draws dropped:
+study/log/2026-11-15.md). Waiting for the owner's test.
 The owner's first replay saved on the console (it overwrote SALU.SR2 there, no name entry; the
 original put back): games/Replays/vita_2026-11-15_1.SR2.
 
