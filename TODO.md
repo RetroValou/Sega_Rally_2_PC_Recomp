@@ -92,6 +92,8 @@ autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Lef
    (diagnostics bench, the skip's code gone, the Vita's exe_hle.o with FAST_DEF): a champ10_1 run,
    options.txt without scene_skip, against run61/62 (12.05/12.02, the package without the skip
    compiled in) and run64 (12.29, the skip on): tells the code's weight from the skip's.
+   Then build/vita_pkg/next/sr2_diag.vpk afd50fe9 (the same with memcmp of 64 bytes or less in
+   place, platform/vita/fastmem.c): a champ10_1 run against that control run.
 1. A release bench of champ10_1: only the diagnostics app has been measured.
 2. The freeze's prefetch: a bench with `fz_pf=0` against run60 (keep 256 if it helps, else 0).
 

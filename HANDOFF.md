@@ -71,7 +71,8 @@ yet », and no platform beyond the Vita is a declared target.
   here on 2026-11-15) and every finished item in study/findings.md.
 
 ## On the card
-2026-11-16: sr2_diag.vpk 92a3e575 (diagnostics bench, the scenery skip removed): the control bench
+2026-11-16: next, build/vita_pkg/next/sr2_diag.vpk afd50fe9 (memcmp of 64 bytes or less in place),
+to bench after the control run. 2026-11-16: sr2_diag.vpk 92a3e575 (diagnostics bench, the scenery skip removed): the control bench
 against run61/62 and run64 (TODO.md « NEXT — on the console » 0). The card still holds
 sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete).
 
