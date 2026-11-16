@@ -1,5 +1,14 @@
 # The scenery items' draw recorded and replayed (the short-circuit, steps 2 and 3)
 
+**Removed 2026-11-16 (owner), after the console bench.** The code (src/hle/exe/scene_rec.c, the
+capture and state digest of src/dx6/d3d.c, the hook in 0x46cfc0) is gone: run64 with the skip on
+was 12.29 ms a frame against run61/run62's 12.05/12.02 (+2 %), traces equal. An unlit item's
+mesh_draw is already native (Game HLE), so skipping it saves little, while d3d_draw, the real
+per-draw cost, is paid by the replay all the same. What follows is the record of what was
+measured and learnt; the package without the code is benched again to tell the code's own
+weight from the skip's.
+
+
 Not a Game HLE routine: a replay of src/dx6 calls inside exe 0x46cfc0's shim (TODO.md NEXT 1;
 fast builds; src/hle/exe/scene_rec.c with the capture and the state digest of src/dx6/d3d.c).
 Options, 0 by default: `scene_verify` (the draw runs and is compared with what the replay would

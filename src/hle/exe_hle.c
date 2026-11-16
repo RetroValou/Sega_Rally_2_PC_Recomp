@@ -35,7 +35,6 @@
 #include "exe/crt.c"
 #include "exe/grid.c"
 #include "exe/crowd.c"
-#include "exe/scene_rec.c"
 #include "exe/objects.c"
 #include "exe/fade.c"
 #include "exe/sprites.c"

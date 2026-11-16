@@ -64,25 +64,6 @@ static void once(const char *what)
     }
 }
 
-/* A digest of the state the game sets (fast builds: exe/scene_rec.c's skip): the render states,
- * the texture and the viewport object (not the world matrix: the camera's, it changes every frame,
- * and the draws take it current), an XOR of one mixed word per value,
- * updated at each change (O(1)); equal digests, the same state (to a 2^-64 chance). */
-static uint64_t st_dig;
-static inline uint64_t dig_mix(uint64_t x)
-{
-    x += 0x9E3779B97F4A7C15ull;
-    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
-    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
-    return x ^ (x >> 31);
-}
-#define DIG(k, v) dig_mix(((uint64_t)(k) << 32) | (uint32_t)(v))
-static void set_tex(uint32_t t)
-{
-    st_dig ^= DIG(256, cur_tex) ^ DIG(256, t);
-    cur_tex = t;
-}
-
 /* Direct3D's defaults (DirectX 6 SDK), before the game sets its own */
 static void defaults(void)
 {
@@ -106,15 +87,6 @@ static void defaults(void)
     identity(world);
     identity(view);
     identity(proj);
-    st_dig = DIG(256, cur_tex) ^ DIG(257, cur_vp);
-    for (int i = 0; i < 256; i++)
-        st_dig ^= DIG(i, rs[i]);
-}
-
-uint64_t d3d_state_digest(void)
-{
-    defaults();
-    return st_dig;
 }
 
 /* The view and projection on the render thread (2026-11-11, the run19 split: the matrices'
@@ -168,41 +140,15 @@ static void r_products(const float *w, const float **wv_out, const float **wvp_o
     *wv_out = c_wv, *wvp_out = c_wvp;
 }
 
-#ifdef SR2_FAST_INACCURACY
-/* The capture of a stretch of draws (exe 0x46cfc0's scene items, src/hle/exe/scene_rec.c): the
- * headers of the draws sent frozen as a header alone (fz_mode 2), and the count of everything
- * else that stretch did here (other draws, state or transform or texture changes). */
-static struct {
-    int on;
-    uint32_t calls, heads, changes, bytes, lit, nargs, first, xforms;
-    uint64_t dig;
-    d3d_draw_args args[D3D_CAPTURE_DRAWS];
-} cap;
-
-void d3d_capture_begin(void)
-{
-    cap.on = 1, cap.calls = cap.heads = cap.changes = cap.bytes = cap.lit = cap.nargs = cap.xforms = 0;
-    cap.dig = st_dig;
-}
-
-#define CAP_CHANGE_K(c, k) do { if (cap.on && (c)) { if (!cap.changes++) cap.first = (k); } } while (0)
-#define CAP_CHANGE(c) CAP_CHANGE_K(c, 999)
-#else
-#define CAP_CHANGE(c) ((void)0)
-#define CAP_CHANGE_K(c, k) ((void)0)
-#endif
-
 void d3d_render_state(uint32_t state, uint32_t value)
 {
     defaults();
-    CAP_CHANGE_K(state < 256 && rs[state] != value, state);
     WORK_ADD(WK_STATE_CALLS, 1);
     if (state >= 256)
         return;
-    st_dig ^= DIG(state, rs[state]) ^ DIG(state, value);
     rs[state] = value;
     if (state == 1) {                   /* TEXTUREHANDLE: the legacy way to set a texture */
-        set_tex(value && value < MAX_HANDLES ? handle_surf[value] : 0);
+        cur_tex = value && value < MAX_HANDLES ? handle_surf[value] : 0;
         if (value && !cur_tex)
             fprintf(stderr, "[d3d] TEXTUREHANDLE %u is no texture's\n", value);
     }
@@ -222,12 +168,6 @@ void d3d_transform(uint32_t type, const float *m)
         once("SetTransform of an unknown type");
         return;
     }
-    /* the world matrix is not a change for scene_rec.c: its replay sets it again, as mesh_draw
-     * does first (MGameGL's device +0x148, MGameD3D 0x10005dd0), from MGameGL's current matrix */
-    CAP_CHANGE_K(t != world && memcmp(t, m, 16 * sizeof *t) != 0, 300 + type);
-#ifdef SR2_FAST_INACCURACY
-    cap.xforms += cap.on;                       /* any transform set, changed or not (scene_rec.c) */
-#endif
     memcpy(t, m, 16 * sizeof *t);
     if (t != world)
         mat_send(type, t);
@@ -245,10 +185,6 @@ void d3d_multiply_transform(uint32_t type, const float *m)
         return;
     }
     mul(m, t, r);
-    CAP_CHANGE(1);
-#ifdef SR2_FAST_INACCURACY
-    cap.xforms += cap.on;
-#endif
     memcpy(t, r, sizeof r);
     if (t != world)
         mat_send(type, t);
@@ -266,8 +202,6 @@ void d3d_get_transform(uint32_t type, float *m)
 
 void d3d_viewport(uint32_t vp)
 {
-    CAP_CHANGE_K(vp != cur_vp, 257);
-    st_dig ^= DIG(257, cur_vp) ^ DIG(257, vp);
     cur_vp = vp;
 }
 
@@ -276,8 +210,7 @@ void d3d_viewport(uint32_t vp)
 void d3d_texture(uint32_t surface)
 {
     WORK_ADD(WK_STATE_CALLS, 1);
-    CAP_CHANGE_K(surface != cur_tex, 256);
-    set_tex(surface);
+    cur_tex = surface;
 }
 
 void d3d_texture_handle(uint32_t handle, uint32_t surface)
@@ -483,7 +416,7 @@ void d3d_surface_gone(uint32_t s)
         hal_gfx_texture_free((int)MEM32(s + S_HAL));
     MEM32(s + S_HAL) = 0;
     if (cur_tex == s)
-        set_tex(0);
+        cur_tex = 0;
     for (int i = 0; i < MAX_HANDLES; i++)
         if (handle_surf[i] == s)
             handle_surf[i] = 0;
@@ -596,36 +529,6 @@ typedef struct {
                                            thread fills (draw_state_of): ~100 bytes a draw not copied */
     lightset lights;                    /* last: only its used lights are copied (~1.5 KB a draw were) */
 } draw_job;
-
-#ifdef SR2_FAST_INACCURACY
-const uint8_t *d3d_capture_end(d3d_capture_info *ci)
-{
-    cap.on = 0;
-    ci->calls = cap.calls, ci->heads = cap.heads, ci->changes = cap.changes, ci->bytes = cap.bytes;
-    ci->first = cap.first, ci->xforms = cap.xforms, ci->lit = cap.lit, ci->nargs = cap.nargs, ci->dig = cap.dig, ci->args = cap.args;
-    ci->world_at = (uint32_t)offsetof(draw_job, world), ci->epoch_at = (uint32_t)offsetof(draw_job, fz_epoch);
-    ci->lights_at = (uint32_t)(offsetof(draw_job, lights) + offsetof(lightset, l));
-    return NULL;                                /* the headers are no longer kept: counted only */
-}
-
-/* the name of the header's field at byte off (the verify's report) */
-const char *d3d_capture_field(uint32_t off)
-{
-    static const struct { uint32_t at; const char *name; } f[] = {
-#define F(m) {(uint32_t)offsetof(draw_job, m), #m}
-        F(prim), F(fvf), F(nv), F(ni), F(stride), F(pos), F(has_idx), F(tw), F(th), F(hdr), F(light),
-        F(fz_id), F(fz_mode), F(fz_fade), F(fd_from), F(fd_to), F(fd_t), F(fd_apply), F(fz_epoch),
-        F(fz_v), F(fz_i), F(gen), F(vx), F(vy), F(vw), F(vh), F(clip), F(world), F(s_core), F(lights),
-#undef F
-    };
-    const char *n = "?";
-    for (unsigned i = 0; i < sizeof f / sizeof f[0]; i++)
-        if (f[i].at <= off)
-            n = f[i].name;
-    return n;
-}
-
-#endif
 
 /* the draw's state on the render thread: its recorded part, the transform's fields zero */
 static void draw_state_of(const draw_job *j, hal_draw_state *st)
@@ -968,17 +871,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 {
     static draw_job hdr;                        /* filled first: draw_state may make a job of its own */
     defaults();
-#ifdef SR2_FAST_INACCURACY
-    if (cap.on) {
-        cap.calls++;
-        if (cap.nargs < D3D_CAPTURE_DRAWS) {
-            d3d_draw_args *a = &cap.args[cap.nargs++];
-            a->prim = prim, a->fvf = fvf, a->verts = verts, a->nv = nv, a->idx = idx, a->ni = ni;
-            a->hint[0] = shint.v0, a->hint[1] = shint.v1, a->hint[2] = shint.i0, a->hint[3] = shint.i1;
-        } else
-            cap.changes++;                      /* more draws than kept: not recorded */
-    }
-#endif
     if (!nv || nv > 65536 || !verts || hal_gfx_ready())
         return;
     WORK_T0S(tw);                               /* the split of WK_DX6_DRAW_NS, sampled with it (work.h) */
@@ -1003,10 +895,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     j->has_idx = idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
     j->gen = NULL;
     j->light = light_of(verts, vbytes, stride);
-#ifdef SR2_FAST_INACCURACY
-    if (cap.on && j->light)
-        cap.lit++;
-#endif
     const uint32_t vfrom = lit_read_from(verts, vbytes, j->light);   /* lit_direct: the source, else verts */
     WORK_LAP(WK_D_LITOF_NS, tw);
     PHASE(WK_PH_D_REC);
@@ -1132,7 +1020,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         return;
     }
     if (j->fz_mode == 2) {                      /* frozen: the header alone */
-        cap.heads += cap.on;
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
         PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
@@ -1196,8 +1083,6 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
 {
     static draw_job hdr;
     defaults();
-    if (cap.on)
-        cap.calls++;
     const uint32_t pos = fvf & 0xe;
     if (!nv || nv > 65536 || ni > 3 * 65536 || !gen || hal_gfx_ready() || (pos != 0x4 && pos != 0x2) || (fvf & 0x10))
         return;

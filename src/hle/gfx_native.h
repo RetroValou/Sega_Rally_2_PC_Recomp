@@ -103,29 +103,6 @@ typedef void (*d3d_vgen)(const void *payload, uint8_t *out, uint32_t nv);
 void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes);
 /* the same with ni 16-bit indices after the vertices gen makes, XYZRHW or XYZ vertices */
 void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes);
-/* src/dx6/d3d.c (fast builds): a stretch of draws captured (exe/scene_rec.c; dx6.h says the same):
- * the headers sent as a frozen header alone, each after its size (4 bytes), the counts of the
- * draws, of those headers and of the state changes in the stretch; the camera fields' offsets */
-#define D3D_CAPTURE_BYTES 65536
-#define D3D_CAPTURE_DRAWS 256
-typedef struct {
-    uint32_t prim, fvf, verts, nv, idx, ni;     /* a d3d_draw's arguments */
-    uint32_t hint[4];                           /* d3d_static_hint at that draw (the freeze needs it) */
-} d3d_draw_args;
-typedef struct {
-    uint32_t calls, heads, changes, bytes;
-    uint32_t world_at, epoch_at, lights_at;
-    uint32_t lit, nargs;                        /* the lit draws; the draws' arguments kept (args) */
-    uint32_t first;                             /* the first change: a render state, 256 the texture, 257 the viewport, 30x a transform */
-    uint32_t xforms;                            /* the transforms set, changed or not (not in the state's digest) */
-    uint64_t dig;                               /* d3d_state_digest at the stretch's start */
-    const d3d_draw_args *args;
-} d3d_capture_info;
-uint64_t d3d_state_digest(void);
-void d3d_capture_begin(void);
-const uint8_t *d3d_capture_end(d3d_capture_info *ci);
-const char *d3d_capture_field(uint32_t off);
-void d3d_get_transform(uint32_t type, float *m);
 /* the same, counted by who reads (src/dx6/d3d/freeze.c: 3 the lit path, 4 lifted draw paths, 5 flagged) */
 void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),

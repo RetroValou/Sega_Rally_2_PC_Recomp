@@ -182,7 +182,9 @@ material and texture are the current ones). With a record and the same material 
 deferred-lighting generation, a stale fade field); three MGameGL words (+0x12914, +0x12918,
 +0x12c14) take the recorded value, the 18 others are never changed. Wrong skips to catch: 0.06 %
 (arcade_v2) and 0.28 % (champ10_1) of compared items: a draw no longer frozen, or a state change.
-**Step (3), unlit items, done ✅ (2026-11-16, `scene_skip`, off by default):** the replay calls
+**Removed 2026-11-16 (owner):** the console bench of the skip was +2 % (run64); the code is gone,
+the findings stay in scene_rec.md and HANDOFF « What not to re-propose ». This section is kept until
+the bench without the code is read, then removed. **Step (3), unlit items, done ✅ (2026-11-16, `scene_skip`, off by default):** the replay calls
 d3d_draw again with the recorded arguments after mesh_draw's own first call (+0x148, the world
 matrix); conditions and results in scene_rec.md « The replay ». **Left:** the console bench, the
 lit items, the default.

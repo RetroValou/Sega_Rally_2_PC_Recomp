@@ -32,7 +32,14 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    pages' generations, no pending fade, not banned or found changed) and a running digest of the
    device's states equals the record's; first the unlit items, then the lit ones (their deferred
    lighting made again); `scene_verify` then compares the skip's output with the draw it
-   replaced; (4) traces, shots, then a console bench against the baseline below. **Baseline bench on the card**
+   replaced; (4) traces, shots, then a console bench against the baseline below.
+   **Removed 2026-11-16 (owner):** the console bench (run64, the skip on, the static hint fixed)
+   was +2 % against run61/62, traces equal: an unlit item's mesh_draw is already native, the
+   replay still pays d3d_draw. The code is gone (docs/game/hle/exe/scene_rec.md keeps what was
+   learnt); the bench of the package without it (sr2_diag.vpk, below « on the console ») tells the
+   code's own weight. **Next: NEXT 2a, d3d_draw's per-draw cost** (the frozen draws' header made
+   from the previous frame's, the freeze's entry cached by site), which the replay showed to be the
+   cost that matters. **Baseline bench on the card**
    (2026-11-15): sr2_bench_champ.vpk ae2615d0 (diagnostics bench, e131d0b, champ10_1 in
    port/bench): **run59 read** (traces/vita_card_2026-11-15b/champ_run59): 12.36 ms a frame against
    run58's 12.01 (+2.9 %: gate +3.9 %, draw +2.5 %), over 16.67 ms 5.4 % against 4.9 %; the traces
@@ -81,16 +88,10 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the
 autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Left:
-0. **The scenery's skip** (2026-11-16): sr2_diag.vpk b1ff7059 (on the card as sr2_bench_skip3.vpk) (diagnostics bench,
-   champ10_1): a run with `scene_skip=1` in options.txt, against run61/run62. run63
-   (sr2_bench_skip2.vpk 3eaaa5c3) was 7.2 % slower (12.92 against 12.05 ms, traces equal): the
-   replay did not give the freeze MGameGL's static hint, so the replayed scenery was copied
-   (copy_bytes x2-x4) instead of sent frozen; fixed (the PC's [freeze] lines now equal the run
-   without the skip). The first package
-   (sr2_bench_skip.vpk f8b25b7d) had no skip in it: the Vita's exe_hle.o was built without
-   SR2_FAST_INACCURACY (fixed: platform/vita/Makefile), so run62 (`scene_skip=1`) ran as run61:
-   12.05 / 12.02 ms a frame, the bench's noise (0.3 %); course_lod was never active on the
-   console for the same reason (its enhanced 200 % now is).
+0. **The skip removed, the control bench** (2026-11-16): build/vita_pkg/sr2_diag.vpk 92a3e575
+   (diagnostics bench, the skip's code gone, the Vita's exe_hle.o with FAST_DEF): a champ10_1 run,
+   options.txt without scene_skip, against run61/62 (12.05/12.02, the package without the skip
+   compiled in) and run64 (12.29, the skip on): tells the code's weight from the skip's.
 1. A release bench of champ10_1: only the diagnostics app has been measured.
 2. The freeze's prefetch: a bench with `fz_pf=0` against run60 (keep 256 if it helps, else 0).
 

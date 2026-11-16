@@ -55,7 +55,8 @@ yet », and no platform beyond the Vita is a declared target.
 - **Known problems**: the menu titles cut at 720x540 (4:3) on the console (not the scissor;
   postponed); the fog's reach still short on the console; question #30 (a rare divergence of
   champ10_1 with the render thread on, Linux).
-- **Next**: TODO.md « NEXT — from 2026-11-15 », in order: (1) the frozen scenery's skip (lit items
+- **Next**: TODO.md « NEXT — from 2026-11-15 »: NEXT 2a, d3d_draw's per-draw cost (the scenery skip
+  of NEXT 1 was built, measured on the console and removed, 2026-11-16: below). Earlier: (1) the frozen scenery's skip (lit items
   included): step (1) answered 2026-11-16 (the skip keeps each item's 0x1000b520 call: the lights'
   off bits it leaves are read by the draws outside the scenery pass); step (2) measured
   (docs/game/hle/exe/scene_rec.md: the replay's fields, the three words, 0.06-0.28 % wrong skips to
@@ -70,10 +71,9 @@ yet », and no platform beyond the Vita is a declared target.
   here on 2026-11-15) and every finished item in study/findings.md.
 
 ## On the card
-2026-11-16: sr2_diag.vpk b1ff7059 (diagnostics bench; copied to the card as sr2_bench_skip3.vpk, the last such name): the scenery's skip to bench,
-`scene_skip=1` against run61/run62 (TODO.md « NEXT — on the console » 0). Superseded:
-sr2_bench_skip.vpk f8b25b7d (no skip compiled in: run62 = run61), sr2_bench_skip2.vpk 3eaaa5c3
-(the replay without the freeze's static hint: run63 +7.2 %). Runs 61, 62: traces/vita_card_2026-11-16.
+2026-11-16: sr2_diag.vpk 92a3e575 (diagnostics bench, the scenery skip removed): the control bench
+against run61/62 and run64 (TODO.md « NEXT — on the console » 0). The card still holds
+sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete).
 
 2026-11-15: sr2.vpk b1e4ec95 (release, fast, cf11ffc: RunFast, the native crowd, the NaN guards);
 sr2_bench_champ.vpk ae2615d0 (diagnostics bench, port/bench set to champ10_1; runs run59 IEEE and
@@ -82,6 +82,13 @@ options.txt: no ieee_fp line. The card's earlier bench results: traces/vita_card
 
 ## What not to re-propose
 
+- Skipping an unlit scenery item's mesh_draw (exe 0x46cfc0's item chain) by replaying its d3d_draw
+  calls (`scene_skip`, 2026-11-16, removed): exact (traces equal on eight scenarios and the console)
+  but +2 % a frame on the console (run64 against run61/62): mesh_draw is already native, d3d_draw is
+  paid anyway. Traps met on the way, for any replay of draws: the freeze needs MGameGL's static hint
+  around each draw (without it the scenery is copied: run63 +7 %, seen only in the [freeze] lines and
+  the work counters, not in traces or shots); mesh_draw sets the world matrix first (+0x148) at every
+  call; MGameD3D's draw path writes BASE+0x11fc4, +0x12764, +0x12d64 (docs/game/hle/exe/scene_rec.md).
 - Skipping or caching 0x1000b520 (the lamps chosen per item) in the scenery's short-circuit: the
   off bits it leaves are read by later draws outside the scenery pass (30 883 lit draws in
   champ10_1, traces/lp_*), and its choice can change by rounding as the lights are re-added
