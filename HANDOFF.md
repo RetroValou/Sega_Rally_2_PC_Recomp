@@ -70,8 +70,9 @@ yet », and no platform beyond the Vita is a declared target.
   here on 2026-11-15) and every finished item in study/findings.md.
 
 ## On the card
-2026-11-16: build/vita_pkg/sr2_bench_skip.vpk f8b25b7d (diagnostics bench, f40b754): the scenery's
-skip to bench, `scene_skip=1` in options.txt against none (TODO.md « NEXT — on the console » 0).
+2026-11-16: sr2_bench_skip2.vpk 3eaaa5c3 (diagnostics bench): the scenery's skip to bench,
+`scene_skip=1` against run61/run62 (TODO.md « NEXT — on the console » 0). sr2_bench_skip.vpk
+f8b25b7d is superseded (no skip compiled in: its run62 = run61). Runs 61, 62: traces/vita_card_2026-11-16.
 
 2026-11-15: sr2.vpk b1e4ec95 (release, fast, cf11ffc: RunFast, the native crowd, the NaN guards);
 sr2_bench_champ.vpk ae2615d0 (diagnostics bench, port/bench set to champ10_1; runs run59 IEEE and
