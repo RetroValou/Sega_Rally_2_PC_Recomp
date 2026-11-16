@@ -114,6 +114,19 @@ the last report of each run):
 cn_*, gate 1 24/24; attract and vita_run3 identical to their verify runs. Options off: arcade_v2,
 champ10_1 identical to cn_*.
 
+## On the console
+
+- run61 / run62 (sr2_bench_skip.vpk, the skip not compiled in on the Vita: exe_hle.o lacked
+  SR2_FAST_INACCURACY): 12.05 / 12.02 ms a frame, the bench's noise.
+- run63 (sr2_bench_skip2.vpk, `scene_skip=1`): 524 288 items replayed, traces equal to run61 over
+  every step, but **12.92 ms (+7.2 %)**, frames over 16.67 ms 5.1 → 8.2 %: the work counters show
+  frozen draws down (168 → 124 a frame) and copied bytes x2-x4. The replay called d3d_draw without
+  the static hint MGameGL's draw (hle_d440) gives the freeze around each draw, so the replayed
+  scenery was copied every frame. The PC showed it too ([freeze] lines: copied 49 → 153 KB a
+  frame in arcade_v2) but only traces and shots were compared. Fixed: the record keeps each
+  draw's hint and the replay sets it (the PC's [freeze] lines now equal the run without the skip).
+- Next: the bench of sr2_bench_skip3.vpk.
+
 ## Open
 
 - ❓ The lit draws' replay: their vertices are MGameGL's lit output (mesh_draw's copy and the

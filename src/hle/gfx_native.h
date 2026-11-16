@@ -110,6 +110,7 @@ void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
 #define D3D_CAPTURE_DRAWS 256
 typedef struct {
     uint32_t prim, fvf, verts, nv, idx, ni;     /* a d3d_draw's arguments */
+    uint32_t hint[4];                           /* d3d_static_hint at that draw (the freeze needs it) */
 } d3d_draw_args;
 typedef struct {
     uint32_t calls, heads, changes, bytes;

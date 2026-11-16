@@ -142,8 +142,13 @@ static int sr_before(uint32_t self, uint32_t item, uint32_t vt)
         g_esp = e0;
         for (uint32_t k = 0; k < r->nargs; k++) {
             const d3d_draw_args *a = &r->args[k];
+            /* the static hint MGameGL's draw (hle_d440) gives the freeze around its draw: without
+             * it the scenery is copied at every draw instead of sent frozen (the console's first
+             * bench of the skip, run63: +7 % a frame, traces equal) */
+            d3d_static_hint(a->hint[0], a->hint[1], a->hint[2], a->hint[3]);
             d3d_draw(a->prim, a->fvf, a->verts, a->nv, a->idx, a->ni);
         }
+        d3d_static_hint(0, 0, 0, 0);
         for (int i = 0; i < SR_WORDS; i++)
             if (sr.rule[i] == 1)
                 MEM32(sr_addr(i)) = r->fin[i];

@@ -177,7 +177,6 @@ static struct {
     uint32_t calls, heads, changes, bytes, lit, nargs, first, xforms;
     uint64_t dig;
     d3d_draw_args args[D3D_CAPTURE_DRAWS];
-    uint8_t buf[D3D_CAPTURE_BYTES];
 } cap;
 
 void d3d_capture_begin(void)
@@ -606,7 +605,7 @@ const uint8_t *d3d_capture_end(d3d_capture_info *ci)
     ci->first = cap.first, ci->xforms = cap.xforms, ci->lit = cap.lit, ci->nargs = cap.nargs, ci->dig = cap.dig, ci->args = cap.args;
     ci->world_at = (uint32_t)offsetof(draw_job, world), ci->epoch_at = (uint32_t)offsetof(draw_job, fz_epoch);
     ci->lights_at = (uint32_t)(offsetof(draw_job, lights) + offsetof(lightset, l));
-    return cap.buf;
+    return NULL;                                /* the headers are no longer kept: counted only */
 }
 
 /* the name of the header's field at byte off (the verify's report) */
@@ -626,18 +625,6 @@ const char *d3d_capture_field(uint32_t off)
     return n;
 }
 
-static void cap_head(const draw_job *j, size_t head)
-{
-    if (cap.bytes + 4 + head > sizeof cap.buf) {
-        cap.changes++;                              /* no room: the stretch counts as not recorded */
-        return;
-    }
-    const uint32_t h = (uint32_t)head;
-    memcpy(cap.buf + cap.bytes, &h, 4);
-    memcpy(cap.buf + cap.bytes + 4, j, head);
-    cap.bytes += 4 + (uint32_t)head;
-    cap.heads++;
-}
 #endif
 
 /* the draw's state on the render thread: its recorded part, the transform's fields zero */
@@ -987,6 +974,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         if (cap.nargs < D3D_CAPTURE_DRAWS) {
             d3d_draw_args *a = &cap.args[cap.nargs++];
             a->prim = prim, a->fvf = fvf, a->verts = verts, a->nv = nv, a->idx = idx, a->ni = ni;
+            a->hint[0] = shint.v0, a->hint[1] = shint.v1, a->hint[2] = shint.i0, a->hint[3] = shint.i1;
         } else
             cap.changes++;                      /* more draws than kept: not recorded */
     }
@@ -1144,8 +1132,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         return;
     }
     if (j->fz_mode == 2) {                      /* frozen: the header alone */
-        if (cap.on)
-            cap_head(j, head);
+        cap.heads += cap.on;
         uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
         memcpy(fb, j, head);
         PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);

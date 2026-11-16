@@ -81,8 +81,12 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the
 autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Left:
-0. **The scenery's skip** (2026-11-16): sr2_bench_skip2.vpk 3eaaa5c3 on the card (diagnostics bench,
-   champ10_1): a run with `scene_skip=1` in options.txt, against run61/run62. The first package
+0. **The scenery's skip** (2026-11-16): sr2_bench_skip3.vpk b1ff7059 on the card (diagnostics bench,
+   champ10_1): a run with `scene_skip=1` in options.txt, against run61/run62. run63
+   (sr2_bench_skip2.vpk 3eaaa5c3) was 7.2 % slower (12.92 against 12.05 ms, traces equal): the
+   replay did not give the freeze MGameGL's static hint, so the replayed scenery was copied
+   (copy_bytes x2-x4) instead of sent frozen; fixed (the PC's [freeze] lines now equal the run
+   without the skip). The first package
    (sr2_bench_skip.vpk f8b25b7d) had no skip in it: the Vita's exe_hle.o was built without
    SR2_FAST_INACCURACY (fixed: platform/vita/Makefile), so run62 (`scene_skip=1`) ran as run61:
    12.05 / 12.02 ms a frame, the bench's noise (0.3 %); course_lod was never active on the
