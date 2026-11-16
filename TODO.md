@@ -81,6 +81,9 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the
 autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Left:
+0. **The scenery's skip** (2026-11-16): build/vita_pkg/sr2_bench_skip.vpk f8b25b7d (diagnostics bench,
+   f40b754, the bench folder's scenario: champ10_1 as for run60): two runs, options.txt without
+   then with `scene_skip=1`; `vita_bench.py report` each, `diff` their traces (equal expected).
 1. A release bench of champ10_1: only the diagnostics app has been measured.
 2. The freeze's prefetch: a bench with `fz_pf=0` against run60 (keep 256 if it helps, else 0).
 
