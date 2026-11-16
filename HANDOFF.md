@@ -53,8 +53,8 @@ yet », and no platform beyond the Vita is a declared target.
   17-19 ms). The console's flashes and the crowd's broken polygons are solved (2026-11-15).
   Fast builds keep the FPU in RunFast (−1.5 %), exact builds IEEE (docs/issues.md).
 - **Heavy frames** (2026-11-16, the hot probe of 11-15): the bench's slowest slices are champ10_1's end
-  screen (Champagn's podium), not Riviera; in every heavy window d3d_draw (through MGameD3D 0x10005170)
-  is the largest single cost (~13 % of core 0). Candidates: study/vita-optimisation.md.
+  screen (Champagn's podium), not Riviera; d3d_draw (through MGameD3D 0x10005170)
+  is not the largest cost (the probe inflated it: ~1.2 ms of ~11, run43); the game's drawing code per object is. Candidates: study/vita-optimisation.md; the podium: TODO NEXT 2.
 - **Known problems**: the menu titles cut at 720x540 (4:3) on the console (not the scissor;
   postponed); the fog's reach still short on the console; question #30 (a rare divergence of
   champ10_1 with the render thread on, Linux).

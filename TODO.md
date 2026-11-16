@@ -57,11 +57,21 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    **Owner's order: the lighting as Game HLE first** — done for the manager (2026-11-16); left
    of it: who calls 0x1000b330 and how often a frame (which lights move: headlights? ❓), and
    0x1000b600 (one vertex lit) if it shows in a profile.
-2. **Speed without changing the picture (owner, 2026-11-15), after 1:**
-   a. **d3d_draw's cost per draw** (~19 µs on the console, Riviera 2.57 ms a frame, run52; 45 % in
-      the freeze's decision fz_decide: the table probe, prefetch, lit-source checks): a cache by the
-      draw's site (the same source as last frame → the same frozen id, no probe), exact; estimate
-      🔶 0.4-0.6 ms a busy frame. Measure first: fz_decide's laps on the console (work_laps=1).
+2. **The podium's figures as Game HLE (owner, 2026-11-16)**: the bench's slowest slices (champ10_1
+   steps ~22 250-23 000, 87-91 % of frames over 16.67 ms in run61) are the end screen, where
+   Champagn draws ~200 figures (6.4 ms of core 0 in the arcade's podium, performance-facts §3).
+   Candidates by the console's hot probe of 11-15 (incl, 1 % ≈ 0.3 ms a frame there): 0x10009760 (a
+   figure's mesh between two +0x3c states, 8.0 %, 4 286 calls/s), 0x10006e10 (the figures' loop,
+   7.9 %), 0x1000fb10 (own 0.9 %, 2 835 calls/s), 0x10003c30 (3.2 %), 0x10003010 (4.6 %, 615
+   calls/s). Already HLE in Champagn: 0x10004cb0 (a writer notice). First: the steps of the scenario's
+   screens confirmed, a new hot probe of the current code, the static look (rules « Look before you
+   measure »), docs/game/hle/Champagn/writers.md's notes; 7 slots left of 100.
+3. **Speed without changing the picture (owner, 2026-11-15), after 1:**
+   a. **d3d_draw's cost per draw** — re-read 2026-11-16: ~1.2 ms of ~11 ms on the console (run43;
+      the hot probe's 26 % and 13 % were the probe's own weight); two attempts gave nothing (the
+      state cache, run43; the lookup by place, run57). Left in it: the copy 0.38, light_of 0.19,
+      the fade 0.10 ms: at most ~0.2-0.3 ms. Not first. What weighs is the game's drawing code,
+      ~55 µs of core 0 per extra draw in Riviera's heavy frames (run51): Game HLE ground.
    b. ~~MGInput's actions natively~~: already done (owner was right): 0x100056c0 (sr2-patcher's
       XInput query), 0x100078b0 (an action read) and 0x10008630 (an action's update) are Game HLE
       (analysis/hle/registry.toml); 0x10007106 left lifted on purpose (a loop of device method calls:
@@ -74,7 +84,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
       screen), MGameGL's matrix stack as entries (0x1000f1d0, 0x1000f250: native helpers exist),
       0x10003b50 / 0x10003b90, MGameD3D 0x10005120 (sr2-patcher's 2D path); the car's dynamics
       0x4036e0 only after a study (logic, exactness).
-3. **The lamps' off bits left by the last scenery item, as a correction** (owner, 2026-11-16:
+4. **The lamps' off bits left by the last scenery item, as a correction** (owner, 2026-11-16:
    after the short-circuit; `--corrected`, picture only). Measured (docs/game/hle/MGameGL/lights.md,
    traces/lp_*): draws outside the scenery pass lit after 0x1000b6b0(1) read the off bits the last
    item's 0x1000b520 left (champ10_1 30 883 of 158 877 lit mesh draws), so a lamp near such a model
@@ -83,11 +93,11 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    models read the inherited bits (the probe can name the mesh); (b) a CORRECTED=1 build with the
    fix, shots against CORRECTED=0 (RMSE, where it shows); (c) the cost on the console (more lamps
    per draw); then docs/issues.md « Corrections ». Traces unchanged (lighting is picture only).
-4. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
+5. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
    console (2026-11-15 evening): the shader's fog guard (d80f007) made it better, **not enough: the
    reach is still too short**: the same view in the original, the exact build and the
    console.
-5. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
+6. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
    OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
 
 ## NEXT — on the console (the owner)

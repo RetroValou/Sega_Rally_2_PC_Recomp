@@ -2205,8 +2205,10 @@ predates 2026-11-16's light routines; a new hot probe of the current code before
   (the car's dynamics, incl 2 %: logic, RNG and exactness to study first); 0x449db0 (a car's
   draw update, incl 1.2 %); MGLBackground 0x10002f80 / 0x10003360 (0.4 / 0.3 %); MGameGL 0x1000cd30
   (the lit mesh loop's lifted part), 0x1000c180. Each 0.3-0.5 % own: 0.1-0.15 ms a frame.
-- **What dominates**: MGameD3D 0x10005170's own 12.9 % in the heavy windows is src/dx6's d3d_draw
-  run from it (~3.9 ms a frame): NEXT 2a before any of the above.
+- **Wrong, corrected the same day:** « MGameD3D 0x10005170's own 12.9 % is d3d_draw, ~3.9 ms a frame:
+  NEXT 2a first ». The hot probe inflates host code under a lifted function (« run43 »: d3d_draw is
+  ~1.2 ms of ~11 ms; the probe had said 26 %); two attempts at lightening it gave nothing (run43,
+  run57). What weighs is the game's drawing code per object (~55 µs a draw, run51).
 - The lit vertices' path (proposed 2026-11-16 as a memory lever): already lightened, `lit_direct`
   leaves MGameGL's output array unwritten and d3d_draw reads the source; what is left is the
   lit draws not frozen (refilled sources, ~27 % of them in the town) copied into the job.
