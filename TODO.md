@@ -9,11 +9,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
-1. ~~The console's flashes and the crowd's broken polygons~~ **solved** (2026-11-15, owner on the
-   console): the shader's NaN guards (d80f007) and the crowd's batch made natively (5228bef);
-   study/wip.md, study/log/2026-11-15.md. Left, only if it matters elsewhere: which of our paths
-   misread MGameGL's array [+0x12920] ❓.
-2. **The scenery's chain short-circuited on core 0** — **where it stopped (2026-11-15 night,
+1. **The scenery's chain short-circuited on core 0** — **where it stopped (2026-11-15 night,
    e131d0b; owner: stop, credits)**: done (a) the town's call-graph profile (0x46cfc0 ≤ ~7.5 % of core
    0 there); (b) the item chain's write set measured (WSET=1 study build, platform/linux/wset.c):
    ~42 words of « last item » state and counters, no RNG (study/wip.md); (c) 0x1000b520 read: the
@@ -45,12 +41,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    read (docs/game/hle/MGameGL/lighting.md: 0x1000c2d0, c5f0, c700, c850, c870, cce0), and every
    reader of the lights' flags and [MGameGL+0x12958] (step (1) above). Each with its spec in
    docs/game/hle/MGameGL/, its check (GAMEHLE=check) and the traces, as the other routines.
-   Earlier notes: (study/wip.md « The scenery's chain
-   short-circuited »): the town's call-graph profile is done (0x46cfc0 ~7.5 % of core 0 there,
-   build/perf_wrap_step.sh); next what the skipped calls write
-   (the current material and texture, MGameGL's globals), then the cache, the traces, a bench.
-   `lit_direct` already skips mesh_draw's copy for lit draws (step (b) was done).
-3. **Speed without changing the picture (owner, 2026-11-15), after 2:**
+2. **Speed without changing the picture (owner, 2026-11-15), after 1:**
    a. **d3d_draw's cost per draw** (~19 µs on the console, Riviera 2.57 ms a frame, run52; 45 % in
       the freeze's decision fz_decide: the table probe, prefetch, lit-source checks): a cache by the
       draw's site (the same source as last frame → the same frozen id, no probe), exact; estimate
@@ -61,44 +52,19 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
       its cost is its calls, HANDOFF.md). The run16 figure predates them.
    c. **Course 2's step, +1.3 ms a frame** against the others, unexplained: a hot-probe bench of
       champ10_1's second race (the step's own functions) to find the routine, then its HLE.
-4. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
+3. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
    console (2026-11-15 evening): the shader's fog guard (d80f007) made it better, **not enough: the
    reach is still too short**: the same view in the original, the exact build and the
    console.
-5. **A console bench** (champ10_1) with an up-to-date bench package: the effect of the check gone
-   (run58: −2.7 %), static_vbo removed, the notices.
-6. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
+4. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
    OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
 
 ## NEXT — on the console (the owner)
 
-What is on the card: HANDOFF.md « On the card ». Checked by the owner on 2026-11-15: 1, 2, 5.
-1. ~~The cars' colours in championship race 2 (snow)~~ ✅ right on the console (owner, 2026-11-15).
-2. ~~A championship quit from the LiveArea, then restarted~~ ✅ the progress kept (owner, 2026-11-15).
-3. A champ10_1 bench against run23 (15.04 ms a frame; study/vita-optimisation.md « run23 »).
-4. A release bench of champ10_1: only the diagnostics app has been measured.
-5. ~~The smooth catch-up~~ ✅ validated by the owner in play (2026-11-15; `catchup=2`, now the
-   `--corrected` default).
-6. **Core 1's commits 988d144 and c94ebde on the console** (checked on Linux only), with the
-   eight Game HLE routines of 2026-11-14 (study/crowd.md): sr2_diag.vpk 168748b9… on the card
-   (2026-11-14); bench champ10_1 with options.txt without lines (as run48/49). **run50 done**
-   (study/vita-optimisation.md « run50 »): a ✅ traces equal; b ✅ r_fz_ns 1.96 → 1.28 ms; f ✅
-   the town's step −0.55 ms. Remaining: c, d, e's HANDOFF part done.
-   a. `vita_bench.py diff champ_run49 <new> --from 1500`: traces **equal over every step** (a
-      difference is a bug of these commits or of the other session's: bisect with fz_pf=0, then
-      freeze=0);
-   b. core 1's `r_fz_ns` against run49 (mean 1.98 ms, p50 1.46, p99 7.03 ms a frame, race frames
-      without diag ones; study/vita-optimisation.md « run49 »): expected 0.7-1.2 ms mean; also
-      `r_busy_ns` (run49 9.92 ms mean, 1 306 frames over 16.67 ms) and µs per KB compared
-      (run49 9.8);
-   c. the same bench again with `fz_pf=0` in options.txt: the prefetch's share of the gain (keep
-      256 if it helps, else set the default to 0);
-   d. play a race of the release with the console: frozen scenery still right (no model
-      flickering or drawn stale; if so `fz_pf=0`, then `freeze=0` to place it);
-   e. write the reading in study/vita-optimisation.md and HANDOFF.md;
-   f. the routines of 2026-11-14 (objects' loops, lamps, billboards, crowd walks): their own time
-      in the town and jungle windows against run48 (step and draw columns); `SR2_HLE_SKIP` is
-      Linux only, so a second bench with them off needs a package built without them.
+What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the
+autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Left:
+1. A release bench of champ10_1: only the diagnostics app has been measured.
+2. The freeze's prefetch: a bench with `fz_pf=0` against run60 (keep 256 if it helps, else 0).
 
 ## The PS Vita's speed: core 0 binds in the bench, core 1 in parts of the release
 
