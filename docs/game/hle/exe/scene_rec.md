@@ -134,7 +134,8 @@ champ10_1 identical to cn_*.
   scenery was copied every frame. The PC showed it too ([freeze] lines: copied 49 → 153 KB a
   frame in arcade_v2) but only traces and shots were compared. Fixed: the record keeps each
   draw's hint and the replay sets it (the PC's [freeze] lines now equal the run without the skip).
-- Next: the bench of sr2_bench_skip3.vpk.
+- run64 (the hint fixed, the skip on): 12.29 ms (+2 %), traces equal; run65 (the code removed,
+  sr2_diag.vpk 92a3e575): 12.05 ms, as run61: the 2 % was the skip itself, not the binary's layout.
 
 ## Open
 

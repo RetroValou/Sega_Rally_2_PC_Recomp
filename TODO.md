@@ -104,12 +104,9 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the
 autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Left:
-0. **The skip removed, the control bench** (2026-11-16): build/vita_pkg/sr2_diag.vpk 92a3e575
-   (diagnostics bench, the skip's code gone, the Vita's exe_hle.o with FAST_DEF): a champ10_1 run,
-   options.txt without scene_skip, against run61/62 (12.05/12.02, the package without the skip
-   compiled in) and run64 (12.29, the skip on): tells the code's weight from the skip's.
-   Then build/vita_pkg/next/sr2_diag.vpk afd50fe9 (the same with memcmp of 64 bytes or less in
-   place, platform/vita/fastmem.c): a champ10_1 run against that control run.
+0. **The memcmp bench** (2026-11-16): sr2_diag.vpk afd50fe9 on the card (memcmp of 64 bytes or
+   less in place): a champ10_1 run against run65. Done before it: run65 (92a3e575, the skip removed)
+   12.05 ms a frame, as run61: the 2 % of run64 was the skip itself, not the binary's layout.
 1. A release bench of champ10_1: only the diagnostics app has been measured.
 2. The freeze's prefetch: a bench with `fz_pf=0` against run60 (keep 256 if it helps, else 0).
 
