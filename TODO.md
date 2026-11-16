@@ -81,7 +81,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the
 autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Left:
-0. **The scenery's skip** (2026-11-16): sr2_bench_skip3.vpk b1ff7059 on the card (diagnostics bench,
+0. **The scenery's skip** (2026-11-16): sr2_diag.vpk b1ff7059 (on the card as sr2_bench_skip3.vpk) (diagnostics bench,
    champ10_1): a run with `scene_skip=1` in options.txt, against run61/run62. run63
    (sr2_bench_skip2.vpk 3eaaa5c3) was 7.2 % slower (12.92 against 12.05 ms, traces equal): the
    replay did not give the freeze MGameGL's static hint, so the replayed scenery was copied

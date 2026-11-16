@@ -70,7 +70,7 @@ yet », and no platform beyond the Vita is a declared target.
   here on 2026-11-15) and every finished item in study/findings.md.
 
 ## On the card
-2026-11-16: sr2_bench_skip3.vpk b1ff7059 (diagnostics bench): the scenery's skip to bench,
+2026-11-16: sr2_diag.vpk b1ff7059 (diagnostics bench; copied to the card as sr2_bench_skip3.vpk, the last such name): the scenery's skip to bench,
 `scene_skip=1` against run61/run62 (TODO.md « NEXT — on the console » 0). Superseded:
 sr2_bench_skip.vpk f8b25b7d (no skip compiled in: run62 = run61), sr2_bench_skip2.vpk 3eaaa5c3
 (the replay without the freeze's static hint: run63 +7.2 %). Runs 61, 62: traces/vita_card_2026-11-16.
