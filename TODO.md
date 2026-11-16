@@ -104,9 +104,8 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the
 autosave, the smooth catch-up (study/findings.md « Finished TODO items »). Left:
-0. **The memcmp bench** (2026-11-16): sr2_diag.vpk afd50fe9 on the card (memcmp of 64 bytes or
-   less in place): a champ10_1 run against run65. Done before it: run65 (92a3e575, the skip removed)
-   12.05 ms a frame, as run61: the 2 % of run64 was the skip itself, not the binary's layout.
+0. Done 2026-11-16: run65 (the skip removed) 12.05 ms = run61; run66 (memcmp of 64 bytes or less in
+   place) 12.06: no gain, removed. Next on the console: the cars' draw once it is Game HLE.
 1. A release bench of champ10_1: only the diagnostics app has been measured.
 2. The freeze's prefetch: a bench with `fz_pf=0` against run60 (keep 256 if it helps, else 0).
 

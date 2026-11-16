@@ -48,9 +48,8 @@ GPU 222 MHz (platform/vita/main.c). One L2 cache shared by the cores.
   the probes). The bench's `divs` column counts them a frame.
 - **Small copies and memcmp, link-time too** (platform/vita/fastmem.c): memcpy and memmove of 64 bytes
   or less copied in place (the call to sceClibMemcpy cost more), memcmp through sceClibMemcmp,
-  and since 2026-11-16 memcmp of 64 bytes or less compared in place too (1 766 calls a frame in
-  champ10_1, run61, nearly all small: matrices, the uniform cache, the draw merge; its sign
-  checked against libc's on 20 M cases, 0 wrong; the gain to bench 🔶);
+  (memcmp of 64 bytes or less compared in place, 2026-11-16: run66 12.06 against run65 12.05 ms,
+  no gain though 1 766 calls a frame: removed);
   `fastmem=0` to undo; the bench counts them (`mem_small`, `mem_big`, `memcmps`).
 - **memcpy is fine; NEON wins for compares, hashes, tiny copies.** ✅
 - **Avoid 64-bit integer arithmetic in hot loops** (the probation hash: 2× faster in 32-bit lanes). ✅

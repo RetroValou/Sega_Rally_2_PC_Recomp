@@ -75,9 +75,9 @@ yet », and no platform beyond the Vita is a declared target.
   here on 2026-11-15) and every finished item in study/findings.md.
 
 ## On the card
-2026-11-16: sr2_diag.vpk afd50fe9 (diagnostics bench, memcmp of 64 bytes or less in place) to bench
-against run65 (92a3e575, the skip removed: 12.05 ms, as run61). The card still holds
-sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-65: traces/vita_card_2026-11-16.
+2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
+still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:
+traces/vita_card_2026-11-16.
 
 2026-11-15: sr2.vpk b1e4ec95 (release, fast, cf11ffc: RunFast, the native crowd, the NaN guards);
 sr2_bench_champ.vpk ae2615d0 (diagnostics bench, port/bench set to champ10_1; runs run59 IEEE and
