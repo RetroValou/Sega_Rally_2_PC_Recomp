@@ -1,6 +1,6 @@
 /* game_hle.h — the game's hot routines run natively (HLE), forced into the
  * lift of the exe and of each DLL (-include) by the fast-inaccuracy builds
- * only (rules.md « Game HLE »: at most 100 routines, each checked against its
+ * only (rules.md « Game HLE »: at most 150 routines, each checked against its
  * lifted code, kept only with a measured gain; the list and the proofs:
  * src/hle/README.md, generated with these lists from analysis/hle/registry.toml
  * by tools/hle/gen_registry.py). The build names the module: -DSR2_HLE_MODULE_<stem>.

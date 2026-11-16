@@ -1,5 +1,5 @@
 # Game HLE registry (rules.md « Readable layer » 4, docs/readable-layer.md §6).
-# One [[routine]] per shim = per entry address of game_hle.h. The cap of 100
+# One [[routine]] per shim = per entry address of game_hle.h. The cap of 150
 # counts these (owner, 2026-11-09; sr2-patcher's code in the target counts).
 # game_hle.h's address lists and src/hle/README.md's tables are generated
 # from this file: python3 tools/hle/gen_registry.py (--check in CI).

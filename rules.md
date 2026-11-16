@@ -239,10 +239,10 @@ what is known about the game, with its proof, is in `docs/game/`.
   how it was checked), it brings a real, measured gain, and it is compiled
   only into `--fast-inaccuracy` builds. Exact builds and every parity check
   keep the target's code. Such a path is not a « Game HLE » routine (it does
-  not leave memory as the lifted code would) and does not count among its 100.
+  not leave memory as the lifted code would) and does not count among its 150.
 - **Game HLE (owner, 2026-11-03; the limit raised from 20 to 30, then to 50, by
-  the owner, 2026-11-05, then to 80, owner, 2026-11-09, then to 100, owner, 2026-11-14; sr2-patcher's code in
-  the target counts like the game's, owner, 2026-11-09).** At most **100** very
+  the owner, 2026-11-05, then to 80, owner, 2026-11-09, then to 100, owner, 2026-11-14, then to 150, owner, 2026-11-16; sr2-patcher's code in
+  the target counts like the game's, owner, 2026-11-09).** At most **150** very
   hot routines of the target's x86 code may run as C written from our own
   analysis of what they compute, in `src/hle/` (the forced header `game_hle.h` lists their entries; the list,
   what each computes and its proofs: `src/hle/README.md`). They are compiled
@@ -261,7 +261,7 @@ what is known about the game, with its proof, is in `docs/game/`.
 - **Frame gate in C (owner, 2026-11-13).** The frame gate exe 0x4287f0, the game's pacing
   and catch-up, is rewritten in C (`src/hle/exe/gate.c`, spec docs/game/hle/exe/gate.md) behind
   its own build flag `SR2_GATE` (`GATE=1`, on by default in every build; `GATE=0` leaves it
-  lifted). It is not a Game HLE routine and does not count among the 100. With the game's pacing
+  lifted). It is not a Game HLE routine and does not count among the 150. With the game's pacing
   it leaves the machine as the lifted code does, and every lockstep run (traces, gates,
   baselines) uses that pacing. In real time it adds a smooth pacing (options `catchup=2`, the
   default where the gate is in C and the build is `--corrected`, « Enhancements » below): the frames' ends kept on the 60 Hz line, a lateness under one
@@ -299,7 +299,7 @@ what is known about the game, with its proof, is in `docs/game/`.
      `SALU` and, for championship code, `champ10_1`), then the traces and gate 1.
      Nothing else is a proof. A kernel never replaces its lifted function in
      an exact build or a parity check.
-  3. **The cap of 100 counts shims** (entry addresses in the registry). A
+  3. **The cap of 150 counts shims** (entry addresses in the registry). A
      kernel shared by several shims, or a helper inlined in a kernel, adds
      nothing. Moving a routine's logic into a kernel is not a new routine.
   4. **The registry is the list.** `analysis/hle/registry.toml` holds every
