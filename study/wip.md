@@ -174,9 +174,15 @@ items; the lights' off bits are, by draws outside the scenery pass lit after 0x1
 (champ10_1 30 883 of 158 877 lit mesh draws), never inside another item. So the skip keeps each
 item's 0x1000b520 call (its chain's second call, `[this+8]`+0x20 with the entry's sphere at +4
 🔶) and does not cache its choice.
-**Plan:** (1) done (above); (2) a replay record per item (the final values of those words, the counters as
-deltas, the draw jobs' headers) with a verify mode that runs the full chain and compares, as
-crowd_verify; (3) the skip itself in 0x46cfc0 when the item, its matrix, its material and
-texture and its frozen meshes are unchanged since its record; (4) traces, shots, a console bench
+**Step (2) measured ✅ (2026-11-16, docs/game/hle/exe/scene_rec.md, option `scene_verify`):** the
+part to replace is mesh_draw (the chain sets no matrix per item; 0x46cdd0 does nothing when the
+material and texture are the current ones). With a record and the same material and texture,
+96 % of items are replayable again; the new draw equals the record but for the camera's fields
+(world = the current transform, the epoch, the fog's distances in the draw state, the lit draws'
+deferred-lighting generation, a stale fade field); three MGameGL words (+0x12914, +0x12918,
++0x12c14) take the recorded value, the 18 others are never changed. Wrong skips to catch: 0.06 %
+(arcade_v2) and 0.28 % (champ10_1) of compared items: a draw no longer frozen, or a state change.
+**Plan:** (1), (2) done (above); (3) the skip itself in 0x46cfc0 under the conditions of
+scene_rec.md « When a skip would have been wrong »; (4) traces, shots, a console bench
 against the baseline probe bench of champ10_1.
 

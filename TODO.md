@@ -17,11 +17,15 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    HLE (0x1000b330, b520, b690, b6b0, b6e0; docs/game/hle/MGameGL/lights.md) and step (1) measured
    (LIGHTPROOF build): the lit count is never read across items, the off bits are (draws outside
    the scenery pass), so **the skip keeps each item's 0x1000b520 call** and does not cache it.
-   **Next, in order:** (2) a replay record per item
-   (the final values of the write set, the counters as deltas, its draws' headers) with a verify
-   mode running the full chain and comparing (as crowd_verify); (3) the skip in 0x46cfc0 when the
-   item, its matrix, material, texture and frozen meshes are unchanged since its record; (4) traces,
-   shots, then a console bench against the baseline below. **Baseline bench on the card**
+   **Step (2) done 2026-11-16** (docs/game/hle/exe/scene_rec.md, `scene_verify`): the replay = the
+   recorded headers with the current world, epoch, draw state (fog) and, lit, a new deferred
+   lighting; three MGameGL words set; wrong skips 0.06-0.28 % to catch (a recorded id no longer
+   frozen, a state the draw sets back). **Next, in order:** (3) the skip in 0x46cfc0
+   (mesh_draw replaced; 0x46cdd0, 0x1000b520 and 0x4810b0 kept) when the material and texture are the record's, every recorded frozen id is still valid (entry,
+   pages' generations, no pending fade, not banned or found changed) and a running digest of the
+   device's states equals the record's; first the unlit items, then the lit ones (their deferred
+   lighting made again); `scene_verify` then compares the skip's output with the draw it
+   replaced; (4) traces, shots, then a console bench against the baseline below. **Baseline bench on the card**
    (2026-11-15): sr2_bench_champ.vpk ae2615d0 (diagnostics bench, e131d0b, champ10_1 in
    port/bench): **run59 read** (traces/vita_card_2026-11-15b/champ_run59): 12.36 ms a frame against
    run58's 12.01 (+2.9 %: gate +3.9 %, draw +2.5 %), over 16.67 ms 5.4 % against 4.9 %; the traces

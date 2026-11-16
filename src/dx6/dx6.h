@@ -64,6 +64,18 @@ void d3d_texture(uint32_t surface);
 void d3d_texture_handle(uint32_t handle, uint32_t surface);
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni);
 typedef void (*d3d_vgen)(const void *payload, uint8_t *out, uint32_t nv);   /* d3d_draw_gen's vertex maker */
+/* fast builds: a stretch of draws captured (d3d.c « The capture »): the headers of the draws
+ * sent as a frozen header alone, each preceded by its size (4 bytes), and the count of draws
+ * (calls), of those headers (heads) and of the state, transform, texture or viewport changes
+ * (changes) made in the stretch; the offsets of the header's camera-dependent fields */
+#define D3D_CAPTURE_BYTES 65536
+typedef struct {
+    uint32_t calls, heads, changes, bytes;
+    uint32_t world_at, epoch_at, lights_at;
+} d3d_capture_info;
+void d3d_capture_begin(void);
+const uint8_t *d3d_capture_end(d3d_capture_info *ci);
+const char *d3d_capture_field(uint32_t off);
 void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes);
 /* the same with ni 16-bit indices after the vertices gen makes, XYZRHW or XYZ vertices */
 void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes);

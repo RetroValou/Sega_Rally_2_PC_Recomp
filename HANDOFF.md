@@ -57,8 +57,9 @@ yet », and no platform beyond the Vita is a declared target.
   champ10_1 with the render thread on, Linux).
 - **Next**: TODO.md « NEXT — from 2026-11-15 », in order: (1) the frozen scenery's skip (lit items
   included): step (1) answered 2026-11-16 (the skip keeps each item's 0x1000b520 call: the lights'
-  off bits it leaves are read by the draws outside the scenery pass), next the per-item record and
-  its verify mode; (2) d3d_draw's per-draw cost, course 2's step; (3) the inherited off bits as a
+  off bits it leaves are read by the draws outside the scenery pass); step (2) measured
+  (docs/game/hle/exe/scene_rec.md: the replay's fields, the three words, 0.06-0.28 % wrong skips to
+  catch); next step (3), the skip itself; (2) d3d_draw's per-draw cost, course 2's step; (3) the inherited off bits as a
   `--corrected` picture fix (owner, 2026-11-16).
 - **Last checks (2026-11-16)**: GAMEHLE=check traces/lc_* (arcade, arcade_v2, champ10_1, SALU);
   fast traces/lf_* equal cn_* (champ10_1: lf_ diverged once at step 18574, lf2_/lf3_/lp_ equal:
