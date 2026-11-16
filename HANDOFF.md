@@ -44,7 +44,7 @@ yet », and no platform beyond the Vita is a declared target.
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **Game HLE**: 93 of 150 routines (the cap raised from 100 to 150 by the owner, 2026-11-16: the small
+- **Game HLE**: 93 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
   lifted methods each object calls, then the cars' draw 0x44aec0) (2026-11-16: the light manager's five methods, MGameGL
   0x1000b330/b520/b690/b6b0/b6e0, docs/game/hle/MGameGL/lights.md), fast builds only (`analysis/hle/registry.toml`,
   src/hle/README.md); readable kernels in src/game/.
