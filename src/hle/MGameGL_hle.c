@@ -22,6 +22,7 @@
 #include "MGameGL/faces.c"
 #include "MGameGL/widescreen.c"
 #include "MGameGL/device.c"
+#include "MGameGL/lights.c"
 #include "MGameGL/writers.c"
 
 static const hle_entry hle_table[] = {
@@ -38,6 +39,11 @@ static const hle_entry hle_table[] = {
     {0x1000D440u, hle_d440, sub_1000D440},
     {0x1000DB40u, hle_db40, sub_1000DB40},
     {0x10003FB0u, hle_3fb0, sub_10003FB0},
+    {0x1000B330u, hle_b330, sub_1000B330},
+    {0x1000B520u, hle_b520, sub_1000B520},
+    {0x1000B690u, hle_b690, sub_1000B690},
+    {0x1000B6B0u, hle_b6b0, sub_1000B6B0},
+    {0x1000B6E0u, hle_b6e0, sub_1000B6E0},
 };
 
 HLE_DISPATCH(sr2_hle_MGameGL, "MGameGL")

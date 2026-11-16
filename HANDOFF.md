@@ -24,7 +24,7 @@ portability, any platform with standard OpenGL (the GL 2.1 / ES 2.0 subset,
 D11). Only the README changed; `docs/design.md` M6 still says « not designed
 yet », and no platform beyond the Vita is a declared target.
 
-## State (2026-11-15)
+## State (2026-11-16)
 
 | Milestone | State |
 |---|---|
@@ -44,7 +44,8 @@ yet », and no platform beyond the Vita is a declared target.
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **Game HLE**: 88 of 100 routines, fast builds only (`analysis/hle/registry.toml`,
+- **Game HLE**: 93 of 100 routines (2026-11-16: the light manager's five methods, MGameGL
+  0x1000b330/b520/b690/b6b0/b6e0, docs/game/hle/MGameGL/lights.md), fast builds only (`analysis/hle/registry.toml`,
   src/hle/README.md); readable kernels in src/game/.
 - **The PS Vita** (study/vita-optimisation.md, platform/vita/performance-facts.md): release and
   diagnostics apps (`build_vita.py`). Bench champ10_1 run60 (cf11ffc's code, RunFast FPSCR):
@@ -54,8 +55,14 @@ yet », and no platform beyond the Vita is a declared target.
 - **Known problems**: the menu titles cut at 720x540 (4:3) on the console (not the scissor;
   postponed); the fog's reach still short on the console; question #30 (a rare divergence of
   champ10_1 with the render thread on, Linux).
-- **Next**: TODO.md « NEXT — from 2026-11-15 », in order: (1) the lighting as Game HLE, then the
-  frozen scenery's skip (lit items included); (2) d3d_draw's per-draw cost, course 2's step.
+- **Next**: TODO.md « NEXT — from 2026-11-15 », in order: (1) the frozen scenery's skip (lit items
+  included): step (1) answered 2026-11-16 (the skip keeps each item's 0x1000b520 call: the lights'
+  off bits it leaves are read by the draws outside the scenery pass), next the per-item record and
+  its verify mode; (2) d3d_draw's per-draw cost, course 2's step; (3) the inherited off bits as a
+  `--corrected` picture fix (owner, 2026-11-16).
+- **Last checks (2026-11-16)**: GAMEHLE=check traces/lc_* (arcade, arcade_v2, champ10_1, SALU);
+  fast traces/lf_* equal cn_* (champ10_1: lf_ diverged once at step 18574, lf2_/lf3_/lp_ equal:
+  question #30), gate 1 24/24. Study build LIGHTPROOF=1 (platform/linux/lightproof.c).
 - **History**: each session's detail in study/log/; the narrative up to 2026-11-14 (moved from
   here on 2026-11-15) and every finished item in study/findings.md.
 
@@ -68,6 +75,10 @@ options.txt: no ieee_fp line. The card's earlier bench results: traces/vita_card
 
 ## What not to re-propose
 
+- Skipping or caching 0x1000b520 (the lamps chosen per item) in the scenery's short-circuit: the
+  off bits it leaves are read by later draws outside the scenery pass (30 883 lit draws in
+  champ10_1, traces/lp_*), and its choice can change by rounding as the lights are re-added
+  through the current matrix (2026-11-16, docs/game/hle/MGameGL/lights.md).
 - Frozen meshes in GPU buffers of their own (plan 2b, `static_vbo`): one-frame nonsense polygons on
   the console (a buffer replaced while the GPU still drew from it; gone with static_vbo=0, owner
   2026-11-15), for −0.25 ms of core 1 (run32) now that core 1 has 1-2 ms more room: removed.

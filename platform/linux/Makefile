@@ -43,6 +43,11 @@ override GUEST += $(CORR_DEF)
 WSET ?= 0
 WSET_DEF := $(if $(filter 1,$(WSET)),-DSR2_WSET)
 override GUEST += $(WSET_DEF)
+# LIGHTPROOF=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1): which scenery item of exe
+# 0x46cfc0 wrote the light state each draw reads (lightproof.c, src/hle/MGameGL/lights.c)
+LIGHTPROOF ?= 0
+LP_DEF := $(if $(filter 1,$(LIGHTPROOF)),-DSR2_LIGHTPROOF)
+override GUEST += $(LP_DEF)
 ENHANCED ?= 0
 ENH_DEF := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED)
 override GUEST += $(ENH_DEF)
@@ -115,6 +120,7 @@ OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
 OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS   += $(if $(GATE_DEF),$(OBJ)/gate.o)
 OBJS   += $(if $(WSET_DEF),$(OBJ)/wset.o)
+OBJS   += $(if $(LP_DEF),$(OBJ)/lightproof.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -140,7 +146,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	$(CC) -std=gnu11 $(HOSTOPT) $(FP) $(PCR42_DEF) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	@mkdir -p $$(dir $$@)
 	$(CC) -shared -o $$@ $$^ -lm
@@ -220,5 +226,9 @@ clean:
 .PHONY: all clean static
 
 $(OBJ)/wset.o: wset.c Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(HOSTOPT) -Wall -Wextra -c $< -o $@
+
+$(OBJ)/lightproof.o: lightproof.c Makefile
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra -c $< -o $@

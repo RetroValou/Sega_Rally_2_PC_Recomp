@@ -25,6 +25,7 @@ static int lit_direct(void)                     /* hal_option `lit_direct`: 0, 1
 
 static int hle_cce0(void)
 {
+    LP_READ(3);
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
@@ -135,6 +136,7 @@ static int hle_cce0(void)
 static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void));
 static int hle_d440(void)
 {
+    LP_READ(2);
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
@@ -275,6 +277,7 @@ static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void))
 
 static int hle_db40(void)
 {
+    LP_READ(1);
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;

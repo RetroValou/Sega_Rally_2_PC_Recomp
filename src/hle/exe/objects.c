@@ -293,6 +293,13 @@ static int hle_46cfc0(void)
                 ws_frame = (uint32_t)ws_call;
             }
 #endif
+#ifdef SR2_LIGHTPROOF
+            {                                   /* the item's chain named (platform/linux/lightproof.c) */
+                extern void sr2_lp_item(uint32_t);
+                static uint32_t lp_seq;
+                sr2_lp_item(++lp_seq ? lp_seq : ++lp_seq);
+            }
+#endif
             MEM32(e - 4) = esi;                 /* push esi; mov ecx, edi; call 0x46cdd0 */
             g_ecx = edi;
             RECOMP_CALL_SITE(0x0046D011u);
@@ -314,6 +321,12 @@ static int hle_46cfc0(void)
             g_edx = edx, g_eax = o2, g_ecx = vt2;
             RECOMP_CALL_SITE(0x0046D030u);
             call_at(e - 8, icall_must(MEM32(vt2 + 0x64), 0x0046D02Du));
+#ifdef SR2_LIGHTPROOF
+            {
+                extern void sr2_lp_item(uint32_t);
+                sr2_lp_item(0);
+            }
+#endif
 #ifdef SR2_WSET
             if (ws_on)                          /* 0 every draw frozen unchanged and unlit, 1 the others, 2 no draw */
                 sr2_wset_end(!sr2_wset_draws ? 2 : sr2_wset_draws == sr2_wset_frozen ? 0 : 1, ws_esp);

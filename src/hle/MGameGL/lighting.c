@@ -221,6 +221,7 @@ static void c2d0_at(uint32_t sp)
 static int hle_c2d0(void)
 {
     const uint32_t sp = g_esp;
+    LP_READ(4);
     if (MEM32(sp) != RECOMP_RETADDR || !c2d0_ok())
         return 0;
     c2d0_at(sp);
@@ -245,6 +246,7 @@ static void c870_at(uint32_t sp)
 static int hle_c870(void)
 {
     const uint32_t sp = g_esp;
+    LP_READ(4);
     if (MEM32(sp) != RECOMP_RETADDR || !c2d0_ok())
         return 0;
     c870_at(sp);

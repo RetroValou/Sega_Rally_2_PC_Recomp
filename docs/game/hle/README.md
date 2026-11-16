@@ -18,7 +18,7 @@ estimate); measured weight and gain are in the registry.
 | module | pages |
 |---|---|
 | exe | [terrain](exe/terrain.md), [matrix](exe/matrix.md), [visibility](exe/visibility.md), [crt](exe/crt.md), [grid](exe/grid.md), [objects](exe/objects.md), [fade](exe/fade.md), [sprites](exe/sprites.md), [collide](exe/collide.md) |
-| MGameGL | [lighting](MGameGL/lighting.md), [cull](MGameGL/cull.md), [mesh](MGameGL/mesh.md), [widescreen](MGameGL/widescreen.md) (sr2-patcher) |
+| MGameGL | [lighting](MGameGL/lighting.md), [lights](MGameGL/lights.md), [cull](MGameGL/cull.md), [mesh](MGameGL/mesh.md), [widescreen](MGameGL/widescreen.md) (sr2-patcher) |
 | MGameD3D | [draw](MGameD3D/draw.md) (sr2-patcher) |
 | MGInput | [pad](MGInput/pad.md) |
 | Title | [bgrow](Title/bgrow.md) (sr2-patcher) |
@@ -47,6 +47,7 @@ proved by an intervention (docs/readable-layer.md §4a); ❓ open, with the lead
 | `exe:0x491670` | `color_lerp` | blends two colours by a factor | ✅ | the checked computation |
 | `exe:0x454cf0` | `sprites_draw` | flat screen-space sprites (three-vertex) projected and drawn by the 2D device | 🔶 | ✅ projected and drawn as XYZRHW; what they show ❓ (lead: spray, dust or flares; runs on champ10_1's second course) |
 | `MGameGL:0x1000c5f0`, `0x1000c850`, `0x1000c870`, `0x1000c2d0`, `0x1000c700` | `light_*` | the vertex lighting of lit models: the sun (one direction), point lights, a second colour term | ✅ / 🔶 | ✅ normal · light direction, the point lights' weights; which models are lit (cars, objects) 🔶; the point lights appear on champ10_1's first course only 🔶 |
+| `MGameGL:0x1000b330`, `0x1000b520`, `0x1000b690`, `0x1000b6b0`, `0x1000b6e0` | — | the light manager: lights added, chosen per bounding sphere, all lit, cleared | ✅ | the point lights 0x1000c2d0 reads are the ones these write (the globals at 0x10012958-64) |
 | `MGameGL:0x10003e30`, `0x10003bf0` | `sphere_cull`, `sphere_planes_test` | frustum culling: is a bounding sphere in the camera's view | ✅ | the checked computation (view matrix, near/far, four planes) |
 | `MGameGL:0x1000cce0`, `0x1000d440`, `0x1000db40` | `vertex_loop_light`, `mesh_draw_type_a`, `mesh_draw` | a model's mesh drawn (copied, lit, sent to Direct3D) | ✅ | they end in DrawIndexedPrimitive (src/dx6 receives the draws) |
 | `MGameGL:0x10003a80` | `patcher_widescreen_project` | sr2-patcher's widescreen: the projection widened | ✅ | its code is in sr2-patcher's section, the widescreen patch (manifest/raw-comparison.toml) |

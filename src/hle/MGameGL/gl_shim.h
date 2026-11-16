@@ -5,6 +5,18 @@
 #ifndef SR2_MGAMEGL_SHIM_H
 #define SR2_MGAMEGL_SHIM_H
 
+/* LIGHTPROOF study builds (platform/linux/lightproof.c): a draw that reads the light manager's
+ * state reports it (1 mesh_draw, 2 the type-0xa draw, 3 the vertex loop, 4 the point lights,
+ * 5 the faces); src/hle/MGameGL/lights.c's methods report their writes */
+#ifdef SR2_LIGHTPROOF
+void sr2_lp_read(int kind, uint32_t lit), sr2_lp_write(int kind);
+#define LP_READ(k) sr2_lp_read(k, MEM32(BASE_MGameGL + 0x12958u))   /* with the lit count it sees */
+#define LP_WRITE(k) sr2_lp_write(k)
+#else
+#define LP_READ(k) ((void)0)
+#define LP_WRITE(k) ((void)0)
+#endif
+
 static inline xmm_t ss(float f)                  /* movss from memory: lanes 1-3 zero */
 {
     xmm_t x;

@@ -1533,6 +1533,96 @@ weight   = "every step of a race"
 gain     = "no time: its frames drawn from an old frozen copy avoided"
 
 [[routine]]
+key      = "MGameGL_1000b330"
+va       = 0x1000b330
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lights.c"
+spec     = "MGameGL/lights.md"
+name     = ""
+what     = "a light added to the manager's list: its point or direction through the current matrix, its reach, colour as floats, 1 / reach squared; kept only if the device sees its sphere (0x10003da0)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the manager's state is read on core 0 right after it, by the mesh draws (0x1000d290, 0x1000d440) and the point lights (0x1000c2d0)"
+declines = "a device whose +0xf8 is not 0x10003da0"
+check    = "arcade 12 244, arcade_v2 347 918, champ10_1 380 588, SALU 264 calls: 0 differ (2026-11-16, traces/lc_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000b520"
+va       = 0x1000b520
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lights.c"
+spec     = "MGameGL/lights.md"
+name     = ""
+what     = "each light on or off for a sphere: in reach when its squared distance is not above the square of the radii's sum (0x10003f40 inlined); the count lit"
+inlines  = [0x10003f40]
+kernel   = ""
+core     = 0
+core_why = "the manager's state is read on core 0 right after it, by the mesh draws (0x1000d290, 0x1000d440) and the point lights (0x1000c2d0)"
+declines = "a device whose +0x108 is not 0x10003f40, more than 4 096 lights"
+check    = "arcade 1 819 141, arcade_v2 2 830 927, champ10_1 3 143 451, SALU 2 193 698 calls: 0 differ (2026-11-16, traces/lc_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000b690"
+va       = 0x1000b690
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lights.c"
+spec     = "MGameGL/lights.md"
+name     = ""
+what     = "the lit count set to the light count, the result 0"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the manager's state is read on core 0 right after it, by the mesh draws (0x1000d290, 0x1000d440) and the point lights (0x1000c2d0)"
+declines = ""
+check    = "arcade 29 139, arcade_v2 44 711, champ10_1 35 448, SALU 10 775 calls: 0 differ (2026-11-16, traces/lc_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000b6b0"
+va       = 0x1000b6b0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lights.c"
+spec     = "MGameGL/lights.md"
+name     = ""
+what     = "the lit count set to the light count or 0"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the manager's state is read on core 0 right after it, by the mesh draws (0x1000d290, 0x1000d440) and the point lights (0x1000c2d0)"
+declines = ""
+check    = "arcade 1 178 767, arcade_v2 2 005 692, champ10_1 1 701 191, SALU 728 271 calls: 0 differ (2026-11-16, traces/lc_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000b6e0"
+va       = 0x1000b6e0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/lights.c"
+spec     = "MGameGL/lights.md"
+name     = ""
+what     = "no light: the counts and the normal flag 0"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the manager's state is read on core 0 right after it, by the mesh draws (0x1000d290, 0x1000d440) and the point lights (0x1000c2d0)"
+declines = ""
+check    = "arcade 29 041, arcade_v2 43 880, champ10_1 46 072, SALU 22 886 calls: 0 differ (2026-11-16, traces/lc_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
 key      = "exe_480460"
 va       = 0x480460
 module   = "exe"

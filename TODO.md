@@ -13,9 +13,11 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    e131d0b; owner: stop, credits)**: done (a) the town's call-graph profile (0x46cfc0 ≤ ~7.5 % of core
    0 there); (b) the item chain's write set measured (WSET=1 study build, platform/linux/wset.c):
    ~42 words of « last item » state and counters, no RNG (study/wip.md); (c) 0x1000b520 read: the
-   point lights chosen per mesh, every light's flag rewritten at each call. **Next, in order:**
-   (1) prove every reader of the light flags / [MGameGL+0x12958] calls 0x1000b520 for its own mesh
-   first (else a skipped item changes the next lit draw's lights); (2) a replay record per item
+   light manager's choice of lamps for a sphere. **Done 2026-11-16:** the manager's methods as Game
+   HLE (0x1000b330, b520, b690, b6b0, b6e0; docs/game/hle/MGameGL/lights.md) and step (1) measured
+   (LIGHTPROOF build): the lit count is never read across items, the off bits are (draws outside
+   the scenery pass), so **the skip keeps each item's 0x1000b520 call** and does not cache it.
+   **Next, in order:** (2) a replay record per item
    (the final values of the write set, the counters as deltas, its draws' headers) with a verify
    mode running the full chain and comparing (as crowd_verify); (3) the skip in 0x46cfc0 when the
    item, its matrix, material, texture and frozen meshes are unchanged since its record; (4) traces,
@@ -32,15 +34,11 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    items at night are lit, so most of the gain is theirs (estimate 🔶: ~0.8-1 ms a town frame,
    frames over 16.67 ms ~5 % → 2-3 %, against ~0.3 ms for the unlit ones alone). For a frozen lit
    item: replay its draws' headers (mesh_draw and d3d_draw skipped) and keep the light: its choice of
-   lamps (0x1000b520) and the lighting snapshot sent with the replayed draw; a static item under
-   static lamps keeps the same choice, so only moving lights (headlights? ❓) would be tested again.
-   **Owner's order: first the lighting and light functions as Game HLE, to understand them, before
-   touching the frozen skip**: 0x1000b520 (the lamps chosen per mesh, its +0x108 reach test), the
-   light manager's methods that place and switch the lamps (who writes the 64-byte lights at
-   [MGameGL+0x12964] and their count +0x1295c; which lights move), the lighting kinds already
-   read (docs/game/hle/MGameGL/lighting.md: 0x1000c2d0, c5f0, c700, c850, c870, cce0), and every
-   reader of the lights' flags and [MGameGL+0x12958] (step (1) above). Each with its spec in
-   docs/game/hle/MGameGL/, its check (GAMEHLE=check) and the traces, as the other routines.
+   lamps (0x1000b520, run every frame: step (1), its choice can change by rounding) and the
+   lighting snapshot sent with the replayed draw.
+   **Owner's order: the lighting as Game HLE first** — done for the manager (2026-11-16); left
+   of it: who calls 0x1000b330 and how often a frame (which lights move: headlights? ❓), and
+   0x1000b600 (one vertex lit) if it shows in a profile.
 2. **Speed without changing the picture (owner, 2026-11-15), after 1:**
    a. **d3d_draw's cost per draw** (~19 µs on the console, Riviera 2.57 ms a frame, run52; 45 % in
       the freeze's decision fz_decide: the table probe, prefetch, lit-source checks): a cache by the
@@ -52,11 +50,20 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
       its cost is its calls, HANDOFF.md). The run16 figure predates them.
    c. **Course 2's step, +1.3 ms a frame** against the others, unexplained: a hot-probe bench of
       champ10_1's second race (the step's own functions) to find the routine, then its HLE.
-3. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
+3. **The lamps' off bits left by the last scenery item, as a correction** (owner, 2026-11-16:
+   after the short-circuit; `--corrected`, picture only). Measured (docs/game/hle/MGameGL/lights.md,
+   traces/lp_*): draws outside the scenery pass lit after 0x1000b6b0(1) read the off bits the last
+   item's 0x1000b520 left (champ10_1 30 883 of 158 877 lit mesh draws), so a lamp near such a model
+   can be skipped depending on what scenery was drawn before. Fix: 0x1000b6b0(1) / 0x1000b690 also
+   clear every light's bit 31 (the per-vertex reach test does the rest). Before deciding: (a) which
+   models read the inherited bits (the probe can name the mesh); (b) a CORRECTED=1 build with the
+   fix, shots against CORRECTED=0 (RMSE, where it shows); (c) the cost on the console (more lamps
+   per draw); then docs/issues.md « Corrections ». Traces unchanged (lighting is picture only).
+4. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
    console (2026-11-15 evening): the shader's fog guard (d80f007) made it better, **not enough: the
    reach is still too short**: the same view in the original, the exact build and the
    console.
-4. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
+5. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
    OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
 
 ## NEXT — on the console (the owner)
