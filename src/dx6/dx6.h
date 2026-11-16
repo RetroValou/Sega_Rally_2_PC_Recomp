@@ -69,10 +69,20 @@ typedef void (*d3d_vgen)(const void *payload, uint8_t *out, uint32_t nv);   /* d
  * (calls), of those headers (heads) and of the state, transform, texture or viewport changes
  * (changes) made in the stretch; the offsets of the header's camera-dependent fields */
 #define D3D_CAPTURE_BYTES 65536
+#define D3D_CAPTURE_DRAWS 256
+typedef struct {
+    uint32_t prim, fvf, verts, nv, idx, ni;     /* a d3d_draw's arguments */
+} d3d_draw_args;
 typedef struct {
     uint32_t calls, heads, changes, bytes;
     uint32_t world_at, epoch_at, lights_at;
+    uint32_t lit, nargs;                        /* the lit draws; the draws' arguments kept (args) */
+    uint32_t first;                             /* the first change: a render state, 256 the texture, 257 the viewport, 30x a transform */
+    uint32_t xforms;                            /* the transforms set, changed or not (not in the state's digest) */
+    uint64_t dig;                               /* d3d_state_digest at the stretch's start */
+    const d3d_draw_args *args;
 } d3d_capture_info;
+uint64_t d3d_state_digest(void);
 void d3d_capture_begin(void);
 const uint8_t *d3d_capture_end(d3d_capture_info *ci);
 const char *d3d_capture_field(uint32_t off);

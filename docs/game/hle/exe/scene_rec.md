@@ -1,8 +1,10 @@
-# The scenery items' record (the short-circuit's step 2)
+# The scenery items' draw recorded and replayed (the short-circuit, steps 2 and 3)
 
-A measure, not a routine (TODO.md NEXT 1 step (2); fast builds, option `scene_verify`, 0 by
-default; src/hle/exe/scene_rec.c with the capture of src/dx6/d3d.c). It answers: what would a
-replay of a scenery item's draw have to send and leave, and when is it allowed?
+Not a Game HLE routine: a replay of src/dx6 calls inside exe 0x46cfc0's shim (TODO.md NEXT 1;
+fast builds; src/hle/exe/scene_rec.c with the capture and the state digest of src/dx6/d3d.c).
+Options, 0 by default: `scene_verify` (the draw runs and is compared with what the replay would
+have done), `scene_skip` (the replay instead of the draw). Step 2 (below, « The measure ») asked
+what a replay must send and leave; step 3 (« The replay ») does it.
 
 ## What the chain does per item ✅ (capstone, course.md, objects.md)
 
@@ -39,8 +41,12 @@ added, its traces overwritten by the run below, which gives 523 966 / 522 809 co
 
 The words, each rule counted on its own (no word ever fits neither):
 - MGameGL +0x12914, +0x12918, +0x12c14: always the recorded final value (the draw sets them);
-- the other 18 (MGameGL +0x113f4, +0x12910, +0x1291c, +0x129e8-129f4, +0x12c0c, +0x12c10, +0x12c18;
-  MGameD3D +0x1224, +0x1238, +0x1258, +0x2764, +0x2d64-2d70): never changed by these draws.
+- MGameGL +0x113f4, +0x12910, +0x1291c, +0x129e8-129f4, +0x12c0c, +0x12c10, +0x12c18: never
+  changed by these draws.
+- **Wrong, corrected in step 3:** the MGameD3D words were read at BASE+0x1224.., +0x2764,
+  +0x2d64.. (study/wip.md's write-set list gives MGameD3D's offsets less 0x10000), where nothing
+  changes. The draw path 0x10005170 writes BASE+0x11fc4 (its result), +0x12764 (the indices'
+  total) and +0x12d64 (the draw count) at every draw: see « The replay ».
 
 So a replay sends the recorded headers with the current world matrix, the current stage's
 epoch, the draw state made from the current states (the fog's distances change from frame to
@@ -64,8 +70,52 @@ pending fade, not banned, not found changed by the check), and the device's stat
 start equal to the record's (mesh_draw sets states back that an earlier item changed: a running
 digest of the states, updated at each change, compared).
 
+## The replay (step 3) ✅
+
+The record keeps d3d_draw's **arguments** (prim, format, vertices, count, indices, count), not
+its headers. The replay first makes mesh_draw's first call itself: MGameGL's device +0x148 (the
+device, MGameGL's current matrix `[BASE+0x12c68]`), MGameD3D 0x10005dd0, which sets the world
+matrix and writes nothing but the stack; then it calls d3d_draw again with the recorded arguments, so src/dx6 makes each header from the
+current transform, viewport, fog and freeze exactly as for mesh_draw's own call (the camera's
+fields of step 2 need nothing more). Then the words: MGameGL +0x12914, +0x12918, +0x12c14 and
+MGameD3D +0x11fc4 take the recorded final value, MGameD3D +0x12764 and +0x12d64 get the recorded
+change added, the others are left (a word found changed without a rule gets « change added » and
+a log line).
+
+An item is replayed when all of these hold:
+- its record is of a draw with no state, texture, viewport or view/projection call that changed
+  anything, at most one transform call (the world matrix, made again by the replay), no lit draw (its vertices would be MGameGL's lit output,
+  which mesh_draw makes), at most 8 draws, every call reaching d3d_draw;
+- the renderer's current material and texture are the record's (0x46cdd0 did nothing);
+- src/dx6's state digest (an XOR of a mixed word per render state, the texture and the viewport,
+  updated at each change; not the world matrix, which follows the camera) is the record's;
+- MGameGL's words before the draw (+0x12958 among them: the lights 0x1000b520 just found in
+  reach, which send mesh_draw down its lit path) are the record's, the counters apart.
+
+Found on the way: with the world matrix in the digest about 1 % of items were replayable; without
+MGameGL's words, 11-79 draws a run changed a state or went lit; one item of arcade and arcade_v2
+(0x12619400) set the world matrix back after an earlier item changed it: mesh_draw sets it at every
+call (+0x148), so the replay makes that call too. Tried first, wrong: « no transform call at all »
+left no item replayable (every mesh_draw sets the world matrix; the traces were identical only
+because nothing was skipped: the `[scene] items` line is the check that something was).
+
+Final (2026-11-16, build/linux_fast; traces/sfv_* verify, sfk_* skip, sfo_* the options off;
+the last report of each run):
+
+| | items | replayed or replayable | verify: calls, words, states, lit differ |
+|---|---|---|---|
+| arcade_v2 | 809 763 | 524 288 | 0, 0, 0, 0 |
+| arcade | 303 671 | 262 144 | 0, 0, 0, 0 |
+| champ10_1 | 908 011 | 524 288 | 0, 0, 0, 0 |
+| attract | 1 313 103 | 1 048 576 | 0, 0, 0, 0 |
+| vita_run3 (the owner's year 4) | 784 350 | 524 288 | 0, 0, 0, 0 |
+
+`scene_skip=1`: probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to
+cn_*, gate 1 24/24; attract and vita_run3 identical to their verify runs. Options off: arcade_v2,
+champ10_1 identical to cn_*.
+
 ## Open
 
-- ❓ The lit draws' replay: what the deferred lighting takes (its snapshot of the lights and the
-  source vertices) without mesh_draw's copy.
-- ❓ Which states the 133-182 changes are (the digest would cover them whatever they are).
+- ❓ The lit draws' replay: their vertices are MGameGL's lit output (mesh_draw's copy and the
+  deferred lighting's snapshot): most of the town's items at night.
+- ❓ The gain: not measured; a console bench with `scene_skip=1` against run60.

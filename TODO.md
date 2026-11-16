@@ -20,7 +20,14 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    **Step (2) done 2026-11-16** (docs/game/hle/exe/scene_rec.md, `scene_verify`): the replay = the
    recorded headers with the current world, epoch, draw state (fog) and, lit, a new deferred
    lighting; three MGameGL words set; wrong skips 0.06-0.28 % to catch (a recorded id no longer
-   frozen, a state the draw sets back). **Next, in order:** (3) the skip in 0x46cfc0
+   frozen, a state the draw sets back). **Step (3) done for the unlit items 2026-11-16**
+   (`scene_skip=1`, off by default; scene_rec.md « The replay »): d3d_draw's recorded arguments
+   called again after mesh_draw's world-matrix call, the words set; replayed 56-86 % of items;
+   verify 0 differ over arcade, arcade_v2, champ10_1, attract, vita_run3; skip traces and shots
+   identical, gate 1. **Next:** (3b) a console bench, `scene_skip=1` against run60 (the gain is
+   not measured; estimate 🔶 a few tenths of a ms in the town, d3d_draw's cost stays); (3c) the lit
+   items (their vertices are mesh_draw's lit output: most of the town at night); then the
+   default. Earlier plan, for the record: (3) the skip in 0x46cfc0
    (mesh_draw replaced; 0x46cdd0, 0x1000b520 and 0x4810b0 kept) when the material and texture are the record's, every recorded frozen id is still valid (entry,
    pages' generations, no pending fade, not banned or found changed) and a running digest of the
    device's states equals the record's; first the unlit items, then the lit ones (their deferred

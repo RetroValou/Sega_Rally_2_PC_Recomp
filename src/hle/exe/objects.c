@@ -319,10 +319,13 @@ static int hle_46cfc0(void)
             e = g_esp;
             MEM32(e - 4) = edx, MEM32(e - 8) = o2;
             g_edx = edx, g_eax = o2, g_ecx = vt2;
-            sr_before(g_edi, g_esi, vt2);       /* scene_verify (scene_rec.c): a measure only */
-            RECOMP_CALL_SITE(0x0046D030u);
-            call_at(e - 8, icall_must(MEM32(vt2 + 0x64), 0x0046D02Du));
-            sr_after();
+            if (sr_before(g_edi, g_esi, vt2))   /* replayed from its record (scene_rec.c, scene_skip) */
+                g_esp = e;                      /* as after mesh_draw's ret 8 */
+            else {
+                RECOMP_CALL_SITE(0x0046D030u);
+                call_at(e - 8, icall_must(MEM32(vt2 + 0x64), 0x0046D02Du));
+                sr_after();
+            }
 #ifdef SR2_LIGHTPROOF
             {
                 extern void sr2_lp_item(uint32_t);
