@@ -2183,3 +2183,30 @@ every step**; total 12.47 → 12.37 ms (−0.8 %), over 16.67 ms 5.8 → 5.7 % (
 - So the PC's instruction count (study/crowd.md: neutral) understated the step loops on the
   console: the lifted indirect calls cost more there than the instructions say.
 - Still to do (TODO.md « NEXT — on the console » 6): c (fz_pf=0), d (a race of the release).
+
+## Game HLE candidates in the heavy frames (2026-11-16, from the console's hot probe of 2026-11-15)
+
+Data: traces/vita_card_2026-11-15/hotprobe.txt, its last run (champ10_1, 57 windows of 10 s),
+`hot_report.py time --steps`, the 95 entries of analysis/hle/registry.toml left out. In these
+windows 1 % of the samples ≈ 0.3 ms a frame (40 s, ~1 320 frames); the gate 0x4287f0's own 37 %
+is the lockstep pacing, and its clock 0x4287a0 (32 000 calls/s) belongs to it. Caveat: this probe
+predates 2026-11-16's light routines; a new hot probe of the current code before choosing.
+
+- **The slowest slices of the bench are the end screen, not Riviera**: steps 21 900-23 400 hold
+  Champagn's podium (0x10006e10 the figures, incl 7.9 %; 0x10009760 a figure's mesh between two
+  states, incl 8.0 %, 4 286 calls/s; 0x1000fb10 own 0.9 %, 2 835 calls/s; 0x10003c30, 0x10003010)
+  and MGameD3D 0x10005120/26 (sr2-patcher's 2D draw path, incl up to 4.1 %). run61's worst slices
+  (22 250: 91 % of frames over 16.67 ms, 23 000: 87 %) are there; the race's own worst is 19 500-
+  19 750 (31-60 %). 🔶 (the step ranges of the scenario's screens to confirm).
+- **Race (steps 1 500-21 900), not yet HLE, by own time:** MGameGL's matrix stack 0x1000f1d0
+  (push) / 0x1000f250 (pop) / 0x1000f580, ~11 000 calls/s each, natively written already for the
+  sprite pass (MGameGL/device.c dev_f1d0, dev_f250) but not as entries; 0x10003b50 / 0x10003b90
+  (a vertex's position / normal through the matrix, the starter's figure 0x10003fb0); exe 0x4036e0
+  (the car's dynamics, incl 2 %: logic, RNG and exactness to study first); 0x449db0 (a car's
+  draw update, incl 1.2 %); MGLBackground 0x10002f80 / 0x10003360 (0.4 / 0.3 %); MGameGL 0x1000cd30
+  (the lit mesh loop's lifted part), 0x1000c180. Each 0.3-0.5 % own: 0.1-0.15 ms a frame.
+- **What dominates**: MGameD3D 0x10005170's own 12.9 % in the heavy windows is src/dx6's d3d_draw
+  run from it (~3.9 ms a frame): NEXT 2a before any of the above.
+- The lit vertices' path (proposed 2026-11-16 as a memory lever): already lightened, `lit_direct`
+  leaves MGameGL's output array unwritten and d3d_draw reads the source; what is left is the
+  lit draws not frozen (refilled sources, ~27 % of them in the town) copied into the job.

@@ -68,6 +68,12 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
       its cost is its calls, HANDOFF.md). The run16 figure predates them.
    c. **Course 2's step, +1.3 ms a frame** against the others, unexplained: a hot-probe bench of
       champ10_1's second race (the step's own functions) to find the routine, then its HLE.
+   d. **Game HLE candidates in the heavy frames** (study/vita-optimisation.md « Game HLE candidates »,
+      2026-11-16; 7 slots left of 100): first a new console hot probe of the current code; then by
+      gain: Champagn's podium (0x10009760, 0x10006e10: the bench's slowest slices are the end
+      screen), MGameGL's matrix stack as entries (0x1000f1d0, 0x1000f250: native helpers exist),
+      0x10003b50 / 0x10003b90, MGameD3D 0x10005120 (sr2-patcher's 2D path); the car's dynamics
+      0x4036e0 only after a study (logic, exactness).
 3. **The lamps' off bits left by the last scenery item, as a correction** (owner, 2026-11-16:
    after the short-circuit; `--corrected`, picture only). Measured (docs/game/hle/MGameGL/lights.md,
    traces/lp_*): draws outside the scenery pass lit after 0x1000b6b0(1) read the off bits the last
