@@ -2684,3 +2684,39 @@ declines = "a call not made by a recompiled call (its return slot)"
 check    = "arcade 6 346, arcade_v2 12 274, SALU 410, champ10_1 15 215 calls: 0 differ (2026-11-17, traces/cpc_*)"
 weight   = "under the cars' draws 0x442b30 / 0x413e30 (owner's plan 2026-11-16, step 2)"
 gain     = ""
+
+[[routine]]
+key      = "exe_413e30"
+va       = 0x413e30
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "car_draw_others"
+what     = "the opponents' class's draw (vtable +0x8c): the fog and colour by the car's level, its matrix, the body's model by level, the effects (0x4855f0) and parts (0x44c320 / 0x44c380), the body (+0x64), its shadow's effect, the states put back"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the car's methods, the devices, the effects); writes the car's +0x1e8 and +0x220 the logic reads"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 55 986, arcade_v2 80 746, SALU 0, champ10_1 75 333 calls: 0 differ (2026-11-17, traces/cdc_*)"
+weight   = "the PC's time probe of the fast build (2026-11-17, champ10_1): 0x442b30 incl 3.8 %, d3d_draw under it included"
+gain     = ""
+
+[[routine]]
+key      = "exe_442b30"
+va       = 0x442b30
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "car_draw_player"
+what     = "the player's class's draw (vtable +0x8c): as 0x413e30, plus the replay's +0xec, the player's own light colours in mode 3, the lit parts (0x4436b0), the body's sphere and lights (+0xe8, the light manager's +0x20) and its level raised by 2 with +0x194"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the car's methods, the devices, the effects); writes the car's +0x1e8 and +0x220 the logic reads"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 13 797, arcade_v2 20 012, SALU 10 775, champ10_1 20 169 calls: 0 differ (2026-11-17, traces/cdc_*)"
+weight   = "the PC's time probe of the fast build (2026-11-17, champ10_1): 0x442b30 incl 3.8 %, d3d_draw under it included"
+gain     = ""

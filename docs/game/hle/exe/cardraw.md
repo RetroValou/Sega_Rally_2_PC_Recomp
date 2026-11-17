@@ -127,3 +127,49 @@ the lifted code sets them.
   same (0x443720, this; child, a, b). `a` is only passed on.
 
 **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/cpc_*): 0x46cf70, 0x44c320, 0x443720 0 differ; 0x46ce90 differs in two stack words below esp in ~1 % of its calls (its callee 0x46cdd0's early path on the check's second run, as 0x46cdd0). `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/cpf_*).
+
+## The cars' draws (exe 0x413e30, 0x442b30)
+
+What they compute ✅ (capstone listing of the patched exe, 2026-11-17). Both are the +0x8c of
+the car classes (`(ecx car; a, b)` thiscall `ret 8`): 0x442b30 the player's class, 0x413e30 the
+opponents'. The race block is `rb = [0x50b108]`.
+
+1. **Nothing drawn** when rb+0x44 has a bit of 0x90 or the car is hidden (+0x174 is 2). 0x413e30
+   also skips the car when rb+0x38 is 1, rb+0x54 is 3 and 0x44af30 (this) says so; 0x442b30, in
+   mode 6 (rb+0x38), first calls the car's +0xec (a, b) when its +0x14 () is true.
+2. **Fog and colour** (a flag F at the frame's +0x10): with rb+0x44 bit 2, F = 1 and, in mode 5
+   with a level (+0x220) below 3, MGameD3D's +0xe4 (0); without it, outside mode 5 F = 1, in mode
+   5 the levels 1 and 2 set MGameD3D's +0x170 (0xa) and F = 1, then +0xe4 (0) always. When F is
+   set (or not reached by the mode-5 test), MGameGL's +0x24 gets rb+0x10's colour with each of its
+   three bytes scaled by the car's +0x18c (fild, x87 product stored as float, 0x46b660 back to an
+   integer); rb+0x10 and +0x14 are kept in the frame for step 7.
+3. 0x442b30 only: in mode 3 for car +0x170 = 1, MGameGL's +0x24 and +0x28 get the constants at
+   0x4b5f04 and 0x4b5f08 (rb+0x10, +0x14 kept), the light manager `[0x50b124]`'s +0x18 (0); a flag
+   G = 1 that skips step 5.
+4. **The matrix**: +0x1e8 = +0x228, +0x1ec = +0x22c; MGameGL's +0x90 (push), +0xa0 (the car's
+   matrix +0x128), +0x3c (+0x244) and the light manager's +0x18 (0) in either order, the car's
+   +0x68 (&+0x228, level), MGameGL's +0x90; the body's model = the car's +0x10's method 0 (level).
+   The car's slot s = rb+0x100 + 0x30 × car+0x170.
+5. **The effects and parts** (when +0x218 is set; for 0x442b30 when G is 0): the effect +8 when
+   its +4 () is true: 0x442b30 first draws the lit parts +0x1c (projection × the float at
+   0x4956c0, MGameD3D's +0x108 (0) then rb+0x30, 0x4436b0 with the effect's +4 () as alpha);
+   then 0x4855f0 (a, b, 0). The effect +0 when live: 0x4855f0 (a, b, s), then the parts +0x14
+   (0x442b30: projection 0xbca41d16; 0x413e30: × the float at 0x495a3c). Else for slots 0xf and
+   0x14 with rb+0x44 & 6: the parts +0x24 (× the float at 0x495a38). The parts go to 0x44c320,
+   or 0x44c380 for slots 0xf and 0x14. The effect +0x18: 0x4855f0 (a, b, s). Then the parts +0x10
+   (× the float at 0x495a34), by slot.
+6. **The body**: 0x442b30 first sends the model's sphere (+0x10, radius +0x1c) through
+   MGameGL's +0xe8 and the light manager's +0x20 picks its lights (+0x18 (0) after, with G).
+   MGameGL's +0x3c (+0x244), then the car's +0x64 (model, &+0x228); 0x442b30 raises +0x220 by 2
+   for that call when the level is 2 or more and +0x194 is set. **The shadow**: when the level's
+   model (the model set's +0x24 + 4 × level, 2 outside 0-3, else its +0x2c) has a next mesh not
+   whole (+0x68 not 1) and the effect +4 is live: (0x442b30: its lit parts +0x20 as in step 5,
+   × the float at 0x49b464), the matrix flags +0x228 |= 0x10000, 0x4855f0 (a, b, 0) on the
+   effect +4. 0x413e30 then calls the car's +0xa4 (b) in mode 6.
+7. **Back**: MGameGL's +0x98 twice (pop); with F (or G) the kept rb+0x10 and +0x14 back through
+   +0x24 and +0x28; the light manager's +0x24 and +0x18 (1); MGameGL's +0x3c (0).
+
+The shims (src/hle/exe/carparts.c) make every call with the registers and stack as the lifted
+code sets them; the x87 window by the runtime's own push and pop (fild's shadow kept).
+
+**Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/cdc_*): both 0 differ. `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/cdf_*). Since then their callees (0x4436b0, 0x44beb0, 0x44c320, 0x44c3f0, the vector helpers) run inside their native run, unchecked there (src/hle/README.md); their own checks above stand.

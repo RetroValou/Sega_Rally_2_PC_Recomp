@@ -259,3 +259,857 @@ static int hle_443720(void)
     g_esp += 4 + 0xC;                           /* ret 0xc */
     return 1;
 }
+
+/* ---- the cars' draws: 0x413e30 (the opponents' class) and 0x442b30 (the player's class) ---- */
+
+/* « mov eax, [obj]; mov reg, [eax]; push eax; call [reg + slot] »: a method without argument */
+static inline void cp_dev0(uint32_t obj_at, uint32_t slot, int vreg, uint32_t insn_site, uint32_t ret_site)
+{
+    g_eax = MEM32(obj_at);
+    const uint32_t vt = MEM32(g_eax);
+    if (vreg == 1)
+        g_ecx = vt;
+    else
+        g_edx = vt;
+    rf_push(g_eax);
+    cp_icall(MEM32(vt + slot), insn_site, ret_site);
+}
+
+/* « fld dword [a]; fmul dword [k]; push r; fstp dword [esp] »: (float)(a × k) pushed */
+static inline void cp_push_fmul(uint32_t a, uint32_t k, uint32_t r)
+{
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(a));
+    g_st[0] *= (double)hle_f32(k);
+    rf_push(r);
+    hle_put_f32(g_esp, (float)fp_pop_impl(g_st, &g_fp_top));
+}
+
+/* the colour block both draws open with (frame base B: [B+0x14] the factor, [B+0x18] and [B+0x1c]
+ * the race block's +0x10 and +0x14 kept, [B+0x20] a qword for fild): MGameGL's +0x24 gets the
+ * colour [rb+0x10] with its red, blue and green bytes each scaled by the car's +0x18c (a float):
+ * fild of the masked channel (high word ebp, 0), x87 multiply, stored as float, 0x46b660 (the
+ * float to an integer), the result masked back. ebp is 0 here. `player`: 0x442b30's registers
+ * (the factor in ecx, the channels masked in eax then ecx), else 0x413e30's (in edx; ecx then
+ * edx). */
+static void cp_colour(int player, uint32_t self)
+{
+    const uint32_t rb = g_eax, B = g_esp;
+    uint32_t f;
+    g_ebx = MEM32(rb + 0x10);
+    if (player) {
+        g_edx = MEM32(rb + 0x14);
+        g_ecx = MEM32(self + 0x18C);
+        g_eax = g_ebx & 0xFF0000u;
+        hle_flags_test(g_eax);
+        MEM32(B + 0x20) = g_eax;
+        f = g_ecx;
+    } else {
+        g_edx = MEM32(self + 0x18C);
+        g_eax = MEM32(rb + 0x14);
+        g_ecx = g_ebx & 0xFF0000u;
+        hle_flags_test(g_ecx);
+        MEM32(B + 0x20) = g_ecx;
+        f = g_edx;
+    }
+    MEM32(B + 0x24) = g_ebp;
+    int64_t q = (int64_t)MEM64(B + 0x20);
+    fp_push_impl(g_st, &g_fp_top, (double)q), g_st_i64[0] = q;
+    MEM32(B + 0x14) = f;
+    rf_push(g_ecx);                             /* push ecx (the factor, or the red channel) */
+    MEM32(g_esp + 0x1C) = g_ebx;
+    g_st[0] *= (double)hle_f32(g_esp + 0x18);
+    MEM32(g_esp + 0x20) = player ? g_edx : g_eax;
+    hle_put_f32(g_esp, (float)fp_pop_impl(g_st, &g_fp_top));
+    cp_call(sub_0046B660, player ? 0x00442C43u : 0x00413F2Au);
+    if (player) {
+        g_ecx = g_ebx & 0xFFu;
+        hle_flags_test(g_ecx);
+        MEM32(g_esp + 0x24) = g_ecx;
+    } else {
+        g_edx = g_ebx & 0xFFu;
+        hle_flags_test(g_edx);
+        MEM32(g_esp + 0x24) = g_edx;
+    }
+    MEM32(g_esp + 0x28) = g_ebp;
+    q = (int64_t)MEM64(g_esp + 0x24);
+    fp_push_impl(g_st, &g_fp_top, (double)q), g_st_i64[0] = q;
+    g_edi = g_eax & 0xFF0000u;
+    hle_flags_test(g_edi);
+    g_st[0] *= (double)hle_f32(g_esp + 0x18);
+    hle_put_f32(g_esp, (float)fp_pop_impl(g_st, &g_fp_top));
+    cp_call(sub_0046B660, player ? 0x00442C6Bu : 0x00413F52u);
+    g_ebx &= 0xFF00u;
+    MEM32(g_esp + 0x24) = g_ebx;
+    MEM32(g_esp + 0x28) = g_ebp;
+    q = (int64_t)MEM64(g_esp + 0x24);
+    fp_push_impl(g_st, &g_fp_top, (double)q), g_st_i64[0] = q;
+    g_eax &= 0xFFu;
+    g_edi |= g_eax;
+    hle_flags_test(g_edi);
+    g_st[0] *= (double)hle_f32(g_esp + 0x18);
+    hle_put_f32(g_esp, (float)fp_pop_impl(g_st, &g_fp_top));
+    cp_call(sub_0046B660, player ? 0x00442C90u : 0x00413F77u);
+    g_eax &= 0xFF00u;
+    flags_add(g_esp, 4), g_esp += 4;
+    g_edi |= g_eax;
+    hle_flags_test(g_edi);
+    g_eax = MEM32(0x50B114u);
+    if (player) {
+        g_edx = MEM32(g_eax);
+        rf_push(g_edi), rf_push(g_eax);
+        cp_icall(MEM32(g_edx + 0x24), 0x00442CA3u, 0x00442CA6u);
+    } else {
+        g_ecx = MEM32(g_eax);
+        rf_push(g_edi), rf_push(g_eax);
+        cp_icall(MEM32(g_ecx + 0x24), 0x00413F8Au, 0x00413F8Du);
+    }
+}
+
+/* the parts' draws of both: « fld [this+0x244]; fmul [k]; push; fstp »: MGameGL's +0x3c with the
+ * car's projection value scaled; vreg the register holding the vtable */
+static void cp_proj_scaled(uint32_t self, uint32_t k, int vreg, uint32_t insn_site, uint32_t ret_site)
+{
+    g_eax = MEM32(0x50B114u);
+    const uint32_t vt = MEM32(g_eax);
+    if (vreg == 1)
+        g_ecx = vt;
+    else
+        g_edx = vt;
+    cp_push_fmul(self + 0x244, k, g_ecx);
+    rf_push(g_eax);
+    cp_icall(MEM32(vt + 0x3C), insn_site, ret_site);
+}
+
+/* exe:0x413e30 (ecx the car; a, b) thiscall ret 8, the opponents' class's draw (vtable +0x8c).
+ * Spec: docs/game/hle/exe/cardraw.md « The cars' draws ». */
+static int hle_413e30(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    g_eax = MEM32(0x50B108u);
+    g_esp = sp - 0x18;
+    rf_push(g_ebx);
+    rf_push(g_esi);
+    g_esi = g_ecx;
+    const uint32_t self = g_esi;
+    flags_narrow_test8(MEM8(g_eax + 0x44), 0x90);
+    rf_push(g_edi);
+    const uint32_t A = g_esp;                   /* sp - 0x24: args at +0x28, +0x2c */
+    if (MEM8(g_eax + 0x44) & 0x90)
+        goto out;
+    flags_cmp(MEM32(self + 0x174), 2);
+    if (MEM32(self + 0x174) == 2)
+        goto out;
+    g_ecx = MEM32(g_eax + 0x38);
+    g_ebx = 1;
+    flags_cmp(g_ecx, g_ebx);
+    g_edi = 3;
+    if (g_ecx == 1) {
+        flags_cmp(MEM32(g_eax + 0x54), g_edi);
+        if (MEM32(g_eax + 0x54) == 3) {
+            g_ecx = self;
+            cp_call(sub_0044AF30, 0x00413E71u);
+            hle_flags_test(g_eax);
+            if (g_eax)
+                goto out;
+            g_eax = MEM32(0x50B108u);
+        }
+    }
+    g_ecx = (g_ecx & 0xFFFFFF00u) | MEM8(g_eax + 0x44);
+    rf_push(g_ebp);
+    const uint32_t B = g_esp;                   /* sp - 0x28: args at +0x2c, +0x30 */
+    g_ebp = 0;
+    flags_narrow_test8(g_ecx, 4);
+    MEM32(B + 0x10) = g_ebp;
+    int colour = 1;
+    if (g_ecx & 4) {
+        flags_cmp(MEM32(g_eax + 0x38), 5);
+        MEM32(B + 0x10) = g_ebx;
+        if (MEM32(g_eax + 0x38) == 5) {
+            flags_cmp(MEM32(self + 0x220), g_edi);
+            if ((int32_t)MEM32(self + 0x220) < (int32_t)g_edi) {
+                g_eax = MEM32(0x50B118u), g_ecx = MEM32(g_eax);
+                rf_push(g_ebp), rf_push(g_eax);
+                cp_icall(MEM32(g_ecx + 0xE4), 0x00413EA8u, 0x00413EAEu);
+                g_eax = MEM32(0x50B108u);
+            }
+        }
+    } else {
+        g_eax = MEM32(self + 0x220);
+        flags_cmp(g_eax, 2);
+        int fog = g_eax == 2;
+        if (!fog) {
+            flags_cmp(g_eax, g_ebx);
+            fog = g_eax == g_ebx;
+        }
+        if (fog) {
+            g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
+            rf_push(0xA), rf_push(g_eax);
+            cp_icall(MEM32(g_edx + 0x170), 0x00413EC9u, 0x00413ECFu);
+            MEM32(B + 0x10) = g_ebx;
+        }
+        g_eax = MEM32(0x50B118u), g_ecx = MEM32(g_eax);
+        rf_push(g_ebp), rf_push(g_eax);
+        cp_icall(MEM32(g_ecx + 0xE4), 0x00413EDCu, 0x00413EE2u);
+        flags_cmp(MEM32(B + 0x10), g_ebp);
+        if (MEM32(B + 0x10) == g_ebp)
+            colour = 0;
+        else
+            g_eax = MEM32(0x50B108u);
+    }
+    if (colour)
+        cp_colour(0, self);
+    /* 0x413f8d: the car's matrix, its body's model by its level, the effects and parts */
+    g_eax = MEM32(self + 0x22C);
+    g_edx = MEM32(self + 0x228);
+    g_edi = self + 0x228;
+    hle_touch(self + 0x1E8, 8);
+    MEM32(self + 0x1E8) = g_edx;
+    MEM32(self + 0x1EC) = g_eax;
+    cp_dev0(0x50B114u, 0x90, 1, 0x00413FB3u, 0x00413FB9u);
+    g_eax = MEM32(0x50B114u), g_edx = MEM32(g_eax);
+    g_ecx = self + 0x128;
+    rf_push(g_ecx), rf_push(g_eax);
+    cp_icall(MEM32(g_edx + 0xA0), 0x00413FC8u, 0x00413FCEu);
+    g_eax = MEM32(0x50B124u), g_edx = MEM32(g_eax);
+    rf_push(g_ebp), rf_push(g_eax);
+    cp_icall(MEM32(g_edx + 0x18), 0x00413FD7u, 0x00413FDAu);
+    g_edx = MEM32(self + 0x244);
+    cp_dev(0x50B114u, 0x3C, 1, g_edx, 0x00413FE9u, 0x00413FECu);
+    g_ecx = MEM32(self + 0x220);
+    g_eax = MEM32(self);
+    rf_push(g_ecx), rf_push(g_edi);
+    g_ecx = self;
+    cp_icall(MEM32(g_eax + 0x68), 0x00413FF8u, 0x00413FFBu);
+    cp_dev0(0x50B114u, 0x90, 2, 0x00414003u, 0x00414009u);
+    g_ecx = MEM32(self + 0x10);
+    g_edx = MEM32(self + 0x220);
+    g_eax = MEM32(g_ecx);
+    rf_push(g_edx);
+    cp_icall(MEM32(g_eax), 0x00414015u, 0x00414017u);
+    g_ebx = g_eax;                              /* the body's model */
+    g_eax = MEM32(self + 0x218);
+    flags_cmp(g_eax, g_ebp);
+    if (g_eax) {
+        g_ecx = MEM32(self + 0x170);
+        g_eax = MEM32(g_eax + 8);
+        g_edx = MEM32(0x50B108u);
+        g_ecx = (g_ecx * 3) << 4;
+        hle_flags_test(g_eax);
+        g_ebp = MEM32(g_ecx + g_edx + 0x100);   /* the car's slot */
+        if (g_eax) {
+            g_edx = MEM32(g_eax), g_ecx = g_eax;
+            cp_icall(MEM32(g_edx + 4), 0x0041404Bu, 0x0041404Eu);
+            hle_flags_test(g_eax);
+            if (g_eax) {
+                g_eax = MEM32(B + 0x30), g_ecx = MEM32(B + 0x2C);
+                g_edx = MEM32(self + 0x218);
+                rf_push(0), rf_push(g_eax), rf_push(g_ecx);
+                g_ecx = MEM32(g_edx + 8);
+                cp_call(sub_004855F0, 0x0041406Cu);
+            }
+        }
+        g_eax = MEM32(self + 0x218);
+        g_ecx = MEM32(g_eax);
+        hle_flags_test(g_ecx);
+        int live = 0;                           /* the first effect is live */
+        if (g_ecx) {
+            g_edx = MEM32(g_ecx);
+            cp_icall(MEM32(g_edx + 4), 0x0041407Au, 0x0041407Du);
+            hle_flags_test(g_eax);
+            live = g_eax != 0;
+        }
+        if (live) {
+            g_eax = MEM32(B + 0x30), g_ecx = MEM32(B + 0x2C);
+            g_edx = MEM32(self + 0x218);
+            rf_push(g_ebp), rf_push(g_eax), rf_push(g_ecx);
+            g_ecx = MEM32(g_edx);
+            cp_call(sub_004855F0, 0x00414099u);
+            g_eax = MEM32(self + 0x218);
+            g_ecx = MEM32(g_eax + 0x14);
+            hle_flags_test(g_ecx);
+            if (g_ecx) {
+                cp_proj_scaled(self, 0x495A3Cu, 1, 0x004140BEu, 0x004140C1u);
+                g_edx = MEM32(self + 0x218);
+                g_eax = MEM32(g_edx + 0x14);
+                rf_push(g_edi);
+                rf_push(g_eax);
+                g_ecx = self;
+                cp_call(sub_0044C320, 0x0041411Du);
+            }
+        } else {
+            flags_cmp(g_ebp, 0xF);
+            int slot = g_ebp == 0xF;
+            if (!slot) {
+                flags_cmp(g_ebp, 0x14);
+                slot = g_ebp == 0x14;
+            }
+            if (slot) {
+                g_ecx = MEM32(0x50B108u);
+                flags_narrow_test8(MEM8(g_ecx + 0x44), 6);
+                if (MEM8(g_ecx + 0x44) & 6) {
+                    g_edx = MEM32(self + 0x218);
+                    g_eax = MEM32(g_edx + 0x24);
+                    hle_flags_test(g_eax);
+                    if (g_eax) {
+                        cp_proj_scaled(self, 0x495A38u, 1, 0x00414108u, 0x0041410Bu);
+                        g_edx = MEM32(self + 0x218);
+                        g_eax = MEM32(g_edx + 0x24);
+                        rf_push(g_edi);
+                        rf_push(g_eax);
+                        g_ecx = self;
+                        cp_call(sub_0044C320, 0x0041411Du);
+                    }
+                }
+            }
+        }
+        g_ecx = MEM32(self + 0x218);
+        g_ecx = MEM32(g_ecx + 0x18);
+        hle_flags_test(g_ecx);
+        if (g_ecx) {
+            g_edx = MEM32(B + 0x30), g_eax = MEM32(B + 0x2C);
+            rf_push(g_ebp), rf_push(g_edx), rf_push(g_eax);
+            cp_call(sub_004855F0, 0x0041413Au);
+        }
+        g_ecx = MEM32(self + 0x218);
+        g_eax = MEM32(g_ecx + 0x10);
+        hle_flags_test(g_eax);
+        if (g_eax) {
+            g_eax = MEM32(0x50B114u);
+            g_edx = MEM32(g_eax);
+            cp_push_fmul(self + 0x244, 0x495A34u, g_ecx);
+            rf_push(g_eax);
+            cp_icall(MEM32(g_edx + 0x3C), 0x0041415Fu, 0x00414162u);
+            flags_cmp(g_ebp, 0x14);
+            int slot = g_ebp == 0x14;
+            if (!slot) {
+                flags_cmp(g_ebp, 0xF);
+                slot = g_ebp == 0xF;
+            }
+            if (!slot) {
+                g_eax = MEM32(self + 0x218);
+                g_ecx = MEM32(g_eax + 0x10);
+                rf_push(g_edi), rf_push(g_ecx);
+                g_ecx = self;
+                cp_call(sub_0044C320, 0x0041417Eu);
+            } else {
+                g_edx = MEM32(self + 0x218);
+                g_eax = MEM32(g_edx + 0x10);
+                rf_push(g_edi), rf_push(g_eax);
+                g_ecx = self;
+                cp_call(sub_0044C380, 0x00414192u);
+            }
+        }
+    }
+    /* 0x414192: the body */
+    g_edx = MEM32(self + 0x244);
+    cp_dev(0x50B114u, 0x3C, 1, g_edx, 0x004141A1u, 0x004141A4u);
+    g_eax = MEM32(self);
+    rf_push(g_edi), rf_push(g_ebx);
+    g_ecx = self;
+    cp_icall(MEM32(g_eax + 0x64), 0x004141AAu, 0x004141ADu);
+    g_eax = MEM32(self + 0x220);
+    flags_cmp(g_eax, 4);
+    g_ecx = MEM32(MEM32(self + 0x18) + 0xC);
+    g_ebp = rf_pop();                           /* esp back to A */
+    if ((int32_t)g_eax >= 4)
+        g_eax = 2;
+    else {
+        hle_flags_test(g_eax);
+        if ((int32_t)g_eax < 0)
+            g_eax = 2;
+    }
+    g_eax = MEM32(g_ecx + g_eax * 4 + 0x24);
+    hle_flags_test(g_eax);
+    if (!g_eax)
+        g_eax = MEM32(g_ecx + 0x2C);
+    g_eax = MEM32(g_eax + 0x64);
+    hle_flags_test(g_eax);
+    if (g_eax) {
+        flags_cmp(MEM32(g_eax + 0x68), 1);
+        if (MEM32(g_eax + 0x68) != 1) {
+            g_eax = MEM32(self + 0x218);
+            hle_flags_test(g_eax);
+            if (g_eax) {
+                g_eax = MEM32(g_eax + 4);
+                g_edx = MEM32(g_eax), g_ecx = g_eax;
+                cp_icall(MEM32(g_edx + 4), 0x004141F1u, 0x004141F4u);
+                hle_flags_test(g_eax);
+                if (g_eax) {                    /* the shadow: the matrix flag 0x10000, its effect */
+                    g_ebx = MEM32(g_edi);
+                    g_eax = MEM32(A + 0x2C), g_ecx = MEM32(A + 0x28);
+                    g_edx = MEM32(self + 0x218);
+                    rf_push(0);
+                    g_ebx |= 0x10000u;
+                    hle_flags_test(g_ebx);
+                    rf_push(g_eax);
+                    hle_touch(g_edi, 4);
+                    MEM32(g_edi) = g_ebx;
+                    rf_push(g_ecx);
+                    g_ecx = MEM32(g_edx + 4);
+                    cp_call(sub_004855F0, 0x0041421Cu);
+                }
+            }
+        }
+    }
+    g_eax = MEM32(0x50B108u);
+    flags_cmp(MEM32(g_eax + 0x38), 6);
+    if (MEM32(g_eax + 0x38) == 6) {
+        g_eax = MEM32(A + 0x2C);
+        g_edx = MEM32(self);
+        rf_push(g_eax);
+        g_ecx = self;
+        cp_icall(MEM32(g_edx + 0xA4), 0x00414230u, 0x00414236u);
+    }
+    cp_dev0(0x50B114u, 0x98, 1, 0x0041423Eu, 0x00414244u);
+    cp_dev0(0x50B114u, 0x98, 2, 0x0041424Cu, 0x00414252u);
+    flags_cmp(MEM32(A + 0xC), 1);
+    if (MEM32(A + 0xC) == 1) {
+        g_edx = MEM32(A + 0x14);
+        cp_dev(0x50B114u, 0x24, 1, g_edx, 0x00414266u, 0x00414269u);
+        g_edx = MEM32(g_esp + 0x18);
+        cp_dev(0x50B114u, 0x28, 1, g_edx, 0x00414276u, 0x00414279u);
+    }
+    cp_dev0(0x50B124u, 0x24, 1, 0x00414281u, 0x00414284u);
+    g_eax = MEM32(0x50B124u), g_edx = MEM32(g_eax);
+    rf_push(1), rf_push(g_eax);
+    cp_icall(MEM32(g_edx + 0x18), 0x0041428Eu, 0x00414291u);
+    cp_dev(0x50B114u, 0x3C, 1, 0, 0x0041429Bu, 0x0041429Eu);
+out:
+    g_edi = rf_pop();
+    g_esi = rf_pop();
+    g_ebx = rf_pop();
+    flags_add(g_esp, 0x18), g_esp += 0x18;
+    g_esp += 4 + 8;                             /* ret 8 */
+    return 1;
+}
+
+/* the parts drawn by slot: 0x44c320 for a car whose slot (ebp) is neither 0x14 nor 0xf, else
+ * 0x44c380; the part's address read with the registers the lifted code uses on each path */
+static void cp_parts_by_slot(uint32_t self, uint32_t off, uint32_t site_a, uint32_t site_b)
+{
+    flags_cmp(g_ebp, 0x14);
+    int slot = g_ebp == 0x14;
+    if (!slot) {
+        flags_cmp(g_ebp, 0xF);
+        slot = g_ebp == 0xF;
+    }
+    if (!slot) {
+        g_eax = MEM32(self + 0x218);
+        g_ecx = MEM32(g_eax + off);
+        rf_push(g_edi), rf_push(g_ecx);
+        g_ecx = self;
+        cp_call(sub_0044C320, site_a);
+    } else {
+        g_edx = MEM32(self + 0x218);
+        g_eax = MEM32(g_edx + off);
+        rf_push(g_edi), rf_push(g_eax);
+        g_ecx = self;
+        cp_call(sub_0044C380, site_b);
+    }
+}
+
+/* exe:0x442b30 (ecx the car; a, b) thiscall ret 8, the player's class's draw (vtable +0x8c).
+ * Spec: docs/game/hle/exe/cardraw.md « The cars' draws ». */
+static int hle_442b30(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    g_eax = MEM32(0x50B108u);
+    g_esp = sp - 0x28;
+    rf_push(g_esi);
+    g_esi = g_ecx;
+    const uint32_t self = g_esi, A = g_esp;     /* sp - 0x2c: args at +0x30, +0x34 */
+    flags_narrow_test8(MEM8(g_eax + 0x44), 0x90);
+    if (MEM8(g_eax + 0x44) & 0x90)
+        goto out_esi;
+    flags_cmp(MEM32(g_eax + 0x38), 6);
+    if (MEM32(g_eax + 0x38) == 6) {             /* the replay's view: the car's own +0xec first */
+        g_eax = MEM32(self);
+        g_ecx = self;
+        cp_icall(MEM32(g_eax + 0x14), 0x00442B4Fu, 0x00442B52u);
+        hle_flags_test(g_eax);
+        if (g_eax) {
+            g_eax = MEM32(A + 0x34), g_ecx = MEM32(A + 0x30);
+            g_edx = MEM32(self);
+            rf_push(g_eax), rf_push(g_ecx);
+            g_ecx = self;
+            cp_icall(MEM32(g_edx + 0xEC), 0x00442B64u, 0x00442B6Au);
+        }
+        g_eax = MEM32(0x50B108u);
+    }
+    flags_cmp(MEM32(self + 0x174), 2);
+    if (MEM32(self + 0x174) == 2)
+        goto out_esi;
+    g_ecx = (g_ecx & 0xFFFFFF00u) | MEM8(g_eax + 0x44);
+    rf_push(g_ebx);
+    rf_push(g_ebp);
+    g_ebp = 0;
+    flags_narrow_test8(g_ecx, 4);
+    rf_push(g_edi);
+    const uint32_t E = g_esp;                   /* sp - 0x38: args at +0x3c, +0x40 */
+    MEM32(E + 0x10) = g_ebp;
+    int colour = 1;
+    if (g_ecx & 4) {
+        flags_cmp(MEM32(g_eax + 0x38), 5);
+        MEM32(E + 0x10) = 1;
+        if (MEM32(g_eax + 0x38) == 5) {
+            flags_cmp(MEM32(self + 0x220), 3);
+            if ((int32_t)MEM32(self + 0x220) < 3) {
+                g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
+                rf_push(g_ebp), rf_push(g_eax);
+                cp_icall(MEM32(g_edx + 0xE4), 0x00442BADu, 0x00442BB3u);
+                g_eax = MEM32(0x50B108u);
+            }
+        }
+    } else {
+        flags_cmp(MEM32(g_eax + 0x38), 5);
+        if (MEM32(g_eax + 0x38) != 5)
+            MEM32(E + 0x10) = 1;
+        else {
+            g_eax = MEM32(self + 0x220);
+            flags_cmp(g_eax, 2);
+            int fog = g_eax == 2;
+            if (!fog) {
+                flags_cmp(g_eax, 1);
+                fog = g_eax == 1;
+            }
+            if (fog) {
+                g_eax = MEM32(0x50B118u), g_ecx = MEM32(g_eax);
+                rf_push(0xA), rf_push(g_eax);
+                cp_icall(MEM32(g_ecx + 0x170), 0x00442BDFu, 0x00442BE5u);
+                MEM32(E + 0x10) = 1;
+            }
+            g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
+            rf_push(g_ebp), rf_push(g_eax);
+            cp_icall(MEM32(g_edx + 0xE4), 0x00442BF6u, 0x00442BFCu);
+            flags_cmp(MEM32(E + 0x10), g_ebp);
+            if (MEM32(E + 0x10) == g_ebp)
+                colour = 0;
+            else
+                g_eax = MEM32(0x50B108u);
+        }
+    }
+    if (colour)
+        cp_colour(1, self);
+    /* 0x442ca6: in mode 3, the player's car (+0x170 is 1) under its own light colours */
+    g_eax = MEM32(0x50B108u);
+    flags_cmp(MEM32(g_eax + 0x38), 3);
+    MEM32(E + 0x14) = g_ebp;
+    if (MEM32(g_eax + 0x38) == 3) {
+        g_edx = MEM32(self + 0x170);
+        g_ecx = 1;
+        flags_cmp(g_edx, g_ecx);
+        if (g_edx == 1) {
+            g_edx = MEM32(g_eax + 0x14);
+            MEM32(E + 0x14) = g_ecx;
+            g_ecx = MEM32(g_eax + 0x10);
+            g_eax = MEM32(0x50B114u);
+            MEM32(E + 0x1C) = g_edx;
+            g_edx = MEM32(0x4B5F04u);
+            rf_push(g_edx);
+            MEM32(g_esp + 0x1C) = g_ecx;
+            g_ecx = MEM32(g_eax);
+            rf_push(g_eax);
+            cp_icall(MEM32(g_ecx + 0x24), 0x00442CE5u, 0x00442CE8u);
+            g_edx = MEM32(0x4B5F08u);
+            cp_dev(0x50B114u, 0x28, 1, g_edx, 0x00442CF7u, 0x00442CFAu);
+            g_eax = MEM32(0x50B124u), g_ecx = MEM32(g_eax);
+            rf_push(g_ebp), rf_push(g_eax);
+            cp_icall(MEM32(g_ecx + 0x18), 0x00442D03u, 0x00442D06u);
+        }
+    }
+    /* 0x442d06: the matrix, the body's model by its level */
+    g_eax = MEM32(self + 0x22C);
+    g_edx = MEM32(self + 0x228);
+    g_edi = self + 0x228;
+    hle_touch(self + 0x1E8, 8);
+    MEM32(self + 0x1E8) = g_edx;
+    MEM32(self + 0x1EC) = g_eax;
+    cp_dev0(0x50B114u, 0x90, 1, 0x00442D2Cu, 0x00442D32u);
+    g_eax = MEM32(0x50B114u), g_edx = MEM32(g_eax);
+    g_ecx = self + 0x128;
+    rf_push(g_ecx), rf_push(g_eax);
+    cp_icall(MEM32(g_edx + 0xA0), 0x00442D41u, 0x00442D47u);
+    g_ecx = MEM32(self + 0x244);
+    cp_dev(0x50B114u, 0x3C, 2, g_ecx, 0x00442D56u, 0x00442D59u);
+    g_eax = MEM32(self + 0x220);
+    g_edx = MEM32(self);
+    rf_push(g_eax), rf_push(g_edi);
+    g_ecx = self;
+    cp_icall(MEM32(g_edx + 0x68), 0x00442D65u, 0x00442D68u);
+    g_eax = MEM32(0x50B124u), g_ecx = MEM32(g_eax);
+    rf_push(g_ebp), rf_push(g_eax);
+    cp_icall(MEM32(g_ecx + 0x18), 0x00442D71u, 0x00442D74u);
+    cp_dev0(0x50B114u, 0x90, 2, 0x00442D7Cu, 0x00442D82u);
+    g_ecx = MEM32(self + 0x10);
+    g_edx = MEM32(self + 0x220);
+    g_eax = MEM32(g_ecx);
+    rf_push(g_edx);
+    cp_icall(MEM32(g_eax), 0x00442D8Eu, 0x00442D90u);
+    g_ecx = MEM32(0x50B108u);
+    g_ebx = g_eax;                              /* the body's model */
+    g_eax = (MEM32(self + 0x170) * 3) << 4;
+    g_ebp = MEM32(g_eax + g_ecx + 0x100);       /* the car's slot */
+    g_eax = MEM32(self + 0x218);
+    hle_flags_test(g_eax);
+    if (g_eax) {
+        g_ecx = MEM32(E + 0x14);
+        hle_flags_test(g_ecx);
+        if (!g_ecx) {
+            g_eax = MEM32(g_eax + 8);
+            hle_flags_test(g_eax);
+            int live = 0;
+            if (g_eax) {
+                g_edx = MEM32(g_eax), g_ecx = g_eax;
+                cp_icall(MEM32(g_edx + 4), 0x00442DD4u, 0x00442DD7u);
+                hle_flags_test(g_eax);
+                live = g_eax != 0;
+            }
+            if (live) {
+                g_eax = MEM32(self + 0x218);
+                g_ecx = MEM32(g_eax + 0x1C);
+                hle_flags_test(g_ecx);
+                if (g_ecx) {                    /* the lit parts at the effect's alpha */
+                    cp_proj_scaled(self, 0x4956C0u, 1, 0x00442E04u, 0x00442E07u);
+                    g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
+                    rf_push(0), rf_push(g_eax);
+                    cp_icall(MEM32(g_edx + 0x108), 0x00442E11u, 0x00442E17u);
+                    g_eax = MEM32(self + 0x218);
+                    g_ecx = MEM32(g_eax + 8);
+                    g_edx = MEM32(g_ecx);
+                    cp_icall(MEM32(g_edx + 4), 0x00442E22u, 0x00442E25u);
+                    rf_push(g_eax);
+                    g_eax = MEM32(self + 0x218);
+                    g_ecx = MEM32(g_eax + 0x1C);
+                    rf_push(g_edi), rf_push(g_ecx);
+                    g_ecx = self;
+                    cp_call(sub_004436B0, 0x00442E38u);
+                    g_ecx = MEM32(MEM32(0x50B108u) + 0x30);
+                    g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
+                    rf_push(g_ecx), rf_push(g_eax);
+                    cp_icall(MEM32(g_edx + 0x108), 0x00442E4Au, 0x00442E50u);
+                }
+                g_edx = MEM32(E + 0x40), g_eax = MEM32(E + 0x3C);
+                g_ecx = MEM32(MEM32(self + 0x218) + 8);
+                rf_push(0), rf_push(g_edx), rf_push(g_eax);
+                cp_call(sub_004855F0, 0x00442E6Au);
+            }
+            g_edx = MEM32(self + 0x218);
+            g_ecx = MEM32(g_edx);
+            hle_flags_test(g_ecx);
+            live = 0;
+            if (g_ecx) {
+                g_eax = MEM32(g_ecx);
+                cp_icall(MEM32(g_eax + 4), 0x00442E78u, 0x00442E7Bu);
+                hle_flags_test(g_eax);
+                live = g_eax != 0;
+            }
+            if (live) {
+                g_ecx = MEM32(E + 0x40), g_edx = MEM32(E + 0x3C);
+                g_eax = MEM32(self + 0x218);
+                rf_push(g_ebp), rf_push(g_ecx);
+                g_ecx = MEM32(g_eax);
+                rf_push(g_edx);
+                cp_call(sub_004855F0, 0x00442E97u);
+                g_ecx = MEM32(self + 0x218);
+                g_eax = MEM32(g_ecx + 0x14);
+                hle_flags_test(g_eax);
+                if (g_eax) {
+                    cp_dev(0x50B114u, 0x3C, 2, 0xBCA41D16u, 0x00442EB5u, 0x00442EB8u);
+                    cp_parts_by_slot(self, 0x14, 0x00442F33u, 0x00442EE1u);
+                }
+            } else {
+                flags_cmp(g_ebp, 0xF);
+                int slot = g_ebp == 0xF;
+                if (!slot) {
+                    flags_cmp(g_ebp, 0x14);
+                    slot = g_ebp == 0x14;
+                }
+                if (slot) {
+                    g_ecx = MEM32(0x50B108u);
+                    flags_narrow_test8(MEM8(g_ecx + 0x44), 6);
+                    if (MEM8(g_ecx + 0x44) & 6) {
+                        g_edx = MEM32(self + 0x218);
+                        g_eax = MEM32(g_edx + 0x24);
+                        hle_flags_test(g_eax);
+                        if (g_eax) {
+                            cp_proj_scaled(self, 0x495A38u, 1, 0x00442F1Eu, 0x00442F21u);
+                            g_edx = MEM32(self + 0x218);
+                            g_eax = MEM32(g_edx + 0x24);
+                            rf_push(g_edi), rf_push(g_eax);
+                            g_ecx = self;
+                            cp_call(sub_0044C320, 0x00442F33u);
+                        }
+                    }
+                }
+            }
+            g_ecx = MEM32(MEM32(self + 0x218) + 0x18);
+            hle_flags_test(g_ecx);
+            if (g_ecx) {
+                g_edx = MEM32(E + 0x40), g_eax = MEM32(E + 0x3C);
+                rf_push(g_ebp), rf_push(g_edx), rf_push(g_eax);
+                cp_call(sub_004855F0, 0x00442F50u);
+            }
+        }
+        /* 0x442f50 */
+        g_ecx = MEM32(self + 0x218);
+        g_eax = MEM32(g_ecx + 0x10);
+        hle_flags_test(g_eax);
+        if (g_eax) {
+            g_eax = MEM32(0x50B114u);
+            g_edx = MEM32(g_eax);
+            cp_push_fmul(self + 0x244, 0x495A34u, g_ecx);
+            rf_push(g_eax);
+            cp_icall(MEM32(g_edx + 0x3C), 0x00442F75u, 0x00442F78u);
+            cp_parts_by_slot(self, 0x10, 0x00442F94u, 0x00442FA8u);
+        }
+    }
+    /* 0x442fa8: the body's sphere through the view, the lights chosen for it */
+    g_eax = MEM32(0x50B114u);
+    g_ecx = MEM32(g_eax);
+    g_edx = g_ebx + 0x10;
+    rf_push(g_edx);
+    g_edx = g_esp + 0x2C;
+    rf_push(g_edx), rf_push(g_eax);
+    cp_icall(MEM32(g_ecx + 0xE8), 0x00442FB9u, 0x00442FBFu);
+    g_eax = MEM32(g_ebx + 0x1C);
+    MEM32(g_esp + 0x34) = g_eax;
+    g_eax = MEM32(0x50B124u), g_ecx = MEM32(g_eax);
+    g_edx = g_esp + 0x28;
+    rf_push(g_edx), rf_push(g_eax);
+    cp_icall(MEM32(g_ecx + 0x20), 0x00442FD3u, 0x00442FD6u);
+    flags_cmp(MEM32(g_esp + 0x14), 1);
+    if (MEM32(g_esp + 0x14) == 1) {
+        g_eax = MEM32(0x50B124u), g_ecx = MEM32(g_eax);
+        rf_push(0), rf_push(g_eax);
+        cp_icall(MEM32(g_ecx + 0x18), 0x00442FE7u, 0x00442FEAu);
+    }
+    g_ecx = MEM32(self + 0x244);
+    cp_dev(0x50B114u, 0x3C, 2, g_ecx, 0x00442FF9u, 0x00442FFCu);
+    /* the body, its level raised by 2 for the draw when the car has +0x194 and a level of 2+ */
+    g_ebp = MEM32(self + 0x220);
+    flags_cmp(g_ebp, 2);
+    int raised = 0;
+    if ((int32_t)g_ebp >= 2) {
+        g_eax = MEM32(self + 0x194);
+        hle_flags_test(g_eax);
+        raised = g_eax != 0;
+    }
+    if (raised) {
+        g_eax = MEM32(self);
+        rf_push(g_edi);
+        g_edx = g_ebp + 2;
+        rf_push(g_ebx);
+        g_ecx = self;
+        hle_touch(self + 0x220, 4);
+        MEM32(self + 0x220) = g_edx;
+        cp_icall(MEM32(g_eax + 0x64), 0x00443020u, 0x00443023u);
+        MEM32(self + 0x220) = g_ebp;
+    } else {
+        g_edx = MEM32(self);
+        rf_push(g_edi), rf_push(g_ebx);
+        g_ecx = self;
+        cp_icall(MEM32(g_edx + 0x64), 0x00443031u, 0x00443034u);
+    }
+    /* 0x443034: the shadow (the model's next mesh, unless whole), with the effect's lit parts */
+    g_eax = MEM32(self + 0x220);
+    flags_cmp(g_eax, 4);
+    g_ecx = MEM32(MEM32(self + 0x18) + 0xC);
+    if ((int32_t)g_eax >= 4)
+        g_eax = 2;
+    else {
+        hle_flags_test(g_eax);
+        if ((int32_t)g_eax < 0)
+            g_eax = 2;
+    }
+    g_eax = MEM32(g_ecx + g_eax * 4 + 0x24);
+    hle_flags_test(g_eax);
+    if (!g_eax)
+        g_eax = MEM32(g_ecx + 0x2C);
+    g_eax = MEM32(g_eax + 0x64);
+    hle_flags_test(g_eax);
+    g_ebx = 1;
+    int shadow = 0;
+    if (g_eax) {
+        flags_cmp(MEM32(g_eax + 0x68), g_ebx);
+        if (MEM32(g_eax + 0x68) != 1) {
+            g_eax = MEM32(self + 0x218);
+            hle_flags_test(g_eax);
+            if (g_eax) {
+                g_eax = MEM32(g_eax + 4);
+                g_edx = MEM32(g_eax), g_ecx = g_eax;
+                cp_icall(MEM32(g_edx + 4), 0x00443087u, 0x0044308Au);
+                hle_flags_test(g_eax);
+                shadow = g_eax != 0;
+            }
+        }
+    }
+    if (shadow) {
+        g_eax = MEM32(self + 0x218);
+        g_ecx = MEM32(g_eax + 0x20);
+        hle_flags_test(g_ecx);
+        if (g_ecx) {
+            cp_proj_scaled(self, 0x49B464u, 1, 0x004430B7u, 0x004430BAu);
+            g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
+            rf_push(0), rf_push(g_eax);
+            cp_icall(MEM32(g_edx + 0x108), 0x004430C4u, 0x004430CAu);
+            g_eax = MEM32(self + 0x218);
+            g_ecx = MEM32(g_eax + 4);
+            g_edx = MEM32(g_ecx);
+            cp_icall(MEM32(g_edx + 4), 0x004430D5u, 0x004430D8u);
+            rf_push(g_eax);
+            g_eax = MEM32(self + 0x218);
+            g_ecx = MEM32(g_eax + 0x20);
+            rf_push(g_edi), rf_push(g_ecx);
+            g_ecx = self;
+            cp_call(sub_004436B0, 0x004430EBu);
+            g_ecx = MEM32(MEM32(0x50B108u) + 0x30);
+            g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
+            rf_push(g_ecx), rf_push(g_eax);
+            cp_icall(MEM32(g_edx + 0x108), 0x004430FDu, 0x00443103u);
+        }
+        g_eax = MEM32(g_edi);
+        g_edx = MEM32(g_esp + 0x40);
+        g_ecx = MEM32(self + 0x218);
+        g_eax |= 0x10000u;
+        hle_flags_test(g_eax);
+        rf_push(0);
+        hle_touch(g_edi, 4);
+        MEM32(g_edi) = g_eax;
+        g_eax = MEM32(g_esp + 0x40);
+        g_ecx = MEM32(g_ecx + 4);
+        rf_push(g_edx), rf_push(g_eax);
+        cp_call(sub_004855F0, 0x00443126u);
+    }
+    /* 0x443126: the matrices popped, the colours and lights put back */
+    cp_dev0(0x50B114u, 0x98, 2, 0x0044312Eu, 0x00443134u);
+    cp_dev0(0x50B114u, 0x98, 1, 0x0044313Cu, 0x00443142u);
+    flags_cmp(MEM32(E + 0x10), g_ebx);
+    int back = MEM32(E + 0x10) == g_ebx;
+    if (!back) {
+        flags_cmp(MEM32(E + 0x14), g_ebx);
+        back = MEM32(E + 0x14) == g_ebx;
+    }
+    if (back) {
+        g_ecx = MEM32(E + 0x18);
+        cp_dev(0x50B114u, 0x24, 2, g_ecx, 0x0044315Bu, 0x0044315Eu);
+        g_ecx = MEM32(g_esp + 0x1C);
+        cp_dev(0x50B114u, 0x28, 2, g_ecx, 0x0044316Bu, 0x0044316Eu);
+    }
+    cp_dev0(0x50B124u, 0x24, 2, 0x00443176u, 0x00443179u);
+    g_eax = MEM32(0x50B124u), g_ecx = MEM32(g_eax);
+    rf_push(g_ebx), rf_push(g_eax);
+    cp_icall(MEM32(g_ecx + 0x18), 0x00443182u, 0x00443185u);
+    cp_dev(0x50B114u, 0x3C, 2, 0, 0x0044318Fu, 0x00443192u);
+    g_edi = rf_pop();
+    g_ebp = rf_pop();
+    g_ebx = rf_pop();
+out_esi:
+    g_esi = rf_pop();
+    flags_add(g_esp, 0x28), g_esp += 0x28;
+    g_esp += 4 + 8;                             /* ret 8 */
+    return 1;
+}
