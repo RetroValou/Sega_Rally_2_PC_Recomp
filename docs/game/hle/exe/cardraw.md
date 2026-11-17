@@ -97,3 +97,33 @@ callees are Game HLE routines themselves (MGameGL/methods.md, MGameD3D/state.md)
 calls them without the lifted entry.
 
 **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/m9c_*), each routine's count in analysis/hle/registry.toml; `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*): the three levels 0 differ; 0x44beb0 differs in ecx alone in most calls (the draw counter, as 0x46d050), in xmm4's upper lanes in the rest (the device methods' cached state, as 0x46cdd0 🔶).
+
+## The parts (exe 0x44c320, 0x443720, 0x46ce90, 0x46cf70; 0x44c380 read only)
+
+What they compute ✅ (capstone listing of the patched exe, 2026-11-17); the shims in
+src/hle/exe/carparts.c make the same calls in the same order with the registers and the stack as
+the lifted code sets them.
+
+- **`exe:0x46ce90`** (ecx the renderer; node, m) thiscall `ret 8`: 0x46cdd0 (this; node), the
+  node's states; then, when m is set and m+8 is -0x7f, the 3D device `[this+4]`'s +0xe8 (1, alpha
+  blend on). esi saved; the flags of the last test or the device's.
+- **`exe:0x46cf70`** (ecx the renderer; node, m) thiscall `ret 8`: when the node's material
+  (+0xc, -1 none) has bit 3 in the renderer's material flags (`[this+0x18]`, a byte per material),
+  the node is queued (0x46d8f0, this; node); else 0x46ce90 (this; node, m) and MGameGL's device
+  `[this]`'s +0x64 with the node's +0. esi, edi saved.
+- **`exe:0x44c320`** (ecx the car; node, arg) thiscall `ret 8`: MGameD3D's +0xac (the node's +0xc,
+  its texture), MGameGL's +0x50 (0: no light for the matrix) and +0x54 (the node's +4, its
+  material), the parts tree 0x44c3f0 (this; node, arg), then 0x46cec0 (ecx `[0x50b110]`).
+- **`exe:0x44c380`** (ecx unused; node, arg) thiscall `ret 8`: the same three device calls, then the
+  renderer `[0x50b110]`'s 0x46cf70 (node, arg), 0x46ce90 (c, arg) and 0x46cf70 (c, arg), c the
+  node's +0x60. Not reached over arcade, arcade_v2, SALU and champ10_1 (0x442b30 calls it for a
+  car whose slot holds 0xf or 0x14): not written as Game HLE, its check impossible there.
+- **`exe:0x443720`** (ecx the car; parts, a, b) thiscall `ret 0xc`, frame 8 bytes (this at its
+  +4, the buffer at +0) and four registers saved: for each part of the list (+0x64 the next, the
+  `parts` argument slot rewritten with it): M = `[part]`, n = M+0x14 vertices at M+8 (0x20 bytes
+  each, the colour at +0); a buffer of 4n bytes (operator new 0x4881f0, cdecl); each colour kept in
+  it and its alpha byte set to b (`colour & 0xffffff | b << 24`); M drawn (MGameGL's +0x64); the
+  colours put back; the buffer freed (0x4881fe); the part's child (+0x60), when set, drawn the
+  same (0x443720, this; child, a, b). `a` is only passed on.
+
+**Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/cpc_*): 0x46cf70, 0x44c320, 0x443720 0 differ; 0x46ce90 differs in two stack words below esp in ~1 % of its calls (its callee 0x46cdd0's early path on the check's second run, as 0x46cdd0). `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/cpf_*).

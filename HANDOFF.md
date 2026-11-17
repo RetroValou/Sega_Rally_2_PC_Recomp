@@ -44,12 +44,13 @@ yet », and no platform beyond the Vita is a declared target.
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **Game HLE**: 143 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
+- **Game HLE**: 147 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
   lifted functions each object calls first, then the cars' draws; TODO NEXT 0). 2026-11-17: 50 small ones (MGameGL's
   device methods, MGameD3D's state methods, exe's vector helpers, MGLBackground's sky, the car body's levels
   of detail, the wheels' effects 0x449db0 (trace-only), the course's section walk 0x47bb00): `GAMEHLE=check`
   over arcade, arcade_v2, SALU, champ10_1 (traces/m9c_*), fast traces and shots identical to cn_* on six
-  scenarios, gate 1 (traces/m8f_*). Not yet measured on the console. Fast builds only
+  scenarios, gate 1 (traces/m8f_*). Then step (2), the cars' draws' leaves (exe/carparts.c: 0x46ce90,
+  0x46cf70, 0x44c320, 0x443720; traces/cpc_*, cpf_*). Not yet measured on the console. Fast builds only
   (`analysis/hle/registry.toml`, src/hle/README.md); readable kernels in src/game/.
 - **The check tool (2026-11-17)**: a routine of the same module reached during another's native run now runs
   natively, unchecked, inside the outer routine's touch log (it used to restart that log); the log holds

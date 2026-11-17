@@ -55,6 +55,7 @@
 #include "exe/vector.c"
 #include "exe/wheelfx.c"
 #include "exe/secwalk.c"
+#include "exe/carparts.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
@@ -74,6 +75,10 @@ static const hle_entry hle_table[] = {
     {0x00449DB0u, hle_449db0, sub_00449DB0},
     {0x0047BB00u, hle_47bb00, sub_0047BB00},
     {0x0044C3F0u, hle_44c3f0, sub_0044C3F0},
+    {0x0046CE90u, hle_46ce90, sub_0046CE90},
+    {0x0046CF70u, hle_46cf70, sub_0046CF70},
+    {0x0044C320u, hle_44c320, sub_0044C320},
+    {0x00443720u, hle_443720, sub_00443720},
     {0x004436B0u, hle_4436b0, sub_004436B0},
     {0x0044BEB0u, hle_44beb0, sub_0044BEB0},
     {0x0044BA10u, hle_44ba10, sub_0044BA10},

@@ -2611,3 +2611,76 @@ declines = "always (a notice only)"
 check    = "declines: the lifted code runs; fast traces and shots to compare"
 weight   = "every step, per such object"
 gain     = "no time: lets the per-frame check go without stale colours"
+
+[[routine]]
+key      = "exe_46ce90"
+va       = 0x46ce90
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "node_states"
+what     = "the renderer's node states: 0x46cdd0 (node), then alpha blend on (the device's +0xe8) when the second argument's +8 is -0x7f"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (0x46cdd0, the device) whose state the next draw reads at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 85 769, arcade_v2 141 965, SALU 46 484, champ10_1 135 975 calls: 2 431 differ, in two stack words below esp only (its callee 0x46cdd0's: the device state methods' cache makes the second run take their early path, as 0x46cdd0); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/cpf_*) (2026-11-17, traces/cpc_*)"
+weight   = "under the cars' draws 0x442b30 / 0x413e30 (owner's plan 2026-11-16, step 2)"
+gain     = ""
+
+[[routine]]
+key      = "exe_46cf70"
+va       = 0x46cf70
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "node_draw"
+what     = "a node drawn by the renderer: queued (0x46d8f0) when its material has bit 3 in the renderer's flags, else its states (0x46ce90) and its mesh (MGameGL's +0x64)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the queue, the device)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 6 866, arcade_v2 17 612, SALU 3 384, champ10_1 14 755 calls: 0 differ (2026-11-17, traces/cpc_*)"
+weight   = "under the cars' draws 0x442b30 / 0x413e30 (owner's plan 2026-11-16, step 2)"
+gain     = ""
+
+[[routine]]
+key      = "exe_44c320"
+va       = 0x44c320
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "car_parts_tree"
+what     = "a car's parts: the node's texture, no light, its material, the parts tree 0x44c3f0, the states back (0x46cec0)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the devices, the renderer)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 15 969, arcade_v2 28 670, SALU 0, champ10_1 24 776 calls: 0 differ (2026-11-17, traces/cpc_*)"
+weight   = "under the cars' draws 0x442b30 / 0x413e30 (owner's plan 2026-11-16, step 2)"
+gain     = ""
+
+
+[[routine]]
+key      = "exe_443720"
+va       = 0x443720
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "car_parts_alpha"
+what     = "a car's parts drawn with one alpha: each mesh's vertex colours kept in a new buffer, their alpha byte set, the mesh drawn, the colours put back, the buffer freed; children and the list walked"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (operator new and delete, the device): the heap is the game's"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 6 346, arcade_v2 12 274, SALU 410, champ10_1 15 215 calls: 0 differ (2026-11-17, traces/cpc_*)"
+weight   = "under the cars' draws 0x442b30 / 0x413e30 (owner's plan 2026-11-16, step 2)"
+gain     = ""

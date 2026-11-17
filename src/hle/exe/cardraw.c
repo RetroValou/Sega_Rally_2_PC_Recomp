@@ -538,6 +538,7 @@ static void cd_call(uint32_t E, uint32_t obj, uint32_t slot, uint32_t arg, int v
 static void cd_lights_off(uint32_t E, uint32_t site)
 {
     const uint32_t r = MEM32(0x50B110u);
+    hle_touch(r + 0xF688u, 4);
     MEM32(r + 0xF688u) = 0;
     cd_call(E, MEM32(r + 8), 0x18, 0, CD_VT_ECX, 0, site);
 }
