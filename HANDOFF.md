@@ -89,7 +89,8 @@ yet », and no platform beyond the Vita is a declared target.
 Game HLE routines of 2026-11-17, 149 in all): run67 12.36 ms against run65's 12.05 (+2.6 %, the gate
 +6.6 %), traces equal (traces/vita_card_2026-11-17). Next bench (later, owner): platform/vita/
 hle_skip.txt's six sets by `hle_skip_set=N` (performance-facts.md §4h). The next package must be
-built again: 0d7ab52f predates the option.
+built again: 0d7ab52f predates the option. Built, not yet on the card: build/vita_pkg/sr2_diag.vpk
+ae9e42d3 (046d4cd: the option, the effects; copy platform/vita/hle_skip.txt to ux0:data/sr2/port/).
 
 2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
 still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:

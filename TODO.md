@@ -16,8 +16,8 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    check and fast traces in analysis/hle/registry.toml. (a) The console bench: run67 is +2.6 %
    slower than run65, all in the gate (performance-facts.md §4h); next, later (owner): the six
    hle_skip sets (platform/vita/hle_skip.txt) to find which, then remove the slower ones;
-   (b) step (2), the cars' draws exe 0x442b30 (the player's class) and 0x413e30 (the others),
-   0x44c320, 0x443720, 0x4855f0 / 0x4856a0; (c) step (3): the natives called directly instead of
+   (b) step (2) done 2026-11-17 (the cars' draws, their leaves and effects; 0x485920 and 0x44c380
+   left lifted); (c) step (3): the natives called directly instead of
    through the lifted entries, NEON where it pays; (d) step (4): Riviera's list
    (study/vita-optimisation.md « Game HLE candidates »).
 1. **The scenery's chain short-circuited on core 0** — **where it stopped (2026-11-15 night,

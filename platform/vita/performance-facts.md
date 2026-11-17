@@ -243,3 +243,10 @@ the vector helpers; 3: wheelfx and secwalk; 4: MGameGL's methods; 5: MGameD3D's 
 MGLBackground's; 6: the cars' draws), picked by options.txt `hle_skip_set=N` (copy the file to
 ux0:data/sr2/port/). Owner, 2026-11-17: that bench later. Rule « Game HLE »: a routine that makes
 the game slower is removed.
+
+The PC cannot tell it (2026-11-17, traces/pb_*): champ10_1 in the bench mode (SR2H_BENCH=1), the
+fast build pinned to one efficiency core each (taskset 4-7), the 58 new routines on (pb_on1, on2)
+or skipped (pb_off1, off2, SR2_HLE_SKIP): totals 23.73-23.90 ms, every on/off ratio between 0.996 and
+1.007, the gate 21.6 ms a frame (the lockstep pacing and software GL weigh there, not the game's
+step). Only the console measures these routines.
+
