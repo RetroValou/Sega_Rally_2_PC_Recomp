@@ -84,6 +84,9 @@ yet », and no platform beyond the Vita is a declared target.
   here on 2026-11-15) and every finished item in study/findings.md.
 
 ## On the card
+2026-11-17: sr2_diag.vpk 0d7ab52f (6b609d9, --fast-inaccuracy --diagnostics --bench: the 52 new
+Game HLE routines of 2026-11-17, 149 in all) for run67, champ10_1 against run65 (12.05 ms).
+
 2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
 still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:
 traces/vita_card_2026-11-16.
