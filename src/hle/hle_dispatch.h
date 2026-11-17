@@ -67,9 +67,11 @@ static int hle_skipped(uint32_t va, const char *module)
     }
     return 0;
 }
+/* the slots are made at the first call, not by a constructor: SR2_HLE_SKIP can then be set by
+ * the platform's main (the PS Vita's hle_skip_set option, platform/vita/main.c) */
 #define HLE_DISPATCH(name, module)                                              \
     static const hle_entry *hle_slot_[256];                                     \
-    __attribute__((constructor)) static void hle_slots_make_(void)              \
+    static void hle_slots_make_(void)                                           \
     {                                                                           \
         for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0]; i++) { \
             if (hle_skipped(hle_table[i].va, module))                           \
@@ -82,6 +84,9 @@ static int hle_skipped(uint32_t va, const char *module)
     }                                                                           \
     int name(uint32_t va)                                                       \
     {                                                                           \
+        static int made_;                                                       \
+        if (__builtin_expect(!made_, 0))                                        \
+            made_ = 1, hle_slots_make_();                                       \
         for (uint32_t k = HLE_SLOT(va); hle_slot_[k]; k = (k + 1) & 255)        \
             if (hle_slot_[k]->va == va)                                         \
                 return hle_slot_[k]->native();                                  \

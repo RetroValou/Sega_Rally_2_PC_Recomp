@@ -13,8 +13,9 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    2026-11-17: 50 routines (MGameGL's device methods, MGameD3D's state methods, exe's vector
    helpers, MGLBackground's sky, the car body's levels of detail 0x44beb0/0x44ba10/0x44bab0/
    0x44bba0, 0x4436b0, 0x44c3f0, the wheels' effects 0x449db0, the course's section walk 0x47bb00);
-   check and fast traces in analysis/hle/registry.toml. Next, in order: (a) a console bench of them
-   against run65 (the owner; package sr2_diag.vpk), and a PC run pinned to one core meanwhile;
+   check and fast traces in analysis/hle/registry.toml. (a) The console bench: run67 is +2.6 %
+   slower than run65, all in the gate (performance-facts.md §4h); next, later (owner): the six
+   hle_skip sets (platform/vita/hle_skip.txt) to find which, then remove the slower ones;
    (b) step (2), the cars' draws exe 0x442b30 (the player's class) and 0x413e30 (the others),
    0x44c320, 0x443720, 0x4855f0 / 0x4856a0; (c) step (3): the natives called directly instead of
    through the lifted entries, NEON where it pays; (d) step (4): Riviera's list

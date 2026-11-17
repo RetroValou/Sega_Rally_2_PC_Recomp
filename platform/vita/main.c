@@ -6,6 +6,7 @@
  * package. stderr goes to PORT_DIR/sr2.log. */
 #include <stdio.h>
 #include <stdlib.h>
+#include <string.h>
 #include <unistd.h>
 #include <pthread.h>
 #include <psp2/io/stat.h>
@@ -145,6 +146,23 @@ int main(void)
         setenv("SR2_GFX_THREAD", "0", 1);
         fclose(no_thread);
         fprintf(stderr, "[sr2] gfx_thread.off: no render thread\n");
+    }
+    {                                       /* Game HLE routines left to the lifted code: line N of hle_skip.txt */
+        const int set = sr2_vita_option("hle_skip_set", 0);
+        FILE *f = set > 0 ? fopen(PORT_REL "/hle_skip.txt", "rb") : NULL;
+        static char line[4096];
+        int n = 0;
+        while (f && fgets(line, sizeof line, f))
+            if (line[0] != '#' && ++n == set) {
+                line[strcspn(line, "\r\n")] = 0;
+                setenv("SR2_HLE_SKIP", line, 1);
+                fprintf(stderr, "[sr2] hle_skip_set=%d: %s\n", set, line);
+                break;
+            }
+        if (f)
+            fclose(f);
+        if (set > 0 && n != set)
+            fprintf(stderr, "[sr2] hle_skip_set=%d: no such line in hle_skip.txt\n", set);
     }
     setenv("SR2HP_OUT", PORT_DIR "/hotprobe.txt", 0);    /* platform/common/hotprobe.c */
     setenv("SR2HP_SPIKE_REL", "6000", 0);               /* its slow frames: 6 ms over their neighbours */

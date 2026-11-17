@@ -2720,3 +2720,39 @@ declines = "a call not made by a recompiled call (its return slot)"
 check    = "arcade 13 797, arcade_v2 20 012, SALU 10 775, champ10_1 20 169 calls: 0 differ (2026-11-17, traces/cdc_*)"
 weight   = "the PC's time probe of the fast build (2026-11-17, champ10_1): 0x442b30 incl 3.8 %, d3d_draw under it included"
 gain     = ""
+
+[[routine]]
+key      = "exe_4855f0"
+va       = 0x4855f0
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "car_effect"
+what     = "a car's effect (exhaust, lamps) drawn: its direction (0, 0, 1) turned by its own angles and the camera's, the matrix pushed, its tree walked (0x4856a0), popped"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the vector helpers, the device, 0x485920)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 27 967, arcade_v2 60 001, SALU 410, champ10_1 61 797 calls: 0 differ (2026-11-17, traces/fxc_*)"
+weight   = "under the cars' draws (owner's plan 2026-11-16, step 2)"
+gain     = ""
+
+[[routine]]
+key      = "exe_4856a0"
+va       = 0x4856a0
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "car_effect_tree"
+what     = "an effect's node list: the view direction and the facing dot, the distance by the zoom; facing nodes' sprites set (MGameGL's +0xa8) and drawn (0x485920), children walked"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the vector helpers, the device, 0x485920)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 27 967, arcade_v2 60 001, SALU 410, champ10_1 61 797 calls: 0 differ, every call inside 0x4855f0's native run, so checked with it (0x4855f0 0 differ, its lifted run the whole tree lifted); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/fxf_*) (2026-11-17, traces/fxc_*)"
+weight   = "under the cars' draws (owner's plan 2026-11-16, step 2)"
+gain     = ""

@@ -44,14 +44,15 @@ yet », and no platform beyond the Vita is a declared target.
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **Game HLE**: 149 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
+- **Game HLE**: 151 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
   lifted functions each object calls first, then the cars' draws; TODO NEXT 0). 2026-11-17: 50 small ones (MGameGL's
   device methods, MGameD3D's state methods, exe's vector helpers, MGLBackground's sky, the car body's levels
   of detail, the wheels' effects 0x449db0 (trace-only), the course's section walk 0x47bb00): `GAMEHLE=check`
   over arcade, arcade_v2, SALU, champ10_1 (traces/m9c_*), fast traces and shots identical to cn_* on six
   scenarios, gate 1 (traces/m8f_*). Then step (2), the cars' draws' leaves (exe/carparts.c: 0x46ce90,
   0x46cf70, 0x44c320, 0x443720; traces/cpc_*, cpf_*) and the draws 0x413e30, 0x442b30 (traces/cdc_*,
-  cdf_*); the effects 0x4855f0 / 0x4856a0 / 0x485920 next. Not yet measured on the console. Fast builds only
+  cdf_*), the effects 0x4855f0 / 0x4856a0 (traces/fxc_*, fxf_*; 0x485920 left lifted). Step (2) done.
+  On the console they are slower so far: run67, « On the card » below. Fast builds only
   (`analysis/hle/registry.toml`, src/hle/README.md); readable kernels in src/game/.
 - **The check tool (2026-11-17)**: a routine of the same module reached during another's native run now runs
   natively, unchecked, inside the outer routine's touch log (it used to restart that log); the log holds
@@ -85,7 +86,10 @@ yet », and no platform beyond the Vita is a declared target.
 
 ## On the card
 2026-11-17: sr2_diag.vpk 0d7ab52f (6b609d9, --fast-inaccuracy --diagnostics --bench: the 52 new
-Game HLE routines of 2026-11-17, 149 in all) for run67, champ10_1 against run65 (12.05 ms).
+Game HLE routines of 2026-11-17, 149 in all): run67 12.36 ms against run65's 12.05 (+2.6 %, the gate
++6.6 %), traces equal (traces/vita_card_2026-11-17). Next bench (later, owner): platform/vita/
+hle_skip.txt's six sets by `hle_skip_set=N` (performance-facts.md §4h). The next package must be
+built again: 0d7ab52f predates the option.
 
 2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
 still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:

@@ -221,3 +221,25 @@ own. On the console it gave one-frame nonsense polygons (year 2's snow and other
 does not wait for the GPU there; the PC's GL driver does, so the PC's shots never showed it).
 Removed (owner): the gain was small and core 1 has had 1-2 ms more room since the check went.
 
+
+## 4h. 56 small Game HLE routines: slower on the console (run67, 2026-11-17) ✅ / ❓
+
+sr2_diag.vpk 0d7ab52f (6b609d9, fast diagnostics bench, champ10_1): the 56 routines of 2026-11-17
+(MGameGL's device methods, MGameD3D's state methods, the exe's vector helpers, MGLBackground's sky,
+the wheels' effects, the section walk, the cars' draws and their leaves) against run65 (the same
+code without them). Traces equal over every step.
+
+| ms a frame (mean) | pre | gate | draw | total | over 16.67 ms |
+|---|--:|--:|--:|--:|--:|
+| run65 | 0.56 | 3.63 | 7.86 | 12.05 | 5.1 % |
+| run67 | 0.57 | 3.87 | 7.92 | 12.36 | 5.7 % |
+| run67 / run65 | 1.016 | 1.066 | 1.008 | 1.026 | |
+
+The gate (the game's step) took the loss: +0.24 ms a frame. ❓ which routines: the step runs the
+vector helpers and the wheels' effects; a dispatched native call may cost more than a few lifted
+instructions (the HLE table lookup, the registers through globals). Not yet measured apart:
+platform/vita/hle_skip.txt holds six sets (1: all 56, a control that should give run65 back; 2:
+the vector helpers; 3: wheelfx and secwalk; 4: MGameGL's methods; 5: MGameD3D's and
+MGLBackground's; 6: the cars' draws), picked by options.txt `hle_skip_set=N` (copy the file to
+ux0:data/sr2/port/). Owner, 2026-11-17: that bench later. Rule « Game HLE »: a routine that makes
+the game slower is removed.

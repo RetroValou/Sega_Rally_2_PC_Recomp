@@ -173,3 +173,42 @@ The shims (src/hle/exe/carparts.c) make every call with the registers and stack 
 code sets them; the x87 window by the runtime's own push and pop (fild's shadow kept).
 
 **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/cdc_*): both 0 differ. `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/cdf_*). Since then their callees (0x4436b0, 0x44beb0, 0x44c320, 0x44c3f0, the vector helpers) run inside their native run, unchecked there (src/hle/README.md); their own checks above stand.
+
+## The effects (exe 0x4855f0, 0x4856a0; 0x485920 read, left lifted)
+
+What they compute ✅ (capstone listing of the patched exe, 2026-11-17). An effect E (the car's
++0x218 holds up to six: +0, +4, +8, +0x10 ...) draws sprites (the lamps, the exhaust 🔶) along a
+model's node list, each facing the camera.
+
+- **`exe:0x4855f0`** (ecx E; a, b, c) thiscall `ret 0xc`, frame 0x10: E+0x4c = c; nothing more
+  without a model (E+0x28). Else E's direction E+0x50 = (0, 0, 1) turned by E+0x44 then E+0x40
+  (0x46b880, 0x46b820: two axis rotations by an angle word), then by -b[1] and -b[0] (b the
+  camera's two angles); MGameGL's +0x90 (push); 0x4856a0 (E; a, b, E+0x28, E+0x2c, &n) with a
+  counter n = 1 in the frame; MGameGL's +0x98 (pop).
+- **`exe:0x4856a0`** (ecx E; a, b, node, other, &n) thiscall `ret 0x14`, frame 0x58: for each node
+  (+0x64 the next; `other` a second list walked beside it): v = normalize(E+0x30 - a) (0x46b730,
+  0x46b770; with `[0x4d03e0]` set, turned by -b[1], -b[0]); MGameGL's +0x90; the dot d = v · E+0x50
+  (0x46b670) stored as float over the `node` argument's slot, doubled (× the float at 0x4952dc)
+  for E+0x24 1 or 4; the distance r = |E+0x30 - a| (0x46b730, 0x46b7a0) × 1 / the renderer's zoom
+  `[[0x50b110]+0x564c]` (0x46b5a0). When d is below 0 (x87 compare with the float at 0x4952f4):
+  MGameGL's +0xa8 (the node's +0x20, +0x24, +0x28 and d × the float at 0x4952dc), E+0x18 = the
+  word E+0x48 negated (an integer),
+  0x485920 (E; r, d, node, E+0x24, &n) and, when E+0x24 is 0, again with kind 2 and `other`. Then
+  the node's child (+0x60) walked the same (0x4856a0: a, b, child, other's +0x60 or 0, &n), and
+  MGameGL's +0x98.
+- **`exe:0x485920`** (ecx E; r, d, node, kind, &n) `ret 0x14` 🔶 (read once, not written): the
+  node's sprite — kind 0 returns at
+  once; kind 2 scales the sprite's corners by the farthest of four neighbours (0x46b580's root, a
+  table of corner indices at the node), with a one-time constant (0x46b510 (0x888) into
+  0x553544, guarded by bit 0 of 0x553540); the others scale its texture coordinates by the float at
+  0x4956c0. The size from r and d (clamped by the floats at 0x4d03e4, 0x4d03ec, 0x4d03f0, 0x4d03f4,
+  by the race block's +0x54); the sprite's texture and colours from the tables at 0x4d0284 (0x20
+  bytes per E+0x24) and 0x553548; its alpha = ftol(the car's +4 () × d-scaled × two constants)
+  (0x488630) << 24; its centre through MGameGL's +0xe8; queued by the renderer's 0x46d560. Left
+  lifted: heavy x87 (fst, fcom without pop, the unordered cases) for a small share; a candidate
+  once the others are measured.
+
+**Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/fxc_*):
+0x4855f0 0 differ; 0x4856a0 runs only inside 0x4855f0's native run, so it is checked with it.
+`GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1,
+gate 1 24/24 (traces/fxf_*).

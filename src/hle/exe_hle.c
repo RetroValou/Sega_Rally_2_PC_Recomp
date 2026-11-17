@@ -81,6 +81,8 @@ static const hle_entry hle_table[] = {
     {0x00443720u, hle_443720, sub_00443720},
     {0x00413E30u, hle_413e30, sub_00413E30},
     {0x00442B30u, hle_442b30, sub_00442B30},
+    {0x004855F0u, hle_4855f0, sub_004855F0},
+    {0x004856A0u, hle_4856a0, sub_004856A0},
     {0x004436B0u, hle_4436b0, sub_004436B0},
     {0x0044BEB0u, hle_44beb0, sub_0044BEB0},
     {0x0044BA10u, hle_44ba10, sub_0044BA10},
