@@ -414,3 +414,319 @@ ret:
     g_esp = E + 4 + 8;
     return 1;
 }
+
+/* exe:0x44c3f0 (ecx this; node, arg) thiscall ret 8: a car's parts tree drawn: for each node of
+ * the list (+0x64 the next), 0x46d050 (ecx [0x50b110], the node's +0 mesh), then, when the node
+ * has a child (+0x60), 0x44c3f0 (this; the child, arg) on it. esi, edi, ebx saved and restored;
+ * the flags of the last test of the list's link (0); the other registers as the last callee left
+ * them. Spec: docs/game/hle/exe/cardraw.md. */
+static int hle_44c3f0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t node = MEM32(sp + 4), arg = MEM32(sp + 8), self = g_ecx;
+    const uint32_t esi0 = g_esi, edi0 = g_edi, ebx0 = g_ebx;
+    MEM32(sp - 4) = esi0, MEM32(sp - 8) = edi0;     /* push esi; test esi, esi; push edi; mov edi, ecx */
+    g_edi = self;
+    if (node) {
+        const uint32_t e = sp - 0xC;
+        MEM32(e) = ebx0;                            /* push ebx; mov ebx, arg */
+        g_ebx = arg;
+        for (uint32_t n = node; n; n = MEM32(n + 0x64)) {
+            g_esi = n;
+            g_eax = MEM32(n), g_ecx = MEM32(0x50B110u);
+            MEM32(e - 4) = g_eax;                   /* push eax; call 0x46d050 */
+            RECOMP_CALL_SITE(0x0044C40Fu);
+            call_at(e - 4, sub_0046D050);
+            g_eax = MEM32(n + 0x60);
+            hle_flags_test(g_eax);
+            if (g_eax) {                            /* push ebx; push eax; mov ecx, edi; call 0x44c3f0 */
+                MEM32(e - 4) = arg, MEM32(e - 8) = g_eax;
+                g_ecx = self;
+                RECOMP_CALL_SITE(0x0044C41Fu);
+                call_at(e - 8, sub_0044C3F0);
+            }
+            g_esi = MEM32(n + 0x64);
+            hle_flags_test(g_esi);
+        }
+        g_ebx = ebx0;
+    } else
+        hle_flags_test(0);
+    g_edi = edi0, g_esi = esi0;
+    g_esp = sp + 0xC;
+    return 1;
+}
+
+/* exe:0x4436b0 (ecx this; parts, a, b) thiscall ret 0xc: a car's lit parts drawn with their own
+ * states: MGameD3D's device [0x50b118] +0xf0 (0: colour key off) and +0xe8 (1: alpha blend on),
+ * MGameGL's [0x50b114] +0x50 (0: the light for the current matrix) and +0x54 (parts +4: their
+ * material), then 0x443720 (this; parts, a, b) and 0x46cec0 (ecx [0x50b110]: the renderer's state
+ * back). esi, edi saved and restored; the rest as the last callee leaves it. Spec:
+ * docs/game/hle/exe/cardraw.md. */
+static int hle_4436b0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t self = g_ecx, parts = MEM32(sp + 4), a = MEM32(sp + 8), b = MEM32(sp + 0xC);
+    const uint32_t esi0 = g_esi, edi0 = g_edi, E = sp - 8;
+    MEM32(sp - 4) = esi0, MEM32(sp - 8) = edi0;     /* push esi; push edi */
+    g_esi = self;
+    static const struct { uint32_t obj, slot, arg, site; } st[3] = {
+        {0x50B118u, 0xF0, 0, 0x004436C4u}, {0x50B118u, 0xE8, 1, 0x004436D4u}, {0x50B114u, 0x50, 0, 0x004436E1u}};
+    for (int k = 0; k < 3; k++) {
+        const uint32_t o = MEM32(st[k].obj), vt = MEM32(o);
+        MEM32(E - 4) = st[k].arg, MEM32(E - 8) = o;
+        g_eax = o;
+        if (k == 1)
+            g_edx = vt;
+        else
+            g_ecx = vt;
+        RECOMP_CALL_SITE(st[k].site);
+        call_at(E - 8, icall_must(MEM32(vt + st[k].slot), st[k].site - 6));
+    }
+    g_edi = parts;
+    {                                               /* push [parts+4]; push dev; call [edx+0x54] */
+        const uint32_t o = MEM32(0x50B114u), vt = MEM32(o);
+        g_ecx = MEM32(parts + 4), g_eax = o, g_edx = vt;
+        MEM32(E - 4) = g_ecx, MEM32(E - 8) = o;
+        RECOMP_CALL_SITE(0x004436F4u);
+        call_at(E - 8, icall_must(MEM32(vt + 0x54), 0x004436F1u));
+    }
+    g_edx = b, g_eax = a;                           /* push b; push a; push parts; mov ecx, esi; call 0x443720 */
+    MEM32(E - 4) = b, MEM32(E - 8) = a, MEM32(E - 0xC) = parts;
+    g_ecx = self;
+    RECOMP_CALL_SITE(0x00443706u);
+    call_at(E - 0xC, sub_00443720);
+    g_ecx = MEM32(0x50B110u);                       /* mov ecx, [0x50b110]; call 0x46cec0 */
+    RECOMP_CALL_SITE(0x00443711u);
+    call_at(E, sub_0046CEC0);
+    g_edi = edi0, g_esi = esi0;                     /* pop edi; pop esi; ret 0xc */
+    g_esp = sp + 0x10;
+    return 1;
+}
+
+/* ---- a car's body by its level of detail (0x44beb0 and the table at 0x4bc398) ----
+ * Each step is a method of a device the lifted code calls as: the object's address in eax, its
+ * vtable in ecx or edx (the other register the pushed argument, when one comes from memory),
+ * push the argument, push the object, call [vt + slot]. cd_call makes that call from esp E (its
+ * return slot at E - 0xc). */
+enum { CD_VT_ECX = 0, CD_VT_EDX = 1 };
+static void cd_call(uint32_t E, uint32_t obj, uint32_t slot, uint32_t arg, int vt_in, int arg_in_reg, uint32_t site)
+{
+    const uint32_t vt = MEM32(obj);
+    g_eax = obj;
+    if (vt_in == CD_VT_ECX) {
+        g_ecx = vt;
+        if (arg_in_reg)
+            g_edx = arg;
+    } else {
+        g_edx = vt;
+        if (arg_in_reg)
+            g_ecx = arg;
+    }
+    MEM32(E - 4) = arg, MEM32(E - 8) = obj;
+    RECOMP_CALL_SITE(site);
+    call_at(E - 8, icall_must(MEM32(vt + slot), site));
+}
+#define CD_D3D() MEM32(0x50B118u)                   /* MGameD3D's device */
+#define CD_GL() MEM32(0x50B114u)                    /* MGameGL's device */
+
+/* « mov eax, [0x50b110]; [eax+0xf688] = 0; eax = [eax+8] (the light manager); push 0; call +0x18 »:
+ * no light for the next draws */
+static void cd_lights_off(uint32_t E, uint32_t site)
+{
+    const uint32_t r = MEM32(0x50B110u);
+    MEM32(r + 0xF688u) = 0;
+    cd_call(E, MEM32(r + 8), 0x18, 0, CD_VT_ECX, 0, site);
+}
+
+/* a mesh of the car: its texture (+0xc: MGameD3D +0xac), its material (+4: MGameGL +0x54), its
+ * draw (+0: MGameGL +0x64), the registers as the lifted code sets them (vt_mat, vt_draw: which
+ * register holds the vtable at those two calls) */
+static void cd_mesh(uint32_t E, uint32_t m, int tex, int vt_tex, int vt_mat, int vt_draw, uint32_t s_tex, uint32_t s_mat, uint32_t s_draw)
+{
+    if (tex)
+        cd_call(E, CD_D3D(), 0xAC, MEM32(m + 0xC), vt_tex, 1, s_tex);
+    if (s_mat)
+        cd_call(E, CD_GL(), 0x54, MEM32(m + 4), vt_mat, 1, s_mat);
+    cd_call(E, CD_GL(), 0x64, MEM32(m), vt_draw, 1, s_draw);
+}
+
+/* the fourth mesh after a node: node's +0x60, then +0x64 thrice */
+static uint32_t cd_fourth(uint32_t n)
+{
+    return MEM32(MEM32(MEM32(MEM32(MEM32(n + 0x60) + 0x64) + 0x64) + 0x64) + 0x64);
+}
+
+/* exe:0x44ba10 (node, tex, colour) cdecl: level 0: no light; node drawn (texture, material, mesh);
+ * the texture `tex`; the fourth mesh after it: material and mesh (its texture not set) */
+static int hle_44ba10(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t n = MEM32(sp + 4), esi0 = g_esi, E = sp - 4;
+    MEM32(E) = esi0;
+    hle_flags_test(n);
+    if (n) {
+        g_esi = n;
+        cd_lights_off(E, 0x0044BA37u);
+        cd_mesh(E, n, 1, CD_VT_EDX, CD_VT_EDX, CD_VT_EDX, 0x0044BA49u, 0x0044BA58u, 0x0044BA66u);
+        cd_call(E, CD_D3D(), 0xAC, MEM32(sp + 8), CD_VT_EDX, 1, 0x0044BA79u);
+        const uint32_t m = cd_fourth(n);
+        g_esi = m;
+        cd_mesh(E, m, 0, 0, CD_VT_ECX, CD_VT_ECX, 0, 0x0044BA97u, 0x0044BAA5u);
+    }
+    g_esi = esi0;
+    g_esp = sp + 4;
+    return 1;
+}
+
+/* exe:0x44bab0 (node, tex, colour) cdecl: level 1: no light; node drawn; the fourth mesh after it
+ * drawn (its mesh alone); the projection's x set to [0x4efecc], then [0x4efec8]; alpha blend on;
+ * the texture `tex`; the next mesh: material and mesh; alpha blend off */
+static int hle_44bab0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t n = MEM32(sp + 4), esi0 = g_esi, E = sp - 4;
+    MEM32(E) = esi0;
+    hle_flags_test(n);
+    if (n) {
+        g_esi = n;
+        cd_lights_off(E, 0x0044BAD7u);
+        cd_mesh(E, n, 1, CD_VT_EDX, CD_VT_EDX, CD_VT_EDX, 0x0044BAE9u, 0x0044BAF8u, 0x0044BB06u);
+        uint32_t m = cd_fourth(n);
+        g_esi = m;
+        cd_call(E, CD_GL(), 0x64, MEM32(m), CD_VT_ECX, 1, 0x0044BB23u);
+        cd_call(E, CD_GL(), 0x3C, MEM32(0x4EFECCu), CD_VT_ECX, 1, 0x0044BB35u);
+        cd_call(E, CD_GL(), 0x3C, MEM32(0x4EFEC8u), CD_VT_ECX, 1, 0x0044BB47u);
+        cd_call(E, CD_D3D(), 0xE8, 1, CD_VT_ECX, 0, 0x0044BB57u);
+        cd_call(E, CD_D3D(), 0xAC, MEM32(sp + 8), CD_VT_EDX, 1, 0x0044BB6Au);
+        m = MEM32(m + 0x64);
+        g_esi = m;
+        cd_mesh(E, m, 0, 0, CD_VT_EDX, CD_VT_EDX, 0, 0x0044BB7Cu, 0x0044BB8Au);
+        cd_call(E, CD_D3D(), 0xE8, 0, CD_VT_EDX, 0, 0x0044BB9Au);
+    }
+    g_esi = esi0;
+    g_esp = sp + 4;
+    return 1;
+}
+
+/* exe:0x44bba0 (node, tex, colour) cdecl: level 2: node drawn; no light; the projection's x set to
+ * [0x4efecc]; the fourth mesh after node's +0x60 drawn; the projection's x [0x4efec8]; alpha blend
+ * on; the texture `tex`; the next mesh: the colour's 16 bytes into its material's +8, material and
+ * mesh; the next: unless its +0x68 is 1, its texture and material (unless its material's flags
+ * have bit 4) and its mesh; alpha blend off */
+static int hle_44bba0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t n = MEM32(sp + 4), esi0 = g_esi, E = sp - 4;
+    MEM32(E) = esi0;
+    hle_flags_test(n);
+    if (n) {
+        g_esi = n;
+        cd_mesh(E, n, 1, CD_VT_ECX, CD_VT_ECX, CD_VT_ECX, 0x0044BBBFu, 0x0044BBCEu, 0x0044BBDCu);
+        const uint32_t next = MEM32(n + 0x60);
+        g_esi = next;
+        cd_lights_off(E, 0x0044BBF9u);
+        cd_call(E, CD_GL(), 0x3C, MEM32(0x4EFECCu), CD_VT_EDX, 1, 0x0044BC0Bu);
+        uint32_t m = MEM32(MEM32(MEM32(MEM32(next + 0x64) + 0x64) + 0x64) + 0x64);
+        g_esi = m;
+        cd_mesh(E, m, 1, CD_VT_EDX, CD_VT_EDX, CD_VT_EDX, 0x0044BC29u, 0x0044BC38u, 0x0044BC46u);
+        cd_call(E, CD_GL(), 0x3C, MEM32(0x4EFEC8u), CD_VT_EDX, 1, 0x0044BC58u);
+        cd_call(E, CD_D3D(), 0xE8, 1, CD_VT_EDX, 0, 0x0044BC68u);
+        cd_call(E, CD_D3D(), 0xAC, MEM32(sp + 8), CD_VT_ECX, 1, 0x0044BC7Bu);
+        m = MEM32(m + 0x64);
+        g_esi = m;
+        {                                           /* the colour's 16 bytes into the material's +8 */
+            const uint32_t c = MEM32(sp + 0xC), dst = MEM32(m + 4) + 8;
+            hle_touch(dst, 16);
+            MEM32(dst) = MEM32(c), MEM32(dst + 4) = MEM32(c + 4), MEM32(dst + 8) = MEM32(c + 8), MEM32(dst + 0xC) = MEM32(c + 0xC);
+            g_eax = dst, g_ecx = c, g_edx = MEM32(c + 8);
+        }
+        cd_mesh(E, m, 0, 0, CD_VT_EDX, CD_VT_EDX, 0, 0x0044BCADu, 0x0044BCBBu);
+        m = MEM32(m + 0x64);
+        g_esi = m;
+        const uint32_t whole = MEM32(m + 0x68);
+        g_flag_k = FK_CMP, g_flag_a = whole, g_flag_b = 1, g_flag_cf = (uint32_t)(whole < 1u);
+        if (whole != 1) {
+            const uint32_t mat = MEM32(m + 4);
+            g_edx = mat;
+            hle_flags_test(MEM8(mat) & 0x10);
+            if (!(MEM8(mat) & 0x10)) {
+                cd_call(E, CD_D3D(), 0xAC, MEM32(m + 0xC), CD_VT_ECX, 1, 0x0044BCDEu);
+                cd_call(E, CD_GL(), 0x54, MEM32(m + 4), CD_VT_ECX, 1, 0x0044BCEDu);
+            }
+            cd_call(E, CD_GL(), 0x64, MEM32(m), CD_VT_ECX, 1, 0x0044BCFBu);
+        }
+        cd_call(E, CD_D3D(), 0xE8, 0, CD_VT_ECX, 0, 0x0044BD0Bu);
+    }
+    g_esi = esi0;
+    g_esp = sp + 4;
+    return 1;
+}
+
+/* exe:0x44beb0 (ecx car; model, x) thiscall ret 8, the car class's +0x64: its body drawn. The
+ * model's +0xc = the car's +0x17c when +0x188 is set, else its +0x184 (the colour's texture). The
+ * projection's two x values: with the race block [0x50b108]'s +0x44 & 0x94, [0x4efecc] = 0 and
+ * [0x4efec8] = (float)(car +0x244 × the float at 0x49bbe0); else [0x4efecc] = (float)(+0x244 ×
+ * the float at 0x4953b0) and [0x4efec8] = +0x244 (x87, 53 bits); then, unless the car's slot
+ * (+0x170 × 0x30 + 0x100 in the race block) holds 2 and +0x44 has no bit 4, [0x4efec8] =
+ * [0x4efecc]. The light for the current matrix (MGameGL's +0x50, 0), then the table's draw of
+ * the level +0x220 (cdecl: model, [0x4bc1c0], car + 0x200). esi, edi saved and restored. */
+static int hle_44beb0(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t car = g_ecx, model = MEM32(sp + 4), esi0 = g_esi, edi0 = g_edi, E = sp - 8;
+    MEM32(sp - 4) = esi0, MEM32(sp - 8) = edi0;     /* push esi; push edi */
+    g_esi = car, g_edi = model;
+    hle_touch(model + 0xC, 4);
+    g_eax = MEM32(car + 0x188);
+    if (g_eax)
+        g_eax = MEM32(car + 0x17C), MEM32(model + 0xC) = g_eax;
+    else
+        g_ecx = MEM32(car + 0x184), MEM32(model + 0xC) = g_ecx;
+    const uint32_t rb = MEM32(0x50B108u);
+    g_ecx = rb;
+    hle_touch(0x4EFEC8u, 8);
+    const double v = hle_f(car + 0x244);
+    if (MEM8(rb + 0x44) & 0x94) {
+        MEM32(0x4EFECCu) = 0;
+        hle_put_f32(0x4EFEC8u, (float)(v * hle_f(0x49BBE0u)));
+    } else {
+        hle_put_f32(0x4EFECCu, (float)(v * hle_f(0x4953B0u)));
+        g_edx = MEM32(car + 0x244);
+        MEM32(0x4EFEC8u) = g_edx;
+    }
+    hle_x87_clear_from(7);                          /* fld, fmul, fstp */
+    const uint32_t slot = MEM32(car + 0x170) * 0x30u, held = MEM32(rb + slot + 0x100);
+    g_eax = slot;
+    g_flag_k = FK_CMP, g_flag_a = held, g_flag_b = 2, g_flag_cf = (uint32_t)(held < 2u);
+    if (held == 2)
+        hle_flags_test(MEM8(rb + 0x44) & 0x10);
+    if (held != 2 || (MEM8(rb + 0x44) & 0x10)) {
+        g_ecx = MEM32(0x4EFECCu);
+        MEM32(0x4EFEC8u) = g_ecx;
+    }
+    cd_call(E, CD_GL(), 0x50, 0, CD_VT_EDX, 0, 0x0044BF57u);
+    {                                               /* push car+0x200; push [0x4bc1c0]; push model; call [table + 4 level] */
+        const uint32_t level = MEM32(car + 0x220), tex = MEM32(0x4BC1C0u);
+        g_eax = level, g_ecx = tex, g_esi = car + 0x200;
+        MEM32(E - 4) = car + 0x200, MEM32(E - 8) = tex, MEM32(E - 0xC) = model;
+        RECOMP_CALL_SITE(0x0044BF73u);
+        call_at(E - 0xC, icall_must(MEM32(0x4BC398u + level * 4u), 0x0044BF6Cu));
+        const uint32_t e = g_esp;                   /* add esp, 0xc */
+        g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xC, g_flag_cf = (uint32_t)(e + 0xCu < e);
+    }
+    g_edi = edi0, g_esi = esi0;                     /* pop edi; pop esi; ret 8 */
+    g_esp = sp + 0xC;
+    return 1;
+}

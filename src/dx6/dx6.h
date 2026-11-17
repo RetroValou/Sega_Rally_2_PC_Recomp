@@ -62,6 +62,7 @@ void d3d_viewport_light(uint32_t vp, uint32_t light, int add);
 void d3d_light_state(uint32_t state, uint32_t value);
 void d3d_texture(uint32_t surface);
 void d3d_texture_handle(uint32_t handle, uint32_t surface);
+void dx6_set_texture0(uint32_t t);                    /* com/direct3d.c: SetTexture's stage 0 */
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni);
 typedef void (*d3d_vgen)(const void *payload, uint8_t *out, uint32_t nv);   /* d3d_draw_gen's vertex maker */
 void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes);

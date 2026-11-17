@@ -5,11 +5,22 @@
 #include "hle_common.h"
 #include "gfx_native.h"
 
-#include "MGameD3D/draw.c"     /* the routine (src/hle/README.md « Files ») */
+#include "MGameD3D/draw.c"     /* the routines (src/hle/README.md « Files ») */
+#include "MGameD3D/state.c"
 
 static const hle_entry hle_table[] = {
     {0x10005170u, hle_5170, sub_10005170},
     {0x10005DD0u, hle_5dd0, sub_10005DD0},
+    {0x10005030u, hle_5030, sub_10005030},
+    {0x10005360u, hle_5360, sub_10005360},
+    {0x100054E0u, hle_54e0, sub_100054E0},
+    {0x10005490u, hle_5490, sub_10005490},
+    {0x10005760u, hle_5760, sub_10005760},
+    {0x10005A40u, hle_5a40, sub_10005A40},
+    {0x10005530u, hle_5530, sub_10005530},
+    {0x10005D90u, hle_5d90, sub_10005D90},
+    {0x10004F00u, hle_4f00, sub_10004F00},
+    {0x10005580u, hle_5580, sub_10005580},
 };
 
 HLE_DISPATCH(sr2_hle_MGameD3D, "MGameD3D")

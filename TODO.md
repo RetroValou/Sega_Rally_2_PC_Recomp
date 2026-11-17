@@ -9,6 +9,16 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
+0. **The small hot functions as Game HLE (owner, 2026-11-16 evening; 143 of 200)** — step (1) done
+   2026-11-17: 50 routines (MGameGL's device methods, MGameD3D's state methods, exe's vector
+   helpers, MGLBackground's sky, the car body's levels of detail 0x44beb0/0x44ba10/0x44bab0/
+   0x44bba0, 0x4436b0, 0x44c3f0, the wheels' effects 0x449db0, the course's section walk 0x47bb00);
+   check and fast traces in analysis/hle/registry.toml. Next, in order: (a) a console bench of them
+   against run65 (the owner; package sr2_diag.vpk), and a PC run pinned to one core meanwhile;
+   (b) step (2), the cars' draws exe 0x442b30 (the player's class) and 0x413e30 (the others),
+   0x44c320, 0x443720, 0x4855f0 / 0x4856a0; (c) step (3): the natives called directly instead of
+   through the lifted entries, NEON where it pays; (d) step (4): Riviera's list
+   (study/vita-optimisation.md « Game HLE candidates »).
 1. **The scenery's chain short-circuited on core 0** — **where it stopped (2026-11-15 night,
    e131d0b; owner: stop, credits)**: done (a) the town's call-graph profile (0x46cfc0 ≤ ~7.5 % of core
    0 there); (b) the item chain's write set measured (WSET=1 study build, platform/linux/wset.c):
@@ -65,7 +75,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    7.9 %), 0x1000fb10 (own 0.9 %, 2 835 calls/s), 0x10003c30 (3.2 %), 0x10003010 (4.6 %, 615
    calls/s). Already HLE in Champagn: 0x10004cb0 (a writer notice). First: the steps of the scenario's
    screens confirmed, a new hot probe of the current code, the static look (rules « Look before you
-   measure »), docs/game/hle/Champagn/writers.md's notes; 7 slots left of 100.
+   measure »), docs/game/hle/Champagn/writers.md's notes; 57 slots left of 200.
 3. **Speed without changing the picture (owner, 2026-11-15), after 1:**
    a. **d3d_draw's cost per draw** — re-read 2026-11-16: ~1.2 ms of ~11 ms on the console (run43;
       the hot probe's 26 % and 13 % were the probe's own weight); two attempts gave nothing (the
@@ -79,7 +89,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    c. **Course 2's step, +1.3 ms a frame** against the others, unexplained: a hot-probe bench of
       champ10_1's second race (the step's own functions) to find the routine, then its HLE.
    d. **Game HLE candidates in the heavy frames** (study/vita-optimisation.md « Game HLE candidates »,
-      2026-11-16; 7 slots left of 100): first a new console hot probe of the current code; then by
+      2026-11-16; 57 slots left of 200): first a new console hot probe of the current code; then by
       gain: Champagn's podium (0x10009760, 0x10006e10: the bench's slowest slices are the end
       screen), MGameGL's matrix stack as entries (0x1000f1d0, 0x1000f250: native helpers exist),
       0x10003b50 / 0x10003b90, MGameD3D 0x10005120 (sr2-patcher's 2D path); the car's dynamics

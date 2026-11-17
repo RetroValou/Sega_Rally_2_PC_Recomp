@@ -18,8 +18,11 @@
  * lifted (the check's nested calls decline) and the frame's tasks twice; the course's
  * collection reset (exe/course.c 0x47b470), which deletes last frame's nodes: twice, a double free;
  * the collection 0x47b8b0: run twice, the lifted pass loops on the nodes the native one linked
- * (SALU and champ10_1 hung there, 2026-11-13, once the check build's lift was rebuilt) */
-#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u, 0x0047B470u, 0x0047BDB0u, 0x0047B8B0u, 0x0047AF90u, 0x0047B530u
+ * (SALU and champ10_1 hung there, 2026-11-13, once the check build's lift was rebuilt); the
+ * wheels' effects 0x449db0: its lifted callees (the wheels' matrices 0x47dc10, the car's effect
+ * methods: particles, the RNG) write state the check cannot name (the wheels touched whole still
+ * left 40 % of SALU's calls different, 2026-11-17) */
+#define HLE_TRACE_ONLY_VAS 0x004784B0u, 0x00477830u, 0x00479040u, 0x00418B00u, 0x0041B290u, 0x0045F1A0u, 0x0047C280u, 0x0047B470u, 0x0047BDB0u, 0x0047B8B0u, 0x0047AF90u, 0x0047B530u, 0x00449DB0u
 #include "hle_common.h"
 #include "gfx_native.h"
 #include "work.h"
@@ -49,11 +52,33 @@
 #include "exe/weather.c"
 #include "exe/depthsort.c"
 #include "exe/writers.c"
+#include "exe/vector.c"
+#include "exe/wheelfx.c"
+#include "exe/secwalk.c"
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
 #endif
+    {0x0046B660u, hle_46b660, sub_0046B660},
+    {0x0046B730u, hle_46b730, sub_0046B730},
+    {0x0046B4F0u, hle_46b4f0, sub_0046B4F0},
+    {0x0046B580u, hle_46b580, sub_0046B580},
+    {0x0046B670u, hle_46b670, sub_0046B670},
+    {0x0046B6F0u, hle_46b6f0, sub_0046B6F0},
+    {0x0046B7A0u, hle_46b7a0, sub_0046B7A0},
+    {0x0046B820u, hle_46b820, sub_0046B820},
+    {0x0046B880u, hle_46b880, sub_0046B880},
+    {0x0046B770u, hle_46b770, sub_0046B770},
+    {0x0046B5A0u, hle_46b5a0, sub_0046B5A0},
+    {0x00449DB0u, hle_449db0, sub_00449DB0},
+    {0x0047BB00u, hle_47bb00, sub_0047BB00},
+    {0x0044C3F0u, hle_44c3f0, sub_0044C3F0},
+    {0x004436B0u, hle_4436b0, sub_004436B0},
+    {0x0044BEB0u, hle_44beb0, sub_0044BEB0},
+    {0x0044BA10u, hle_44ba10, sub_0044BA10},
+    {0x0044BAB0u, hle_44bab0, sub_0044BAB0},
+    {0x0044BBA0u, hle_44bba0, sub_0044BBA0},
     {0x00452570u, hle_452570, sub_00452570},
     {0x00454360u, hle_454360, sub_00454360},
     {0x00454500u, hle_454500, sub_00454500},

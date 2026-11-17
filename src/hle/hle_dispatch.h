@@ -24,7 +24,14 @@ typedef struct {
  * state alone does not give the same game (the check's champ10_1 trace diverged
  * at step 2233, then stalled at 5958; the lifted code run twice differs as well,
  * traces/kxc_*). Its proof is the fast build's traces and shots against the exact
- * build's, and gate 1 (docs/readable-layer.md §7). */
+ * build's, and gate 1 (docs/readable-layer.md §7).
+ *
+ * A routine of the same module called while another runs natively under the check
+ * (through lifted code it calls) runs natively, unchecked, its touches in the outer
+ * routine's log: checked on its own it restarted that log, and the outer routine's
+ * writes before it were never put back (2026-11-17; fixed with exe 0x47bb00's own
+ * touches, missing until then: its second run appended its chain entries twice and
+ * the game left at step 1418). */
 static inline int hle_trace_only(uint32_t va)
 {
 #ifdef HLE_TRACE_ONLY_VAS                       /* the module's list, before it includes this file */
@@ -94,8 +101,8 @@ typedef struct {
  * each write: its bytes before (put back before the lifted code runs) and as
  * the routine left them (compared with the lifted code's). A log that
  * overflows makes the call unchecked in memory (counted). */
-#define HLE_TOUCH_MAX 512
-#define HLE_TOUCH_BYTES 65536
+#define HLE_TOUCH_MAX 16384
+#define HLE_TOUCH_BYTES (1u << 18)
 static struct { uint32_t a, n, off; } hle_tr[HLE_TOUCH_MAX];
 static uint8_t hle_tb_old[HLE_TOUCH_BYTES], hle_tb_new[HLE_TOUCH_BYTES];
 static unsigned hle_tn, hle_tused;
@@ -229,14 +236,14 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
 
 /* per-routine counters: one per entry of a module's table, up to the cap
  * (rules.md « Game HLE ») */
-#define HLE_CHECK_MAX 100
+#define HLE_CHECK_MAX 200
 
 /* the game ends in _exit, without atexit: the counts print at powers of two
  * and every 2^20 calls, and at each difference */
 #define HLE_DISPATCH(name, module)                                                          \
     int name(uint32_t va)                                                                   \
     {                                                                                       \
-        static int busy;                                                                    \
+        static int busy, innative;                                                          \
         static uint64_t n_calls, n_declined, n_bad, n_each[HLE_CHECK_MAX], n_bad_each[HLE_CHECK_MAX], n_ecx_each[HLE_CHECK_MAX], n_flg_each[HLE_CHECK_MAX]; \
         if (busy)                                                                           \
             return 0;                                                                       \
@@ -249,13 +256,17 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
             return 0;                                                                       \
         ++n_calls;                                                                          \
         n_each[ei % HLE_CHECK_MAX]++;                                                                  \
-        if (hle_trace_only(va))                     /* not checked: run natively, counted */ \
-            return e->native();                                                             \
+        if (hle_trace_only(va) || innative)         /* not checked: run natively, counted */ \
+            return e->native();                     /* (inside a routine's native run: its  \
+                                                       touches join that routine's log) */  \
         const uint32_t sp = g_esp;                                                          \
         hle_machine in, h, l;                                                               \
         hle_save(&in, sp);                                                                  \
         hle_tn = 0, hle_tused = 0, hle_tover = 0;                                           \
-        if (!e->native()) {                                                                 \
+        innative = 1;                                                                       \
+        const int done = e->native();                                                       \
+        innative = 0;                                                                       \
+        if (!done) {                                                                        \
             n_declined++;                                                                   \
             hle_load(&in, sp);                                                              \
             return 0;                                                                       \

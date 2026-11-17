@@ -115,4 +115,8 @@ uint32_t dx6_device_vtable(void);
 int dx6_recording(void);                        /* the ddraw record (dxrec.c) is on: go through the shims */
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni);
 void d3d_transform(uint32_t type, const float *m);
+/* src/dx6: the device's SetRenderState and SetTexture (stage 0) work, for MGameD3D's state
+ * methods when the device is src/dx6's own (MGameD3D/state.c) */
+void d3d_render_state(uint32_t state, uint32_t value);
+void dx6_set_texture0(uint32_t t);
 #endif

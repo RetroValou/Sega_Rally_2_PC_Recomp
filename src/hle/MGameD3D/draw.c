@@ -117,3 +117,66 @@ static int hle_5dd0(void)
     g_esp = E + 0xc;                            /* the method's stdcall pops, then ret 8 */
     return 1;
 }
+
+/* MGameD3D:0x10005030 (this, verts, n) ret 0xc, the strip draw, as sr2-patcher left it: a jump
+ * into its .sr2 hook (the same one as 0x10005170's: an overlay to flush, debug text, 2D rescaled:
+ * then declined here), which returns into the original code at BASE+0x503a with eax n and ecx
+ * [BASE+0x12764]. There: [BASE+0x12764] = ecx + 3n - 6, the Direct3D device's +0x70
+ * (DrawPrimitive: device, 5 the strip, the format [BASE+0x1121c], verts, n, the flags
+ * [BASE+0x11220]), its result into [BASE+0x11fc4], the draw counter [BASE+0x12d64] + 1. esi
+ * saved and restored. When the device is src/dx6's own, its DrawPrimitive (d3d_draw of type 5,
+ * no indices) straight away, DD_OK, its 6 arguments popped. */
+static int hle_5030(void)
+{
+    const uint32_t B = BASE_MGameD3D, E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t hb = B + 0x17040u;
+    if (MEM32(hb + 0x1634) != 0)
+        return 0;
+    if (MEM32(hb + 0x1f9c) == 0) {
+        if (MEM32(hb + 0x142d) != 0 && MEM32(hb + 0x1448) != 0)
+            return 0;
+        if (MEM32(B + 0x1121Cu) == 0x1c4u)
+            return 0;
+    }
+    const uint32_t dev = MEM32(B + 0x12564u), va = MEM32(MEM32(dev) + 0x70);
+    if (!va)
+        return 0;
+    const uint32_t verts = MEM32(E + 8), n = MEM32(E + 0xC);
+    const uint32_t esi0 = g_esi, flags = MEM32(B + 0x11220u), fvf = MEM32(B + 0x1121Cu);
+    const uint32_t acc = MEM32(B + 0x12764u) + 3u * n - 6u;
+    /* BASE+0x503a's pushes: esi, the flags, n, verts, the format, 5, the device */
+    MEM32(E - 4) = esi0, MEM32(E - 8) = flags, MEM32(E - 0xc) = n, MEM32(E - 0x10) = verts;
+    MEM32(E - 0x14) = fvf, MEM32(E - 0x18) = 5, MEM32(E - 0x1c) = dev;
+    hle_touch(B + 0x12764u, 4);
+    MEM32(B + 0x12764u) = acc;
+    MEM32(E - 0x20) = RECOMP_RETADDR;
+    g_esi = flags, g_eax = fvf, g_ecx = dev, g_edx = MEM32(dev), g_esp = E - 0x20;
+    g_flag_k = FK_ADD, g_flag_a = B, g_flag_b = 0x503A, g_flag_cf = (uint32_t)(B + 0x503Au < B);   /* the hook's add ebp, 0x503a */
+    if (MEM32(dev) == dx6_device_vtable() && !dx6_recording()) {
+        d3d_draw(5u, fvf, verts, n, 0, 0);
+        g_eax = 0;
+        g_esp += 4u + 6u * 4u;
+    } else {
+        recomp_func_t fn;
+        RECOMP_RESOLVE(va, fn);
+        if (!fn) {
+            fprintf(stderr, "[hle] MGameD3D 0x10005030: the device's +0x70 not found\n");
+            abort();
+        }
+        const uint32_t caller = g_cur_func;
+        fn();
+        g_cur_func = caller;
+    }
+    const uint32_t c = MEM32(B + 0x12D64u);
+    hle_touch(B + 0x11FC4u, 4);
+    hle_touch(B + 0x12D64u, 4);
+    MEM32(B + 0x11FC4u) = g_eax;
+    MEM32(B + 0x12D64u) = c + 1;
+    g_ecx = c + 1;
+    g_flag_k = FK_INC, g_flag_a = c, g_flag_b = 1;     /* inc ecx: CF as the call left it */
+    g_esi = esi0;                               /* pop esi; ret 0xc */
+    g_esp = E + 0x10;
+    return 1;
+}

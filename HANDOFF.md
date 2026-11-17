@@ -24,7 +24,7 @@ portability, any platform with standard OpenGL (the GL 2.1 / ES 2.0 subset,
 D11). Only the README changed; `docs/design.md` M6 still says « not designed
 yet », and no platform beyond the Vita is a declared target.
 
-## State (2026-11-16)
+## State (2026-11-17)
 
 | Milestone | State |
 |---|---|
@@ -44,10 +44,17 @@ yet », and no platform beyond the Vita is a declared target.
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **Game HLE**: 93 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
-  lifted methods each object calls, then the cars' draw 0x44aec0) (2026-11-16: the light manager's five methods, MGameGL
-  0x1000b330/b520/b690/b6b0/b6e0, docs/game/hle/MGameGL/lights.md), fast builds only (`analysis/hle/registry.toml`,
-  src/hle/README.md); readable kernels in src/game/.
+- **Game HLE**: 143 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
+  lifted functions each object calls first, then the cars' draws; TODO NEXT 0). 2026-11-17: 50 small ones (MGameGL's
+  device methods, MGameD3D's state methods, exe's vector helpers, MGLBackground's sky, the car body's levels
+  of detail, the wheels' effects 0x449db0 (trace-only), the course's section walk 0x47bb00): `GAMEHLE=check`
+  over arcade, arcade_v2, SALU, champ10_1 (traces/m9c_*), fast traces and shots identical to cn_* on six
+  scenarios, gate 1 (traces/m8f_*). Not yet measured on the console. Fast builds only
+  (`analysis/hle/registry.toml`, src/hle/README.md); readable kernels in src/game/.
+- **The check tool (2026-11-17)**: a routine of the same module reached during another's native run now runs
+  natively, unchecked, inside the outer routine's touch log (it used to restart that log); the log holds
+  16 384 writes. Many older routines' artefact counts fell with it (0x1000d440 to 0, 0x46cdd0 from
+  254 343 to 13 797 in arcade): their registry lines quote the older runs.
 - **The PS Vita** (study/vita-optimisation.md, platform/vita/performance-facts.md): release and
   diagnostics apps (`build_vita.py`). Bench champ10_1 run60 (cf11ffc's code, RunFast FPSCR):
   12.18 ms a frame, 5.1 % of frames over 16.67 ms; core 0 binds in the busy parts (Riviera's end,
@@ -86,6 +93,14 @@ options.txt: no ieee_fp line. The card's earlier bench results: traces/vita_card
 
 ## What not to re-propose
 
+- A Game HLE routine whose native code writes memory outside the stack without `hle_touch` before
+  each write: the check's lifted run starts from the native run's writes. exe 0x47bb00 (2026-11-16,
+  no touch) appended its draw-chain entries twice, a chain looped, the check build left at step 1418
+  while the fast build's traces were equal (one run only). Every new routine's writes: touched.
+- Checking a routine whose lifted callees write state the check cannot name (particles, the RNG,
+  the wheels): touching the callees' objects whole does not settle it (exe 0x449db0: 96 % of SALU's
+  calls different, then 40 %); such a routine is trace-only (`HLE_TRACE_ONLY_VAS`), proved by the fast
+  traces, shots and gate 1.
 - Skipping an unlit scenery item's mesh_draw (exe 0x46cfc0's item chain) by replaying its d3d_draw
   calls (`scene_skip`, 2026-11-16, removed): exact (traces equal on eight scenarios and the console)
   but +2 % a frame on the console (run64 against run61/62): mesh_draw is already native, d3d_draw is

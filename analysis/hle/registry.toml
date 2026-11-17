@@ -1533,6 +1533,906 @@ weight   = "every step of a race"
 gain     = "no time: its frames drawn from an old frozen copy avoided"
 
 [[routine]]
+key      = "MGameGL_1000f1d0"
+va       = 0x1000f1d0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the matrix stack pushed: the top's 64 bytes copied above it, the top pointer raised (device +0x90)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 2 601 555, arcade_v2 6 119 250, SALU 1 160 995, champ10_1 7 422 124 calls: 0 differ (2026-11-16, traces/m1c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000f250"
+va       = 0x1000f250
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the matrix stack popped: the top pointer lowered by 64 (device +0x98)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 2 667 312, arcade_v2 6 220 540, SALU 1 207 478, champ10_1 7 560 148 calls: 0 differ (2026-11-16, traces/m1c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000f160"
+va       = 0x1000f160
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a matrix (64 bytes) loaded into the stack's top (device +0x88)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 26 197, arcade_v2 471 391, SALU 910, champ10_1 1 647 770 calls: 0 differ (2026-11-16, traces/m1c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000fa80"
+va       = 0x1000fa80
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a point through the current matrix (four lanes), or the matrix's translation (device +0xe8)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 3 169 221, arcade_v2 7 411 984, SALU 10 564 964, champ10_1 14 058 268 calls: 0 differ (2026-11-16, traces/m1c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_10003da0"
+va       = 0x10003da0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a view-space sphere against the near and far distances, then the four side planes (device +0xf8)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 2 336 878, arcade_v2 4 720 265, SALU 5 338 328, champ10_1 7 239 974 calls: 0 differ (2026-11-16, traces/m1c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_10002980"
+va       = 0x10002980
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the projection matrix made from near, far and the focal values (x87) and set through MGameD3D's +0x140"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's projection is read by the next draw, on core 0"
+declines = "no MGameD3D device yet"
+check    = "arcade 13 541, arcade_v2 20 281, SALU 43 514, champ10_1 20 437 calls: 3 differ, the flags alone (the lifted call goes through the import shim, which leaves its own flags; the caller rewrites them: as 0x10005dd0; their number changes from run to run); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*) (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_100039c0"
+va       = 0x100039c0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the projection's x set, then 0x10002980 (device +0x3c)"
+inlines  = [0x10002980]
+kernel   = ""
+core     = 0
+core_why = "src/dx6's projection is read by the next draw, on core 0"
+declines = "no MGameD3D device yet"
+check    = "arcade 357 826, arcade_v2 561 477, SALU 119 844, champ10_1 504 433 calls: 3 differ, the flags alone (the lifted call goes through the import shim, which leaves its own flags; the caller rewrites them: as 0x10005dd0; their number changes from run to run); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*) (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_100042d0"
+va       = 0x100042d0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a 3-vector (16 bytes) normalized in place by rsqrtps"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the light's vectors are read by the next lit draw on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 27 605, arcade_v2 41 146, SALU 21 555, champ10_1 63 440 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000d6f0"
+va       = 0x1000d6f0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the light set up for the current matrix (direction through its rows, its columns kept, the half vector made, rsqrtps) (device +0x50)"
+inlines  = [0x100042d0]
+kernel   = ""
+core     = 0
+core_why = "the light's vectors are read by the next lit draw on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 256 480, arcade_v2 521 778, SALU 88 826, champ10_1 517 853 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000d870"
+va       = 0x1000d870
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a material made current: its flags kept, the draw and lighting routines chosen by them and the lights, the vertex format and the cull set through MGameD3D (device +0x54)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the routines it picks are called by the next draw on core 0"
+declines = "no MGameD3D device yet"
+check    = "arcade 844 970, arcade_v2 1 388 910, SALU 548 902, champ10_1 1 470 154 calls: 1 823 192 differ, in ecx, edx and two stack words below esp only (MGameD3D's state methods keep the current state outside what the check puts back: the second run takes their early path (as exe 0x46cdd0)); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*) (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: 1 826 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000e000"
+va       = 0x1000e000
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a point through the current matrix, four lanes, stored at out"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "never reached through its entry over arcade, arcade_v2, SALU, champ10_1: called by 0x1000e500's native code directly, checked with it (0 differ, traces/m9c_*, 2026-11-17)"
+weight   = "console hot probe 2026-11-15, Riviera: 2 202 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000cbe0"
+va       = 0x1000cbe0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a vertex's texture coordinates from its position through the matrix's first two columns (an environment map kind, esi/edi)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 2 028 756, arcade_v2 4 918 460, SALU 1 694 998, champ10_1 3 017 994 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "Riviera: 2 858 calls/s, own 0.23 %"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000c180"
+va       = 0x1000c180
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a material's colours made ready for the lighting: its two packed colours as floats scaled, its factors"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the lighting that follows reads them on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 488 119, arcade_v2 740 143, SALU 587 417, champ10_1 1 772 986 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: 1 866 calls/s, own 0.27 %"
+gain     = ""
+
+[[routine]]
+key      = "MGLBackground_10002f80"
+va       = 0x10002f80
+module   = "MGLBackground"
+origin   = "game"
+file     = "MGLBackground/sky.c"
+spec     = "MGLBackground/sky.md"
+name     = ""
+what     = "the background's vertices turned about a point made in perspective (x87 factor, an object's +0x7c), their texture coordinates written"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the vertices are read by the background's draw right after, on core 0"
+declines = "an empty vertex list (the lifted loop would run 2^32 times)"
+check    = "arcade 1 365, arcade_v2 10 922, SALU 5 461, champ10_1 10 922 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: own 0.47 %, 37 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "MGLBackground_10003360"
+va       = 0x10003360
+module   = "MGLBackground"
+origin   = "game"
+file     = "MGLBackground/sky.c"
+spec     = "MGLBackground/sky.md"
+name     = ""
+what     = "the background's vertices moved by its flags: texture coordinates or positions scrolled, positions turned, or 0x10002f80"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the vertices are read by the background's draw right after, on core 0"
+declines = "an empty vertex list (the lifted loop would run 2^32 times)"
+check    = "arcade 2 731, arcade_v2 21 846, SALU 10 923, champ10_1 21 846 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "Riviera: own 0.40 %, incl 0.88 %, 75 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000e500"
+va       = 0x1000e500
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a 2D batch item placed (as it is or through the matrix) and refused past the far or before the near, else its quad built (0x1000e040, e1e0, e370, e430)"
+inlines  = [0x1000e000]
+kernel   = ""
+core     = 0
+core_why = "the batch's draw reads its cursors and vertices on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 0, arcade_v2 29 202, SALU 0, champ10_1 51 501 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: own 0.30 %, 2 195 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000e710"
+va       = 0x1000e710
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "a 2D batch item (device +0x70): 0x1000e500, and when kept the batch's cursors moved on a quad"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the batch's draw reads its cursors and vertices on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 1 671 282, arcade_v2 2 070 484, SALU 910, champ10_1 2 108 808 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "Riviera: own 0.29 %, 2 195 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_449db0"
+va       = 0x449db0
+module   = "exe"
+origin   = "game"
+file     = "exe/wheelfx.c"
+spec     = "exe/wheelfx.md"
+name     = "car_wheel_effects"
+what     = "a car's wheel effects in the step: how it faces the camera (two vectors turned and a dot product, to its +0xe0), its four wheels' positions (0x4794a0), each wheel's surface and the puffs along its way (the car's +0xd4, +0xe4, +0xdc, +0xd8)"
+inlines  = ["0x46b880", "0x46b820", "0x46b730", "0x46b770", "0x46b670", "0x46b660", "0x46b5a0", "0x46b6f0"]
+kernel   = ""
+core     = 0
+core_why = "game logic in the step: the methods it calls draw the RNG and write the particles"
+declines = "a car without a camera list (+0x178 null: the lifted code faults)"
+check    = "trace-only (exe_hle.c HLE_TRACE_ONLY_VAS: its lifted callees, the wheels' matrices 0x47dc10 and the car's effect methods, particles and the RNG, write state the check cannot name; with the wheels touched whole 40 % of SALU's calls still differed, 2026-11-17); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*); arcade 69 846, arcade_v2 103 736, SALU 10 774, champ10_1 99 871 calls (traces/m9c_*)"
+weight   = "console hot probe 2026-11-15: own 63-101 of ~8 000 samples a 10 s window (~1 %), 3 600 calls/window; the biggest lifted own time on the cars' path"
+gain     = ""
+
+[[routine]]
+key      = "exe_47bb00"
+va       = 0x47bb00
+module   = "exe"
+origin   = "game"
+file     = "exe/secwalk.c"
+spec     = "exe/secwalk.md"
+name     = "section_walk"
+what     = "the course's section tree walked for the frame: each section's sphere through the view (+0xe8) and tested (+0xf8), its level of detail (0x47c050), its entries queued in the 13 draw buckets by distance, its children walked (recursive)"
+inlines  = ["0x46b7a0"]
+kernel   = ""
+core     = 0
+core_why = "the buckets it fills are drawn right after on core 0; it calls lifted code (the device, 0x47c050)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 13 797, arcade_v2 20 012, SALU 0, champ10_1 10 470 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: own 0.51 %"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000f280"
+va       = 0x1000f280
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the matrix stack's top multiplied by a 4x4 matrix (device +0xa0: a car's matrix)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the matrix stack's top is read by the next draw on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 1 388 686, arcade_v2 1 452 441, SALU 841 940, champ10_1 1 372 516 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000f370"
+va       = 0x1000f370
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the matrix stack's top translated by (x, y, z)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the matrix stack's top is read by the next draw on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 1 212 028, arcade_v2 1 665 806, SALU 353 526, champ10_1 1 055 889 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000f4f0"
+va       = 0x1000f4f0
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the matrix stack's top turned about x by a 16-bit angle, its sine and cosine from the module's table (device +0xcc)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the matrix stack's top is read by the next draw on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 687 091, arcade_v2 963 459, SALU 310 053, champ10_1 829 296 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000f580"
+va       = 0x1000f580
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the matrix stack's top turned about y by a 16-bit angle, its sine and cosine from the module's table (device +0xd4)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "the matrix stack's top is read by the next draw on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 742 081, arcade_v2 1 157 057, SALU 341 575, champ10_1 1 096 938 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10004f00"
+va       = 0x10004f00
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "the vertex format and draw flags kept for the indexed draw (device +0x94)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "read by the next draw on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 1 823 873, arcade_v2 3 029 209, SALU 1 105 169, champ10_1 3 230 067 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005580"
+va       = 0x10005580
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "render state 0x29 (colour key) set when it changes, the state count (device +0xf0)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 954 746, arcade_v2 1 567 206, SALU 794 959, champ10_1 1 756 481 calls: 5 differ, the flags alone (the lifted call goes through the import shim, which leaves its own flags; the caller rewrites them: as 0x10005dd0; their number changes from run to run); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*) (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: 2 036 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005030"
+va       = 0x10005030
+module   = "MGameD3D"
+origin   = "patcher"
+file     = "MGameD3D/draw.c"
+spec     = "MGameD3D/draw.md"
+name     = ""
+what     = "sr2-patcher's strip draw hook: DrawPrimitive of a triangle strip (src/dx6's d3d_draw when its own), the index total and the draw count"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's draw recording on core 0, as 0x10005170"
+declines = "an overlay to flush, debug text, a 2D draw the patcher rescales, no device method"
+check    = "arcade 24 610, arcade_v2 53 005, SALU 0, champ10_1 77 760 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: own 0.40 %, 183 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005360"
+va       = 0x10005360
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "the texture set through the Direct3D device when it changes (a table index, or none), the texture count"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 1 453 510, arcade_v2 1 778 688, SALU 1 187 741, champ10_1 1 651 612 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_100054e0"
+va       = 0x100054e0
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "render state 0x1b (alpha blend) set when it changes, the state count"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 1 739 452, arcade_v2 1 955 309, SALU 1 510 555, champ10_1 1 919 513 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005490"
+va       = 0x10005490
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "render state 0x1d set when it changes, the state count"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 299 449, arcade_v2 350 012, SALU 199 337, champ10_1 287 499 calls: 1 differ, the flags alone (the lifted call goes through the import shim, which leaves its own flags; the caller rewrites them: as 0x10005dd0) (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005760"
+va       = 0x10005760
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "render state 0x1c (fog enable) set when it changes, the state count"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 175 713, arcade_v2 195 829, SALU 121 089, champ10_1 194 544 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005a40"
+va       = 0x10005a40
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "render state 0x16 (cull mode: 1, 3, or 2 for 0x64) set when it changes, the state count"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 1 269 737, arcade_v2 1 421 286, SALU 795 299, champ10_1 1 353 456 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005530"
+va       = 0x10005530
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "render states 0x13 and 0x14 (the blend factors) set, the state count + 2"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 2, arcade_v2 125 054, SALU 2, champ10_1 11 246 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005d90"
+va       = 0x10005d90
+module   = "MGameD3D"
+origin   = "game"
+file     = "MGameD3D/state.c"
+spec     = "MGameD3D/state.md"
+name     = ""
+what     = "the projection matrix set (SetTransform 3)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "src/dx6's state is read by the next draw, on core 0"
+declines = "a device not src/dx6's own, a ddraw record running"
+check    = "arcade 679 861, arcade_v2 745 955, SALU 281 547, champ10_1 592 643 calls: 14 differ, the flags alone (the lifted call goes through the import shim, which leaves its own flags; the caller rewrites them: as 0x10005dd0) (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b4f0"
+va       = 0x46b4f0
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a float of the angle table at 0x5ba000 (16-bit index) on the x87"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 486 050, arcade_v2 673 763, SALU 178 890, champ10_1 652 301 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b580"
+va       = 0x46b580
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a float's square root (sqrtss), stored at 0x5085c4 and loaded on the x87"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 444 189, arcade_v2 476 367, SALU 66 204, champ10_1 454 729 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b670"
+va       = 0x46b670
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a three-float dot product on the x87"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 281 166, arcade_v2 314 431, SALU 43 204, champ10_1 297 698 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b6f0"
+va       = 0x46b6f0
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a three-float vector sum, out = a + b"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 353 128, arcade_v2 386 482, SALU 515 372, champ10_1 296 410 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b7a0"
+va       = 0x46b7a0
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a three-float vector's length on the x87 (fsqrt)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 825 628, arcade_v2 941 198, SALU 630 586, champ10_1 773 056 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b820"
+va       = 0x46b820
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a vector turned about x by the angle table's sine and cosine"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 253 605, arcade_v2 458 269, SALU 202 466, champ10_1 441 131 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b880"
+va       = 0x46b880
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a vector turned about y by the angle table's sine and cosine"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 288 738, arcade_v2 500 380, SALU 223 842, champ10_1 492 179 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b770"
+va       = 0x46b770
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a 4-lane vector normalized in place by rsqrtps"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 78 823, arcade_v2 151 119, SALU 11 726, champ10_1 163 232 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b5a0"
+va       = 0x46b5a0
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a float's reciprocal estimate (rcpss), stored at 0x5085cc and loaded on the x87"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 92 114, arcade_v2 170 904, SALU 11 596, champ10_1 185 124 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_44beb0"
+va       = 0x44beb0
+module   = "exe"
+origin   = "game"
+file     = "exe/cardraw.c"
+spec     = "exe/cardraw.md"
+name     = ""
+what     = "a car's body drawn (the car class's +0x64): its colour's texture, the projection's two values, the light, then the level of detail's draw from the table at 0x4bc398"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a sequence of device calls whose state the draws read at once, on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 29 139, arcade_v2 44 711, SALU 10 775, champ10_1 35 448 calls: 45 994 differ, ecx alone in most (the draw counter counted twice by the check, as 0x46d050), the rest xmm4's upper lanes (left by the device's methods, whose cached state makes the second run take their early path: MGameD3D's state methods keep the current state outside what the check puts back: the second run takes their early path (as exe 0x46cdd0)) 🔶; GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*) (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: incl 1.88 %, 79 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_44ba10"
+va       = 0x44ba10
+module   = "exe"
+origin   = "game"
+file     = "exe/cardraw.c"
+spec     = "exe/cardraw.md"
+name     = ""
+what     = "a car's body at level 0: its meshes' textures, materials and draws, no light"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a sequence of device calls whose state the draws read at once, on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 13 056, arcade_v2 18 933, SALU 0, champ10_1 9 903 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "incl 0.23 %, 29 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_44bab0"
+va       = 0x44bab0
+module   = "exe"
+origin   = "game"
+file     = "exe/cardraw.c"
+spec     = "exe/cardraw.md"
+name     = ""
+what     = "a car's body at level 1: its meshes drawn, the projection's two values, alpha blend around the last mesh"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a sequence of device calls whose state the draws read at once, on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 1 683, arcade_v2 3 564, SALU 490, champ10_1 2 992 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "incl 0.23 %, 10 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_44bba0"
+va       = 0x44bba0
+module   = "exe"
+origin   = "game"
+file     = "exe/cardraw.c"
+spec     = "exe/cardraw.md"
+name     = ""
+what     = "a car's body at level 2: its meshes drawn, the projection's two values, the colour copied into the paint's material, alpha blend around the last meshes"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a sequence of device calls whose state the draws read at once, on core 0"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 13 041, arcade_v2 18 877, SALU 713, champ10_1 19 151 calls: 0 differ (2026-11-17, traces/m9c_*)"
+weight   = "incl 1.41 %, 40 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_4436b0"
+va       = 0x4436b0
+module   = "exe"
+origin   = "game"
+file     = "exe/cardraw.c"
+spec     = "exe/cardraw.md"
+name     = ""
+what     = "a car's lit parts drawn with their states: colour key off, alpha blend on, the light, their material, then their tree (0x443720) and the renderer's state back"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (0x443720's draws) and the draws read their state at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 6 346, arcade_v2 12 274, SALU 410, champ10_1 15 215 calls: every call differs, in the flags (and xmm1's lane 3 in a few) only: what its last callee 0x46cec0 leaves (0x46cec0 natively in the first run, lifted in the second; MGameD3D's state methods keep the current state outside what the check puts back: the second run takes their early path (as exe 0x46cdd0)); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*) (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: incl 0.39 %, 37 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_44c3f0"
+va       = 0x44c3f0
+module   = "exe"
+origin   = "game"
+file     = "exe/cardraw.c"
+spec     = "exe/cardraw.md"
+name     = ""
+what     = "a car's parts tree drawn: each node's mesh through 0x46d050, its child tree after it"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (0x46d050's draws) and the draws read their state at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 30 260, arcade_v2 42 197, SALU 0, champ10_1 34 000 calls: 69 415 differ, ecx alone (the draw counter counted twice by the check, as 0x46d050); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*) (2026-11-17, traces/m9c_*)"
+weight   = "console hot probe 2026-11-15, Riviera: incl 0.68 %, 79 calls/s"
+gain     = ""
+
+[[routine]]
+key      = "exe_46b660"
+va       = 0x46b660
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a float converted to an integer (cvtss2si, the MXCSR's rounding)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 1 513 388, arcade_v2 1 649 568, SALU 988 237, champ10_1 1 363 927 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
+key      = "exe_46b730"
+va       = 0x46b730
+module   = "exe"
+origin   = "game"
+file     = "exe/vector.c"
+spec     = "exe/vector.md"
+name     = ""
+what     = "a three-float vector difference, out = a - b"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the result at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 1 782 044, arcade_v2 1 987 190, SALU 876 981, champ10_1 1 642 523 calls: 0 differ (2026-11-16, traces/m2c_*)"
+weight   = ""
+gain     = ""
+
+[[routine]]
 key      = "MGameGL_1000b330"
 va       = 0x1000b330
 module   = "MGameGL"

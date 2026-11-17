@@ -38,3 +38,15 @@ and registers; with src/dx6's own device (and no ddraw record) it calls
 `d3d_transform(1, m)` as dev_SetTransform does for a non-null m (the matrix
 copied), eax DD_OK; else the method through its import, as the lifted
 code. Called ~200 times a race frame (run16, console: 6 690 a second).
+
+## `MGameD3D:0x10005030` — the strip draw (sr2-patcher's hook)
+
+**Computes** ✅ (listing, 2026-11-16) — `(this, verts, n)` ret 0xc: a jump into sr2-patcher's hook
+(0x10017054 → the common path 0x100170a7, the same as 0x10005170's: an overlay flushed, debug
+text, a 2D draw rescaled), which returns into the original code at BASE+0x503a with eax = n and
+ecx = `[BASE+0x12764]`: `[BASE+0x12764]` = ecx + 3n − 6, the Direct3D device's +0x70
+(DrawPrimitive: 5 the triangle strip, the format `[BASE+0x1121c]`, verts, n, the flags
+`[BASE+0x11220]`), its result to `[BASE+0x11fc4]`, the draw counter `[BASE+0x12d64]` + 1.
+
+**The shim**: declined when the hook would do anything (as 0x10005170's); src/dx6's own device:
+d3d_draw(5, format, verts, n) directly. **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/m9c_*), each routine's count in analysis/hle/registry.toml; `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*): 0 differ.

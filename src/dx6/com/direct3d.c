@@ -343,6 +343,21 @@ DX_STUB(dev, DrawPrimitiveVB, 6)
 DX_STUB(dev, DrawIndexedPrimitiveVB, 6)
 DX_STUB(dev, ComputeSphereVisibility, 6)
 DX_STUB(dev, GetTexture, 3)
+/* SetTexture's work for stage 0 (src/hle's MGameD3D 0x10005360 calls it when the device is this
+ * one and no ddraw record runs): a texture object's surface current, else none */
+void dx6_set_texture0(uint32_t t)
+{
+    if (t && MEM32(t + O_KIND) != K_TEX) {
+        uint32_t step = 0, frame = 0;
+        if (dx6_now)
+            dx6_now(&step, &frame);
+        fprintf(stderr, "[dx6] step %u: SetTexture of #%d, kind %u (not a texture): no texture\n", step, ID(t),
+                MEM32(t + O_KIND));
+        t = 0;
+    }
+    d3d_texture(t ? MEM32(t + T_SURF) : 0);
+}
+
 static void dev_SetTexture(void)                         /* (this, stage, IDirect3DTexture2) */
 {
     uint32_t t = A32(2);

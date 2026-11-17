@@ -56,4 +56,44 @@ shots show none of them (no such car in the frame at those steps) ❓ a shot whe
 
 **Calls**: ❓ per frame (the cars on screen).
 
+## `exe:0x44c3f0` — a car's parts tree
+
+**Computes** ✅ (listing, 2026-11-16) — `(ecx this; node, arg)` thiscall `ret 8`: for each node of
+the list (+0x64 the next), 0x46d050 (ecx `[0x50b110]`, the node's mesh +0) and, when it has a child
+(+0x60), 0x44c3f0 (this; the child, arg). esi, edi, ebx saved; the flags of the last link test.
+Called by 0x44c320 (a car's material, texture and parts) from the cars' draws (0x442b30, 0x413e30).
+
+## `exe:0x4436b0` — a car's lit parts
+
+**Computes** ✅ (listing, 2026-11-16) — `(ecx this; parts, a, b)` thiscall `ret 0xc`: MGameD3D's
+device `[0x50b118]` +0xf0 (0) and +0xe8 (1), MGameGL's `[0x50b114]` +0x50 (0) and +0x54 (parts +4),
+then 0x443720 (this; parts, a, b), then 0x46cec0 (ecx `[0x50b110]`). esi and edi saved.
+
+**Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/m9c_*), each routine's count in analysis/hle/registry.toml; `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*): 0x44c3f0 differs in ecx alone (the draw counter counted twice by the check, as 0x46d050); 0x4436b0 in every call, in the flags (xmm1's lane 3 in a few): what its last callee 0x46cec0 leaves, whose device state methods keep a cache the check does not put back (their second run takes the early path, as 0x46cdd0).
+
 **Check**: see analysis/hle/registry.toml (exe_44c430).
+
+## The body by its level of detail ✅ (listings, 2026-11-16)
+
+- **`exe:0x44beb0`** (ecx car; model, x) thiscall ret 8, the car class's +0x64 (the player's class
+  and the others'): model +0xc = car +0x17c when +0x188 is set, else +0x184; the projection's two
+  values `[0x4efecc]`, `[0x4efec8]` from car +0x244 (× the floats at 0x49bbe0 or 0x4953b0, x87 53
+  bits, stored as float; the race block's +0x44 & 0x94 picks; then `[0x4efec8]` = `[0x4efecc]`
+  unless the car's slot (race block + 0x100 + 0x30 × car +0x170) holds 2 and +0x44 has no bit 4);
+  MGameGL's +0x50 (0); then `[0x4bc398 + 4 × car +0x220]` (model, `[0x4bc1c0]`, car + 0x200), cdecl.
+- **The table**: levels 0, 1, 2 are 0x44ba10, 0x44bab0, 0x44bba0 (3-5: 0x44bd10, 0x44b650,
+  0x44b800, not seen in the races measured). Each draws the model's meshes (a mesh: texture +0xc
+  through MGameD3D's +0xac, material +4 through MGameGL's +0x54, the mesh +0 through MGameGL's
+  +0x64 mesh_draw) along the links +0x60 and +0x64, switches the lights off (the renderer
+  `[0x50b110]`: +0xf688 = 0, its light manager +8's +0x18 with 0), sets the projection's x
+  (MGameGL's +0x3c with `[0x4efecc]`, `[0x4efec8]`), alpha blend (MGameD3D's +0xe8) around the
+  glass, the texture argument; level 2 copies the colour (16 bytes) into the paint's material +8.
+  Weights (console hot probe 2026-11-15, Riviera, incl): 0x44beb0 1.88 %, 0x44bba0 1.41 %.
+
+**The shims** (src/hle/exe/cardraw.c `cd_call`, `cd_mesh`): the same calls in the same order, the
+registers set as the lifted code sets them before each (the vtable in ecx or edx, the argument in
+the other), so that a callee that leaves a register untouched leaves the lifted code's value. Their
+callees are Game HLE routines themselves (MGameGL/methods.md, MGameD3D/state.md): the next step
+calls them without the lifted entry.
+
+**Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/m9c_*), each routine's count in analysis/hle/registry.toml; `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*): the three levels 0 differ; 0x44beb0 differs in ecx alone in most calls (the draw counter, as 0x46d050), in xmm4's upper lanes in the rest (the device methods' cached state, as 0x46cdd0 🔶).
