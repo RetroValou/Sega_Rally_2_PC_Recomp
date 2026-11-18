@@ -1,11 +1,12 @@
 # PS Vita: making the static recompilation fast enough
 
 What was measured on the console, what each change gained, and what is left.
-The plan of record is TODO.md « NEXT SESSION »; the Game HLE routines, their
+The plan of record is TODO.md « NEXT — from 2026-11-15 »; the settled costs, rules and traps are
+in platform/vita/docs/performance-facts.md; the Game HLE routines, their
 proofs and their cores are in src/hle/README.md. The early plans and ideas
 (2026-11-01 to 11-03: « Planned optimisations », the lettered ideas A-G
 (« B. » the lift's own costs), « vitaGL's build options ») are in
-study/vita-optimisation-early.md. Each section below is dated and says how it
+study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`). Each section below is dated and says how it
 was measured; ✅ measured on the console, 🔶 on Linux only.
 
 ## Where it stands (2026-11-09)

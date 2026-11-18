@@ -21,7 +21,7 @@ natively on other platforms, Linux first, then consoles and handhelds
   unpatched binary byte for byte, or matching its code, is **not** a goal.
 - **Generated C, plus a readable layer for the hot code.** The lifted output is
   generated C addressed by original addresses (`MEM32(0x4d6a3c)`), compiled and
-  run, never edited. Beside it, the routines that decide the speed (at most 100)
+  run, never edited. Beside it, the routines that decide the speed (at most 200)
   are rewritten as readable C checked call by call against the lifted code
   (`src/hle/`, `src/game/`, `docs/readable-layer.md`), in the fast builds only.
 - **Where it goes: any platform with standard OpenGL.** The game's code never
@@ -89,6 +89,7 @@ folder in `ux0:data/sr2/` (`platform/vita/README.md`).
 | `analysis/` | proven, machine-readable facts read by the recompiler |
 | `tools/`, `src/`, `platform/` | the recompilation half: the lifter's driver, the system APIs (`src/dx6`: DirectDraw, Direct3D, DirectInput, XInput, DirectSound), the platforms (`platform/linux`, `platform/vita`) |
 | `src/hle/`, `src/game/` | the hot routines rewritten (fast builds): the shims and the readable kernels |
+| [`platform/vita/`](platform/vita/README.md) | the PS Vita build; what makes it fast or slow, measured: [`platform/vita/docs/performance-facts.md`](platform/vita/docs/performance-facts.md) |
 | `tests/` | the test levels (`tests/README.md`): unit, level 0, level 2 (`emu/`), the oracle and level 3 (`oracle/`), the progress report |
 | [`HANDOFF.md`](HANDOFF.md) | state of the work and next steps |
 | [`TODO.md`](TODO.md) | everything that remains, in order |

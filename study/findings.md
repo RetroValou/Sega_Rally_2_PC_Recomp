@@ -828,7 +828,7 @@ champ10_1 champ_run1 25.2 ms (before the five newest routines).
       counted) sees old colours; the colour sets read a frame late by core 1 (prove them constant,
       or snapshot them: the same memory traffic); the freeze and defer_light interplay (flicker);
       D14 applies (fast builds, shots). Exact prefetch first.
-- [ ] 5. **pcrecomp: lighter calls** (B3, study/vita-optimisation-early.md « B. »; the owner's
+- [ ] 5. **pcrecomp: lighter calls** (B3, study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « B. »; the owner's
       « last »): a lifted call stores and reloads the 8 registers and the flags every time; a
       patch in patches/pcrecomp/ (policy: patches/modification_pc_recomp.md), relift, difftest,
       probe/menus/arcade/SALU traces and gate 1, then the console's bench.
@@ -1145,7 +1145,7 @@ any resolution of the patcher's table.
 `pthread_cond` wake-up; gfx_thread.c polls; no stall in the owner's next log).
 Per-function probes are in (PCR-30). A race measured on the console:
 81 ms a frame, the steps 57 ms, the drawing walk 18; `0x478390` alone is 28.75 % of all
-time. The plan: study/vita-optimisation-early.md « Planned optimisations ».
+time. The plan: study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « Planned optimisations ».
 
 **New rule (owner, 2026-11-02):** an optimisation that could change accuracy goes behind `--fast-inaccuracy` (rules.md, Standing engineering rules). The Vita's steps 3 and 5 fall under it.
 
@@ -1329,7 +1329,7 @@ leftovers, the Vita's items to 2026-11-07 »; the open ones rewritten (NEXT SESS
 study/vita-optimisation.md cleaned (owner): a « Where it stands » summary at the top (the console runs
 in two tables, what is done, where it binds, what was measured and not to re-propose); the early plans
 and ideas (2026-11-01 to 11-03, sections « Planned optimisations », A-G, « vitaGL's build options ») moved
-as they stood to study/vita-optimisation-early.md, references updated.
+as they stood to study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`), references updated.
 
 ### Where the session of 2026-11-05 ended (read this first)
 
@@ -1412,7 +1412,7 @@ on the console in lockstep and times each frame (platform/vita/README.md « The 
 `study/tools/vita_bench.py pack/report/diff`); `study/tools/arm_static.py` counts what the
 ARM code of hot functions does (846 memmove of 1 203 calls in the 15 hottest: the x87
 stack). Not run on the console yet: next, the owner runs `arcade` twice, then step 1 of
-study/vita-optimisation-early.md « Planned optimisations » (x87 stack), measured with both.
+study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « Planned optimisations » (x87 stack), measured with both.
 The owner accepts that the Vita's run does not equal the PC's (portable float mode).
 First console bench (`traces/vita_bench_2026-11-02`, race): gate 25.1 ms (the trace's
 writes then still in it), draw 21.8, the render thread never waited for; the RNG equal to
@@ -1437,7 +1437,7 @@ sorted by texture behind `--fast-inaccuracy` (`build/vita_fast`). Then the Optio
 a patcher return address the lift lacked (patch_sites.py seeds base-relative jumps now).
 The owner wants two packages: `--fast-inaccuracy` and `--fast-inaccuracy --diagnostics
 --bench`; build_vita.py runs setup_vita.py first; the Vita Makefile tracks the lift's
-options (lift.flag, mods.flag). Both are on the card (`ux0:/sr2_fast.vpk`, `ux0:/sr2_fast_diag_bench.vpk`); the link redone with padding when vita-elf-create has no room (elf_room.sh). Next: the console with those two (TODO.md M6). **2026-11-03:** their runs read (`traces/vita_bench_fast/`): race 24.98 ms a frame at 960x544 (run4 24.12 at 640x480), render wait 0.03, traces equal; the title still 137 ms: at 960x544 it is a stretched Blt, whose 64-bit division per pixel is now out of the loop (exact, 3 000 random cases). Plan: study/vita-optimisation-early.md « The plan of 2026-11-03 »; on the card the two packages rebuilt, a `--hotprobe --bench` package next. Then (owner, no console time): the hot list of a race (study/tools/hot_split.py, the table in study/vita-optimisation.md), the **game HLE** (rules.md « Game HLE », design D13, at most 20, fast-inaccuracy builds only): src/hle, `0x478390` first, checked call by call (0 differ over arcade and SALU) and the traces equal with it on; and the back buffer's conversion moved to the render thread (hal_gfx_job_space; menus and probe shots equal with the thread on). Then the HLE in the DLLs (a module flag, the file linked into the DLL): MGameGL 0x1000c5f0/c850 (vertex colour) and 0x10003e30/3bf0 (sphere culling), then exe 0x477700 (a triangle's normal) 0x4785a0 (a walk across triangles), 0x479990 (a point through the matrix) and the three rotations 0x4797b0/0x479850/0x4798f0: 11 routines of 20, and the textures' conversion on the render thread too (hal_gfx_texture_id; 26 shots equal with the thread on), 0 differ over 43 M (arcade) and 97 M (SALU) checked calls. The packages built at 08:27/08:33 from 4e3d699 (build/vita_fast, build/vita_fast_diag_bench) and build/vita_hot_bench are on the card since 2026-11-03 (ux0:/sr2_hot_bench.vpk, sr2_fast_diag_bench.vpk, sr2_fast.vpk; sha256 checked). Only two console apps from now on (owner, 2026-11-03): build_vita.py makes `release` (SRCH00002, build/vita_pkg/sr2.vpk) or `diagnostics` (SRCH90002, build/vita_pkg/sr2_diag.vpk: anything with a probe, bench or GPU profile); the kind is in sr2.log's first line. The title screen's 6 fps: 93 % of core 0 in Title's .sr2 code (sr2-patcher's, 0x10131000 per row, 0x10131622 per pixel, 308 000 calls a frame), not the render thread: now the 12th HLE routine (Title:0x10131000, src/hle/Title_hle.c; check 0 differ on menus, menus 9/9 shots and trace equal), and d3d.c's Lock of a just-cleared target fills the surface with the converted colour directly (was 13 ms a title frame of byte-wise conversion on the Vita; menus 9/9 equal on the exact and HLE builds). Then MGameGL 0x1000c2d0 (point lights), 0x1000c870, 0x1000cce0 (the vertex loop, its lighting calls native): 15 HLE routines; the check now puts back and compares the memory each routine writes (hle_touch); 0 differ over probe, arcade, SALU; probe/arcade/SALU/menus shots and traces equal with GAMEHLE=1. The GPU run (run8, traces/vita_gpu_2026-11-03): vitaGL waits 0.45 ms a race frame for the GPU; the GPU is not the bound, core 0 is. exe 0x452af0 too (16 routines; its COM call's target looked up once, kept while sr2_modules_gen holds; 0 differ over 18.8 M arcade and 75.9 M SALU calls; shots and traces equal). The two apps of 8814c6c (16 routines: Title, lighting, 0x452af0) are on the card (sr2.vpk 22:10, sr2_diag.vpk 22:16, sha256 checked). Measured (run9, traces/vita_hle_2026-11-03): title 140.3 → 36.0 ms a frame, race 24.58 → 22.97 ms (guest −2.0 ms; render wait +1.0 ms: core 1 starts to show). Then core 1: the vertex transform moved to the vertex shader in fast builds (one matrix per draw; study/vita-optimisation.md « The vertex transform on the GPU »; Linux fast shots RMSE ≤ 0.08 %, traces equal; the packages of 1614a71 on the card 22:45; measured 2026-11-04, run11 in traces/vita_xform_2026-11-04: race 22.98 → 22.10 ms a frame, render wait 2.80 → 2.01, core 1's xform 5.1 → 2.0 ms, trace equal; title 36.2 → 37.3 ❓). Next: the console's measure of it, per-routine gains (a routine without one is removed: rules.md « Game HLE »), then the last 4 slots (exe 0x452570 is the next by the run7 table: one call a frame, two COM calls and 0x46d240 in its second half). The hot bench ran (run7, traces/vita_hot_2026-11-03): the race's own time per function in study/vita-optimisation.md « The console's hot profile of 2026-11-03 » (study/tools/hot_now.py; the gate's own samples are the bench harness); next HLE candidates exe 0x452af0/0x452570 and MGameGL 0x1000cce0/c2d0/c870. A fourth package, on the card as ux0:/sr2_gpu_bench.vpk (SRCH20003: build_vita.py --fast-inaccuracy --diagnostics --bench --gpu-profile; vitaGL with HAVE_PROFILING+LOG_ERRORS from setup_vita.py --profile gpuprof, installed apart in extern/vitagl/install-gpuprof; its messages in sr2.log as [vgl] lines through --wrap=sceClibPrintf, platform/vita/vgl_log.c), for the GPU's wait. vitaGL's make options read against gfx_gl.c (study/vita-optimisation-early.md « vitaGL's build options »): core-1-only flags gain nothing while the render wait is 0.03 ms; HAVE_PROFILING (GPU wait) is the next diag; the FBO→screen blit is the GPU-side lead. The console tests waiting: TODO.md M6 « Console tests waiting ». The game caps itself at 60 fps (the gate spins on
+options (lift.flag, mods.flag). Both are on the card (`ux0:/sr2_fast.vpk`, `ux0:/sr2_fast_diag_bench.vpk`); the link redone with padding when vita-elf-create has no room (elf_room.sh). Next: the console with those two (TODO.md M6). **2026-11-03:** their runs read (`traces/vita_bench_fast/`): race 24.98 ms a frame at 960x544 (run4 24.12 at 640x480), render wait 0.03, traces equal; the title still 137 ms: at 960x544 it is a stretched Blt, whose 64-bit division per pixel is now out of the loop (exact, 3 000 random cases). Plan: study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « The plan of 2026-11-03 »; on the card the two packages rebuilt, a `--hotprobe --bench` package next. Then (owner, no console time): the hot list of a race (study/tools/hot_split.py, the table in study/vita-optimisation.md), the **game HLE** (rules.md « Game HLE », design D13, at most 20, fast-inaccuracy builds only): src/hle, `0x478390` first, checked call by call (0 differ over arcade and SALU) and the traces equal with it on; and the back buffer's conversion moved to the render thread (hal_gfx_job_space; menus and probe shots equal with the thread on). Then the HLE in the DLLs (a module flag, the file linked into the DLL): MGameGL 0x1000c5f0/c850 (vertex colour) and 0x10003e30/3bf0 (sphere culling), then exe 0x477700 (a triangle's normal) 0x4785a0 (a walk across triangles), 0x479990 (a point through the matrix) and the three rotations 0x4797b0/0x479850/0x4798f0: 11 routines of 20, and the textures' conversion on the render thread too (hal_gfx_texture_id; 26 shots equal with the thread on), 0 differ over 43 M (arcade) and 97 M (SALU) checked calls. The packages built at 08:27/08:33 from 4e3d699 (build/vita_fast, build/vita_fast_diag_bench) and build/vita_hot_bench are on the card since 2026-11-03 (ux0:/sr2_hot_bench.vpk, sr2_fast_diag_bench.vpk, sr2_fast.vpk; sha256 checked). Only two console apps from now on (owner, 2026-11-03): build_vita.py makes `release` (SRCH00002, build/vita_pkg/sr2.vpk) or `diagnostics` (SRCH90002, build/vita_pkg/sr2_diag.vpk: anything with a probe, bench or GPU profile); the kind is in sr2.log's first line. The title screen's 6 fps: 93 % of core 0 in Title's .sr2 code (sr2-patcher's, 0x10131000 per row, 0x10131622 per pixel, 308 000 calls a frame), not the render thread: now the 12th HLE routine (Title:0x10131000, src/hle/Title_hle.c; check 0 differ on menus, menus 9/9 shots and trace equal), and d3d.c's Lock of a just-cleared target fills the surface with the converted colour directly (was 13 ms a title frame of byte-wise conversion on the Vita; menus 9/9 equal on the exact and HLE builds). Then MGameGL 0x1000c2d0 (point lights), 0x1000c870, 0x1000cce0 (the vertex loop, its lighting calls native): 15 HLE routines; the check now puts back and compares the memory each routine writes (hle_touch); 0 differ over probe, arcade, SALU; probe/arcade/SALU/menus shots and traces equal with GAMEHLE=1. The GPU run (run8, traces/vita_gpu_2026-11-03): vitaGL waits 0.45 ms a race frame for the GPU; the GPU is not the bound, core 0 is. exe 0x452af0 too (16 routines; its COM call's target looked up once, kept while sr2_modules_gen holds; 0 differ over 18.8 M arcade and 75.9 M SALU calls; shots and traces equal). The two apps of 8814c6c (16 routines: Title, lighting, 0x452af0) are on the card (sr2.vpk 22:10, sr2_diag.vpk 22:16, sha256 checked). Measured (run9, traces/vita_hle_2026-11-03): title 140.3 → 36.0 ms a frame, race 24.58 → 22.97 ms (guest −2.0 ms; render wait +1.0 ms: core 1 starts to show). Then core 1: the vertex transform moved to the vertex shader in fast builds (one matrix per draw; study/vita-optimisation.md « The vertex transform on the GPU »; Linux fast shots RMSE ≤ 0.08 %, traces equal; the packages of 1614a71 on the card 22:45; measured 2026-11-04, run11 in traces/vita_xform_2026-11-04: race 22.98 → 22.10 ms a frame, render wait 2.80 → 2.01, core 1's xform 5.1 → 2.0 ms, trace equal; title 36.2 → 37.3 ❓). Next: the console's measure of it, per-routine gains (a routine without one is removed: rules.md « Game HLE »), then the last 4 slots (exe 0x452570 is the next by the run7 table: one call a frame, two COM calls and 0x46d240 in its second half). The hot bench ran (run7, traces/vita_hot_2026-11-03): the race's own time per function in study/vita-optimisation.md « The console's hot profile of 2026-11-03 » (study/tools/hot_now.py; the gate's own samples are the bench harness); next HLE candidates exe 0x452af0/0x452570 and MGameGL 0x1000cce0/c2d0/c870. A fourth package, on the card as ux0:/sr2_gpu_bench.vpk (SRCH20003: build_vita.py --fast-inaccuracy --diagnostics --bench --gpu-profile; vitaGL with HAVE_PROFILING+LOG_ERRORS from setup_vita.py --profile gpuprof, installed apart in extern/vitagl/install-gpuprof; its messages in sr2.log as [vgl] lines through --wrap=sceClibPrintf, platform/vita/vgl_log.c), for the GPU's wait. vitaGL's make options read against gfx_gl.c (study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « vitaGL's build options »): core-1-only flags gain nothing while the render wait is 0.03 ms; HAVE_PROFILING (GPU wait) is the next diag; the FBO→screen blit is the GPU-side lead. The console tests waiting: TODO.md M6 « Console tests waiting ». The game caps itself at 60 fps (the gate spins on
 QueryPerformanceCounter); only the bench, in lockstep, runs unpaced. Vsync stays off
 (owner: later). pcrecomp's difftest.py needs `-lm` here: `RECOMP_CC` a gcc wrapper.
 Which run is which: run3's sr2.log carries build 16:34:58 (build/vita_bench, after);
@@ -2238,7 +2238,7 @@ Proposals, ranked; none started; each 🔶 until a bench. Exact = the same pictu
 ### NEXT — the slow frames' plan (2026-11-11; run17: 19.05 -> 17.96 ms, steps 1-2)
 
 study/vita-optimisation.md « Steps 1 and 2 », « Step 2b », « run17 ». In order:
-1. **Step 3 (now): pcrecomp's lighter calls (B3)**, study/vita-optimisation-early.md « B. »: a lifted
+1. **Step 3 (now): pcrecomp's lighter calls (B3)**, study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « B. »: a lifted
    call writes the eight registers and the flags out and reads them back; the bulk of core 0 is
    still lifted code (~45 % of its instructions, PC count of oi4). A patch in patches/pcrecomp/.
 2. A console bench of c5cb76d (on the card: 2b's grid pass, the freeze's sync), champ10_1 and arcade.
@@ -2316,7 +2316,7 @@ frame, 42.9 % over 16.67 ms; course 1 (steps 2000-3999) ~20 ms, course 2
         a mesh refused for room tried again later instead of copied for good; the lit
         sources' ban by mesh rather than by address.
   - [ ] d. Course 2's step, +1.3 ms a frame ❓: which function (item 2).
-- [ ] 4. **pcrecomp: lighter calls** (B3, study/vita-optimisation-early.md « B. »; the owner's
+- [ ] 4. **pcrecomp: lighter calls** (B3, study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « B. »; the owner's
       « last »): a lifted call stores and reloads the 8 registers and the flags every time; a
       patch in patches/pcrecomp/ (policy: patches/modification_pc_recomp.md), relift, difftest,
       probe/menus/arcade/SALU traces and gate 1, then the console's bench.
@@ -2883,4 +2883,102 @@ What is on the card: HANDOFF.md « On the card ». Checked by the owner on 2026-
       in the town and jungle windows against run48 (step and draw columns); `SR2_HLE_SKIP` is
       Linux only, so a second bench with them off needs a package built without them.
 
+
+
+
+## Moved from HANDOFF.md on 2026-11-18 (its state of 2026-11-17 and its card notes)
+
+### State (2026-11-17)
+
+| Milestone | State |
+|---|---|
+| M0, M0b, M1, M2a | done (2026-10-25 / 26): oracle, tools, one function then the whole exe substituted under Wine, replays in sync |
+| M2b | closed 2026-10-26 (owner's re-plan); its leftovers all closed 2026-11-02 |
+| M3 | closed 2026-11-01: the lifted game natively on Linux (win32hle, SDL3, OpenGL), every scenario's trace equal to the oracle's |
+| M4 | met 2026-11-02: gates 1 to 3 natively, parity build, this PC (`build/regress_2026-11-02.txt`, `traces/rg_*`) |
+| M5 | met 2026-11-02: sound, XInput pad, widescreen, every screen played by the owner (multiplayer left to M7) |
+| **M6** | **in progress: the PS Vita** (platform/vita). Other platforms and the portable mode not started (TODO.md M6) |
+| M7 | network: not before M6 |
+
+- **Checks**: the oracle requalified 2026-11-01/02; the exact native build equals every baseline;
+  every change is checked on probe, menus, arcade, arcade_v2, SALU (traces, shots, gate 1) and
+  champ10_1, the fast build (`FAST=1 GAMEHLE=1`) against its fast baselines (newest: `traces/nf_*`,
+  `cn_*`).
+- **Build flags**: `--fast-inaccuracy` (speed paths, D14), `--corrected` (the original's bug fixes,
+  on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
+- **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
+  rcpss/rsqrtss edges as x86) the last.
+- **Game HLE**: 151 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
+  lifted functions each object calls first, then the cars' draws; TODO NEXT 0). 2026-11-17: 50 small ones (MGameGL's
+  device methods, MGameD3D's state methods, exe's vector helpers, MGLBackground's sky, the car body's levels
+  of detail, the wheels' effects 0x449db0 (trace-only), the course's section walk 0x47bb00): `GAMEHLE=check`
+  over arcade, arcade_v2, SALU, champ10_1 (traces/m9c_*), fast traces and shots identical to cn_* on six
+  scenarios, gate 1 (traces/m8f_*). Then step (2), the cars' draws' leaves (exe/carparts.c: 0x46ce90,
+  0x46cf70, 0x44c320, 0x443720; traces/cpc_*, cpf_*) and the draws 0x413e30, 0x442b30 (traces/cdc_*,
+  cdf_*), the effects 0x4855f0 / 0x4856a0 (traces/fxc_*, fxf_*; 0x485920 left lifted). Step (2) done.
+  On the console they are slower so far: run67, « On the card » below. Fast builds only
+  (`analysis/hle/registry.toml`, src/hle/README.md); readable kernels in src/game/.
+- **The check tool (2026-11-17)**: a routine of the same module reached during another's native run now runs
+  natively, unchecked, inside the outer routine's touch log (it used to restart that log); the log holds
+  16 384 writes. Many older routines' artefact counts fell with it (0x1000d440 to 0, 0x46cdd0 from
+  254 343 to 13 797 in arcade): their registry lines quote the older runs.
+- **The PS Vita** (study/vita-optimisation.md, platform/vita/docs/performance-facts.md): release and
+  diagnostics apps (`build_vita.py`). Bench champ10_1 run60 (cf11ffc's code, RunFast FPSCR):
+  12.18 ms a frame, 5.1 % of frames over 16.67 ms; core 0 binds in the busy parts (Riviera's end,
+  17-19 ms). The console's flashes and the crowd's broken polygons are solved (2026-11-15).
+  Fast builds keep the FPU in RunFast (−1.5 %), exact builds IEEE (docs/issues.md).
+- **Heavy frames** (2026-11-16, the hot probe of 11-15): the bench's slowest slices are champ10_1's end
+  screen (Champagn's podium), not Riviera; d3d_draw (through MGameD3D 0x10005170)
+  is not the largest cost (the probe inflated it: ~1.2 ms of ~11, run43); the game's drawing code per object is. Candidates: study/vita-optimisation.md; the podium: TODO NEXT 2.
+- **Known problems**: the menu titles cut at 720x540 (4:3) on the console (not the scissor;
+  postponed); the fog's reach still short on the console; question #30 (a rare divergence of
+  champ10_1 with the render thread on, Linux).
+- **Next**: TODO.md « NEXT — from 2026-11-15 »: NEXT 2a, d3d_draw's per-draw cost (the scenery skip
+  of NEXT 1 was built, measured on the console and removed, 2026-11-16: below). Earlier: (1) the frozen scenery's skip (lit items
+  included): step (1) answered 2026-11-16 (the skip keeps each item's 0x1000b520 call: the lights'
+  off bits it leaves are read by the draws outside the scenery pass); step (2) measured
+  (docs/game/hle/exe/scene_rec.md: the replay's fields, the three words, 0.06-0.28 % wrong skips to
+  catch); step (3) for the unlit items: `scene_skip=1` (docs/game/hle/exe/scene_rec.md: d3d_draw's
+  recorded arguments called again; 56-86 % of items; traces and shots identical), off by default
+  until a console bench; next the bench, then the lit items; (2) d3d_draw's per-draw cost, course 2's step; (3) the inherited off bits as a
+  `--corrected` picture fix (owner, 2026-11-16).
+- **Last checks (2026-11-16)**: GAMEHLE=check traces/lc_* (arcade, arcade_v2, champ10_1, SALU);
+  fast traces/lf_* equal cn_* (champ10_1: lf_ diverged once at step 18574, lf2_/lf3_/lp_ equal:
+  question #30), gate 1 24/24. Study build LIGHTPROOF=1 (platform/linux/lightproof.c).
+- **History**: each session's detail in study/log/; the narrative up to 2026-11-14 (moved from
+  here on 2026-11-15) and every finished item in study/findings.md.
+
+### On the card (to 2026-11-18)
+2026-11-17: sr2_diag.vpk 0d7ab52f (6b609d9, --fast-inaccuracy --diagnostics --bench: the 52 new
+Game HLE routines of 2026-11-17, 149 in all): run67 12.36 ms against run65's 12.05 (+2.6 %, the gate
++6.6 %), traces equal (traces/vita_card_2026-11-17). Next bench (later, owner): platform/vita/
+hle_skip.txt's six sets by `hle_skip_set=N` (performance-facts.md §4h). The next package must be
+built again: 0d7ab52f predates the option. Built, not yet on the card: build/vita_pkg/sr2_diag.vpk
+ae9e42d3 (046d4cd: the option, the effects; copy platform/vita/hle_skip.txt to ux0:data/sr2/port/).
+After that bench (owner, 2026-11-17): for each group slower than its lifted code, find why before
+removing it, with platform/vita/docs/performance-facts.md and study/vita-optimisation.md; optimise what
+can be (exact), measure again (TODO.md NEXT 0 (a2)).
+2026-11-18, read on the binaries without the console (performance-facts.md §4h « Why they are
+slower »): the loss is the entries' cost (~2 900 a frame, a nine-register save in every dispatcher,
+bodies no shorter than the lifted ones), the natives calling natives through the lifted entries,
+and the large shims reloading g_mem_base after each guest store. Plan (a2.1-a2.4), then (a3, owner)
+the small routines inlined in the larger HLE routines, NEON where it pays: TODO.md; the
+ae9e42d3 skip-set bench is still worth running, but a package with (a2.1)-(a2.4) first is better.
+The Vita's performance notes moved to platform/vita/docs/performance-facts.md (owner, 2026-11-18).
+2026-11-18 evening: (a2.1)-(a2.4) done and checked (TODO.md NEXT 0). On the card (copied 2026-11-18):
+build/vita_pkg/sr2_diag.vpk 24eef1b1 (--diagnostics --fast-inaccuracy --bench; copy
+platform/vita/hle_skip.txt to ux0:data/sr2/port/): bench champ10_1 against run67 (12.36 ms) and run65
+(12.05 ms), then the hle_skip sets on it.
+run68 (2026-11-18): **11.66 ms a frame** (run67 12.36, run65 12.05; over 16.67 ms 4.3 %), trace equal;
+the draw −0.55 ms, the gate still above run65's: next the hle_skip sets on this package
+(traces/vita_card_2026-11-18, performance-facts.md §4h).
+
+2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
+still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:
+traces/vita_card_2026-11-16.
+
+2026-11-15: sr2.vpk b1e4ec95 (release, fast, cf11ffc: RunFast, the native crowd, the NaN guards);
+sr2_bench_champ.vpk ae2615d0 (diagnostics bench, port/bench set to champ10_1; runs run59 IEEE and
+run60 RunFast read: traces/vita_card_2026-11-15b). The older packages there are superseded.
+options.txt: no ieee_fp line. The card's earlier bench results: traces/vita_card_2026-11-15.
 

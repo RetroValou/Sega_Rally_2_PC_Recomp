@@ -4,7 +4,7 @@ The state of the work, for the next session (rules.md #15). Read with
 `TODO.md` (everything that remains, in order), `study/wip.md` (tasks
 started and not finished) and `study/questions.md`. What every session
 found, wrong turns included: `study/findings.md` (the sessions' narrative to
-2026-11-12 there too); session detail: `study/log/`.
+2026-11-14 and the older states of this file there too); session detail: `study/log/`.
 
 ## Goal
 
@@ -19,12 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-The README states it the same way since 2026-11-13 (owner): the final aim is
-portability, any platform with standard OpenGL (the GL 2.1 / ES 2.0 subset,
-D11). Only the README changed; `docs/design.md` M6 still says « not designed
-yet », and no platform beyond the Vita is a declared target.
-
-## State (2026-11-17)
+## State (2026-11-18)
 
 | Milestone | State |
 |---|---|
@@ -36,87 +31,48 @@ yet », and no platform beyond the Vita is a declared target.
 | **M6** | **in progress: the PS Vita** (platform/vita). Other platforms and the portable mode not started (TODO.md M6) |
 | M7 | network: not before M6 |
 
-- **Checks**: the oracle requalified 2026-11-01/02; the exact native build equals every baseline;
-  every change is checked on probe, menus, arcade, arcade_v2, SALU (traces, shots, gate 1) and
-  champ10_1, the fast build (`FAST=1 GAMEHLE=1`) against its fast baselines (newest: `traces/nf_*`,
-  `cn_*`).
+- **Checks**: the oracle requalified 2026-11-01/02; the exact native build equals every baseline.
+  Every change is checked on probe, menus, arcade, arcade_v2, SALU (traces, shots, gate 1) and
+  champ10_1, the fast build (`FAST=1 GAMEHLE=1`) against its fast baselines `traces/cn_*`, and the
+  routines by `GAMEHLE=check` over arcade, arcade_v2, SALU, champ10_1. Last: 2026-11-18,
+  traces/a2f_* (fast) and a2c_* (check).
 - **Build flags**: `--fast-inaccuracy` (speed paths, D14), `--corrected` (the original's bug fixes,
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **Game HLE**: 151 of 200 routines (the cap raised from 100 to 150, then 200, by the owner, 2026-11-16: the small
-  lifted functions each object calls first, then the cars' draws; TODO NEXT 0). 2026-11-17: 50 small ones (MGameGL's
-  device methods, MGameD3D's state methods, exe's vector helpers, MGLBackground's sky, the car body's levels
-  of detail, the wheels' effects 0x449db0 (trace-only), the course's section walk 0x47bb00): `GAMEHLE=check`
-  over arcade, arcade_v2, SALU, champ10_1 (traces/m9c_*), fast traces and shots identical to cn_* on six
-  scenarios, gate 1 (traces/m8f_*). Then step (2), the cars' draws' leaves (exe/carparts.c: 0x46ce90,
-  0x46cf70, 0x44c320, 0x443720; traces/cpc_*, cpf_*) and the draws 0x413e30, 0x442b30 (traces/cdc_*,
-  cdf_*), the effects 0x4855f0 / 0x4856a0 (traces/fxc_*, fxf_*; 0x485920 left lifted). Step (2) done.
-  On the console they are slower so far: run67, « On the card » below. Fast builds only
-  (`analysis/hle/registry.toml`, src/hle/README.md); readable kernels in src/game/.
-- **The check tool (2026-11-17)**: a routine of the same module reached during another's native run now runs
-  natively, unchecked, inside the outer routine's touch log (it used to restart that log); the log holds
-  16 384 writes. Many older routines' artefact counts fell with it (0x1000d440 to 0, 0x46cdd0 from
-  254 343 to 13 797 in arcade): their registry lines quote the older runs.
-- **The PS Vita** (study/vita-optimisation.md, platform/vita/docs/performance-facts.md): release and
-  diagnostics apps (`build_vita.py`). Bench champ10_1 run60 (cf11ffc's code, RunFast FPSCR):
-  12.18 ms a frame, 5.1 % of frames over 16.67 ms; core 0 binds in the busy parts (Riviera's end,
-  17-19 ms). The console's flashes and the crowd's broken polygons are solved (2026-11-15).
-  Fast builds keep the FPU in RunFast (−1.5 %), exact builds IEEE (docs/issues.md).
-- **Heavy frames** (2026-11-16, the hot probe of 11-15): the bench's slowest slices are champ10_1's end
-  screen (Champagn's podium), not Riviera; d3d_draw (through MGameD3D 0x10005170)
-  is not the largest cost (the probe inflated it: ~1.2 ms of ~11, run43); the game's drawing code per object is. Candidates: study/vita-optimisation.md; the podium: TODO NEXT 2.
+- **Game HLE**: 151 of 200 routines, fast builds only (`analysis/hle/registry.toml`,
+  src/hle/README.md; readable kernels in src/game/). 2026-11-16/17: 56 small hot routines and the
+  cars' draws (TODO NEXT 0 steps 1-2), slower on the console at first (run67). 2026-11-18: why
+  (each entry cost more than its body) and the fix a2.1-a2.4 (the dispatcher's set-up out of line,
+  natives calling natives directly, icall_fn's cache, the memory base read once): src/hle/README.md,
+  platform/vita/docs/performance-facts.md §4h.
+- **The PS Vita** (platform/vita/README.md, platform/vita/docs/performance-facts.md,
+  study/vita-optimisation.md): release and diagnostics apps (`build_vita.py`). **Bench champ10_1
+  run68 (bf2e497's code): 11.66 ms a frame, 4.3 % of frames over 16.67 ms** (run65 12.05, run67 12.36).
+  The step (« gate ») is still ~0.15 ms above run65's in the races: some of the 56 still cost there.
+  Fast builds keep the FPU in RunFast, exact builds IEEE (docs/issues.md).
+- **Heavy frames**: the bench's slowest slices are champ10_1's end screen (Champagn's podium);
+  d3d_draw is ~1.2 ms of ~11 (run43), the game's drawing code per object weighs more (TODO NEXT 2, 3).
 - **Known problems**: the menu titles cut at 720x540 (4:3) on the console (not the scissor;
   postponed); the fog's reach still short on the console; question #30 (a rare divergence of
-  champ10_1 with the render thread on, Linux).
-- **Next**: TODO.md « NEXT — from 2026-11-15 »: NEXT 2a, d3d_draw's per-draw cost (the scenery skip
-  of NEXT 1 was built, measured on the console and removed, 2026-11-16: below). Earlier: (1) the frozen scenery's skip (lit items
-  included): step (1) answered 2026-11-16 (the skip keeps each item's 0x1000b520 call: the lights'
-  off bits it leaves are read by the draws outside the scenery pass); step (2) measured
-  (docs/game/hle/exe/scene_rec.md: the replay's fields, the three words, 0.06-0.28 % wrong skips to
-  catch); step (3) for the unlit items: `scene_skip=1` (docs/game/hle/exe/scene_rec.md: d3d_draw's
-  recorded arguments called again; 56-86 % of items; traces and shots identical), off by default
-  until a console bench; next the bench, then the lit items; (2) d3d_draw's per-draw cost, course 2's step; (3) the inherited off bits as a
-  `--corrected` picture fix (owner, 2026-11-16).
-- **Last checks (2026-11-16)**: GAMEHLE=check traces/lc_* (arcade, arcade_v2, champ10_1, SALU);
-  fast traces/lf_* equal cn_* (champ10_1: lf_ diverged once at step 18574, lf2_/lf3_/lp_ equal:
-  question #30), gate 1 24/24. Study build LIGHTPROOF=1 (platform/linux/lightproof.c).
-- **History**: each session's detail in study/log/; the narrative up to 2026-11-14 (moved from
-  here on 2026-11-15) and every finished item in study/findings.md.
+  champ10_1 in the fast build on Linux, at step 21018 or 18574; reruns of the same binary equal).
+- **Next** (TODO.md « NEXT — from 2026-11-15 »): NEXT 0, the owner's hle_skip sets 1-3 on the
+  card's package (which group still costs in the step), then (a3) the small routines inlined in the
+  routines that call them, NEON where it pays; then (d) Riviera's candidates, NEXT 2 the podium,
+  NEXT 3 (course 2's step, the heavy frames' candidates), NEXT 4 (the lamps' inherited off bits,
+  `--corrected`).
+- **History**: each session's detail in study/log/; the narrative up to 2026-11-14 and every
+  finished item in study/findings.md (« Moved from HANDOFF.md » there for the older states).
 
 ## On the card
-2026-11-17: sr2_diag.vpk 0d7ab52f (6b609d9, --fast-inaccuracy --diagnostics --bench: the 52 new
-Game HLE routines of 2026-11-17, 149 in all): run67 12.36 ms against run65's 12.05 (+2.6 %, the gate
-+6.6 %), traces equal (traces/vita_card_2026-11-17). Next bench (later, owner): platform/vita/
-hle_skip.txt's six sets by `hle_skip_set=N` (performance-facts.md §4h). The next package must be
-built again: 0d7ab52f predates the option. Built, not yet on the card: build/vita_pkg/sr2_diag.vpk
-ae9e42d3 (046d4cd: the option, the effects; copy platform/vita/hle_skip.txt to ux0:data/sr2/port/).
-After that bench (owner, 2026-11-17): for each group slower than its lifted code, find why before
-removing it, with platform/vita/docs/performance-facts.md and study/vita-optimisation.md; optimise what
-can be (exact), measure again (TODO.md NEXT 0 (a2)).
-2026-11-18, read on the binaries without the console (performance-facts.md §4h « Why they are
-slower »): the loss is the entries' cost (~2 900 a frame, a nine-register save in every dispatcher,
-bodies no shorter than the lifted ones), the natives calling natives through the lifted entries,
-and the large shims reloading g_mem_base after each guest store. Plan (a2.1-a2.4), then (a3, owner)
-the small routines inlined in the larger HLE routines, NEON where it pays: TODO.md; the
-ae9e42d3 skip-set bench is still worth running, but a package with (a2.1)-(a2.4) first is better.
-The Vita's performance notes moved to platform/vita/docs/performance-facts.md (owner, 2026-11-18).
-2026-11-18 evening: (a2.1)-(a2.4) done and checked (TODO.md NEXT 0). On the card (copied 2026-11-18):
-build/vita_pkg/sr2_diag.vpk 24eef1b1 (--diagnostics --fast-inaccuracy --bench; copy
-platform/vita/hle_skip.txt to ux0:data/sr2/port/): bench champ10_1 against run67 (12.36 ms) and run65
-(12.05 ms), then the hle_skip sets on it.
-run68 (2026-11-18): **11.66 ms a frame** (run67 12.36, run65 12.05; over 16.67 ms 4.3 %), trace equal;
-the draw −0.55 ms, the gate still above run65's: next the hle_skip sets on this package
-(traces/vita_card_2026-11-18, performance-facts.md §4h).
 
-2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
-still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:
-traces/vita_card_2026-11-16.
-
-2026-11-15: sr2.vpk b1e4ec95 (release, fast, cf11ffc: RunFast, the native crowd, the NaN guards);
-sr2_bench_champ.vpk ae2615d0 (diagnostics bench, port/bench set to champ10_1; runs run59 IEEE and
-run60 RunFast read: traces/vita_card_2026-11-15b). The older packages there are superseded.
-options.txt: no ieee_fp line. The card's earlier bench results: traces/vita_card_2026-11-15.
+- `ux0:sr2_diag.vpk` **24eef1b1** (bf2e497's code, --diagnostics --fast-inaccuracy --bench), with
+  `ux0:data/sr2/port/hle_skip.txt`: run68 read (11.66 ms a frame). Next on it: the hle_skip sets
+  (options.txt `hle_skip_set=N`, 1-3 first; a run may be cut once the third race starts: the CSV
+  is written in 1 MB blocks, the first two races are enough).
+- `ux0:sr2.vpk` b1e4ec95: the release (fast, cf11ffc, 2026-11-15).
+- The bench's results fetched so far: traces/vita_card_2026-11-15, -15b, -16, -17, -18 (run68).
+  On the card: port/bench/out_champ10_1/runNN.
 
 ## What not to re-propose
 

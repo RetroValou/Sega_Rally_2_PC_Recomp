@@ -279,7 +279,7 @@ with each function's calls in them; frames in which a diagnostic wrote are kept 
 `extern/venv/bin/python study/tools/hot_report.py time --hot hotprobe.txt --windows N-M`; since
 2026-11-14 each window's steps follow it (a `P <first> <last>` line, in a bench run), so
 `--steps A-B` takes the windows of a part of the scenario (`hot_report.py steps` lists them).
-The method: study/vita-optimisation-early.md A3; the results: study/vita-optimisation.md.
+The method: study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) A3; the results: study/vita-optimisation.md.
 
 ## Profiling
 

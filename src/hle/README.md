@@ -21,6 +21,18 @@ from what each routine computes; nothing of the game is copied. The list is
   unchecked, and logs its writes in the outer routine's log (2026-11-17: checked
   on its own it restarted that log); its calls are counted all the same.
 
+- **What an entry costs, and the calls between routines** (2026-11-18,
+  platform/vita/docs/performance-facts.md §4h). A routine reached from lifted code pays
+  the lifted entry and the dispatcher: a hash, a tail jump (its first-call set-up is out of
+  line). Native code calling a routine skips the lifted entry: `nat_at`, `call_va` and
+  `call_atn` (exe/exe_shim.h) go to the exe's dispatcher, or through what MGameGL
+  (`sr2_hle_gl_method_at`) and MGameD3D (`sr2_hle_d3d_method_at`) publish (`HLE_MOD_AT`,
+  hle_dispatch.h: an address where the module is now, translated to its lift's own); a
+  routine that declines or is left out (`SR2_HLE_SKIP`) runs lifted. Guest memory is read
+  through `ADDR`, whose base `hle_helpers.h` reads once per function. A routine whose body
+  is a few instructions gains nothing over its lifted code but this: the gain comes from
+  doing less work, or from being inlined in the routine that calls it (TODO.md NEXT 0 (a3)).
+
 Builds: Linux `make -C platform/linux OUT=../../build/linux_hle GAMEHLE=1`
 (`GAMEHLE=check` for the check); the Vita `scripts/build_vita.py
 --fast-inaccuracy`; with the hot probe `--hotprobe --fast-inaccuracy`.
@@ -50,6 +62,19 @@ their module's `<stem>_hle.c` and never compiled alone.
 | `exe/collide.c` | a point against outlines' edges: 0x477600 (0x4770b0 inlined) |
 | `exe/objview.c` | an object's view check: 0x45a310 |
 | `exe/weather.c` | the falling particles' step (two RNG draws an item): 0x453d20 |
+| `exe/vector.c` | the small vector helpers as entries: 0x46b4f0, 0x46b580, 0x46b5a0, 0x46b660, 0x46b670, 0x46b6f0, 0x46b730, 0x46b770, 0x46b7a0, 0x46b820, 0x46b880 |
+| `exe/particles.c` | a strip of vertices along a list of nodes: 0x425170, 0x424e90 |
+| `exe/depthsort.c` | the deferred list's depth sort 0x46c510 |
+| `exe/view.c` | a view's setup before its draw 0x418f30 |
+| `exe/raceframe.c` | the race frame's drawing and its relays down to the scene: 0x418b00, 0x41b290, 0x45f1a0, 0x47c280 |
+| `exe/course.c` | the course's drawing, written for reading: the collection 0x47b470, 0x47b8b0, 0x47bdb0, 0x47b170; the items 0x46cdd0, 0x46cec0, 0x46cef0, 0x46d050, 0x46d8f0 |
+| `exe/secwalk.c` | the course's section tree walked for the draw 0x47bb00 |
+| `exe/objloop.c` | the course objects' loops and draws: 0x47af90, 0x47b530, 0x47b030, 0x459ff0, 0x45a4e0, 0x458780, 0x457200, 0x458db0 |
+| `exe/crowd.c` | the standing crowd's batch: 0x4562a0, 0x456f90, 0x456710 |
+| `exe/cardraw.c` | a car's draw and its level of detail 0x44c430; the body by level 0x44beb0, 0x44ba10, 0x44bab0, 0x44bba0; the parts 0x44c3f0, 0x4436b0 |
+| `exe/carparts.c` | under the cars' draws: the draws 0x413e30, 0x442b30; the parts 0x44c320, 0x443720, 0x46ce90, 0x46cf70; the effects 0x4855f0, 0x4856a0 |
+| `exe/wheelfx.c` | a car's wheel effects in the step 0x449db0 (trace-only) |
+| `exe/writers.c` | writers of model vertices told to the freeze (they always decline): 0x482080, 0x414840, 0x484a50, 0x459610, 0x4579d0 |
 | `exe/gate.c` | **not a Game HLE routine**: the frame gate 0x4287f0, its own translation unit in every build (`SR2_GATE`, rules.md « Frame gate in C »), the game's pacing and the smooth one (docs/game/hle/exe/gate.md) |
 | `MGameGL/gl_shim.h` | the SSE helpers |
 | `MGameGL/lighting.c` | vertex lighting: 0x1000c5f0, c850, c870, c700, c2d0 (and c810, c830, c840 reached from the vertex loop) |
@@ -57,9 +82,16 @@ their module's `<stem>_hle.c` and never compiled alone.
 | `MGameGL/lighting_defer.c` | the vertex loop's lighting on the render thread (D14) |
 | `MGameGL/mesh.c` | meshes: 0x1000cce0, 0x1000d440, 0x1000db40 |
 | `MGameGL/widescreen.c` | sr2-patcher's projection 0x10003a80 |
+| `MGameGL/faces.c` | a model of four-vertex faces lit vertex by vertex 0x1000cf30 |
+| `MGameGL/device.c` | the 3D device's small methods: the matrix stack 0x1000f1d0, f250, f160, fa80, f280, f370, f4f0, f580; 0x10003da0, 0x10002980, 0x100039c0, 0x100042d0; the material and lighting 0x1000d6f0, d870, e000, cbe0, c180, e500, e710; gl_method_at for other modules' native code |
+| `MGameGL/lights.c` | the light manager's methods: 0x1000b330, b520, b690, b6b0, b6e0 |
 | `MGameGL/writers.c` | the composed mesh's writer 0x10003fb0 (a freeze notice) |
-| `MGameD3D/draw.c` | sr2-patcher's indexed-draw hook 0x10005170; the world matrix 0x10005dd0 |
+| `MGameD3D/draw.c` | sr2-patcher's indexed-draw hook 0x10005170 and strip draw 0x10005030; the world matrix 0x10005dd0 |
+| `MGameD3D/state.c` | the state methods each object's draw calls: the texture, render states and projection: 0x10004f00, 5360, 5490, 54e0, 5530, 5580, 5760, 5a40, 5d90 |
+| `MGLBackground/sky.c` | the background's vertices moved each frame: 0x10003360, 0x10002f80 |
 | `MGInput/pad.c` | an input action's update 0x10008630 |
+| `MGInput/action.c` | an action's state read from the device's bindings 0x100078b0 |
+| `MGInput/xinput.c` | sr2-patcher's XInput query 0x100056c0 |
 | `Title/bgrow.c` | sr2-patcher's `.bg` row copy 0x10131000 |
 | `Champagn/writers.c` | the podium's writers of model vertices 0x10004720, 0x10006f20 (freeze notices) |
 

@@ -10,6 +10,7 @@ is recoverable from git at the commit named (`git show <commit>:<path>`).
 | `games/Patched/` (a second patched copy of the game) | 2026-10-24 | rule 31: one copy, `games/Raw_Comparison/` | never committed (game data) |
 | `frametrace` in the target's patch list | 2026-10-24 | rules.md #18, design D8 (docs/game/patcher.md) | `cb6d44b` (`manifest/raw-comparison.toml`) |
 | `scripts/.gitignore` | 2026-10-24 | left over from an older layout; `extern/` is ignored at the root | `a731f62` |
+| `study/vita-optimisation-early.md` (the Vita's first plans and ideas, 2026-11-01 to 11-03) | 2026-11-18 | superseded: its plans done, measured or dropped; the results are in study/vita-optimisation.md and platform/vita/docs/performance-facts.md (owner: remove what is superficial) | `b35c9c7` |
 
 Moved, not removed: the study scenarios now live under
 `tests/oracle/scenarios/study/` (`salu_times.txt`, `salu_pacing_*.txt`,

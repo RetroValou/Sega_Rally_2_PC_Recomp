@@ -17,6 +17,21 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `log/` | one file per session: what was established, how, what failed |
 | `questions.md` | open questions (❓), with how to answer them |
 | `test-saves.md` | the save files the tests use (the install's, the full-unlock one), their hashes and sources |
+| `vita_microbench/` | the PS Vita's hardware costs measured apart from the game (divisions, copies, clock reads, cross-core hand-overs): the source of platform/vita/docs/performance-facts.md §1 |
+
+## Notes
+
+What was studied, measured and concluded, by subject. The state of the work is in
+`HANDOFF.md`, what remains in `TODO.md`; these keep the reasoning and the numbers behind them.
+
+| Note | Content |
+|---|---|
+| `findings.md` | every session's findings to 2026-11-14, the wrong turns included (moved from HANDOFF.md), and each finished item since |
+| `vita-optimisation.md` | the PS Vita: what each change gained on the console, the hot probes, the Game HLE candidates. The settled costs and rules are in platform/vita/docs/performance-facts.md |
+| `graphics-vs-logic.md` | which routines serve the picture and which the game's logic: what may leave core 0 or be simplified for the picture |
+| `heavy-stages.md` | champ10_1's heavy courses and moments on the console (2026-11-13) |
+| `arcade-v2-town.md` | the town course of arcade_v2 on the console (2026-11-14) |
+| `crowd.md` | the crowd's code, cost and levers (2026-11-13) |
 
 ## Tools
 
@@ -40,7 +55,12 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `tools/analysis/pe.py` | minimal PE reader shared by the scripts below |
 | `tools/analysis/missing_entries.py` | code pointers in data that Ghidra does not know as functions (seed candidates) |
 | `tools/analysis/vtables.py`, `com_calls.py`, `dx_guid_refs.py` (+ `dx_iids.txt`, the IIDs it looks for) | vtables, COM calls by object, DirectX GUIDs referenced |
-| `ghidra/run.sh` + `ListFunctions.py`, `DumpAll.py`, `Stats.py`, `HashFuncs.py`, `FindRefs.py`, `Dec.py`, `Range.py`, `Fails.py`, `FpCallers.py`, `InstrList.py` | headless Ghidra: function list (with seeds), decompile all, statistics, function hashes, references, decompile given functions (or the one holding an address), callers of FP sites, every decoded instruction (level 0's decoder consensus); outputs go to `generated/` |
+| `ghidra/run.sh` + `ListFunctions.py`, `DumpAll.py`, `Stats.py`, `HashFuncs.py`, `FindRefs.py`, `Dec.py`, `Range.py`, `Fails.py`, `FpCallers.py`, `InstrList.py`, `DecMake.py`, `FuncCard.py` | headless Ghidra: function list (with seeds), decompile all, statistics, function hashes, references, decompile given functions (or the one holding an address; `DecMake.py` makes a function Ghidra missed first, in memory), the card of tools/card.py, callers of FP sites, every decoded instruction (level 0's decoder consensus); outputs go to `generated/` |
+| `tools/hot_now.py`, `hot_report.py`, `hot_spikes.py`, `hot_split.py`, `call_spikes.py`, `frame_split.py` | the hot probe's readings (platform/common/hotprobe.c): own time and calls per frame, the slow frames against the average, the step against the drawing walk, which functions the console's slow frames call more |
+| `tools/mixed.py`, `mixed_all.py`, `dead_readers.py` | graphics-vs-logic.md: who reads what a frame-side routine writes; the globals only code that never runs reads |
+| `tools/perf_ins.py`, `arm_static.py` | the console's cost without the console: the game thread's instructions by function on the PC (perf), and what the Vita build's ARM code does in chosen functions (its objects) |
+| `tools/vita_bench.py`, `vita_record.py` | the console's bench (a scenario replayed in lockstep, every frame timed: `pack`, then read) and its recordings turned into PC scenarios |
+| `tools/patch_sites.py`, `candidates_read.py` | the entry points sr2-patcher's code jumps back to (seeds); the function candidates no run reached, read |
 | `tests/oracle/` (shared) | run the original under Wine with counters, call logs, dumps: the main way to observe behaviour |
 
 The Ghidra scripts are Jython (`# @runtime Jython`) and were written for

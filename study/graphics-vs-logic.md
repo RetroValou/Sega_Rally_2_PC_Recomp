@@ -32,7 +32,7 @@ What it says:
   0x1000fa80 176 185, 0x1000f250/f1d0, MGameD3D 0x10005d90 (22 389): drawing-module code called
   from the simulation ❓ (models prepared or drawn from an object's update?).
 - Shown graphics-only by a drop run (2026-11-02, arcade and SALU traces equal, readers all
-  graphics; study/vita-optimisation-early.md « 3. »): exe 0x452570 (with 0x452af0), exe 0x46cfc0,
+  graphics; study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) « 3. »): exe 0x452570 (with 0x452af0), exe 0x46cfc0,
   MGameGL 0x1000db40 (in the race).
 
 The frame side's heaviest roots (console, incl ms): the main loop 0x427940 22.5 → the draw walk

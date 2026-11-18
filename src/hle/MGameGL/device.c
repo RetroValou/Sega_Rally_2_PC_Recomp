@@ -1,7 +1,8 @@
-/* MGameGL/device.c — the 3D device's small methods, run natively when exe 0x454cf0's sprite
- * pass calls them (sr2_hle_gl_method_at, gfx_native.h): not routines of their own (no entry
- * hook, not counted), helpers its routine calls instead of the lifted functions, each leaving
- * the machine as the lifted function does (registers, flags, xmm, x87, the memory it writes,
+/* MGameGL/device.c — the 3D device's small methods. Written first (2026-11-09) as helpers exe
+ * 0x454cf0's sprite pass called through sr2_hle_gl_method_at (gfx_native.h); since 2026-11-16
+ * 19 of them are routines of their own (entries, counted: the hle_* below), and
+ * gl_method_at reaches every routine of the module from other modules' native code
+ * (2026-11-18, HLE_MOD_AT). Each leaves the machine as the lifted function does (registers, flags, xmm, x87, the memory it writes,
  * the stack after its ret). Their effects, read on the patched module (study of 2026-11-09,
  * docs/game/hle/exe/sprites.md):
  * - 0x1000fa80 (this, out, in) ret 0xc: in through the current matrix [BASE + 0x12c68] (SSE,
