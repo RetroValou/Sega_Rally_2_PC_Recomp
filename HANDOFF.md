@@ -69,7 +69,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - `ux0:sr2_diag.vpk` **24eef1b1** (bf2e497's code, --diagnostics --fast-inaccuracy --bench), with
   `ux0:data/sr2/port/hle_skip.txt`: run68 read (11.66 ms a frame). Next on it: the hle_skip sets
   (options.txt `hle_skip_set=N`, not `hle_skip`: run69 ran with that line ignored, a repeat of run68;
-  1-3 first; a run may be cut once the third race starts: the CSV
+  sets 1-3 read (runs 70-72, performance-facts.md §4h): the 56 gain 130 µs a frame, vectors neutral,
+  wheelfx/secwalk gain; next sets 4-7 (set 7, the cars' effects, added; options.txt set to 4); a run may be cut once the third race starts: the CSV
   is written in 1 MB blocks, the first two races are enough).
 - `ux0:sr2.vpk` b1e4ec95: the release (fast, cf11ffc, 2026-11-15).
 - The bench's results fetched so far: traces/vita_card_2026-11-15, -15b, -16, -17, -18 (run68).

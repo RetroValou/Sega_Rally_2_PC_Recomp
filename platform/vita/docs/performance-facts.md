@@ -349,3 +349,21 @@ run69 (2026-11-18, the same package and options as run68: its `hle_skip=1` line 
 option, the name is `hle_skip_set`; cut at frame 17 706) ✅: gate +0.14 %, draw +0.09 % on run68
 over the same frames, slices of 2 000 steps within ±0.7 %. The step's +4 % on run65 is far above
 the run-to-run noise.
+
+**The hle_skip sets, runs 70-72** (2026-11-18, 24eef1b1, champ10_1; the sets taken in the order
+run, the card keeping only the last run's log, which shows set 3; µs a frame over the races,
+steps 1 000-13 000 without 5 000-6 000) ✅:
+
+| run | left lifted | gate | draw | total |
+|---|---|--:|--:|--:|
+| run65 | (before the 56) | 2 901 | 7 279 | 10 179 |
+| run68 | none | 3 076 | 6 741 | 9 817 |
+| run70 | set 1: the 56 | 2 975 | 6 971 | 9 946 |
+| run71 | set 2: the vector helpers | 3 059 | 6 757 | 9 816 |
+| run72 | set 3: wheelfx, secwalk | 3 097 | 6 741 | 9 839 |
+
+The 56 together gain 130 µs a frame (−100 in the gate, +230 in the draw). The vector helpers are
+neutral; wheelfx and secwalk gain ~21 µs in the gate (kept). The gate's cost is in sets 4-6 (the
+device's methods, MGameD3D's and the sky, the cars' draws: called in the step too). With the 56
+lifted the gate is still 74 µs above run65's: the cars' effects (0x4855f0, 0x4856a0, added after
+the sets) are in none; set 7 added for them. Next: sets 4-7.

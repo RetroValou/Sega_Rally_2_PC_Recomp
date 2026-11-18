@@ -49,6 +49,8 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    **run68 read**: 11.66 ms a frame (run67 12.36, run65 12.05), the draw −0.55 ms, the gate still
    +3-9 % on run65's race slices: **next the hle_skip sets 1-6 on 24eef1b1** (which group still
    costs in the step), then (a3) on what they show;
+   **sets 1-3 read** (runs 70-72): the 56 gain 130 µs a frame in all, the vectors neutral, wheelfx
+   and secwalk a gain; the step's cost is in sets 4-6; set 7 (the cars' effects) added: **next sets 4-7**;
    **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
    routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
    slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so
