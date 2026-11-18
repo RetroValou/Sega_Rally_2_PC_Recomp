@@ -45,6 +45,10 @@ WSET_DEF := $(if $(filter 1,$(WSET)),-DSR2_WSET)
 override GUEST += $(WSET_DEF)
 # LIGHTPROOF=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1): which scenery item of exe
 # 0x46cfc0 wrote the light state each draw reads (lightproof.c, src/hle/MGameGL/lights.c)
+# HLESTAT=1 (a study build: copy a GAMEHLE=1 FAST=1 OUT first, only the HLE objects change): each
+# Game HLE routine's calls counted, from native or lifted callers ([hlestat] lines; hle_dispatch.h)
+HLESTAT ?= 0
+HS_DEF := $(if $(filter 1,$(HLESTAT)),-DSR2_HLE_STAT)
 LIGHTPROOF ?= 0
 LP_DEF := $(if $(filter 1,$(LIGHTPROOF)),-DSR2_LIGHTPROOF)
 override GUEST += $(LP_DEF)
@@ -146,7 +150,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	$(CC) -std=gnu11 $(HOSTOPT) $(FP) $(PCR42_DEF) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) $(HS_DEF) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	@mkdir -p $$(dir $$@)
 	$(CC) -shared -o $$@ $$^ -lm
@@ -188,7 +192,7 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(if $(GHLE_DEF)$(GATE_DEF),$(GH
 
 $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(HS_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 
 $(OBJ)/gate.o: $(ROOT)/src/hle/exe/gate.c $(RT_H) Makefile
 	@mkdir -p $(dir $@)

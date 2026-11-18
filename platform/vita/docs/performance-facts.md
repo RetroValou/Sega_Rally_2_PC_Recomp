@@ -11,6 +11,46 @@ The console as the port runs it: 444 MHz ARM Cortex-A9, four cores (the game's t
 the render thread on core 1, the sampler, the aux worker and the probes on core 2), bus 222 MHz,
 GPU 222 MHz (platform/vita/main.c). One L2 cache shared by the cores.
 
+**A constraint on every optimisation (owner, 2026-11-18): no added frame of latency.** No more
+display buffers (`buffers` stays 2), no pipelining that shows a picture a frame later than the game
+made it, no work moved to another core that the picture then waits a frame for. Allowed: deferring
+a memory release (a GPU buffer freed some frames later changes no picture's timing), work moved off
+core 0 within the same frame, and what is computed a frame early from the previous frame's data
+without delaying the picture (vis_defer's verdicts, D14).
+
+## 0. The memory hierarchy, from public sources (2026-11-18) 🔶
+
+Second-hand (rule 12: leads until measured here); what our own measures say is in §1-2.
+- Four Cortex-A9 cores (r2p10: MIDR 0x412FC09A), each with 32 KB instruction and 32 KB data L1;
+  cache lines of 32 bytes; hardware prefetch of forward and backward strides. Coherency between the
+  cores' L1 by the Snoop Control Unit. (psdevwiki « CPU »; ARM's A9 MPCore benchmarking deck.)
+- **One L2 of 2 MB shared by all the cores**, an ARM PL310 (L2C-310) controller at 0x1A002000,
+  configurable from direct-mapped to 16-way (copetti.org « PlayStation Vita »; the wikis give the
+  controller's 0-4 MB range only). Its prefetch offset and RAM latencies are set by the system, not
+  by an app.
+- Memory: 512 MB LPDDR2 (the CPU's), 128 MB CDRAM beside the GPU on two 512-bit buses; the cores
+  reach the rest over AXI then OCP (copetti.org).
+- ARM's measures on other A9 MPCore boards: with four cores loading memory at once the L1 bandwidth
+  scales ×4 but the DRAM's only ×2, and a core's memory latency rises ~20 %: the shared path to DRAM
+  is the bottleneck, not the cores. Research on embedded multicores: one core's write-back buffer
+  and prefetches can block a shared cache for the others.
+- What fits our measures (§1-2): core 0 slowed +46 % while core 1 streams 8 MB (four times the L2:
+  core 0's lines evicted and the DRAM path busy) but +2.7 % while it stays in 256 KB; moving memory
+  work to core 2 does not help (the same L2 and the same DRAM path). The frame's streamed data
+  (the frozen copies' check ~270-540 KB, the command list ~150 KB, the copies ~80 KB, vertex
+  conversion) is a sizeable part of 2 MB. 🔶 levers to measure: keep each frame's streamed data
+  small; prefetch (PLD) in core 0's walks.
+- **What the GPU reads is already uncached** ✅ (read 2026-11-18): vitaGL's pools are
+  `SCE_KERNEL_MEMBLOCK_TYPE_USER_RW_UNCACHE` unless the app calls vglUseCachedMem (hal_vita.c does
+  not; extern/vitagl source/utils/mem_utils.c), and its per-frame circular pool, where it copies the
+  client arrays, is taken from them (gpu_alloc_mapped_for_cpu → VGL_MEM_RAM). Still cached: core 0's
+  copies in d3d_draw (~80 KB, needed: the game may rewrite its buffers at once), the command list
+  (~150 KB) and core 1's converted vertices `held_v` (~8 000 × 36 B ≈ 290 KB a frame, written then
+  read again by vitaGL's copy). Making held_v uncached would make that copy read uncached (slow);
+  converting straight into vitaGL's pool removes ~580 KB of cached traffic a frame but is the
+  `scratch=1` path given up on 2026-11-12 (garbled vertices, GPU_TA_LOCKUP: study/log/2026-11-12.md).
+  Its worth is unmeasured: first a bench that adds ~300 KB of core 1 traffic on purpose.
+
 ## 1. The hardware, measured apart from the game (vita_microbench run 1, 2026-11-14) ✅
 
 | what | cost | so |

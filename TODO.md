@@ -9,6 +9,28 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
+**The goal (owner, 2026-11-18): no frame over 16.67 ms.** run68 (champ10_1, 24eef1b1): 1 036 frames
+over (4.3 %): the end screen and podium ~660 (steps 22 000-23 999, up to 45 %), **Riviera ~285**
+(steps 16 000-21 999; 92 of them the bench's catch-up spins, question #32, not in real play), the
+jungle ~57, the rest ~25. Riviera's 191 real slow frames: 17.9 ms (p90 18.3), core 0 bound (the
+wait 0.1 ms): the draw 12.7 against 8.0 ms in its normal frames, 222 draws against 130, ~51 µs of
+core 0 a draw more; core 1 busy 14.7 ms there (no room to move work to it). Needed: ~1.5-2 ms less
+on core 0 in those frames (~30 % of the cost a draw). Next for it: a console hot probe of the
+current code (build_vita.py --hotprobe --fast-inaccuracy --bench), read with hot_spikes.py on
+Riviera's slow frames, then those functions as Game HLE (a3.2, NEON) in that order.
+**And the L2 (2026-11-18, performance-facts.md §0):** our pipeline streams ~0.6 MB a frame through the
+2 MB shared L2 (command list ~150 KB, core 1's converted vertices held_v ~290 KB written then read by
+vitaGL's copy, the frozen meshes' kept vertices ~170 KB copied again). Measured proxy: run55 took
+~270-540 KB of core 1 reads away and core 0 gained 0.17-0.45 ms (Riviera 0.29) with its own work
+unchanged. Levers by risk: (L1) the frozen meshes in GPU buffers again (static_vbo, core 1 −0.25 ms
+on 2026-11-15) with every free or replacement deferred past the frames the GPU may still read
+(the bug it was removed for, 4g); (L2) the converted vertices written straight into GPU memory
+(vglVertexAttribPointerMapped, no held_v nor vitaGL copy): the scratch=1 path given up 2026-11-12
+on a GPU_TA_LOCKUP whose cause was not found; (L3) a smaller command list.
+**No added latency (owner, 2026-11-18):** no third display buffer, no picture a frame late; (L1)'s
+deferred frees are allowed (memory only); (L2) must work with 2 display buffers (its 2026-11-12 test
+with buffers=3 is not an option); work moved off core 0 must end within its frame.
+
 0. **The small hot functions as Game HLE (owner, 2026-11-16 evening; 143 of 200)** — step (1) done
    2026-11-17: 50 routines (MGameGL's device methods, MGameD3D's state methods, exe's vector
    helpers, MGLBackground's sky, the car body's levels of detail 0x44beb0/0x44ba10/0x44bab0/
@@ -50,7 +72,16 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    +3-9 % on run65's race slices: **next the hle_skip sets 1-6 on 24eef1b1** (which group still
    costs in the step), then (a3) on what they show;
    **sets 1-3 read** (runs 70-72): the 56 gain 130 µs a frame in all, the vectors neutral, wheelfx
-   and secwalk a gain; the step's cost is in sets 4-6; set 7 (the cars' effects) added: **next sets 4-7**;
+   and secwalk a gain. Read further (2026-11-18, traces/tg_champ1's step tags): sets 4-7 are called
+   ~18 times a frame in the step, too few for the step's ~100 µs; the step grows each time the draw
+   shrinks (run65, set 1, set 2): core 1's L2 traffic moving into the step (performance-facts.md §2).
+   **Owner: taken as the L2 traffic; sets 4-7 not run; on to (a3).** (a3.0) first: where each small
+   routine's calls come from, native or lifted (study build HLESTAT=1, traces/hs_champ10_1);
+   read: a third of the small routines' calls come from native routines (inline them there), two
+   thirds from lifted code; (a3.1) the native callers first; **(a3.2) owner, 2026-11-18: the lifted
+   functions that call them most rewritten as Game HLE with the small routines inlined, NEON where
+   their own work is four float lanes** (chosen by the calls saved a frame, from the lifted call
+   sites of the HLESTAT build with RECOMP_TRACK_CALL_SITES; no RNG, a specifiable size; 49 slots);
    **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
    routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
    slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so

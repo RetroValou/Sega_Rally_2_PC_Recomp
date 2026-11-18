@@ -55,13 +55,63 @@ static void call_at(uint32_t sp, recomp_func_t fn)
  * MGameD3D's methods, through what their modules publish), as the lifted entry would run it,
  * without that entry (its frame of nine registers) and the lookup (2026-11-18,
  * performance-facts.md §4h). 1 done; 0 not run, nothing changed. */
+#ifdef SR2_HLE_STAT
+int sr2_hle_from_native;
+static struct { uint64_t mod; uint32_t va; unsigned long total, native; } hle_st_[1024];
+static unsigned long hle_st_n_;
+#ifdef RECOMP_TRACK_CALL_SITES
+#ifndef SR2_HOTPROBE
+uint32_t g_call_site, g_jump_slot;                     /* written by the lift before each call (hotprobe.c's otherwise) */
+#endif
+static struct { uint64_t mod; uint32_t va, site; unsigned long n; } hle_ss_[16384];
+#endif
+void sr2_hle_stat(const char *module, uint32_t va)
+{
+    uint64_t m = 0;
+    for (int i = 0; i < 8 && module[i]; i++)
+        m |= (uint64_t)(uint8_t)module[i] << (8 * i);
+    unsigned k = ((va * 2654435761u) ^ (uint32_t)m) & 1023u;
+    while (hle_st_[k].total && (hle_st_[k].va != va || hle_st_[k].mod != m))
+        k = (k + 1) & 1023u;
+    hle_st_[k].mod = m, hle_st_[k].va = va, hle_st_[k].total++;
+    hle_st_[k].native += sr2_hle_from_native != 0;
+#ifdef RECOMP_TRACK_CALL_SITES
+    {   /* from lifted code: the call's site; from native code: the outer routine (g_cur_func, set
+         * by its lifted entry), its site with bit 31 set */
+        const uint32_t site = sr2_hle_from_native ? (g_cur_func | 0x80000000u) : g_call_site;
+        unsigned j = ((va * 2654435761u) ^ (site * 40503u) ^ (uint32_t)m) & 16383u;
+        while (hle_ss_[j].n && (hle_ss_[j].va != va || hle_ss_[j].site != site || hle_ss_[j].mod != m))
+            j = (j + 1) & 16383u;
+        hle_ss_[j].mod = m, hle_ss_[j].va = va, hle_ss_[j].site = site, hle_ss_[j].n++;
+    }
+#endif
+    sr2_hle_from_native = 0;
+    if (!(++hle_st_n_ & 0x3FFFFFu)) {                  /* every 4M calls: the table so far */
+        fprintf(stderr, "[hlestat] after %lu calls\n", hle_st_n_);
+        for (unsigned i = 0; i < 1024; i++)
+            if (hle_st_[i].total)
+                fprintf(stderr, "[hlestat] %.8s 0x%08x %lu %lu\n", (const char *)&hle_st_[i].mod, hle_st_[i].va,
+                        hle_st_[i].total, hle_st_[i].native);
+#ifdef RECOMP_TRACK_CALL_SITES
+        for (unsigned i = 0; i < 16384; i++)
+            if (hle_ss_[i].n)
+                fprintf(stderr, "[hlesite] %.8s 0x%08x 0x%08x %lu\n", (const char *)&hle_ss_[i].mod, hle_ss_[i].va,
+                        hle_ss_[i].site, hle_ss_[i].n);
+#endif
+    }
+}
+#endif
+
 static inline int nat_at(uint32_t R, uint32_t va)
 {
     const uint32_t caller = g_cur_func;
     if (va - 0x400000u < 0x240000u) {             /* the exe's image */
         const uint32_t e = g_esp;
         g_esp = R;
-        if (sr2_hle_exe(va)) {
+        HLE_FROM_NATIVE(1);
+        const int done = sr2_hle_exe(va);
+        HLE_FROM_NATIVE(0);
+        if (done) {
             g_cur_func = caller;
             return 1;
         }

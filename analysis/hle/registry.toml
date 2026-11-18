@@ -1546,7 +1546,7 @@ kernel   = ""
 core     = 0
 core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
 declines = "a call not made by a recompiled call (its return slot)"
-check    = "arcade 2 601 555, arcade_v2 6 119 250, SALU 1 160 995, champ10_1 7 422 124 calls: 0 differ (2026-11-16, traces/m1c_*)"
+check    = "arcade 2 601 555, arcade_v2 6 119 250, SALU 1 160 995, champ10_1 7 422 124 calls: 0 differ (2026-11-16, traces/m1c_*); NEON lanes (RunFast, hle_neon_exact) 2026-11-18: 0 differ over arcade, arcade_v2, SALU, champ10_1 (traces/n1c_*), fast traces and shots equal to cn_*, gate 1 (traces/n1f_*)"
 weight   = ""
 gain     = ""
 
@@ -1582,7 +1582,7 @@ kernel   = ""
 core     = 0
 core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
 declines = "a call not made by a recompiled call (its return slot)"
-check    = "arcade 26 197, arcade_v2 471 391, SALU 910, champ10_1 1 647 770 calls: 0 differ (2026-11-16, traces/m1c_*)"
+check    = "arcade 26 197, arcade_v2 471 391, SALU 910, champ10_1 1 647 770 calls: 0 differ (2026-11-16, traces/m1c_*); NEON lanes (RunFast, hle_neon_exact) 2026-11-18: 0 differ over arcade, arcade_v2, SALU, champ10_1 (traces/n1c_*), fast traces and shots equal to cn_*, gate 1 (traces/n1f_*)"
 weight   = ""
 gain     = ""
 
@@ -1600,7 +1600,7 @@ kernel   = ""
 core     = 0
 core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
 declines = "a call not made by a recompiled call (its return slot)"
-check    = "arcade 3 169 221, arcade_v2 7 411 984, SALU 10 564 964, champ10_1 14 058 268 calls: 0 differ (2026-11-16, traces/m1c_*)"
+check    = "arcade 3 169 221, arcade_v2 7 411 984, SALU 10 564 964, champ10_1 14 058 268 calls: 0 differ (2026-11-16, traces/m1c_*); NEON lanes (RunFast, hle_neon_exact) 2026-11-18: 0 differ over arcade, arcade_v2, SALU, champ10_1 (traces/n1c_*), fast traces and shots equal to cn_*, gate 1 (traces/n1f_*)"
 weight   = ""
 gain     = ""
 
@@ -1888,7 +1888,7 @@ kernel   = ""
 core     = 0
 core_why = "the matrix stack's top is read by the next draw on core 0"
 declines = "a call not made by a recompiled call (its return slot)"
-check    = "arcade 1 388 686, arcade_v2 1 452 441, SALU 841 940, champ10_1 1 372 516 calls: 0 differ (2026-11-16, traces/m2c_*)"
+check    = "arcade 1 388 686, arcade_v2 1 452 441, SALU 841 940, champ10_1 1 372 516 calls: 0 differ (2026-11-16, traces/m2c_*); NEON lanes (RunFast, hle_neon_exact) 2026-11-18: 0 differ over arcade, arcade_v2, SALU, champ10_1 (traces/n1c_*), fast traces and shots equal to cn_*, gate 1 (traces/n1f_*)"
 weight   = ""
 gain     = ""
 
@@ -1906,7 +1906,7 @@ kernel   = ""
 core     = 0
 core_why = "the matrix stack's top is read by the next draw on core 0"
 declines = "a call not made by a recompiled call (its return slot)"
-check    = "arcade 1 212 028, arcade_v2 1 665 806, SALU 353 526, champ10_1 1 055 889 calls: 0 differ (2026-11-16, traces/m2c_*)"
+check    = "arcade 1 212 028, arcade_v2 1 665 806, SALU 353 526, champ10_1 1 055 889 calls: 0 differ (2026-11-16, traces/m2c_*); NEON lanes (RunFast, hle_neon_exact) 2026-11-18: 0 differ over arcade, arcade_v2, SALU, champ10_1 (traces/n1c_*), fast traces and shots equal to cn_*, gate 1 (traces/n1f_*)"
 weight   = ""
 gain     = ""
 
@@ -1924,7 +1924,7 @@ kernel   = ""
 core     = 0
 core_why = "the matrix stack's top is read by the next draw on core 0"
 declines = "a call not made by a recompiled call (its return slot)"
-check    = "arcade 687 091, arcade_v2 963 459, SALU 310 053, champ10_1 829 296 calls: 0 differ (2026-11-17, traces/m9c_*)"
+check    = "arcade 687 091, arcade_v2 963 459, SALU 310 053, champ10_1 829 296 calls: 0 differ (2026-11-17, traces/m9c_*); NEON lanes (RunFast, hle_neon_exact) 2026-11-18: 0 differ over arcade, arcade_v2, SALU, champ10_1 (traces/n1c_*), fast traces and shots equal to cn_*, gate 1 (traces/n1f_*)"
 weight   = ""
 gain     = ""
 
@@ -1942,7 +1942,7 @@ kernel   = ""
 core     = 0
 core_why = "the matrix stack's top is read by the next draw on core 0"
 declines = "a call not made by a recompiled call (its return slot)"
-check    = "arcade 742 081, arcade_v2 1 157 057, SALU 341 575, champ10_1 1 096 938 calls: 0 differ (2026-11-17, traces/m9c_*)"
+check    = "arcade 742 081, arcade_v2 1 157 057, SALU 341 575, champ10_1 1 096 938 calls: 0 differ (2026-11-17, traces/m9c_*); NEON lanes (RunFast, hle_neon_exact) 2026-11-18: 0 differ over arcade, arcade_v2, SALU, champ10_1 (traces/n1c_*), fast traces and shots equal to cn_*, gate 1 (traces/n1f_*)"
 weight   = ""
 gain     = ""
 

@@ -32,6 +32,26 @@ static inline __attribute__((always_inline)) uintptr_t hle_mem_base(void)
 #define ADDR(va) ((uintptr_t)(uint32_t)(va) + hle_mem_base())
 #endif
 
+/* NEON's single-precision lanes give the scalar VFP's bits when the VFP runs as NEON always does:
+ * flush-to-zero and default NaN (FPSCR bits 24, 25) with round-to-nearest (bits 22-23 zero): RunFast,
+ * the fast builds' default (platform/vita/cores.c; options.txt ieee_fp=1 clears it). Read once, on the
+ * game's thread, which sets its FPSCR before any guest code runs. On the PC the NEON intrinsics are
+ * src/hle/neon_emu.h's IEEE lanes, the scalar code's bits: always 1. */
+static inline int hle_neon_exact(void)
+{
+#if defined(__ARM_NEON)
+    static int ok = -1;
+    if (__builtin_expect(ok < 0, 0)) {
+        unsigned v;
+        __asm__ volatile("vmrs %0, fpscr" : "=r"(v));
+        ok = ((v >> 22) & 0xFu) == 0xCu;        /* DN 1, FZ 1, RMode 00 */
+    }
+    return ok;
+#else
+    return 1;
+#endif
+}
+
 /* a guest structure of src/game/types.h at a guest address, for a kernel
  * (docs/readable-layer.md §2): never stored in guest memory */
 #define GP(T, a) ((T *)(void *)ADDR(a))

@@ -46,6 +46,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (each entry cost more than its body) and the fix a2.1-a2.4 (the dispatcher's set-up out of line,
   natives calling natives directly, icall_fn's cache, the memory base read once): src/hle/README.md,
   platform/vita/docs/performance-facts.md §4h.
+  a3 lot 1 (2026-11-18 night): MGameGL's matrix methods in NEON lanes when the FPSCR is RunFast
+  (fa80, f280, f370, f4f0, f580; f1d0/f160 copies): checked (traces/n1c_*, n1f_*), not yet on the console.
 - **The PS Vita** (platform/vita/README.md, platform/vita/docs/performance-facts.md,
   study/vita-optimisation.md): release and diagnostics apps (`build_vita.py`). **Bench champ10_1
   run68 (bf2e497's code): 11.66 ms a frame, 4.3 % of frames over 16.67 ms** (run65 12.05, run67 12.36).
@@ -56,9 +58,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **Known problems**: the menu titles cut at 720x540 (4:3) on the console (not the scissor;
   postponed); the fog's reach still short on the console; question #30 (a rare divergence of
   champ10_1 in the fast build on Linux, at step 21018 or 18574; reruns of the same binary equal).
-- **Next** (TODO.md « NEXT — from 2026-11-15 »): NEXT 0, the owner's hle_skip sets 1-3 on the
-  card's package (which group still costs in the step), then (a3) the small routines inlined in the
-  routines that call them, NEON where it pays; then (d) Riviera's candidates, NEXT 2 the podium,
+- **Goal (owner, 2026-11-18): no frame over 16.67 ms; never an added frame of latency.** run68: 4.3 %
+  over (the podium ~660 frames, Riviera ~285 of which 92 are bench spins). TODO.md top of NEXT.
+- **Next** (TODO.md « NEXT — from 2026-11-15 »): the console bench of a3 lot 1, then the hot-probe
+  package (built in build/vita_fast_hot_bench) on champ10_1 for Riviera's slow frames, then those
+  functions as Game HLE (a3.2, NEON) and the L2 lever L1 (frozen meshes in GPU buffers); then (d) Riviera's candidates, NEXT 2 the podium,
   NEXT 3 (course 2's step, the heavy frames' candidates), NEXT 4 (the lamps' inherited off bits,
   `--corrected`).
 - **History**: each session's detail in study/log/; the narrative up to 2026-11-14 and every

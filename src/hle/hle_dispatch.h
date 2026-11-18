@@ -49,6 +49,11 @@ static inline int hle_trace_only(uint32_t va)
  * dispatcher called as the lifted entry would call it (sp the return slot, written; esp put
  * back when it declines). Saves the lifted entry (its nine-register frame) and the lookup.
  * 1 done, 0 not one of its routines (the caller then calls the lifted function). */
+#ifdef SR2_HLE_STAT
+#define HLE_FROM_NATIVE(v) (sr2_hle_from_native = (v))
+#else
+#define HLE_FROM_NATIVE(v) ((void)0)
+#endif
 #if !defined(SR2_HLE_MODULE_exe)
 extern uint32_t mod_base, mod_pref, mod_size;  /* platform/common/module_glue.c */
 #define HLE_MOD_AT(fn, name)                                                    \
@@ -59,7 +64,10 @@ extern uint32_t mod_base, mod_pref, mod_size;  /* platform/common/module_glue.c 
             return 0;                                                           \
         const uint32_t e = g_esp;                                               \
         g_esp = sp;                                                             \
-        if (name(o + mod_pref))                                                 \
+        HLE_FROM_NATIVE(1);                                                     \
+        const int done_ = name(o + mod_pref);                                   \
+        HLE_FROM_NATIVE(0);                                                     \
+        if (done_)                                                              \
             return 1;                                                           \
         g_esp = e;                                                              \
         return 0;                                                               \
@@ -89,6 +97,18 @@ static int hle_skipped(uint32_t va, const char *module)
     }
     return 0;
 }
+/* SR2_HLE_STAT (a study build, Linux HLESTAT=1, 2026-11-18): each routine's calls counted, and
+ * how many came from native code (a native caller sets sr2_hle_from_native before the dispatcher;
+ * the count reads and clears it) against those from lifted code: which callers an inlined copy
+ * of a small routine would reach (TODO NEXT 0 (a3)). The table lives in the exe (exe_shim.h). */
+#ifdef SR2_HLE_STAT
+extern int sr2_hle_from_native;
+void sr2_hle_stat(const char *module, uint32_t va);
+#define HLE_STAT(module, va) sr2_hle_stat(module, va)
+#else
+#define HLE_STAT(module, va) ((void)0)
+#endif
+
 /* what a module does once its slots are made (MGameD3D: publish its calls by address) */
 #ifndef HLE_ON_MADE
 #define HLE_ON_MADE() ((void)0)
@@ -121,8 +141,10 @@ static int hle_skipped(uint32_t va, const char *module)
         if (__builtin_expect(!hle_made_, 0))                                    \
             return hle_first_(va);                                              \
         for (uint32_t k = HLE_SLOT(va); hle_slot_[k]; k = (k + 1) & 255)        \
-            if (hle_slot_[k]->va == va)                                         \
+            if (hle_slot_[k]->va == va) {                                       \
+                HLE_STAT(module, va);                                           \
                 return hle_slot_[k]->native();                                  \
+            }                                                                   \
         return 0;                                                               \
     }
 #else

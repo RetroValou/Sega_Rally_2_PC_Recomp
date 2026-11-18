@@ -43,3 +43,13 @@ lot 1 (2026-11-16, traces/m1c_*, m1f_*): 0x1000f1d0, f250, f160, fa80, 0x10003da
 analysis/hle/registry.toml). The others: below as they are checked.
 
 **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/m9c_*), each routine's count in analysis/hle/registry.toml; `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/m8f_*): 0 differ, but a few calls a run of 0x10002980 and 0x100039c0 in the flags alone (as MGameD3D 0x10005dd0), and 0x1000d870 in ecx, edx and two stack words below esp (MGameD3D's state methods +0x94 and +0x124 keep their state outside what the check puts back: the second run takes their early path, as exe 0x46cdd0). 0x1000e000 is reached only from 0x1000e500's native code, checked with it.
+
+**NEON (2026-11-18, TODO NEXT 0 (a3))**: 0x1000fa80, f280, f370, f4f0 and f580 compute their four
+lanes with NEON (one vmul or vadd for each mulps or addps, in the listing's order), the matrix
+rows read in place; f1d0 and f160 copy their 64 bytes with NEON's integer lanes (bit copies).
+NEON flushes denormals and gives the default NaN, as the VFP does in RunFast: the float paths are
+taken only when the game thread's FPSCR is RunFast (DN, FZ, round to nearest: hle_helpers.h
+hle_neon_exact, the fast builds' default), where each lane is the same bits as the scalar SSE
+emulation; with `ieee_fp=1` the scalar lanes run (out of line). On the PC the intrinsics are
+src/hle/neon_emu.h's IEEE lanes, so the PC's traces and the check test the NEON code's order and
+writes. Check: below, with the lot's run.
