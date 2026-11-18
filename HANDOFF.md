@@ -101,8 +101,8 @@ and the large shims reloading g_mem_base after each guest store. Plan (a2.1-a2.4
 the small routines inlined in the larger HLE routines, NEON where it pays: TODO.md; the
 ae9e42d3 skip-set bench is still worth running, but a package with (a2.1)-(a2.4) first is better.
 The Vita's performance notes moved to platform/vita/docs/performance-facts.md (owner, 2026-11-18).
-2026-11-18 evening: (a2.1)-(a2.4) done and checked (TODO.md NEXT 0). Built, not yet on the card:
-build/vita_pkg/sr2_diag.vpk 5fb936d8 (--diagnostics --fast-inaccuracy --bench; copy
+2026-11-18 evening: (a2.1)-(a2.4) done and checked (TODO.md NEXT 0). On the card (copied 2026-11-18):
+build/vita_pkg/sr2_diag.vpk 24eef1b1 (--diagnostics --fast-inaccuracy --bench; copy
 platform/vita/hle_skip.txt to ux0:data/sr2/port/): bench champ10_1 against run67 (12.36 ms) and run65
 (12.05 ms), then the hle_skip sets on it.
 

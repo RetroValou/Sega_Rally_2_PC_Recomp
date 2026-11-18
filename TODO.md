@@ -45,7 +45,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    step 21018, question #30, its two reruns equal), gate 1 24/24, `GAMEHLE=check` no new difference
    over arcade, arcade_v2, SALU, champ10_1 (traces/a2c_*); the guest registers left in g_cpu (not
    worth it: the counted reloads). **Next: the console bench** of build/vita_pkg/sr2_diag.vpk
-   5fb936d8 against run67 and run65, then the hle_skip sets on it;
+   24eef1b1 against run67 and run65, then the hle_skip sets on it;
    **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
    routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
    slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so
