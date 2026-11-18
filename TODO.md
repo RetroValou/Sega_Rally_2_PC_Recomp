@@ -9,6 +9,14 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
+**Where it stands (2026-11-18 night, run73 = f42a34d):** 11.37 ms a frame, 854 frames over 16.67 ms
+(3.5 %): the podium 546, Riviera 140 real (+ the bench's spins), the rest ~170. **Next session, in
+order:** (1) the hot-probe run: ux0:sr2_diag.vpk is the hot probe 73acbea1 (install with VitaShell,
+bench champ10_1 to its end; options.txt as it is), then study/tools/hot_spikes.py and hot_now.py on
+its hotprobe.txt for Riviera's slow frames and the podium; (2) the heaviest lifted functions there as
+Game HLE with the small routines inlined, NEON where four float lanes (a3.2); (3) the L2 lever L1
+(frozen meshes in GPU buffers, deferred frees); (4) the podium (NEXT 2).
+
 **The goal (owner, 2026-11-18): no frame over 16.67 ms.** run68 (champ10_1, 24eef1b1): 1 036 frames
 over (4.3 %): the end screen and podium ~660 (steps 22 000-23 999, up to 45 %), **Riviera ~285**
 (steps 16 000-21 999; 92 of them the bench's catch-up spins, question #32, not in real play), the

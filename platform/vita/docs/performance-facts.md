@@ -407,3 +407,20 @@ neutral; wheelfx and secwalk gain ~21 µs in the gate (kept). The gate's cost is
 device's methods, MGameD3D's and the sky, the cars' draws: called in the step too). With the 56
 lifted the gate is still 74 µs above run65's: the cars' effects (0x4855f0, 0x4856a0, added after
 the sets) are in none; set 7 added for them. Next: sets 4-7.
+
+## 4i. a3 lot 1: MGameGL's matrix methods in NEON (run73, 2026-11-18) ✅
+
+sr2_diag.vpk 519a650a (f42a34d), champ10_1, trace equal to run68's over every step:
+
+| run | total ms a frame | gate | draw | frames over 16.67 ms | Riviera's (no spin) | podium's |
+|---|--:|--:|--:|--:|--:|--:|
+| run65 (before the 56) | 12.05 | 3.63 | 7.86 | 1 251 (5.2 %) | 296 | 681 |
+| run68 (a2.1-a2.4) | 11.66 | 3.77 | 7.31 | 1 036 (4.3 %) | 191 | 660 |
+| run73 (+ lot 1) | **11.37** | 3.70 | 7.10 | **854 (3.5 %)** | **140** | **546** |
+
+−0.30 ms a frame (−2.6 %), every slice's median 2-3 % lower (the end screen 1 %). Estimated
+before at 40-80 µs: four times that. 🔶 why: the matrix methods are called ~1 500 times a frame
+from every object's draw, and the NEON path also writes the xmm registers and the rows in four
+stores instead of sixteen (less store traffic), besides the fewer instructions; the L2 traffic of
+core 0's own stores may count too. Lesson: on this console a few hundred instructions saved on a
+path called a thousand times a frame is worth a measure, the PC's estimates undersell it.

@@ -47,7 +47,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   natives calling natives directly, icall_fn's cache, the memory base read once): src/hle/README.md,
   platform/vita/docs/performance-facts.md §4h.
   a3 lot 1 (2026-11-18 night): MGameGL's matrix methods in NEON lanes when the FPSCR is RunFast
-  (fa80, f280, f370, f4f0, f580; f1d0/f160 copies): checked (traces/n1c_*, n1f_*), not yet on the console.
+  (fa80, f280, f370, f4f0, f580; f1d0/f160 copies): checked (traces/n1c_*, n1f_*); **run73: 11.37 ms a
+  frame (run68 11.66), 854 frames over 16.67 ms (3.5 %, run68 1 036)**, performance-facts.md §4i.
 - **The PS Vita** (platform/vita/README.md, platform/vita/docs/performance-facts.md,
   study/vita-optimisation.md): release and diagnostics apps (`build_vita.py`). **Bench champ10_1
   run68 (bf2e497's code): 11.66 ms a frame, 4.3 % of frames over 16.67 ms** (run65 12.05, run67 12.36).
@@ -60,8 +61,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   champ10_1 in the fast build on Linux, at step 21018 or 18574; reruns of the same binary equal).
 - **Goal (owner, 2026-11-18): no frame over 16.67 ms; never an added frame of latency.** run68: 4.3 %
   over (the podium ~660 frames, Riviera ~285 of which 92 are bench spins). TODO.md top of NEXT.
-- **Next** (TODO.md « NEXT — from 2026-11-15 »): the console bench of a3 lot 1, then the hot-probe
-  package (built in build/vita_fast_hot_bench) on champ10_1 for Riviera's slow frames, then those
+- **Next** (TODO.md, top of NEXT): the hot-probe run (on the card) on champ10_1 for Riviera's slow
+  frames and the podium, then those
   functions as Game HLE (a3.2, NEON) and the L2 lever L1 (frozen meshes in GPU buffers); then (d) Riviera's candidates, NEXT 2 the podium,
   NEXT 3 (course 2's step, the heavy frames' candidates), NEXT 4 (the lamps' inherited off bits,
   `--corrected`).
@@ -70,8 +71,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- `ux0:sr2_diag.vpk` **519a650a** (f42a34d, a3 lot 1: the matrix methods in NEON; copied 2026-11-18,
-  to bench against run68). Before it: 24eef1b1 (bf2e497's code, --diagnostics --fast-inaccuracy --bench), with
+- `ux0:sr2_diag.vpk` **73acbea1**: the **hot probe** (--hotprobe --fast-inaccuracy --bench, the code of
+  f42a34d), copied 2026-11-18 for the next session: install it with VitaShell, run the bench champ10_1
+  to its end, fetch port/hotprobe.txt with the run. The bench package of lot 1 (519a650a, run73 read)
+  is kept in build/vita_pkg_keep/. Before them: 24eef1b1 (bf2e497's code, --diagnostics --fast-inaccuracy --bench), with
   `ux0:data/sr2/port/hle_skip.txt`: run68 read (11.66 ms a frame). Next on it: the hle_skip sets
   (options.txt `hle_skip_set=N`, not `hle_skip`: run69 ran with that line ignored, a repeat of run68;
   sets 1-3 read (runs 70-72, performance-facts.md §4h): the 56 gain 130 µs a frame, vectors neutral,
