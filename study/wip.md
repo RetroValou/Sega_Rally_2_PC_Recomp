@@ -25,7 +25,7 @@ core 1, 0.2-0.45 ms of core 0 through the shared L2, run55) and the one-frame gl
 mesh changes. **The approach (owner): not a proof per course: the code that rewrites model vertices
 is the same on every course, only the data differ.** Find every writer once, make each tell the
 freeze (as the colour fades do, d3d_fade_hint), and the per-frame check is no longer needed (a slow
-round-robin check kept as a net). Plan: platform/vita/performance-facts.md §4e.
+round-robin check kept as a net). Plan: platform/vita/docs/performance-facts.md §4e.
 **Where it stands:** the PC's freeze log over six scenarios: 0 changes in probe and menus, 14 in
 arcade_v2, 8 in arcade, 2 in SALU, 29 in champ10_1, of three kinds: texture coordinates only (8
 vertices: an animated texture), positions and texture coordinates of a few vertices (12-20: a small

@@ -35,7 +35,7 @@ what is known about the game, with its proof, is in `docs/game/`.
    `docs/game/` that covers the task. Say which section a decision rests on.
    For work on a routine of the readable layer, also `docs/readable-layer.md`
    and the routine's line in `analysis/hle/registry.toml`. For an optimisation
-   on the PS Vita, also `platform/vita/performance-facts.md`.
+   on the PS Vita, also `platform/vita/docs/performance-facts.md`.
 2. **A rule in the way is a reason to stop and ask,** not to work around it.
    The legal rules (8 to 11) are never traded against speed.
 3. **Never modify the owner's material**: the disc images in `games/ISO/`,

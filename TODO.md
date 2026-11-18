@@ -19,7 +19,7 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    **(a2) then (owner, 2026-11-17): look whether the rewritten routines must be optimised, given
    the result.** For each group the bench shows slower (or no faster) than its lifted code, find
    why before removing or keeping it, with what the Vita's optimisation notes already established:
-   platform/vita/performance-facts.md (§1-2 the costs measured on the hardware: integer division
+   platform/vita/docs/performance-facts.md (§1-2 the costs measured on the hardware: integer division
    ~367 ns, 64-bit arithmetic, clock reads, cross-core hand-overs; §4-4g what was tried and what it
    gave; §5 the traps) and study/vita-optimisation.md (the console's hot probes, run38 « shims that
    only mirror calls gain nothing », the Game HLE candidates). Questions to answer: the cost of a
@@ -28,7 +28,18 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    `%` in a routine's hot path; MEM32/hle_f32 accesses the lifted code keeps in host registers;
    shims that call their callees through the lifted entries (cp_call, cd_call) instead of the
    natives directly. Then optimise what can be (step (3) below, exact only), measure again on the
-   console, and remove what stays slower;
+   console, and remove what stays slower.
+   **Read on the binaries 2026-11-18** (platform/vita/docs/performance-facts.md §4h « Why they are
+   slower »): the loss is in the race steps only (+7.5-12.5 % on each race slice's gate median, 0.99
+   on the end screens); ~2 900 entries a frame, each paying the dispatcher's nine-register save
+   (its first-call set-up compiled in) and up to two more calls for a body no shorter than the
+   lifted one; carparts calls its native callees through the lifted entries; the large shims
+   reload g_mem_base and the guest registers after each guest store; icall_fn caches one target;
+   no integer division. **Next, in order (exact):** (a2.1) the dispatchers' set-up out of line;
+   (a2.2) natives calling natives directly (= step (3) below); (a2.3) icall_fn through
+   RECOMP_RESOLVE's inline cache; (a2.4) g_mem_base and the registers in locals in the large
+   shims; then a console package with them and the hle_skip sets, and an entry still slower
+   removed as an entry (its native code kept inline in the other natives);
    (b) step (2) done 2026-11-17 (the cars' draws, their leaves and effects; 0x485920 and 0x44c380
    left lifted); (c) step (3): the natives called directly instead of
    through the lifted entries, NEON where it pays; (d) step (4): Riviera's list

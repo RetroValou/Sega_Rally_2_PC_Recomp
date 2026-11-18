@@ -58,7 +58,7 @@ yet », and no platform beyond the Vita is a declared target.
   natively, unchecked, inside the outer routine's touch log (it used to restart that log); the log holds
   16 384 writes. Many older routines' artefact counts fell with it (0x1000d440 to 0, 0x46cdd0 from
   254 343 to 13 797 in arcade): their registry lines quote the older runs.
-- **The PS Vita** (study/vita-optimisation.md, platform/vita/performance-facts.md): release and
+- **The PS Vita** (study/vita-optimisation.md, platform/vita/docs/performance-facts.md): release and
   diagnostics apps (`build_vita.py`). Bench champ10_1 run60 (cf11ffc's code, RunFast FPSCR):
   12.18 ms a frame, 5.1 % of frames over 16.67 ms; core 0 binds in the busy parts (Riviera's end,
   17-19 ms). The console's flashes and the crowd's broken polygons are solved (2026-11-15).
@@ -92,8 +92,14 @@ hle_skip.txt's six sets by `hle_skip_set=N` (performance-facts.md §4h). The nex
 built again: 0d7ab52f predates the option. Built, not yet on the card: build/vita_pkg/sr2_diag.vpk
 ae9e42d3 (046d4cd: the option, the effects; copy platform/vita/hle_skip.txt to ux0:data/sr2/port/).
 After that bench (owner, 2026-11-17): for each group slower than its lifted code, find why before
-removing it, with platform/vita/performance-facts.md and study/vita-optimisation.md; optimise what
+removing it, with platform/vita/docs/performance-facts.md and study/vita-optimisation.md; optimise what
 can be (exact), measure again (TODO.md NEXT 0 (a2)).
+2026-11-18, read on the binaries without the console (performance-facts.md §4h « Why they are
+slower »): the loss is the entries' cost (~2 900 a frame, a nine-register save in every dispatcher,
+bodies no shorter than the lifted ones), the natives calling natives through the lifted entries,
+and the large shims reloading g_mem_base after each guest store. Plan (a2.1-a2.4) in TODO.md; the
+ae9e42d3 skip-set bench is still worth running, but a package with (a2.1)-(a2.4) first is better.
+The Vita's performance notes moved to platform/vita/docs/performance-facts.md (owner, 2026-11-18).
 
 2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
 still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:

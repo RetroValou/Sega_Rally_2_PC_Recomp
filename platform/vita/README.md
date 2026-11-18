@@ -179,7 +179,7 @@ seen lo..hi`), to check the stick's travel.
 
 ## What is known about its performance
 
-**Read [performance-facts.md](performance-facts.md) before any optimisation**: the console's
+**Read [docs/performance-facts.md](docs/performance-facts.md) before any optimisation**: the console's
 measured costs (a division, a copy, a call, a clock read, the shared cache), what the frames are
 made of, what was tried and what it gave, and the traps met. Add to it after each measurement.
 

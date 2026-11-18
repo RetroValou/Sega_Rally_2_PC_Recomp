@@ -165,7 +165,7 @@ IMGUI_O  := $(OBJ)/imgui/imgui.o $(OBJ)/imgui/imgui_draw.o $(OBJ)/imgui/imgui_ta
 OBJS     += $(OBJ)/ui.o $(IMGUI_O)
 UI_CXX   := -std=gnu++17 $(HOSTOPT) $(ARCH) -fno-exceptions -fno-rtti -fno-threadsafe-statics -DIMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
 WRAPS    := -Wl,--wrap=sched_yield -Wl,--wrap=usleep -Wl,--wrap=pthread_mutex_lock
-# every build: the 32-bit divisions through the VFP (fastdiv.c; performance-facts.md)
+# every build: the 32-bit divisions through the VFP (fastdiv.c; docs/performance-facts.md)
 DIVWRAP  := -Wl,--wrap=__aeabi_uidiv -Wl,--wrap=__aeabi_idiv -Wl,--wrap=__aeabi_uidivmod -Wl,--wrap=__aeabi_idivmod \
             -Wl,--wrap=memcpy -Wl,--wrap=memmove -Wl,--wrap=memcmp   # fastmem.c
 VGLWRAP  := -Wl,--wrap=sceClibPrintf

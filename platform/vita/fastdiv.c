@@ -1,6 +1,6 @@
 /* fastdiv.c — the 32-bit integer divisions of every function of the build (the lifted game's x86
  * div and idiv, src/, vitaGL's callers through us) through the VFP's double instead of libgcc's
- * __aeabi_uidiv / __aeabi_idiv (owner, 2026-11-14; platform/vita/performance-facts.md: the
+ * __aeabi_uidiv / __aeabi_idiv (owner, 2026-11-14; platform/vita/docs/performance-facts.md: the
  * Cortex-A9 has no integer divider, a division ~320 ns; this one ~115). Linked with
  * -Wl,--wrap=__aeabi_uidiv,... (Makefile), so no caller changes.
  *

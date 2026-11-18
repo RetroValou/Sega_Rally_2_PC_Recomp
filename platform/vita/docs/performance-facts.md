@@ -250,3 +250,60 @@ or skipped (pb_off1, off2, SR2_HLE_SKIP): totals 23.73-23.90 ms, every on/off ra
 1.007, the gate 21.6 ms a frame (the lockstep pacing and software GL weigh there, not the game's
 step). Only the console measures these routines.
 
+
+### Why they are slower: read on the binaries (2026-11-18) ✅ / 🔶
+
+Read on run65's and run67's bench.csv and on the Vita objects of 046d4cd
+(build/vita_fast_diag_bench: exe_hle.o, mods/*/hle.o, the lift), no console run.
+
+- **Where** ✅: gate medians by slices of 1 000 steps, run67 against run65: **+7.5 to +12.5 %
+  in every race slice** (~+250-330 µs a step), **0.99 on the end screens** (steps 23 000-25 000)
+  and +1.8 % between races; runs 61, 62, 65, 66 within ~1 % of each other on every slice. So the
+  routines that run in the race step cost it, not a layout or clock effect. (run67's harness mean
+  +3.7 % is a few outliers: its median equals run65's.)
+- **How often** ✅ (the check's call counts over champ10_1, registry.toml, / 24 212 steps): the
+  56 routines are entered ~2 900 times a frame: MGameGL's device methods ~2 140 (0x1000fa80 ~580,
+  0x1000f1d0, f250, 3da0 ~300 each), MGameD3D's state methods and the sky ~460, the exe's vector
+  helpers ~280, the cars' draws ~17, the section walk and the wheels ~5.
+- **The entry costs more than the body** ✅ (disassembly): a lifted caller reaches the routine
+  through its lifted entry (g_cur_func, the flags and registers out), then the module's
+  dispatcher, which **saves and restores nine registers on every call** (stmdb/ldmia of r4-fp,
+  lr) because its first-call set-up (getenv, strtoul for SR2_HLE_SKIP) is compiled into the same
+  function; then the hash, the slot's load, an indirect jump to the routine, which for MGameGL's
+  methods is two more calls (hle_fa80 → dev_entry's test → dev_fa80, another nine-register save).
+  The bodies are as long as the lifted ones: dev_fa80 copies the matrix to its stack, then four
+  scalar lanes, then the xmm registers and the output, ~100 instructions on its path, about what
+  the lifted 0x1000fa80 runs. Nothing is saved inside; the entry (🔶 ~40-60 cycles, 90-130 ns,
+  as §1's « a lookup then a pointer » 39 ns plus the saves) is added ~2 900 times: 🔶 0.25-0.35
+  ms a frame, run67's loss.
+- **Natives calling natives through the lifted entries** ✅: carparts.c calls its callees with
+  cp_call(sub_…) (23 sites, 12 of them the vector helpers) and cp_dev/cp_icall (15 sites, the
+  device's methods): each pays the lifted entry, the dispatcher, then the native. The cars'
+  draws pay it on every leaf (TODO NEXT 0 (c), step 3).
+- **The large shims keep the guest in memory** ✅: sw_walk (0x47bb00), 0x449db0, 0x413e30 and
+  0x442b30 are instruction-for-instruction transcriptions: the guest registers in a structure
+  passed by pointer (wf_regs) or in g_cpu, and guest memory through ADDR(va) = va + g_mem_base.
+  A guest store goes through a may_alias type, so the compiler reloads g_mem_base and the
+  registers after each store: g_mem_base is loaded again 46 times in sw_walk's code, 15 in
+  0x449db0, 127 in 0x413e30, 189 in 0x442b30 (static count); ldr/str are ~45-55 % of their
+  instructions. The lift keeps both in locals (PCR-23/24/42: RECOMP_LOCAL_REGS,
+  RECOMP_LOCAL_MEMBASE), which the HLE files do not get (not RECOMP_GENERATED_CODE).
+- **icall_fn keeps one target** ✅: wheelfx and cardraw call a car's methods (0xe0, 0x38, 0x44,
+  0x14, 0x30, 0x40, 0xd4, 0xe4…) through icall_must → icall_fn, whose cache holds one address:
+  alternating methods miss nearly every time and call recomp_lookup_manual then recomp_lookup out
+  of line, where the lift's RECOMP_RESOLVE reads the 4 096-slot cache inline. Small (🔶 a few
+  hundred calls a frame), but free to fix.
+- **Not the cause** ✅: no integer division on any of their paths (the eight __aeabi_*div
+  references of exe_hle.o are all in older routines' cold paths); their 64-bit work is the fild
+  qword the lifted code does too.
+
+What follows, in order (all exact, none changes what is computed): (1) the dispatchers' first-call
+set-up moved out of line (cold, noinline), so the hot path saves nothing; (2) the natives call
+their native callees directly (carparts, cardraw, wheelfx, secwalk: the helpers and the device's
+methods), as step 3 planned; (3) RECOMP_RESOLVE's inline cache in icall_fn; (4) the large shims
+with g_mem_base and the guest registers in locals, written back only around calls; (5) then the
+console: the hle_skip sets on a package with (1)-(4), and an entry whose body is no shorter than
+its lifted code (the tiny methods and helpers) removed as an entry if it stays slower; the natives
+keep calling its native code inline (an inline helper is not counted among the 200). 🔶 NEON for
+0x1000fa80's four lanes: RunFast (flush-to-zero, default NaN, nearest) is NEON's own mode, so the
+fast builds' results would be the same bits; to prove by the check before use.

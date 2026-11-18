@@ -1,5 +1,5 @@
 /* fastmem.c — memcpy, memmove and memcmp for every function of the build, linked with
- * -Wl,--wrap (Makefile; owner, 2026-11-14; platform/vita/performance-facts.md §1):
+ * -Wl,--wrap (Makefile; owner, 2026-11-14; platform/vita/docs/performance-facts.md §1):
  * - memcpy and memmove under 64 bytes copied here: newlib's are a jump to sceClibMemcpy /
  *   sceClibMemmove, whose call costs more than such a copy (32 B: 238 ns against 126); from 64
  *   bytes on, theirs (the system's is faster than a NEON copy from ~512 B);

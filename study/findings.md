@@ -2393,7 +2393,7 @@ Next: TODO.md « NEXT — from 2026-11-15 » 2 (the lighting as Game HLE, then t
   copies, compares, hashes, clocks, calls, arithmetic, the shared cache and the cores' hand-over.
   Its run 1 read (note « vita_microbench, run 1 »): memcpy stays (sceClibMemcpy beats NEON over 1 KB),
   NEON compares and hash 1.6-2× faster, **a 32-bit division 367 ns**, core 1 streaming slows core 0 by 46 %.
-  **platform/vita/performance-facts.md**: the console's measured facts for the optimisations (owner:
+  **platform/vita/docs/performance-facts.md**: the console's measured facts for the optimisations (owner:
   very important): read before choosing one, add to it after each measurement.
   Microbench run 2: the VFP division exact (4 M pairs) and 2-3× faster. Applied at link time to the
   whole Vita build (fastdiv.c), with small memcpy/memmove in place and memcmp through sceClibMemcmp
