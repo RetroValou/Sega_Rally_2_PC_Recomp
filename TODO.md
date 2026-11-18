@@ -46,6 +46,9 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    over arcade, arcade_v2, SALU, champ10_1 (traces/a2c_*); the guest registers left in g_cpu (not
    worth it: the counted reloads). **Next: the console bench** of build/vita_pkg/sr2_diag.vpk
    24eef1b1 against run67 and run65, then the hle_skip sets on it;
+   **run68 read**: 11.66 ms a frame (run67 12.36, run65 12.05), the draw −0.55 ms, the gate still
+   +3-9 % on run65's race slices: **next the hle_skip sets 1-6 on 24eef1b1** (which group still
+   costs in the step), then (a3) on what they show;
    **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
    routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
    slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so

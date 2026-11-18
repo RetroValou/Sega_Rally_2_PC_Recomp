@@ -105,6 +105,9 @@ The Vita's performance notes moved to platform/vita/docs/performance-facts.md (o
 build/vita_pkg/sr2_diag.vpk 24eef1b1 (--diagnostics --fast-inaccuracy --bench; copy
 platform/vita/hle_skip.txt to ux0:data/sr2/port/): bench champ10_1 against run67 (12.36 ms) and run65
 (12.05 ms), then the hle_skip sets on it.
+run68 (2026-11-18): **11.66 ms a frame** (run67 12.36, run65 12.05; over 16.67 ms 4.3 %), trace equal;
+the draw −0.55 ms, the gate still above run65's: next the hle_skip sets on this package
+(traces/vita_card_2026-11-18, performance-facts.md §4h).
 
 2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
 still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:

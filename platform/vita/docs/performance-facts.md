@@ -330,3 +330,17 @@ Read on the Vita objects after the change (build/vita_fast_diag_bench), no conso
   0x449db0 122, 0x4856a0 146) run 1 to 4 times a frame: 🔶 10-70 µs a frame at most, against the
   ~300 µs of the entries. wheelfx and secwalk got theirs in locals anyway (always_inline
   helpers, sw_walk's own copy), as they were rewritten for a2.2.
+
+**Measured, run68** (2026-11-18, sr2_diag.vpk 24eef1b1, the code of bf2e497, champ10_1, trace equal
+to run67's over every step; traces/vita_card_2026-11-18) ✅:
+
+| ms a frame (mean) | pre | gate | draw | total | over 16.67 ms |
+|---|--:|--:|--:|--:|--:|
+| run65 (without the 56) | 0.56 | 3.63 | 7.86 | 12.05 | 5.2 % |
+| run67 (the 56, before a2) | 0.57 | 3.87 | 7.92 | 12.36 | 5.8 % |
+| run68 (the 56, a2.1-a2.4) | 0.58 | 3.77 | 7.31 | **11.66** | **4.3 %** |
+
+−5.6 % on run67, −3.2 % on run65: the draw −0.55 ms (the cheaper entries and direct calls help
+the older routines too, most of them on the draw's side). The gate is still slower than run65's
+(medians +3 to +9 % on the race slices, −4 % on run67's): some of the 56 still cost in the step.
+Next: the hle_skip sets on this package, to find which.
