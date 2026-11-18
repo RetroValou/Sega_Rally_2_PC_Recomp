@@ -70,7 +70,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- `ux0:sr2_diag.vpk` **24eef1b1** (bf2e497's code, --diagnostics --fast-inaccuracy --bench), with
+- `ux0:sr2_diag.vpk` **519a650a** (f42a34d, a3 lot 1: the matrix methods in NEON; copied 2026-11-18,
+  to bench against run68). Before it: 24eef1b1 (bf2e497's code, --diagnostics --fast-inaccuracy --bench), with
   `ux0:data/sr2/port/hle_skip.txt`: run68 read (11.66 ms a frame). Next on it: the hle_skip sets
   (options.txt `hle_skip_set=N`, not `hle_skip`: run69 ran with that line ignored, a repeat of run68;
   sets 1-3 read (runs 70-72, performance-facts.md §4h): the 56 gain 130 µs a frame, vectors neutral,
