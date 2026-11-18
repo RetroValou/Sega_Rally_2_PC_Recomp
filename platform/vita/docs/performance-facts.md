@@ -307,3 +307,26 @@ its lifted code (the tiny methods and helpers) removed as an entry if it stays s
 keep calling its native code inline (an inline helper is not counted among the 200). 🔶 NEON for
 0x1000fa80's four lanes: RunFast (flush-to-zero, default NaN, nearest) is NEON's own mode, so the
 fast builds' results would be the same bits; to prove by the check before use.
+
+### The fixes a2.1-a2.4 (2026-11-18) ✅ exact / ❓ console
+
+Read on the Vita objects after the change (build/vita_fast_diag_bench), no console run yet:
+- **a2.1** the dispatchers' first-call set-up out of line (hle_dispatch.h): sr2_hle_exe now saves
+  one register (push {lr}) instead of nine; every routine of every module.
+- **a2.2** natives call natives without the lifted entry (exe_shim.h nat_at, call_va, call_atn):
+  112 direct calls and 23 calls through vtables in the exe's routines; MGameGL's gl_method_at
+  reaches every routine of the module (HLE_MOD_AT, module_glue.c's mod_pref and mod_size);
+  MGameGL's calls of MGameD3D's methods reach its routines (sr2_hle_d3d_method_at). A routine
+  that declines or is left out (SR2_HLE_SKIP) still runs lifted.
+- **a2.3** icall_fn reads the lift's inline cache (RECOMP_RESOLVE) instead of one kept target.
+- **a2.4** the memory base read by a one-instruction asm with no memory input (hle_helpers.h):
+  the exe's routines load it 701 times in their code against 2 565 (0x442b30 189 → 28, 0x425170
+  66 → 5, 0x454cf0 157 → 44), none more. Tried first, withdrawn: a const noinline function,
+  called again on every branch (0x46b670: 6 calls where it had 3 loads; 399 calls in all).
+- **The guest registers kept in g_cpu: not worth converting** (counted the same way, g_cpu loads
+  in the code × calls a frame, champ10_1): the most called routines (MGameD3D 0x10005170 ~465 a
+  frame, MGameGL 0x1000fa80 ~580, f1d0, f250, 3da0 ~300) load 1 to 5 registers, their arguments
+  at the entry, which cannot go; the routines that reload many (0x413e30 169, 0x442b30 241,
+  0x449db0 122, 0x4856a0 146) run 1 to 4 times a frame: 🔶 10-70 µs a frame at most, against the
+  ~300 µs of the entries. wheelfx and secwalk got theirs in locals anyway (always_inline
+  helpers, sw_walk's own copy), as they were rewritten for a2.2.

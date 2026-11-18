@@ -123,6 +123,6 @@ static void floor_at(uint32_t sp)
     g_esp = sp;
     if (!hle_488a77()) {
         g_esp = sp + 4;
-        call_at(sp + 4, sub_00488A77);
+        call_atn(sp + 4, 0x00488A77u, sub_00488A77);
     }
 }

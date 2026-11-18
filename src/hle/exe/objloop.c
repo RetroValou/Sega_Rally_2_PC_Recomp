@@ -286,7 +286,7 @@ static int hle_47af90(void)
     MEM32(sp - 4) = a3, MEM32(sp - 8) = a2, MEM32(sp - 0xc) = g_ecx;
     g_ecx = self;
     RECOMP_CALL_SITE(0x0047B026u);
-    call_at(sp - 0xc, sub_0047B530);
+    call_atn(sp - 0xc, 0x0047B530u, sub_0047B530);
     g_edi = MEM32(E - 0xc), g_ebp = MEM32(E - 8), g_ebx = MEM32(E - 4);
     g_esp = E + 4 + 0xc;
     return 1;
@@ -405,7 +405,7 @@ static uint32_t billboard_draw_at(uint32_t E2)
     g_ecx = MEM32(OBJ_D3D);
     MEM32(sp - 0xc) = g_edx;
     RECOMP_CALL_SITE(0x0045A5E6u);
-    call_at(sp - 0xc, sub_0046D560);
+    call_atn(sp - 0xc, 0x0046D560u, sub_0046D560);
     sp = g_esp;
     g_esi = MEM32(sp);
     sp += 4;

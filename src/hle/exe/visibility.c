@@ -157,7 +157,7 @@ static int hle_452570(void)
             g_esp = fp - 8, g_ecx = ecx, g_eax = eax, g_ebx = ebx, g_esi = esi, g_edi = edi, g_ebp = list, g_edx = edx;
             if (!hle_452af0()) {
                 g_esp = fp - 4;
-                call_at(fp - 4, sub_00452AF0);
+                call_atn(fp - 4, 0x00452AF0u, sub_00452AF0);
             }
             ecx = g_ecx, edx = g_edx;
             ebx++;
@@ -212,7 +212,7 @@ static int hle_452570(void)
         MEM32(s2 - 0x14) = g_ebp;
         g_ecx = MEM32(0x50B110u), g_eax = eax, g_edx = edx;
         RECOMP_CALL_SITE(0x0045265Fu);
-        call_at(s2 - 0x14, sub_0046D240);
+        call_atn(s2 - 0x14, 0x0046D240u, sub_0046D240);
         const uint32_t dev2 = MEM32(G_MGAMEGL_DEVICE), vt2 = MEM32(dev2);
         recomp_func_t m28b = icall_fn(MEM32(vt2 + 0x28));
         if (!m28b) {
@@ -282,22 +282,22 @@ static int hle_45e2f0(void)
         MEM32(e - 4) = d;
         g_eax = d, g_edx = v;
         RECOMP_CALL_SITE(0x0045E325u);
-        call_at(e - 4, icall_must(MEM32(v + 0x90), 0x0045E31Fu));
+        call_va(e - 4, MEM32(v + 0x90), 0x0045E31Fu);
         e = g_esp, d = MEM32(G_MGAMEGL_DEVICE), v = MEM32(d);            /* lea edx, [esi+0x10]; push edx; push eax; call [ecx+0xa0] */
         MEM32(e - 4) = g_esi + 0x10, MEM32(e - 8) = d;
         g_eax = d, g_ecx = v, g_edx = g_esi + 0x10;
         RECOMP_CALL_SITE(0x0045E337u);
-        call_at(e - 8, icall_must(MEM32(v + 0xA0), 0x0045E331u));
+        call_va(e - 8, MEM32(v + 0xA0), 0x0045E331u);
         e = g_esp;                                                /* mov eax, [esi+0xc]; mov ecx, [0x50b110]; push eax; call */
         g_eax = MEM32(g_esi + 0xC), g_ecx = MEM32(0x50B110u);
         MEM32(e - 4) = g_eax;
         RECOMP_CALL_SITE(0x0045E346u);
-        call_at(e - 4, sub_0046CEF0);
+        call_atn(e - 4, 0x0046CEF0u, sub_0046CEF0);
         e = g_esp, d = MEM32(G_MGAMEGL_DEVICE), v = MEM32(d);            /* push eax; call [ecx+0x98] */
         MEM32(e - 4) = d;
         g_eax = d, g_ecx = v;
         RECOMP_CALL_SITE(0x0045E354u);
-        call_at(e - 4, icall_must(MEM32(v + 0x98), 0x0045E34Eu));
+        call_va(e - 4, MEM32(v + 0x98), 0x0045E34Eu);
     }
     g_esi = MEM32(g_esp);                       /* pop esi; ret */
     g_esp = g_esp + 8;
@@ -803,15 +803,15 @@ static int hle_47bed0(void)
     method_at(F - 8, MEM32(g_ecx + 0x108));
     g_ecx = g_esi;
     RECOMP_CALL_SITE(0x0047BEF1u);
-    call_at(F, sub_00470FF0);
+    call_atn(F, 0x00470FF0u, sub_00470FF0);
     g_ecx = g_esi;
     RECOMP_CALL_SITE(0x0047BEF8u);
-    call_at(F, sub_0047B170);
+    call_atn(F, 0x0047B170u, sub_0047B170);
     g_ecx = g_esi;
     hle_touch(0x5530F8u, 4);
     MEM32(0x5530F8u) = 0;
     RECOMP_CALL_SITE(0x0047BF09u);
-    call_at(F, sub_0047B470);
+    call_atn(F, 0x0047B470u, sub_0047B470);
     g_eax = MEM32(g_esi + 0x22E4u);
     hle_flags_test(g_eax);
     int alt = 0;
@@ -825,13 +825,13 @@ static int hle_47bed0(void)
         MEM32(F - 4) = g_eax, MEM32(F - 8) = g_ecx;
         g_ecx = g_esi;
         RECOMP_CALL_SITE(0x0047BF30u);
-        call_at(F - 8, sub_0047BDB0);
+        call_atn(F - 8, 0x0047BDB0u, sub_0047BDB0);
     } else {
         g_edx = MEM32(F + 0x28), g_eax = MEM32(F + 0x20);
         MEM32(F - 4) = g_edx, MEM32(F - 8) = g_eax;
         g_ecx = g_esi;
         RECOMP_CALL_SITE(0x0047BF43u);
-        call_at(F - 8, sub_0047B8B0);
+        call_atn(F - 8, 0x0047B8B0u, sub_0047B8B0);
     }
     const uint32_t n = MEM32(0x5530F8u);
     g_ecx = n;
@@ -862,7 +862,7 @@ static int hle_47bed0(void)
     MEM32(F - 4) = g_eax, MEM32(F - 8) = g_ecx, MEM32(F - 0xc) = 0x54E2C0u;
     g_ecx = MEM32(0x50B110u);
     RECOMP_CALL_SITE(two ? 0x0047BFFAu : 0x0047C03Au);
-    call_at(F - 0xc, sub_0046CFC0);
+    call_atn(F - 0xc, 0x0046CFC0u, sub_0046CFC0);
     if (two) {
         o = MEM32(0x50B118u);
         g_eax = o, g_edx = MEM32(o);
@@ -873,7 +873,7 @@ static int hle_47bed0(void)
     MEM32(F - 4) = g_edx;
     g_ecx = g_esi;
     RECOMP_CALL_SITE(two ? 0x0047C016u : 0x0047C046u);
-    call_at(F - 4, sub_0047B610);
+    call_atn(F - 4, 0x0047B610u, sub_0047B610);
     g_esi = MEM32(F);                           /* pop esi; add esp, 0x18; ret 0xc */
     flags_add(E - 0x18, 0x18);
     g_esp = E + 4 + 0xc;
@@ -941,7 +941,7 @@ static int hle_47b610(void)
     g_ecx = MEM32(g_eax + 4);
     MEM32(S - 4) = g_ecx;
     RECOMP_CALL_SITE(0x0047B687u);
-    call_at(S - 4, sub_0047B810);
+    call_atn(S - 4, 0x0047B810u, sub_0047B810);
     g_ebp = g_eax;
     flags_cmp(g_ebp, g_ebx);
     if (g_ebp) {
@@ -954,7 +954,7 @@ static int hle_47b610(void)
             if (g_edi != g_eax) {
                 g_edi = g_eax;
                 RECOMP_CALL_SITE(0x0047B6A8u);
-                call_at(S, sub_0047B7A0);
+                call_atn(S, 0x0047B7A0u, sub_0047B7A0);
                 g_eax = MEM32(g_esi);
                 g_ecx = g_esi;
                 method_at(S, MEM32(g_eax + 0x14));
@@ -982,7 +982,7 @@ static int hle_47b610(void)
         g_esi = MEM32(S + 0x10);                /* the scene, from the saved ecx slot */
     }
     RECOMP_CALL_SITE(0x0047B6DFu);
-    call_at(S, sub_0047B7A0);
+    call_atn(S, 0x0047B7A0u, sub_0047B7A0);
     g_eax = MEM32(0x50B110u);
     hle_touch(g_eax + 0xF688u, 4);
     MEM32(g_eax + 0xF688u) = 1;

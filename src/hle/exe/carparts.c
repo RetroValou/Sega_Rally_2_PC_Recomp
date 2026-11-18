@@ -14,7 +14,16 @@ static inline void cp_icall(uint32_t va, uint32_t insn_site, uint32_t ret_site)
 {
     RECOMP_CALL_SITE(ret_site);
     (void)ret_site;
-    call_at(g_esp, icall_must(va, insn_site));
+    call_va(g_esp, va, insn_site);
+}
+
+/* call rel32 from esp to va: natively without the lifted entry when va is a native routine
+ * (exe_shim.h call_atn) */
+static inline __attribute__((always_inline)) void cp_calln(uint32_t va, recomp_func_t fn, uint32_t ret_site)
+{
+    RECOMP_CALL_SITE(ret_site);
+    (void)ret_site;
+    call_atn(g_esp, va, fn);
 }
 
 /* call rel32 from esp */
@@ -52,7 +61,7 @@ static int hle_46ce90(void)
     rf_push(g_esi);
     g_esi = g_ecx;
     rf_push(g_eax);
-    cp_call(sub_0046CDD0, 0x0046CE9Du);
+    cp_calln(0x0046CDD0u, sub_0046CDD0, 0x0046CE9Du);
     g_eax = MEM32(g_esp + 0xC);
     hle_flags_test(g_eax);
     if (g_eax) {
@@ -94,7 +103,7 @@ static int hle_46cf70(void)
         if (b & 8) {
             rf_push(g_edi);
             g_ecx = g_esi;
-            cp_call(sub_0046D8F0, 0x0046CF91u);
+            cp_calln(0x0046D8F0u, sub_0046D8F0, 0x0046CF91u);
             queued = 1;
         }
     }
@@ -103,7 +112,7 @@ static int hle_46cf70(void)
         rf_push(g_edx);
         rf_push(g_edi);
         g_ecx = g_esi;
-        cp_call(sub_0046CE90, 0x0046CFA3u);
+        cp_calln(0x0046CE90u, sub_0046CE90, 0x0046CFA3u);
         g_ecx = MEM32(g_edi);
         g_esi = MEM32(g_esi);
         g_eax = MEM32(g_esi);
@@ -143,9 +152,9 @@ static int hle_44c320(void)
     rf_push(g_edx);
     rf_push(g_esi);
     g_ecx = g_edi;
-    cp_call(sub_0044C3F0, 0x0044C363u);
+    cp_calln(0x0044C3F0u, sub_0044C3F0, 0x0044C363u);
     g_ecx = MEM32(0x50B110u);
-    cp_call(sub_0046CEC0, 0x0044C36Eu);
+    cp_calln(0x0046CEC0u, sub_0046CEC0, 0x0044C36Eu);
     g_edi = rf_pop();
     g_esi = rf_pop();
     g_esp += 4 + 8;                             /* ret 8 */
@@ -177,7 +186,7 @@ static int hle_443720(void)
             g_esi = MEM32(g_ebx);
             g_eax = MEM32(g_esi + 0x14) << 2;
             rf_push(g_eax);
-            cp_call(sub_004881F0, 0x00443745u);
+            cp_calln(0x004881F0u, sub_004881F0, 0x00443745u);
             g_ebp = g_eax;
             g_eax = MEM32(g_esi + 0x14);
             flags_add(g_esp, 4), g_esp += 4;
@@ -231,7 +240,7 @@ static int hle_443720(void)
                 g_ebx = MEM32(E + 0x1C);
             }
             rf_push(g_ebp);
-            cp_call(sub_004881FE, 0x004437CBu);
+            cp_calln(0x004881FEu, sub_004881FE, 0x004437CBu);
             g_eax = MEM32(g_ebx + 0x60);
             flags_add(g_esp, 4), g_esp += 4;
             hle_flags_test(g_eax);
@@ -242,7 +251,7 @@ static int hle_443720(void)
                 g_ecx = MEM32(g_esp + 0x18);
                 rf_push(g_edx);
                 rf_push(g_eax);
-                cp_call(sub_00443720, 0x004437E9u);
+                cp_calln(0x00443720u, sub_00443720, 0x004437E9u);
             }
             g_ebx = MEM32(g_ebx + 0x64);
             hle_flags_test(g_ebx);
@@ -320,7 +329,7 @@ static void cp_colour(int player, uint32_t self)
     g_st[0] *= (double)hle_f32(g_esp + 0x18);
     MEM32(g_esp + 0x20) = player ? g_edx : g_eax;
     hle_put_f32(g_esp, (float)fp_pop_impl(g_st, &g_fp_top));
-    cp_call(sub_0046B660, player ? 0x00442C43u : 0x00413F2Au);
+    cp_calln(0x0046B660u, sub_0046B660, player ? 0x00442C43u : 0x00413F2Au);
     if (player) {
         g_ecx = g_ebx & 0xFFu;
         hle_flags_test(g_ecx);
@@ -337,7 +346,7 @@ static void cp_colour(int player, uint32_t self)
     hle_flags_test(g_edi);
     g_st[0] *= (double)hle_f32(g_esp + 0x18);
     hle_put_f32(g_esp, (float)fp_pop_impl(g_st, &g_fp_top));
-    cp_call(sub_0046B660, player ? 0x00442C6Bu : 0x00413F52u);
+    cp_calln(0x0046B660u, sub_0046B660, player ? 0x00442C6Bu : 0x00413F52u);
     g_ebx &= 0xFF00u;
     MEM32(g_esp + 0x24) = g_ebx;
     MEM32(g_esp + 0x28) = g_ebp;
@@ -348,7 +357,7 @@ static void cp_colour(int player, uint32_t self)
     hle_flags_test(g_edi);
     g_st[0] *= (double)hle_f32(g_esp + 0x18);
     hle_put_f32(g_esp, (float)fp_pop_impl(g_st, &g_fp_top));
-    cp_call(sub_0046B660, player ? 0x00442C90u : 0x00413F77u);
+    cp_calln(0x0046B660u, sub_0046B660, player ? 0x00442C90u : 0x00413F77u);
     g_eax &= 0xFF00u;
     flags_add(g_esp, 4), g_esp += 4;
     g_edi |= g_eax;
@@ -409,7 +418,7 @@ static int hle_413e30(void)
         flags_cmp(MEM32(g_eax + 0x54), g_edi);
         if (MEM32(g_eax + 0x54) == 3) {
             g_ecx = self;
-            cp_call(sub_0044AF30, 0x00413E71u);
+            cp_calln(0x0044AF30u, sub_0044AF30, 0x00413E71u);
             hle_flags_test(g_eax);
             if (g_eax)
                 goto out;
@@ -507,7 +516,7 @@ static int hle_413e30(void)
                 g_edx = MEM32(self + 0x218);
                 rf_push(0), rf_push(g_eax), rf_push(g_ecx);
                 g_ecx = MEM32(g_edx + 8);
-                cp_call(sub_004855F0, 0x0041406Cu);
+                cp_calln(0x004855F0u, sub_004855F0, 0x0041406Cu);
             }
         }
         g_eax = MEM32(self + 0x218);
@@ -525,7 +534,7 @@ static int hle_413e30(void)
             g_edx = MEM32(self + 0x218);
             rf_push(g_ebp), rf_push(g_eax), rf_push(g_ecx);
             g_ecx = MEM32(g_edx);
-            cp_call(sub_004855F0, 0x00414099u);
+            cp_calln(0x004855F0u, sub_004855F0, 0x00414099u);
             g_eax = MEM32(self + 0x218);
             g_ecx = MEM32(g_eax + 0x14);
             hle_flags_test(g_ecx);
@@ -536,7 +545,7 @@ static int hle_413e30(void)
                 rf_push(g_edi);
                 rf_push(g_eax);
                 g_ecx = self;
-                cp_call(sub_0044C320, 0x0041411Du);
+                cp_calln(0x0044C320u, sub_0044C320, 0x0041411Du);
             }
         } else {
             flags_cmp(g_ebp, 0xF);
@@ -559,7 +568,7 @@ static int hle_413e30(void)
                         rf_push(g_edi);
                         rf_push(g_eax);
                         g_ecx = self;
-                        cp_call(sub_0044C320, 0x0041411Du);
+                        cp_calln(0x0044C320u, sub_0044C320, 0x0041411Du);
                     }
                 }
             }
@@ -570,7 +579,7 @@ static int hle_413e30(void)
         if (g_ecx) {
             g_edx = MEM32(B + 0x30), g_eax = MEM32(B + 0x2C);
             rf_push(g_ebp), rf_push(g_edx), rf_push(g_eax);
-            cp_call(sub_004855F0, 0x0041413Au);
+            cp_calln(0x004855F0u, sub_004855F0, 0x0041413Au);
         }
         g_ecx = MEM32(self + 0x218);
         g_eax = MEM32(g_ecx + 0x10);
@@ -592,13 +601,13 @@ static int hle_413e30(void)
                 g_ecx = MEM32(g_eax + 0x10);
                 rf_push(g_edi), rf_push(g_ecx);
                 g_ecx = self;
-                cp_call(sub_0044C320, 0x0041417Eu);
+                cp_calln(0x0044C320u, sub_0044C320, 0x0041417Eu);
             } else {
                 g_edx = MEM32(self + 0x218);
                 g_eax = MEM32(g_edx + 0x10);
                 rf_push(g_edi), rf_push(g_eax);
                 g_ecx = self;
-                cp_call(sub_0044C380, 0x00414192u);
+                cp_calln(0x0044C380u, sub_0044C380, 0x00414192u);
             }
         }
     }
@@ -648,7 +657,7 @@ static int hle_413e30(void)
                     MEM32(g_edi) = g_ebx;
                     rf_push(g_ecx);
                     g_ecx = MEM32(g_edx + 4);
-                    cp_call(sub_004855F0, 0x0041421Cu);
+                    cp_calln(0x004855F0u, sub_004855F0, 0x0041421Cu);
                 }
             }
         }
@@ -700,13 +709,13 @@ static void cp_parts_by_slot(uint32_t self, uint32_t off, uint32_t site_a, uint3
         g_ecx = MEM32(g_eax + off);
         rf_push(g_edi), rf_push(g_ecx);
         g_ecx = self;
-        cp_call(sub_0044C320, site_a);
+        cp_calln(0x0044C320u, sub_0044C320, site_a);
     } else {
         g_edx = MEM32(self + 0x218);
         g_eax = MEM32(g_edx + off);
         rf_push(g_edi), rf_push(g_eax);
         g_ecx = self;
-        cp_call(sub_0044C380, site_b);
+        cp_calln(0x0044C380u, sub_0044C380, site_b);
     }
 }
 
@@ -886,7 +895,7 @@ static int hle_442b30(void)
                     g_ecx = MEM32(g_eax + 0x1C);
                     rf_push(g_edi), rf_push(g_ecx);
                     g_ecx = self;
-                    cp_call(sub_004436B0, 0x00442E38u);
+                    cp_calln(0x004436B0u, sub_004436B0, 0x00442E38u);
                     g_ecx = MEM32(MEM32(0x50B108u) + 0x30);
                     g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
                     rf_push(g_ecx), rf_push(g_eax);
@@ -895,7 +904,7 @@ static int hle_442b30(void)
                 g_edx = MEM32(E + 0x40), g_eax = MEM32(E + 0x3C);
                 g_ecx = MEM32(MEM32(self + 0x218) + 8);
                 rf_push(0), rf_push(g_edx), rf_push(g_eax);
-                cp_call(sub_004855F0, 0x00442E6Au);
+                cp_calln(0x004855F0u, sub_004855F0, 0x00442E6Au);
             }
             g_edx = MEM32(self + 0x218);
             g_ecx = MEM32(g_edx);
@@ -913,7 +922,7 @@ static int hle_442b30(void)
                 rf_push(g_ebp), rf_push(g_ecx);
                 g_ecx = MEM32(g_eax);
                 rf_push(g_edx);
-                cp_call(sub_004855F0, 0x00442E97u);
+                cp_calln(0x004855F0u, sub_004855F0, 0x00442E97u);
                 g_ecx = MEM32(self + 0x218);
                 g_eax = MEM32(g_ecx + 0x14);
                 hle_flags_test(g_eax);
@@ -941,7 +950,7 @@ static int hle_442b30(void)
                             g_eax = MEM32(g_edx + 0x24);
                             rf_push(g_edi), rf_push(g_eax);
                             g_ecx = self;
-                            cp_call(sub_0044C320, 0x00442F33u);
+                            cp_calln(0x0044C320u, sub_0044C320, 0x00442F33u);
                         }
                     }
                 }
@@ -951,7 +960,7 @@ static int hle_442b30(void)
             if (g_ecx) {
                 g_edx = MEM32(E + 0x40), g_eax = MEM32(E + 0x3C);
                 rf_push(g_ebp), rf_push(g_edx), rf_push(g_eax);
-                cp_call(sub_004855F0, 0x00442F50u);
+                cp_calln(0x004855F0u, sub_004855F0, 0x00442F50u);
             }
         }
         /* 0x442f50 */
@@ -1065,7 +1074,7 @@ static int hle_442b30(void)
             g_ecx = MEM32(g_eax + 0x20);
             rf_push(g_edi), rf_push(g_ecx);
             g_ecx = self;
-            cp_call(sub_004436B0, 0x004430EBu);
+            cp_calln(0x004436B0u, sub_004436B0, 0x004430EBu);
             g_ecx = MEM32(MEM32(0x50B108u) + 0x30);
             g_eax = MEM32(0x50B118u), g_edx = MEM32(g_eax);
             rf_push(g_ecx), rf_push(g_eax);
@@ -1082,7 +1091,7 @@ static int hle_442b30(void)
         g_eax = MEM32(g_esp + 0x40);
         g_ecx = MEM32(g_ecx + 4);
         rf_push(g_edx), rf_push(g_eax);
-        cp_call(sub_004855F0, 0x00443126u);
+        cp_calln(0x004855F0u, sub_004855F0, 0x00443126u);
     }
     /* 0x443126: the matrices popped, the colours and lights put back */
     cp_dev0(0x50B114u, 0x98, 2, 0x0044312Eu, 0x00443134u);
@@ -1144,17 +1153,17 @@ static int hle_4855f0(void)
         MEM32(g_edi + 0x54) = 0;
         MEM32(g_esi) = 0;
         MEM32(g_edi + 0x58) = 0x3F800000u;
-        cp_call(sub_0046B880, 0x0048562Cu);
+        cp_calln(0x0046B880u, sub_0046B880, 0x0048562Cu);
         g_edx = MEM32(g_edi + 0x40);
         rf_push(g_edx), rf_push(g_esi), rf_push(g_esi);
-        cp_call(sub_0046B820, 0x00485637u);
+        cp_calln(0x0046B820u, sub_0046B820, 0x00485637u);
         g_ebx = MEM32(g_esp + 0x3C);
         g_eax = 0u - MEM32(g_ebx + 4);
         rf_push(g_eax), rf_push(g_esi), rf_push(g_esi);
-        cp_call(sub_0046B880, 0x00485648u);
+        cp_calln(0x0046B880u, sub_0046B880, 0x00485648u);
         g_ecx = 0u - MEM32(g_ebx);
         rf_push(g_ecx), rf_push(g_esi), rf_push(g_esi);
-        cp_call(sub_0046B820, 0x00485654u);
+        cp_calln(0x0046B820u, sub_0046B820, 0x00485654u);
         g_eax = MEM32(0x50B114u);
         g_edx = MEM32(g_eax);
         flags_add(g_esp, 0x30), g_esp += 0x30;
@@ -1168,7 +1177,7 @@ static int hle_4855f0(void)
         rf_push(g_ecx), rf_push(g_edx), rf_push(g_ebx), rf_push(g_eax);
         g_ecx = g_edi;
         MEM32(g_esp + 0x20) = 1;
-        cp_call(sub_004856A0, 0x00485687u);
+        cp_calln(0x004856A0u, sub_004856A0, 0x00485687u);
         cp_dev0(0x50B114u, 0x98, 1, 0x0048568Fu, 0x00485695u);
         g_esi = rf_pop();
         g_ebx = rf_pop();
@@ -1221,7 +1230,7 @@ static int hle_4856a0(void)
             g_ecx = g_esp + 0x3C;
             rf_push(g_ebx), rf_push(g_ecx);
             MEM32(g_esp + 0x50) = g_edx;
-            cp_call(sub_0046B730, 0x00485701u);
+            cp_calln(0x0046B730u, sub_0046B730, 0x00485701u);
             cp_fmove(g_esp + 0x44, g_esp + 0x54);
             fp_push_impl(g_st, &g_fp_top, (double)hle_f32(g_esp + 0x48));
             g_edx = g_esp + 0x54;
@@ -1229,7 +1238,7 @@ static int hle_4856a0(void)
             fp_push_impl(g_st, &g_fp_top, (double)hle_f32(g_esp + 0x4C));
             rf_push(g_edx);
             hle_put_f32(g_esp + 0x60, (float)fp_pop_impl(g_st, &g_fp_top));
-            cp_call(sub_0046B770, 0x00485723u);
+            cp_calln(0x0046B770u, sub_0046B770, 0x00485723u);
             g_eax = MEM32(g_esp + 0x58), g_ecx = MEM32(g_esp + 0x5C), g_edx = MEM32(g_esp + 0x60);
             MEM32(g_esp + 0x28) = g_eax;
             g_eax = MEM32(g_esp + 0x64);
@@ -1247,7 +1256,7 @@ static int hle_4856a0(void)
                 rf_push(g_eax);
                 g_ecx = g_esp + 0x20;
                 rf_push(g_ecx);
-                cp_call(sub_0046B880, 0x00485768u);
+                cp_calln(0x0046B880u, sub_0046B880, 0x00485768u);
                 g_edx = MEM32(g_esp + 0x7C);
                 g_eax = 0u - MEM32(g_edx);
                 rf_push(g_eax);
@@ -1255,7 +1264,7 @@ static int hle_4856a0(void)
                 rf_push(g_ecx);
                 g_edx = g_esp + 0x2C;
                 rf_push(g_edx);
-                cp_call(sub_0046B820, 0x00485780u);
+                cp_calln(0x0046B820u, sub_0046B820, 0x00485780u);
                 flags_add(g_esp, 0x18), g_esp += 0x18;
             }
             cp_dev0(0x50B114u, 0x90, 1, 0x0048578Bu, 0x00485791u);
@@ -1263,7 +1272,7 @@ static int hle_4856a0(void)
             rf_push(g_eax);
             g_edx = g_esp + 0x1C;
             rf_push(g_edx);
-            cp_call(sub_0046B670, 0x0048579Fu);
+            cp_calln(0x0046B670u, sub_0046B670, 0x0048579Fu);
             hle_put_f32(g_esp + 0x7C, (float)fp_pop_impl(g_st, &g_fp_top));
             g_eax = MEM32(g_esi + 0x24);
             flags_add(g_esp, 8), g_esp += 8;
@@ -1288,7 +1297,7 @@ static int hle_4856a0(void)
             g_edx = g_esp + 0x2C;
             rf_push(g_ebx), rf_push(g_edx);
             MEM32(g_esp + 0x40) = g_eax;
-            cp_call(sub_0046B730, 0x004857EDu);
+            cp_calln(0x0046B730u, sub_0046B730, 0x004857EDu);
             g_ecx = MEM32(g_esp + 0x38), g_eax = MEM32(g_esp + 0x34), g_edx = MEM32(g_esp + 0x3C);
             MEM32(g_esp + 0x68) = g_ecx;
             MEM32(g_esp + 0x64) = g_eax;
@@ -1297,14 +1306,14 @@ static int hle_4856a0(void)
             rf_push(g_ecx);
             MEM32(g_esp + 0x70) = g_edx;
             MEM32(g_esp + 0x74) = g_eax;
-            cp_call(sub_0046B7A0, 0x00485817u);
+            cp_calln(0x0046B7A0u, sub_0046B7A0, 0x00485817u);
             hle_put_f32(g_esp + 0x20, (float)fp_pop_impl(g_st, &g_fp_top));
             g_edx = MEM32(0x50B110u);
             g_eax = MEM32(g_edx + 0x564Cu);
             g_ecx = g_eax;
             rf_push(g_ecx);
             MEM32(g_esp + 0x28) = g_eax;
-            cp_call(sub_0046B5A0, 0x00485833u);
+            cp_calln(0x0046B5A0u, sub_0046B5A0, 0x00485833u);
             g_st[0] *= (double)hle_f32(g_esp + 0x24);
             flags_add(g_esp, 0x14), g_esp += 0x14;
             hle_put_f32(g_esp + 0x10, (float)fp_pop_impl(g_st, &g_fp_top));
@@ -1339,7 +1348,7 @@ static int hle_4856a0(void)
                 g_ecx = g_esi;
                 hle_touch(g_esi + 0x18, 4);
                 MEM32(g_esi + 0x18) = g_edx;
-                cp_call(sub_00485920, 0x0048589Au);
+                cp_calln(0x00485920u, sub_00485920, 0x0048589Au);
                 g_eax = MEM32(g_esi + 0x24);
                 hle_flags_test(g_eax);
                 if (!g_eax) {
@@ -1347,7 +1356,7 @@ static int hle_4856a0(void)
                     g_eax = MEM32(g_esp + 0x78);
                     rf_push(g_edx), rf_push(2), rf_push(g_eax), rf_push(g_ebx), rf_push(g_ebp);
                     g_ecx = g_esi;
-                    cp_call(sub_00485920, 0x004858B6u);
+                    cp_calln(0x00485920u, sub_00485920, 0x004858B6u);
                 }
             }
             g_ecx = MEM32(g_edi + 0x60);
@@ -1363,7 +1372,7 @@ static int hle_4856a0(void)
                 g_ecx = MEM32(g_esp + 0x78);
                 rf_push(g_eax), rf_push(g_ecx);
                 g_ecx = g_esi;
-                cp_call(sub_004856A0, 0x004858E4u);
+                cp_calln(0x004856A0u, sub_004856A0, 0x004858E4u);
             }
             cp_dev0(0x50B114u, 0x98, 2, 0x004858ECu, 0x004858F2u);
             hle_flags_test(g_ebx);

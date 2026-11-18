@@ -142,6 +142,7 @@ static void dev_f250(uint32_t sp)
 
 /* the method at guest address va run natively, its return slot at sp (holding
  * RECOMP_RETADDR); 1 done (esp after its ret), 0 not one of these (nothing touched) */
+HLE_MOD_AT(gl_any_at, sr2_hle_MGameGL)
 static int gl_method_at(uint32_t va, uint32_t sp)
 {
     const uint32_t B = BASE_MGameGL;
@@ -165,7 +166,7 @@ static int gl_method_at(uint32_t va, uint32_t sp)
         g_esp = sp;
         return hle_3a80();                      /* sr2-patcher's projection (widescreen.c); declines as it does */
     } else
-        return 0;
+        return gl_any_at(va, sp);               /* any other routine of the module (2026-11-18) */
     return 1;
 }
 
@@ -479,6 +480,10 @@ static void d3d_method_at(uint32_t s, uint32_t slot)
     const uint32_t dev = MEM32(BASE_MGameGL + 0x1274Cu), vt = MEM32(dev);
     MEM32(s - 4) = RECOMP_RETADDR;
     g_eax = dev, g_edx = vt, g_esp = s - 4;
+#ifdef SR2_HLE_DIRECT
+    if (sr2_hle_d3d_method_at && sr2_hle_d3d_method_at(MEM32(vt + slot), s - 4))
+        return;                                 /* MGameD3D's routine, without its lifted entry */
+#endif
     recomp_func_t fn = 0;
     RECOMP_RESOLVE(MEM32(vt + slot), fn);
     const uint32_t caller = g_cur_func;

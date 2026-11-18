@@ -6,23 +6,13 @@
  * translation unit per module, never compiled alone. */
 
 /* a method of MGameGL's device: eax the device, ecx its vtable, the arguments and the device pushed */
-static void sw_dev(wf_regs *r, uint32_t slot, uint32_t site)
+static inline __attribute__((always_inline)) void sw_dev(wf_regs *r, uint32_t slot, uint32_t site)
 {
-    const uint32_t dev = r->eax, va = MEM32(MEM32(dev) + slot);
-    MEM32(r->esp - 4) = RECOMP_RETADDR;
-#ifdef SR2_HLE_DIRECT
-    wf_out(r);
-    g_esp = r->esp - 4;
-    if (sr2_hle_gl_method_at && sr2_hle_gl_method_at(va, r->esp - 4)) {
-        wf_in(r);
-        return;
-    }
-#endif
-    wf_call(r, icall_must(va, site), site);
+    wf_callva(r, MEM32(MEM32(r->eax) + slot), site, site);    /* natively when it is one (nat_at) */
 }
 
 /* the section s's entry e (12 bytes) appended to bucket list b's chain (its +4, then each +8) */
-static void sw_append(wf_regs *r, uint32_t b, uint32_t e)
+static inline __attribute__((always_inline)) void sw_append(wf_regs *r, uint32_t b, uint32_t e)
 {
     r->eax = b;
     r->ecx = MEM32(b + 4);
@@ -41,7 +31,7 @@ static void sw_append(wf_regs *r, uint32_t b, uint32_t e)
 }
 
 /* the distance d (st0 dropped) kept in the list at 0x54de44 (its count at 0x5534fc) */
-static void sw_keep(uint32_t a)
+static inline __attribute__((always_inline)) void sw_keep(uint32_t a)
 {
     const uint32_t n = MEM32(0x5534FCu);
     hle_touch(0x54DE44u + 4u * n, 4), hle_touch(0x5534FCu, 4);
@@ -51,7 +41,7 @@ static void sw_keep(uint32_t a)
 }
 
 /* fld a; fcomp b; fnstsw ax: the window pushed and popped as the lifted code does */
-static uint32_t sw_fcomp(uint32_t eax, double a, double b)
+static inline __attribute__((always_inline)) uint32_t sw_fcomp(uint32_t eax, double a, double b)
 {
     wf_fld(a);
     fp_pop_impl(g_st, &g_fp_top);
@@ -73,7 +63,24 @@ static int hle_47bb00(void)
     return 1;
 }
 
-static void sw_walk(wf_regs *r)
+static void sw_walk_body(wf_regs *r);
+
+/* the walk with the registers in a local of its own: the structure passed down the recursion
+ * escapes, and every guest store would make the compiler reload its fields (2026-11-18) */
+static void sw_walk(wf_regs *rp)
+{
+    wf_regs r = *rp;
+    sw_walk_body(&r);
+    *rp = r;
+}
+static inline __attribute__((always_inline)) void sw_walk_sub(wf_regs *r)
+{
+    wf_regs t = *r;                             /* the caller's registers do not escape */
+    sw_walk(&t);
+    *r = t;
+}
+
+static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
 {
     const uint32_t sp = r->esp;
     const uint32_t S = MEM32(sp + 4), depth = MEM32(sp + 8);
@@ -162,7 +169,7 @@ static void sw_walk(wf_regs *r)
         g_esp = r->esp - 4;
         if (!hle_47c050()) {
             g_esp = r->esp;
-            call_at(r->esp, sub_0047C050);
+            call_atn(r->esp, 0x0047C050u, sub_0047C050);
         }
         wf_in(r);
         /* in the depth range: the view depth z = [0x5530e8] against the scene's far +0x22f0 */
@@ -278,7 +285,7 @@ children:
             r->ecx = r->edi;
             MEM32(r->esp - 4) = RECOMP_RETADDR;
             r->esp -= 4;
-            sw_walk(r);
+            sw_walk_sub(r);
         }
         r->eax = MEM32(S + 0xC);
         r->esi++;

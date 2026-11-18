@@ -101,6 +101,10 @@ and the large shims reloading g_mem_base after each guest store. Plan (a2.1-a2.4
 the small routines inlined in the larger HLE routines, NEON where it pays: TODO.md; the
 ae9e42d3 skip-set bench is still worth running, but a package with (a2.1)-(a2.4) first is better.
 The Vita's performance notes moved to platform/vita/docs/performance-facts.md (owner, 2026-11-18).
+2026-11-18 evening: (a2.1)-(a2.4) done and checked (TODO.md NEXT 0). Built, not yet on the card:
+build/vita_pkg/sr2_diag.vpk 5fb936d8 (--diagnostics --fast-inaccuracy --bench; copy
+platform/vita/hle_skip.txt to ux0:data/sr2/port/): bench champ10_1 against run67 (12.36 ms) and run65
+(12.05 ms), then the hle_skip sets on it.
 
 2026-11-16: sr2_diag.vpk afd50fe9 (memcmp in place: run66, no gain, the change removed). The card
 still holds sr2_bench_skip.vpk, _skip2, _skip3 (superseded, to delete). Runs 61-66:
@@ -113,6 +117,10 @@ options.txt: no ieee_fp line. The card's earlier bench results: traces/vita_card
 
 ## What not to re-propose
 
+- Reading g_mem_base in native code through a const noinline function (2026-11-18): the compiler
+  calls it again on every branch (0x46b670: 6 calls where it had 3 loads). A one-instruction asm
+  with no memory input does it (hle_helpers.h). And converting the large shims' guest registers to
+  locals: counted, 10-70 µs a frame at most (performance-facts.md §4h).
 - A Game HLE routine whose native code writes memory outside the stack without `hle_touch` before
   each write: the check's lifted run starts from the native run's writes. exe 0x47bb00 (2026-11-16,
   no touch) appended its draw-chain entries twice, a chain looped, the check build left at step 1418

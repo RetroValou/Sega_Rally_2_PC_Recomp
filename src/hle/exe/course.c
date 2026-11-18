@@ -190,7 +190,7 @@ static int hle_46cef0(void)
             rf_push(g_edi);
             g_ecx = g_esi;
             RECOMP_CALL_SITE(0x0046CF0Cu);
-            rf_call(sub_0046D8F0);
+            call_atn(g_esp, 0x0046D8F0u, sub_0046D8F0);
             g_edi = rf_pop();
             g_esi = rf_pop();
             g_esp += 8;
@@ -386,7 +386,7 @@ static int hle_47b470(void)
                 rf_push(g_eax);
                 g_ecx = g_esi;
                 RECOMP_CALL_SITE(0x0047B4A4u);
-                rf_call(sub_0047B510);
+                call_atn(g_esp, 0x0047B510u, sub_0047B510);
                 MEM32(g_edi + 8) = g_ebx;
             }
             MEM32(g_esi + 4) = g_ebx;           /* 0x47b4ac */
@@ -395,7 +395,7 @@ static int hle_47b470(void)
         flags_cmp(g_ecx, g_ebx);
         if (g_ecx) {
             RECOMP_CALL_SITE(0x0047B4B6u);
-            rf_call(sub_0045DE70);
+            call_atn(g_esp, 0x0045DE70u, sub_0045DE70);
             g_ecx = MEM32(g_esi + 4);
             flags_cmp(g_ecx, g_ebx);
             if (g_ecx) {
@@ -560,7 +560,7 @@ static int hle_47bdb0(void)
     rf_push(g_ebx);
     g_ecx = g_esi;
     RECOMP_CALL_SITE(0x0047BEACu);
-    rf_call(sub_00485210);
+    call_atn(g_esp, 0x00485210u, sub_00485210);
     g_ecx = MEM32(g_esi + 0x20);
     rf_push(g_eax);
     g_eax = MEM32(g_esp + 0x18);                /* v */
@@ -570,7 +570,7 @@ static int hle_47bdb0(void)
     rf_push(g_ecx);
     g_ecx = g_esi;
     RECOMP_CALL_SITE(0x0047BEBFu);
-    rf_call(sub_0047BB00);
+    call_atn(g_esp, 0x0047BB00u, sub_0047BB00);
     g_edi = rf_pop();
     g_ebp = rf_pop();
     g_ebx = rf_pop();
@@ -647,7 +647,7 @@ static int hle_47b8b0(void)
     rf_push(g_eax);
     g_ecx = g_edi;
     RECOMP_CALL_SITE(0x0047B8D4u);
-    rf_call(sub_00485210);                      /* the sections' mask for this mode */
+    call_atn(g_esp, 0x00485210u, sub_00485210);                      /* the sections' mask for this mode */
     g_esi = g_ebp + 0x18;
     MEM32(S + 0x18) = g_eax;
     MEM32(S + 0x10) = g_esi;
@@ -682,7 +682,7 @@ static int hle_47b8b0(void)
         g_eax = S + 0x1C;
         rf_push(g_eax);
         RECOMP_CALL_SITE(0x0047B92Cu);
-        rf_call(sub_0046B7A0);                  /* |point|, in st0 */
+        call_atn(g_esp, 0x0046B7A0u, sub_0046B7A0);                  /* |point|, in st0 */
         {
             const double r = (double)hle_f32(S + 0x28);
             g_eax = fnstsw_ax(g_eax, g_st[0], r);   /* fcom */
@@ -714,7 +714,7 @@ static int hle_47b8b0(void)
         rf_push(g_eax);
         g_ecx = g_edi;
         RECOMP_CALL_SITE(0x0047B96Bu);
-        rf_call(sub_0047C050);
+        call_atn(g_esp, 0x0047C050u, sub_0047C050);
         /* the section's lateral offset (lane 0) against the scene's +0x22f0, radius included */
         int lateral_in;
         {

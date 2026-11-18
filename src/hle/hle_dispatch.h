@@ -44,6 +44,28 @@ static inline int hle_trace_only(uint32_t va)
     return 0;
 }
 
+/* A DLL's routine called by its address where the module is now (a method's address read from a
+ * vtable), from native code of another module: va translated to the lift's own address, the
+ * dispatcher called as the lifted entry would call it (sp the return slot, written; esp put
+ * back when it declines). Saves the lifted entry (its nine-register frame) and the lookup.
+ * 1 done, 0 not one of its routines (the caller then calls the lifted function). */
+#if !defined(SR2_HLE_MODULE_exe)
+extern uint32_t mod_base, mod_pref, mod_size;  /* platform/common/module_glue.c */
+#define HLE_MOD_AT(fn, name)                                                    \
+    static __attribute__((unused)) int fn(uint32_t va, uint32_t sp)                                   \
+    {                                                                           \
+        const uint32_t o = va - mod_base;                                       \
+        if (o >= mod_size)                                                      \
+            return 0;                                                           \
+        const uint32_t e = g_esp;                                               \
+        g_esp = sp;                                                             \
+        if (name(o + mod_pref))                                                 \
+            return 1;                                                           \
+        g_esp = e;                                                              \
+        return 0;                                                               \
+    }
+#endif
+
 #ifndef SR2_GAME_HLE_CHECK
 /* a routine names the memory it writes outside the stack before writing it
  * (the check puts it back and compares it); nothing in a normal build */
@@ -67,11 +89,20 @@ static int hle_skipped(uint32_t va, const char *module)
     }
     return 0;
 }
+/* what a module does once its slots are made (MGameD3D: publish its calls by address) */
+#ifndef HLE_ON_MADE
+#define HLE_ON_MADE() ((void)0)
+#endif
 /* the slots are made at the first call, not by a constructor: SR2_HLE_SKIP can then be set by
- * the platform's main (the PS Vita's hle_skip_set option, platform/vita/main.c) */
+ * the platform's main (the PS Vita's hle_skip_set option, platform/vita/main.c). That first call
+ * goes out of line (noinline, cold): compiled into the dispatcher, its getenv and strtoul made
+ * every call save and restore nine registers (the Vita's objects, 2026-11-18,
+ * platform/vita/docs/performance-facts.md §4h); the hot path is now a hash and a tail jump. */
 #define HLE_DISPATCH(name, module)                                              \
     static const hle_entry *hle_slot_[256];                                     \
-    static void hle_slots_make_(void)                                           \
+    static int hle_made_;                                                       \
+    int name(uint32_t va);                                                      \
+    static __attribute__((noinline, cold)) int hle_first_(uint32_t va)          \
     {                                                                           \
         for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0]; i++) { \
             if (hle_skipped(hle_table[i].va, module))                           \
@@ -81,12 +112,14 @@ static int hle_skipped(uint32_t va, const char *module)
                 k = (k + 1) & 255;                                              \
             hle_slot_[k] = &hle_table[i];                                       \
         }                                                                       \
+        hle_made_ = 1;                                                          \
+        HLE_ON_MADE();                                                          \
+        return name(va);                                                        \
     }                                                                           \
     int name(uint32_t va)                                                       \
     {                                                                           \
-        static int made_;                                                       \
-        if (__builtin_expect(!made_, 0))                                        \
-            made_ = 1, hle_slots_make_();                                       \
+        if (__builtin_expect(!hle_made_, 0))                                    \
+            return hle_first_(va);                                              \
         for (uint32_t k = HLE_SLOT(va); hle_slot_[k]; k = (k + 1) & 255)        \
             if (hle_slot_[k]->va == va)                                         \
                 return hle_slot_[k]->native();                                  \

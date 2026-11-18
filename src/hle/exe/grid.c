@@ -404,7 +404,7 @@ static int hle_454500(void)
         flags_cmp(mode, mode == 5 ? 5 : 6);
         MEM32(S - 4) = mode == 5 ? index : MEM32(0x4D6E08u);
         g_eax = mode, g_ecx = MEM32(0x4E67E4u);
-        call_at(S - 4, sub_00411690);
+        call_atn(S - 4, 0x00411690u, sub_00411690);
         org = g_eax;
     } else {
         flags_cmp(mode, 6);
@@ -413,7 +413,7 @@ static int hle_454500(void)
     }
     MEM32(S - 4) = org, MEM32(S - 8) = S + 0xc;
     g_eax = S + 0xc, g_ecx = obj;
-    call_at(S - 8, sub_004544C0);
+    call_atn(S - 8, 0x004544C0u, sub_004544C0);
     /* plus the index's offset (0x46b6f0 inline) */
     g_edi = index << 4;
     const uint32_t off = g_edi + obj + 0x38;
@@ -447,7 +447,7 @@ static int hle_454500(void)
         flags_add(edi, items);
         if (!(ebx > 1 && place_fast(S + 0x6c, items + edi, S + 0xc)) && !hle_454360()) {
             g_esp = S - 0xc;
-            call_at(S - 0xc, sub_00454360);
+            call_atn(S - 0xc, 0x00454360u, sub_00454360);
         }
         g_esp = S;
         /* the point plus the origin (0x46b6f0 inline) into S+0x1c */
@@ -618,12 +618,12 @@ static int hle_4547b0(void)
     g_esi = old, g_edi = 0, g_edx = idx * 3u, g_ecx = 1, g_eax = mode;
     if (mode == 8 || mode == 9) {
         MEM32(a22c) = 1;
-        call_at(L, sub_00453C00);
+        call_atn(L, 0x00453C00u, sub_00453C00);
         if (g_eax) {
             const uint32_t pt = (idx << 4) + obj + 0x38;
             g_ecx = idx << 4, g_edx = pt;
             MEM32(L - 4) = pt;
-            call_at(L - 4, sub_00454C20);
+            call_atn(L - 4, 0x00454C20u, sub_00454C20);
             g_esp = L;
             MEM32(tab) = g_eax;
             if (g_eax) {
@@ -636,7 +636,7 @@ static int hle_4547b0(void)
         MEM32(L - 4) = a3, MEM32(L - 8) = L + 0x10;
         g_ecx = obj, g_edx = L + 0x10;
         MEM32(a22c) = 0;
-        call_at(L - 8, sub_004544C0);
+        call_atn(L - 8, 0x004544C0u, sub_004544C0);
         const uint32_t pt = (idx << 4) + obj + 0x38;
         MEM32(L - 4) = pt, MEM32(L - 8) = L + 0x10, MEM32(L - 0xc) = L + 0x10, MEM32(L - 0x10) = RECOMP_RETADDR;
         vec3_at(L - 0x10, 0);                   /* the origin plus the index's point (0x46b6f0) */
@@ -717,7 +717,7 @@ static int hle_4547b0(void)
                 g_esp = L - 0x10;
                 if (!(n > 1 && place_fast(L + 0x40, esi, L + 0x10)) && !hle_454360()) {
                     g_esp = L - 0xc;
-                    call_at(L - 0xc, sub_00454360);
+                    call_atn(L - 0xc, 0x00454360u, sub_00454360);
                 }
                 g_esp = L;
                 /* out plus the origin (0x46b6f0) at L+0x20, then into the slot */

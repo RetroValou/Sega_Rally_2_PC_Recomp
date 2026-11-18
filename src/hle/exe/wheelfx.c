@@ -12,24 +12,24 @@ typedef struct {
     uint32_t eax, ecx, edx, ebx, ebp, esi, edi, esp;
 } wf_regs;
 
-static void wf_out(const wf_regs *r)
+static inline __attribute__((always_inline)) void wf_out(const wf_regs *r)
 {
     g_eax = r->eax, g_ecx = r->ecx, g_edx = r->edx, g_ebx = r->ebx;
     g_ebp = r->ebp, g_esi = r->esi, g_edi = r->edi;
 }
-static void wf_in(wf_regs *r)
+static inline __attribute__((always_inline)) void wf_in(wf_regs *r)
 {
     r->eax = g_eax, r->ecx = g_ecx, r->edx = g_edx, r->ebx = g_ebx;
     r->ebp = g_ebp, r->esi = g_esi, r->edi = g_edi, r->esp = g_esp;
 }
-static inline void wf_push(wf_regs *r, uint32_t v)
+static inline __attribute__((always_inline)) void wf_push(wf_regs *r, uint32_t v)
 {
     r->esp -= 4;
     MEM32(r->esp) = v;
 }
 
 /* a call from esp as it stands (its arguments pushed), to a lifted function or a method */
-static void wf_call(wf_regs *r, recomp_func_t fn, uint32_t site)
+static inline __attribute__((always_inline)) void wf_call(wf_regs *r, recomp_func_t fn, uint32_t site)
 {
     RECOMP_CALL_SITE(site);
     (void)site;
@@ -37,8 +37,18 @@ static void wf_call(wf_regs *r, recomp_func_t fn, uint32_t site)
     call_at(r->esp, fn);
     wf_in(r);
 }
+/* a call to the address va (a method read from a vtable): its native routine when it is one
+ * (exe_shim.h nat_at), else the lifted function */
+static inline __attribute__((always_inline)) void wf_callva(wf_regs *r, uint32_t va, uint32_t isite, uint32_t site)
+{
+    RECOMP_CALL_SITE(site);
+    (void)site;
+    wf_out(r);
+    call_va(r->esp, va, isite);
+    wf_in(r);
+}
 /* a method of the car (ecx the car, the vtable in `vt`: 0 eax, 1 edx), its arguments pushed */
-static void wf_method(wf_regs *r, uint32_t slot, int vt, uint32_t site)
+static inline __attribute__((always_inline)) void wf_method(wf_regs *r, uint32_t slot, int vt, uint32_t site)
 {
     const uint32_t v = MEM32(r->esi);
     if (vt)
@@ -50,7 +60,7 @@ static void wf_method(wf_regs *r, uint32_t slot, int vt, uint32_t site)
 }
 /* a native vector helper called as the lifted code calls it: its return slot written, it returns
  * to the slot's address + 4 */
-static void wf_native(wf_regs *r, int (*fn)(void))
+static inline __attribute__((always_inline)) void wf_native(wf_regs *r, int (*fn)(void))
 {
     MEM32(r->esp - 4) = RECOMP_RETADDR;
     wf_out(r);
@@ -59,7 +69,7 @@ static void wf_native(wf_regs *r, int (*fn)(void))
     wf_in(r);
 }
 /* three pointer arguments pushed (c first), then the helper */
-static void wf_native3(wf_regs *r, int (*fn)(void), uint32_t a, uint32_t b, uint32_t c)
+static inline __attribute__((always_inline)) void wf_native3(wf_regs *r, int (*fn)(void), uint32_t a, uint32_t b, uint32_t c)
 {
     wf_push(r, c), wf_push(r, b), wf_push(r, a);
     wf_native(r, fn);
@@ -75,7 +85,7 @@ static inline void wf_fstp(uint32_t a)
 }
 
 /* fld [a]; fcomp [k]; fnstsw ax: ah's C0 and C3 */
-static uint32_t wf_fcomp(wf_regs *r, uint32_t a, uint32_t k)
+static inline __attribute__((always_inline)) uint32_t wf_fcomp(wf_regs *r, uint32_t a, uint32_t k)
 {
     wf_fld(hle_f(a));
     const double s = g_st[0];
@@ -87,7 +97,7 @@ static uint32_t wf_fcomp(wf_regs *r, uint32_t a, uint32_t k)
 /* the count of puffs: 1 when the car's facing [F+0x10] is above the limit at 0x495694, else half
  * the count (rounded toward zero, eax and edx as cdq/sub/sar leave them); the check is made only
  * when the race block's byte +0x44 has bit 2 */
-static void wf_halve(wf_regs *r, uint32_t F)
+static inline __attribute__((always_inline)) void wf_halve(wf_regs *r, uint32_t F)
 {
     if (!(MEM8(MEM32(0x50B108u) + 0x44) & 4)) {
         r->edx = MEM32(0x50B108u);
@@ -107,7 +117,7 @@ static void wf_halve(wf_regs *r, uint32_t F)
 
 /* the puffs along the wheel's way: ebp times, the point F+0x3c moved by the step F+0x4c (0x46b6f0),
  * then the car's +0xd4 (wheel, point, w) */
-static void wf_puffs(wf_regs *r, uint32_t F, int w_from_frame)
+static inline __attribute__((always_inline)) void wf_puffs(wf_regs *r, uint32_t F, int w_from_frame)
 {
     do {
         wf_native3(r, hle_46b6f0, F + 0x3C, F + 0x3C, F + 0x4C);
@@ -125,7 +135,7 @@ static void wf_puffs(wf_regs *r, uint32_t F, int w_from_frame)
         wf_push(r, p);
         wf_push(r, r->edi);
         r->ecx = r->esi;
-        wf_call(r, icall_must(MEM32(r->eax + 0xD4), 0x44A3E8u), w_from_frame ? 0x44A3E8u : 0x44A4A0u);
+        wf_callva(r, MEM32(r->eax + 0xD4), 0x44A3E8u, w_from_frame ? 0x44A3E8u : 0x44A4A0u);
         r->ebp--;
     } while (r->ebp);
 }
@@ -157,13 +167,13 @@ static int hle_449db0(void)
         r.eax = MEM32(self + 0x178);
         r.edi = MEM32(r.eax);
         r.edx = MEM32(r.edi), r.ecx = r.edi;
-        wf_call(&r, icall_must(MEM32(r.edx + 0x14), 0x449E8Cu), 0x449E8Cu);
+        wf_callva(&r, MEM32(r.edx + 0x14), 0x449E8Cu, 0x449E8Cu);
         const uint32_t P1 = r.eax;
         r.ebx = MEM32(P1);
         MEM32(r.esp + 0x30) = MEM32(P1 + 4), MEM32(r.esp + 0x34) = MEM32(P1 + 8), MEM32(r.esp + 0x38) = MEM32(P1 + 0xC);
         r.eax = MEM32(P1 + 0xC);
         r.edx = MEM32(r.edi), r.ecx = r.edi;
-        wf_call(&r, icall_must(MEM32(r.edx + 0x10), 0x449EAAu), 0x449EAAu);
+        wf_callva(&r, MEM32(r.edx + 0x10), 0x449EAAu, 0x449EAAu);
         const uint32_t P2 = r.eax;
         r.ebp = MEM32(P2), r.edi = MEM32(P2 + 4);
         const uint32_t E = r.esp;               /* F, the methods taking no argument */
@@ -371,7 +381,7 @@ static int hle_449db0(void)
                     r.eax = MEM32(self);
                     wf_push(&r, r.ecx), wf_push(&r, r.edx), wf_push(&r, r.edi);
                     r.ecx = self;
-                    wf_call(&r, icall_must(MEM32(r.eax + 0xD4), 0x44A3B8u), 0x44A3B8u);
+                    wf_callva(&r, MEM32(r.eax + 0xD4), 0x44A3B8u, 0x44A3B8u);
                     if ((int32_t)r.ebp > 0) {
                         wf_puffs(&r, r.esp, 1);
                         wf_push(&r, r.ebx);
@@ -383,7 +393,7 @@ static int hle_449db0(void)
                     r.eax = MEM32(self);
                     wf_push(&r, r.ecx), wf_push(&r, r.edx), wf_push(&r, r.edi);
                     r.ecx = self;
-                    wf_call(&r, icall_must(MEM32(r.eax + 0xD4), 0x44A410u), 0x44A410u);
+                    wf_callva(&r, MEM32(r.eax + 0xD4), 0x44A410u, 0x44A410u);
                 }
                 wf_push(&r, r.ebx);
                 wf_method(&r, 0xE4, 0, 0x44A41Bu);
@@ -402,7 +412,7 @@ static int hle_449db0(void)
                 r.eax = r.esp + 0x40;           /* the point F+0x3c */
                 wf_push(&r, r.eax), wf_push(&r, r.edi);
                 r.ecx = self;
-                wf_call(&r, icall_must(MEM32(r.edx + 0xD4), 0x44A4B7u), 0x44A4B7u);
+                wf_callva(&r, MEM32(r.edx + 0xD4), 0x44A4B7u, 0x44A4B7u);
             }
             if (r.ebx == 7) {
                 wf_push(&r, r.ebx);

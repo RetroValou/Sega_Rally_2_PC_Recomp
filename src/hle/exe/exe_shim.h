@@ -13,10 +13,18 @@ int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
 int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
 int (*sr2_hle_e30_defer)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
 int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
+int (*sr2_hle_d3d_method_at)(uint32_t va, uint32_t sp);
 #endif
 
 static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */
 {
+#ifdef RECOMP_LOOKUP_INLINE
+    /* the lift's own inline cache (4 096 slots, PCR-38): one kept target missed on every call
+     * of a routine that alternates methods (wheelfx, cardraw; performance-facts.md §4h) */
+    recomp_func_t r_;
+    RECOMP_RESOLVE(va, r_);
+    return r_;
+#endif
     static uint32_t c_va, c_gen;
     static recomp_func_t c_fn;
     if (c_fn && c_va == va && c_gen == sr2_modules_gen)
@@ -42,6 +50,58 @@ static void call_at(uint32_t sp, recomp_func_t fn)
     g_cur_func = caller;
 }
 
+/* A guest call to the address va from native code, its return slot R written: the routine run
+ * natively straight away when va is one (the exe's own, through its dispatcher; MGameGL's and
+ * MGameD3D's methods, through what their modules publish), as the lifted entry would run it,
+ * without that entry (its frame of nine registers) and the lookup (2026-11-18,
+ * performance-facts.md §4h). 1 done; 0 not run, nothing changed. */
+static inline int nat_at(uint32_t R, uint32_t va)
+{
+    const uint32_t caller = g_cur_func;
+    if (va - 0x400000u < 0x240000u) {             /* the exe's image */
+        const uint32_t e = g_esp;
+        g_esp = R;
+        if (sr2_hle_exe(va)) {
+            g_cur_func = caller;
+            return 1;
+        }
+        g_esp = e;
+        return 0;
+    }
+#ifdef SR2_HLE_DIRECT
+    if ((sr2_hle_gl_method_at && sr2_hle_gl_method_at(va, R)) ||
+        (sr2_hle_d3d_method_at && sr2_hle_d3d_method_at(va, R))) {
+        g_cur_func = caller;
+        return 1;
+    }
+#endif
+    return 0;
+}
+
+static recomp_func_t icall_must(uint32_t va, uint32_t site);
+
+/* call rel32 from sp to va: an exe routine run natively (game_hle.h's list, folded away when va
+ * is a constant and not one) goes to its native code without the lifted entry; else, or when it
+ * declines or is left out (SR2_HLE_SKIP), the lifted function */
+static inline __attribute__((always_inline)) void call_atn(uint32_t sp, uint32_t va, recomp_func_t fn)
+{
+    if (SR2_HLE_LIST(va)) {
+        MEM32(sp - 4) = RECOMP_RETADDR;
+        if (nat_at(sp - 4, va))
+            return;
+    }
+    call_at(sp, fn);
+}
+
+/* call [va] from sp (its arguments below sp, the return slot at sp - 4): natively when it can be */
+static void call_va(uint32_t sp, uint32_t va, uint32_t site)
+{
+    MEM32(sp - 4) = RECOMP_RETADDR;
+    if (nat_at(sp - 4, va))
+        return;
+    call_at(sp, icall_must(va, site));
+}
+
 /* exe:0x46b6f0 / 0x46b730 (out, a, b): out = a + b / a - b, three floats in
  * SSE (movss, addss/subss), all three computed before any store; xmm0-2 the
  * results (upper lanes zero), eax/ecx/edx the three pointers. `sp` holds the
@@ -65,6 +125,9 @@ static void vec3_at(uint32_t sp, int sub)
  * stay as they are (sr2_modules_gen): 0x454500 calls ten methods */
 static recomp_func_t icall_fn4(uint32_t va)
 {
+#ifdef RECOMP_LOOKUP_INLINE
+    return icall_fn(va);
+#endif
     static uint32_t c_va[16], c_gen[16];
     static recomp_func_t c_fn[16];
     const unsigned k = (va >> 2) & 15;
@@ -103,6 +166,9 @@ static inline void flags_cmp(uint32_t a, uint32_t b)
  * by the caller */
 static inline void gcall(uint32_t sp, uint32_t va)
 {
+    MEM32(sp - 4) = RECOMP_RETADDR;
+    if (nat_at(sp - 4, va))
+        return;
     call_at(sp, icall_fn4(va));
 }
 
@@ -177,19 +243,6 @@ static recomp_func_t icall_must(uint32_t va, uint32_t site)
  * device.c runs natively (the same machine after it), else the lifted function */
 static void dev_call(uint32_t va, uint32_t site)
 {
-#ifdef SR2_HLE_DIRECT
-    if (sr2_hle_gl_method_at) {
-        const uint32_t caller = g_cur_func;
-        MEM32(g_esp - 4) = RECOMP_RETADDR;
-        if (sr2_hle_gl_method_at(va, g_esp - 4)) {
-            static int told;
-            if (!told++)
-                fprintf(stderr, "[hle] exe: the 3D device's small methods run natively (MGameGL/device.c)\n");
-            g_cur_func = caller;
-            return;
-        }
-    }
-#endif
-    call_at(g_esp, icall_must(va, site));
+    call_va(g_esp, va, site);
 }
 #endif

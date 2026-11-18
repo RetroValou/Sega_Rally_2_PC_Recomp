@@ -208,7 +208,7 @@ static int hle_418b00(void)
     rf_push(g_edx);
     g_ecx = g_ebp;
     RECOMP_CALL_SITE(0x00418B1Eu);
-    rf_call(sub_00418EB0);
+    call_atn(g_esp, 0x00418EB0u, sub_00418EB0);
     g_ecx = MEM32(RACE);
     g_eax = MEM32(g_ecx + 0xFC);
     g_esi = 0;
@@ -287,7 +287,7 @@ static int hle_418b00(void)
             rf_push16_from(g_eax);
             g_ecx = g_edi;
             RECOMP_CALL_SITE(0x00418C2Du);
-            rf_call(sub_0047D340);
+            call_atn(g_esp, 0x0047D340u, sub_0047D340);
             hle_flags_test(g_eax);
             if (!g_eax)
                 goto next_player;
@@ -305,7 +305,7 @@ static int hle_418b00(void)
     }
     g_ecx = g_ebp;                              /* 0x418c58 */
     RECOMP_CALL_SITE(0x00418C5Au);
-    rf_call(sub_00418F30);
+    call_atn(g_esp, 0x00418F30u, sub_00418F30);
     g_ecx = MEM32(g_ebp + 0x60);
     g_edx = MEM32(g_ecx);
     rf_method(MEM32(g_edx + 0x1C));
@@ -333,7 +333,7 @@ static int hle_418b00(void)
                 rf_push16_from(g_eax);
                 g_ecx = g_esi + 0x24;
                 RECOMP_CALL_SITE(0x00418CC2u);
-                rf_call(sub_0047D340);
+                call_atn(g_esp, 0x0047D340u, sub_0047D340);
                 hle_flags_test(g_eax);
                 skip = g_eax != 0;
             }
@@ -352,7 +352,7 @@ static int hle_418b00(void)
     }
     g_ecx = g_ebp;                              /* 0x418ceb: the tasks, the scene under them */
     RECOMP_CALL_SITE(0x00418CEDu);
-    rf_call(sub_00470FF0);
+    call_atn(g_esp, 0x00470FF0u, sub_00470FF0);
     g_ecx = MEM32(RACE);
     flags_narrow_test8(MEM8(g_ecx + 0x44), 0x90);
     if (!(MEM8(g_ecx + 0x44) & 0x90)) {
@@ -448,12 +448,12 @@ static int hle_418b00(void)
     }
     g_ecx = MEM32(0x4D6900u);                   /* 0x418ddc: the sky */
     RECOMP_CALL_SITE(0x00418DE2u);
-    rf_call(sub_004580A0);
+    call_atn(g_esp, 0x004580A0u, sub_004580A0);
     g_ecx = MEM32(g_esp + 0x58);
     rf_push(g_ecx);
     g_ecx = MEM32(0x4D6A40u);                   /* the scene list */
     RECOMP_CALL_SITE(0x00418DF2u);
-    rf_call(sub_00452570);
+    call_atn(g_esp, 0x00452570u, sub_00452570);
     g_ecx = MEM32(RACE);
     g_eax = MEM32(g_ecx + 0xFC);
     flags_add(g_eax, MEM32(g_ecx + 0xF8));
@@ -497,7 +497,7 @@ static int hle_418b00(void)
     g_ecx = MEM32(0x50B110u);
     rf_push(g_eax);
     RECOMP_CALL_SITE(0x00418E76u);
-    rf_call(sub_0046C210);
+    call_atn(g_esp, 0x0046C210u, sub_0046C210);
     g_edx = MEM32(RACE);
     g_edx = MEM32(g_edx + 0x30);
     g_eax = MEM32(0x50B118u);

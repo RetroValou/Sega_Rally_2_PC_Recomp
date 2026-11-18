@@ -215,7 +215,7 @@ static void sp_verify(uint32_t obj, uint32_t index, uint32_t planes, uint32_t it
 #define P_FPOP() fp_pop_impl(g_st, &g_fp_top)
 #define P_FSTP(a) do { const uint32_t _a = (a); const float _v = (float)P_FPOP(); hle_put_f32(_a, _v); } while (0)
 #define P_FSW(c) (g_eax = (g_eax & 0xFFFF0000u) | ((c) == 2 ? 0x4500u : (c) < 0 ? 0x0100u : (c) == 0 ? 0x4000u : 0u))
-#define P_ICALL(off, site) call_at(g_esp, icall_must(MEM32(MEM32(MEM32(G_MGAMEGL_DEVICE)) + (off)), (site)))
+#define P_ICALL(off, site) call_va(g_esp, MEM32(MEM32(MEM32(G_MGAMEGL_DEVICE)) + (off)), (site))
 static int hle_454cf0(void)
 {
     const uint32_t sp = g_esp;
@@ -524,7 +524,7 @@ sp_done:
                 g_ecx = MEM32(0x50B110u);
                 P_PUSH(0xFFFFFFFFu);
                 RECOMP_CALL_SITE(0x004550AAu);
-                call_at(g_esp, sub_0046BD40);
+                call_atn(g_esp, 0x0046BD40u, sub_0046BD40);
                 static const struct { uint32_t off, n, a1, a2, site; } D2[] = {
                     {0xE8, 1, 1, 0, 0x004550B4u}, {0xF0, 1, 0, 0, 0x004550C4u}, {0xE4, 1, 0, 0, 0x004550D4u},
                     {0x124, 1, 0, 0, 0x004550E4u}};
@@ -537,14 +537,14 @@ sp_done:
                         g_ecx = vt;
                     P_PUSH(D2[k].a1);
                     P_PUSH(g_eax);
-                    call_at(g_esp, icall_must(MEM32(vt + D2[k].off), D2[k].site));
+                    call_va(g_esp, MEM32(vt + D2[k].off), D2[k].site);
                 }
                 g_eax = MEM32(G_MGAMED3D_DEVICE);
                 g_ecx = MEM32(g_eax);
                 P_PUSH(8);
                 P_PUSH(0x1C4u);
                 P_PUSH(g_eax);
-                call_at(g_esp, icall_must(MEM32(g_ecx + 0x94), 0x004550F9u));
+                call_va(g_esp, MEM32(g_ecx + 0x94), 0x004550F9u);
 #ifdef SR2_NATIVE_SPRITES
                 if (spn.pending) {
                     spn.pending = 0;
@@ -558,7 +558,7 @@ sp_done:
                 P_PUSH(g_esi);
                 P_PUSH(g_ecx);
                 P_PUSH(g_eax);
-                call_at(g_esp, icall_must(MEM32(g_edx + 0xB8), 0x0045510Fu));
+                call_va(g_esp, MEM32(g_edx + 0xB8), 0x0045510Fu);
 #ifdef SR2_NATIVE_SPRITES
 sp_drawn:;
 #endif

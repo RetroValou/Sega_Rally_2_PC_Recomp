@@ -268,7 +268,7 @@ static int hle_46cfc0(void)
             MEM32(e - 4) = esi;
             g_ecx = edi;
             RECOMP_CALL_SITE(0x0046D007u);
-            call_at(e - 4, sub_0046D8F0);
+            call_atn(e - 4, 0x0046D8F0u, sub_0046D8F0);
         } else {
 #ifdef SR2_WSET
             /* the item's chain measured (platform/linux/wset.c): SR2_WSET_FRAMES=from:count of this
@@ -303,24 +303,24 @@ static int hle_46cfc0(void)
             MEM32(e - 4) = esi;                 /* push esi; mov ecx, edi; call 0x46cdd0 */
             g_ecx = edi;
             RECOMP_CALL_SITE(0x0046D011u);
-            call_at(e - 4, sub_0046CDD0);
+            call_atn(e - 4, 0x0046CDD0u, sub_0046CDD0);
             const uint32_t obj = MEM32(g_edi + 8), vt = MEM32(obj);  /* push ebp; push eax; call [edx+0x20] */
             e = g_esp;
             MEM32(e - 4) = g_ebp, MEM32(e - 8) = obj;
             g_eax = obj, g_edx = vt;
             RECOMP_CALL_SITE(0x0046D01Bu);
-            call_at(e - 8, icall_must(MEM32(vt + 0x20), 0x0046D018u));
+            call_va(e - 8, MEM32(vt + 0x20), 0x0046D018u);
             e = g_esp;                          /* mov ecx, [esp+0x1c]; push esi; call 0x4810b0 */
             g_ecx = MEM32(e + 0x1C);
             MEM32(e - 4) = g_esi;
             RECOMP_CALL_SITE(0x0046D025u);
-            call_at(e - 4, sub_004810B0);
+            call_atn(e - 4, 0x004810B0u, sub_004810B0);
             const uint32_t edx = MEM32(g_esi), o2 = MEM32(g_edi), vt2 = MEM32(o2);   /* push edx; push eax; call [ecx+0x64] */
             e = g_esp;
             MEM32(e - 4) = edx, MEM32(e - 8) = o2;
             g_edx = edx, g_eax = o2, g_ecx = vt2;
             RECOMP_CALL_SITE(0x0046D030u);
-            call_at(e - 8, icall_must(MEM32(vt2 + 0x64), 0x0046D02Du));
+            call_va(e - 8, MEM32(vt2 + 0x64), 0x0046D02Du);
 #ifdef SR2_LIGHTPROOF
             {
                 extern void sr2_lp_item(uint32_t);
@@ -352,7 +352,7 @@ static int hle_46cfc0(void)
 #endif
     g_ecx = g_edi;                              /* mov ecx, edi; call 0x46cec0 */
     RECOMP_CALL_SITE(0x0046D03Du);
-    call_at(g_esp, sub_0046CEC0);
+    call_atn(g_esp, 0x0046CEC0u, sub_0046CEC0);
     {                                           /* pop esi, ebp, ebx, edi; ret 0xc */
         const uint32_t e = g_esp;
         g_esi = MEM32(e), g_ebp = MEM32(e + 4), g_ebx = MEM32(e + 8), g_edi = MEM32(e + 0xC);

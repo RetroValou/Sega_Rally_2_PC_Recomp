@@ -14,6 +14,7 @@
 
 static uint32_t base, pref, size;
 uint32_t mod_base;                      /* BASE_<module> of the relocated lift (module_base.h) */
+uint32_t mod_pref, mod_size;            /* its preferred base and span: src/hle's calls by address (hle_dispatch.h) */
 
 recomp_func_t sr2_lookup_any(uint32_t va);          /* modules.c */
 
@@ -41,6 +42,8 @@ EXPORT void mod_init(uint32_t b, uint32_t p, uint32_t s)
     pref = p;
     size = s;
     mod_base = b;
+    mod_pref = p;
+    mod_size = s;
 }
 
 static recomp_func_t own(uint32_t preferred)

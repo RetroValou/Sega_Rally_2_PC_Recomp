@@ -83,12 +83,12 @@ static int hle_453d20(void)
                 g_eax = MEM32(S + 0x10);
                 wx_push(g_eax);
             }
-            call_at(g_esp, sub_00411690);
+            call_atn(g_esp, 0x00411690u, sub_00411690);
             g_ebx = g_eax;
         }
         g_edx = MEM32(g_ebx);
         g_ecx = g_ebx;
-        call_at(g_esp, icall_must(MEM32(g_edx + 0x14), 0x453d90u));
+        call_va(g_esp, MEM32(g_edx + 0x14), 0x453d90u);
         g_edx = MEM32(g_eax);
         g_ecx = MEM32(S + 0x14);
         MEM32(g_ecx) = g_edx;
@@ -100,7 +100,7 @@ static int hle_453d20(void)
         MEM32(g_ecx + 0xC) = g_eax;
         g_edx = MEM32(g_ebx);
         g_ecx = g_ebx;
-        call_at(g_esp, icall_must(MEM32(g_edx + 0x30), 0x453db1u));
+        call_va(g_esp, MEM32(g_edx + 0x30), 0x453db1u);
         g_esi = g_eax;
         g_edi = g_ebp;
         wx_movsd13();
@@ -113,7 +113,7 @@ static int hle_453d20(void)
         g_ecx = MEM32(S + 0x18);
         wx_push(g_eax);
         wx_push(g_ebx);
-        call_at(g_esp, sub_004540C0);
+        call_atn(g_esp, 0x004540C0u, sub_004540C0);
         g_eax = MEM32(g_ebp);
         if (!(g_eax & 0x8000u)) {
             g_edi = g_ebp + 0x68;
@@ -146,7 +146,7 @@ static int hle_453d20(void)
             g_eax = MEM32(0x50B114u);
             g_ecx = MEM32(g_eax);
             wx_push(g_eax);
-            call_at(g_esp, icall_must(MEM32(g_ecx + 0x90), 0x453e48u));
+            call_va(g_esp, MEM32(g_ecx + 0x90), 0x453e48u);
             const uint32_t items = MEM32(g_ebx + 0x20), n = g_ebp;
             hle_touch(0x4CDC20u, 4), hle_touch(0x5085DCu, 4);
             hle_touch(items, n * 0x20u);
@@ -166,7 +166,7 @@ static int hle_453d20(void)
             g_eax = MEM32(0x50B114u);
             g_edx = MEM32(g_eax);
             wx_push(g_eax);
-            call_at(g_esp, icall_must(MEM32(g_edx + 0x98), 0x453eceu));
+            call_va(g_esp, MEM32(g_edx + 0x98), 0x453eceu);
         }
     }
     /* 3. the second set (the kernel weather_fall) */

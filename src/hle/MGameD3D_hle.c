@@ -2,6 +2,8 @@
  * « Game HLE »; README.md). Linked into the module's own object. Written from
  * what the code computes, observed in our analysis; no instruction of the
  * game or of the patcher is copied here, only addresses and offsets. */
+/* its routines by address for the other modules' native code (gfx_native.h), once its slots are made */
+#define HLE_ON_MADE() (sr2_hle_d3d_method_at = d3d_any_at)
 #include "hle_common.h"
 #include "gfx_native.h"
 
@@ -23,4 +25,5 @@ static const hle_entry hle_table[] = {
     {0x10005580u, hle_5580, sub_10005580},
 };
 
+HLE_MOD_AT(d3d_any_at, sr2_hle_MGameD3D)
 HLE_DISPATCH(sr2_hle_MGameD3D, "MGameD3D")

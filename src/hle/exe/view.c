@@ -11,7 +11,7 @@ static void vw_dev(uint32_t sp, uint32_t slot, uint32_t site)
     const uint32_t dev = MEM32(G_MGAMEGL_DEVICE), vt = MEM32(dev);
     g_eax = dev, g_ecx = vt;
     MEM32(sp - 4) = dev;
-    call_at(sp - 4, icall_must(MEM32(vt + slot), site));
+    call_va(sp - 4, MEM32(vt + slot), site);
 }
 
 /* the camera's method (this [esi+0x60]); its vtable in eax (edx: 0) */
@@ -23,7 +23,7 @@ static void vw_cam(uint32_t sp, uint32_t self, uint32_t slot, uint32_t site, int
         g_eax = vt;
     else
         g_edx = vt;
-    call_at(sp, icall_must(MEM32(vt + slot), site));
+    call_va(sp, MEM32(vt + slot), site);
 }
 
 /* exe:0x418f30 (ecx a view), thiscall, plain ret */
@@ -51,7 +51,7 @@ static int hle_418f30(void)
         g_ecx = MEM32(0x50B110u);
         MEM32(S - 4) = 0, MEM32(S - 8) = g_edx;
         flags_add(g_edx - 0x4B12F0u, 0x4B12F0u);
-        call_at(S - 8, sub_0046BFD0);
+        call_atn(S - 8, 0x0046BFD0u, sub_0046BFD0);
         cam = 1;
     } else if (mode == 4 && (MEM8(rb + 0x44) & 0x20)) {
         /* a replay's view: the rectangle at 0x4d3b00, aligned to 32 and clipped to the screen,
@@ -78,13 +78,13 @@ static int hle_418f30(void)
         fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x4D3AFCu));
         g_st[0] *= (double)hle_f32(0x49AE48u);
         g_esi = x, g_edi = y;
-        call_at(S - 8, sub_00488630);
+        call_atn(S - 8, 0x00488630u, sub_00488630);
         fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x4D3AFCu));
         g_st[0] *= (double)hle_f32(0x49AE44u);
         g_esi -= g_eax;
         flags_cmp(g_esi + g_eax, g_eax);
         MEM32(S + 0xC) = g_esi;
-        call_at(S - 8, sub_00488630);
+        call_atn(S - 8, 0x00488630u, sub_00488630);
         g_edi -= g_eax;
         flags_cmp(g_edi + g_eax, g_eax);
         g_eax = S + 0xC;
@@ -92,7 +92,7 @@ static int hle_418f30(void)
         MEM32(S - 0x10) = S + 0x14;
         g_ecx = MEM32(0x50B110u);
         MEM32(S + 0x10) = g_edi;
-        call_at(S - 0x10, sub_0046BFD0);
+        call_atn(S - 0x10, 0x0046BFD0u, sub_0046BFD0);
         g_esi = MEM32(S + 8);
         vw_cam(g_esp, g_esi, 0x24, 0x0041906Du, 0);
         g_ebp = MEM32(S - 8), g_ebx = MEM32(S - 4);

@@ -7,6 +7,31 @@
 #include "recomp_types.h"
 #include "recomp_funcs.h"
 
+/* The guest memory's base, read once per function. ADDR(va) is va + g_mem_base; a guest store
+ * goes through a type that aliases everything, so in native code the global was loaded again
+ * after every store (46 to 189 loads in the large routines' code on the Vita, 2026-11-18,
+ * platform/vita/docs/performance-facts.md §4h); the lift keeps it in a local (PCR-42's
+ * RECOMP_LOCAL_MEMBASE). Read here by a one-instruction asm that declares no memory input: the
+ * compiler takes it for a value no store changes, keeps it in a register and drops the repeated
+ * reads. True of g_mem_base: set before any guest code runs, never changed (recomp_types.h).
+ * (A const function in its place, tried first: called again on every branch, 6 calls where
+ * 0x46b670 had 3 loads; the Vita's object, 2026-11-18.) */
+#if !defined(RECOMP_FLAT_MEMORY) && !defined(RECOMP_MEM_BASE) && \
+    ((defined(__arm__) && !defined(__aarch64__)) || defined(__x86_64__))
+static inline __attribute__((always_inline)) uintptr_t hle_mem_base(void)
+{
+    uintptr_t v;
+#if defined(__arm__)
+    __asm__("ldr %0, [%1]" : "=r"(v) : "r"(&g_mem_base));
+#else
+    __asm__("movq (%1), %0" : "=r"(v) : "r"(&g_mem_base));
+#endif
+    return v;
+}
+#undef ADDR
+#define ADDR(va) ((uintptr_t)(uint32_t)(va) + hle_mem_base())
+#endif
+
 /* a guest structure of src/game/types.h at a guest address, for a kernel
  * (docs/readable-layer.md §2): never stored in guest memory */
 #define GP(T, a) ((T *)(void *)ADDR(a))

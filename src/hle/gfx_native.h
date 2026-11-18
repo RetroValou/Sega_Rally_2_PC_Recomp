@@ -45,6 +45,10 @@ extern int (*sr2_hle_e30_defer)(uint32_t ents, uint32_t last, uint32_t tab, floa
  * 0x1000f160, 0x1000f250 and 0x10003a80, run natively for exe 0x454cf0 (MGameGL/device.c):
  * va the method, sp its return slot; 1 done, 0 not one of them */
 extern int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
+/* any routine of MGameGL (beyond those above, through its dispatcher) and of MGameD3D, by the
+ * address a vtable holds, from another module's native code: sp the return slot (written); 1 done,
+ * 0 not one (nothing changed). MGameD3D's set when its slots are made (2026-11-18) */
+extern int (*sr2_hle_d3d_method_at)(uint32_t va, uint32_t sp);
 #endif
 #if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
 #define SR2_NATIVE_BG 1

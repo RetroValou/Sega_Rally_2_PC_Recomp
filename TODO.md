@@ -40,6 +40,12 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    RECOMP_RESOLVE's inline cache; (a2.4) g_mem_base and the registers in locals in the large
    shims; then a console package with them and the hle_skip sets, and an entry still slower
    removed as an entry (its native code kept inline in the other natives);
+   **(a2.1)-(a2.4) done 2026-11-18** (performance-facts.md §4h « The fixes a2.1-a2.4 »): fast
+   traces and shots equal cn_* on six scenarios (traces/a2f_*; champ10_1's first run diverged at
+   step 21018, question #30, its two reruns equal), gate 1 24/24, `GAMEHLE=check` no new difference
+   over arcade, arcade_v2, SALU, champ10_1 (traces/a2c_*); the guest registers left in g_cpu (not
+   worth it: the counted reloads). **Next: the console bench** of build/vita_pkg/sr2_diag.vpk
+   5fb936d8 against run67 and run65, then the hle_skip sets on it;
    **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
    routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
    slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so

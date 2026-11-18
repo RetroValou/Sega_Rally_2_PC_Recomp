@@ -62,7 +62,7 @@ static int cd_lod_bias(void)
 static void cd_method(uint32_t sp, uint32_t self, uint32_t slot, uint32_t site)
 {
     g_ecx = self;
-    call_at(sp, icall_must(MEM32(MEM32(self) + slot), site));
+    call_va(sp, MEM32(MEM32(self) + slot), site);
 }
 
 /* a method of the 3D device [0x50b114] (this pushed last, stdcall): its args pushed by the
@@ -83,7 +83,7 @@ static void cd_dev(uint32_t sp, uint32_t slot, int vreg, uint32_t site)
     if (sr2_hle_gl_method_at && sr2_hle_gl_method_at(va, sp - 8))
         return;
 #endif
-    call_at(sp - 4, icall_must(va, site));
+    call_va(sp - 4, va, site);
 }
 
 /* the model for the level: the object's model set ([[this+0x18]+0xc]) +0x24 + 4 x level
@@ -276,7 +276,7 @@ static int hle_44c430(void)
             const uint32_t mo = MEM32(self + 0x10);
             g_ecx = mo, g_eax = MEM32(mo);
             MEM32(S - 4) = 2;
-            call_at(S - 4, icall_must(MEM32(MEM32(mo)), 0x0044C575u));
+            call_va(S - 4, MEM32(MEM32(mo)), 0x0044C575u);
             g_ecx = MEM32(g_eax + 0x1C);
             MEM32(S + 0x34) = g_ecx;
             g_ecx = S + 0x28;
@@ -370,7 +370,7 @@ static int hle_44c430(void)
         g_ebx = 0;
         g_edi = MEM32(m + 0x64);
         g_eax = m;
-        call_at(S, sub_0046B3C0);
+        call_atn(S, 0x0046B3C0u, sub_0046B3C0);
         int parts = g_eax != 0;
         if (!parts) {
             g_eax = MEM32(self);
@@ -387,7 +387,7 @@ static int hle_44c430(void)
         if (g_eax && MEM32(g_ecx + 0x6C)) {
             g_eax = MEM32(E + 8), g_edx = MEM32(E + 4);
             MEM32(S - 4) = g_eax, MEM32(S - 8) = g_edx;
-            call_at(S - 8, sub_00485E30);
+            call_atn(S - 8, 0x00485E30u, sub_00485E30);
             g_eax = MEM32(self);
             cd_method(S, self, 0x14, 0x0044C77Cu);
             hle_flags_test(g_eax);
@@ -438,14 +438,14 @@ static int hle_44c3f0(void)
             g_eax = MEM32(n), g_ecx = MEM32(0x50B110u);
             MEM32(e - 4) = g_eax;                   /* push eax; call 0x46d050 */
             RECOMP_CALL_SITE(0x0044C40Fu);
-            call_at(e - 4, sub_0046D050);
+            call_atn(e - 4, 0x0046D050u, sub_0046D050);
             g_eax = MEM32(n + 0x60);
             hle_flags_test(g_eax);
             if (g_eax) {                            /* push ebx; push eax; mov ecx, edi; call 0x44c3f0 */
                 MEM32(e - 4) = arg, MEM32(e - 8) = g_eax;
                 g_ecx = self;
                 RECOMP_CALL_SITE(0x0044C41Fu);
-                call_at(e - 8, sub_0044C3F0);
+                call_atn(e - 8, 0x0044C3F0u, sub_0044C3F0);
             }
             g_esi = MEM32(n + 0x64);
             hle_flags_test(g_esi);
@@ -484,7 +484,7 @@ static int hle_4436b0(void)
         else
             g_ecx = vt;
         RECOMP_CALL_SITE(st[k].site);
-        call_at(E - 8, icall_must(MEM32(vt + st[k].slot), st[k].site - 6));
+        call_va(E - 8, MEM32(vt + st[k].slot), st[k].site - 6);
     }
     g_edi = parts;
     {                                               /* push [parts+4]; push dev; call [edx+0x54] */
@@ -492,16 +492,16 @@ static int hle_4436b0(void)
         g_ecx = MEM32(parts + 4), g_eax = o, g_edx = vt;
         MEM32(E - 4) = g_ecx, MEM32(E - 8) = o;
         RECOMP_CALL_SITE(0x004436F4u);
-        call_at(E - 8, icall_must(MEM32(vt + 0x54), 0x004436F1u));
+        call_va(E - 8, MEM32(vt + 0x54), 0x004436F1u);
     }
     g_edx = b, g_eax = a;                           /* push b; push a; push parts; mov ecx, esi; call 0x443720 */
     MEM32(E - 4) = b, MEM32(E - 8) = a, MEM32(E - 0xC) = parts;
     g_ecx = self;
     RECOMP_CALL_SITE(0x00443706u);
-    call_at(E - 0xC, sub_00443720);
+    call_atn(E - 0xC, 0x00443720u, sub_00443720);
     g_ecx = MEM32(0x50B110u);                       /* mov ecx, [0x50b110]; call 0x46cec0 */
     RECOMP_CALL_SITE(0x00443711u);
-    call_at(E, sub_0046CEC0);
+    call_atn(E, 0x0046CEC0u, sub_0046CEC0);
     g_edi = edi0, g_esi = esi0;                     /* pop edi; pop esi; ret 0xc */
     g_esp = sp + 0x10;
     return 1;
@@ -528,7 +528,7 @@ static void cd_call(uint32_t E, uint32_t obj, uint32_t slot, uint32_t arg, int v
     }
     MEM32(E - 4) = arg, MEM32(E - 8) = obj;
     RECOMP_CALL_SITE(site);
-    call_at(E - 8, icall_must(MEM32(vt + slot), site));
+    call_va(E - 8, MEM32(vt + slot), site);
 }
 #define CD_D3D() MEM32(0x50B118u)                   /* MGameD3D's device */
 #define CD_GL() MEM32(0x50B114u)                    /* MGameGL's device */
@@ -723,7 +723,7 @@ static int hle_44beb0(void)
         g_eax = level, g_ecx = tex, g_esi = car + 0x200;
         MEM32(E - 4) = car + 0x200, MEM32(E - 8) = tex, MEM32(E - 0xC) = model;
         RECOMP_CALL_SITE(0x0044BF73u);
-        call_at(E - 0xC, icall_must(MEM32(0x4BC398u + level * 4u), 0x0044BF6Cu));
+        call_va(E - 0xC, MEM32(0x4BC398u + level * 4u), 0x0044BF6Cu);
         const uint32_t e = g_esp;                   /* add esp, 0xc */
         g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xC, g_flag_cf = (uint32_t)(e + 0xCu < e);
     }

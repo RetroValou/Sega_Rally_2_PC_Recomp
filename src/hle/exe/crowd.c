@@ -210,7 +210,7 @@ static int hle_456f90(void)
     hle_flags_test(g_eax);
     if (g_eax) {
         g_ecx = MEM32(0x50AFD8u);
-        call_at(S, sub_004812C0);
+        call_atn(S, 0x004812C0u, sub_004812C0);
         hle_flags_test(g_eax);
         if (g_eax) {
             g_eax = MEM32(0x50B108u);

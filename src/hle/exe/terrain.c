@@ -221,7 +221,7 @@ static void call_find(uint32_t s, uint32_t node, uint32_t pt)
     MEM32(s - 0xc) = RECOMP_RETADDR;
     g_esp = s - 0xc;
     if (!hle_478390())
-        call_at(s - 8, sub_00478390);
+        call_atn(s - 8, 0x00478390u, sub_00478390);
     g_esp = s;
 }
 
@@ -359,7 +359,7 @@ static int hle_477830(void)
     g_eax = corners, g_ecx = self, g_edx = c, g_ebx = self, g_ebp = pt, g_esi = out, g_edi = tri;
     g_esp = sp - 0x2c;
     if (!hle_477700())
-        call_at(sp - 0x28, sub_00477700);
+        call_atn(sp - 0x28, 0x00477700u, sub_00477700);
     g_esp = sp - 0x1c;                          /* ret 0xc */
     uint32_t eax, ecx = g_ecx, edx = g_edx;
     hle_touch(out, 4);
@@ -376,7 +376,7 @@ static int hle_477830(void)
                 if (ecx) {                      /* push ebp, the corners, out; call 0x4778e0; add esp, 0xc */
                     MEM32(sp - 0x20) = pt, MEM32(sp - 0x24) = corners, MEM32(sp - 0x28) = out;
                     g_eax = eax, g_ecx = ecx, g_edx = corners, g_ebx = self, g_ebp = pt, g_esi = out, g_edi = tri;
-                    call_at(sp - 0x28, sub_004778E0);
+                    call_atn(sp - 0x28, 0x004778E0u, sub_004778E0);
                     eax = g_eax, ecx = g_ecx, edx = g_edx;
                 }
             }
@@ -428,13 +428,13 @@ static int hle_479040(void)
     MEM32(sp - 0x38) = self;
     MEM32(out) = 0, MEM32(out + 8) = 0, MEM32(out + 0x1c) = 0;
     REGS(0, self, g_edx, self, from);
-    call_at(s - 0xc, sub_00479170);             /* plain ret: esp back to s - 0xc */
+    call_atn(s - 0xc, 0x00479170u, sub_00479170);             /* plain ret: esp back to s - 0xc */
     MEM32(s - 0x10) = from, MEM32(s - 0x14) = to, MEM32(s - 0x18) = out;
     MEM32(s - 0x1c) = RECOMP_RETADDR;
     REGS(g_eax, g_ecx, g_edx, self, from);
     g_esp = s - 0x1c;
     if (!hle_4785a0())
-        call_at(s - 0x18, sub_004785A0);
+        call_atn(s - 0x18, 0x004785A0u, sub_004785A0);
     uint32_t eax = g_eax, ecx = g_ecx, edx = eax;   /* mov edx, eax; add esp, 0x18 */
     if (!edx) {
         MEM32(s - 4) = to, MEM32(s - 8) = out + 4;  /* push ebp; lea eax, [ebx+4]; push eax */
@@ -442,7 +442,7 @@ static int hle_479040(void)
         REGS(out + 4, self, edx, self, from);
         g_esp = s - 0xc;
         if (!hle_4784b0())
-            call_at(s - 8, sub_004784B0);
+            call_atn(s - 8, 0x004784B0u, sub_004784B0);
         eax = g_eax, ecx = g_ecx, edx = eax;
     }
     if (!edx) {                                 /* no triangle */
@@ -450,7 +450,7 @@ static int hle_479040(void)
         if (eax & 0x4000u) {                    /* test ah, 0x40: equal (or unordered) */
             MEM32(s - 4) = from, MEM32(s - 8) = to, MEM32(s - 0xc) = out;
             REGS(eax, self, edx, self, from);
-            call_at(s - 0xc, sub_00478B60);     /* ret 0xc */
+            call_atn(s - 0xc, 0x00478B60u, sub_00478B60);     /* ret 0xc */
             eax = g_eax, ecx = g_ecx, edx = g_edx;
             MEM32(out) = 0x8000;
         }
@@ -461,7 +461,7 @@ static int hle_479040(void)
             memcpy((void *)ADDR(copy), (const void *)ADDR(out), 0x34);
             MEM32(s - 4) = from, MEM32(s - 8) = to, MEM32(s - 0xc) = edx, MEM32(s - 0x10) = out;
             REGS(eax, self, edx, out + 0x34, copy + 0x34);
-            call_at(s - 0x10, sub_00478DE0);    /* ret 0x10 */
+            call_atn(s - 0x10, 0x00478DE0u, sub_00478DE0);    /* ret 0x10 */
             eax = g_eax, ecx = g_ecx, edx = g_edx;
             eax = fcomp_sw(eax, out + 0x1c, copy + 0x1c);
             if (eax & 0x0100u) {                /* test ah, 1: below (or unordered): the copy back */
@@ -477,7 +477,7 @@ static int hle_479040(void)
             REGS(eax, self, edx, self, from);
             g_esp = s - 0x10;
             if (!hle_477830())
-                call_at(s - 0xc, sub_00477830);
+                call_atn(s - 0xc, 0x00477830u, sub_00477830);
             eax = g_eax, ecx = g_ecx, edx = g_edx;
         }
     }
