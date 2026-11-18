@@ -97,7 +97,8 @@ can be (exact), measure again (TODO.md NEXT 0 (a2)).
 2026-11-18, read on the binaries without the console (performance-facts.md §4h « Why they are
 slower »): the loss is the entries' cost (~2 900 a frame, a nine-register save in every dispatcher,
 bodies no shorter than the lifted ones), the natives calling natives through the lifted entries,
-and the large shims reloading g_mem_base after each guest store. Plan (a2.1-a2.4) in TODO.md; the
+and the large shims reloading g_mem_base after each guest store. Plan (a2.1-a2.4), then (a3, owner)
+the small routines inlined in the larger HLE routines, NEON where it pays: TODO.md; the
 ae9e42d3 skip-set bench is still worth running, but a package with (a2.1)-(a2.4) first is better.
 The Vita's performance notes moved to platform/vita/docs/performance-facts.md (owner, 2026-11-18).
 

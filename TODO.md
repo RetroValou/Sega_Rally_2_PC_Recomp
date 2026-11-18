@@ -40,6 +40,12 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
    RECOMP_RESOLVE's inline cache; (a2.4) g_mem_base and the registers in locals in the large
    shims; then a console package with them and the hle_skip sets, and an entry still slower
    removed as an entry (its native code kept inline in the other natives);
+   **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
+   routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
+   slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so
+   the call, the entry and the guest-state traffic disappear; checked as any routine
+   (`GAMEHLE=check` on the outer routine, fast traces and shots, gate 1), NEON only where its
+   result equals RunFast's VFP bits (fast builds) and never for the x87's doubles;
    (b) step (2) done 2026-11-17 (the cars' draws, their leaves and effects; 0x485920 and 0x44c380
    left lifted); (c) step (3): the natives called directly instead of
    through the lifted entries, NEON where it pays; (d) step (4): Riviera's list
