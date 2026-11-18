@@ -344,3 +344,8 @@ to run67's over every step; traces/vita_card_2026-11-18) ✅:
 the older routines too, most of them on the draw's side). The gate is still slower than run65's
 (medians +3 to +9 % on the race slices, −4 % on run67's): some of the 56 still cost in the step.
 Next: the hle_skip sets on this package, to find which.
+
+run69 (2026-11-18, the same package and options as run68: its `hle_skip=1` line was not an
+option, the name is `hle_skip_set`; cut at frame 17 706) ✅: gate +0.14 %, draw +0.09 % on run68
+over the same frames, slices of 2 000 steps within ±0.7 %. The step's +4 % on run65 is far above
+the run-to-run noise.
