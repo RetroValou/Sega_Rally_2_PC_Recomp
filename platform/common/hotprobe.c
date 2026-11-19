@@ -479,6 +479,65 @@ void sr2hp_register(sr2hp_rec *r)
     recs = r;
 }
 
+/* The natives run through a dispatcher (src/hle/hle_dispatch.h SR2HP_NATIVE): a record each, made
+ * at the first call (module « n:<stem> », the routine's address), on the shadow stack while the
+ * native code runs. The table is filled under a spin lock (any guest thread); the counts plain. */
+#define NR_BITS 11
+static struct { uint32_t va; const char *mod; sr2hp_rec *r; } nr[1u << NR_BITS];
+static volatile int nr_lock;
+static sr2hp_rec *native_rec(const char *module, uint32_t va)
+{
+    const uint32_t mask = (1u << NR_BITS) - 1;
+    uint32_t k = (va * 2654435761u) >> (32 - NR_BITS);
+    for (uint32_t n = 0; n <= mask; n++, k = (k + 1) & mask) {
+        sr2hp_rec *r = nr[k].r;
+        if (r && nr[k].va == va && (nr[k].mod == module || !strcmp(nr[k].mod, module)))
+            return r;
+        if (!r) {
+            while (__sync_lock_test_and_set(&nr_lock, 1))
+                ;
+            if (!nr[k].r) {
+                char *tag = (char *)malloc(strlen(module) + 3);
+                sr2hp_rec *x = (sr2hp_rec *)calloc(1, sizeof *x);
+                if (!tag || !x)
+                    abort();
+                strcpy(tag, "n:"), strcat(tag, module);
+                x->va = va, x->mod = tag;
+                sr2hp_register(x);
+                nr[k].va = va, nr[k].mod = module;
+                __sync_synchronize();
+                nr[k].r = x;
+            }
+            __sync_lock_release(&nr_lock);
+            k = (k - 1) & mask;                 /* look at this slot again */
+        }
+    }
+    return NULL;
+}
+
+uint32_t sr2hp_native_push(const char *module, uint32_t va)
+{
+    sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
+    if (!c)
+        c = sr2hp_new_ctx();
+    const uint32_t d = c->depth;
+    sr2hp_rec *r = native_rec(module, va);
+    if (r) {
+        r->calls++;
+        if (d < SR2HP_DEPTH)
+            c->stack[d] = r;
+        c->depth = d + 1;
+    }
+    return d;
+}
+
+void sr2hp_native_pop(uint32_t depth)
+{
+    sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
+    if (c)
+        c->depth = depth;
+}
+
 sr2hp_ctx *sr2hp_new_ctx(void)
 {
     sr2hp_ctx *c = (sr2hp_ctx *)calloc(1, sizeof *c);
@@ -1008,6 +1067,8 @@ void sr2hp_dump(void)
     fclose(f);
     rename(tmp, name && *name ? name : "hotprobe_fx.txt");
 }
+uint32_t sr2hp_native_push(const char *module, uint32_t va) { (void)module, (void)va; return 0; }
+void sr2hp_native_pop(uint32_t depth) { (void)depth; }
 void sr2hp_draw_frame(uint32_t step, uint32_t us) { (void)step, (void)us; }
 #endif
 #endif

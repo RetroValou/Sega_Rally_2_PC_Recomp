@@ -539,3 +539,16 @@ study/tools/hle_lifted_callees.py; traces/ed_champ10_1): 52 of the 151 routines 
   MGameD3D's state methods 0x10005580/0x100054e0/0x10005360 (10-13); billboard_draw 0x45a4e0 its five
   MGameGL methods (21 each); objects_step 0x47af90 → 0x45a310 (21); the sky's colours 0x480460 →
   color_lerp 0x491670 (55); MGInput 0x10008630 → 0x100056c0 (82).
+
+## 4l. The probe sees the natives (2026-11-19) ✅
+
+The hot probe used to give a native routine's time to the lifted function that entered it (§5):
+every native called by another native directly was invisible. Since 2026-11-19, in probe builds
+(HOTPROBE=1, `-DSR2HP_NATIVE`), each routine run through its module's dispatcher (from a lifted
+entry, nat_at or a module's `*_method_at`) goes on the shadow stack as `n:<module>` while its native
+code runs: hot_now.py then lists e.g. `n:MGameD3D:0x10005170` (the draw hook and src/dx6's d3d_draw)
+and `n:MGameGL:0x1000db40` apart from their callers. Not seen still: natives called by a function
+pointer without the dispatcher (MGameGL's dev_* methods from gl_method_at, hle_d440 from db40_call,
+hle_cbe0 from 0x1000cd30). And options.txt `hp_seconds` (10 by default) sets the probe's window:
+2 seconds put a course's heavy views in windows of their own (~100-250 frames). Checked on the PC:
+champ10_1 trace and shots identical to cn_* (traces/hn_champ10_1, 87 windows).

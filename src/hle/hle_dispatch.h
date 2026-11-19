@@ -109,6 +109,24 @@ void sr2_hle_stat(const char *module, uint32_t va);
 #define HLE_STAT(module, va) ((void)0)
 #endif
 
+/* SR2HP_NATIVE (probe builds only, HOTPROBE=1, 2026-11-19): each routine run through a dispatcher
+ * goes on the hot probe's shadow stack as « n:<module> » while its native code runs, so the
+ * sampler gives a native routine its own time even when another native called it directly
+ * (platform/common/hotprobe.c sr2hp_native_push; read with study/tools/hot_now.py). */
+#ifdef SR2HP_NATIVE
+uint32_t sr2hp_native_push(const char *module, uint32_t va);
+void sr2hp_native_pop(uint32_t depth);
+#define HLE_HP_CALL(module, va, fn)                                             \
+    do {                                                                        \
+        const uint32_t d_ = sr2hp_native_push(module, va);                      \
+        const int r_ = fn();                                                    \
+        sr2hp_native_pop(d_);                                                   \
+        return r_;                                                              \
+    } while (0)
+#else
+#define HLE_HP_CALL(module, va, fn) return fn()
+#endif
+
 /* what a module does once its slots are made (MGameD3D: publish its calls by address) */
 #ifndef HLE_ON_MADE
 #define HLE_ON_MADE() ((void)0)
@@ -143,7 +161,7 @@ void sr2_hle_stat(const char *module, uint32_t va);
         for (uint32_t k = HLE_SLOT(va); hle_slot_[k]; k = (k + 1) & 255)        \
             if (hle_slot_[k]->va == va) {                                       \
                 HLE_STAT(module, va);                                           \
-                return hle_slot_[k]->native();                                  \
+                HLE_HP_CALL(module, va, hle_slot_[k]->native);                  \
             }                                                                   \
         return 0;                                                               \
     }

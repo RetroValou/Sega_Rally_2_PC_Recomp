@@ -166,6 +166,13 @@ int main(void)
     }
     setenv("SR2HP_OUT", PORT_DIR "/hotprobe.txt", 0);    /* platform/common/hotprobe.c */
     setenv("SR2HP_SPIKE_REL", "6000", 0);               /* its slow frames: 6 ms over their neighbours */
+    {                                                   /* the probe's and the sampler's window (options.txt
+                                                           hp_seconds, 10 by default; 2 to see a course's heavy
+                                                           views apart, 2026-11-19) */
+        static char sec[16];
+        snprintf(sec, sizeof sec, "%d", sr2_vita_option("hp_seconds", 10));
+        setenv("SR2_SAMPLE_SECONDS", sec, 0);
+    }
     setenv("SR2_PROF_CFG", PORT_DIR "/prof.cfg", 0);     /* platform/common/prof.c */
     {
         extern int sr2_fastdiv;             /* fastdiv.c: the divisions through the VFP (exact) */
