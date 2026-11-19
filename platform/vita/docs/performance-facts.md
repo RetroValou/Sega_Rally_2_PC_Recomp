@@ -485,3 +485,16 @@ the windows and bench.csv are what to read.
   anchor → extend → resume) as one Game HLE routine, exact (it must leave the copy, the width table
   and the edges as the asm does), checked by GAMEHLE=check on a scenario at a resolution that is not
   640x480 (at 640x480 the path is skipped and the check proves nothing).
+- **How far over 16.67 ms the slow frames are** (run74, no probe; spins and diag frames out):
+  Riviera (steps 16 500-21 499) 125 of 4 777 frames, all within +10 % (64 within +5 %), median
+  +0.81 ms, worst 18.3 ms; the podium (21 977-23 499) 558 of 1 488, 513 within +10 %, median +0.69
+  ms, p90 +1.58 ms; the rest 114 of 17 394 (0.7 %), mostly within +5 %, a few loading hitches. So
+  ~1 ms off Riviera's dense views and ~1.6 ms off the podium would clear nearly all of them.
+- **The two Riviera candidates read for NEON (2026-11-19): not NEON-able in a useful way.**
+  grid_pass2 (exe 0x4547b0, 0.38 ms) places the same ~212 items that sprites_draw (0x454cf0, 0.29 ms
+  on core 0) then culls (grid_items = sprite_items in every frame); its per-item work (place_fast) is
+  double precision (floor, chop, a double sum rounded to float), which ARMv7 NEON has no lanes for;
+  its other cost is the guest stack frames it builds for every item (0x454360's and 0x46b6f0's slots,
+  overwritten by the next item: only the last item's matter), a fold like place_fast's. sprites_draw's
+  core 0 part is already the native kernel sprite_cull: one 4-lane transform an item (NEON would save
+  ~microseconds a frame), a double length and branchy plane tests; its vertices are on core 1.
