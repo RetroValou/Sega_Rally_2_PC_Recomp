@@ -16,8 +16,9 @@ mesh on core 0, 72 % of core 0 already in HLE, the lifted rest 3.6 ms over 314 f
 (1) the per-draw path inside the HLE measured apart on the console (a bench with work_laps on the
 d3d_draw / mesh_draw lit path / 0x418b00 and 0x47bed0's native parts, or a probe that counts the
 natives apart), then trimmed (NEON, fewer copies, the lit draws' light arrays sent only when they
-change: ~1.7 KB a lit draw today); (2) the podium's lifted heads as Game HLE (MGameD3D 0x10005120,
-the patcher's 0x10017c94/d69/de9/18700, Champagn 0x10006e10/0x10009760, Record 0x1000e8f0...,
+change: ~1.7 KB a lit draw today); (2) the podium's lifted heads as Game HLE: first sr2-patcher's wide2d quad path (MGameD3D 0x10005120 →
+0x10017c94 tally, d69 bbox, de9 find, 18700 extend, resume 0x10005126: 1.77 ms a podium frame, run on
+the console's 960x544 only, checked at a non-640x480 resolution; performance-facts.md §4j), then Champagn 0x10006e10/0x10009760, Record 0x1000e8f0...,
 MGameGL 0x10003b50/b90); (3) core 1's per-draw and per-lit-mesh cost (it is the next wall in both
 places); (4) the hle_skip sets 4-7 on a bench package.
 

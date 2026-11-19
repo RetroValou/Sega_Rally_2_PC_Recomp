@@ -65,6 +65,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   the draws (~15 µs a draw + ~35 µs a lit mesh on core 0), 72 % of core 0 already in HLE routines,
   the lifted rest 3.6 ms over 314 functions; core 1 15.1 ms there. The podium: both cores ~17 ms,
   half its core 0 still lifted (MGameD3D 0x10005120 and the patcher's 0x10017xxx code, Champagn, Record).
+  The MGameD3D part is sr2-patcher's wide2d (2D copied and scaled when the buffer is not 640x480:
+  always on the console, never under the oracle): 1.77 ms a podium frame (§4j).
 - **Next** (TODO.md, top of NEXT): the per-draw path inside the HLE (d3d_draw, mesh_draw's lit path,
   0x418b00/0x47bed0's native parts) measured by laps then trimmed; the podium's lifted heads as
   Game HLE; then (d) Riviera's candidates, NEXT 2 the podium,

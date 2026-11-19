@@ -457,3 +457,21 @@ the windows and bench.csv are what to read.
   0x1000ef00, 0x1000ec30, 0x1000e5d0 (0.57), MGameGL 0x10003b50/0x10003b90 (200 calls, 0.22).
 - **The command list grows ~1.7 KB a lit draw** in Riviera (list_bytes fit, R² 0.90; 314 KB in the
   slow frames against 150 KB): the light arrays sent with each lit draw.
+- **The podium's lifted MGameD3D code is sr2-patcher's wide2d** (2026-11-19, the patched MGameD3D
+  against its `.bak`, and extern/sr2-patcher/asm/wide2d.asm, MIT): the patcher adds a section `.sr2`
+  (0x10017000, 0x125d0 bytes) and replaces the first bytes of the six draws (quad 0x10005120, tri
+  0x100050d0, list 0x10004fe0, indexed 0x10005170, strip 0x10005030, fan 0x10005080), the present
+  0x10004d50, the viewport 0x10006040 and the texture create 0x1000411c with jumps there. Each 2D draw
+  (FVF 0x1c4) on a buffer that is not 640x480 is copied (up to 2 048 vertices) and scaled to the
+  buffer in x87 (by height and centred, or stretched across when it spans the width), the HUD
+  anchored to 16:9 (`anchor`), edge tiles extended (`extend`, 0x10018700); each quad's width tallied
+  in a 16-entry table (`tally` 0x10017c94, `bbox` 0x10017d69, `find` 0x10017de9) that tells the next
+  frame which widths are a background's tiles. The original resumes after the replaced bytes
+  (0x10005126 for the quad: the probe's second « function »). **On the console (960x544) the path
+  always runs; under the oracle (640x480) it is skipped.** Cost, run75: podium **1.77 ms a frame**
+  (166 quads a frame, ~10.6 µs a quad: 0x10005120 0.82, 0x10005126 0.24, find 0.19, tally 0.19,
+  extend 0.17, bbox 0.08), Riviera 0.15 ms (5 strips a frame). The indexed hook 0x10005170 is already
+  Game HLE (3D straight to d3d_draw). 🔶 Lever: the quad path (draw → tally/bbox/find → scale →
+  anchor → extend → resume) as one Game HLE routine, exact (it must leave the copy, the width table
+  and the edges as the asm does), checked by GAMEHLE=check on a scenario at a resolution that is not
+  640x480 (at 640x480 the path is skipped and the check proves nothing).
