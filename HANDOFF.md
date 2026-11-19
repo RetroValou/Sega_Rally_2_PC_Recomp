@@ -49,6 +49,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   a3 lot 1 (2026-11-18 night): MGameGL's matrix methods in NEON lanes when the FPSCR is RunFast
   (fa80, f280, f370, f4f0, f580; f1d0/f160 copies): checked (traces/n1c_*, n1f_*); **run73: 11.37 ms a
   frame (run68 11.66), 854 frames over 16.67 ms (3.5 %, run68 1 036)**, performance-facts.md §4i.
+- **How to optimise** (the method, the techniques, a checklist): platform/vita/docs/optimisation-methods.md
+  (2026-11-19).
 - **The PS Vita** (platform/vita/README.md, platform/vita/docs/performance-facts.md,
   study/vita-optimisation.md): release and diagnostics apps (`build_vita.py`). **Bench champ10_1
   run68 (bf2e497's code): 11.66 ms a frame, 4.3 % of frames over 16.67 ms** (run65 12.05, run67 12.36).
