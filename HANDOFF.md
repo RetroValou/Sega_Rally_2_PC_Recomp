@@ -71,7 +71,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   d2c_*), fast traces and shots identical to cn_* on six scenarios, gate 1 (d1f_*, d2f_*). Estimated
   0.2-0.3 ms a frame: to measure on the console. The bench package of that code: sr2_diag.vpk 804a5c5f
   (build/vita_pkg_keep/sr2_diag_lot12_804a5c5f.vpk), not yet on the card (the Vita was unplugged).
-  The probe now sees the natives (`n:<module>` records, options.txt `hp_seconds`, performance-facts §4l).
+  The probe now sees the natives (`n:<module>` records, options.txt `hp_seconds`, performance-facts §4l);
+  its package: build/vita_pkg_keep/sr2_diag_hotnative_973d4119.vpk (run it second, with `hp_seconds=2`).
 - **Hot probe read (2026-11-19, run75, performance-facts.md §4j)**: Riviera's slow frames are twice
   the draws (~15 µs a draw + ~35 µs a lit mesh on core 0), 72 % of core 0 already in HLE routines,
   the lifted rest 3.6 ms over 314 functions; core 1 15.1 ms there. The podium: both cores ~17 ms,
