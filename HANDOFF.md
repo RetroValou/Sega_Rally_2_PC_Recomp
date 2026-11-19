@@ -40,7 +40,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **Game HLE**: 151 of 200 routines, fast builds only (`analysis/hle/registry.toml`,
+- **Game HLE**: 155 of 200 routines, fast builds only (`analysis/hle/registry.toml`,
   src/hle/README.md; readable kernels in src/game/). 2026-11-16/17: 56 small hot routines and the
   cars' draws (TODO NEXT 0 steps 1-2), slower on the console at first (run67). 2026-11-18: why
   (each entry cost more than its body) and the fix a2.1-a2.4 (the dispatcher's set-up out of line,
@@ -63,6 +63,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   champ10_1 in the fast build on Linux, at step 21018 or 18574; reruns of the same binary equal).
 - **Goal (owner, 2026-11-18): no frame over 16.67 ms; never an added frame of latency.** run68: 4.3 %
   over (the podium ~660 frames, Riviera ~285 of which 92 are bench spins). TODO.md top of NEXT.
+- **2026-11-19, the per-object chain (not yet on the console)**: the HLE → HLE calls through the
+  lifted entry made direct (visibility.c `method_at`, objloop.c `ocall`: nat_at first; mesh.c's
+  three MGameD3D/MGameGL calls), MGameGL 0x1000cd30 (the texture-coordinate vertex loop) fused with
+  its lighting and 0x1000cbe0, MGameGL +0xdc 0x1000f610 and +0xb8 0x1000f410 in NEON lanes, exe
+  0x47e450 (a car's wheels) as Game HLE. Checked: GAMEHLE=check 0 new difference (traces/d1c_*,
+  d2c_*), fast traces and shots identical to cn_* on six scenarios, gate 1 (d1f_*, d2f_*). Estimated
+  0.2-0.3 ms a frame: to measure on the console.
 - **Hot probe read (2026-11-19, run75, performance-facts.md §4j)**: Riviera's slow frames are twice
   the draws (~15 µs a draw + ~35 µs a lit mesh on core 0), 72 % of core 0 already in HLE routines,
   the lifted rest 3.6 ms over 314 functions; core 1 15.1 ms there. The podium: both cores ~17 ms,

@@ -1,4 +1,4 @@
-/* MGameGL/mesh.c — meshes: the vertex loop (0x1000cce0), a type-0xa mesh's
+/* MGameGL/mesh.c — meshes: the vertex loops (0x1000cce0, 0x1000cd30), a type-0xa mesh's
  * draw (0x1000d440), the draw by mesh type (0x1000db40).
  * Part of MGameGL_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
@@ -22,6 +22,9 @@ static int lit_direct(void)                     /* hal_option `lit_direct`: 0, 1
     return v;
 }
 #endif
+
+static int hle_c180(void);                     /* device.c: a material's colours made ready for the lighting */
+static int hle_cbe0(void);                      /* device.c: a vertex's texture coordinates (an environment map) */
 
 static int hle_cce0(void)
 {
@@ -110,6 +113,79 @@ static int hle_cce0(void)
     return 1;
 }
 
+/* MGameGL:0x1000cd30 (list), cdecl: the vertex loop of the materials with a texture-coordinate
+ * kind (MGameGL/methods.md « +0x54 »: flag bits 2-5; the cars' bodies): for each of the list's
+ * vertices (+0xc of them, 32 bytes each from [list]) its first 16 bytes copied to the output array
+ * at [BASE + 0x12920], then the lighting routine at [BASE + 0x129e8] and the texture-coordinate
+ * routine at [BASE + 0x129ec] called on the pair (esi source, edi copy); after each vertex edx =
+ * the output's next word. Run here, the two routines called natively without their lifted entries
+ * (2026-11-19: the loop and its ~2 calls a vertex in one native block, performance-facts.md §4k),
+ * when the lighting is one of 0x1000cce0's kinds and the coordinates 0x1000cbe0's; else declined.
+ * Frame and registers as the lifted loop leaves them: ebx, esi, edi, ebp restored, edx the last
+ * word read, ecx and the xmm registers as the last vertex's routines leave them, the flags of the
+ * last `dec ebx` (CF from `add esi`). */
+static int hle_cd30(void)
+{
+    LP_READ(3);
+    const uint32_t B = BASE_MGameGL, sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t list = MEM32(sp + 4), fn = MEM32(B + 0x129E8u), tc = MEM32(B + 0x129ECu);
+    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : fn == B + 0xC830u ? 4 :
+                     fn == B + 0xC840u ? 5 : 0;
+    uint32_t n = MEM32(list + 0xc);
+#ifdef SR2_FREEZE_SCENERY
+    if (n)
+        d3d_fade_flush_why(MEM32(list), MEM32(list) + 32u * n, 3);   /* the lighting reads the colours */
+#endif
+    if (!kind || tc != B + 0xCBE0u || !n || (kind_lights(kind) && !c2d0_ok()))
+        return 0;
+    WORK_ADD(WK_LIT_VERTS, n);
+    const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
+    MEM32(sp - 4) = ebp0;                       /* push ebp; mov ebp, esp; sub esp, 0xc; the saves */
+    MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
+    const uint32_t call_sp = sp - 0x14;
+    uint32_t esi = MEM32(list), edi = MEM32(B + 0x12920u), edx = 0;
+    for (;;) {
+        memcpy(&g_xmm[0], (const void *)ADDR(esi), 16);   /* movaps: the 16 bytes */
+        hle_touch(edi, 16);
+        memcpy((void *)ADDR(edi), &g_xmm[0], 16);
+        g_esi = esi, g_edi = edi, g_ebx = n, g_ebp = sp - 4, g_edx = edx;
+        MEM32(call_sp) = RECOMP_RETADDR;
+        if (kind == 1) {                        /* 0x1000c850 */
+            MEM32(call_sp - 4) = esi, MEM32(call_sp - 8) = RECOMP_RETADDR;
+            c5f0_at(call_sp - 8);
+            hle_touch(edi + 0x10, 8);
+            MEM32(edi + 0x10) = g_eax, MEM32(edi + 0x14) = 0;
+            g_ecx = 0;
+            hle_flags_test(0);
+        } else if (kind == 2)
+            c870_at(call_sp);
+        else if (kind == 3)
+            c810_at(call_sp);
+        else if (kind == 4)
+            c830_at(call_sp);
+        else
+            c840_at(call_sp);
+        g_esi = esi, g_edi = edi;               /* (the lighting routines leave them so) */
+        MEM32(call_sp) = RECOMP_RETADDR;
+        g_esp = call_sp;
+        if (!hle_cbe0())                        /* never declines with its return slot set */
+            abort();
+        const uint32_t cf = (uint32_t)(esi + 0x20 < esi);
+        edi += 0x20, esi += 0x20;
+        edx = MEM32(edi);                       /* mov edx, [edi] */
+        if (!--n) {
+            g_flag_k = FK_DEC, g_flag_a = 1, g_flag_b = 1, g_flag_cf = cf;
+            break;
+        }
+    }
+    g_edx = edx;
+    g_ebx = ebx0, g_esi = esi0, g_edi = edi0, g_ebp = ebp0;
+    g_esp = sp + 4;
+    return 1;
+}
+
 /* MGameGL:0x1000d440 (mesh), cdecl: draws a mesh of type 0xa (from
  * 0x1000db40): [0x10012c14] = mesh; by the render flags [0x10012910]:
  *  - bit 0x2000, or neither bit 1 nor 0x80 with the lighting off
@@ -154,6 +230,8 @@ static int hle_d440(void)
         }
         if (t == B + 0xCCE0u)
             lf = sub_1000CCE0, lnat = hle_cce0;
+        else if (t == B + 0xCD30u)
+            lf = sub_1000CD30, lnat = hle_cd30;
         else
             RECOMP_RESOLVE(t, lf);
         if (!lf)
@@ -193,7 +271,7 @@ static int hle_d440(void)
         MEM32(s) = mesh;
         g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFF8u, g_flag_cf = (uint32_t)(e + 0xFFFFFFF8u < e);
         if (br == 3) {
-            db40_call(s, sub_1000C180, 0);      /* esp back at s (cdecl) */
+            db40_call(s, sub_1000C180, hle_c180);   /* esp back at s (cdecl); its routine without the entry */
             const uint32_t v = MEM32(B + 0x128F0u);
             MEM32(s) = mesh;
             hle_touch(B + 0x129ACu, 4);
@@ -236,9 +314,14 @@ static int hle_d440(void)
     if (!br)
         d3d_static_hint(verts, verts + 32u * n, idx, idx + 2u * ni);
 #endif
-    const uint32_t caller = g_cur_func;
-    fn();
-    g_cur_func = caller;
+    {
+        const uint32_t caller = g_cur_func;
+#if defined(SR2_HLE_DIRECT) && !defined(SR2_GAME_HLE_CHECK)
+        if (!(sr2_hle_d3d_method_at && sr2_hle_d3d_method_at(MEM32(MEM32(dev) + 0xC4u), s - 4)))
+#endif
+            fn();
+        g_cur_func = caller;
+    }
 #ifdef SR2_FREEZE_SCENERY
     if (!br)
         d3d_static_hint(0, 0, 0, 0);
@@ -275,6 +358,28 @@ static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void))
     g_cur_func = caller;
 }
 
+/* a method of MGameD3D's device at va (its return slot at s - 4, the arguments from s up, the
+ * registers as the caller set them): MGameD3D's routine without its lifted entry when it is one
+ * (sr2_hle_d3d_method_at, 2026-11-19: the +0x148 and the draw's +0xc4 of every mesh, ~100 calls a
+ * frame, performance-facts.md §4k), else fn. Checked builds: through the lifted entry, as
+ * db40_call. */
+static void d3d_call(uint32_t s, uint32_t va, recomp_func_t fn)
+{
+    MEM32(s - 4) = RECOMP_RETADDR;
+    g_esp = s - 4;
+    const uint32_t caller = g_cur_func;
+#if defined(SR2_HLE_DIRECT) && !defined(SR2_GAME_HLE_CHECK)
+    if (sr2_hle_d3d_method_at && sr2_hle_d3d_method_at(va, s - 4)) {
+        g_cur_func = caller;
+        return;
+    }
+#else
+    (void)va;
+#endif
+    fn();
+    g_cur_func = caller;
+}
+
 static int hle_db40(void)
 {
     LP_READ(1);
@@ -293,7 +398,7 @@ static int hle_db40(void)
         const uint32_t e = sp - 0xC;
         g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFF8u, g_flag_cf = (uint32_t)(e + 0xFFFFFFF8u < e);
     }
-    db40_call(sp - 0x14, m148, 0);
+    d3d_call(sp - 0x14, MEM32(vt + 0x148u), m148);
     const uint32_t mesh = MEM32(sp + 8), type = MEM32(mesh + 0x18);
     recomp_func_t fn = type == 0xA ? sub_1000D440 : type == 0xB ? sub_1000D320 : type == 1 ? sub_1000D1F0 : sub_1000D290;
 #ifdef SR2_FREEZE_SCENERY

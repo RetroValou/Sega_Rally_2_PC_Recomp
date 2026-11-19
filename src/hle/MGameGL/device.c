@@ -512,6 +512,30 @@ static void dev_turn(uint32_t sp, int p, int q, int minus_p)
 }
 static void dev_f4f0(uint32_t sp) { dev_turn(sp, 1, 2, 0); }
 static void dev_f580(uint32_t sp) { dev_turn(sp, 0, 2, 1); }
+/* MGameGL:0x1000f610 (this, angle) ret 8, the device's +0xdc (2026-11-19): the same turn on rows 0
+ * and 1: row0 = s row0 + c row1, row1 = s row1 - c row0; xmm0-3 as 0x1000f4f0's (MGameGL/methods.md) */
+static void dev_f610(uint32_t sp) { dev_turn(sp, 0, 1, 0); }
+
+/* MGameGL:0x1000f410 (this, x, y, z) ret 0x10, the device's +0xb8 (2026-11-19): the top's rows 0, 1, 2
+ * each times x, y, z (a scalar broadcast times the row, four lanes); xmm0-2 the three rows, eax the
+ * top; no flag written */
+static void dev_f410(uint32_t sp)
+{
+    const uint32_t top = MEM32(BASE_MGameGL + 0x12C68u);
+    const float x = hle_f32(sp + 8), y = hle_f32(sp + 0xC), z = hle_f32(sp + 0x10);
+    g_eax = top;
+    hle_touch(top, 0x30);
+    if (hle_neon_exact()) {
+        const float32x4_t a = n_scale(x, n_row(top)), b = n_scale(y, n_row(top + 0x10)), c = n_scale(z, n_row(top + 0x20));
+        n_xmm(0, a), n_xmm(1, b), n_xmm(2, c);
+        n_put(top, a), n_put(top + 0x10, b), n_put(top + 0x20, c);
+    } else {
+        const xmm_t a = scale4(x, top_row(top, 0)), b = scale4(y, top_row(top, 1)), c = scale4(z, top_row(top, 2));
+        g_xmm[0] = a, g_xmm[1] = b, g_xmm[2] = c;
+        memcpy((void *)ADDR(top), &a, 16), memcpy((void *)ADDR(top + 0x10), &b, 16), memcpy((void *)ADDR(top + 0x20), &c, 16);
+    }
+    g_esp = dev_ret(sp, 0x10);
+}
 
 static inline __attribute__((always_inline)) int dev_entry(void (*fn)(uint32_t))
 {
@@ -530,6 +554,8 @@ static int hle_f280(void) { return dev_entry(dev_f280); }
 static int hle_f370(void) { return dev_entry(dev_f370); }
 static int hle_f4f0(void) { return dev_entry(dev_f4f0); }
 static int hle_f580(void) { return dev_entry(dev_f580); }
+static int hle_f610(void) { return dev_entry(dev_f610); }
+static int hle_f410(void) { return dev_entry(dev_f410); }
 
 /* MGameGL:0x10002980 (ecx this), plain ret: the projection made and set. x87 in 53 bits, each
  * store rounded to float: A = far / (far - near) (far [B+0x128e4], near [B+0x128e0]), K = c / d ×

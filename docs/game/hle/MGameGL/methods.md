@@ -20,6 +20,8 @@ the lifted code leaves them (the shims, src/hle/MGameGL/device.c).
 | — | 0x1000f370 | (this, x, y, z) ret 0x10: row 3 = (x r0 + r3) + (y r1 + z r2) |
 | +0xcc | 0x1000f4f0 | (this, a) ret 8: a &= 0xffff, s = [0x10015004 + 8a], c = [0x10015000 + 8a]: r1 = s r1 + c r2, r2 = s r2 − c r1 |
 | +0xd4 | 0x1000f580 | (this, a) ret 8: the same table: r0 = s r0 − c r2, r2 = s r2 + c r0 |
+| +0xdc | 0x1000f610 | (this, a) ret 8 (read 2026-11-19): the same table: r0 = s r0 + c r1, r1 = s r1 − c r0; ecx a & 0xffff (the flags of that `and`), eax the top; xmm0 the new r0, xmm1 c r1, xmm2 the new r1, xmm3 c r0 |
+| +0xb8 | 0x1000f410 | (this, x, y, z) ret 0x10 (read 2026-11-19): r0 ×= x, r1 ×= y, r2 ×= z (a broadcast times the row); xmm0-2 the three rows, eax the top, no flag written |
 | +0x3c | 0x100039c0 | (this, x) ret 8: `[0x100128b0]` = x, then 0x10002980 |
 | — | 0x10002980 | (ecx this) plain ret: x87 (53 bits, each store rounded to float): A = far / (far − near) (`[0x100128e4]`, `[0x100128e0]`), K = (`[0x10014ab0]` / `[0x100128e8]`) × `[0x100128d8]`; a 4x4 on its frame: 1 at [0] and [5], A·K at [10], K at [11], x − near·A·K at [14], 0 elsewhere; then MGameD3D's device `[0x1001274c]`'s +0x140 (0x10005d90: SetTransform of the projection) with it |
 | +0x50 | 0x1000d6f0 | (this, n) ret 8: the light for the current matrix T: P = `[0x1001288c]` = L (`[0x10012890]`) · T's rows 0-2 (lane-0 sums ((p0 + p1) + p2)); `[0x1001287c]` = T's column 0, `[0x10012878]` = column 1 negated, `[0x10012884]` = column 2 (rows 0-2); n ≠ 0: the four normalized by 0x100042d0; then Q = `[0x10012880]` = −rsqrtps(2·(((V·P)₀ + 1) + ((V·P)₁ + (V·P)₂))) × (V + P) lane-wise (the three sums broadcast to every lane) (V = `[0x10012884]`), P ×= −0.5 |

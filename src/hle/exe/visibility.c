@@ -306,9 +306,14 @@ static int hle_45e2f0(void)
 
 /* a method of a guest object called as the lifted code calls it: its arguments and
  * `this` already pushed below s (esp s), the indirect call's target looked up and
- * called; a stdcall method pops them (esp back above them) */
+ * called; a stdcall method pops them (esp back above them). A target that is a Game HLE
+ * routine (the exe's, MGameGL's, MGameD3D's) runs natively, without its lifted entry
+ * (2026-11-19: ~300 calls a frame from 0x47bed0's tree, performance-facts.md §4k) */
 static void method_at(uint32_t s, uint32_t va)
 {
+    MEM32(s - 4) = RECOMP_RETADDR;
+    if (nat_at(s - 4, va))                      /* a Game HLE routine: its native code, without the lifted entry */
+        return;
     const recomp_func_t fn = icall_fn4(va);
     if (!fn) {
         fprintf(stderr, "[hle] exe: the method at 0x%08x not found\n", va);

@@ -5,8 +5,8 @@
  * walks (0x458780 the people jumping aside, 0x457200 the moving crowd, 0x458db0 the starter).
  * Each is the lifted code's sequence of guest calls with the same registers, stack slots and
  * flags; what changes is how the calls are made: the objects' trivial methods inline (their
- * effect on the machine written out), the others through the lifted function, looked up as
- * RECOMP_ICALL does. (MGameGL's matrix methods run natively, 2026-11-14, cost more PC
+ * effect on the machine written out), a Game HLE routine through its native code (nat_at,
+ * 2026-11-19), the others through the lifted function, looked up as RECOMP_ICALL does. (MGameGL's matrix methods run natively, 2026-11-14, cost more PC
  * instructions than their lifted SSE code: study/crowd.md.)
  * Part of exe_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
@@ -56,6 +56,8 @@ static uint32_t ocall(uint32_t sp, uint32_t va)
     default:
         break;
     }
+    if (nat_at(sp - 4, va))                     /* a Game HLE routine: its native code (2026-11-19) */
+        return g_esp;
     recomp_func_t fn;                           /* RECOMP_ICALL's own lookup (its inline cache) */
     RECOMP_RESOLVE(va, fn);
     if (!fn) {
@@ -471,6 +473,139 @@ static int hle_45a4e0(void)
     }
     g_esi = MEM32(frame);
     g_esp = E + 4;
+    return 1;
+}
+
+/* exe:0x47e450 (ecx a car's wheel set; a1, kind), thiscall ret 8: a car's four wheels
+ * (docs/game/hle/exe/cardraw.md « The wheels »). The model of each wheel object ([this+0x18] + 4i)
+ * by the kind (0-3, else 2: its +0x24 table, or +0x2c when that entry is 0); the first wheel's
+ * texture through the state device (+0xac), its +0xf0 (0) and +0xe8 (0), the D3D object's +0x18
+ * (0, with [[0x50b110]+0xf688] = 0) unless the material's flag bit 0, the material (+0x54); then
+ * each wheel: push, translate (the model's +0x20, (+0x24 - wheel +0x10) + wheel +0x38 in x87, +0x28),
+ * turn +0xdc (+0x38), turn +0xd4 (+0x34, plus for the front two the steering cvtss2si([this+0x1c]
+ * +0x18 × the float at 0x4a1498)), turn +0xcc (wheel +0x3c + model +0x30), scale +0xb8 (+0x40,
+ * +0x44, +0x48), the light +0x50 (0), the model's mesh drawn by 0x46d050, pop. Each guest call as
+ * the lifted code makes it (registers, stack slots, the x87 window); the device's methods reached
+ * natively (nat_at), MGameGL's +0xdc and +0xb8 among them (2026-11-19). Registers, flags and frame
+ * as the lifted code leaves them. */
+static uint32_t wheel_model(uint32_t obj, uint32_t kind)
+{
+    const uint32_t k = (int32_t)kind >= 4 || (int32_t)kind < 0 ? 2u : kind;
+    const uint32_t m = MEM32(obj + k * 4u + 0x24u);
+    return m ? m : MEM32(obj + 0x2c);
+}
+
+static int hle_47e450(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t self = g_ecx, ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi;
+    uint32_t sp = E;
+    OPUSH(ebx0);
+    OPUSH(ebp0);
+    OPUSH(esi0);
+    uint32_t esi = MEM32(E + 8);
+    g_ebx = self;
+    OPUSH(edi0);
+    const uint32_t frame = sp;
+    uint32_t edi = wheel_model(MEM32(MEM32(self + 0x18)), esi);
+    g_esi = esi, g_edi = edi;
+    g_ecx = MEM32(edi + 0xc);                   /* the texture */
+    MEM32(sp - 4) = g_ecx;
+    sp = dcall(sp - 4, OBJ_DEV2, 0xac, &g_edx);
+    MEM32(sp - 4) = 0;
+    sp = dcall(sp - 4, OBJ_DEV2, 0xf0, &g_edx);
+    MEM32(sp - 4) = 0;
+    sp = dcall(sp - 4, OBJ_DEV2, 0xe8, &g_ecx);
+    g_edx = MEM32(edi + 4);
+    if (!(MEM8(g_edx) & 1)) {
+        const uint32_t o = MEM32(OBJ_D3D);
+        hle_touch(o + 0xF688u, 4);
+        MEM32(o + 0xF688u) = 0;
+        g_eax = MEM32(o + 8), g_ecx = MEM32(g_eax);
+        MEM32(sp - 4) = 0, MEM32(sp - 8) = g_eax;
+        sp = ocall(sp - 8, MEM32(g_ecx + 0x18));
+    }
+    g_ecx = MEM32(edi + 4);                     /* the material */
+    MEM32(sp - 4) = g_ecx;
+    sp = dcall(sp - 4, OBJ_DEV, 0x54, &g_edx);
+    for (edi = 0;; edi += 4) {
+        if (edi)
+            esi = MEM32(sp + 0x18);             /* the kind again */
+        g_edi = edi, g_esi = esi;
+        sp = dcall(sp, OBJ_DEV, 0x90, &g_edx);  /* push */
+        const uint32_t wheel = MEM32(edi + MEM32(self + 0x18));
+        g_eax = wheel;
+        esi = wheel_model(wheel, esi);
+        g_esi = esi;
+        /* translate (x, (y0 - wheel +0x10) + wheel +0x38, z): x87 */
+        const uint32_t dev = MEM32(OBJ_DEV), vt = MEM32(dev);
+        fp_push_impl(g_st, &g_fp_top, (double)hle_f32(esi + 0x24));
+        g_st[0] = g_st[0] - (double)hle_f32(wheel + 0x10);
+        g_ebp = MEM32(esi + 0x28);
+        g_st[0] = g_st[0] + (double)hle_f32(wheel + 0x38);
+        g_eax = MEM32(esi + 0x20);
+        MEM32(sp - 4) = g_ebp;
+        hle_put_f32(sp - 8, (float)fp_pop_impl(g_st, &g_fp_top));
+        MEM32(sp - 0xc) = g_eax, MEM32(sp - 0x10) = dev;
+        g_ecx = dev, g_edx = vt;
+        sp = ocall(sp - 0x10, MEM32(vt + 0xa8));
+        g_edx = MEM32(esi + 0x38);              /* turn +0xdc */
+        MEM32(sp - 4) = g_edx;
+        sp = dcall(sp - 4, OBJ_DEV, 0xdc, &g_ecx);
+        if ((int32_t)edi > 4) {                 /* the rear wheels: turn +0xd4 by the model's +0x34 */
+            g_eax = MEM32(OBJ_DEV);
+            g_edx = MEM32(esi + 0x34);
+            MEM32(sp - 4) = g_edx;
+            sp = dcall(sp - 4, OBJ_DEV, 0xd4, &g_ecx);
+        } else {                                /* the front: plus the steering */
+            const uint32_t d2 = MEM32(OBJ_DEV), v2 = MEM32(d2), st = MEM32(self + 0x1c);
+            g_eax = d2, g_ecx = st;
+            fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x4A1498u));
+            g_st[0] = g_st[0] * (double)hle_f32(st + 0x18);
+            g_ebp = v2;
+            hle_put_f32(sp - 4, (float)fp_pop_impl(g_st, &g_fp_top));
+            g_esp = sp - 4;
+            inl_46b660();                       /* cvtss2si: eax */
+            g_edx = MEM32(esi + 0x34);
+            flags_add(sp - 4, 4);               /* add esp, 4 */
+            const uint32_t a = g_eax;
+            g_eax = a + g_edx;
+            flags_add(a, g_edx);                /* add eax, edx */
+            g_edx = MEM32(OBJ_DEV);
+            MEM32(sp - 4) = g_eax, MEM32(sp - 8) = g_edx;
+            sp = ocall(sp - 8, MEM32(v2 + 0xd4));
+        }
+        {                                       /* turn +0xcc by the wheel's +0x3c plus the model's +0x30 */
+            const uint32_t w = MEM32(MEM32(self + 0x18) + edi), b = MEM32(esi + 0x30), c = MEM32(w + 0x3c);
+            g_ebp = b;
+            g_edx = c + b;
+            flags_add(c, b);
+            MEM32(sp - 4) = g_edx;
+            sp = dcall(sp - 4, OBJ_DEV, 0xcc, &g_ecx);
+        }
+        MEM32(sp - 4) = MEM32(esi + 0x48);      /* scale +0xb8 */
+        MEM32(sp - 8) = MEM32(esi + 0x44);
+        g_edx = MEM32(esi + 0x40);
+        MEM32(sp - 0xc) = g_edx;
+        sp = dcall(sp - 0xc, OBJ_DEV, 0xb8, &g_ecx);
+        MEM32(sp - 4) = 0;                      /* the light +0x50 */
+        sp = dcall(sp - 4, OBJ_DEV, 0x50, &g_ecx);
+        g_edx = MEM32(esi);                     /* the mesh drawn: 0x46d050 (thiscall [0x50b110]) */
+        g_ecx = MEM32(OBJ_D3D);
+        MEM32(sp - 4) = g_edx;
+        RECOMP_CALL_SITE(0x0047E5E6u);
+        call_atn(sp - 4, 0x0046D050u, sub_0046D050);
+        sp = g_esp;
+        sp = dcall(sp, OBJ_DEV, 0x98, &g_ecx);  /* pop */
+        if (edi + 4 > 0xC)
+            break;
+    }
+    flags_cmp(edi + 4, 0xC);                    /* add edi, 4; cmp edi, 0xc */
+    g_edi = edi0, g_esi = esi0, g_ebp = ebp0, g_ebx = ebx0;
+    (void)frame;
+    g_esp = E + 0xC;                            /* pop edi, esi, ebp, ebx; ret 8 */
     return 1;
 }
 

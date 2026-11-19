@@ -966,6 +966,60 @@ check    = "arcade 286 232, SALU 279 121 calls: 0 differ (2026-11-03)"
 weight   = "2.21 ms own a frame"
 gain     = ""
 
+
+[[routine]]
+key      = "MGameGL_1000cd30"
+va       = 0x1000cd30
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/mesh.c"
+spec     = "MGameGL/mesh.md"
+name     = "vertex_loop_texcoord"
+what     = "the vertex loop of the texture-coordinate materials (the cars' bodies): each vertex's 16 bytes copied, lit by the lighting kind, its uv by 0x1000cbe0, in one native loop"
+inlines  = [0x1000cbe0]
+kernel   = ""
+core     = 0
+core_why = "its caller draws the output array at once"
+declines = "a lighting kind other than 0x1000c850, c870, c810, c830, c840, or a texture-coordinate routine other than 0x1000cbe0"
+check    = "arcade 62 180, arcade_v2 132 444, SALU 40 694, champ10_1 78 644 calls: 0 differ (2026-11-19, traces/d2c_*); fast traces and shots identical to cn_*, gate 1 (traces/d2f_*)"
+weight   = "console run75 (Riviera heavy): 0.081 ms own a frame, 2.7 calls; called by the cars' draws (PC edges, traces/ed_champ10_1)"
+gain     = ""
+[[routine]]
+key      = "MGameGL_1000f610"
+va       = 0x1000f610
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the device's +0xdc: the top turned on rows 0 and 1 by the table's sine and cosine (NEON lanes in RunFast)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the matrix at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 814 541, arcade_v2 1 210 513, SALU 353 153, champ10_1 992 092 calls: 0 differ (2026-11-19, traces/d2c_*)"
+weight   = "PC edges champ10_1: 6.8 calls a frame (the crowd's walks, the wheels)"
+gain     = ""
+
+[[routine]]
+key      = "MGameGL_1000f410"
+va       = 0x1000f410
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the device's +0xb8: the top's rows 0-2 scaled by x, y, z (NEON lanes in RunFast)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads the matrix at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 272 244, arcade_v2 425 626, SALU 148 420, champ10_1 415 533 calls: 0 differ (2026-11-19, traces/d2c_*)"
+weight   = "PC edges champ10_1: 2.4 calls a frame (tri_mesh_step, the wheels)"
+gain     = ""
+
 [[routine]]
 key      = "MGameGL_1000cf30"
 va       = 0x1000cf30
@@ -1279,6 +1333,24 @@ declines = ""
 check    = "champ10_1 494 428 calls: 0 differ; arcade and SALU none (2026-11-14, traces/occ_*); fast traces and shots = gf_*"
 weight   = "console run41: ~0.45 ms a town frame with its callees, 79 calls a frame"
 gain     = "PC instructions within the noise; console run50 vs run49: core 0's draw within the run-to-run spread (±0.15 ms), no measurable gain, not slower"
+
+[[routine]]
+key      = "exe_47e450"
+va       = 0x47e450
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/cardraw.md"
+name     = "car_wheels_draw"
+what     = "a car's four wheels: texture, states, material, then each wheel's push, translate, three turns, scale, light, mesh draw (0x46d050), pop; the device's methods called natively"
+inlines  = [0x46b660]
+kernel   = ""
+core     = 0
+core_why = "calls lifted code (the device's methods and 0x46d050) and reads their results"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 29 139, arcade_v2 43 603, SALU 10 775, champ10_1 34 125 calls: 0 differ (2026-11-19, traces/d2c_*); fast traces and shots identical to cn_*, gate 1 (traces/d2f_*)"
+weight   = "console run75 (Riviera heavy): 0.065 ms own a frame lifted, 1.4 calls (the cars' draws)"
+gain     = ""
 
 [[routine]]
 key      = "exe_458780"

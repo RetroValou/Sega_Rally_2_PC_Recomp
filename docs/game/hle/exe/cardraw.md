@@ -212,3 +212,23 @@ model's node list, each facing the camera.
 0x4855f0 0 differ; 0x4856a0 runs only inside 0x4855f0's native run, so it is checked with it.
 `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1,
 gate 1 24/24 (traces/fxf_*).
+
+## The wheels (exe 0x47e450, 2026-11-19)
+
+**`exe:0x47e450`** — `car_wheels_draw` ✅ (read on the patched exe, 2026-11-19): (ecx a car's
+wheel set W; a1, kind) thiscall `ret 8`, called by the cars' draws through a vtable. The model of a
+wheel object w by the kind: w's +0x24 table entry for 0-3 (2 otherwise), or w+0x2c when that entry
+is 0. With the first wheel's model M (`[[W+0x18]]`): the state device `[0x50b118]`'s +0xac (M+0xc,
+the texture), +0xf0 (0), +0xe8 (0); unless bit 0 of the byte at `[M+4]`: `[[0x50b110]+0xf688]` = 0
+and the D3D object `[[0x50b110]+8]`'s +0x18 (0); MGameGL's +0x54 (M+4, the material). Then for
+each wheel i (0-3, w = `[W+0x18]` + 4i, its model m): +0x90 (push); +0xa8 (m+0x20, the float
+((m+0x24 − w+0x10) + w+0x38) in x87 rounded at its store, m+0x28); +0xdc (m+0x38); +0xd4 with m+0x34
+for wheels 2 and 3, and for wheels 0 and 1 with cvtss2si(the float at 0x4a1498 × `[W+0x1c]`+0x18,
+x87 then stored as float) + m+0x34 (0x46b660); +0xcc (w+0x3c + m+0x30); +0xb8 (m+0x40, +0x44,
++0x48); +0x50 (0); 0x46d050 (ecx `[0x50b110]`, m's first word: the mesh's batch drawn); +0x98 (pop).
+`pop edi, esi, ebp, ebx`; the flags of the last `cmp edi, 0xc`.
+
+**Natively** (src/hle/exe/objloop.c `hle_47e450`): the same guest calls, registers, stack slots
+and x87 window; the device's methods reached through their native code (nat_at: MGameGL's push,
+translate, three turns — +0xdc and +0xb8 made Game HLE the same day —, the light, the pop;
+MGameD3D's state methods). **Check** ✅ (2026-11-19): `GAMEHLE=check` arcade 29 139, arcade_v2 43 603, SALU 10 775, champ10_1 34 125 calls, 0 differ; MGameGL 0x1000f610 3.37 M and 0x1000f410 1.26 M calls over the four, 0 differ (traces/d2c_*); `GAMEHLE=1` traces and shots identical to cn_*, gate 1 24/24 (traces/d2f_*).

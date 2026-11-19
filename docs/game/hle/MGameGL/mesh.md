@@ -43,3 +43,20 @@ menus traces and shots identical to traces/pf_*/fd_*, gate 1 24/24
 (traces/lw_champ10_1, lf_*). The work counter `mesh_lit` counted each lit mesh
 twice before (declined in 0x1000db40's direct call, then at the lifted entry):
 run4/run6's lit-mesh columns are double. Console: not measured yet.
+
+## `MGameGL:0x1000cd30` — `vertex_loop_texcoord`
+
+**Computes** ✅ (read on the patched module, whose bytes equal the `.bak`'s there, 2026-11-19) —
+`(list)` cdecl: the vertex loop of the materials with a texture-coordinate kind (flag bits 2-5,
+[methods.md](methods.md) « +0x54 »: the cars' bodies). Frame: `push ebp`, `sub esp, 0xc`, ebx, esi,
+edi saved at esp, +4, +8. For each of the list's vertices (+0xc of them, 32 bytes each from
+`[list]`): its first 16 bytes copied (movaps) to the output array (`[0x10012920]` onward), then
+the lighting routine `[0x100129e8]` and the texture-coordinate routine `[0x100129ec]` called with
+esi the source, edi the copy; edi, esi += 0x20; edx = the output's next word; ebx (the count) − 1.
+Registers restored at the end; the flags of the last `dec` (CF from `add esi`).
+
+**Natively** (2026-11-19, src/hle/MGameGL/mesh.c `hle_cd30`): the loop and both routines in one
+native block, without their lifted entries: the lighting by 0x1000cce0's kinds (0x1000c850, c870,
+c810, c830, c840), the coordinates by 0x1000cbe0's routine; anything else declined. The pending
+colour fades of the source are made first (the lighting reads +0x10/+0x14), as 0x1000cce0 does.
+Not deferred to the render thread (the coordinates read the current matrix). **Check** ✅ (2026-11-19): `GAMEHLE=check` arcade 62 180, arcade_v2 132 444, SALU 40 694, champ10_1 78 644 calls, 0 differ (traces/d2c_*); `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/d2f_*).
