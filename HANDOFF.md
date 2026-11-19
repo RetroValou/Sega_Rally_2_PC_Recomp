@@ -61,9 +61,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   champ10_1 in the fast build on Linux, at step 21018 or 18574; reruns of the same binary equal).
 - **Goal (owner, 2026-11-18): no frame over 16.67 ms; never an added frame of latency.** run68: 4.3 %
   over (the podium ~660 frames, Riviera ~285 of which 92 are bench spins). TODO.md top of NEXT.
-- **Next** (TODO.md, top of NEXT): the hot-probe run (on the card) on champ10_1 for Riviera's slow
-  frames and the podium, then those
-  functions as Game HLE (a3.2, NEON) and the L2 lever L1 (frozen meshes in GPU buffers); then (d) Riviera's candidates, NEXT 2 the podium,
+- **Hot probe read (2026-11-19, run75, performance-facts.md §4j)**: Riviera's slow frames are twice
+  the draws (~15 µs a draw + ~35 µs a lit mesh on core 0), 72 % of core 0 already in HLE routines,
+  the lifted rest 3.6 ms over 314 functions; core 1 15.1 ms there. The podium: both cores ~17 ms,
+  half its core 0 still lifted (MGameD3D 0x10005120 and the patcher's 0x10017xxx code, Champagn, Record).
+- **Next** (TODO.md, top of NEXT): the per-draw path inside the HLE (d3d_draw, mesh_draw's lit path,
+  0x418b00/0x47bed0's native parts) measured by laps then trimmed; the podium's lifted heads as
+  Game HLE; then (d) Riviera's candidates, NEXT 2 the podium,
   NEXT 3 (course 2's step, the heavy frames' candidates), NEXT 4 (the lamps' inherited off bits,
   `--corrected`).
 - **History**: each session's detail in study/log/; the narrative up to 2026-11-14 and every
@@ -71,17 +75,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- `ux0:sr2_diag.vpk` **73acbea1**: the **hot probe** (--hotprobe --fast-inaccuracy --bench, the code of
-  f42a34d), copied 2026-11-18 for the next session: install it with VitaShell, run the bench champ10_1
-  to its end, fetch port/hotprobe.txt with the run. The bench package of lot 1 (519a650a, run73 read)
-  is kept in build/vita_pkg_keep/. Before them: 24eef1b1 (bf2e497's code, --diagnostics --fast-inaccuracy --bench), with
-  `ux0:data/sr2/port/hle_skip.txt`: run68 read (11.66 ms a frame). Next on it: the hle_skip sets
-  (options.txt `hle_skip_set=N`, not `hle_skip`: run69 ran with that line ignored, a repeat of run68;
-  sets 1-3 read (runs 70-72, performance-facts.md §4h): the 56 gain 130 µs a frame, vectors neutral,
-  wheelfx/secwalk gain; next sets 4-7 (set 7, the cars' effects, added; options.txt set to 4); a run may be cut once the third race starts: the CSV
-  is written in 1 MB blocks, the first two races are enough).
+- `ux0:sr2_diag.vpk` **73acbea1**: the **hot probe** (f42a34d's code), installed and run 2026-11-19:
+  run75 + its hotprobe.txt read (performance-facts.md §4j). run74 before it was lot 1's bench package
+  again (the probe not yet installed: a repeat of run73, +0.5 %). The bench package of lot 1 (519a650a)
+  is kept in build/vita_pkg_keep/. `ux0:data/sr2/port/hle_skip.txt` and options.txt (`#hle_skip_set=4`)
+  stay for the sets 4-7 on a bench package.
 - `ux0:sr2.vpk` b1e4ec95: the release (fast, cf11ffc, 2026-11-15).
-- The bench's results fetched so far: traces/vita_card_2026-11-15, -15b, -16, -17, -18 (run68).
+- The bench's results fetched so far: traces/vita_card_2026-11-15, -15b, -16, -17, -18 (run68-73), -19 (run74, run75 + hotprobe_run75.txt).
   On the card: port/bench/out_champ10_1/runNN.
 
 ## What not to re-propose

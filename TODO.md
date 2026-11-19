@@ -9,13 +9,17 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
-**Where it stands (2026-11-18 night, run73 = f42a34d):** 11.37 ms a frame, 854 frames over 16.67 ms
-(3.5 %): the podium 546, Riviera 140 real (+ the bench's spins), the rest ~170. **Next session, in
-order:** (1) the hot-probe run: ux0:sr2_diag.vpk is the hot probe 73acbea1 (install with VitaShell,
-bench champ10_1 to its end; options.txt as it is), then study/tools/hot_spikes.py and hot_now.py on
-its hotprobe.txt for Riviera's slow frames and the podium; (2) the heaviest lifted functions there as
-Game HLE with the small routines inlined, NEON where four float lanes (a3.2); (3) the L2 lever L1
-(frozen meshes in GPU buffers, deferred frees); (4) the podium (NEXT 2).
+**Where it stands (2026-11-19, run75 hot probe read, performance-facts.md §4j):** 11.37-11.43 ms a
+frame, ~3.5 % over 16.67 ms (podium ~550, Riviera ~125 real). Riviera: ~15 µs a draw + ~35 µs a lit
+mesh on core 0, 72 % of core 0 already in HLE, the lifted rest 3.6 ms over 314 functions; core 1
+15.1 ms in the slow frames. Podium: both cores ~17 ms, half of core 0 lifted. **Next, in order:**
+(1) the per-draw path inside the HLE measured apart on the console (a bench with work_laps on the
+d3d_draw / mesh_draw lit path / 0x418b00 and 0x47bed0's native parts, or a probe that counts the
+natives apart), then trimmed (NEON, fewer copies, the lit draws' light arrays sent only when they
+change: ~1.7 KB a lit draw today); (2) the podium's lifted heads as Game HLE (MGameD3D 0x10005120,
+the patcher's 0x10017c94/d69/de9/18700, Champagn 0x10006e10/0x10009760, Record 0x1000e8f0...,
+MGameGL 0x10003b50/b90); (3) core 1's per-draw and per-lit-mesh cost (it is the next wall in both
+places); (4) the hle_skip sets 4-7 on a bench package.
 
 **The goal (owner, 2026-11-18): no frame over 16.67 ms.** run68 (champ10_1, 24eef1b1): 1 036 frames
 over (4.3 %): the end screen and podium ~660 (steps 22 000-23 999, up to 45 %), **Riviera ~285**

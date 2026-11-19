@@ -424,3 +424,36 @@ from every object's draw, and the NEON path also writes the xmm registers and th
 stores instead of sixteen (less store traffic), besides the fewer instructions; the L2 traffic of
 core 0's own stores may count too. Lesson: on this console a few hundred instructions saved on a
 path called a thousand times a frame is worth a measure, the PC's estimates undersell it.
+
+## 4j. The hot probe of lot 1 on champ10_1 (run75, 2026-11-19) ✅
+
+sr2_diag.vpk 73acbea1 (`fast_hotprobe bench`, 485ce86 = f42a34d's code), 52 windows of 10 s,
+trace equal to run73's; the probe costs ~+9 % (12.45 against 11.43 ms a frame), so its times are
+scaled to run74's (run73 repeated without the probe: 11.43 ms, +0.5 %, the noise; trace equal).
+Read with study/tools/hot_now.py; windows 36-37 = Riviera's light part (steps 16 668-17 573, 12.2 ms),
+42-43 = its heaviest (19 070-19 939, 13.5 ms), 49-51 = the podium (21 977-23 177, 15.3 ms). The
+probe's own slow-frame lines (SR2HP_SPIKE_REL 6 ms over the neighbours) catch only the bench's spins:
+the windows and bench.csv are what to read.
+
+- **Riviera's slow frames are twice the draws** (run74 bench.csv, steps 16 500-21 499, spins and
+  diag frames out): over 16.67 ms (125 frames, 17.45 ms) 226 draws, 143 lit meshes, draw 12.8 ms;
+  the fastest half 112 draws, 58 lit, draw 7.0 ms; the step 4.07 against 3.56 ms. Fit of the draw
+  part: **~15 µs a draw + ~35 µs a lit mesh** (R² 0.84). **Core 1 busy 15.1 ms in those frames**
+  (~31 µs a draw + 41 µs a lit mesh): the next wall once core 0 drops. The render wait stays 0.02 ms.
+- **In Riviera ~72 % of core 0 is already in Game HLE routines** (their own time includes the native
+  code they call, §5): heavy windows 9.6 ms HLE, **3.6 ms lifted spread over 314 functions** (the
+  ten heaviest 0.73 ms, twenty 1.19, fifty 2.0). More small lifted routines as HLE can buy ~0.5 ms
+  there at most. The time is in: MGameD3D 0x10005170 (the patcher's indexed draw → d3d_draw: 1.72
+  ms, 142 calls, 12 µs a draw), exe 0x418b00 own 0.88 (race_frame_draw and what it calls natively),
+  0x47bed0 0.88 (the scene, its native sort), MGameGL 0x1000db40 mesh_draw 0.36 own / 1.22 incl,
+  0x4547b0 0.38, 0x479040 0.36, 0x45d4a0 0.35, 0x454cf0 0.29. Heavy against light windows: +1.26 ms,
+  spread (0x418b00 +0.30, the others' cars 0x413e30 +0.10, mesh_draw +0.09, …): no single routine.
+- **The podium is different: both cores at ~17 ms and half its core 0 lifted** (558 frames over;
+  core 0 17.5 ms, core 1 busy 17.4 ms; 402 draws, 245 prelit meshes, 13.8 k vertices). Core 0: HLE
+  7.4 ms, lifted 6.5 ms whose ten heaviest are 2.7 ms: MGameD3D 0x10005120 + 0x10005126 (166 calls,
+  1.06 ms: the non-indexed draw's path, DrawPrimitive 0.59 ms native beside it), the patcher's code
+  in MGameD3D 0x10017c94/0x10017d69/0x10017de9/0x10018700 (~130 calls each, 0.63 ms), Champagn
+  0x10006e10 (the people, 0.37 own, 1.9 incl) and 0x10009760 (127 calls, 0.22), Record 0x1000e8f0,
+  0x1000ef00, 0x1000ec30, 0x1000e5d0 (0.57), MGameGL 0x10003b50/0x10003b90 (200 calls, 0.22).
+- **The command list grows ~1.7 KB a lit draw** in Riviera (list_bytes fit, R² 0.90; 314 KB in the
+  slow frames against 150 KB): the light arrays sent with each lit draw.
