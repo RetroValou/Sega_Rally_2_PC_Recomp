@@ -498,6 +498,45 @@ sr2hp_ctx *sr2hp_new_ctx(void)
 static struct { uint32_t draws, frozen, gen, verts, fverts, mark; } dn[DN_MAX];
 static sr2hp_rec *dn_rec[DN_MAX];
 static uint32_t dn_mark, dn_total, dn_ftotal, dn_gtotal;
+/* The same by slices of frames (2026-11-19: what the heavy views draw more of): every
+ * SR2HP_DRAW_BUCKET bench frames (100 by default; 0 off), each function with at least one draw
+ * in four frames of the slice: « [hdb] B first last frames us draws frozen gen » then « [hdb] mod
+ * va draws frozen verts », to sr2.log (written by its own thread). Counts only, no clock read:
+ * the slice's us is the bench's own frame time (the probe's cost in it). Read by
+ * study/tools/hot_draws.py against bench.csv's frames. */
+#define BK_IDS 4096
+static struct { uint32_t draws, frozen, verts; } bk[DN_MAX];
+static uint32_t bk_ids[BK_IDS], bk_n, bk_first = UINT32_MAX, bk_frames, bk_draws, bk_frozen, bk_gen;
+static uint64_t bk_us;
+void sr2hp_draw_frame(uint32_t step, uint32_t us)
+{
+    static int size = -1;
+    if (size < 0) {
+        const char *e = getenv("SR2HP_DRAW_BUCKET");
+        size = e && *e ? atoi(e) : 100;
+        if (size < 0)
+            size = 0;
+        if (size)
+            fprintf(stderr, "[hdb] draws by function every %d frames\n", size);
+    }
+    if (!size)
+        return;
+    if (bk_first == UINT32_MAX)
+        bk_first = step;
+    bk_frames++, bk_us += us;
+    if (bk_frames < (uint32_t)size)
+        return;
+    fprintf(stderr, "[hdb] B %u %u frames %u us %llu draws %u frozen %u gen %u\n", bk_first, step, bk_frames,
+            (unsigned long long)bk_us, bk_draws, bk_frozen, bk_gen);
+    for (uint32_t k = 0; k < bk_n; k++) {
+        const uint32_t i = bk_ids[k];
+        if (bk[i].draws * 4u >= bk_frames)
+            fprintf(stderr, "[hdb] %s 0x%08x %u %u %u\n", dn_rec[i]->mod, dn_rec[i]->va, bk[i].draws, bk[i].frozen, bk[i].verts);
+        bk[i].draws = bk[i].frozen = bk[i].verts = 0;
+    }
+    bk_n = 0, bk_first = UINT32_MAX, bk_frames = 0, bk_us = 0, bk_draws = bk_frozen = bk_gen = 0;
+}
+
 void sr2hp_draw_note(int kind, uint32_t nv)    /* kind 0 copied, 1 frozen, 2 gen */
 {
     sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
@@ -506,12 +545,16 @@ void sr2hp_draw_note(int kind, uint32_t nv)    /* kind 0 copied, 1 frozen, 2 gen
     const uint32_t d = c->depth < SR2HP_DEPTH ? c->depth : SR2HP_DEPTH;
     ++dn_mark;
     dn_total++, dn_ftotal += kind == 1, dn_gtotal += kind == 2;
+    bk_draws++, bk_frozen += kind == 1, bk_gen += kind == 2;
     for (uint32_t i = 0; i < d; i++) {
         sr2hp_rec *r = c->stack[i];
         if (!r || r->id >= DN_MAX || dn[r->id].mark == dn_mark)
             continue;
         dn[r->id].mark = dn_mark, dn_rec[r->id] = r;
         dn[r->id].draws++, dn[r->id].verts += nv;
+        if (!bk[r->id].draws++ && bk_n < BK_IDS)
+            bk_ids[bk_n++] = r->id;
+        bk[r->id].frozen += kind == 1, bk[r->id].verts += nv;
         if (kind == 1)
             dn[r->id].frozen++, dn[r->id].fverts += nv;
         dn[r->id].gen += kind == 2;
@@ -524,9 +567,50 @@ static int dn_cmp(const void *a, const void *b)
     return x < y ? 1 : x > y ? -1 : 0;
 }
 
+#ifdef SR2HP_EDGES
+/* the calls by caller and callee (hotprobe.h SR2HP_EDGES): an open table, its keys set once by a
+ * compare-and-swap (several guest threads), the counts plain (a study count) */
+#define ED_BITS 20
+static struct { sr2hp_rec *volatile p, *volatile c; uint32_t n; } ed[1u << ED_BITS];
+static uint32_t ed_full;
+void sr2hp_edge(sr2hp_rec *parent, sr2hp_rec *child)
+{
+    if (!parent)
+        return;
+    uint32_t k = (uint32_t)(((uintptr_t)parent >> 4) * 2654435761u ^ ((uintptr_t)child >> 4) * 40503u) & ((1u << ED_BITS) - 1);
+    for (uint32_t probe = 0; probe < 64; probe++, k = (k + 1) & ((1u << ED_BITS) - 1)) {
+        if (ed[k].c == child && ed[k].p == parent) {
+            ed[k].n++;
+            return;
+        }
+        if (!ed[k].c && __sync_bool_compare_and_swap(&ed[k].c, NULL, child)) {
+            ed[k].p = parent, ed[k].n = 1;
+            return;
+        }
+    }
+    ed_full++;
+}
+
+static void ed_dump(void)
+{
+    const char *n = getenv("SR2HP_EDGES_OUT");
+    FILE *f = fopen(n && *n ? n : "hotprobe_edges.txt", "w");
+    if (!f)
+        return;
+    fprintf(f, "# caller_module caller_va callee_module callee_va calls; lost %u\n", ed_full);
+    for (uint32_t k = 0; k < (1u << ED_BITS); k++)
+        if (ed[k].c && ed[k].p)
+            fprintf(f, "E %s 0x%08x %s 0x%08x %u\n", ed[k].p->mod, ed[k].p->va, ed[k].c->mod, ed[k].c->va, ed[k].n);
+    fclose(f);
+}
+#endif
+
 void sr2hp_dump(void)
 {
     static uint32_t order[DN_MAX];
+#ifdef SR2HP_EDGES
+    ed_dump();
+#endif
     uint32_t n = 0;
     if (!dn_total)
         return;
@@ -924,5 +1008,6 @@ void sr2hp_dump(void)
     fclose(f);
     rename(tmp, name && *name ? name : "hotprobe_fx.txt");
 }
+void sr2hp_draw_frame(uint32_t step, uint32_t us) { (void)step, (void)us; }
 #endif
 #endif

@@ -22,6 +22,14 @@ the console's 960x544 only, checked at a non-640x480 resolution; performance-fac
 MGameGL 0x10003b50/b90); (3) core 1's per-draw and per-lit-mesh cost (it is the next wall in both
 places); (4) the hle_skip sets 4-7 on a bench package.
 
+**2026-11-19, the draws' origins and the HLE's lifted calls (performance-facts.md §4k):** Riviera's
+heavy view = +36 scenery draws (91 % frozen) and +13 for the opponents' cars in sight; the podium
+= Champagn's +211 (the people 81, all through wide2d's quads). The HLE routines still make 610
+lifted calls a frame (~0.75 ms of the console, spread over 142 functions, the cars' draws the
+largest family ~0.25 ms) and 919 HLE → HLE calls through the lifted entry (~0.1 ms: mesh_draw's
+three D3D calls, 0x47bed0's tree, billboard_draw, the sky's color_lerp, MGInput). Next for them:
+the direct paths (d3d_method_at / nat_at) where the entry is taken, then the cars' lifted callees.
+
 **The goal (owner, 2026-11-18): no frame over 16.67 ms.** run68 (champ10_1, 24eef1b1): 1 036 frames
 over (4.3 %): the end screen and podium ~660 (steps 22 000-23 999, up to 45 %), **Riviera ~285**
 (steps 16 000-21 999; 92 of them the bench's catch-up spins, question #32, not in real play), the

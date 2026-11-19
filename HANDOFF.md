@@ -70,6 +70,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Lights are already sent only when they change (the 1.7 KB a lit draw was the vertex copies).
   Slow frames are close to the line: Riviera all within +10 % (median +0.81 ms), podium 92 % within
   +10 %. grid_pass2 (double precision) and sprites (core 0 cull already native) are not NEON levers.
+  Draws by origin and the HLE's lifted calls (§4k, probes `[hdb]` and `--edges`, PC): Riviera's heavy
+  view +36 scenery draws (91 % frozen) and +13 opponents' car draws; 610 lifted calls a frame from HLE
+  routines (~0.75 ms, spread), 919 HLE → HLE through the lifted entry (~0.1 ms).
 - **Next** (TODO.md, top of NEXT): the per-draw path inside the HLE (d3d_draw, mesh_draw's lit path,
   0x418b00/0x47bed0's native parts) measured by laps then trimmed; the podium's lifted heads as
   Game HLE; then (d) Riviera's candidates, NEXT 2 the podium,

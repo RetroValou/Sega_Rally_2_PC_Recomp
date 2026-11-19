@@ -86,7 +86,9 @@ override LIFTDEF += $(PCR42_DEF)
 # tools/lifter/probe_effects.py writes)
 HOTPROBE ?= 0
 FX ?= 0
-PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX) $(if $(filter 1,$(FX)),-DSR2FX)
+# EDGES=1 with HOTPROBE=1 (a study build): every call counted by caller and callee (hotprobe.h SR2HP_EDGES)
+EDGES ?= 0
+PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX $(if $(filter 1,$(EDGES)),-DSR2HP_EDGES)) $(if $(filter 1,$(FX)),-DSR2FX)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
 # the probe's header is in every lifted function (its record's layout): a
 # change rebuilds the lifts (a stale lift's smaller records

@@ -126,6 +126,18 @@ static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
 #define SR2HP_ENTER_MORE() ((void)0)
 #endif
 
+/* SR2HP_EDGES (a study build, Linux: scripts/build_hotprobe.py --fast --edges, 2026-11-19): each
+ * call counted by its caller and callee as the shadow stack shows them (hotprobe_edges.txt at the
+ * end). A Game HLE routine entered through its lifted entry is on the stack, so a lifted function
+ * whose parent is one was called by native code; a native calling a native directly (a2.2) adds
+ * no entry, its callees count under the outer routine. */
+#ifdef SR2HP_EDGES
+void sr2hp_edge(sr2hp_rec *parent, sr2hp_rec *child);
+#define SR2HP_EDGE(c, d, r) do { if ((d) > 0 && (d) <= SR2HP_DEPTH) sr2hp_edge((c)->stack[(d) - 1], (r)); } while (0)
+#else
+#define SR2HP_EDGE(c, d, r) ((void)0)
+#endif
+
 /* One store and three loads more per function than the normal build, plus
  * the counter; the frame's cleanup is what sees every return. SR2HP_ENTER
  * is the probe alone: src/hle/game_hle.h puts its routines after it, so a
@@ -144,6 +156,7 @@ static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
     if (_hp_f.depth < SR2HP_DEPTH) _hp_c->stack[_hp_f.depth] = &_hp_rec; \
     _hp_c->depth = _hp_f.depth + 1; \
     if (__builtin_expect(sr2hp_tag_on, 0)) sr2hp_tag(&_hp_rec, _hp_c, _hp_f.depth); \
+    SR2HP_EDGE(_hp_c, _hp_f.depth, &_hp_rec); \
     SR2HP_ENTER_MORE()
 
 #endif

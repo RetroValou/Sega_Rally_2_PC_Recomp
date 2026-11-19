@@ -498,3 +498,43 @@ the windows and bench.csv are what to read.
   overwritten by the next item: only the last item's matter), a fold like place_fast's. sprites_draw's
   core 0 part is already the native kernel sprite_cull: one 4-lane transform an item (NEON would save
   ~microseconds a frame), a double length and branchy plane tests; its vertices are on core 1.
+
+## 4k. What the heavy views draw more of, and what the HLE still calls lifted (2026-11-19) ✅
+
+Read on the PC (draw counts and calls are the game's, the same in lockstep on the console:
+fast build, champ10_1, traces equal to cn_*, 6/6 shots).
+
+**Draws by origin** (the hot probe's `[hdb]` slices, platform/common/hotprobe.c sr2hp_draw_frame,
+read by study/tools/hot_draws.py; traces/hd_champ10_1, build/linux_fast_hot). A function counts
+each draw it is under on the shadow stack (natives called directly by natives do not show).
+- **Riviera's heaviest view** (frames 19 702-19 901, 175 draws a frame) against a light one
+  (17 402-17 901, 114): **+61 draws**: the scene under 0x47bed0 +36 (91 % of them from the frozen
+  scenery; object_cull_draw 0x45e2f0 1.5 → 15.9, scene_batch_draw 0x46d050 +7), **the opponents'
+  cars +13** (car_draw_others 0x413e30 3.6 → 16.5, 0x44aec0's car loop 13.6 → 26.5, 64 % frozen),
+  the deferred lists' flush 0x46c210 +4, 0x424fd0 +3.5; street lamps and billboards +2. mesh_draw
+  carries +30 of them. So the heavy view is more scenery items and more cars in sight, most of them
+  already frozen: what they cost is the game's per-object chain and d3d_draw's per-draw work.
+- **The podium** (22 246-23 262: 289 draws a frame against 78 before it): +211, all under
+  Champagn 0x10002af0: 0x10009760 142 (38 % frozen), the people 0x10006e10 81 (none frozen, every one
+  through the quad 0x10005120: sr2-patcher's wide2d), 0x10003c30 51 (MGameGL 0x1000e760), 0x10003010
+  34 (92 % frozen).
+
+**The Game HLE routines' calls into lifted code** (a probe build counting every call by caller and
+callee, `scripts/build_hotprobe.py --fast --edges`, hotprobe_edges.txt, read by
+study/tools/hle_lifted_callees.py; traces/ed_champ10_1): 52 of the 151 routines call something;
+- **610 calls a frame into 142 lifted functions**; their own console time from those calls (run75's
+  windows, scaled by each callee's share of its calls from HLE routines): **~0.75 ms a frame** in
+  Riviera's heavy and light views and on the podium alike, spread: the heaviest, MGameGL 0x1000cd30
+  (the cars' per-vertex loop, 0.08 ms), exe 0x47e450 (the cars, 0.07), 0x479170 (ground_contact,
+  20 calls a frame, 0.05), 0x485920 (the cars' parts, 0.05), 0x45a240 (objects_step, 22 calls, 0.05),
+  0x46d560 (billboard_draw, 0.05), 0x44a8f0 (wheel effects, 0.04), then ≤ 0.03 each. No single
+  lifted callee is worth more than ~0.08 ms; grouped by caller, the cars' draws (0x442b30, 0x413e30,
+  0x44c430) are the largest family (~0.25 ms).
+- **919 calls a frame from one HLE routine to another through the lifted entry** (each ~100 ns 🔶,
+  §4h: ~0.1 ms a frame), the a2.2 direct paths not taken: mesh_draw (MGameGL 0x1000db40) calls the
+  device's +0x148 (MGameD3D 0x10005dd0, 48 a frame), 0x1000d440's draw (0x10005170, 48) and
+  0x1000c180 (34) through RECOMP_RESOLVE / db40_call instead of d3d_method_at; 0x47bed0's tree
+  reaches 0x1000fa80, 0x10003da0, 0x10005dd0, 0x10005170 (40 each), 0x45e2f0 (27), 0x456f90 (22),
+  MGameD3D's state methods 0x10005580/0x100054e0/0x10005360 (10-13); billboard_draw 0x45a4e0 its five
+  MGameGL methods (21 each); objects_step 0x47af90 → 0x45a310 (21); the sky's colours 0x480460 →
+  color_lerp 0x491670 (55); MGInput 0x10008630 → 0x100056c0 (82).

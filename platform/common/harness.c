@@ -36,6 +36,7 @@
 void sr2hp_dump(void);                  /* hotprobe.c */
 void sr2hp_frame_end(uint32_t us);      /* hotprobe.c: the slow frames' profile */
 void sr2hp_frame_calls(uint32_t step);  /* hotprobe.c: each frame's calls (SR2HP_CALLS) */
+void sr2hp_draw_frame(uint32_t step, uint32_t us);   /* hotprobe.c: draws by function by slices of frames */
 #endif
 /* prof.c's count of the diagnostics' own writes (absent without PROF=1) */
 extern volatile uint32_t sr2_prof_writes __attribute__((weak));
@@ -393,6 +394,7 @@ static void bench_frame(void)                  /* at a frame's entry: the frame 
 #ifdef SR2_HOTPROBE
         sr2hp_frame_end((uint32_t)(v[0] + v[1] + v[2]));   /* the frame's own work, the harness's apart */
         sr2hp_frame_calls(T.frame);
+        sr2hp_draw_frame(T.frame, (uint32_t)(v[0] + v[1] + v[2]));
 #endif
         b_n++;
         if (++b_wn == 600) {
