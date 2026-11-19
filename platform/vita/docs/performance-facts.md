@@ -455,8 +455,18 @@ the windows and bench.csv are what to read.
   in MGameD3D 0x10017c94/0x10017d69/0x10017de9/0x10018700 (~130 calls each, 0.63 ms), Champagn
   0x10006e10 (the people, 0.37 own, 1.9 incl) and 0x10009760 (127 calls, 0.22), Record 0x1000e8f0,
   0x1000ef00, 0x1000ec30, 0x1000e5d0 (0.57), MGameGL 0x10003b50/0x10003b90 (200 calls, 0.22).
-- **The command list grows ~1.7 KB a lit draw** in Riviera (list_bytes fit, R² 0.90; 314 KB in the
-  slow frames against 150 KB): the light arrays sent with each lit draw.
+- **The command list grows ~2 KB a lit draw** in Riviera (list_bytes fit on frozen, unfrozen and lit
+  draws, R² 0.77): **not the lights** (corrected the same day: first read as « the light arrays sent
+  with each lit draw »). The job carries D3D's directional lights only for device-lit draws (FVF with
+  a normal and no colour), the used ones only (lightset, d3d.c); the deferred point lights are one
+  snapshot per generation; the GL backend sends each light array only when it changed (gfx_gl.c,
+  memcmp against the last given). The ~1.3 KB of it in copy_bytes is the lit draws' vertices, copied
+  because a lit draw is often not frozen (§4f: 27 % banned for two sizes; fz_lit_sizes tried, removed).
+- **What is already NEON** (2026-11-19): MGameGL's matrix methods (lot 1, device.c), the sphere cull
+  (cull.c), the freeze's compare and hash (d3d.c fz_equal, freeze.c), d3d.c's world × view × projection
+  product. What core 0 still spends per draw in d3d_draw (~12 µs) is lookups, state packing, branches
+  and copies (memcpy is already the right copy from ~512 B, §1): not lane arithmetic. MGameGL's whole
+  share of a heavy Riviera frame is ~1.3 ms with its callees.
 - **The podium's lifted MGameD3D code is sr2-patcher's wide2d** (2026-11-19, the patched MGameD3D
   against its `.bak`, and extern/sr2-patcher/asm/wide2d.asm, MIT): the patcher adds a section `.sr2`
   (0x10017000, 0x125d0 bytes) and replaces the first bytes of the six draws (quad 0x10005120, tri
