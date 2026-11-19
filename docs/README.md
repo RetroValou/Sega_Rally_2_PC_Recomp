@@ -6,6 +6,7 @@
 | [design.md](design.md) | **binding**: goal, decisions, study/recompilation split, tree, milestones |
 | [issues.md](issues.md) | bugs of the original, behaviour that matters for tests, Wine vs Windows |
 | [readable-layer.md](readable-layer.md) | **binding** (D15): the hot routines as readable, typed C beside the lifted code: kernels, shims, proofs |
+| [optimisation-methods.md](optimisation-methods.md) | how to choose and carry out a speed change on any platform: the loop, the techniques (calls, fusion, NEON, HLE, batching, other cores, the shared cache), a checklist |
 | [m3-spike.md](m3-spike.md) | the M3 spike's report (2026-10-26): the lifted game natively on Linux, what was built and measured |
 | **The game** — current knowledge, marked ✅ verified / 🔶 second-hand or deduced / ❓ open | |
 | [game/overview.md](game/overview.md) | architecture, screens, builds, files and hashes, modules and exports |

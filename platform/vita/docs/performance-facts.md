@@ -4,7 +4,7 @@ What is known, measured, about making this port fast on the PS Vita (owner, 2026
 important for the optimisations »). Read it before choosing an optimisation; add to it after
 every measurement that teaches something, the wrong turns included. Each fact says how it was
 measured (✅) or that it is a lead (🔶). How to choose and carry out an optimisation (the method,
-the techniques, the checklist): [optimisation-methods.md](optimisation-methods.md). The detailed runs: study/vita-optimisation.md,
+the techniques, the checklist, for every platform): [docs/optimisation-methods.md](../../../docs/optimisation-methods.md). The detailed runs: study/vita-optimisation.md,
 study/arcade-v2-town.md, study/heavy-stages.md; the micro-measurements: study/vita_microbench
 (its raw output under traces/, not committed).
 
