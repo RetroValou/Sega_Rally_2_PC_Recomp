@@ -280,6 +280,7 @@ extern "C" void sr2_ui_start_menu(void)
             row("Enhanced options", cur == 2);
         } else {
             ImGui::TextUnformatted("Enhanced options");
+            ImGui::TextDisabled("Triangle: reset to defaults");
             ImGui::Separator();
             for (int i = 0; i < SR2_GFX_N; i++) {
                 char v[32];

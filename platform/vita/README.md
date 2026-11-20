@@ -68,7 +68,7 @@ down slowly, -0.05 after 60 frames under 13.5 ms, 15 frames apart),
 (defaults, owner 2026-11-20: draw_far and view_far 130 %, course_lod and lod_far 150 %, set by tens) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
 0-0.5, draw_far over 0.25-0.85, lod_far over 0.6-1, each from its value down to draw_min (it may go
 below the game's own). Picture only: champ10_1's trace equal with all three moving (PC, enhanced,
-2026-11-20). Off: one test a frame. The start screen shows no help text (owner), its font at 72 %.
+2026-11-20). Off: one test a frame. The start screen shows no help text (owner) but « Triangle: reset to defaults » under « Enhanced options »'s title, its font at 72 %.
 
 All touch the picture only: the game's state is the same (arcade's trace with
 the last four on, Linux, traces/en_arcade). They cost GPU time (`msaa`,
