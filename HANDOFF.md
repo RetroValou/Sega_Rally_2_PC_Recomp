@@ -73,7 +73,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   podium ~0; over 16.67 ms 3.9 % → 3.7 %; trace equal** (performance-facts §4m). A third of the
   estimate. The probe now sees the natives (`n:<module>` records, options.txt `hp_seconds`, §4l);
   its package sr2_diag 973d4119 (build/vita_pkg_keep/sr2_diag_hotnative_973d4119.vpk) is on the card
-  with `hp_seconds=2` in options.txt: run it (champ10_1 bench), then read Riviera's `n:` records.
+  with `hp_seconds=2`. **run77 read (§4n): +51 µs of core 0 an extra draw in Riviera = exe natives ~17,
+  d3d_draw ~10-15, mesh_draw ~10, lifted ~9; no single routine to rewrite. Next: d3d_draw's
+  frozen short path (exact, ~0.5 ms), mesh_draw's inside on the probe, scene_list_draw's loop.**
 - **Hot probe read (2026-11-19, run75, performance-facts.md §4j)**: Riviera's slow frames are twice
   the draws (~15 µs a draw + ~35 µs a lit mesh on core 0), 72 % of core 0 already in HLE routines,
   the lifted rest 3.6 ms over 314 functions; core 1 15.1 ms there. The podium: both cores ~17 ms,

@@ -571,3 +571,41 @@ Frames over 16.67 ms: 3.9 % → 3.7 % (p99 18.02 → 17.88 ms). The gain is a th
 (0.2-0.3 ms): the calls made direct cost less on the console than ~100 ns each, or the entries
 skipped were already cheap (§4h). Where the time of one more object goes is the next probe's
 question (§4l, sr2_diag 973d4119 with `hp_seconds=2`). Kept (rules.md « Game HLE »: not slower).
+
+## 4n. What one more object costs, native by native (run77, 2026-11-20) ✅
+
+run77: sr2_diag 973d4119 (c4544a8, `fast_hotprobe bench`, `hp_seconds=2`: 261 windows of 2 s, each
+with its steps), champ10_1, 13.16 ms a frame (+16 % for the probe). Read against run76's frame
+times (no probe) with the windows' own steps: light Riviera = windows 175-176 (steps 16 994-17 192:
+10.46 ms, 102 draws), heavy = 207-209 (19 700-19 924: 16.33 ms, 217 draws). **+5.87 ms for +115
+draws = 51 µs of core 0 an extra draw** (run51: ~55). Of the extra draws, 102 are frozen scenery;
+the heavy view also has three more cars (wheels 1 → 4 a frame, car effect trees 2 → 8).
+(The card's hotprobe.txt held every earlier run's windows: run77's part was cut to
+traces/vita_card_2026-11-20/hotprobe_run77.txt, the rest kept as hotprobe_card_all.txt.)
+
+Where the +5.87 ms goes (own time, scaled to run76):
+
+| what | +ms | µs an extra draw | note |
+|---|--:|--:|---|
+| natives, exe | 1.94 | 16.9 | scene_list_draw 0x452570 +0.39, strip_build 0x425170 +0.27 (cars' trails), 0x46d240 +0.17, billboard_draw +0.14, car_wheels_draw +0.11, object_items_draw +0.09, crowd_stand_draw +0.09, 0x47bed0 +0.08, street lamps +0.08, ~40 more under 0.06 |
+| natives, MGameD3D | 1.75 | 15.2 | the draw hook 0x10005170 = src/dx6's d3d_draw +1.58 (13.3 µs a call with the probe) |
+| natives, MGameGL | 1.14 | 9.9 | mesh_draw 0x1000db40 +0.89 (7 µs a call own: d440, cd30 and the dev_* methods are not on the stack, §4l), 0x1000d870 +0.08 |
+| lifted, all modules | 1.06 | 9.2 | ~300 functions, none over 0.09 |
+
+d3d_draw's split without a clock, from run76's phase samples (ph_*, ~0.49 ms a sample): 0.83 ms a
+light frame, 2.02 ms a heavy one = **~10 µs an extra draw**, spread over its steps: the freeze's
+decision +0.28 ms, the job (header, copy) +0.28, the fades +0.20, light_of / lit source +0.17, the
+record (viewport, world, lights) +0.14, states +0.05, light_still +0.04. No step dominates: a frozen
+draw still pays every step's set-up before its header is sent. Core 1: r_busy 6.5 → 13.3 ms
+(~59 µs an extra draw), within its frame.
+
+Reading: no single routine to rewrite. The per-object cost is the sum of the chain: the game's
+object code (exe natives ~17 µs, lifted ~9), the mesh (~10) and the draw's recording (~15 with
+probe, ~10 without). Leads, cheapest first:
+1. **A frozen draw's short path in d3d_draw** (the port's own code, exact by construction): a
+   frozen hit decided first, the record and states reused when equal to the last draw's; up to
+   ~half its 10 µs → ~0.5 ms a heavy frame.
+2. **mesh_draw's inside on the probe** (dev_*, d440, cd30, cbe0 as `n:` records) before touching it.
+3. **scene_list_draw 0x452570's item loop** (+0.39 ms, one call) and the cars' strip_build (+0.27).
+4. **Batching the frozen scenery on core 1** (picture-only, owner's approval): relieves core 1
+   most (59 µs a draw); on core 0 only the job's share.
