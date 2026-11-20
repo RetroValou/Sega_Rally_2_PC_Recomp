@@ -16,6 +16,7 @@ typedef struct {
     hal_draw_state s;
     int prim, nv, ni, order;
     size_t v, i;                        /* the vertices in held_v, the indices in held_i */
+    GLuint vb, ib;                      /* a static draw's GPU buffers instead (static.c), never merged */
 } held_draw;
 static held_draw held[HELD_MAX];
 static int n_held;
@@ -71,6 +72,12 @@ static unsigned long merged_in, merged_out, merged_runs, merged_in_place;
 
 static void draw_held(const held_draw *h)
 {
+    if (h->vb) {                                /* from its GPU buffers */
+        draw_vb = h->vb, draw_ib = h->ib;
+        draw_now(&h->s, h->prim, NULL, h->nv, NULL, h->ni);
+        draw_vb = draw_ib = 0;
+        return;
+    }
     draw_guard("held", &h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
     draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
 }
@@ -120,7 +127,7 @@ static int draw_joined(int k, int e, int nv, int ni)
 /* can held[e] join the run that starts at h */
 static int joins(const held_draw *h, const held_draw *n, int nv)
 {
-    return n->prim == HAL_TRIANGLES && nv + n->nv <= 65535 && same_state(&n->s, &h->s);
+    return n->prim == HAL_TRIANGLES && !h->vb && !n->vb && nv + n->nv <= 65535 && same_state(&n->s, &h->s);
 }
 
 static void flush_held(void)
@@ -189,6 +196,7 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
     }
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
+    h->vb = h->ib = 0;
     h->i = used_i;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);

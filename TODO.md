@@ -224,7 +224,8 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    ~~(a) the header's unused lightset; (b) the draw header as a delta~~ done 2026-11-20 (−70 to −77 %
    of the headers, PC; console bench to do); ~~(c) the light snapshot in place~~ done 2026-11-20
    (run98: core 0 −0.12 ms, 1.2 % over); ~~(d) held draws by pointer~~ measured, dropped (most of the
-   copy is merged runs': net 9-31 KB a frame, performance-facts §4s); (e) L1.
+   copy is merged runs': net 9-31 KB a frame, performance-facts §4s); ~~(e) L1~~ done on the PC
+   2026-11-20 (static.c, static_min 64; run99 to do).
 
 ## NEXT — on the console (the owner)
 

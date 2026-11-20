@@ -38,7 +38,9 @@
     X(PFNGLFRAMEBUFFERTEXTURE2DPROC, glFramebufferTexture2D) X(PFNGLGENRENDERBUFFERSPROC, glGenRenderbuffers) \
     X(PFNGLBINDRENDERBUFFERPROC, glBindRenderbuffer) X(PFNGLRENDERBUFFERSTORAGEPROC, glRenderbufferStorage) \
     X(PFNGLFRAMEBUFFERRENDERBUFFERPROC, glFramebufferRenderbuffer) \
-    X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate)
+    X(PFNGLCHECKFRAMEBUFFERSTATUSPROC, glCheckFramebufferStatus) X(PFNGLBLENDFUNCSEPARATEPROC, glBlendFuncSeparate) \
+    X(PFNGLGENBUFFERSPROC, glGenBuffers) X(PFNGLBINDBUFFERPROC, glBindBuffer) X(PFNGLBUFFERDATAPROC, glBufferData) \
+    X(PFNGLDELETEBUFFERSPROC, glDeleteBuffers)
 #ifdef __vita__                         /* vitaGL exports them: their own types */
 #define DECLARE(type, name) static __typeof__(&name) p_##name;
 #else
@@ -592,6 +594,13 @@ hal_vertex *gfxgl_vertex_space(int nv)
 
 #include "gfx_gl/programs.c"
 
+#ifdef SR2_FAST_INACCURACY
+static GLuint draw_vb, draw_ib;                 /* draw_now's source when set: a static draw's GPU buffers (static.c) */
+#else
+#define draw_vb 0u
+#define draw_ib 0u
+#endif
+
 
 static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
@@ -808,6 +817,29 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
      * normals in an array of their own were read from the wrong place (wrong colours on the
      * cars and the crowd). Its stride holds even when L was dropped above. */
     const GLsizei vs = s->light ? (GLsizei)sizeof(hal_lit_vertex) : (GLsizei)sizeof *v;
+#ifdef SR2_FAST_INACCURACY
+    if (draw_vb) {                              /* a static draw: from its GPU buffers, nothing copied (static.c) */
+#define OFF(f) ((const void *)offsetof(hal_vertex, f))
+        p_glBindBuffer(GL_ARRAY_BUFFER, draw_vb);
+        p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, OFF(x));
+        p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, OFF(diffuse));
+        p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, OFF(specular));
+        p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, vs, OFF(u));
+#undef OFF
+        if (L)
+            p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, (const void *)offsetof(hal_lit_vertex, n));
+        p_glBindBuffer(GL_ARRAY_BUFFER, 0);     /* every draw sets its attributes again before it draws */
+        if (draw_ib) {
+            p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, draw_ib);
+            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
+            p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        } else
+            glDrawArrays(MODE[prim], 0, nv);
+        if (L)
+            p_glDisableVertexAttribArray(A_NRM);
+        return;
+    }
+#endif
     const hal_lit_vertex *lv = (const hal_lit_vertex *)(const void *)v;
     p_glVertexAttribPointer(A_POS, 4, GL_FLOAT, GL_FALSE, vs, &v->x);
     p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, &v->diffuse);
@@ -879,6 +911,7 @@ static void draw_guard(const char *where, const hal_draw_state *s, int prim, con
 #endif
 
 #include "gfx_gl/batch.c"
+#include "gfx_gl/static.c"
 
 
 void gfxgl_read(uint8_t *rgba)

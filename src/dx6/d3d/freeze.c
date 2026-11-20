@@ -355,6 +355,7 @@ typedef struct {                                /* the render thread */
     hal_vertex *cv;
     uint32_t ckey, cbytes;
     uint32_t ccap;                              /* cv's allocation in bytes (kept when its colours go stale) */
+    uint32_t cver;                              /* cv's version, for the platform's GPU copy (hal_gfx_draw_static) */
     uint8_t cuv;                                /* uv_inside's verdict on the copy */
 #ifdef SR2_FREEZE_AUDIT
     uint32_t kept_frame, kept_epoch;            /* the audit: when the copy was taken */
@@ -419,6 +420,7 @@ static int freeze_on(void)
 /* the converted vertices of a frozen copy dropped (its copy replaced, a stage load) */
 static void fz_conv_drop(uint32_t id)
 {
+    hal_gfx_static_free((int)id);               /* its GPU copy too (kept by the platform until the stage's end) */
     if (fz_store[id].cv) {
         fz_conv_bytes -= fz_store[id].ccap;
         free(fz_store[id].cv);
@@ -473,6 +475,10 @@ static void fz_conv_put(uint32_t id, uint32_t key, const hal_vertex *v, uint32_t
     }
     memcpy(c, v, bytes);
     fz_store[id].cv = c, fz_store[id].ckey = key, fz_store[id].cbytes = bytes, fz_store[id].cuv = (uint8_t)uv_in;
+    static uint32_t ver;                        /* a new version for each new contents: never 0, never reused */
+    if (!++ver)
+        ver = 1;
+    fz_store[id].cver = ver;
     WORK_R_NS(WR_CONV_PUT_NS, t_put);
     WORK_R_ADD(WR_CONV_PUT, 1);
 }
@@ -480,6 +486,7 @@ static void fz_conv_put(uint32_t id, uint32_t key, const hal_vertex *v, uint32_t
 static void fz_reset_job(const void *data)       /* the render thread: every copy freed */
 {
     (void)data;
+    hal_gfx_static_reset();                     /* the GPU copies: after the GPU is done with them */
     for (uint32_t k = 1; k < FZ_IDS; k++) {
         free(fz_store[k].raw);
         fz_store[k].raw = NULL;

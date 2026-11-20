@@ -763,6 +763,27 @@ copy its other members too. A temporary count (build/tm4_measure.patch, traces/t
 8.6), is about (c)'s size, for a render-side change with a lifetime risk: dropped (owner's go-ahead
 not asked). The vertex traffic left on core 1 is vitaGL's own copy (200-300 KB a frame): (e), L1.
 
+**(e) done on the PC (2026-11-20): the frozen meshes in GPU buffers again** (platform/gl/gfx_gl/
+static.c, `static_vbo=1` by default, sr2_diag dd72f873 for run99). A kept conversion's version
+(`cver`) is uploaded once after 8 unchanged draws (`static_age`: a fading mesh never uploads),
+drawn from its buffers (held and sorted, never merged); a mesh given up twice in a stage keeps its
+client arrays (`static_ban`); no buffer is deleted while a stage is drawn (a graveyard, emptied at
+the stage's end after glFinish). The size threshold measured first (PC, the render thread, a
+frame): the frozen kept draws by vertices
+
+| | < 16 | 16-31 | 32-63 | 64-127 | 128-255 | ≥ 256 | KB a frame |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| arcade_v2, draws (KB) | 36.8 (13.4) | 19.1 (17.5) | 16.8 (32.8) | 15.7 (55.5) | 2.6 (20.5) | 1.0 (26.2) | 166 |
+| champ10_1 | 18.5 (7.0) | 22.5 (22.3) | 10.1 (22.1) | 14.2 (54.9) | 4.5 (33.5) | 1.9 (43.2) | 183 |
+| champ10_1 Riviera | 24.9 (10.5) | 20.6 (20.2) | 8.6 (18.5) | 15.0 (56.8) | 0.5 (4.4) | 0.5 (15.7) | 126 |
+
+so `static_min` 64 (was 256 in 2026-11-13's plan 2b: 15-25 % of the bytes): ~16-20 draws a frame,
+60-75 % of the frozen bytes (77-135 KB, ~0.27-0.47 ms of vitaGL's copies at §1b's rate 🔶), the
+small meshes still merged. Checked: fast traces and shots equal cn_* on six scenarios (traces/
+rw2f_*) and on three with the render thread (rw2t_*); ASan with the render thread over champ10_1:
+no error, 382 276 draws from buffers, 2 024 uploads, 1 093 given up, 413 meshes banned
+(traces/asanw_champ10_1). Console: run99 against run98.
+
 Levers in order (cost, risk): (a) the `lightset` cut from the header when the draw is not device-lit
 (trivial, exact, src/dx6); (b) the header sent as a delta (state, world, viewport jobs on change;
 exact, src/dx6 only); (c) the light snapshot written in place and pointed at on core 1; (d) held draws

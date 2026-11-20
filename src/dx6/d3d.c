@@ -951,7 +951,9 @@ static void draw_run(const void *data)
         PROF_DRAW(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
         sr2_draw_src = 1u | 4u | (j->light ? 8u : 0u) | (on_gpu ? 16u : 0u);
         PROF_BEGIN(t_cdraw);
-        hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
+        /* from the platform's GPU copy of this version when it keeps one (§4s (e)), else as usual */
+        if (!hal_gfx_draw_static(&st, (int)j->prim, (int)j->fz_id, fz_store[j->fz_id].cver, cv, (int)j->nv, idx, (int)j->ni))
+            hal_gfx_draw(&st, (int)j->prim, cv, (int)j->nv, idx, (int)j->ni);
         PROF_END(PROF_B_DRAW, t_cdraw);
         return;
     }

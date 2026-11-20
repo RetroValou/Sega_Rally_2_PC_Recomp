@@ -412,6 +412,26 @@ void hal_gfx_present(void)
     hand_over(0);                       /* drawn while the game makes the next frame */
 }
 
+int hal_gfx_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
+                        const uint16_t *idx, int ni)
+{
+    if (use_thread() && !on_render)
+        return 0;                       /* only where GL is: the caller draws as usual */
+    return gfxgl_draw_static(s, prim, id, ver, v, nv, idx, ni);
+}
+
+void hal_gfx_static_free(int id)
+{
+    if (!use_thread() || on_render)
+        gfxgl_static_free(id);
+}
+
+void hal_gfx_static_reset(void)
+{
+    if (!use_thread() || on_render)
+        gfxgl_static_reset();
+}
+
 hal_vertex *hal_gfx_vertex_space(int nv)
 {
     if (use_thread() && !on_render)

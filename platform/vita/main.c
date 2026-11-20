@@ -85,6 +85,8 @@ static void options_template(void)
           "# freeze=1           0: the scenery's vertices copied at every draw (slower)\n"
           "# freeze_kb=8192     the memory the frozen scenery may take\n"
           "# fz_pf=256          how far ahead the frozen scenery's check asks the cache for bytes (0: not)\n"
+          "# static_vbo=1       0: the frozen meshes copied to the GPU at every draw instead of kept in its memory\n"
+          "# static_min=64      the frozen meshes kept in the GPU's memory: this many vertices or more (smaller: merged)\n"
           "# (ux0:data/sr2/port/programs_<title>.txt: the drawing programs made ahead at the first loading picture)\n"
           "# msaa=" ENH_S("0", "4") "             the display's multisampling: 2 or 4 (0: none, drawn through a texture)\n"
           "# buffers=2          the display's buffers: 2 (less latency) or 3 (vitaGL's default)\n"

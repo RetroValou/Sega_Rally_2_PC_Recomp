@@ -55,7 +55,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     hal_gfx_job_lives, hal_gfx_on_list_end in gfx_thread.c, the job queue, not the picture): fast
     traces and shots = cn_* (six scenarios, and three with the render thread). **(d) measured and
     dropped**: 55-75 % of the held copies end in merged runs (which must stay contiguous), net
-    9-31 KB a frame (Riviera 8.6). Left on core 1: vitaGL's own copy, (e) L1.
+    9-31 KB a frame (Riviera 8.6). Left on core 1: vitaGL's own copy, (e) L1. **(e) done** after
+    gpubench cleared static_vbo (§1b, §4g corrected): platform/gl/gfx_gl/static.c, static_min 64
+    (the size measured: 60-75 % of the frozen bytes), age 8, ban after 2, no delete while racing;
+    PC fast traces and shots = cn_* (nine runs), ASan clean with the render thread; run99 to do.
   - **Release crash** (audio mixer, a host buffer past the guest window overwritten): pcrecomp PCR-46
     guard (4 MB past the window, logged once). ASan clean. Open: the window-mode PC build
     (build/linux_fast_win) on long scenarios to catch a writer past the window.
@@ -176,7 +179,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card
 
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
-- `ux0:sr2_diag.vpk` e2658d80: classic bench, (a)+(b)+(c) (performance-facts §4s): run98 done, trace
+- `ux0:sr2_diag.vpk` dd72f873: classic bench, (a)+(b)+(c)+(e) the frozen meshes in GPU buffers
+  (static.c, static_min 64): **run99 to do** against run98; `static_vbo=0` in options.txt turns it off.
+- e2658d80 (kept in build/vita_pkg_keep/sr2_diag_recc_e2658d80.vpk): run98 done, trace
   equal to run97; core 0 −0.12 ms (Riviera 11.47 → 11.35, slow frames 65 → 36), core 1 −0.08,
   vita_bench 1.6 → 1.2 % over 16.67 ms (traces/vita_card_2026-11-20/champ_run98). run97 (1a8d9d36, (a)+(b)) done: trace equal, list −22 % (podium −39 %), slow frames core 0
   388 → 274, core 1 382 → 322, vita_bench 2.1 → 1.6 % over 16.67 ms (traces/vita_card_2026-11-20/

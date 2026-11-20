@@ -184,6 +184,16 @@ void hal_gfx_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv
  * GPU's memory), or NULL (fill a buffer of your own). Only the next draw may
  * use it, and it is written, never read back. */
 hal_vertex *hal_gfx_vertex_space(int nv);
+/* Fast builds (D14; performance-facts.md §4s (e)): a draw whose vertices and indices do not change
+ * while `ver` does not (a frozen mesh's: id 1.., ver never 0 and never reused for new contents),
+ * drawn from a copy the platform keeps in the GPU's memory, so that nothing is copied for it at each
+ * frame; 0 when the platform keeps none for it (the caller then draws as usual). Where the draws
+ * run (a job, or without a render thread). hal_gfx_static_free(id) gives the copy up (its memory
+ * kept until hal_gfx_static_reset, a stage's end: nothing freed while the GPU may read it). */
+int hal_gfx_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
+                        const uint16_t *idx, int ni);
+void hal_gfx_static_free(int id);
+void hal_gfx_static_reset(void);
 /* the render target's colour, 640x480 RGBA rows from the top: read, or replaced
  * (a Lock of the game's back buffer reads it, its Unlock writes it back) */
 void hal_gfx_read(uint8_t *rgba);
