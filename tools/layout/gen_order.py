@@ -14,7 +14,8 @@ traced by those scenarios, is 1 in the menus too: it does not tell them apart (2
 function: its own samples and calls summed over the race windows of every scenario.
 
 Output, a linker-script fragment for ld's --section-ordering-file (binutils 2.43+), each function
-its own section (-ffunction-sections):
+its own section (-ffunction-sections); --obj is a build without LTO (the diagnostics one): its
+objects name the native functions, placed by name in the release's LTO link too:
   1. the native code every frame runs, whole objects: the exe's Game HLE, the frame gate, src/dx6,
      the console's GL backend and render thread, its HAL;
   2. the functions sampled in races, the hottest first: lifted ones by name (sub_<VA>, a DLL's in its
@@ -37,6 +38,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NM = "/usr/local/vitasdk/bin/arm-vita-eabi-nm"
+NATIVE_SRC = ("src/dx6/", "src/hle/exe_hle.c", "src/hle/exe/", "src/game/", "platform/vita/gfx_", "platform/vita/hal_vita.c",
+              "platform/vita/fastmem.c", "platform/vita/fastdiv.c")
 NATIVE_OBJS = ["exe_hle.o", "gate.o", "d3d.o", "dx6.o", "gfx_gl.o", "gfx_thread.o", "hal_vita.o", "fastmem.o", "fastdiv.o"]
 
 
@@ -97,6 +100,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runs", nargs="+", type=Path)
     ap.add_argument("--obj", type=Path, required=True, help="the Vita build's obj folder (the DLLs' hle.o names)")
+    ap.add_argument("--elf", type=Path, help="a release ELF (LTO): its functions from the native sources (DWARF), by name")
     ap.add_argument("-o", "--out", type=Path, default=ROOT / "platform" / "vita" / "layout" / "order.ld")
     args = ap.parse_args()
     agg, stats = collections.defaultdict(lambda: [0, 0]), []
@@ -109,6 +113,22 @@ def main():
              ".text : {", "  /* the native code every frame runs */"]
     for o in NATIVE_OBJS:
         lines.append(f"  *{o}(.text .text.*)")
+        # the release links them through LTO, whose output objects have other names: each function
+        # by its own section's name too (a static one may get an .lto_priv.N suffix)
+        path = args.obj / o
+        if path.exists():
+            for f in obj_funcs(path):
+                lines.append(f"  *(.text.{f} .text.{f}.*)")
+    if args.elf:                                # LTO's own clones and kept statics, by their source file
+        r = subprocess.run([NM, "-l", "--defined-only", str(args.elf)], capture_output=True, text=True)
+        names_seen = set()
+        for l in r.stdout.splitlines():
+            p = l.split()
+            if len(p) >= 4 and p[1] in "tT" and any(x in p[3] for x in NATIVE_SRC):
+                n = p[2]
+                if n not in names_seen:
+                    names_seen.add(n)
+                    lines.append(f"  *(.text.{n} .text.{n}.*)")
     done_mods, seen = set(), set()
 
     def sec(key):

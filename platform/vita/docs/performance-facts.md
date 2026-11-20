@@ -779,3 +779,11 @@ map 16.67 → 12.88 ms, 47 → 0 frames over. GAMEHLE=check 0 differ (traces/p13
   functions' order does not move with code outside them). Regenerate after a change to the hot set
   (a new routine, a removed one): the PC profile runs (build_hotprobe.py --fast, the five
   scenarios, SR2_SAMPLE_SECONDS=1), then gen_order.py with the Vita build's obj folder.
+
+- **The release (LTO) needs the native code by name** (2026-11-20): LTO relinks the exe's and the
+  host's objects as temporary ltrans objects, so `*d3d.o(...)` matched nothing (d3d_draw landed at
+  +6 MB). gen_order.py now names every function of those objects, and with `--elf <release ELF>`
+  every function the release's DWARF places in the per-frame native sources (src/dx6, the exe's
+  Game HLE, src/game, the GL backend, the HAL: ~470, draw_body included, which LTO kept apart and
+  the diagnostics build inlines). The release sr2.vpk 86308f7b: d3d_draw, draw_body, the HLE
+  routines and the hot lifted code in the first 2 MB. Not benched (the release has no bench mode).

@@ -382,18 +382,16 @@ cost draws.
   for the GPU at 166 if it has room (core 1's swap wait ~0.1 ms says it finishes in time, not by how
   much). First a measuring package without probes, options `arm_mhz` and `gpu_mhz`, the arcade_v2
   bench at 444/222, 333/222, 444/166. Gain: heat and battery, not speed.
-- **Classic or enhanced chosen in the game, one build.** `--enhanced` only switches defaults
-  (SR2_ENH, 8 places: msaa, mipmaps, mip_bias, aniso, draw_far, lod_far, view_far, course_lod),
-  each already an options.txt switch: the defaults can become a runtime choice. Where (owner: the
-  game's own interface, not a screen of ours): a row « GRAPHICS: CLASSIC / ENHANCED » on Options.dll's
-  display page, drawn with the game's 14-px font and row plates, left/right as its other rows. The
-  patcher did as much (its Device Settings page, its resolution rows): extern/sr2-patcher/docs/MAP.md
-  §9 maps the screen (the state machine 0x10003af0, the cursor class 0x1000ba40, the string draw
-  0x1000df10, the plates, the item tables) — second-hand, to check on our binaries (rules.md #12).
-  The choice saved in our options file, not SR2.CFG; applied at the next course load (msaa at the
-  next start). The row changes the menu's state (its item count): fast builds only, never in the
-  exact build or a parity run.
-
+- **Classic or enhanced chosen at start, one build (owner, 2026-11-20, replaces the in-game row).**
+  At the application's start, before the game, a black screen offers the graphics choice:
+  « Enhanced » first and selected by default, then « Classic ». Classic: no visual enhancement,
+  only the game's bug fixes (`--corrected`), and the application's own graphics settings as they
+  are. Enhanced: overrides some of the application's settings: the ones at « max » or « high »
+  raised further for the detail and the draw distance (the SR2_ENH defaults today: msaa, mipmaps,
+  mip_bias, aniso, draw_far, lod_far, view_far, course_lod; which values: to propose). Our own
+  screen, not the game's (no change to the game's menus or state), drawn with ImGui (already used
+  for the shaders' compile bar). Owner, 2026-11-20: the choice is remembered (one press at the next
+  start goes straight on); default values now, to be reviewed later; chosen with the pad.
 ## M6 — other platforms
 
 - [ ] **Test on other platforms and compare.** Everything so far is

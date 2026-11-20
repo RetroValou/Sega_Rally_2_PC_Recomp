@@ -50,6 +50,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   to re-measure with the layout fixed. Owner: render-side work for the podium not for now (earlier
   tries failed); the podium's core 1 ~17.7 ms stays the limit there. Next: the wide2d quad path
   (sr2-patcher, menus/map/podium), then re-measure the abandoned rewrites with the layout fixed.
+  The release (LTO) placed too since gen_order.py --elf (§4r): `ux0:sr2.vpk` 86308f7b on the card
+  for the owner's test in real play. Next owner feature: the Classic / Enhanced choice at start
+  (TODO.md « Ideas »: ImGui, remembered, the pad).
 - **2026-11-20, the heaviest lifted code in Riviera as Game HLE** (owner): the sprites' chain (exe
   0x46d560 + 0x46c140, MGameGL 0x1000f190, exe 0x485920) and the HUD (exe 0x429d70, 0x42d5d0); the
   cap raised to 500 (owner). run85 (90442bbb) against run80: 11.00 → 10.99 ms, within the noise;
