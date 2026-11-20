@@ -68,6 +68,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (6) The fog is the game's again everywhere (owner): the fade tied to draw_far made it thicker than
   the game's. The game's race fog is dynamic (PC log, 2026-11-20): its colour changes every few frames
   (champ10_1: ~970 changes), its range per course and phase (start 1-80, end 120-342).
+  On the card (game's fog, slim order): `ux0:sr2.vpk` ffde40d3 (release, start menu),
+  `ux0:sr2_diag_enh.vpk` 38e1bd2f (enhanced bench, adaptive distance).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding
