@@ -46,10 +46,9 @@ static int hle_cce0(void)
     const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
 #ifdef SR2_DEFER_LIGHT
     if (GFX_NATIVE_ON("defer_light")) {         /* the vertices whole and unlit; lit where the draw runs */
-        uint32_t sz;
-        const lsnap *S = light_snapshot(kind, &sz);
+        const uint32_t sz = light_snapshot_size(kind);
         const uint32_t src = MEM32(list), out = MEM32(B + 0x12920u);
-        if (S && n <= 0x10000u) {
+        if (sz && n <= 0x10000u) {
             /* `lit_direct` (hal_option, 1 by default): the output array not
              * written; the draw takes the vertices from their source (src/dx6
              * d3d_defer_light, dl.direct). Only the draw reads that array
@@ -60,7 +59,7 @@ static int hle_cce0(void)
                 memset((void *)ADDR(out), 0xFF, (size_t)n * 32);
             else if (!direct)
                 memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
-            if (d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, S, sz, direct != 0)) {
+            if (d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0)) {
                 MEM32(sp - 4) = ebp0;           /* the frame's pushes, as the routine leaves them */
                 MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
                 g_esp = sp + 4;

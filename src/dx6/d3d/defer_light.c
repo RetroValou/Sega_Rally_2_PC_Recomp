@@ -20,7 +20,9 @@ static struct {
     uint32_t gen;
     void (*fn)(const void *, uint8_t *);
     int (*to_gpu)(const void *, hal_light *);
-    uint8_t *snap;
+    const uint8_t *snap;    /* the snapshot: in the command list being carried out, or in own */
+    uint32_t n;
+    uint8_t *own;           /* a copy of it kept past its list (light_keep), or made where there is no list */
     size_t cap;
 } lcur;
 typedef struct {
@@ -29,32 +31,58 @@ typedef struct {
     int (*to_gpu)(const void *, hal_light *);
 } light_hdr;
 
+/* the snapshot copied into lcur.own; 0 without memory (the generation dropped: its draws unlit) */
+static int light_own(const uint8_t *from, uint32_t n)
+{
+    if (lcur.cap < n) {
+        free(lcur.own);
+        lcur.own = (uint8_t *)malloc(n);
+        lcur.cap = lcur.own ? n : 0;
+    }
+    if (!lcur.own) {
+        lcur.gen = 0, lcur.snap = NULL;
+        return 0;
+    }
+    memcpy(lcur.own, from, n);
+    lcur.snap = lcur.own;
+    return 1;
+}
+
+/* the end of a command list (gfx_thread.c, the render thread): a snapshot still read from it is
+ * copied, the list being written again next (a draw of the next list may still be lit with it) */
+static void light_keep(void)
+{
+    if (lcur.gen && lcur.snap && lcur.snap != lcur.own)
+        light_own(lcur.snap, lcur.n);
+}
+
+/* The snapshot read where the command list holds it (2026-11-20, performance-facts.md §4s (c): it
+ * was copied again here for every lit mesh), until the list's end (light_keep); copied when the
+ * job's data does not outlive the job (no render thread: hal_gfx_job_lives) */
 static void light_job(const void *data)
 {
     const light_hdr *h = (const light_hdr *)data;
-    if (lcur.cap < h->n) {
-        free(lcur.snap);
-        lcur.snap = (uint8_t *)malloc(h->n);
-        lcur.cap = lcur.snap ? h->n : 0;
-    }
-    if (!lcur.snap) {
-        lcur.gen = 0;
-        return;
-    }
-    memcpy(lcur.snap, h + 1, h->n);
-    lcur.gen = h->gen, lcur.fn = h->fn, lcur.to_gpu = h->to_gpu;
+    lcur.gen = h->gen, lcur.fn = h->fn, lcur.to_gpu = h->to_gpu, lcur.n = h->n;
+    if (hal_gfx_job_lives()) {
+        static int hooked;
+        if (!hooked)
+            hal_gfx_on_list_end(light_keep), hooked = 1;
+        lcur.snap = (const uint8_t *)(h + 1);
+    } else
+        light_own((const uint8_t *)(h + 1), h->n);
 }
 
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    int (*to_gpu)(const void *snap, hal_light *out), const void *snap, uint32_t n, int direct)
+                    int (*to_gpu)(const void *snap, hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
+                    int direct)
 {
     dl.on = 0;
-    if (hal_gfx_ready() || !fn || hi <= lo)
+    if (hal_gfx_ready() || !fn || !fill || hi <= lo)
         return 0;
     once("vertices lit where the draws run (fast-inaccuracy: MGameGL's lighting deferred)");
     light_hdr *h = (light_hdr *)hal_gfx_job_space(light_job, sizeof *h + n);
     h->gen = ++dl.gen ? dl.gen : ++dl.gen, h->n = n, h->fn = fn, h->to_gpu = to_gpu;
-    memcpy(h + 1, snap, n);
+    fill(h + 1, arg);                           /* the snapshot written in the list (no copy of it here) */
     hal_gfx_job_done();
     dl.on = 1, dl.lo = lo, dl.hi = hi, dl.src = src, dl.direct = direct;
     if (direct) {

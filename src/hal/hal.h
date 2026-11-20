@@ -202,6 +202,12 @@ void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size);
  * hal_gfx_* call between the two */
 void *hal_gfx_job_space(void (*fn)(const void *data), size_t size);
 void hal_gfx_job_done(void);
+/* called by a job's fn: 1 when its data stays where it is until the end of the command list being
+ * carried out (a render thread's list), 0 when it is gone after fn returns (no render thread) */
+int hal_gfx_job_lives(void);
+/* fn() called on the render thread at the end of each command list, before the list is written
+ * again (one hook; src/dx6 keeps what it still reads from the list) */
+void hal_gfx_on_list_end(void (*fn)(void));
 /* every picture call made so far carried out and presented (a platform that
  * draws on a thread of its own is a frame late otherwise): before a
  * screenshot */

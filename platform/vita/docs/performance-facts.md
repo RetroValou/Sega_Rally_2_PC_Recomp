@@ -635,6 +635,15 @@ champ10_1 (traces/rcf_*), and with the render thread (`SR2_GFX_THREAD=1`, the Vi
 arcade_v2, champ10_1, traces/rct_*); the exact build matches its six baselines (traces/rce_*) and
 its shots equal those of the same build without the change (traces/rcx_*). The console: to bench.
 
+**(c) done (2026-11-20)**: the light snapshot written by MGameGL straight into the command list
+(`d3d_defer_light`'s `fill`: light_snapshot_size, then light_snapshot_into), and read in place by
+the render thread (lcur.snap points into the list; at the list's end, a snapshot still current is
+copied once: `hal_gfx_on_list_end`, gfx_thread.c; without a render thread, `hal_gfx_job_lives` 0,
+copied as before). Two of the three copies gone: ~5-24 KB a frame on the PC, each on core 0 and
+core 1. Checked: fast traces and shots equal cn_* on the six scenarios without the render thread
+(traces/rcf2_*) and on arcade, arcade_v2, champ10_1 with it (traces/rct2_*). Console package
+sr2_diag e2658d80 (build/vita_pkg_keep/sr2_diag_recc_e2658d80.vpk), after run97.
+
 Levers in order (cost, risk): (a) the `lightset` cut from the header when the draw is not device-lit
 (trivial, exact, src/dx6); (b) the header sent as a delta (state, world, viewport jobs on change;
 exact, src/dx6 only); (c) the light snapshot written in place and pointed at on core 1; (d) held draws

@@ -53,6 +53,7 @@ volatile int sr2_waiting_render;        /* the game waits for the render thread 
 volatile uint64_t sr2_render_wait_us;   /* its total, for the bench (platform/common/harness.c) */
 static volatile int doing_op = -1;      /* what the render thread is carrying out, for a stall's report */
 static volatile uint32_t lists_done;
+static void (*list_end)(void);          /* hal_gfx_on_list_end */
 
 /* Wait for the other thread, the lock held: a short sleep without it, the caller
  * tests again. No pthread_cond: on the PS Vita (VitaSDK's pthread-embedded) a
@@ -195,6 +196,8 @@ static void *render_thread(void *arg)
         PROF_BEGIN(t_busy);
         WORK_R_T0(t_rbusy);                     /* bench.csv's r_busy_ns (work.h) */
         carry_out(&lists[k]);
+        if (list_end)
+            list_end();                         /* before the game's thread may write the list again */
         WORK_R_NS(WR_BUSY_NS, t_rbusy);
         PROF_END(PROF_B_BUSY, t_busy);
         doing_op = -1;
@@ -425,6 +428,16 @@ void hal_gfx_job(void (*fn)(const void *data), const void *data, size_t size)
     uint8_t *d = put(OP_JOB, 8 + size);
     memcpy(d, &fn, sizeof fn);
     memcpy(d + 8, data, size);
+}
+
+int hal_gfx_job_lives(void)
+{
+    return on_render && threaded == 1;          /* carried out from a list (carry_out) */
+}
+
+void hal_gfx_on_list_end(void (*fn)(void))
+{
+    list_end = fn;
 }
 
 static void (*job_now)(const void *);          /* without the thread: run at hal_gfx_job_done */

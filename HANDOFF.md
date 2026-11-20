@@ -50,7 +50,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     blocks that changed (d3d.c draw_rec / r_job): headers 321 → 74-96 B a draw (−70 to −77 %, podium
     90 → 21 KB a frame); fast traces and shots = cn_* (six scenarios, and with the render thread),
     exact = baselines and its own shots. Owner's order: a Vita test build of (a)+(b), then (c) and a
-    build, (d) decided on those two results.
+    build, (d) decided on those two results. **(c) done**: the light snapshot written into the list
+    and read there by core 1 (copied at the list's end only if still current; hal.h
+    hal_gfx_job_lives, hal_gfx_on_list_end in gfx_thread.c, the job queue, not the picture): fast
+    traces and shots = cn_* (six scenarios, and three with the render thread).
   - **Release crash** (audio mixer, a host buffer past the guest window overwritten): pcrecomp PCR-46
     guard (4 MB past the window, logged once). ASan clean. Open: the window-mode PC build
     (build/linux_fast_win) on long scenarios to catch a writer past the window.
@@ -173,7 +176,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
 - `ux0:sr2_diag.vpk` 1a8d9d36: classic bench, the draw records (a)+(b) (performance-facts §4s), run97
   to do against run96 (cc12e4ad, pistes 1-3, done, traces/vita_card_2026-11-20/champ_run96). Kept in
-  build/vita_pkg_keep/ (sr2_diag_recab_1a8d9d36.vpk, and cc12e4ad, b68bcc2b).
+  build/vita_pkg_keep/ (sr2_diag_recab_1a8d9d36.vpk, and cc12e4ad, b68bcc2b). Next on the card after
+  run97: sr2_diag_recc_e2658d80.vpk ((a)+(b)+(c)) as ux0:sr2_diag.vpk, run98.
 - `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
 - The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
   port/bench/out_champ10_1/runNN.

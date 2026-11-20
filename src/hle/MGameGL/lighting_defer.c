@@ -165,7 +165,7 @@ static void c2d0_pure(const lsnap *S, const uint8_t *vin, uint8_t *out)
     memcpy(&t, S->mat + 0x30, 16);
     add4(&p, &t);
     add4(&p1, &p2), add4(&p, &p1);
-    float w[S->nl ? S->nl : 1];                 /* S->nl <= sr2_light_snap_max (light_snapshot) */
+    float w[S->nl ? S->nl : 1];                 /* S->nl <= sr2_light_snap_max (light_snapshot_size) */
     uint32_t lit_n = 0;
     for (uint32_t i = 0; i < S->nl; i++) {
         const uint8_t *L = S->lights + 64u * i;
@@ -326,23 +326,26 @@ static int light_to_gpu(const void *snap, hal_light *L)
     return 1;
 }
 
-/* the snapshot of what the lighting reads now; NULL when it cannot be taken */
-static const lsnap *light_snapshot(int kind, uint32_t *size)
+/* the bytes of the snapshot of what the lighting reads now (light_snapshot_into), 0 when it
+ * cannot be taken (more point lights than sr2_light_snap_max) */
+static uint32_t light_snapshot_size(int kind)
 {
     const uint32_t B = BASE_MGameGL;
-    static uint8_t *buf;
-    static uint32_t max;
-    if (!buf) {
-        max = sr2_light_snap_max;
-        if (!(buf = (uint8_t *)malloc(sizeof(lsnap) + 64u * (size_t)max)))
-            return NULL;
-    }
-    lsnap *S = (lsnap *)buf;
+    const uint32_t nl = kind_lights(kind) && MEM32(B + 0x12958u) ? MEM32(B + 0x1295Cu) : 0;
+    if (nl > sr2_light_snap_max)
+        return 0;
+    return (uint32_t)sizeof(lsnap) + 64u * nl;
+}
+
+/* the snapshot written at dst, light_snapshot_size(kind) bytes (2026-11-20: straight into the
+ * command list, d3d_defer_light's fill; it was made in a buffer of its own, then copied there) */
+static void light_snapshot_into(void *dst, int kind)
+{
+    const uint32_t B = BASE_MGameGL;
+    lsnap *S = (lsnap *)dst;
     S->kind = (uint32_t)kind, S->mxcsr = g_mxcsr;
     S->f58 = MEM32(B + 0x12958u), S->f54 = MEM32(B + 0x12954u);
     S->nl = kind_lights(kind) && S->f58 ? MEM32(B + 0x1295Cu) : 0;
-    if (S->nl > max)
-        return NULL;
     const uint32_t l = MEM32(B + 0x1288Cu), q = MEM32(B + 0x129ACu);
     S->l[0] = hle_f32(l), S->l[1] = hle_f32(l + 4), S->l[2] = hle_f32(l + 8);
     memcpy(S->q, (const void *)ADDR(q), sizeof S->q);
@@ -361,7 +364,5 @@ static const lsnap *light_snapshot(int kind, uint32_t *size)
         memcpy(S->nbuf, (const void *)ADDR(MEM32(B + 0x12960u)), sizeof S->nbuf);
         memcpy(S->lights, (const void *)ADDR(MEM32(B + 0x12964u)), 64u * S->nl);
     }
-    *size = (uint32_t)sizeof(lsnap) + 64u * S->nl;
-    return S;
 }
 #endif
