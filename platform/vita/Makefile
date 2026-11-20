@@ -151,7 +151,7 @@ HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 INC      := $(PCR42_DEF) $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(AUDIT_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
-            $(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
+            $(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/ime.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
@@ -277,7 +277,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/record.o $(OBJ)/pad.o $(OBJ)/log.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/ime.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/record.o $(OBJ)/pad.o $(OBJ)/log.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' $(DIAGAPP_DEF) -c $< -o $@
 

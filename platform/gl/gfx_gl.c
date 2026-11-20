@@ -108,6 +108,7 @@ typedef struct {
     uint8_t ok[U_N], lok[L_N];
     float v[U_N][4];
     float lv[L_N][HAL_LIGHTS_MAX * 4];          /* the point lights' arrays last given (lok) */
+    uint32_t lstamp;                            /* the hal_light stamp whose uniforms it holds (0: none) */
 } scene_prog;
 static scene_prog mainp;                                    /* the one program with every case */
 static const scene_prog *cur_p;                             /* the one in use */
@@ -226,13 +227,24 @@ static void set_u(int which, int n, float a, float b, float c, float d)
 }
 
 enum { A_POS, A_DIFF, A_SPEC, A_UV, A_FOG, A_NRM };
+/* the fast builds' vertices carry no fog (hal.h hal_vertex): no a_fog, the fog is 0 where the
+ * shader does not make it */
+#ifdef SR2_FAST_INACCURACY
+#define VS_FOG_ATTR ""
+#define VS_FOG_IN "0.0"
+#define VS_LAST_ATTR A_UV
+#else
+#define VS_FOG_ATTR " attribute float a_fog;"
+#define VS_FOG_IN "a_fog"
+#define VS_LAST_ATTR A_FOG
+#endif
 
 static const char *VS =
-    "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv; attribute float a_fog;\n"
+    "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv;" VS_FOG_ATTR "\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
     "uniform float u_xmode; uniform vec4 u_xr0, u_xr1, u_xr2, u_xr3, u_xfog, u_xtl;\n"
     "void main() {\n"
-    "    vec4 p = a_pos; float f = a_fog;\n"
+    "    vec4 p = a_pos; float f = " VS_FOG_IN ";\n"
     "    if (u_xmode > 1.5) {\n"
     "        float w = a_pos.w != 0.0 ? 1.0 / a_pos.w : 1.0;\n"
     "        p = vec4(vec3(a_pos.x * u_xtl.x + u_xtl.y, a_pos.y * u_xtl.z + u_xtl.w, a_pos.z * 2.0 - 1.0) * w, w);\n"
@@ -593,7 +605,7 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     if (full) {                         /* after anything else: the draw's whole state */
         p_glBindFramebuffer(GL_FRAMEBUFFER, draw_fb());
         glEnable(GL_SCISSOR_TEST);
-        for (int a = A_POS; a <= A_FOG; a++)
+        for (int a = A_POS; a <= VS_LAST_ATTR; a++)
             p_glEnableVertexAttribArray((GLuint)a);
         gc.tex = 0;
         gc.valid = 1;
@@ -711,7 +723,10 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             fprintf(stderr, "[gfx] a lit draw without its program (shader_variants=0, or it did not build): colours wrong\n");
         L = NULL;
     }
-    if (L) {
+    if (L && L->stamp && P->lstamp == L->stamp) {
+        p_glEnableVertexAttribArray(A_NRM);     /* the same light as this program's last: its uniforms hold */
+    } else if (L) {
+        ((scene_prog *)P)->lstamp = L->stamp;
         set_u(U_LDIR, 4, L->dir[0], L->dir[1], L->dir[2], 0);
         set_u(U_LQ, 4, L->q[0], L->q[1], L->q[2], L->q[3]);
         set_u(U_LBASE, 4, L->base[0], L->base[1], L->base[2], L->base[3]);
@@ -798,7 +813,9 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     p_glVertexAttribPointer(A_DIFF, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, &v->diffuse);
     p_glVertexAttribPointer(A_SPEC, 4, GL_UNSIGNED_BYTE, GL_TRUE, vs, &v->specular);
     p_glVertexAttribPointer(A_UV, 2, GL_FLOAT, GL_FALSE, vs, &v->u);
+#ifndef SR2_FAST_INACCURACY
     p_glVertexAttribPointer(A_FOG, 1, GL_FLOAT, GL_FALSE, vs, &v->fog);
+#endif
     if (L)
         p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, lv->n);
     if (idx)

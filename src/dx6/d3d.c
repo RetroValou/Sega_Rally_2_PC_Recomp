@@ -736,7 +736,6 @@ static inline __attribute__((always_inline)) int copy_fields(hal_vertex *o, size
         memcpy(q, p, rhw ? 16 : 12);
         o->x = q[0], o->y = q[1], o->z = q[2], o->w = rhw ? q[3] : 1.0f;
         bad += (q[0] - q[0]) + (q[1] - q[1]) + (q[2] - q[2]) + (rhw ? q[3] - q[3] : 0.0f);
-        o->fog = 0;
         if (diff)
             memcpy(&o->diffuse, p + od, 4);
         else
@@ -845,8 +844,19 @@ static void draw_run(const void *data)
         if (gpu_light < 0 || gpu_light > 2)
             gpu_light = 0;
     }
+    /* the snapshot as the GPU's light made once per generation (2026-11-20, « piste 1 »: it was
+     * made again for each draw, and its arrays compared again by the GL backend); its stamp tells
+     * the backend when to send the uniforms again */
+    static uint32_t glight_gen;
+    static int glight_ok;
+    if (gpu_light && j->light && j->light == lcur.gen && glight_gen != lcur.gen && lcur.to_gpu) {
+        glight_gen = lcur.gen;
+        glight_ok = lcur.to_gpu(lcur.snap, &glight);
+        static uint32_t stamps;
+        glight.stamp = ++stamps ? stamps : ++stamps;
+    }
     const int on_gpu = gpu_light && j->light && j->light == lcur.gen && pos == 0x2 && j->stride == 32 &&
-                       (fvf & 0x40) && lcur.to_gpu && lcur.to_gpu(lcur.snap, &glight);
+                       (fvf & 0x40) && lcur.to_gpu && glight_gen == lcur.gen && glight_ok;
     if (j->light && j->light == lcur.gen && !on_gpu) {
 #else
     if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
@@ -964,8 +974,7 @@ static void draw_run(const void *data)
         memcpy(in, p, (pos == 0x2 ? 3 : 4) * sizeof(float));
         hal_vertex *o = &v[i];
 #ifdef SR2_FAST_INACCURACY
-        o->x = in[0], o->y = in[1], o->z = in[2], o->w = pos == 0x2 ? 1.0f : in[3];
-        o->fog = 0;                                     /* the shader's (hal.h, xform) */
+        o->x = in[0], o->y = in[1], o->z = in[2], o->w = pos == 0x2 ? 1.0f : in[3];   /* the fog: the shader's */
 #else
         if (pos == 0x4) {                               /* screen pixels and 1/w */
             float g[4];

@@ -13,6 +13,7 @@
 #include "hal.h"
 #include "gl_host.h"
 #include "graphics.h"
+#include "ime.h"
 #include <psp2/appmgr.h>
 /* the release asks Classic or Enhanced at start (graphics.c); the measuring builds keep their
  * build's defaults (a bench runs alone) */
@@ -346,6 +347,15 @@ const uint8_t *hal_keyboard(void)
         keys[0x2f] = b & SCE_CTRL_TRIANGLE ? 0x80 : 0;
     }
 #endif
+    {   /* the PS Vita's keyboard typing into a game text field (ime.c) */
+        static uint8_t held;
+        const uint8_t k = sr2_ime_key();
+        if (held)
+            keys[held] = 0;
+        if (k)
+            keys[k] = 0x80;
+        held = k;
+    }
     sr2_harness_live_keys(keys);
     const uint8_t *scripted = sr2_harness_keys();
     if (scripted)
@@ -407,6 +417,10 @@ int hal_pad_state(int i, hal_pad *out)
     if (i != 0 || sr2_harness_keys())
         return 0;
     memset(out, 0, sizeof *out);
+    if (sr2_ime_blocks_pad()) {         /* the system's keyboard has the pad (ime.c) */
+        out->hat = HAT[1][1];
+        return 1;
+    }
     stick_extents(&pad);
     const unsigned buttons = pad.buttons & ~pad_hidden;
     int up = !!(buttons & SCE_CTRL_UP), down = !!(buttons & SCE_CTRL_DOWN);
@@ -486,7 +500,7 @@ static void mem_report(void)
 
 void gl_host_swap(void)
 {
-    vglSwapBuffers(GL_FALSE);
+    vglSwapBuffers(sr2_ime_tick(pad.buttons) ? GL_TRUE : GL_FALSE);   /* GL_TRUE: the keyboard's dialog drawn */
     mem_report();
 }
 

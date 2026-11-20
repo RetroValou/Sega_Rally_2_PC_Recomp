@@ -40,6 +40,9 @@ const char *hal_pad_name(int i);
 int hal_option(const char *name, int def);
 /* a monotonic clock in microseconds (the adaptive draw distance, src/dx6/d3d.c) */
 uint64_t hal_now_us(void);
+/* a game text field waits for text (src/hle/exe/textentry.c, each frame it asks): the PS Vita
+ * opens its keyboard and types the result as keys; elsewhere nothing (a keyboard is there) */
+void hal_text_wanted(void);
 
 /* an option's default in a normal build, and in an enhanced one (SR2_ENHANCED:
  * build_vita.py --enhanced, Linux ENHANCED=1; with the fast builds only): the
@@ -74,8 +77,16 @@ typedef struct {
     float x, y, z, w;
     uint32_t diffuse, specular;         /* Direct3D ARGB */
     float u, v;
+#ifndef SR2_FAST_INACCURACY
     float fog;                          /* the fog distance (table fog) or factor (vertex fog) */
+#endif
 } hal_vertex;
+/* The fast builds have no `fog` (2026-11-20, owner: « piste 2 », core 1's cache): their shaders
+ * make the fog distance from the position (xform 1 and 2) and every vertex they made carried 0
+ * there; 32 bytes a vertex, one cache line, a ninth less to write and for vitaGL to copy. */
+#ifdef SR2_FAST_INACCURACY
+_Static_assert(sizeof(hal_vertex) == 32, "hal_vertex: one cache line in the fast builds");
+#endif
 
 /* a vertex with its normal: the vertices of a draw lit by the GPU (its state's
  * `light`, hal_light below) are these, 48 bytes each, so the GPU reads one
@@ -139,6 +150,8 @@ extern uint32_t sr2_draw_src;
  * 8 until 2026-11-14: the town course had over 8 on in thousands of loops (owner: 16) */
 #define HAL_LIGHTS_MAX 16
 typedef struct hal_light {
+    uint32_t stamp;                     /* changed with any field below but mode (0: unknown): the GL
+                                         * backend sends the light's uniforms again only then */
     uint8_t mode, rot_normal, n;
     float dir[4], q[4];                 /* q[3]: the colour's alpha, 0..1 */
     float base[4], minv[4], lo[4], hi[4];

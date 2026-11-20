@@ -79,6 +79,16 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   run94 (that bench): 325 frames over 16.67 ms (run93 529, run90 785, classic run92 156); the rest of
   the races at classic's level, the podium 235 with the detail at its floor (performance-facts.md §4r3).
   `ux0:sr2.vpk` df09785c (the « Triangle: reset » line).
+  (9) The PS Vita's keyboard for the game's text fields (owner): exe 0x47ecd0 (the input object's
+  +0x48, the typed character, asked only by text fields: ReplayGallery's replay name) tells the
+  platform and declines ([[outside]], docs/game/hle/exe/textentry.md); platform/vita/ime.c opens
+  sceImeDialog, types the text as DirectInput keys then RETURN, hides the pad meanwhile. PC menus
+  trace and shots equal. Untested on the console.
+  (10) Core 1, exact by construction (owner: « pistes 1 et 2 »): the GPU light made once per light
+  generation and its uniforms sent again only when its stamp changes (was: to_gpu and 5 memcmp of
+  1 280 bytes a lit draw); hal_vertex 32 bytes in the fast builds (no fog field: the shaders make it,
+  every fast vertex carried 0). PC arcade and champ10_1: traces equal, shots identical to the fast
+  references (p13f_*). To measure on the console against run92.
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding

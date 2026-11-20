@@ -44,7 +44,7 @@ static const char *LIGHT_FN =
     "varying vec3 v_lp; varying vec3 v_ln;\n"
     "#endif\n";
 static const char *VS_V =
-    "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv; attribute float a_fog;\n"
+    "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv;" VS_FOG_ATTR "\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
     "uniform vec4 u_xr0, u_xr1, u_xr2, u_xr3, u_xfog, u_xtl;\n"
     "#if LIGHT\n"
@@ -61,7 +61,7 @@ static const char *VS_V =
     "    gl_Position = a_pos.x * u_xr0 + a_pos.y * u_xr1 + a_pos.z * u_xr2 + u_xr3;\n"
     "    v_fog = a_pos.x * u_xfog.x + a_pos.y * u_xfog.y + a_pos.z * u_xfog.z + u_xfog.w;\n"
     "#else\n"
-    "    gl_Position = a_pos; v_fog = a_fog;\n"
+    "    gl_Position = a_pos; v_fog = " VS_FOG_IN ";\n"
     "#endif\n"
     "    v_uv = a_uv;\n"
     "#if LIGHT\n"

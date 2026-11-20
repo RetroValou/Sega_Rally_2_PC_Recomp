@@ -57,10 +57,16 @@
 #include "exe/secwalk.c"
 #include "exe/carparts.c"
 #include "exe/hud.c"
+#ifndef SR2_GAME_HLE_CHECK
+#include "exe/textentry.c"
+#endif
 
 static const hle_entry hle_table[] = {
 #ifdef SR2_NATIVE_BG
     {0x0063B030u, bg_63b030, sub_0063B030},
+#endif
+#ifndef SR2_GAME_HLE_CHECK
+    {0x0047ECD0u, text_47ecd0, sub_0047ECD0},  /* [[outside]]: a text field is open (exe/textentry.c) */
 #endif
     {0x0046B660u, hle_46b660, sub_0046B660},
     {0x0046B730u, hle_46b730, sub_0046B730},

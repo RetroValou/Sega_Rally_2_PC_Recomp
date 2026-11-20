@@ -1207,6 +1207,13 @@ module   = "exe"
 file     = "exe/bg.c"
 why      = "sr2-patcher's bgrow by the native .bg picture: D14, not a Game HLE routine, not in check builds"
 
+[[outside]]
+key      = "exe_47ecd0"
+va       = 0x47ecd0
+module   = "exe"
+file     = "exe/textentry.c"
+why      = "the input object's +0x48 (the character typed), asked only by the game's text fields: tells the platform a field is open (the PS Vita's keyboard), then declines; owner 2026-11-20, not a Game HLE routine, not in check builds"
+
 [[routine]]
 key      = "exe_44c430"
 va       = 0x44c430

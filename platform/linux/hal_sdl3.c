@@ -225,6 +225,10 @@ void gl_host_size(int *w, int *h)
  * past the window, checked once in 600 frames as the PS Vita does (weak: absent otherwise) */
 __attribute__((weak)) uint32_t hle_guest_guard_check(uint32_t w[8]);
 
+void hal_text_wanted(void)
+{
+}
+
 uint64_t hal_now_us(void)
 {
     struct timespec ts;
