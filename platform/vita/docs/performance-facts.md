@@ -519,6 +519,24 @@ or placement noise. Core 1 unchanged (8.07 ms, 515 frames over: its own limit, t
 **Fewer, surely hot functions first beat a long list**: a long list spreads the hot code over more
 cache sets and moves it when the list changes.
 
+## 4r3. The adaptive detail on the console (run93, run94, 2026-11-20) ✅
+
+champ10_1 bench, enhanced, slim order, traces equal to run89's. Frames over 16.67 ms on core 0
+(core 1 busy over 16.67 ms in brackets), spins and diag frames out:
+
+| run | build | whole run | Riviera | podium | rest |
+|---|---|--:|--:|--:|--:|
+| run92 | classic | 156 (515) | 16 (15) | 98 (421) | 41 (77) |
+| run90 | enhanced fixed, 150/200/200/150 | 785 (922) | 173 (84) | 555 (584) | 55 (252) |
+| run93 | + adaptive draw_far only, fog fade | 529 (741) | 68 (54) | 399 (464) | 60 (221) |
+| run94 | + adaptive over three settings, faster drop, 130/150/150/130, game's fog | 325 (497) | 48 (32) | 235 (398) | 40 (65) |
+
+run94: the rest of the races at classic's level (40 against 41), core 1 below classic's (497 against
+515: the floor 80 % is below the game's own). **The podium keeps 235 though the pressure sits at
+0.95 there (course and scenery at 80 %, cars 89 %)**: its cost is not the course's geometry nor the
+scenery's distance (the people, the patcher's wide2d, Record, Champagn, core 1's draws, §4j). A lower
+floor would not clear it; the podium's own code would.
+
 ## 4k. What the heavy views draw more of, and what the HLE still calls lifted (2026-11-19) ✅
 
 Read on the PC (draw counts and calls are the game's, the same in lockstep on the console:
