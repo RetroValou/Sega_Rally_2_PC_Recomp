@@ -488,6 +488,12 @@ static int sq_loop(uint32_t self, uint32_t F)
     uint32_t lp = MEM32(F + 0x44), q = 0;
     int tested = 0;
     for (uint32_t i = 0; (int32_t)i < (int32_t)cnt; i++) {
+        if ((int32_t)(i + 8) < (int32_t)cnt) {  /* the quad 8 entries on fetched ahead, its four vertices (2026-11-20) */
+            const uint32_t pe = MEM32(lp + 32);
+            if (pe)
+                for (uint32_t k = 0; k < 4; k++)
+                    __builtin_prefetch((const void *)ADDR(pe + 0x20u * k));
+        }
         const uint32_t e = MEM32(lp);
         lp += 4;
         if (!e)

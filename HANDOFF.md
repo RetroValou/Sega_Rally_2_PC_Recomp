@@ -40,6 +40,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-20, prefetch along the quads and the objects** (owner: « que 1 et 2 »): sq_loop
+  (0x46d240) and objloop.c's three loops (0x47af90, 0x47b030, 0x47b530) fetch ahead. run80:
+  frames over 16.67 ms 393 → 245 (Riviera 76 → 32), Riviera heavy −0.23 ms, whole run +0.03
+  (the early stages ~+0.1, not separated from drift; run81 quads alone worse). PC: traces/p4f_*
+  equal to cn_*, gate 1; GAMEHLE=check traces/p4c_* the same counts as p3c_*. Riviera needs ~0.5 ms
+  more; the podium (~280 slow frames) is the larger block (wide2d, owner's decision).
 - **2026-11-20, points 2 and 3 (owner: « fait que 2 et 3 »)**: run78 (probe 07a14513) saw inside
   mesh_draw (no dominant piece: ~1.5-2 µs of glue a routine a mesh, d3d_draw the rest) and
   scene_list_draw (three walks of a 2 000-entry list waiting on memory). Changes, exact by

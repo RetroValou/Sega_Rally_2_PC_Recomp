@@ -675,3 +675,25 @@ globals; the walk writes nothing); strip_build fetches the next node while it bu
 The largest gain since the frame gate: memory latency, not instructions, was the cost of these
 walks. The same lesson likely holds for the other per-object walks (lead for later: prefetch along
 the object lists and the mesh chain).
+
+**Next (2026-11-20): prefetch along the scene's quads and the objects' loops.** sq_loop (0x46d240)
+fetches the quad 8 entries on (its four vertices); 0x47af90 and 0x47b030 the object two on in their
+pointer arrays, 0x47b530 the next node of its lists (objloop.c obj_prefetch). Reads only. Three
+packages against each other (spins of question #32 left out, trace equal in all):
+
+| ms a frame | run79 (neither) | run80 (both, bc8c35b6) | run81 (quads only, b9235fa6) |
+|---|--:|--:|--:|
+| whole run | 10.98 | 11.01 | 11.06 |
+| steps 0-16 000 | 9.53 | 9.63 | 9.65 |
+| Riviera 16 000-21 999 | 13.72 | 13.64 | 13.73 |
+| Riviera heavy | 15.78 | 15.55 | 15.63 |
+| the end (22 000-) | 13.95 | 13.80 | 13.88 |
+| frames over 16.67 ms | 393 | **245** | 327 |
+| of them in Riviera | 76 | **32** | 50 |
+
+The objects' prefetch helps everywhere (run80 against run81). The early stages run ~0.1 ms slower
+in both run80 and run81 than in run79, so it comes with the quads' part or is the runs' drift (not
+separated: a run with the objects' part alone would tell). Kept: both (run80), for the slow frames.
+Riviera's remaining slow frames (run80, spins out): 32 of 5 840, median +0.12 ms, p90 ~+1 ms;
+0.5 ms more would leave 4. Riviera's > 33 ms frames are all the bench's spins (#32: 0x4287a0 read
+720 000 times in a window), not the game.

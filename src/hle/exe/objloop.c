@@ -15,6 +15,16 @@
 #define OBJ_DEV2 0x50B118u                      /* the state device */
 #define OBJ_D3D 0x50B110u
 
+/* an object's first 64 bytes fetched ahead of its turn (reads only: the loops wait on memory,
+ * performance-facts.md §4o); a null pointer fetches nothing */
+static inline void obj_prefetch(uint32_t obj)
+{
+    if (obj) {
+        __builtin_prefetch((const void *)ADDR(obj));
+        __builtin_prefetch((const void *)ADDR(obj + 0x20));
+    }
+}
+
 /* a method call: the arguments pushed down to sp, the target va, ecx and the other registers
  * as the caller set them. The objects' trivial methods are written out here (each as its
  * lifted function leaves the machine: eax, flags, the memory it writes, the stack after its
@@ -93,6 +103,8 @@ static int hle_47b030(void)
         hle_flags_test(edi);
         g_edi = edi;
         while (edi) {
+            if (edi > 2)                        /* the object two on fetched ahead (2026-11-20) */
+                obj_prefetch(MEM32(esi + 8));
             g_esi = esi;
             g_ecx = MEM32(esi), g_eax = MEM32(g_ecx);
             ocall(sp, MEM32(g_eax + 4));
@@ -214,6 +226,7 @@ static int hle_47b530(void)
             uint32_t esi = MEM32(eax + 4);
             hle_flags_test(esi);
             while (esi) {
+                obj_prefetch(MEM32(esi + 8));   /* the next node fetched while this one steps (2026-11-20) */
                 g_esi = esi;
                 step_object(sp, esi, a1, a2, a3, self, 1);
                 esi = MEM32(esi + 8);
@@ -267,6 +280,8 @@ static int hle_47af90(void)
             MEM32(E - 0x10) = g_esi;
             const uint32_t sp = E - 0x10;
             for (;;) {
+                if (MEM32(E + 0xc) > 2)         /* the object two on fetched ahead (2026-11-20) */
+                    obj_prefetch(MEM32(eax + 8));
                 const uint32_t obj = MEM32(eax);
                 eax += 4;
                 MEM32(E + 8) = eax;
