@@ -151,8 +151,9 @@ float d3d_far_factor(void)
  * the game's own). A frame's work is the time from one present to the next less what is not work:
  * the frame gate's wait for the 60 Hz line (gate.c) and the bench harness's own (harness.c), both
  * added to d3d_idle_us; it includes a wait for the render thread, so a core 1 at its limit counts.
- * One pressure p in [0, 1] moves by 0.05: up when a frame's work passed 15.5 ms, down after 60
- * frames under 13.5 ms, at most one notch in 15 frames. Each setting goes from its value (the
+ * One pressure p in [0, 1]: up fast when a frame's work passed 15.5 ms (0.05, one more 0.05 a ms
+ * past it, at most 0.2; 3 frames apart at least: owner, « avoid a big spike »), down slowly (0.05
+ * after 60 frames under 13.5 ms, 15 frames apart at least). Each setting goes from its value (the
  * Enhanced options) to the floor over its own part of p, the least visible for the most geometry
  * first (owner: weighted, not linear):
  *   course_lod  p 0    - 0.5   the course's sections take their simpler models nearer
@@ -168,7 +169,7 @@ static void lod_init(void)
 {
     if (course_max >= 0.0f)
         return;
-    int c = hal_option("course_lod", SR2_ENH(100, 130)), l = hal_option("lod_far", SR2_ENH(100, 130));
+    int c = hal_option("course_lod", SR2_ENH(100, 150)), l = hal_option("lod_far", SR2_ENH(100, 150));
     course_max = course_cur = (float)(c < 1 ? 1 : c) / 100.0f;
     car_max = car_cur = (float)(l < 1 ? 100 : l) / 100.0f;
     const int m = hal_option("draw_min", 80);
@@ -216,12 +217,12 @@ static void far_adapt(void)
     const uint64_t us = span > idle ? span - idle : 0;
     since++;
     calm = us < 13500u ? calm + 1 : 0;
-    if (since < 15 || us > 200000u)     /* a loading frame says nothing of the view */
+    if (us > 200000u)                   /* a loading frame says nothing of the view */
         return;
     float q = p;
-    if (us > 15500u)
-        q += 0.05f;
-    else if (calm >= 60)
+    if (us > 15500u && since >= 3)      /* down fast: a notch, one more a ms past 15.5, at most 4 */
+        q += 0.05f * (float)(1u + ((us - 15500u) / 1000u > 3u ? 3u : (us - 15500u) / 1000u));
+    else if (calm >= 60 && since >= 15) /* up slowly */
         q -= 0.05f, calm = 0;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
     if (q != p) {

@@ -72,8 +72,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   `ux0:sr2_diag_enh.vpk` 38e1bd2f (enhanced bench, adaptive distance).
   (7) The adaptive detail weighted over course_lod, draw_far and lod_far, floor 80 % for all
   (platform/vita/README.md): champ10_1 enhanced (PC) trace equal. Menu without help text, font 72 %.
-  (8) Owner: the four enhanced distances (draw_far, course_lod, lod_far, view_far) default to 130 %
-  (were 150/200/200/150), the start screen sets them by tens. A graphics.txt already written keeps its
+  (8) Owner: the enhanced defaults draw_far and view_far 130 %, course_lod and lod_far 150 %
+  (were 150/200/200/150); the detail drops faster (up to 0.2 of pressure a frame, 3 frames apart); the start screen sets them by tens. A graphics.txt already written keeps its
   values: Triangle in « Enhanced options » restores the defaults.
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.

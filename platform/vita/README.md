@@ -46,9 +46,9 @@ option of `options.txt`, which wins over the build's default:
 | `msaa` | 0 | 4 | the display's 4x multisampling: smooth edges |
 | `aniso` | 0 | 1 | anisotropic filtering: the road and walls sharp at a grazing angle (🔶 the sceGxm filter value, platform/vita/hal_vita.c `gl_host_tex_aniso`, not yet checked on the console) |
 | `draw_far` | 100 | 130 | the scenery drawn to 130 % of the game's distances (the game's fog and far plane still apply) |
-| `lod_far` | 100 | 130 | the cars' detailed models to 130 % of the game's distances |
+| `lod_far` | 100 | 150 | the cars' detailed models to 150 % of the game's distances |
 | `view_far` | 100 | 130 | the cars the game hides far away drawn to 130 % of its threshold |
-| `course_lod` | 100 | 130 | the course's sections keep their detailed models to 130 % of the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
+| `course_lod` | 100 | 150 | the course's sections keep their detailed models to 150 % of the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
 
 **The release asks at start (2026-11-20, owner):** a screen before the game (ImGui, ui.cpp;
 platform/vita/graphics.c) offers « Enhanced » (first, the default), « Classic » and « Enhanced
@@ -62,9 +62,10 @@ not ask: they keep their build's defaults. The fog is the game's in every mode (
 removed, it made the fog thicker than the game's).
 **The adaptive detail** (owner, 2026-11-20; `draw_adapt`, on in Enhanced, and `draw_min`, 80 % by
 default, the floor of all three, both in « Enhanced options »): one pressure, moved by each frame's
-work (present to present, the gate's 60 Hz wait and the bench harness's own taken off: +0.05 when a
-frame's work passed 15.5 ms, -0.05 after 60 frames under 13.5 ms, a step in 15 frames at most),
-(the four distances' defaults 130 %, owner 2026-11-20, set by tens) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
+work (present to present, the gate's 60 Hz wait and the bench harness's own taken off: up fast,
++0.05 when a frame's work passed 15.5 ms and 0.05 more a ms past it, at most 0.2, 3 frames apart;
+down slowly, -0.05 after 60 frames under 13.5 ms, 15 frames apart),
+(defaults, owner 2026-11-20: draw_far and view_far 130 %, course_lod and lod_far 150 %, set by tens) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
 0-0.5, draw_far over 0.25-0.85, lod_far over 0.6-1, each from its value down to draw_min (it may go
 below the game's own). Picture only: champ10_1's trace equal with all three moving (PC, enhanced,
 2026-11-20). Off: one test a frame. The start screen shows no help text (owner), its font at 72 %.
