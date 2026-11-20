@@ -107,7 +107,7 @@ static const char *const L_NAME[L_N] = { "u_lp", "u_ld", "u_lc", "u_lr", "u_lf" 
 typedef struct {
     GLuint p;
     GLint tex, loc[U_N], larr[L_N];
-    uint8_t ok[U_N], lok[L_N];
+    uint8_t ok[U_N], lok[L_N];                  /* lok: how many of each array's lights lv holds as given */
     float v[U_N][4];
     float lv[L_N][HAL_LIGHTS_MAX * 4];          /* the point lights' arrays last given (lok) */
     uint32_t lstamp;                            /* the hal_light stamp whose uniforms it holds (0: none) */
@@ -749,14 +749,18 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         set_u(U_LDIR2, 4, L->dir2[0], L->dir2[1], L->dir2[2], L->dir2[3]);
         set_u(U_LBASE2, 4, L->base2[0], L->base2[1], L->base2[2], L->base2[3]);
         set_u(U_LMIN2, 4, L->minv2[0], L->minv2[1], L->minv2[2], (float)L->kind);
-        if (L->n) {                             /* each array sent only when it changed, as set_u */
+        if (L->n) {                             /* each array's lights on (the shader's loop stops at L->n), sent only
+                                                   when they changed, as set_u (2026-11-20: was all HAL_LIGHTS_MAX) */
             const float *arr[L_N] = { &L->lp[0][0], &L->ld[0][0], &L->lc[0][0], &L->lr[0][0], &L->lf[0][0] };
             scene_prog *Pw = (scene_prog *)P;
+            const int n = L->n > HAL_LIGHTS_MAX ? HAL_LIGHTS_MAX : L->n;
+            const size_t nb = (size_t)n * 4 * sizeof(float);
             for (int k = 0; k < L_N; k++)
-                if (P->larr[k] >= 0 && (!P->lok[k] || memcmp(P->lv[k], arr[k], sizeof P->lv[k]))) {
-                    p_glUniform4fv(P->larr[k], HAL_LIGHTS_MAX, arr[k]);
-                    memcpy(Pw->lv[k], arr[k], sizeof Pw->lv[k]);
-                    Pw->lok[k] = 1;
+                if (P->larr[k] >= 0 && (P->lok[k] < n || memcmp(P->lv[k], arr[k], nb))) {
+                    p_glUniform4fv(P->larr[k], n, arr[k]);
+                    memcpy(Pw->lv[k], arr[k], nb);
+                    if (Pw->lok[k] < n)
+                        Pw->lok[k] = (uint8_t)n;    /* the GPU's slots past n keep what lv holds there */
                 }
         }
         p_glEnableVertexAttribArray(A_NRM);

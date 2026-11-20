@@ -147,8 +147,11 @@ extern uint32_t sr2_draw_src;
  * lights per pixel (an enhancement: smoother than the game's). */
 /* the point lights the shader takes (platform/gl/gfx_gl/programs.c: its arrays and its loop's
  * bound, which stops at the lights on); more on a lit loop are lit on the render thread's CPU.
- * 8 until 2026-11-14: the town course had over 8 on in thousands of loops (owner: 16) */
-#define HAL_LIGHTS_MAX 16
+ * 8 until 2026-11-14: the town course had over 8 on in thousands of loops (owner: 16); 32 since
+ * 2026-11-20 (owner): Riviera's loops over 16 were lit on core 1's CPU (« light », 1.4-3.4 ms a frame
+ * there, run99's profile); the arrays are now sent only up to the lights on, only when they changed
+ * (the 2026-11-14 try at 32 sent all 32 at every lit draw: core 1 +0.1-0.2 ms, run4) */
+#define HAL_LIGHTS_MAX 32
 typedef struct hal_light {
     uint32_t stamp;                     /* changed with any field below but mode (0: unknown): the GL
                                          * backend sends the light's uniforms again only then */

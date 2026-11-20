@@ -228,6 +228,9 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    2026-11-20 (static.c, static_min 64; run99: core 1 −0.44 ms, core 0 −0.16). **Question #30 now on
    the console** (run99's trace off from step 18569, the RNG first): the fast builds' dependence on
    the render thread's timing, to find (study/questions.md #30's leads).
+   **2026-11-20 night (performance-facts §4s2)**: HAL_LIGHTS_MAX 32 (bench to do); core 0's sprite
+   placement and cull to core 1 (owner: core 1, not core 2): MGameD3D's counters proven unread;
+   grid_pass2's own writes still to prove.
 
 ## NEXT — on the console (the owner)
 

@@ -832,6 +832,31 @@ exact, src/dx6 only); (c) the light snapshot written in place and pointed at on 
 by pointer (platform/gl: the owner's go-ahead for render-side work); (e) L1. Each to be measured on the
 console (a bench against run95/run96), the PC's counts are a proxy.
 
+## 4s2. Core 0 work that could leave it; the GPU's light limit at 32 (2026-11-20) ✅ / 🔶
+
+**Owner's choice**: keep « graphics on core 1 »; core 0's graphics work moves to core 1 by the
+existing pattern (a snapshot on core 0, `d3d_draw_gen` on core 1), no core-2 pipeline for now.
+Candidates read (hot probe §4j, §4n): (1) the sprites' placement and cull (exe 0x4547b0 grid_pass2
++ 0x454cf0's sprite_cull, ~0.38 + 0.29 ms of Riviera's heavy frames, probe-scaled); (2) the cars'
+trails' vertices (0x425170; its node visibility and height clamp are game state and stay: small
+gain); (3) billboard_draw's chain; (4) the standing crowd's decisions.
+
+**(1)'s first proof: MGameD3D's draw counters are not game state** ✅. A temporary diagnostic
+(build/p1_diag.patch, `SR2_P1`) made the vertex total [MGameD3D+0x12764] and the draw counter
+[+0x12d64] wrong at every native draw of the sprites, the grid and the crowd: arcade, arcade_v2,
+champ10_1, SALU (with the render thread) traces identical to cn_* and every shot identical
+(traces/p1_*). So the number of sprites kept (and the sprites' sphere test +0xf8, which only
+decides it) need not be known on core 0. Still to prove before moving (1): grid_pass2's writes
+(the table at 0x505218, the object's +0x22c/+0x23c, its items' slots keeping the former point
+for the next frame) and its lifted callees (0x453c00, 0x454c20, 0x4544c0) — what stays on core 0.
+
+**HAL_LIGHTS_MAX 16 → 32** (owner): Riviera's lit loops over 16 point lights were lit on core 1's
+CPU (« light » 1.4-3.4 ms a frame in run99's prof windows). The arrays are now sent up to the lights
+on only, when they changed (gfx_gl.c). PC (fast, the render thread): traces and shots equal cn_*
+(traces/l32t_champ10_1, arcade_v2, arcade; l32f_champ10_1 without the thread); the loops still lit
+on the CPU (counted at powers of two): champ10_1 ≥ 8 192 → ≥ 4 096, arcade_v2 ≥ 8 192 → ≥ 2 048
+(some loops have up to 72 lights on). Console bench to do.
+
 ## 4k. What the heavy views draw more of, and what the HLE still calls lifted (2026-11-19) ✅
 
 Read on the PC (draw counts and calls are the game's, the same in lockstep on the console:
