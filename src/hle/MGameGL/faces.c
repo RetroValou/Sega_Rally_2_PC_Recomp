@@ -145,6 +145,88 @@ static void de00_at(uint32_t sp)
     g_flag_k = FK_ADD, g_flag_a = sp - 0xc, g_flag_b = 0xc, g_flag_cf = (uint32_t)(sp < sp - 0xc);
 }
 
+
+/* A face's four vertices lit at once (2026-11-20, the course map before a race: ~5 000 vertices a
+ * frame, 3.7 ms of core 0 one vertex at a time, performance-facts.md §4q). Lane j is vertex j (va,
+ * vc of the first pair, then of the second), each lane the scalar routine's float operations in
+ * its order (c960_at / c5f0_at, and c680_at for 0x1000de30): the same bits where NEON's lanes are
+ * the scalar VFP's (hle_neon_exact; the PC's emulated lanes always). The conversions (cvtss2si,
+ * round to nearest) by adding and taking 1.5 × 2^23 when every lane is below 2^22 in magnitude;
+ * else, or another rounding in the MXCSR, 0 and the caller takes the scalar path. col: what goes
+ * at out+0x10, spec at out+0x14 (0 under 0x1000de00). */
+static inline uint32x4_t fl_cvt_ok(float32x4_t r, int *ok)
+{
+    const uint32x4_t in = vcltq_f32(vabsq_f32(r), vdupq_n_f32(4194304.0f));
+    uint32_t a[4];
+    vst1q_u32(a, in);
+    *ok &= (a[0] & a[1] & a[2] & a[3]) != 0;
+    const float32x4_t y = vaddq_f32(r, vdupq_n_f32(12582912.0f));   /* exact for |r| < 2^22, rounded to nearest even */
+    return vsubq_u32(vreinterpretq_u32_f32(y), vdupq_n_u32(0x4B400000u));
+}
+
+static inline float32x4_t fl_max(float32x4_t a, float b)             /* maxps: a > b ? a : b */
+{
+    const float32x4_t vb = vdupq_n_f32(b);
+    return vreinterpretq_f32_u32(vbslq_u32(vcgtq_f32(a, vb), vreinterpretq_u32_f32(a), vreinterpretq_u32_f32(vb)));
+}
+
+/* the three channels of x0 + bases (at base + 4k) floored (at fl + 4k), converted and packed */
+static inline void fl_pack(float32x4_t x0, uint32_t base, uint32_t fl, uint32_t orv, uint32_t col[4], int *ok)
+{
+    uint32_t c[3][4];
+    for (uint32_t k = 0; k < 3; k++) {
+        const float32x4_t a = vaddq_f32(x0, vdupq_n_f32(hle_f32(base + 4u * k)));
+        vst1q_u32(c[k], fl_cvt_ok(fl_max(a, hle_f32(fl + 4u * k)), ok));
+    }
+    for (int j = 0; j < 4; j++)
+        col[j] = (c[0][j] << 16) | (c[2][j] | orv) | (c[1][j] << 8);
+}
+
+static int face_light4(const uint32_t v[4], uint32_t m, int de30, uint32_t face, uint32_t col[4], uint32_t spec[4])
+{
+    const uint32_t B = BASE_MGameGL;
+    if (!hle_neon_exact() || ((g_mxcsr >> 13) & 3))
+        return 0;
+    const uint32_t l = MEM32(B + 0x1288Cu), q = MEM32(B + 0x129ACu);
+    float nx[4], ny[4], nz[4];
+    for (int j = 0; j < 4; j++)
+        nx[j] = hle_f32(v[j] + 0xc), ny[j] = hle_f32(v[j] + 0x10), nz[j] = hle_f32(v[j] + 0x14);
+    const float32x4_t X = vld1q_f32(nx), Y = vld1q_f32(ny), Z = vld1q_f32(nz);
+    float32x4_t x0 = vmulq_f32(X, vdupq_n_f32(hle_f32(l)));
+    x0 = vaddq_f32(x0, vmulq_f32(Y, vdupq_n_f32(hle_f32(l + 4))));
+    x0 = vaddq_f32(x0, vmulq_f32(Z, vdupq_n_f32(hle_f32(l + 8))));
+    uint32_t mask;
+    if (m == B + 0xC960u) {
+        const float x3 = hle_f32(B + 0x113F0u) - hle_f32(q + 0x38);
+        float x4 = hle_f32(face + 0x10) * hle_f32(l);
+        const float x5 = hle_f32(face + 0x14) * hle_f32(l + 4), x6 = hle_f32(face + 0x18) * hle_f32(l + 8);
+        x4 = x4 + x5;
+        x4 = x4 + x6;
+        x4 = x4 * hle_f32(q + 0x38);
+        x0 = vmulq_f32(x0, vdupq_n_f32(x3));
+        x0 = vaddq_f32(x0, vdupq_n_f32(x4));
+        mask = MEM32(B + 0x113E0u);
+    } else
+        mask = MEM32(B + 0x113A0u);             /* 0x1000c5f0 */
+    x0 = vaddq_f32(x0, vdupq_n_f32(hle_f32(q + 0x34)));
+    x0 = vreinterpretq_f32_u32(vandq_u32(vreinterpretq_u32_f32(x0), vdupq_n_u32(mask)));
+    x0 = vsubq_f32(x0, vdupq_n_f32(hle_f32(q + 0xc)));
+    x0 = vmulq_f32(x0, vdupq_n_f32(hle_f32(q + 0x1c)));
+    int ok = 1;
+    fl_pack(x0, q, q + 0x10, MEM32(q + 0x30), col, &ok);
+    if (de30) {                                 /* 0x1000c680: the specular */
+        const uint32_t l2 = MEM32(B + 0x12880u);
+        float32x4_t y0 = vmulq_f32(X, vdupq_n_f32(hle_f32(l2)));
+        y0 = vaddq_f32(y0, vmulq_f32(Y, vdupq_n_f32(hle_f32(l2 + 4))));
+        y0 = vaddq_f32(y0, vmulq_f32(Z, vdupq_n_f32(hle_f32(l2 + 8))));
+        y0 = vaddq_f32(y0, vdupq_n_f32(hle_f32(B + 0x113B0u)));
+        y0 = vmulq_f32(y0, vdupq_n_f32(hle_f32(q + 0x2c)));
+        fl_pack(y0, q + 0x20, B + 0x129B0u, 0, spec, &ok);
+    } else
+        spec[0] = spec[1] = spec[2] = spec[3] = 0;
+    return ok;
+}
+
 /* MGameGL:0x1000cf30 (model), cdecl: for each of its faces (+0x10 of them, 32 bytes each from
  * +4: four vertex indices, a normal at +0x10, a parameter block's index at +0x1c), unless the
  * back-face test is on ([BASE + 0x113f4]) and the normal's view z ([BASE + 0x12c68]'s third
@@ -195,6 +277,29 @@ static int hle_cf30(void)
     MEM32(B + 0x129F4u) = verts;
     const uint32_t s = sp - 0x14;               /* the pushed count */
     uint32_t cf = 0;
+    /* the last face lit: it runs the scalar way, which leaves the registers, xmm and frames as the
+     * lifted code; the others go four vertices at once (face_light4) when they can. The back-face
+     * test reads only the face and the matrix, which the loop does not write. */
+    uint32_t last_lit = 0xFFFFFFFFu;
+    {
+        const int test = MEM32(B + 0x113F4u) != 0;
+        const uint32_t mx = MEM32(B + 0x12C68u);
+        const float thr = hle_f32(B + 0x113F8u);
+        for (uint32_t i = n; i-- > 0;) {
+            const uint32_t fc = faces + 0x20u * i;
+            if (test) {
+                float a = hle_f32(mx + 8) * hle_f32(fc + 0x10);
+                const float b2 = hle_f32(mx + 0x18) * hle_f32(fc + 0x14), c2 = hle_f32(mx + 0x28) * hle_f32(fc + 0x18);
+                a = a + b2;
+                a = a + c2;
+                if (a > thr)                    /* ja: culled */
+                    continue;
+            }
+            last_lit = i;
+            break;
+        }
+    }
+    const int de30 = fn == B + 0xDE30u;
     for (;;) {
         MEM32(s) = ecx;
         g_eax = MEM32(B + 0x113F4u);
@@ -211,7 +316,34 @@ static int hle_cf30(void)
             comi(a.f32[0], hle_f32(B + 0x113F8u));
             culled = g_flag_a == 0;             /* ja */
         }
-        if (!culled) {
+        int fast = 0;
+        if (!culled && (ebx - faces) >> 5 != last_lit) {
+            const uint32_t q = (MEM32(ebx + 0x1c) << 6) + pblk, m = MEM32(q + 0x3c);
+            if (m == B + 0xC960u || m == B + 0xC5F0u) {
+                hle_touch(B + 0x129ACu, 4), hle_touch(B + 0x129E4u, 4);
+                MEM32(B + 0x129ACu) = q;
+                MEM32(B + 0x129E4u) = ebx;
+                const uint32_t vv[4] = {(MEM32(ebx) << 5) + verts, (MEM32(ebx + 4) << 5) + verts,
+                                        (MEM32(ebx + 8) << 5) + verts, (MEM32(ebx + 0xc) << 5) + verts};
+                uint32_t col[4], spec[4];
+                if (face_light4(vv, m, de30, ebx, col, spec)) {
+                    fast = 1;
+                    hle_touch(edi, 0x80);
+                    for (int j = 0; j < 4; j++) {
+                        const uint32_t o = edi + 0x20u * (uint32_t)j;
+                        memcpy((void *)ADDR(o), (const void *)ADDR(vv[j]), 16);
+                        memcpy((void *)ADDR(o + 0x18), (const void *)ADDR(esi + 8u * (uint32_t)j), 8);
+                        MEM32(o + 0x10) = col[j], MEM32(o + 0x14) = spec[j];
+                    }
+                    edi += 0x80;
+                    const uint32_t nv = MEM32(B + 0x12918u) + 4, ni = MEM32(B + 0x12914u) + 6;
+                    hle_touch(B + 0x12914u, 8);
+                    MEM32(B + 0x12918u) = nv, MEM32(B + 0x12914u) = ni;
+                    g_eax = nv, g_ecx = ni;
+                }
+            }
+        }
+        if (!culled && !fast) {
             hle_touch(B + 0x129ACu, 4), hle_touch(B + 0x129E4u, 4);
             MEM32(B + 0x129ACu) = (MEM32(ebx + 0x1c) << 6) + pblk;
             MEM32(B + 0x129E4u) = ebx;

@@ -96,7 +96,10 @@ KIND     ?= make
 # by objcopy, which needs machine code, not LTO's intermediate code
 LTO     ?= 0
 LTO_FLAG := $(if $(filter 1,$(LTO)),-flto=auto)
-MODARCH := -mcpu=cortex-a9 -mfpu=neon -mthumb
+# every function in a section of its own (2026-11-20): the link orders the race's hot code first
+# (LAYOUT below; platform/vita/docs/performance-facts.md §4r: 1.7 KB of code moved alone cost
+# 0.1-0.2 ms a frame, run88), and --gc-sections drops what nothing calls
+MODARCH := -mcpu=cortex-a9 -mfpu=neon -mthumb -ffunction-sections
 ARCH    := $(MODARCH) $(LTO_FLAG)
 FP      := -g -ffp-contract=off -fno-fast-math
 GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
@@ -175,8 +178,12 @@ all: $(OUT)/sr2.vpk
 
 # linked again with pad.c's 8 KB when the code segment leaves vita-elf-create
 # no room at its end (elf_room.sh)
-LINK := $(CC) -Wl,-q -Wl,--gc-sections -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(DIVWRAP) $(PROFLD) $(ARCH) -O2
-$(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o
+# LAYOUT: the hot functions' order (tools/layout/gen_order.py), when the file is there; LAYOUT= none
+LAYOUT  ?= $(wildcard layout/order.ld)
+comma := ,
+LAYOUTLD := $(if $(LAYOUT),-Wl$(comma)--section-ordering-file=$(abspath $(LAYOUT)))
+LINK := $(CC) -Wl,-q -Wl,--gc-sections $(LAYOUTLD) -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(DIVWRAP) $(PROFLD) $(ARCH) -O2
+$(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o $(LAYOUT)
 	sh stamp.sh $(ROOT) > $(OBJ)/stamp.c
 	$(CC) -c $(ARCH) $(OBJ)/stamp.c -o $(OBJ)/stamp.o
 	$(LINK) -o $@ $(OBJS) $(OBJ)/stamp.o $(LIBS)

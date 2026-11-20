@@ -1034,9 +1034,9 @@ kernel   = ""
 core     = 0
 core_why = "its output (vertices with their colours) read by 0x1000d290's draw right after on core 0; the colours depend on the face (normal, parameters), not on the vertex alone, so defer_light's per-vertex hand-over does not fit as it is"
 declines = "a per-vertex routine other than 0x1000de00 or 0x1000de30, or a face whose parameters' routine is not 0x1000c960, 0x1000c5f0 or 0x1000c830"
-check    = "champ10_1 13 750 calls: 0 differ, none declined; arcade, SALU: not called (2026-11-10, traces/mqc_*); fast traces and shots identical, gate 1 (traces/mqf_*)"
+check    = "champ10_1 13 750 calls: 0 differ, none declined; arcade, SALU: not called (2026-11-10, traces/mqc_*); fast traces and shots identical, gate 1 (traces/mqf_*). A face's four vertices in NEON lanes (face_light4, 2026-11-20): champ10_1 13 750 calls 0 differ (traces/p13c_*), fast traces and shots equal to cn_*, gate 1 (traces/p13f_*)"
 weight   = "console run13: 12.3 ms a frame in the frames before each race's start (41 models a frame)"
-gain     = "console run16 against run15 (2026-11-10): the frames before race 1 26.05 -> 22.60 ms a frame"
+gain     = "console run16 against run15 (2026-11-10): the frames before race 1 26.05 -> 22.60 ms a frame; NEON lanes run86 against run85 (2026-11-20): the course map before race 1 16.67 -> 12.88 ms (47 frames over 16.67 ms -> 0)"
 
 [[routine]]
 key      = "MGameGL_1000d440"
@@ -2918,4 +2918,22 @@ declines = "a call not made by a recompiled call (its return slot)"
 check    = "arcade 75 194, arcade_v2 130 303, SALU 93 685, champ10_1 114 677 calls: 0 differ (2026-11-20, traces/p11c_*; its argument slots named by hle_touch: without, the check's lifted rerun read a float as the glyph pointer and crashed, traces/p7c_*)"
 weight   = "run78 (Riviera heavy): 0.051 ms own lifted, 7 calls a frame"
 gain     = "run85 (sr2_diag 90442bbb, with the four others of 2026-11-20) against run80: whole run 11.00 → 10.99 ms, Riviera heavy 15.56 → 15.54, within the runs' noise (±0.05 ms, run81/run82): kept, not slower (owner 2026-11-06)"
+
+[[routine]]
+key      = "Champagn_10006e10"
+va       = 0x10006e10
+module   = "Champagn"
+origin   = "game"
+file     = "Champagn/people.c"
+spec     = "Champagn/people.md"
+name     = "podium_people"
+what     = "the podium's people (~200): each one's frame texture (0x10006f20), the device's push, translate, turn, origin and sphere test, visible ones drawn (0x10009760), pop"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "calls the 3D device's methods and the lifted model draw (core 0); the matrix stack is read at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade_v2 1 662, champ10_1 2 886 calls: each differs in ecx and [esp-48] only: ecx as 0x1000db40 (mesh_draw, under 0x10009760) leaves it (its known ecx-only class), [esp-48] a slot below esp its callees write (the check runs MGameGL's methods natively in the first run, lifted in the second); fast traces and shots equal to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 (2026-11-20, traces/p13c_*, p13f_*)"
+weight   = "run78 podium: 0.50 ms own lifted a frame, 3 calls, ~1 400 method calls through lifted entries"
+gain     = "run89 (sr2_diag 043e6e13, with the layout of §4r): podium 14.09 → 14.07 ms, within the noise; kept (not slower)"
 

@@ -1,0 +1,6 @@
+# Layout profile (2026-11-20, platform/vita/docs/performance-facts.md §4r): replay_salu with the frame gate's
+# running [0x4d6a3c] and paused [0x4d6a6c] flags traced every step, to tell the race's steps from the menus'
+#!put games/Replays/SALU.SR2 SALU.SR2
+include ../replay_salu.txt
+trace running 0x4d6a3c 4
+trace paused 0x4d6a6c 4

@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""gen_order.py — the PS Vita link's order of the hot code (platform/vita/layout/order.ld).
+
+The console's frame times move by 0.1-0.2 ms when 1.7 KB of unrelated code shifts the rest
+(platform/vita/docs/performance-facts.md §4r, run88): the race's hot code is placed first, together,
+in a fixed order, so it no longer moves with other changes and fills fewer cache sets and pages.
+
+Input: PC hot-probe runs of the race scenarios (tests/oracle/scenarios/study/layout_*.txt), each a
+folder with hotprobe.txt (the probe's last run in it is taken). A probe window is a race's when
+the race frame's draw exe 0x418b00 runs in at least 90 % of its frames (once a frame in a race,
+never in the menus, the course map or the loading) and nothing of Champagn.dll runs (the
+championship's podium, drawn by the same frame). The frame gate's running flag [0x4d6a3c],
+traced by those scenarios, is 1 in the menus too: it does not tell them apart (2026-11-20). Per
+function: its own samples and calls summed over the race windows of every scenario.
+
+Output, a linker-script fragment for ld's --section-ordering-file (binutils 2.43+), each function
+its own section (-ffunction-sections):
+  1. the native code every frame runs, whole objects: the exe's Game HLE, the frame gate, src/dx6,
+     the console's GL backend and render thread, its HAL;
+  2. the functions sampled in races, the hottest first: lifted ones by name (sub_<VA>, a DLL's in its
+     module's object), Game HLE routines by their routine's name (the hle_table of src/hle/*_hle.c);
+     a DLL's native helpers with its first routine (every function of its hle.o);
+  3. the functions called in races but never sampled, the most called first.
+Everything else follows in the default order. Only names and addresses are written (rules.md #9).
+
+    extern/venv/bin/python tools/layout/gen_order.py --obj build/vita_fast_diag_bench/obj \\
+        traces/lay_arcade traces/lay_arcade_v2 traces/lay_champ10_1 traces/lay_replay_salu traces/lay_attract
+"""
+from __future__ import annotations
+
+import argparse
+import collections
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+NM = "/usr/local/vitasdk/bin/arm-vita-eabi-nm"
+NATIVE_OBJS = ["exe_hle.o", "gate.o", "d3d.o", "dx6.o", "gfx_gl.o", "gfx_thread.o", "hal_vita.o", "fastmem.o", "fastdiv.o"]
+
+
+def last_run(text: str) -> list[str]:
+    lines = text.splitlines()
+    starts = [i for i, l in enumerate(lines) if l.startswith("W 1 ")]
+    return lines[starts[-1]:] if starts else lines
+
+
+def is_race(calls: dict) -> bool:
+    frames = calls.get(("exe", 0x4287F0), 0)
+    draw = calls.get(("n:exe", 0x418B00), 0) + calls.get(("exe", 0x418B00), 0)
+    podium = any(m in ("Champagn", "n:Champagn") for m, _ in calls)
+    return frames > 0 and draw >= 0.9 * frames and not podium
+
+
+def profile(folder: Path, agg: dict, stats: list):
+    lines = last_run((folder / "hotprobe.txt").read_text(errors="replace"))
+    windows, cur = [], None
+    for line in lines:
+        p = line.split(" ")
+        if p[0] == "W":
+            cur = {"T": [], "P": None}
+            windows.append(cur)
+        elif cur is not None and p[0] == "P":
+            cur["P"] = (int(p[1]), int(p[2]))
+        elif cur is not None and p[0] == "T":
+            cur["T"].append((p[1], int(p[2], 16), int(p[3]), int(p[4])))
+    used, steps = 0, 0
+    for w in windows:
+        if not w["P"] or not is_race({(m, va): c for m, va, c, _ in w["T"]}):
+            continue
+        used += 1
+        steps += w["P"][1] - w["P"][0] + 1
+        for mod, va, calls, own in w["T"]:
+            r = agg[(mod, va)]
+            r[0] += own
+            r[1] += calls
+    stats.append((folder.name, len(windows), used, steps))
+
+
+def hle_names() -> dict:
+    """(module, va) of each Game HLE routine -> its C function's name, from the hle_table lists"""
+    out = {}
+    for f in (ROOT / "src" / "hle").glob("*_hle.c"):
+        mod = f.name[:-len("_hle.c")]
+        for m in re.finditer(r"\{\s*0x([0-9A-Fa-f]+)u,\s*(\w+),\s*sub_[0-9A-Fa-f]+\s*\}", f.read_text()):
+            out[(mod, int(m.group(1), 16))] = m.group(2)
+    return out
+
+
+def obj_funcs(path: Path) -> list[str]:
+    r = subprocess.run([NM, "--defined-only", str(path)], capture_output=True, text=True)
+    return [l.split()[2] for l in r.stdout.splitlines() if len(l.split()) == 3 and l.split()[1] in "tT"]
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("runs", nargs="+", type=Path)
+    ap.add_argument("--obj", type=Path, required=True, help="the Vita build's obj folder (the DLLs' hle.o names)")
+    ap.add_argument("-o", "--out", type=Path, default=ROOT / "platform" / "vita" / "layout" / "order.ld")
+    args = ap.parse_args()
+    agg, stats = collections.defaultdict(lambda: [0, 0]), []
+    for run in args.runs:
+        profile(run, agg, stats)
+    names = hle_names()
+    lines = ["/* platform/vita/layout/order.ld — generated by tools/layout/gen_order.py; do not edit.",
+             " * The race's hot code first (platform/vita/docs/performance-facts.md §4r). Profiles: " +
+             ", ".join(f"{n} ({u} of {w} windows, {r} steps in races)" for n, w, u, r in stats) + " */",
+             ".text : {", "  /* the native code every frame runs */"]
+    for o in NATIVE_OBJS:
+        lines.append(f"  *{o}(.text .text.*)")
+    done_mods, seen = set(), set()
+
+    def sec(key):
+        mod, va = key
+        native = mod.startswith("n:")
+        m = mod[2:] if native else mod
+        out = []
+        if native:
+            fn = names.get((m, va))
+            if not fn:
+                return out
+            if m == "exe":
+                return out                        # exe_hle.o is placed whole above
+            if m not in done_mods:              # the module's native code together, with its first routine
+                done_mods.add(m)
+                for f in obj_funcs(args.obj / "mods" / m / "hle.o"):
+                    out.append(f"  *mods/{m}.o(.text.{f})")
+            return out
+        name = f"sub_{va:08X}"
+        if m == "exe":
+            out.append(f"  *(.text.{name})")
+        else:
+            out.append(f"  *mods/{m}.o(.text.{name})")
+        return out
+
+    hot = sorted((k for k, v in agg.items() if v[0] > 0), key=lambda k: -agg[k][0])
+    warm = sorted((k for k, v in agg.items() if v[0] == 0 and v[1] > 0), key=lambda k: -agg[k][1])
+    for title, keys in (("sampled in races, hottest first", hot), ("called in races, not sampled", warm)):
+        lines.append(f"  /* {title}: {len(keys)} */")
+        for k in keys:
+            for s in sec(k):
+                if s not in seen:
+                    seen.add(s)
+                    lines.append(s)
+    lines.append("}")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text("\n".join(lines) + "\n")
+    for n, w, u, r in stats:
+        print(f"{n}: {u} of {w} probe windows in races, {r} steps")
+    print(f"{len(hot)} functions sampled, {len(warm)} called only; {len(seen)} sections ordered -> {args.out}")
+
+
+if __name__ == "__main__":
+    sys.exit(main())

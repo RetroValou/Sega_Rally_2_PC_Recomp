@@ -53,3 +53,11 @@ routine is not one of the three (none in champ10_1 after the extension).
 **Check** ✅ (2026-11-10, with 0x1000de30 and c5f0: traces/mqc_champ10_1, mqf_*): GAMEHLE=check champ10_1 13 750 calls, 0 differ, none declined. First form (0x1000de00 only): GAMEHLE=check champ10_1 13 750 calls, 0 differ (traces/kqc_champ10_1, its trace identical to rg_champ10_1 and to the previous check run kjc_champ10_1, shots too); arcade and SALU do not call it. Fast build: probe, menus, arcade, SALU, champ10_1 traces and shots identical to lf_* / lw_champ10_1, gate 1 24/24 (traces/kqf_*).
 
 **Gain** ✅: console run16 against run15 (2026-11-10, the first form, which declined two thirds of the calls: run16 still counted 0x1000de30 648 406 calls, 0x1000de00 781 728): the frames before race 1's start 26.05 → 22.60 ms a frame. The extension: to measure.
+
+**NEON** (fast builds, 2026-11-20): a face's four vertices lit in four lanes (face_light4), each lane
+the scalar routine's float operations in its order, for the parameter routines 0x1000c960 and
+0x1000c5f0 (and 0x1000c680 under 0x1000de30); cvtss2si by adding and taking 1.5 × 2^23 when every
+lane is below 2^22 in magnitude, else the scalar path; maxps as a > b ? a : b. Only where NEON's
+lanes are the scalar VFP's (hle_neon_exact) and the MXCSR rounds to nearest. The call's last lit face
+runs the scalar way: it leaves the registers, xmm and frames. GAMEHLE=check over champ10_1: 13 750
+calls, 0 differ (traces/p13c_champ10_1). platform/vita/docs/performance-facts.md §4q.

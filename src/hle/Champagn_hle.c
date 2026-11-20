@@ -5,11 +5,13 @@
 #include "gfx_native.h"
 
 #include "Champagn/writers.c"   /* the routines (src/hle/README.md « Files ») */
+#include "Champagn/people.c"
 
 static const hle_entry hle_table[] = {
     {0x10004720u, hle_10004720, sub_10004720},
     {0x10004CB0u, hle_10004cb0, sub_10004CB0},
     {0x10006F20u, hle_10006f20, sub_10006F20},
+    {0x10006E10u, hle_10006e10, sub_10006E10},
 };
 
 HLE_DISPATCH(sr2_hle_Champagn, "Champagn")

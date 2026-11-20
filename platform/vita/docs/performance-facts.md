@@ -732,3 +732,50 @@ same day).
 - Check harness trap: a routine that uses its argument slots as scratch must name them with
   hle_touch (above esp + 0x10 they are outside the check's window): 0x42d5d0's check crashed the
   lifted rerun on a float read as a pointer.
+
+## 4q. The course map before a race: faces_light in NEON lanes (run86, 2026-11-20) ✅
+
+The screen before each race (MSelect, steps 1335-1415 of champ10_1): core 0 bound (draw 14.2 ms
+of 16.67, core 1 6.8 ms), 47 frames over 16.67 ms. Its heaviest: MGameGL 0x1000cf30 faces_light,
+3.7 ms (32 calls a frame, ~40 faces lit a call: ~5 000 vertices, ~0.7 µs a vertex one at a time).
+A face's four vertices share its parameters: face_light4 (MGameGL/faces.c) lights them in four NEON
+lanes, each lane the scalar routine's float operations in its order (0x1000c960, 0x1000c5f0, and
+0x1000c680 under 0x1000de30: the kinds the run uses; 0x1000c830 never), cvtss2si by adding and
+taking 1.5 × 2^23 when every lane is under 2^22, maxps as a > b ? a : b; only where NEON's lanes
+are the scalar VFP's (hle_neon_exact, RunFast) and the MXCSR rounds to nearest. The call's last lit
+face runs the scalar way (it leaves the registers, xmm and frames as the lifted code). run86: the
+map 16.67 → 12.88 ms, 47 → 0 frames over. GAMEHLE=check 0 differ (traces/p13c_champ10_1).
+
+## 4r. The code's placement is a lever of its own (runs 86-89, 2026-11-20) ✅
+
+- **1.7 KB moved alone cost 0.1-0.2 ms a frame**: run86 (the NEON kernel, which never runs in a
+  race) was slower than run85 in every race (Riviera 13.39 → 13.52, frames over 16.67 ms 266 →
+  418); run87, the same package again, the same; run88, run85's code with 1 736 bytes never run
+  in MGameGL's hle.o (the size the kernel added), as slow as run86 (13.51, 463 over). So every build
+  until now compared placements as well as code: the dispatcher hash's « 0.2 ms » (§4p), the
+  HUD's and the sprites' « no gain », the early stages' « small loss » are uncertain.
+- **The race's code placed first** (tools/layout/gen_order.py → platform/vita/layout/order.ld,
+  linked with --section-ordering-file; every object -ffunction-sections): PC hot-probe runs of
+  arcade, arcade_v2, champ10_1, replay_salu and attract (tests/oracle/scenarios/study/layout_*.txt);
+  a probe window is a race's when exe 0x418b00 (the race frame's draw) runs in ≥ 90 % of its frames
+  and nothing of Champagn (the podium) runs: ~86 000 race steps, menus, loading, map and podium
+  out. The frame gate's running flag [0x4d6a3c] is 1 in the menus too (not usable). Order: the
+  native code every frame runs (the exe's Game HLE, the gate, src/dx6, the GL backend and render
+  thread, the HAL), then the 816 functions sampled in races, hottest first (lifted by sub_<VA>, a
+  DLL's in its module object; a DLL's native code with its first routine), then 219 called only:
+  ~2 MB from the start of .text (0x81000040-0x811fedec) instead of spread over 29.8 MB.
+
+| run (sr2_diag) | whole | race 1 | race 2 | race 3 | Riviera | Riviera heavy | podium | over 16.67 (Riviera, podium) |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| run85 (90442bbb) | 10.99 | 10.62 | 8.66 | 8.65 | 13.39 | 15.54 | 14.09 | 266 (31, 173) |
+| run86 (0b57892e, NEON map) | 11.09 | 10.78 | 8.74 | 8.79 | 13.52 | 15.77 | 14.30 | 418 (73, 324) |
+| run88 (run85 + 1 736 bytes) | 11.15 | 10.75 | 8.73 | 8.78 | 13.51 | 15.72 | 14.28 | 463 (71, 306) |
+| **run89 (043e6e13, run86's code + the layout)** | **10.84** | **10.49** | **8.55** | **8.53** | **13.17** | **15.31** | 14.07 | **113 (5, 93)** |
+
+- run89 against run86 (the same code): −0.25 ms the whole run, −0.35 Riviera, −0.46 Riviera heavy;
+  against run85, the best before: −0.15 in races. Core 0's gate −0.06, draw −0.1 to −0.2. The
+  podium's core 1 stays ~17.7 ms (render side: not touched, owner).
+- From here, a build's numbers are comparable only with the layout regenerated (or kept: the hot
+  functions' order does not move with code outside them). Regenerate after a change to the hot set
+  (a new routine, a removed one): the PC profile runs (build_hotprobe.py --fast, the five
+  scenarios, SR2_SAMPLE_SECONDS=1), then gen_order.py with the Vita build's obj folder.

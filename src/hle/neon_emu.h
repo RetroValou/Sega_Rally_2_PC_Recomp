@@ -64,6 +64,7 @@ NE_U2(vorrq_u32, x | y)
 NE_U2(vbicq_u32, x & ~y)
 NE_U2(veorq_u32, x ^ y)
 NE_U2(vmulq_u32, x * y)                         /* the low 32 bits of each product, as VMUL.I32 */
+NE_U2(vsubq_u32, x - y)
 #undef NE_U2
 #define vshrq_n_u32(a, n) ({ uint32x4_t r_ = (a); for (int i_ = 0; i_ < 4; i_++) r_.v[i_] >>= (n); r_; })
 
@@ -96,6 +97,8 @@ static inline float32x4_t vabsq_f32(float32x4_t a)
     }
     return a;
 }
+static inline uint32x4_t vreinterpretq_u32_f32(float32x4_t a) { uint32x4_t r; memcpy(r.v, a.v, 16); return r; }
+static inline float32x4_t vreinterpretq_f32_u32(uint32x4_t a) { float32x4_t r; memcpy(r.v, a.v, 16); return r; }
 static inline float32x4_t vdupq_n_f32(float s) { return (float32x4_t){ { s, s, s, s } }; }
 static inline uint32x4_t vdupq_n_u32(uint32_t s) { return (uint32x4_t){ { s, s, s, s } }; }
 static inline float32x4_t vld1q_f32(const float *p)
