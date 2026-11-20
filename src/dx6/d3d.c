@@ -134,6 +134,24 @@ static float far_k(void)
     return k;
 }
 
+/* draw_far's fade into the fog (2026-11-20, owner: far scenery popped in): in a race the scene
+ * list's items are drawn to 75 view units times draw_far (exe 0x452af0's far, MGameGL/cull.c
+ * e30_far) while the game's table fog ends at 90 to 135 (×1.5 with draw_far): an item came in
+ * half fogged. With draw_far above 100 the fog's end is held at 95 % of that distance in the race's
+ * frames (its start scaled with it), so the scenery comes out of the fog instead of appearing.
+ * A race's frame: exe 0x452570 ran in it or the frame before (d3d_scene_frame); the menus' and
+ * the map's fogs are left as draw_far makes them. */
+#define FOG_SCENE_FAR 75.0f
+static uint32_t scene_mark = 0xFFFFFFF0u;
+void d3d_scene_frame(void)
+{
+    scene_mark = presents;
+}
+static int race_frame(void)
+{
+    return presents - scene_mark <= 1u;
+}
+
 /* a perspective projection (z' = a z + b, w = c z: Direct3D's own form has c = 1) with its far plane
  * at k times, its near one kept: zn = -b / a, zf = -b / (a - c); a' = c zf' / (zf' - zn), b' = -a' zn.
  * The game makes two: the menus' (c 1, 0.1 to 1000) and the race's (c 0.906, 0.5 to 240). */
@@ -529,8 +547,14 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
         s->fog_color = rs[34];
         s->fog_start = fbits(rs[36]);
         s->fog_end = fbits(rs[37]);
-        if (rs[35] && far_k() != 1.0f)          /* table fog: its range out with draw_far */
+        if (rs[35] && far_k() != 1.0f) {        /* table fog: its range out with draw_far */
             s->fog_start *= far_k(), s->fog_end *= far_k();
+            const float cap = 0.95f * FOG_SCENE_FAR * far_k();
+            if (race_frame() && s->fog_end > cap) {   /* the scenery comes out of the fog */
+                s->fog_start *= cap / s->fog_end;
+                s->fog_end = cap;
+            }
+        }
         if (s->fog_end == s->fog_start)
             s->fog_end = s->fog_start + 1;
     }

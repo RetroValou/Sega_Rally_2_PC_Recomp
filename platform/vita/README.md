@@ -50,6 +50,18 @@ option of `options.txt`, which wins over the build's default:
 | `view_far` | 100 | 150 | the cars the game hides far away drawn to 150 % of its threshold |
 | `course_lod` | 100 | 200 | the course's sections keep their detailed models to twice the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
 
+**The release asks at start (2026-11-20, owner):** a screen before the game (ImGui, ui.cpp;
+platform/vita/graphics.c) offers « Enhanced » (first, the default), « Classic » and « Enhanced
+options » (each value above but `msaa`'s 2x/4x/off, the mipmaps, the bias, aniso, draw_far,
+lod_far, view_far, course_lod, with these defaults; Triangle restores them). The choice is kept in
+`ux0:data/sr2/port/graphics.txt` and comes back under the cursor at the next start (Cross goes
+on). Under Enhanced those values replace the defaults (a line of `options.txt` still wins);
+Classic keeps the plain ones. A choice that changes the antialiasing starts the application
+again once (vitaGL's context is made with it). The measuring builds (--diagnostics, --bench) do
+not ask: they keep their build's defaults. With draw_far above 100 the fog's range and the far
+plane follow it, and in a race the fog ends at 95 % of the scenery's draw distance (75 × draw_far
+%): the scenery comes out of the fog instead of appearing (src/dx6/d3d.c).
+
 All touch the picture only: the game's state is the same (arcade's trace with
 the last four on, Linux, traces/en_arcade). They cost GPU time (`msaa`,
 `mipmaps`, `aniso`) and draws (`draw_far`, `lod_far`, `view_far`); the game's

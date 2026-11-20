@@ -51,6 +51,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   projection 240 → 360; arcade trace equal, shots show farther scenery); classic/enhanced bench
   packages on the card (sr2_diag.vpk d56bb60a, sr2_diag_enh.vpk 99551214) for the owner's A/B.
   (3) Owner: the « online » button must do nothing instead of crashing (network not developed): to do.
+  (4) The release's start screen (Classic / Enhanced / Enhanced options, platform/vita/README.md):
+  `ux0:sr2.vpk` 989f888f on the card. Enhanced's fog fades the scenery in (d3d.c, race frames
+  marked by exe 0x452570). A/B on the console: run90 enhanced vs run91 classic (same build): +0.24 ms,
+  Riviera heavy +0.9, slow frames 393 → 763. run91 (classic) slower than run89 (113 → 393 slow
+  frames): the order file regenerated with every native function by name, the 4 MB guard, d3d.c's
+  calls: to separate (owner: keep only the surely hot functions in the hot block).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding

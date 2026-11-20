@@ -401,6 +401,10 @@ cost draws.
   screen, not the game's (no change to the game's menus or state), drawn with ImGui (already used
   for the shaders' compile bar). Owner, 2026-11-20: the choice is remembered (one press at the next
   start goes straight on); default values now, to be reviewed later; chosen with the pad.
+  Owner, 2026-11-20 (later): beside the choice, an « Enhanced options » entry on that screen sets
+  the enhanced values one by one (the objects' draw distance, the antialiasing amount, mipmaps on
+  or off, the rest of the SR2_ENH list: aniso, mip_bias, lod_far, view_far, course_lod, the fog's
+  fade), each with its default (the current enhanced values), remembered with the choice.
 ## M6 — other platforms
 
 - [ ] **Test on other platforms and compare.** Everything so far is

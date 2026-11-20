@@ -12,6 +12,13 @@
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
 #include "gl_host.h"
+#include "graphics.h"
+#include <psp2/appmgr.h>
+/* the release asks Classic or Enhanced at start (graphics.c); the measuring builds keep their
+ * build's defaults (a bench runs alone) */
+#if !defined(SR2_PROF) && !defined(SR2_BENCH)
+#define SR2_START_MENU 1
+#endif
 uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-46) */
 #include "gfx_gl.h"
 #include "prof.h"
@@ -256,8 +263,20 @@ int hal_init(const char *title)
     /* a first start, or shaders changed by an update: every drawing program
      * made now, once, with a progress screen (vitaGL then keeps them in its
      * cache on the card) */
+#ifdef SR2_START_MENU
+    /* the graphics chosen (owner, 2026-11-20): the display's multisampling is made with vitaGL's
+     * context, so a choice that changes it starts the application again (once) */
+    sr2_ui_start_menu();
+    if (sr2_vita_option("msaa", SR2_ENH(0, 4)) != msaa) {
+        fprintf(stderr, "[hal] the antialiasing chosen differs: the application starts again\n");
+        sceAppMgrLoadExec("app0:eboot.bin", NULL, NULL);
+    }
+#endif
     if (gfxgl_compile_all(sr2_ui_progress))
         sr2_ui_done();
+#ifdef SR2_START_MENU
+    sr2_ui_done();                      /* the screen's resources, before the game draws */
+#endif
     return 0;
 }
 
@@ -508,8 +527,14 @@ int sr2_vita_option(const char *name, int def)
             l = *e ? e + 1 : e;
         }
     }
+#ifdef SR2_START_MENU
+    int gv;
+    if (!text)
+        return sr2_gfx_option(name, &gv) ? gv : def;
+#else
     if (!text)
         return def;
+#endif
     size_t len = strlen(name);
     for (const char *l = text; *l;) {
         const char *p = l, *e = opt_line_end(l);
@@ -524,6 +549,10 @@ int sr2_vita_option(const char *name, int def)
         }
         l = *e ? e + 1 : e;
     }
+#ifdef SR2_START_MENU
+    if (sr2_gfx_option(name, &gv))      /* not named in options.txt: the graphics chosen at start */
+        return gv;
+#endif
     return def;
 }
 

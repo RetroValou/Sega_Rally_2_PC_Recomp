@@ -1,14 +1,19 @@
 /* ui.cpp — the PS Vita's own screens, drawn with Dear ImGui (extern/imgui,
  * MIT, fetched by scripts/setup_vita.py; THIRD_PARTY.md) through vitaGL on
  * the display: for now the progress of the drawing programs made at a first
- * start (gfx_gl.c's gfxgl_compile_all). Our own small renderer: one program
+ * start (gfx_gl.c's gfxgl_compile_all), and the release's start screen: the graphics choice
+ * (graphics.c). Our own small renderer: one program
  * (positions, texture coordinates, colours), the font atlas as a texture,
  * each command's triangles in its clip rectangle. Called before the game's
  * render thread starts, on the thread that made vitaGL's context. */
 #include <cstdio>
 #include <cstdint>
+#include <cstring>
 #include <vitaGL.h>
+#include <psp2/ctrl.h>
+#include <psp2/kernel/threadmgr.h>
 #include "imgui.h"
+#include "graphics.h"
 
 extern "C" const char *gl_host_shader_head(void);  /* hal_vita.c */
 
@@ -162,5 +167,134 @@ extern "C" void sr2_ui_done(void)
         glDeleteProgram(prog);
         ImGui::DestroyContext();
         ready = false;
+    }
+}
+
+namespace {
+/* the pad's buttons pressed since the last frame */
+unsigned pressed()
+{
+    static unsigned last = ~0u;
+    SceCtrlData pad;
+    sceCtrlPeekBufferPositive(0, &pad, 1);
+    unsigned b = pad.buttons;
+    if (pad.ly < 40) b |= SCE_CTRL_UP;  /* the left stick as the cross keys */
+    if (pad.ly > 215) b |= SCE_CTRL_DOWN;
+    if (pad.lx < 40) b |= SCE_CTRL_LEFT;
+    if (pad.lx > 215) b |= SCE_CTRL_RIGHT;
+    const unsigned now = b & ~last;
+    last = b;
+    return now;
+}
+
+void value_text(int i, char *out, size_t n)
+{
+    const sr2_gfx_opt &o = sr2_gfx_opts[i];
+    const int v = sr2_gfx_val[i];
+    if (!strcmp(o.key, "msaa"))
+        snprintf(out, n, v ? "%dx" : "Off", v);
+    else if (!strcmp(o.key, "mipmaps"))
+        snprintf(out, n, "%s", v == 2 ? "Trilinear" : v == 1 ? "Nearest level" : "Off");
+    else if (!strcmp(o.key, "aniso"))
+        snprintf(out, n, "%s", v ? "On" : "Off");
+    else if (!strcmp(o.key, "mip_bias"))
+        snprintf(out, n, "%d", v);
+    else
+        snprintf(out, n, "%d %s", v, o.unit);
+}
+
+/* one row drawn, highlighted when it is the cursor's */
+void row(const char *text, bool cur, const char *value = nullptr)
+{
+    const ImVec4 on(1.0f, 0.82f, 0.25f, 1.0f), off(0.85f, 0.85f, 0.85f, 1.0f);
+    ImGui::PushStyleColor(ImGuiCol_Text, cur ? on : off);
+    ImGui::Text("%s %s", cur ? ">" : " ", text);
+    if (value) {
+        ImGui::SameLine(560);
+        ImGui::Text(cur ? "<  %s  >" : "   %s", value);
+    }
+    ImGui::PopStyleColor();
+}
+} // namespace
+
+/* The start screen (the release): « Enhanced » (first, the default), « Classic », « Enhanced
+ * options »; Cross chooses, the remembered choice under the cursor at once (one press goes on).
+ * The options page: up and down a row, left and right its value, Circle (or « Back ») returns,
+ * Triangle the defaults. The choice is written to graphics.txt. */
+extern "C" void sr2_ui_start_menu(void)
+{
+    if (failed)
+        return;
+    if (!ready) {
+        if (!init()) {
+            failed = true;
+            return;
+        }
+        ready = true;
+    }
+    sr2_gfx_load();
+    int page = 0, cur = sr2_gfx_enhanced ? 0 : 1, ocur = 0;
+    pressed();                                  /* what is held at start does not count */
+    for (;;) {
+        const unsigned b = pressed();
+        if (page == 0) {
+            if (b & SCE_CTRL_UP) cur = (cur + 2) % 3;
+            if (b & SCE_CTRL_DOWN) cur = (cur + 1) % 3;
+            if (b & SCE_CTRL_CROSS) {
+                if (cur == 2)
+                    page = 1, ocur = 0;
+                else {
+                    sr2_gfx_enhanced = cur == 0;
+                    sr2_gfx_save();
+                    break;
+                }
+            }
+        } else {
+            const int rows = SR2_GFX_N + 1;     /* the options, then « Back » */
+            if (b & SCE_CTRL_UP) ocur = (ocur + rows - 1) % rows;
+            if (b & SCE_CTRL_DOWN) ocur = (ocur + 1) % rows;
+            if (ocur < SR2_GFX_N && (b & (SCE_CTRL_LEFT | SCE_CTRL_RIGHT))) {
+                const sr2_gfx_opt &o = sr2_gfx_opts[ocur];
+                int v = sr2_gfx_val[ocur] + ((b & SCE_CTRL_RIGHT) ? o.step : -o.step);
+                sr2_gfx_val[ocur] = v < o.lo ? o.lo : v > o.hi ? o.hi : v;
+            }
+            if (b & SCE_CTRL_TRIANGLE)
+                sr2_gfx_defaults();
+            if ((b & SCE_CTRL_CIRCLE) || ((b & SCE_CTRL_CROSS) && ocur == SR2_GFX_N))
+                page = 0, cur = 2;
+        }
+        ImGuiIO &io = ImGui::GetIO();
+        io.DeltaTime = 1.0f / 60.0f;
+        ImGui::NewFrame();
+        ImGui::SetNextWindowPos(ImVec2(W / 2, H / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+        ImGui::SetNextWindowSize(ImVec2(page ? 860 : 560, 0), ImGuiCond_Always);
+        ImGui::Begin("##graphics", nullptr,
+                     ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                         ImGuiWindowFlags_NoInputs);
+        if (page == 0) {
+            ImGui::TextUnformatted("Graphics");
+            ImGui::Separator();
+            row("Enhanced", cur == 0);
+            row("Classic", cur == 1);
+            row("Enhanced options", cur == 2);
+            ImGui::Separator();
+            ImGui::TextDisabled(cur == 0 ? "Farther scenery and detail, smoother edges, sharper textures"
+                                : cur == 1 ? "The game's own picture (its bugs fixed)" : "Set the enhanced values");
+            ImGui::TextDisabled("Cross: choose");
+        } else {
+            ImGui::TextUnformatted("Enhanced options");
+            ImGui::Separator();
+            for (int i = 0; i < SR2_GFX_N; i++) {
+                char v[32];
+                value_text(i, v, sizeof v);
+                row(sr2_gfx_opts[i].label, ocur == i, v);
+            }
+            row("Back", ocur == SR2_GFX_N);
+            ImGui::Separator();
+            ImGui::TextDisabled("Left/Right: change   Triangle: defaults   Circle: back");
+        }
+        ImGui::End();
+        ImGui::Render();
+        draw(ImGui::GetDrawData());
     }
 }
