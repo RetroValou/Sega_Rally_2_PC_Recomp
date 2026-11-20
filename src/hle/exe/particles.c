@@ -120,7 +120,14 @@ static int hle_425170(void)
     for (;;) {
         if (MEM32(esi + 0x50) != 1)
             goto end;
-        MEM32(E + 0x48) = MEM32(esi + 0xC), MEM32(E + 0x4C) = MEM32(esi + 0x10), MEM32(E + 0x50) = MEM32(esi + 0x14);
+        {                                       /* the next node fetched while this one is built (2026-11-20, run78) */
+            const uint32_t nx = MEM32(esi + 8);
+            if (nx) {
+                __builtin_prefetch((const void *)ADDR(nx));
+                __builtin_prefetch((const void *)ADDR(nx + 0x40));
+            }
+        }
+        MEM32(E + 0x48) =MEM32(esi + 0xC), MEM32(E + 0x4C) = MEM32(esi + 0x10), MEM32(E + 0x50) = MEM32(esi + 0x14);
         {                                       /* the device's +0xe8 (&L38, &L48) and +0xf8 (&L38) */
             const uint32_t dev = MEM32(0x50B114u), vt = MEM32(dev);
             g_ebx = ebx, g_ebp = ebp, g_esi = esi, g_edi = edi;

@@ -622,3 +622,56 @@ chains of lifted callees that appear only in heavy views, ~60 calls a frame each
 0x45a4e0 → 0x46d560 → 0x46c140 → MGameGL 0x1000f190, crowd_stand_draw 0x456f90 → 0x4812c0
 (together ~0.25 ms a heavy frame). PC check: fast traces and shots equal to cn_* (champ10_1, arcade,
 SALU); the probe build's champ10_1 equal on its second run (the first hit question #30 at 18574).
+
+## 4o. Inside mesh_draw, scene_list_draw and strip_build (run78, 2026-11-20) ✅
+
+run78: the probe sr2_diag 07a14513 (hp_seconds=2) on champ10_1, 13.52 ms a frame (run77 13.16: the
+probe's 2 533 more records a frame cost ~0.14 µs each). Riviera's light windows 181-182 (steps
+16980-17176, 107 draws) against the heavy 216-218 (19705-19922, 218 draws), own times scaled to
+run76's bench frame times (10.60 → 16.37 ms, the method of §4n). Records nested by gl_method_at and
+a dispatcher carry the same key twice (db40's and e30's call counts double: ~175 a frame of each
+come from native callers through gl_method_at).
+
+| own, light → heavy (ms a frame) | calls a frame | what |
+|---|---|---|
+| 0.27 → 0.95 | 371 → 403 | n:MGameGL:0x10003e30: the scene list's verdicts (e30_defer's walk) and ~200 single sphere tests |
+| 0.27 → 0.005 | 1 | n:exe:0x452570 scene_list_draw itself: the empty tail of its list |
+| 0.27 → 0.60 | 170 → 369 | n:MGameGL:0x1000db40 mesh_draw's own glue (~1.6 µs a mesh) |
+| 0.16 → 0.38 | 91 → 194 | 0x1000d440 the type-0xa mesh's glue and draw call (~1.9 µs) |
+| 0.08 → 0.22 / 0.07 → 0.16 | 57 → 136 / 1 → 4 | 0x1000cce0 / 0x1000cd30 the vertex loops |
+| 0.05 → 0.28 | 3 → 8 | n:exe:0x425170 strip_build's own (~1.8 µs a node, its device calls apart) |
+| 0.10 → 0.24 | 219 → 314 | 0x10003da0 the node's sphere test (+0xf8); +0xe8 0x1000fa80 ~0.03 |
+
+- **The scene list is a memory walk, not a computation.** Its count is 2 000 entries in both
+  windows (bench vis_entries); the verdicts come from core 2 (vis_defer: 16 205 of 16 384 frames),
+  so core 0's share is three walks of the list: the scan from the end for the last entry with a
+  model, e30_defer's comparison of each entry with the snapshot (24 + 20 bytes read, 4 written an
+  entry, ~90 KB a frame), then 0x452570's own walk of the tail after that last entry. Where the last
+  entry is early (light), the tail walk holds the time; where it is late (heavy), e30_defer's
+  walk does: 0.54 → 0.96 ms together. Nothing in them computes; they wait on memory.
+- **mesh_draw has no dominant piece inside**: ~1.5-2 µs of glue in each of db40, d440 and the
+  vertex loop a mesh, beside d3d_draw's ~14 µs (with probe). Its cost is the chain's length and
+  d3d_draw (lead 1 of §4n, not taken); nothing to rewrite in it alone.
+- **strip_build** (8 strips, ~95 nodes a heavy frame): ~1.8 µs a node besides its two device
+  calls; its kernel is a few float operations, the rest the frames it writes and the node list it
+  follows pointer by pointer.
+
+Changes (2026-11-20, exact by construction, reads only): the scan from the end and e30_defer's walk
+fetched ahead (`__builtin_prefetch`, 32 entries / 16 entries, the snapshot and the table too);
+0x452570's walk of the empty tail skipped to its last turn when the count is the one scanned and the
+list is clear of the stack (the last entry's test writes only the stack, the table and MGameGL's
+globals; the walk writes nothing); strip_build fetches the next node while it builds one.
+
+**Measured (run79, sr2_diag b729e58d, 2026-11-20)**, against run76 (lots 1+2), trace equal:
+
+| | run76 | run79 | |
+|---|--:|--:|--:|
+| whole run, ms a frame | 11.36 | 11.00 | −0.36 |
+| draw | 7.03 | 6.69 | −0.33 |
+| Riviera light (16980-17176) | 10.60 | 10.26 | −0.34 |
+| Riviera heavy (19705-19922) | 16.37 | 15.78 | −0.59 |
+| slowest fifth of the frames | 19.37 | 18.89 | −0.48 |
+
+The largest gain since the frame gate: memory latency, not instructions, was the cost of these
+walks. The same lesson likely holds for the other per-object walks (lead for later: prefetch along
+the object lists and the mesh chain).

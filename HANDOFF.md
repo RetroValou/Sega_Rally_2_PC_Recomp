@@ -40,6 +40,15 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-20, points 2 and 3 (owner: « fait que 2 et 3 »)**: run78 (probe 07a14513) saw inside
+  mesh_draw (no dominant piece: ~1.5-2 µs of glue a routine a mesh, d3d_draw the rest) and
+  scene_list_draw (three walks of a 2 000-entry list waiting on memory). Changes, exact by
+  construction: 0x452570's scan and e30_defer's walk prefetched, 0x452570's walk of the empty tail
+  skipped, strip_build prefetches the next node. **run79 (b729e58d): 11.36 → 11.00 ms a frame,
+  Riviera heavy −0.59 ms**, trace equal (performance-facts §4o). PC: fast traces and shots equal
+  to cn_* on the six scenarios, gate 1 24/24 (traces/p3f_*); GAMEHLE=check arcade and SALU the
+  same counts as d2c_* (452570 and 425170 0 differ); arcade_v2 and champ10_1 check (p3c_*) were
+  still running at the commit. Not taken: points 1 (d3d_draw's frozen path) and 4 (batching).
 - **Game HLE**: 155 of 200 routines, fast builds only (`analysis/hle/registry.toml`,
   src/hle/README.md; readable kernels in src/game/). 2026-11-16/17: 56 small hot routines and the
   cars' draws (TODO NEXT 0 steps 1-2), slower on the console at first (run67). 2026-11-18: why

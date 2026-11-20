@@ -92,7 +92,7 @@ static int hle_452570(void)
      * calls write, 0x10003bf0's return address, is written when an earlier
      * test got that far. Only when the device's +0x100 is MGameGL's lifted
      * test and the table cannot overlap what the loop reads; else as before. */
-    uint32_t last = 0xFFFFFFFFu;
+    uint32_t last = 0xFFFFFFFFu, scan_n = 0;
     int batch = 0, reached_any = 0;
     {
         const uint32_t n = MEM32(G_SCENE_LIST_COUNT), ents = MEM32(list + 4), tab = MEM32(G_SCENE_VISIBILITY_TABLE);
@@ -103,17 +103,22 @@ static int hle_452570(void)
             SR2_OUTSIDE(G_SCENE_LIST_COUNT, 4) && SR2_OUTSIDE(list + 4, 4) && SR2_OUTSIDE(G_SCENE_VISIBILITY_TABLE, 4) &&
             SR2_OUTSIDE(G_MGAMEGL_DEVICE, 4) && SR2_OUTSIDE(obj, 4) && SR2_OUTSIDE(MEM32(obj), 0x104) &&
             icall_fn(MEM32(MEM32(obj) + 0x100)) == sr2_hle_e30_lifted) {
-            for (uint32_t i = n; i-- > 0;)     /* the last entry with a model, from the end: the list read once */
+            for (uint32_t i = n; i-- > 0;) {   /* the last entry with a model, from the end: the list read once */
+                if (i >= 32)                    /* fetched ahead, going down (2026-11-20, run78: the walk waits on memory) */
+                    __builtin_prefetch((const void *)ADDR(ents + 0x18u * (i - 32) + 0x14));
                 if (MEM32(ents + 0x18u * i + 0x14)) {
                     last = i;
                     break;
                 }
+            }
             batch = last != 0xFFFFFFFFu ? (sr2_hle_e30_batch ? 2 : 1) : 0;
             if (batch) {
                 static int told;
                 if (!told++)
                     fprintf(stderr, "[hle] exe 0x452570: the visibility loop in one go (all but its last test as verdicts)\n");
                 hle_touch(t0, 4u * n);
+                if (e1 <= fp - 0x100u || ents >= sp + 8)
+                    scan_n = n;                 /* the list clear of the stack the tests write: the tail may be skipped */
             }
         }
 #undef SR2_OUTSIDE
@@ -174,6 +179,18 @@ static int hle_452570(void)
             ecx = g_ecx, edx = g_edx;
             ebx++;
         }
+#ifdef SR2_HLE_DIRECT
+        if (batch && esi == last && scan_n) {
+            /* the entries after the last with a model have none (the scan above read them; the last's
+             * test writes the stack, the table and MGameGL's globals, none of them): the loop's walk
+             * over them, which writes nothing, skipped to its last turn (2026-11-20, run78) */
+            const uint32_t cnt = MEM32(G_SCENE_LIST_COUNT);
+            if (cnt == scan_n && (int32_t)cnt > (int32_t)esi + 1) {
+                esi = cnt - 1, edi = 0x18u * (cnt - 1);
+                ecx = MEM32(list + 4) + edi;
+            }
+        }
+#endif
         eax = MEM32(G_SCENE_LIST_COUNT);
         esi++, edi += 0x18;
     } while ((int32_t)esi < (int32_t)eax);

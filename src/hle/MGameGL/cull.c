@@ -638,6 +638,12 @@ static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
     int got = use ? vd.reached : 0;
     for (uint32_t i = 0; i < last; i++) {
         const uint32_t p = ents + 0x18u * i;
+        if (i + 16 < last) {                    /* the three walks fetched ahead (2026-11-20, run78: they wait on memory) */
+            __builtin_prefetch((const void *)ADDR(p + 0x18u * 16));
+            __builtin_prefetch((const void *)ADDR(p + 0x18u * 16 + 20));
+            __builtin_prefetch(&vd.e[i + 16]);
+            __builtin_prefetch((const void *)ADDR(t0 + 4u * (i + 16)), 1);
+        }
         const uint32_t *w = (const uint32_t *)(const void *)ADDR(p);
         const uint32_t has = MEM32(p + 0x14) != 0;
         vd_ent *e = &vd.e[i];
