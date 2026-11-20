@@ -53,7 +53,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     build, (d) decided on those two results. **(c) done**: the light snapshot written into the list
     and read there by core 1 (copied at the list's end only if still current; hal.h
     hal_gfx_job_lives, hal_gfx_on_list_end in gfx_thread.c, the job queue, not the picture): fast
-    traces and shots = cn_* (six scenarios, and three with the render thread).
+    traces and shots = cn_* (six scenarios, and three with the render thread). **(d) measured and
+    dropped**: 55-75 % of the held copies end in merged runs (which must stay contiguous), net
+    9-31 KB a frame (Riviera 8.6). Left on core 1: vitaGL's own copy, (e) L1.
   - **Release crash** (audio mixer, a host buffer past the guest window overwritten): pcrecomp PCR-46
     guard (4 MB past the window, logged once). ASan clean. Open: the window-mode PC build
     (build/linux_fast_win) on long scenarios to catch a writer past the window.

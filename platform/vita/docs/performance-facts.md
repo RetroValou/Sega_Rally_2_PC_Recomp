@@ -668,6 +668,23 @@ core 1. Checked: fast traces and shots equal cn_* on the six scenarios without t
 (traces/rcf2_*) and on arcade, arcade_v2, champ10_1 with it (traces/rct2_*). Console package
 sr2_diag e2658d80 (build/vita_pkg_keep/sr2_diag_recc_e2658d80.vpk), after run97.
 
+**(d) measured before writing it (2026-11-20): not worth it.** Held draws by pointer would save only
+the copies of the frozen draws drawn alone: a merged run must lie contiguous, so its members would be
+copied into the merge buffer instead (the same one copy), and a run holding a frozen member would
+copy its other members too. A temporary count (build/tm4_measure.patch, traces/tm4_*), a frame:
+
+| | arcade | arcade_v2 | champ10_1 | race 1 | Riviera |
+|---|--:|--:|--:|--:|--:|
+| held draws (copied from `cv`) | 83 (77) | 81 (69) | 64 (40) | 69 (39) | 43 (29) |
+| copied bytes drawn alone (the saving) | 31.5 KB | 26.7 | 22.0 | 17.8 | 10.8 |
+| copied bytes in merged runs (moved, not saved) | 54.9 | 49.1 | 72.2 | 64.1 | 27.0 |
+| written bytes that would be copied too | 0.8 | 1.0 | 1.7 | 0.7 | 2.2 |
+| **net** | **+30.7** | **+25.7** | **+20.3** | **+17.1** | **+8.6** (max 17.5) |
+
+55-75 % of the bytes copied into held_v end in merged runs. The net, ~9-31 KB a frame (Riviera
+8.6), is about (c)'s size, for a render-side change with a lifetime risk: dropped (owner's go-ahead
+not asked). The vertex traffic left on core 1 is vitaGL's own copy (200-300 KB a frame): (e), L1.
+
 Levers in order (cost, risk): (a) the `lightset` cut from the header when the draw is not device-lit
 (trivial, exact, src/dx6); (b) the header sent as a delta (state, world, viewport jobs on change;
 exact, src/dx6 only); (c) the light snapshot written in place and pointed at on core 1; (d) held draws
