@@ -537,6 +537,25 @@ run94: the rest of the races at classic's level (40 against 41), core 1 below cl
 scenery's distance (the people, the patcher's wide2d, Record, Champagn, core 1's draws, §4j). A lower
 floor would not clear it; the podium's own code would.
 
+## 4r4. Core 1, pistes 1 and 2 (run95, 2026-11-20) ✅
+
+sr2_diag.vpk b68bcc2b (classic bench, adb03f2): the GPU light converted once per light generation
+and its uniforms resent only on a new stamp (was to_gpu and five 1 280-byte memcmp a lit draw);
+hal_vertex 32 bytes in fast builds (no fog field). Trace equal to run89's. Against run92 (same
+order, before them):
+
+| | run92 | run95 |
+|---|--:|--:|
+| core 1 busy, whole run | 8.07 ms | 7.97 ms |
+| core 1 busy, podium | 12.43 ms | 12.28 ms |
+| core 1 frames over 16.67 ms (podium) | 515 (421) | 507 (400) |
+| core 1 « draw », the four heaviest prof windows | 9.74, 9.80, 8.07, 7.85 | 9.46, 9.51, 7.84, 7.71 |
+| core 0, whole run (frames over) | 10.01 ms (156) | 10.09 ms (164) |
+
+A small gain on core 1 (-0.10 ms whole run, -0.15 at the podium, -0.25 ms of « draw » in the
+heaviest windows); core 0 within its noise (±0.05-0.1 ms between runs of one build). Piste 3 (the
+normals and the uv verdict in the copy's pass): sr2_diag cc12e4ad, run96.
+
 ## 4k. What the heavy views draw more of, and what the HLE still calls lifted (2026-11-19) ✅
 
 Read on the PC (draw counts and calls are the game's, the same in lockstep on the console:

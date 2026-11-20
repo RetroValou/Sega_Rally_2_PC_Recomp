@@ -55,7 +55,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     platform/vita/ime.c (docs/game/hle/exe/textentry.md). PC menus equal; untested on the console.
   - **Core 1, exact**: the GPU light once per generation (piste 1), 32-byte hal_vertex in fast
     builds (piste 2), normals and uv verdict in the copy pass (piste 3). PC traces and shots equal.
-    To measure: run95 (pistes 1-2, sr2_diag b68bcc2b) and the piste 3 package (b12ad4dd, built).
+    run95 (pistes 1-2): core 1 8.07 → 7.97 ms, podium 12.43 → 12.28, frames over 515 → 507;
+    core 0 within noise (performance-facts.md §4r4). Piste 3: sr2_diag cc12e4ad on the card, run96.
   - **Cleanup**: carparts.c split (cardraws.c, careffects.c), visibility.c (scene.c), MGameGL
     device.c (device2.c), d3d.c (d3d/detail.c): includes only, the same translation units.
   - Open (owner): the « online » entry must do nothing (TODO « owner requests » 1); core 1 next
@@ -160,8 +161,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card
 
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
-- `ux0:sr2_diag.vpk` b68bcc2b: classic bench, pistes 1-2 (run95 to do); the piste 3 one, b12ad4dd,
-  in build/vita_pkg_keep/ (sr2_diag_p3_b12ad4dd.vpk), not yet copied.
+- `ux0:sr2_diag.vpk` cc12e4ad: classic bench, pistes 1-3 (run96 to do); pistes 1-2 (b68bcc2b,
+  run95) kept in build/vita_pkg_keep/.
 - `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
 - The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
   port/bench/out_champ10_1/runNN.
