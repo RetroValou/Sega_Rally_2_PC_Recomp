@@ -9,18 +9,16 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
-**Where it stands (2026-11-19, run75 hot probe read, performance-facts.md §4j):** 11.37-11.43 ms a
-frame, ~3.5 % over 16.67 ms (podium ~550, Riviera ~125 real). Riviera: ~15 µs a draw + ~35 µs a lit
-mesh on core 0, 72 % of core 0 already in HLE, the lifted rest 3.6 ms over 314 functions; core 1
-15.1 ms in the slow frames. Podium: both cores ~17 ms, half of core 0 lifted. **Next, in order:**
-(1) the per-draw path inside the HLE measured apart on the console (a bench with work_laps on the
-d3d_draw / mesh_draw lit path / 0x418b00 and 0x47bed0's native parts, or a probe that counts the
-natives apart), then trimmed (the lit draws' light arrays are already sent only when they change:
-not a lever, performance-facts.md §4j); (2) the podium's lifted heads as Game HLE: first sr2-patcher's wide2d quad path (MGameD3D 0x10005120 →
-0x10017c94 tally, d69 bbox, de9 find, 18700 extend, resume 0x10005126: 1.77 ms a podium frame, run on
-the console's 960x544 only, checked at a non-640x480 resolution; performance-facts.md §4j), then Champagn 0x10006e10/0x10009760, Record 0x1000e8f0...,
-MGameGL 0x10003b50/b90); (3) core 1's per-draw and per-lit-mesh cost (it is the next wall in both
-places); (4) the hle_skip sets 4-7 on a bench package.
+**Where it stands (2026-11-20, run98-100, performance-facts.md §4s):** vita_bench champ10_1 10.8-10.9 ms
+a frame, **1.1-1.2 % of frames over 16.67 ms** (run68 4.3 %); core 0 ~9.8-10.0 ms (Riviera ~11.35, its
+slow frames 36), core 1 ~7.2-7.7 ms (static.c's GPU buffers: run99 −0.44 ms). The podium is left
+aside (its Game HLE not finished, both cores ~17 ms). run100 core 0 +0.22 ms on run99 (placement 🔶).
+**Next, in order:** run101 (HAL_LIGHTS_MAX 32) on the console; (2) the podium's lifted heads as Game
+HLE: sr2-patcher's wide2d quad path (MGameD3D 0x10005120 → 0x10017c94 tally, d69 bbox, de9 find,
+18700 extend, resume 0x10005126: 1.77 ms a podium frame, console's 960x544 only, checked at a
+non-640x480 resolution; §4j), then Champagn 0x10009760, Record 0x1000e8f0..., MGameGL 0x10003b50/b90
+(owner 2026-11-20: game side only at the podium, no d3d_draw or batching); (3) core 1 (NEXT owner
+requests 4); question #30 now seen on the console.
 
 **2026-11-19, the draws' origins and the HLE's lifted calls (performance-facts.md §4k):** Riviera's
 heavy view = +36 scenery draws (91 % frozen) and +13 for the opponents' cars in sight; the podium
@@ -52,67 +50,10 @@ on a GPU_TA_LOCKUP whose cause was not found; (L3) a smaller command list.
 deferred frees are allowed (memory only); (L2) must work with 2 display buffers (its 2026-11-12 test
 with buffers=3 is not an option); work moved off core 0 must end within its frame.
 
-0. **The small hot functions as Game HLE (owner, 2026-11-16 evening; 143 of 200)** — step (1) done
-   2026-11-17: 50 routines (MGameGL's device methods, MGameD3D's state methods, exe's vector
-   helpers, MGLBackground's sky, the car body's levels of detail 0x44beb0/0x44ba10/0x44bab0/
-   0x44bba0, 0x4436b0, 0x44c3f0, the wheels' effects 0x449db0, the course's section walk 0x47bb00);
-   check and fast traces in analysis/hle/registry.toml. (a) The console bench: run67 is +2.6 %
-   slower than run65, all in the gate (performance-facts.md §4h); next, later (owner): the six
-   hle_skip sets (platform/vita/hle_skip.txt) to find which, then remove the slower ones;
-   **(a2) then (owner, 2026-11-17): look whether the rewritten routines must be optimised, given
-   the result.** For each group the bench shows slower (or no faster) than its lifted code, find
-   why before removing or keeping it, with what the Vita's optimisation notes already established:
-   platform/vita/docs/performance-facts.md (§1-2 the costs measured on the hardware: integer division
-   ~367 ns, 64-bit arithmetic, clock reads, cross-core hand-overs; §4-4g what was tried and what it
-   gave; §5 the traps) and study/vita-optimisation.md (the console's hot probes, run38 « shims that
-   only mirror calls gain nothing », the Game HLE candidates). Questions to answer: the cost of a
-   dispatched native call against the lifted body for a routine of a few instructions (table
-   lookup, the registers through the guest's CPU structure, call_at's return slot); integer `/` or
-   `%` in a routine's hot path; MEM32/hle_f32 accesses the lifted code keeps in host registers;
-   shims that call their callees through the lifted entries (cp_call, cd_call) instead of the
-   natives directly. Then optimise what can be (step (3) below, exact only), measure again on the
-   console, and remove what stays slower.
-   **Read on the binaries 2026-11-18** (platform/vita/docs/performance-facts.md §4h « Why they are
-   slower »): the loss is in the race steps only (+7.5-12.5 % on each race slice's gate median, 0.99
-   on the end screens); ~2 900 entries a frame, each paying the dispatcher's nine-register save
-   (its first-call set-up compiled in) and up to two more calls for a body no shorter than the
-   lifted one; carparts calls its native callees through the lifted entries; the large shims
-   reload g_mem_base and the guest registers after each guest store; icall_fn caches one target;
-   no integer division. **Next, in order (exact):** (a2.1) the dispatchers' set-up out of line;
-   (a2.2) natives calling natives directly (= step (3) below); (a2.3) icall_fn through
-   RECOMP_RESOLVE's inline cache; (a2.4) g_mem_base and the registers in locals in the large
-   shims; then a console package with them and the hle_skip sets, and an entry still slower
-   removed as an entry (its native code kept inline in the other natives);
-   **(a2.1)-(a2.4) done 2026-11-18** (performance-facts.md §4h « The fixes a2.1-a2.4 »): fast
-   traces and shots equal cn_* on six scenarios (traces/a2f_*; champ10_1's first run diverged at
-   step 21018, question #30, its two reruns equal), gate 1 24/24, `GAMEHLE=check` no new difference
-   over arcade, arcade_v2, SALU, champ10_1 (traces/a2c_*); the guest registers left in g_cpu (not
-   worth it: the counted reloads). **Next: the console bench** of build/vita_pkg/sr2_diag.vpk
-   24eef1b1 against run67 and run65, then the hle_skip sets on it;
-   **run68 read**: 11.66 ms a frame (run67 12.36, run65 12.05), the draw −0.55 ms, the gate still
-   +3-9 % on run65's race slices: **next the hle_skip sets 1-6 on 24eef1b1** (which group still
-   costs in the step), then (a3) on what they show;
-   **sets 1-3 read** (runs 70-72): the 56 gain 130 µs a frame in all, the vectors neutral, wheelfx
-   and secwalk a gain. Read further (2026-11-18, traces/tg_champ1's step tags): sets 4-7 are called
-   ~18 times a frame in the step, too few for the step's ~100 µs; the step grows each time the draw
-   shrinks (run65, set 1, set 2): core 1's L2 traffic moving into the step (performance-facts.md §2).
-   **Owner: taken as the L2 traffic; sets 4-7 not run; on to (a3).** (a3.0) first: where each small
-   routine's calls come from, native or lifted (study build HLESTAT=1, traces/hs_champ10_1);
-   read: a third of the small routines' calls come from native routines (inline them there), two
-   thirds from lifted code; (a3.1) the native callers first; **(a3.2) owner, 2026-11-18: the lifted
-   functions that call them most rewritten as Game HLE with the small routines inlined, NEON where
-   their own work is four float lanes** (chosen by the calls saved a frame, from the lifted call
-   sites of the HLESTAT build with RECOMP_TRACK_CALL_SITES; no RNG, a specifiable size; 49 slots);
-   **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
-   routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
-   slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so
-   the call, the entry and the guest-state traffic disappear; checked as any routine
-   (`GAMEHLE=check` on the outer routine, fast traces and shots, gate 1), NEON only where its
-   result equals RunFast's VFP bits (fast builds) and never for the x87's doubles;
-   (b) step (2) done 2026-11-17 (the cars' draws, their leaves and effects; 0x485920 and 0x44c380
-   left lifted); (c) step (3): the natives called directly instead of
-   through the lifted entries, NEON where it pays; (d) step (4): Riviera's list
-   (study/vita-optimisation.md « Game HLE candidates »).
+0. ~~The small hot functions as Game HLE~~ **done** (2026-11-16 to 2026-11-20: steps (1)-(2), a2.1-a2.4,
+   a3 lots 1-2, the direct native calls, mesh_draw's inside, scene_list_draw and strip_build: run68
+   11.66 → run79 11.00 ms a frame). Detail: study/findings.md « Finished TODO items (2026-11-20) ».
+   Its leftovers moved to 2 (the podium) and 3d (the race).
 1. **The scenery's chain short-circuited on core 0** — **where it stopped (2026-11-15 night,
    e131d0b; owner: stop, credits)**: done (a) the town's call-graph profile (0x46cfc0 ≤ ~7.5 % of core
    0 there); (b) the item chain's write set measured (WSET=1 study build, platform/linux/wset.c):
@@ -143,7 +84,8 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    learnt); the bench of the package without it (sr2_diag.vpk, below « on the console ») tells the
    code's own weight. **Next: NEXT 2a, d3d_draw's per-draw cost** (the frozen draws' header made
    from the previous frame's, the freeze's entry cached by site), which the replay showed to be the
-   cost that matters. **Baseline bench on the card**
+   cost that matters. (2026-11-20: the draw records' header as a delta, (a)+(b), cut its bytes −70 to
+   −77 %; its frozen short path was proposed after run77 and not taken by the owner.) **Baseline bench on the card**
    (2026-11-15): sr2_bench_champ.vpk ae2615d0 (diagnostics bench, e131d0b, champ10_1 in
    port/bench): **run59 read** (traces/vita_card_2026-11-15b/champ_run59): 12.36 ms a frame against
    run58's 12.01 (+2.9 %: gate +3.9 %, draw +2.5 %), over 16.67 ms 5.4 % against 4.9 %; the traces
@@ -169,7 +111,9 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    7.9 %), 0x1000fb10 (own 0.9 %, 2 835 calls/s), 0x10003c30 (3.2 %), 0x10003010 (4.6 %, 615
    calls/s). Already HLE in Champagn: 0x10004cb0 (a writer notice). First: the steps of the scenario's
    screens confirmed, a new hot probe of the current code, the static look (rules « Look before you
-   measure »), docs/game/hle/Champagn/writers.md's notes; 57 slots left of 200.
+   measure »), docs/game/hle/Champagn/writers.md's notes. Done since: 0x10006e10 (the people,
+   Champagn/people.c, 1fec748). Left: 0x10009760, 0x1000fb10, 0x10003c30, 0x10003010, the wide2d path
+   (above); 161 of 500 slots used.
 3. **Speed without changing the picture (owner, 2026-11-15), after 1:**
    a. **d3d_draw's cost per draw** — re-read 2026-11-16: ~1.2 ms of ~11 ms on the console (run43;
       the hot probe's 26 % and 13 % were the probe's own weight); two attempts gave nothing (the
@@ -182,12 +126,12 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
       its cost is its calls, HANDOFF.md). The run16 figure predates them.
    c. **Course 2's step, +1.3 ms a frame** against the others, unexplained: a hot-probe bench of
       champ10_1's second race (the step's own functions) to find the routine, then its HLE.
-   d. **Game HLE candidates in the heavy frames** (study/vita-optimisation.md « Game HLE candidates »,
-      2026-11-16; 57 slots left of 200): first a new console hot probe of the current code; then by
-      gain: Champagn's podium (0x10009760, 0x10006e10: the bench's slowest slices are the end
-      screen), MGameGL's matrix stack as entries (0x1000f1d0, 0x1000f250: native helpers exist),
-      0x10003b50 / 0x10003b90, MGameD3D 0x10005120 (sr2-patcher's 2D path); the car's dynamics
-      0x4036e0 only after a study (logic, exactness).
+   d. **Game HLE candidates in the race** (study/vita-optimisation.md « Game HLE candidates »; most
+      of that list is done: MGameGL's matrix stack, 0x449db0, the sky, 0x1000cd30, 0x1000c180,
+      0x45d4a0). Left: MGameGL 0x10003b50 / 0x10003b90 (a vertex's position / normal through the
+      matrix); the lifted callers of the small routines by HLESTAT (0x457ee0, 0x46c140, 0x45a240);
+      the car's dynamics 0x4036e0 only after a study (logic, RNG, exactness). A new hot probe of the
+      current code before choosing.
 4. **The lamps' off bits left by the last scenery item, as a correction** (owner, 2026-11-16:
    after the short-circuit; `--corrected`, picture only). Measured (docs/game/hle/MGameGL/lights.md,
    traces/lp_*): draws outside the scenery pass lit after 0x1000b6b0(1) read the off bits the last
@@ -246,8 +190,9 @@ p95 0.49 ms. **But in the release, core 1 binds in some phases of the courses** 
 2026-11-12, in play): the bench does not show what the release does (vsync, no lockstep,
 LTO, the release's options). So core 1's levers (item 6) count as much as core 0's; first, which phases: a release bench of champ10_1 (« NEXT — on the console » 4).
 Ranked; none started.
-1. **Core 0, the race's big frames** (more draws): the scene list's snapshot comparison in NEON (exe 0x452570, integer
-   compares); ~~MGInput's actions natively~~ (done: Game HLE, 0x10007106 left lifted on purpose);
+1. **Core 0, the race's big frames** (more draws): the scene list's snapshot comparison (exe 0x452570,
+   MGameGL/cull.c): still scalar, but its memory wait is treated by the prefetch (2026-11-20, run79);
+   NEON measured only if a hot probe still shows the loop; ~~MGInput's actions natively~~ (done: Game HLE, 0x10007106 left lifted on purpose);
    0x45d4a0 (race 2) for the readable layer. NEON on the
    game's own x87 math is fast-inaccuracy only (no f64 lanes on the Cortex-A9).
 2. **vis_defer's own share**: a champ10_1 run with `vis_defer=0`, the rest as run18 (the hot
@@ -311,7 +256,8 @@ Ranked; none started.
 ## vitaGL: how we use it (owner, 2026-11-13)
 
 Kept: vitaGL e1473ff (run33: core 1 −0.1 to −0.2 ms), HAVE_CUSTOM_HEAP (run36: −0.3 to −0.6 ms,
-the swap's GC wait 0.6 → 0.14 ms), static_vbo with static_min=256 (run32: −0.25 ms; removed 2026-11-15: one-frame nonsense polygons on the console).
+the swap's GC wait 0.6 → 0.14 ms), static_vbo with static_min=256 (run32: −0.25 ms; removed 2026-11-15 for one-frame nonsense polygons, wrongly blamed: cleared by vita_gpubench and back
+since 2026-11-20 as static.c, static_min 64, run99).
 Tried and removed (study/vita-optimisation.md runs 30, 35, 37; HANDOFF « What not to re-propose »):
 the frozen meshes' buffers in RAM (static_mem), vertices unfolded into vitaGL's data pool
 (vscratch: slower, the pool is uncached), a ring of our own (ring: no core-1 gain, core 0 4 %
@@ -388,11 +334,6 @@ cost draws.
   methods set (kept in our state), MGameGL's globals they write (fast-inaccuracy only, the traces
   equal), a cheap « nothing changed ». Not the whole game (cars, sky, sprites, crowd, podium each
   their own path: too much).
-
-- **The point lights sent to the GPU by their count.** Each lit draw sends the shader's five light
-  arrays at HAL_LIGHTS_MAX's size (gfx_gl.c, glUniform4fv) when they changed: with 32 the render
-  thread's work grew on every course (run4, +0.1-0.24 ms on core 1, the arcade's end over the line).
-  Sending only the lights on (n) would lighten core 1 at 16 too.
 
 - **The Vita's clocks per load.** The CPU is set to 444 MHz, the GPU to 222 (platform/vita/main.c).
   Estimated from av2_run3 (diagnostics build, probes on): at 333 MHz the desert, mountain and snow

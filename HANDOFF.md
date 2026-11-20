@@ -134,6 +134,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Fast builds keep the FPU in RunFast, exact builds IEEE (docs/issues.md).
 - **Heavy frames**: the bench's slowest slices are champ10_1's end screen (Champagn's podium);
   d3d_draw is ~1.2 ms of ~11 (run43), the game's drawing code per object weighs more (TODO NEXT 2, 3).
+- **TODO.md** brought up to date 2026-11-20 (NEXT 0 closed, fog closed, « Where it stands » from run98-100).
 - **Known problems**: the menu titles cut at 720x540 (4:3) on the console (not the scissor;
   postponed); question #30 (a rare divergence of
   champ10_1 in the fast build on Linux, at step 21018 or 18574; reruns of the same binary equal).

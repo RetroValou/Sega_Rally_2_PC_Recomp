@@ -2863,6 +2863,79 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
    removed »; the race fog is dynamic, ~970 changes in champ10_1). Not measured against the
    original under Wine: closed on the owner's eye.
 
+2. ~~The small hot functions as Game HLE (TODO NEXT 0)~~ **done** (2026-11-20, checked against
+   HANDOFF.md and the logs of 2026-11-18 to 2026-11-20). Steps (1)-(2) (56 small routines, the cars'
+   draws), the hle_skip sets 1-3 (runs 70-72; sets 4-7 not run, owner), a2.1-a2.4 (run68 11.66 ms),
+   a3.0 (HLESTAT), a3 lot 1 (MGameGL's matrices in NEON, run73 11.37 ms), lot 2 (HLE → HLE calls made
+   direct, 0x1000cd30 fused, 0x1000f610/f410 NEON, 0x47e450; run76 −0.07 ms), mesh_draw's inside,
+   scene_list_draw and strip_build with prefetch (run79 11.00 ms). Leftovers moved to TODO NEXT 2
+   and 3d. The item as it stood:
+
+0. **The small hot functions as Game HLE (owner, 2026-11-16 evening; 143 of 200)** — step (1) done
+   2026-11-17: 50 routines (MGameGL's device methods, MGameD3D's state methods, exe's vector
+   helpers, MGLBackground's sky, the car body's levels of detail 0x44beb0/0x44ba10/0x44bab0/
+   0x44bba0, 0x4436b0, 0x44c3f0, the wheels' effects 0x449db0, the course's section walk 0x47bb00);
+   check and fast traces in analysis/hle/registry.toml. (a) The console bench: run67 is +2.6 %
+   slower than run65, all in the gate (performance-facts.md §4h); next, later (owner): the six
+   hle_skip sets (platform/vita/hle_skip.txt) to find which, then remove the slower ones;
+   **(a2) then (owner, 2026-11-17): look whether the rewritten routines must be optimised, given
+   the result.** For each group the bench shows slower (or no faster) than its lifted code, find
+   why before removing or keeping it, with what the Vita's optimisation notes already established:
+   platform/vita/docs/performance-facts.md (§1-2 the costs measured on the hardware: integer division
+   ~367 ns, 64-bit arithmetic, clock reads, cross-core hand-overs; §4-4g what was tried and what it
+   gave; §5 the traps) and study/vita-optimisation.md (the console's hot probes, run38 « shims that
+   only mirror calls gain nothing », the Game HLE candidates). Questions to answer: the cost of a
+   dispatched native call against the lifted body for a routine of a few instructions (table
+   lookup, the registers through the guest's CPU structure, call_at's return slot); integer `/` or
+   `%` in a routine's hot path; MEM32/hle_f32 accesses the lifted code keeps in host registers;
+   shims that call their callees through the lifted entries (cp_call, cd_call) instead of the
+   natives directly. Then optimise what can be (step (3) below, exact only), measure again on the
+   console, and remove what stays slower.
+   **Read on the binaries 2026-11-18** (platform/vita/docs/performance-facts.md §4h « Why they are
+   slower »): the loss is in the race steps only (+7.5-12.5 % on each race slice's gate median, 0.99
+   on the end screens); ~2 900 entries a frame, each paying the dispatcher's nine-register save
+   (its first-call set-up compiled in) and up to two more calls for a body no shorter than the
+   lifted one; carparts calls its native callees through the lifted entries; the large shims
+   reload g_mem_base and the guest registers after each guest store; icall_fn caches one target;
+   no integer division. **Next, in order (exact):** (a2.1) the dispatchers' set-up out of line;
+   (a2.2) natives calling natives directly (= step (3) below); (a2.3) icall_fn through
+   RECOMP_RESOLVE's inline cache; (a2.4) g_mem_base and the registers in locals in the large
+   shims; then a console package with them and the hle_skip sets, and an entry still slower
+   removed as an entry (its native code kept inline in the other natives);
+   **(a2.1)-(a2.4) done 2026-11-18** (performance-facts.md §4h « The fixes a2.1-a2.4 »): fast
+   traces and shots equal cn_* on six scenarios (traces/a2f_*; champ10_1's first run diverged at
+   step 21018, question #30, its two reruns equal), gate 1 24/24, `GAMEHLE=check` no new difference
+   over arcade, arcade_v2, SALU, champ10_1 (traces/a2c_*); the guest registers left in g_cpu (not
+   worth it: the counted reloads). **Next: the console bench** of build/vita_pkg/sr2_diag.vpk
+   24eef1b1 against run67 and run65, then the hle_skip sets on it;
+   **run68 read**: 11.66 ms a frame (run67 12.36, run65 12.05), the draw −0.55 ms, the gate still
+   +3-9 % on run65's race slices: **next the hle_skip sets 1-6 on 24eef1b1** (which group still
+   costs in the step), then (a3) on what they show;
+   **sets 1-3 read** (runs 70-72): the 56 gain 130 µs a frame in all, the vectors neutral, wheelfx
+   and secwalk a gain. Read further (2026-11-18, traces/tg_champ1's step tags): sets 4-7 are called
+   ~18 times a frame in the step, too few for the step's ~100 µs; the step grows each time the draw
+   shrinks (run65, set 1, set 2): core 1's L2 traffic moving into the step (performance-facts.md §2).
+   **Owner: taken as the L2 traffic; sets 4-7 not run; on to (a3).** (a3.0) first: where each small
+   routine's calls come from, native or lifted (study build HLESTAT=1, traces/hs_champ10_1);
+   read: a third of the small routines' calls come from native routines (inline them there), two
+   thirds from lifted code; (a3.1) the native callers first; **(a3.2) owner, 2026-11-18: the lifted
+   functions that call them most rewritten as Game HLE with the small routines inlined, NEON where
+   their own work is four float lanes** (chosen by the calls saved a frame, from the lifted call
+   sites of the HLESTAT build with RECOMP_TRACK_CALL_SITES; no RNG, a specifiable size; 49 slots);
+   **(a3) after that (owner, 2026-11-18): the small routines rewritten inside the larger HLE
+   routines that call them**, NEON where it pays: inlined as plain C on locals (no guest return
+   slot, no g_xmm or x87 window kept when the caller's next code is shown not to read them), so
+   the call, the entry and the guest-state traffic disappear; checked as any routine
+   (`GAMEHLE=check` on the outer routine, fast traces and shots, gate 1), NEON only where its
+   result equals RunFast's VFP bits (fast builds) and never for the x87's doubles;
+   (b) step (2) done 2026-11-17 (the cars' draws, their leaves and effects; 0x485920 and 0x44c380
+   left lifted); (c) step (3): the natives called directly instead of
+   through the lifted entries, NEON where it pays; (d) step (4): Riviera's list
+   (study/vita-optimisation.md « Game HLE candidates »).
+
+3. ~~The point lights sent to the GPU by their count~~ **done** (b334a04, 2026-11-20): the arrays
+   sent up to the lights on, HAL_LIGHTS_MAX 32; console bench run101 pending.
+
 ## NEXT — on the console (the owner)
 
 What is on the card: HANDOFF.md « On the card ». Checked by the owner on 2026-11-15: 1, 2, 5.
