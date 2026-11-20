@@ -191,3 +191,10 @@ lit items, the default.
 **Plan:** (1), (2), (3) unlit done; (4) traces, shots, a console bench
 against the baseline probe bench of champ10_1.
 
+
+## Podium wide2d quad path as Game HLE (owner, 2026-11-20 night; stopped before code)
+
+Read only: extern/sr2-patcher/asm/wide2d.asm (MIT) draw/tally/bbox/find/anchor/extend; MGameD3D quad
+0x10005120 = jmp 0x10017040 (the blob, .sr2 at 0x10017000), resume 0x10005126 (DrawPrimitive +0x70,
+ret 8). Plan: native common case (centred, no edge, hud 0), decline on edges/bar/trace/bgpending/inbar.
+Next: the blob's variable offsets (nasm listing or the patched bytes), then the shim.

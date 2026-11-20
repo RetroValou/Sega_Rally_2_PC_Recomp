@@ -1601,13 +1601,13 @@ origin   = "game"
 file     = "MGameGL/writers.c"
 spec     = "MGameGL/writers.md"
 name     = "mesh_compose"
-what     = "the starter's figure: its meshes' vertices made from a transformed array every step: marked never frozen, then the lifted code runs"
-inlines  = []
+what     = "mesh_compose: n mesh vertices made from an array's through the current matrix (0x10003b50 position, 0x10003b90 normal inlined, NEON), or their UVs / colours copied; the pages told never frozen first"
+inlines  = ["0x10003b50", "0x10003b90"]
 kernel   = ""
 core     = 0
-core_why = "declines always: the lifted function runs; it only tells src/dx6's freeze first"
-declines = "always (a notice only)"
-check    = "declines: the lifted code runs; fast traces and shots to compare"
+core_why = "writes the mesh vertices the draws that follow read on core 0"
+declines = "n 0, a null holder, IEEE FPSCR (hle_neon_exact false), MXCSR rounding not nearest"
+check    = "arcade 17 262, arcade_v2 39 796, champ10_1 43 006 calls: 0 differ (2026-11-21, traces/mcc_*); fast traces and shots = cn_* on six scenarios, gate 1 (traces/mcf_*)"
 weight   = "every step of a race"
 gain     = "no time: its frames drawn from an old frozen copy avoided"
 

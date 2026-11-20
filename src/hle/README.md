@@ -250,7 +250,7 @@ Routines: **161 of 500** (the game's 156, sr2-patcher's 5). One line each; the r
 | `MGameGL:0x1000d440` | `mesh_draw_type_a` | a type-0xa mesh's draw, its pre-lit and lit branches | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 0 |
 | `MGameGL:0x1000db40` | `mesh_draw` | a mesh drawn by its type (0xa, 0xb, 1, else), after the device's +0x148 | [MGameGL/mesh.c](MGameGL/mesh.c) | [MGameGL/mesh.md](../../docs/game/hle/MGameGL/mesh.md) | — | 0 |
 | `MGameGL:0x10003a80` (sr2-patcher) | `patcher_widescreen_project` | sr2-patcher's widescreen projection: the original projection, then out moved to the wider screen | [MGameGL/widescreen.c](MGameGL/widescreen.c) | [MGameGL/widescreen.md](../../docs/game/hle/MGameGL/widescreen.md) | — | 0 |
-| `MGameGL:0x10003fb0` | `mesh_compose` | the starter's figure: its meshes' vertices made from a transformed array every step: marked never frozen, then the lifted code runs | [MGameGL/writers.c](MGameGL/writers.c) | [MGameGL/writers.md](../../docs/game/hle/MGameGL/writers.md) | — | 0 |
+| `MGameGL:0x10003fb0` | `mesh_compose` | mesh_compose: n mesh vertices made from an array's through the current matrix (0x10003b50 position, 0x10003b90 normal inlined, NEON), or their UVs / colours copied; the pages told never frozen first | [MGameGL/writers.c](MGameGL/writers.c) | [MGameGL/writers.md](../../docs/game/hle/MGameGL/writers.md) | — | 0 |
 | `MGameD3D:0x10005030` (sr2-patcher) | — | sr2-patcher's strip draw hook: DrawPrimitive of a triangle strip (src/dx6's d3d_draw when its own), the index total and the draw count | [MGameD3D/draw.c](MGameD3D/draw.c) | [MGameD3D/draw.md](../../docs/game/hle/MGameD3D/draw.md) | — | 0 |
 | `MGameD3D:0x10005170` (sr2-patcher) | `patcher_draw_indexed_hook` | sr2-patcher's indexed-draw hook: the 3D draws straight to DrawIndexedPrimitive | [MGameD3D/draw.c](MGameD3D/draw.c) | [MGameD3D/draw.md](../../docs/game/hle/MGameD3D/draw.md) | — | 1 |
 | `MGameD3D:0x10005dd0` | — | the world matrix set: the device's SetTransform(WORLD, m), m null the identity; src/dx6's own device called without the import's shim | [MGameD3D/draw.c](MGameD3D/draw.c) | [MGameD3D/draw.md](../../docs/game/hle/MGameD3D/draw.md) | — | 0 |
@@ -393,7 +393,7 @@ callers), kept in the registry's `core` and `core_why`:
 | `MGameGL:0x10003bf0` | 0 (game thread) | the verdict, read at once |
 | `MGameGL:0x10003da0` | 0 (game thread) | its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0) |
 | `MGameGL:0x10003e30` | 0 (game thread) | the verdict, read at once |
-| `MGameGL:0x10003fb0` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
+| `MGameGL:0x10003fb0` | 0 (game thread) | writes the mesh vertices the draws that follow read on core 0 |
 | `MGameGL:0x100042d0` | 0 (game thread) | the light's vectors are read by the next lit draw on core 0 |
 | `MGameGL:0x1000b330` | 0 (game thread) | the manager's state is read on core 0 right after it, by the mesh draws (0x1000d290, 0x1000d440) and the point lights (0x1000c2d0) |
 | `MGameGL:0x1000b520` | 0 (game thread) | the manager's state is read on core 0 right after it, by the mesh draws (0x1000d290, 0x1000d440) and the point lights (0x1000c2d0) |

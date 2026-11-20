@@ -7,7 +7,8 @@ src/dx6's freeze before the lifted code writes (fast builds): it always declines
 
 ## `MGameGL:0x10003fb0` — `mesh_compose`
 
-**Computes** ✅ (capstone listing 0x10003fb0-0x100040d2) — `(_, parts, n)`, cdecl: for each of
+**Computes** ✅ (capstone listing 0x10003fb0-0x100040e0) — `(_, parts, n)`, `ret 0xc` (corrected
+2026-11-20: first written « cdecl »): for each of
 the `n` 16-byte entries at `parts` (`+0` a mesh holder, `+4` a vertex index in that mesh, `+8` a
 vertex index in the array `[[0x10012c14]]`, `+0xc` flags), the array's vertex `[+8]` (32 bytes)
 has its position transformed by the matrix at `[0x10012c68]` (0x10003b50: its first argument the
