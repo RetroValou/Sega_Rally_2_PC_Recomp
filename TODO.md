@@ -405,6 +405,12 @@ cost draws.
   the enhanced values one by one (the objects' draw distance, the antialiasing amount, mipmaps on
   or off, the rest of the SR2_ENH list: aniso, mip_bias, lod_far, view_far, course_lod, the fog's
   fade), each with its default (the current enhanced values), remembered with the choice.
+  Owner, 2026-11-20: an **adaptive draw distance** among the Enhanced options, on by default: the
+  scenery's distance (draw_far, with the fog's fade tied to it) moved frame to frame toward 60 fps
+  steady from the last frames' core 0 and core 1 times, slowly (1-2 % a frame), between draw_far
+  (the most) and a minimum that may go below the game's own (default 80 %, settable 50-100 %;
+  below 100 the fog comes closer than the original's in the heavy views only). Picture only (traces
+  equal). Measure: an enhanced bench against run90 (enhanced fixed) and run91 (classic).
 ## M6 — other platforms
 
 - [ ] **Test on other platforms and compare.** Everything so far is
