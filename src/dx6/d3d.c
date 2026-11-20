@@ -574,8 +574,10 @@ static inline uint8_t *rec_block(uint8_t *p, const void *src, size_t n)
 }
 
 /* the record of draw j into the list (draw_run's job) with `extra` bytes after it, which the caller
- * fills (the vertices, indices or colours); returns where they go, *recp the record (patched after) */
-static uint8_t *rec_put(const draw_job *j, size_t extra, draw_rec **recp)
+ * fills (the vertices, indices or colours); returns where they go, *recp the record (patched after).
+ * Inlined, as rec_get: their callers are placed in the console's hot order (platform/vita/layout),
+ * they are not */
+static inline __attribute__((always_inline)) uint8_t *rec_put(const draw_job *j, size_t extra, draw_rec **recp)
 {
     const int devlit = (j->fvf & 0x10) && !(j->fvf & 0x40);
     const int fade = j->fz_mode == 5 || j->fd_apply;
@@ -635,7 +637,7 @@ static uint8_t *rec_put(const draw_job *j, size_t extra, draw_rec **recp)
 }
 
 /* the render thread: the draw rebuilt from its record into r_job; returns its payload (the vertices) */
-static const uint8_t *rec_get(const void *data, const draw_job **jp)
+static inline __attribute__((always_inline)) const uint8_t *rec_get(const void *data, const draw_job **jp)
 {
     const draw_rec *r = (const draw_rec *)data;
     const uint8_t *p = (const uint8_t *)data + sizeof *r;

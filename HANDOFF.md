@@ -171,8 +171,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card
 
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
-- `ux0:sr2_diag.vpk` cc12e4ad: classic bench, pistes 1-3 (run96 to do); pistes 1-2 (b68bcc2b,
-  run95) kept in build/vita_pkg_keep/.
+- `ux0:sr2_diag.vpk` 1a8d9d36: classic bench, the draw records (a)+(b) (performance-facts §4s), run97
+  to do against run96 (cc12e4ad, pistes 1-3, done, traces/vita_card_2026-11-20/champ_run96). Kept in
+  build/vita_pkg_keep/ (sr2_diag_recab_1a8d9d36.vpk, and cc12e4ad, b68bcc2b).
 - `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
 - The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
   port/bench/out_champ10_1/runNN.
