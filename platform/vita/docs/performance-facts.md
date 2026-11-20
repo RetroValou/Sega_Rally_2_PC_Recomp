@@ -552,3 +552,22 @@ pointer without the dispatcher (MGameGL's dev_* methods from gl_method_at, hle_d
 hle_cbe0 from 0x1000cd30). And options.txt `hp_seconds` (10 by default) sets the probe's window:
 2 seconds put a course's heavy views in windows of their own (~100-250 frames). Checked on the PC:
 champ10_1 trace and shots identical to cn_* (traces/hn_champ10_1, 87 windows).
+
+## 4m. Lots 1+2 measured (run76, 2026-11-20) ✅
+
+run76: the bench build of 53b01f6 (sr2_diag 804a5c5f: direct HLE → HLE calls, MGameGL 0x1000cd30
+fused, 0x1000f610 / 0x1000f410 in NEON, exe 0x47e450), champ10_1, against run73 and run74 (the same
+code without it, run twice: their draw column 7.100 / 7.097 ms, the noise sits in gate and harness).
+Trace equal to run74's over every step.
+
+| ms a frame (mean draw / total) | run73 | run74 | run76 | run76 − run74 |
+|---|--:|--:|--:|--:|
+| whole run | 7.10 / 11.37 | 7.10 / 11.43 | **7.03 / 11.36** | **−0.07 (−1.0 %) / −0.07** |
+| Riviera, steps 16 500-21 499 | 8.24 / 14.74 | 8.23 / 14.75 | 8.13 / 14.67 | −0.11 (−1.3 %) / −0.08 |
+| Riviera heavy, 19 500-20 000 | 9.64 / 14.15 | 9.64 / 14.15 | 9.52 / 14.07 | −0.12 / −0.08 |
+| podium, 22 000-23 500 | 11.36 / 15.10 | 11.46 / 15.20 | 11.38 / 15.15 | ~0 (noise) |
+
+Frames over 16.67 ms: 3.9 % → 3.7 % (p99 18.02 → 17.88 ms). The gain is a third of the PC estimate
+(0.2-0.3 ms): the calls made direct cost less on the console than ~100 ns each, or the entries
+skipped were already cheap (§4h). Where the time of one more object goes is the next probe's
+question (§4l, sr2_diag 973d4119 with `hp_seconds=2`). Kept (rules.md « Game HLE »: not slower).
