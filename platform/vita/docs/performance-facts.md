@@ -693,7 +693,7 @@ packages against each other (spins of question #32 left out, trace equal in all)
 
 The objects' prefetch helps everywhere (run80 against run81). The early stages run ~0.1 ms slower
 in both run80 and run81 than in run79, so it comes with the quads' part or is the runs' drift (not
-separated: a run with the objects' part alone would tell). Kept: both (run80), for the slow frames.
+separated: a run with the objects' part alone would tell). Kept: both (run80), for the slow frames. The owner (2026-11-20): a loss on light frames does not matter; the slow frames are the target, so the objects-only run was not made.
 Riviera's remaining slow frames (run80, spins out): 32 of 5 840, median +0.12 ms, p90 ~+1 ms;
 0.5 ms more would leave 4. Riviera's > 33 ms frames are all the bench's spins (#32: 0x4287a0 read
 720 000 times in a window), not the game.

@@ -46,6 +46,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (the early stages ~+0.1, not separated from drift; run81 quads alone worse). PC: traces/p4f_*
   equal to cn_*, gate 1; GAMEHLE=check traces/p4c_* the same counts as p3c_*. Riviera needs ~0.5 ms
   more; the podium (~280 slow frames) is the larger block (wide2d, owner's decision).
+  Owner: a loss on light frames does not matter (slow frames are the target): kept as is.
 - **2026-11-20, points 2 and 3 (owner: « fait que 2 et 3 »)**: run78 (probe 07a14513) saw inside
   mesh_draw (no dominant piece: ~1.5-2 µs of glue a routine a mesh, d3d_draw the rest) and
   scene_list_draw (three walks of a 2 000-entry list waiting on memory). Changes, exact by
