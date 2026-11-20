@@ -131,7 +131,7 @@ static float far_k_max(void)
         far_max = pct > 100 ? (float)pct / 100.0f : 1.0f;
         far_cur = far_max;
         if (far_max != 1.0f)
-            fprintf(stderr, "[d3d] draw_far %d %%: the fog's range and the far plane at %g times the game's\n", pct, (double)far_max);
+            fprintf(stderr, "[d3d] draw_far %d %%: the far plane at %g times the game's (the fog is the game's)\n", pct, (double)far_max);
     }
     return far_max;
 }
@@ -153,8 +153,7 @@ float d3d_far_factor(void)
  * wait for the render thread, so a core 1 at its limit lowers the distance too. The factor moves
  * between draw_min and draw_far: down a 5 % notch when a frame's work passed 15.5 ms, up one after
  * 60 frames under 13.5 ms; at most one notch in 15 frames (the deferred visibility verdicts, made
- * for one distance, are not used across a change: cull.c vd_same_view). The fog's fade follows it:
- * the scenery comes and goes in the fog. Picture only (the game's state does not depend on the
+ * for one distance, are not used across a change: cull.c vd_same_view). Picture only (the game's state does not depend on the
  * distance). Its cost when on: three clock reads a frame; off (Classic, draw_far 100, or
  * draw_adapt=0): one test a frame. */
 int d3d_adapt_on;                       /* read by gate.c and harness.c before they time anything */
@@ -201,24 +200,8 @@ static void far_adapt(void)
     }
 }
 
-/* draw_far's fade into the fog (2026-11-20, owner: far scenery popped in): in a race the scene
- * list's items are drawn to 75 view units times the distance's factor (exe 0x452af0's far,
- * MGameGL/cull.c e30_far) while the game's table fog ends at 90 to 135: an item came in half
- * fogged. With draw_far above 100 the fog's end is held at 95 % of that distance in the race's
- * frames (its start scaled with it), so the scenery comes out of the fog instead of appearing.
- * A race's frame: exe 0x452570 ran in it or the frame before (d3d_scene_frame); the menus' and
- * the map's fogs are left as draw_far makes them. */
-#define FOG_SCENE_FAR 75.0f
-static uint32_t scene_mark = 0xFFFFFFF0u;
-void d3d_scene_frame(void)
-{
-    scene_mark = presents;
-}
-static int race_frame(void)
-{
-    return presents - scene_mark <= 1u;
-}
-
+/* The fog is the game's everywhere (owner, 2026-11-20): neither scaled with draw_far nor held
+ * before the scenery's distance (a fade tried that day made the fog thicker than the game's). */
 /* a perspective projection (z' = a z + b, w = c z: Direct3D's own form has c = 1) with its far plane
  * at k times, its near one kept: zn = -b / a, zf = -b / (a - c); a' = c zf' / (zf' - zn), b' = -a' zn.
  * The game makes two: the menus' (c 1, 0.1 to 1000) and the race's (c 0.906, 0.5 to 240). */
@@ -248,7 +231,7 @@ static void mat_send(uint32_t type, const float *m)
     mj.type = type;
     memcpy(mj.m, m, sizeof mj.m);
     if (type == 3 && far_k_max() != 1.0f)
-        far_plane_out(mj.m, far_k_max());   /* the far plane at the most: the fog covers what is past the distance */
+        far_plane_out(mj.m, far_k_max());   /* the far plane at the most distance draw_far allows */
     hal_gfx_job(mat_run, &mj, sizeof mj);
 }
 
@@ -614,14 +597,6 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
         s->fog_color = rs[34];
         s->fog_start = fbits(rs[36]);
         s->fog_end = fbits(rs[37]);
-        if (rs[35] && far_k_max() != 1.0f) {    /* table fog: its range with draw_far (the adaptive factor) */
-            s->fog_start *= far_k(), s->fog_end *= far_k();
-            const float cap = 0.95f * FOG_SCENE_FAR * far_k();
-            if (race_frame() && s->fog_end > cap) {   /* the scenery comes out of the fog */
-                s->fog_start *= cap / s->fog_end;
-                s->fog_end = cap;
-            }
-        }
         if (s->fog_end == s->fog_start)
             s->fog_end = s->fog_start + 1;
     }

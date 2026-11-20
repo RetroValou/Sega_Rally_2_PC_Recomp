@@ -58,14 +58,13 @@ lod_far, view_far, course_lod, with these defaults; Triangle restores them). The
 on). Under Enhanced those values replace the defaults (a line of `options.txt` still wins);
 Classic keeps the plain ones. A choice that changes the antialiasing starts the application
 again once (vitaGL's context is made with it). The measuring builds (--diagnostics, --bench) do
-not ask: they keep their build's defaults. With draw_far above 100 the fog's range and the far
-plane follow it, and in a race the fog ends at 95 % of the scenery's draw distance (75 × draw_far
-%): the scenery comes out of the fog instead of appearing (src/dx6/d3d.c).
+not ask: they keep their build's defaults. The fog is the game's in every mode (owner, 2026-11-20: a fade tied to draw_far was tried and
+removed, it made the fog thicker than the game's).
 **The adaptive draw distance** (owner, 2026-11-20; `draw_adapt`, on in Enhanced, and `draw_min`, 80 %
 by default, both in « Enhanced options »): the scenery's distance moves between draw_min (it may go
 below the game's own) and draw_far by each frame's work (present to present, the gate's 60 Hz wait
 and the bench harness's own taken off): down 5 % when a frame's work passed 15.5 ms, up 5 % after 60
-frames under 13.5 ms, at most a step in 15 frames. The fog follows it. Picture only: champ10_1's
+frames under 13.5 ms, at most a step in 15 frames. Picture only: champ10_1's
 trace is equal with it moving (PC, enhanced, 2026-11-20). Off: one test a frame.
 
 All touch the picture only: the game's state is the same (arcade's trace with

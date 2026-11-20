@@ -78,9 +78,6 @@ static int hle_452570(void)
     }
     eax = MEM32(G_SCENE_LIST_COUNT), ebx = 0, esi = 0;
     WORK_ADD(WK_VIS_ENTRIES, (int32_t)eax > 0 ? eax : 0);
-#if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
-    d3d_scene_frame();                          /* a race's frame: draw_far's fog fade (picture only) */
-#endif
     if ((int32_t)eax <= 0) {
         hle_flags_test(eax);
         goto out;

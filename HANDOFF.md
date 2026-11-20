@@ -63,6 +63,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   with the factor moving 0.8-1.5. `ux0:sr2_diag_enh.vpk` ae52e6ba (enhanced, bench, slim order) on
   the card: to compare with run90 (enhanced fixed, 763 slow frames) and run92 (classic, 156). Then
   the release rebuilt with the slim order, then core 1 (owner; TODO.md « owner requests » 4).
+  run93 (enhanced + adaptive, trace equal): frames over 16.67 ms 529 against run90's 785 (enhanced
+  fixed) and run92's 156 (classic); Riviera 173 → 68, podium 555 → 399; core 1 922 → 741.
+  (6) The fog is the game's again everywhere (owner): the fade tied to draw_far made it thicker than
+  the game's. The game's race fog is dynamic (PC log, 2026-11-20): its colour changes every few frames
+  (champ10_1: ~970 changes), its range per course and phase (start 1-80, end 120-342).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding
