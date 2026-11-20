@@ -46,7 +46,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     (36-86 KB a frame), their 56 B lightset unused in 99-100 % of draws, viewport never changing;
     core 1 copies the held vertices again (36-88 KB a frame); vitaGL 200-300 KB a frame. Light
     snapshots small on the PC, their lights changing mesh to mesh (no dedup lever); textures no lever.
-    Levers (a)-(e) in TODO « owner requests » 4.
+    Levers (a)-(e) in TODO « owner requests » 4. **(a)+(b) done**: a 32-byte record plus only the
+    blocks that changed (d3d.c draw_rec / r_job): headers 321 → 74-96 B a draw (−70 to −77 %, podium
+    90 → 21 KB a frame); fast traces and shots = cn_* (six scenarios, and with the render thread),
+    exact = baselines and its own shots. Owner's order: a Vita test build of (a)+(b), then (c) and a
+    build, (d) decided on those two results.
   - **Release crash** (audio mixer, a host buffer past the guest window overwritten): pcrecomp PCR-46
     guard (4 MB past the window, logged once). ASan clean. Open: the window-mode PC build
     (build/linux_fast_win) on long scenarios to catch a writer past the window.

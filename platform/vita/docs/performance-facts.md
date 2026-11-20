@@ -615,6 +615,26 @@ What it says:
 6. Small: the sort moves 8-17 KB of 200-byte `held_draw` structs (a key array would do); both cores
    memset and fill a 160-byte hal_draw_state a draw to keep 56 B of it.
 
+**(a) and (b) done (2026-11-20)**: the draw is sent as a 32-byte record (`draw_rec`, d3d.c) and
+only the blocks that changed since the draw before (viewport, state, world when the draw reads it,
+the lightset only for a draw lit by the device); the render thread keeps the last blocks and
+rebuilds the draw (`r_job`). Measured the same way (traces/tm3_*, a temporary count of the
+records' bytes; the job's own 16 B counted in both):
+
+| a frame | before | after |
+|---|--:|--:|
+| arcade | 37.5 KB (321 B a draw), max 72.1 | 11.1 KB (95 B), max 24.0 |
+| arcade_v2 | 42.4 KB, max 172.8 | 12.2 KB (92 B), max 33.2 |
+| champ10_1 race 1 | 45.0 KB | 12.8 KB (91 B) |
+| champ10_1 Riviera | 38.3 KB | 11.6 KB (96 B) |
+| champ10_1 podium | 90.5 KB, max 135.8 | 21.1 KB (74 B), max 35.4 |
+
+−70 to −77 % of the headers, the command list ~25-70 KB lighter a frame. Exact by construction:
+the fast build's traces and shots equal cn_* over probe, menus, arcade, arcade_v2, replay_salu and
+champ10_1 (traces/rcf_*), and with the render thread (`SR2_GFX_THREAD=1`, the Vita's path: arcade,
+arcade_v2, champ10_1, traces/rct_*); the exact build matches its six baselines (traces/rce_*) and
+its shots equal those of the same build without the change (traces/rcx_*). The console: to bench.
+
 Levers in order (cost, risk): (a) the `lightset` cut from the header when the draw is not device-lit
 (trivial, exact, src/dx6); (b) the header sent as a delta (state, world, viewport jobs on change;
 exact, src/dx6 only); (c) the light snapshot written in place and pointed at on core 1; (d) held draws

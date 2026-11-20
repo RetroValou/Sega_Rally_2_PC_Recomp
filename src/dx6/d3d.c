@@ -504,15 +504,15 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
 /* the part of hal_draw_state the game's thread decides: up to the transform's fields */
 #define DS_CORE offsetof(hal_draw_state, xform)
 
-/* A draw, recorded: what the transform reads, copied at the call (the game
- * may change its vertices and states right after), then the raw vertices
- * and the indices. The transform itself (draw_run) is a hal_gfx_job: on the
- * render thread when the platform has one (study/vita-optimisation.md C1),
- * the same arithmetic in the same order either way. */
+/* A draw: what the transform reads, taken at the call (the game may change
+ * its vertices and states right after). The game's thread fills one, sends it
+ * as a record (draw_rec below) followed by the raw vertices and the indices; the
+ * transform itself (draw_run) is a hal_gfx_job: on the render thread when the
+ * platform has one (study/vita-optimisation.md C1), which rebuilds the draw from
+ * the record, the same arithmetic in the same order either way. */
 typedef struct {
     uint32_t prim, fvf, nv, ni, stride, pos, has_idx, tw, th;
-    uint32_t hdr;                       /* this header's bytes in the job: the vertices follow */
-    uint32_t light;                     /* d3d_defer_light's generation to light the vertices with, or 0 */
+    uint32_t light;                   /* d3d_defer_light's generation to light the vertices with, or 0 */
     uint32_t fz_id, fz_mode;            /* the frozen scenery (below): 1 keep these vertices as fz_id, 2 draw fz_id's,
                                            4 the same with new colours (8 bytes a vertex follow the header),
                                            5 the same with a fade's parameters (the colours made there) */
@@ -533,6 +533,149 @@ typedef struct {
                                            thread fills (draw_state_of): ~100 bytes a draw not copied */
     lightset lights;                    /* last: only its used lights are copied (~1.5 KB a draw were) */
 } draw_job;
+
+/* A draw as the command list carries it (2026-11-20, platform/vita/docs/performance-facts.md
+ * §4s: the whole draw_job, 296 bytes, was a third to half of the list): the fields every draw
+ * has, then only the blocks that differ from the draw recorded before it, in this order:
+ *   DR_GEN    d3d_draw_gen's maker (a pointer)
+ *   (audit)   fz_pg, fz_dbg, fz_verts, fz_vfrom (SR2_FREEZE_AUDIT builds: every draw)
+ *   DR_FADE   fd_from, fd_to, fd_t (fz_mode 5, or DR_FDAPPLY)
+ *   DR_VP     vx, vy, vw, vh, clip[4], tw, th (the viewport: unchanged between the measured draws)
+ *   DR_STATE  s_core (the same as the draw before in 68-88 % of the draws)
+ *   DR_WORLD  world (45-57 %), sent only for a draw that reads it (untransformed, or lit by the device)
+ *   DR_LIGHTS lightset up to its n used lights (a draw lit by the device only: unused in 99 % of them)
+ * The draw's vertices follow at `hdr` (a multiple of 8). The render thread keeps the
+ * blocks of the last record that carried them (r_job): the records are carried out in the order
+ * they were made, so it holds what the game's thread last sent (rec_sent). A block not sent is the
+ * same bytes as the one held: the draw is rebuilt as it was recorded, exact by construction. */
+enum { DR_GEN = 1, DR_FADE = 2, DR_VP = 4, DR_STATE = 8, DR_WORLD = 16, DR_LIGHTS = 32, DR_IDX = 64, DR_FDAPPLY = 128 };
+typedef struct {
+    uint32_t nv, ni, fvf, light, fz_v, fz_i;
+    uint32_t fz_id : 16, fz_epoch : 16;          /* fz_epoch <= 0x3FFF (fz_reset) */
+    uint32_t hdr : 12, prim : 3, fz_mode : 3, fz_fade : 1, flags : 8;   /* hdr < ~1 900 (64 lights at most) */
+} draw_rec;
+_Static_assert(sizeof(draw_rec) == 32, "draw_rec: 32 bytes");
+#define DR_VP_BYTES (8 * sizeof(float) + 2 * sizeof(uint32_t))
+
+static struct {                         /* the game's thread: the blocks last put in the list */
+    int valid;
+    float vp[8];
+    uint32_t tw, th;
+    uint8_t s_core[DS_CORE];
+    float world[16];
+} rec_sent;
+static draw_job r_job;                  /* the render thread: the draw rebuilt, the blocks held */
+static void draw_run(const void *data);
+
+static inline uint8_t *rec_block(uint8_t *p, const void *src, size_t n)
+{
+    memcpy(p, src, n);
+    return p + n;
+}
+
+/* the record of draw j into the list (draw_run's job) with `extra` bytes after it, which the caller
+ * fills (the vertices, indices or colours); returns where they go, *recp the record (patched after) */
+static uint8_t *rec_put(const draw_job *j, size_t extra, draw_rec **recp)
+{
+    const int devlit = (j->fvf & 0x10) && !(j->fvf & 0x40);
+    const int fade = j->fz_mode == 5 || j->fd_apply;
+    const float vp[8] = { j->vx, j->vy, j->vw, j->vh, j->clip[0], j->clip[1], j->clip[2], j->clip[3] };
+    uint32_t fl = (j->gen ? DR_GEN : 0) | (fade ? DR_FADE : 0) | (j->has_idx ? DR_IDX : 0) | (j->fd_apply ? DR_FDAPPLY : 0) |
+                  (devlit ? DR_LIGHTS : 0);
+    if (!rec_sent.valid || memcmp(rec_sent.vp, vp, sizeof vp) || rec_sent.tw != j->tw || rec_sent.th != j->th)
+        fl |= DR_VP;
+    if (!rec_sent.valid || memcmp(rec_sent.s_core, j->s_core, DS_CORE))
+        fl |= DR_STATE;
+    if ((j->pos == 0x2 || devlit) && (!rec_sent.valid || memcmp(rec_sent.world, j->world, sizeof rec_sent.world)))
+        fl |= DR_WORLD;
+    const size_t lb = offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
+    size_t hdr = sizeof(draw_rec) + (fl & DR_GEN ? sizeof j->gen : 0) +
+#ifdef SR2_FREEZE_AUDIT
+                 4 * sizeof(uint32_t) +
+#endif
+                 (fl & DR_FADE ? 3 * sizeof(uint32_t) : 0) + (fl & DR_VP ? DR_VP_BYTES : 0) + (fl & DR_STATE ? DS_CORE : 0) +
+                 (fl & DR_WORLD ? sizeof j->world : 0) + (fl & DR_LIGHTS ? lb : 0);
+    hdr = (hdr + 7) & ~(size_t)7;
+    if (hdr > 0xFFF) {                          /* never: the lights are at most JOB_LIGHTS */
+        fprintf(stderr, "[d3d] a draw record of %u bytes\n", (unsigned)hdr);
+        abort();
+    }
+    uint8_t *b = (uint8_t *)hal_gfx_job_space(draw_run, hdr + extra);
+    draw_rec *r = (draw_rec *)(void *)b;
+    r->nv = j->nv, r->ni = j->ni, r->fvf = j->fvf, r->light = j->light, r->fz_v = j->fz_v, r->fz_i = j->fz_i;
+    r->fz_id = j->fz_id & 0xFFFFu, r->fz_epoch = j->fz_epoch & 0xFFFFu, r->hdr = (uint32_t)hdr & 0xFFFu;
+    r->prim = j->prim & 7u, r->flags = fl & 0xFFu, r->fz_mode = j->fz_mode & 7u, r->fz_fade = j->fz_fade != 0;
+    uint8_t *p = b + sizeof *r;
+    if (fl & DR_GEN)
+        p = rec_block(p, &j->gen, sizeof j->gen);
+#ifdef SR2_FREEZE_AUDIT
+    const uint32_t au[4] = { j->fz_pg, j->fz_dbg, j->fz_verts, j->fz_vfrom };
+    p = rec_block(p, au, sizeof au);
+#endif
+    if (fl & DR_FADE) {
+        p = rec_block(p, &j->fd_from, 4);
+        p = rec_block(p, &j->fd_to, 4);
+        p = rec_block(p, &j->fd_t, 4);
+    }
+    if (fl & DR_VP) {
+        p = rec_block(p, vp, sizeof vp);
+        p = rec_block(p, &j->tw, 4);
+        p = rec_block(p, &j->th, 4);
+        memcpy(rec_sent.vp, vp, sizeof vp), rec_sent.tw = j->tw, rec_sent.th = j->th;
+    }
+    if (fl & DR_STATE)
+        p = rec_block(p, j->s_core, DS_CORE), memcpy(rec_sent.s_core, j->s_core, DS_CORE);
+    if (fl & DR_WORLD)
+        p = rec_block(p, j->world, sizeof j->world), memcpy(rec_sent.world, j->world, sizeof rec_sent.world);
+    if (fl & DR_LIGHTS)
+        p = rec_block(p, &j->lights, lb);
+    rec_sent.valid = 1;
+    *recp = r;
+    return b + hdr;
+}
+
+/* the render thread: the draw rebuilt from its record into r_job; returns its payload (the vertices) */
+static const uint8_t *rec_get(const void *data, const draw_job **jp)
+{
+    const draw_rec *r = (const draw_rec *)data;
+    const uint8_t *p = (const uint8_t *)data + sizeof *r;
+    draw_job *j = &r_job;
+    const uint32_t fl = r->flags;
+    j->prim = r->prim, j->fvf = r->fvf, j->nv = r->nv, j->ni = r->ni, j->stride = fvf_size(r->fvf), j->pos = r->fvf & 0xe;
+    j->has_idx = (fl & DR_IDX) != 0, j->light = r->light, j->fz_id = r->fz_id, j->fz_mode = r->fz_mode, j->fz_fade = r->fz_fade;
+    j->fz_epoch = r->fz_epoch, j->fz_v = r->fz_v, j->fz_i = r->fz_i, j->fd_apply = (fl & DR_FDAPPLY) != 0;
+    j->gen = NULL;
+    if (fl & DR_GEN)
+        memcpy(&j->gen, p, sizeof j->gen), p += sizeof j->gen;
+#ifdef SR2_FREEZE_AUDIT
+    memcpy(&j->fz_pg, p, 4), memcpy(&j->fz_dbg, p + 4, 4), memcpy(&j->fz_verts, p + 8, 4), memcpy(&j->fz_vfrom, p + 12, 4);
+    p += 16;
+#endif
+    if (fl & DR_FADE) {
+        memcpy(&j->fd_from, p, 4), memcpy(&j->fd_to, p + 4, 4), memcpy(&j->fd_t, p + 8, 4);
+        p += 12;
+    }
+    if (fl & DR_VP) {
+        float vp[8];
+        memcpy(vp, p, sizeof vp);
+        j->vx = vp[0], j->vy = vp[1], j->vw = vp[2], j->vh = vp[3];
+        memcpy(j->clip, vp + 4, sizeof j->clip);
+        memcpy(&j->tw, p + sizeof vp, 4), memcpy(&j->th, p + sizeof vp + 4, 4);
+        p += DR_VP_BYTES;
+    }
+    if (fl & DR_STATE)
+        memcpy(j->s_core, p, DS_CORE), p += DS_CORE;
+    if (fl & DR_WORLD)
+        memcpy(j->world, p, sizeof j->world), p += sizeof j->world;
+    if (fl & DR_LIGHTS) {
+        uint32_t n;
+        memcpy(&n, p + offsetof(lightset, n), sizeof n);
+        memcpy(&j->lights, p, offsetof(lightset, l) + (size_t)n * sizeof j->lights.l[0]);
+    } else
+        j->lights.n = 0;
+    *jp = j;
+    return (const uint8_t *)data + r->hdr;
+}
 
 /* the draw's state on the render thread: its recorded part, the transform's fields zero */
 static void draw_state_of(const draw_job *j, hal_draw_state *st)
@@ -668,8 +811,9 @@ static int copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv
 static void draw_run(const void *data)
 {
     static hal_vertex vbuf[65536 * 4 / 3 + 1];  /* 65 536 vertices, or as many lit ones (48 bytes each) */
-    const draw_job *j = data;
-    const uint8_t *raw = (const uint8_t *)j + j->hdr;
+    const draw_job *j;
+    const uint8_t *const payload = rec_get(data, &j);   /* the record's draw rebuilt, its vertices */
+    const uint8_t *raw = payload;
 #ifdef SR2_PROF
     static unsigned sample;                     /* this draw's laps timed (prof.h PROF_SBEGIN) */
     const int sampled = ++sample % PROF_SAMPLE == 0;
@@ -731,7 +875,7 @@ static void draw_run(const void *data)
 #endif
         PROF_BEGIN(t_light);
 #ifdef SR2_FAST_INACCURACY
-        if (raw != (const uint8_t *)j + j->hdr) {   /* a frozen copy (freeze_lit): lit in a copy of it */
+        if (raw != payload) {                   /* a frozen copy (freeze_lit): lit in a copy of it */
             static uint8_t lit_buf[65536 * 32 + 2 * 65536 * 3];
             const size_t vb = (size_t)j->nv * 32, ib = j->has_idx ? (size_t)j->ni * 2 : 0;
             if (vb + ib > sizeof lit_buf)
@@ -949,12 +1093,10 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     }
     WORK_LAP(WK_D_STATE_NS, tw);
     PHASE(WK_PH_D_FZ);
-    /* the header up to its last used light, then the vertices and indices
-     * straight from guest memory into the job (one copy: no staging buffer
-     * between them and the command list) */
+    /* the record (rec_put: what changed since the draw before), then the vertices and indices
+     * straight from guest memory into the job (one copy: no staging buffer between them and the
+     * command list) */
     PROF_SBEGIN(t_vcopy, ps);
-    const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
-    j->hdr = (uint32_t)head;
 #ifdef SR2_FAST_INACCURACY
     fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
     WORK_LAP(WK_D_FZ_NS, tw);
@@ -1013,9 +1155,9 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             sr2_wset_frozen++;
     }
 #endif
+    draw_rec *rec;
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
-        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
-        memcpy(fb, j, head);
+        rec_put(j, 0, &rec);
         PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         WORK_LAP(WK_D_COPY_NS, tw);
         PHASE(WK_PH_D_LSTILL);
@@ -1031,11 +1173,10 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         return;
     }
     if (j->fz_mode == 4) {                      /* frozen, with a fade's new colours */
-        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head + (size_t)nv * 8);
-        memcpy(fb, j, head);
+        uint8_t *fb = rec_put(j, (size_t)nv * 8, &rec);
         const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
         for (uint32_t k = 0; k < nv; k++)
-            memcpy(fb + head + (size_t)k * 8, g + (size_t)k * 32 + 16, 8);
+            memcpy(fb + (size_t)k * 8, g + (size_t)k * 32 + 16, 8);
         PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         WORK_LAP(WK_D_COPY_NS, tw);
         PHASE(WK_PH_D_LSTILL);
@@ -1047,8 +1188,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         return;
     }
     if (j->fz_mode == 2) {                      /* frozen: the header alone */
-        uint8_t *fb = (uint8_t *)hal_gfx_job_space(draw_run, head);
-        memcpy(fb, j, head);
+        rec_put(j, 0, &rec);
         PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         WORK_LAP(WK_D_COPY_NS, tw);
         PHASE(WK_PH_D_LSTILL);
@@ -1063,22 +1203,23 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     else
         fz_stat.copied_b += vbytes + ibytes;
 #endif
-    uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + vbytes + ibytes);
+#ifndef SR2_FAST_INACCURACY
+    draw_rec *rec;
+#endif
+    uint8_t *buf = rec_put(j, vbytes + ibytes, &rec);
     WORK_ADD(WK_COPY_BYTES, vbytes + ibytes);
     WORK_ADD(WK_DRAW_LIT, j->light != 0);
-    memcpy(buf, j, head);
-    memcpy(buf + head, hle_ptr(vfrom), vbytes);
+    memcpy(buf, hle_ptr(vfrom), vbytes);
     if (ibytes)
-        memcpy(buf + head + vbytes, hle_ptr(idx), ibytes);
+        memcpy(buf + vbytes, hle_ptr(idx), ibytes);
     PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
     WORK_LAP(WK_D_COPY_NS, tw);
     PHASE(WK_PH_D_LSTILL);
-    if (j->light && vfrom == verts && !light_still(buf + head, verts, vbytes)) {
-        const uint32_t none = 0;
-        memcpy(buf + offsetof(draw_job, light), &none, sizeof none);
+    if (j->light && vfrom == verts && !light_still(buf, verts, vbytes)) {
+        rec->light = 0;
 #ifdef SR2_FAST_INACCURACY
         if (j->fz_mode) {                       /* not its source's copy: nothing kept under the source's key */
-            memcpy(buf + offsetof(draw_job, fz_mode), &none, sizeof none);
+            rec->fz_mode = 0;
             fz_src_ban(j->fz_v);
         }
 #endif
@@ -1129,13 +1270,11 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
         draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
         memcpy(j->s_core, &ds_, DS_CORE);
     }
-    const size_t head = offsetof(draw_job, lights) + offsetof(lightset, l);
-    j->hdr = (uint32_t)head;
     j->fz_mode = j->fz_id = j->fz_fade = 0, j->fz_v = j->fz_i = 0, j->fz_epoch = fz_epoch;
     j->fd_apply = 0;
-    uint8_t *buf = (uint8_t *)hal_gfx_job_space(draw_run, head + bytes);
-    memcpy(buf, j, head);
-    memcpy(buf + head, payload, bytes);
+    draw_rec *rec;
+    uint8_t *buf = rec_put(j, bytes, &rec);
+    memcpy(buf, payload, bytes);
     hal_gfx_job_done();
     WORK_ADD(WK_COPY_BYTES, bytes);
     target_drawn();
