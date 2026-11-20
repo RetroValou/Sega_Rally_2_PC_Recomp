@@ -197,10 +197,8 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    models read the inherited bits (the probe can name the mesh); (b) a CORRECTED=1 build with the
    fix, shots against CORRECTED=0 (RMSE, where it shows); (c) the cost on the console (more lamps
    per draw); then docs/issues.md « Corrections ». Traces unchanged (lighting is picture only).
-5. **The fog's reach** (« Ideas » below; owner 2026-11-15: after the short-circuit). Owner, on the
-   console (2026-11-15 evening): the shader's fog guard (d80f007) made it better, **not enough: the
-   reach is still too short**: the same view in the original, the exact build and the
-   console.
+5. ~~The fog's reach~~ solved (owner, 2026-11-20 on the console): study/findings.md
+   « Finished TODO items (2026-11-20) ».
 6. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
    OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
 
@@ -370,13 +368,6 @@ cost draws.
 
 ## Ideas (owner, 2026-11-14; not started)
 
-- **The fog does not reach far enough** (owner, 2026-11-15, on the console): far polygons pop in at
-  the back in their normal colour, then turn white in the fog, then come in little by little; an
-  object appearing at the drawing distance should already be wholly fogged. Leads: our fog end too
-  far (depth against distance, Direct3D 6's fog table converted), a draw path that does not pass
-  the fog when an object first appears (newly frozen, GPU-lit), vitaGL's fog against the PC's, or
-  the original's own behaviour. First: the same view in the original under Wine, our exact build
-  and the console's fast build (fog_start/fog_end of hal_draw_state logged for those draws).
 - ~~**The PS Vita's on-screen keyboard where the game asks for text**~~ (done 2026-11-20, to test on the
   console: docs/game/hle/exe/textentry.md) (owner, 2026-11-15): the
   replay save's name (and any other name entry) cannot be typed on the console, so a replay saved

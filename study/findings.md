@@ -2853,6 +2853,16 @@ the game's code 16.4. The first diagnostics package of 7d244f4 (36159375…) fro
 5. **A console bench** (champ10_1) with an up-to-date bench package: the effect of the check gone
    (run58: −2.7 %), static_vbo removed, the notices.
 
+## Finished TODO items (2026-11-20)
+
+1. ~~The fog's reach on the console~~ **solved** (owner, 2026-11-20, on the console: « OK c'est
+   résolu »). The complaint (2026-11-15): far polygons popping in unfogged, then turning white, then
+   fading in. The shader's fog guard (d80f007) improved it first; the fade tried on 2026-11-20
+   (the fog's end held at 95 % of the scenery's distance) was removed for a fog thicker than the
+   game's: the fog is the game's own in every mode (study/log/2026-11-20.md « Fog: tried and
+   removed »; the race fog is dynamic, ~970 changes in champ10_1). Not measured against the
+   original under Wine: closed on the owner's eye.
+
 ## NEXT — on the console (the owner)
 
 What is on the card: HANDOFF.md « On the card ». Checked by the owner on 2026-11-15: 1, 2, 5.
