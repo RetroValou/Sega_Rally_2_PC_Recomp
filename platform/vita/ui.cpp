@@ -195,7 +195,7 @@ void value_text(int i, char *out, size_t n)
         snprintf(out, n, v ? "%dx" : "Off", v);
     else if (!strcmp(o.key, "mipmaps"))
         snprintf(out, n, "%s", v == 2 ? "Trilinear" : v == 1 ? "Nearest level" : "Off");
-    else if (!strcmp(o.key, "aniso"))
+    else if (!strcmp(o.key, "aniso") || !strcmp(o.key, "draw_adapt"))
         snprintf(out, n, "%s", v ? "On" : "Off");
     else if (!strcmp(o.key, "mip_bias"))
         snprintf(out, n, "%d", v);

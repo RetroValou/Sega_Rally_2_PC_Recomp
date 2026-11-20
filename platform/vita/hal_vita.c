@@ -634,6 +634,11 @@ void gl_host_tex_aniso(int on)
         cw[0] = on ? cw[0] | 2u << 10 : cw[0] & ~(2u << 10);
 }
 
+uint64_t hal_now_us(void)
+{
+    return sceKernelGetSystemTimeWide();
+}
+
 int hal_option(const char *name, int def)
 {
     return sr2_vita_option(name, def);

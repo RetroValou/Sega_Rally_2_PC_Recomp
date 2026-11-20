@@ -38,6 +38,8 @@ const char *hal_pad_name(int i);
 /* a switch of the platform's (the Vita: ux0:data/sr2/port/options.txt `name=0|1`;
  * Linux: the environment's SR2_OPT_<NAME>, upper case), or def */
 int hal_option(const char *name, int def);
+/* a monotonic clock in microseconds (the adaptive draw distance, src/dx6/d3d.c) */
+uint64_t hal_now_us(void);
 
 /* an option's default in a normal build, and in an enhanced one (SR2_ENHANCED:
  * build_vita.py --enhanced, Linux ENHANCED=1; with the fast builds only): the

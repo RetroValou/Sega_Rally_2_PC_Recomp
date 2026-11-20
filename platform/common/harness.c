@@ -313,6 +313,7 @@ static const win32hle_shim clock_shims[] = {
  * <out>/bench.txt at the quit and every 600 frames in the log. */
 extern volatile uint64_t sr2_render_wait_us;    /* platform/gl/gfx_thread.c */
 static FILE *bench_csv;
+extern uint32_t d3d_idle_us;            /* src/dx6/d3d.c */
 static uint64_t b_frame, b_step, b_draw, b_wait, b_harness;
 static uint64_t b_sum[5], b_win[5];
 static uint32_t b_n, b_wn;
@@ -713,7 +714,9 @@ void recomp_enter_watch(uint32_t va, uint32_t caller)
             PHASE(WK_PH_HARNESS);
             on_step();
             PHASE(WK_PH_GAME);
-            b_harness += now_us() - b_step;
+            const uint64_t h = now_us() - b_step;
+            b_harness += h;
+            d3d_idle_us += (uint32_t)h;     /* src/dx6/d3d.c's adaptive distance: not the game's work */
         } else {
             on_step();
         }

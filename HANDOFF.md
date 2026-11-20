@@ -58,8 +58,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   frames): the order file regenerated with every native function by name, the 4 MB guard, d3d.c's
   calls: to separate (owner: keep only the surely hot functions in the hot block). The slim order
   (gen_order.py --slim: 69 natives by perf, 49 lifted/routines by the race probes): run92 156 slow
-  frames against run91's 418 and run89's 135 (performance-facts.md §4r2): kept. Next (owner): the adaptive draw distance (TODO.md « Ideas »), then
-  core 1 (owner: optimise the render thread; TODO.md « owner requests » 4).
+  frames against run91's 418 and run89's 135 (performance-facts.md §4r2): kept.
+  (5) The adaptive draw distance (platform/vita/README.md): champ10_1 enhanced on PC, trace equal
+  with the factor moving 0.8-1.5. `ux0:sr2_diag_enh.vpk` ae52e6ba (enhanced, bench, slim order) on
+  the card: to compare with run90 (enhanced fixed, 763 slow frames) and run92 (classic, 156). Then
+  the release rebuilt with the slim order, then core 1 (owner; TODO.md « owner requests » 4).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding

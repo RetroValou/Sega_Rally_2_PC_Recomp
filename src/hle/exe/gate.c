@@ -107,6 +107,10 @@ static void step(void)                  /* ecx = [esi]; call 0x470fd0 */
     call(sub_00470FD0);
 }
 
+extern int d3d_adapt_on;                /* src/dx6/d3d.c: the adaptive draw distance */
+extern uint32_t d3d_idle_us;
+uint64_t hal_now_us(void);
+
 static uint32_t clock_read(void)        /* ecx = esi; call 0x4287a0 */
 {
     g_ecx = g_esi;
@@ -232,6 +236,7 @@ int sr2_gate_run(void)
         g_eax -= g_edi;
         f_cmp(g_eax, g_ecx);
         if (!(smooth ? (uint64_t)g_eax + debt > g_ecx : g_eax > g_ecx)) {
+            const uint64_t w0 = d3d_adapt_on ? hal_now_us() : 0;
             do {
                 g_eax = clock_read();
                 const uint32_t l = MEM32(g_esi + 0x1C);
@@ -240,6 +245,8 @@ int sr2_gate_run(void)
                 g_edx = imul_f(g_ebx, MEM32(g_esi + 0x24));
                 f_cmp(g_eax, g_edx);
             } while (smooth ? (uint64_t)g_eax + debt <= g_edx : g_eax <= g_edx);
+            if (w0)                     /* the wait is not the frame's work */
+                d3d_idle_us += (uint32_t)(hal_now_us() - w0);
         }
     }
 end:

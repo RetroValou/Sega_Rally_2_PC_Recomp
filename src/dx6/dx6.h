@@ -76,6 +76,9 @@ struct hal_light;                       /* src/hal/hal.h */
 void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int blurred);
 void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
 void d3d_scene_frame(void);
+float d3d_far_factor(void);
+extern int d3d_adapt_on;               /* the adaptive draw distance (d3d.c): what is not work is */
+extern uint32_t d3d_idle_us;            /* added to d3d_idle_us */
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, struct hal_light *out), const void *snap, uint32_t n, int direct);
 void d3d_surface_gone(uint32_t surface);

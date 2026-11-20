@@ -122,22 +122,89 @@ static void mat_run(const void *data)
  * fog's range (table fog, on the depth) and the far plane of the projection the render thread
  * uses go out by the same factor (2026-11-20, owner: the enhanced mode sees farther). The game's
  * own matrix (GetTransform) is kept. */
+static float far_max = -1.0f;           /* draw_far / 100 */
+static float far_cur = -1.0f;           /* the adaptive distance's factor now (far_max without it) */
+static float far_k_max(void)
+{
+    if (far_max < 0.0f) {
+        const int pct = hal_option("draw_far", SR2_ENH(100, 150));
+        far_max = pct > 100 ? (float)pct / 100.0f : 1.0f;
+        far_cur = far_max;
+        if (far_max != 1.0f)
+            fprintf(stderr, "[d3d] draw_far %d %%: the fog's range and the far plane at %g times the game's\n", pct, (double)far_max);
+    }
+    return far_max;
+}
 static float far_k(void)
 {
-    static float k = -1.0f;
-    if (k < 0.0f) {
-        const int pct = hal_option("draw_far", SR2_ENH(100, 150));
-        k = pct > 100 ? (float)pct / 100.0f : 1.0f;
-        if (k != 1.0f)
-            fprintf(stderr, "[d3d] draw_far %d %%: the fog's range and the far plane at %g times the game's\n", pct, (double)k);
+    far_k_max();
+    return far_cur;
+}
+/* the factor the sphere tests use (src/hle/MGameGL/cull.c e30_far): the adaptive distance's */
+float d3d_far_factor(void)
+{
+    return far_k();
+}
+
+/* The adaptive draw distance (owner, 2026-11-20; options draw_adapt, on in the enhanced defaults,
+ * and draw_min, the floor in %, 80 by default: it may go below the game's own). A frame's work is
+ * the time from one present to the next less what is not work: the frame gate's wait for the 60 Hz
+ * line (gate.c) and the bench harness's own (harness.c), both added to d3d_idle_us. It includes a
+ * wait for the render thread, so a core 1 at its limit lowers the distance too. The factor moves
+ * between draw_min and draw_far: down a 5 % notch when a frame's work passed 15.5 ms, up one after
+ * 60 frames under 13.5 ms; at most one notch in 15 frames (the deferred visibility verdicts, made
+ * for one distance, are not used across a change: cull.c vd_same_view). The fog's fade follows it:
+ * the scenery comes and goes in the fog. Picture only (the game's state does not depend on the
+ * distance). Its cost when on: three clock reads a frame; off (Classic, draw_far 100, or
+ * draw_adapt=0): one test a frame. */
+int d3d_adapt_on;                       /* read by gate.c and harness.c before they time anything */
+uint32_t d3d_idle_us;
+static void far_adapt(void)
+{
+    static int on = -1;
+    static float lo;
+    static unsigned since, calm;
+    static uint64_t last;
+    if (on < 0) {
+        on = far_k_max() > 1.0f && hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
+        int m = hal_option("draw_min", 80);
+        lo = (float)(m < 50 ? 50 : m > 100 ? 100 : m) / 100.0f;
+        if (on)
+            fprintf(stderr, "[d3d] the adaptive draw distance: %g to %g times the game's\n", (double)lo, (double)far_max);
+        d3d_adapt_on = on;
     }
-    return k;
+    if (!on)
+        return;
+    const uint64_t now = hal_now_us();
+    const uint64_t span = last ? now - last : 0, idle = d3d_idle_us;
+    last = now, d3d_idle_us = 0;
+    if (!span)
+        return;
+    const uint64_t us = span > idle ? span - idle : 0;
+    since++;
+    calm = us < 13500u ? calm + 1 : 0;
+    if (since < 15 || us > 200000u)     /* a loading frame says nothing of the view */
+        return;
+    float k = far_cur;
+    if (us > 15500u)
+        k -= 0.05f;
+    else if (calm >= 60)
+        k += 0.05f, calm = 0;
+    k = k < lo ? lo : k > far_max ? far_max : k;
+    if (k != far_cur) {
+        far_cur = k;
+        since = 0;
+        static unsigned changes;
+        changes++;
+        if (!(changes & (changes - 1)))
+            fprintf(stderr, "[d3d] the adaptive draw distance: %u changes, now %g\n", changes, (double)k);
+    }
 }
 
 /* draw_far's fade into the fog (2026-11-20, owner: far scenery popped in): in a race the scene
- * list's items are drawn to 75 view units times draw_far (exe 0x452af0's far, MGameGL/cull.c
- * e30_far) while the game's table fog ends at 90 to 135 (×1.5 with draw_far): an item came in
- * half fogged. With draw_far above 100 the fog's end is held at 95 % of that distance in the race's
+ * list's items are drawn to 75 view units times the distance's factor (exe 0x452af0's far,
+ * MGameGL/cull.c e30_far) while the game's table fog ends at 90 to 135: an item came in half
+ * fogged. With draw_far above 100 the fog's end is held at 95 % of that distance in the race's
  * frames (its start scaled with it), so the scenery comes out of the fog instead of appearing.
  * A race's frame: exe 0x452570 ran in it or the frame before (d3d_scene_frame); the menus' and
  * the map's fogs are left as draw_far makes them. */
@@ -180,8 +247,8 @@ static void mat_send(uint32_t type, const float *m)
     mat_job mj;
     mj.type = type;
     memcpy(mj.m, m, sizeof mj.m);
-    if (type == 3 && far_k() != 1.0f)
-        far_plane_out(mj.m, far_k());
+    if (type == 3 && far_k_max() != 1.0f)
+        far_plane_out(mj.m, far_k_max());   /* the far plane at the most: the fog covers what is past the distance */
     hal_gfx_job(mat_run, &mj, sizeof mj);
 }
 
@@ -547,7 +614,7 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
         s->fog_color = rs[34];
         s->fog_start = fbits(rs[36]);
         s->fog_end = fbits(rs[37]);
-        if (rs[35] && far_k() != 1.0f) {        /* table fog: its range out with draw_far */
+        if (rs[35] && far_k_max() != 1.0f) {    /* table fog: its range with draw_far (the adaptive factor) */
             s->fog_start *= far_k(), s->fog_end *= far_k();
             const float cap = 0.95f * FOG_SCENE_FAR * far_k();
             if (race_frame() && s->fog_end > cap) {   /* the scenery comes out of the fog */
@@ -1265,5 +1332,6 @@ void d3d_present(void)
     pending_send();
     WORK_NS(WK_DX6_PRESENT_NS, t_present);
     hal_gfx_present();
+    far_adapt();
     PROF_FRAME();
 }

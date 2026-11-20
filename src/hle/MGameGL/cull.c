@@ -118,10 +118,10 @@ static float e30_far(float far)
         if (pct <= 0)
             pct = 100;
         if (pct != 100)
-            fprintf(stderr, "[hle] MGameGL: the sphere tests' far distances at %d %% (draw_far)\n", pct);
+            fprintf(stderr, "[hle] MGameGL: the sphere tests' far distances at %d %% at most (draw_far)\n", pct);
     }
     if (pct != 100)
-        return (float)(far * ((float)pct / 100.0f));
+        return (float)(far * d3d_far_factor());  /* draw_far's, or the adaptive distance's (src/dx6/d3d.c) */
 #endif
     return far;
 }

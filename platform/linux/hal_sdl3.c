@@ -1,3 +1,4 @@
+#include <time.h>
 /* hal_sdl3.c — src/hal on SDL3 (design D11): the window and the input.
  * Keys are translated to DirectInput scancodes (DIK_*, what the game's
  * MGInput reads); game pads are SDL gamepads, mapped to a DirectInput
@@ -223,6 +224,13 @@ void gl_host_size(int *w, int *h)
 /* pcrecomp PCR-46, in a build with the guest's window (GUEST=-DRECOMP_GUEST_WINDOW=...): the guard
  * past the window, checked once in 600 frames as the PS Vita does (weak: absent otherwise) */
 __attribute__((weak)) uint32_t hle_guest_guard_check(uint32_t w[8]);
+
+uint64_t hal_now_us(void)
+{
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (uint64_t)ts.tv_sec * 1000000u + (uint64_t)ts.tv_nsec / 1000u;
+}
 
 void gl_host_swap(void)
 {

@@ -88,6 +88,8 @@ void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
 /* src/dx6/d3d.c: this frame draws a race's scenery (exe 0x452570, the scene list: races only):
  * draw_far's fog ends before the scenery's draw distance in those frames (the fade into the fog) */
 void d3d_scene_frame(void);
+/* src/dx6/d3d.c: draw_far's factor now (the adaptive draw distance moves it) */
+float d3d_far_factor(void);
 /* src/dx6/d3d.c: the n 32-byte vertices at verts were recoloured (exe
  * 0x4810b0's fades): a frozen mesh stays frozen, its colours sent with its
  * next draw */
