@@ -187,7 +187,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   🔶); every lifetime pattern, static_vbo's included, 0 of 600 frames wrong: static_vbo's cause is
   elsewhere (lit 48-byte stride, layout cache, VRAM full, thread). **Run 2 on the card** (part C:
   static_vbo with the fog attribute, lit 48-byte draws, textures, VRAM nearly full, a heavy frame,
-  drawn on a thread of core 1; seven variants × reference / as it was / the plan): to run, then read.
+  drawn on a thread of core 1; seven variants × reference / as it was / the plan): read, 0 frames
+  wrong everywhere (performance-facts §1b): static_vbo cleared (« What not to re-propose »).
 - `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
 - The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
   port/bench/out_champ10_1/runNN.
@@ -217,9 +218,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   off bits it leaves are read by later draws outside the scenery pass (30 883 lit draws in
   champ10_1, traces/lp_*), and its choice can change by rounding as the lights are re-added
   through the current matrix (2026-11-16, docs/game/hle/MGameGL/lights.md).
-- Frozen meshes in GPU buffers of their own (plan 2b, `static_vbo`): one-frame nonsense polygons on
-  the console (a buffer replaced while the GPU still drew from it; gone with static_vbo=0, owner
-  2026-11-15), for −0.25 ms of core 1 (run32) now that core 1 has 1-2 ms more room: removed.
+- ~~Frozen meshes in GPU buffers of their own (plan 2b, `static_vbo`)~~ **lifted 2026-11-20**: it was
+  removed on 2026-11-15 for one-frame nonsense polygons, but it had been turned off together with
+  merge_draws and vis_defer without the bisect, the polygons stayed after its removal, and they
+  were solved that evening by the crowd's native batch (study/wip.md « Solved »); vita_gpubench
+  runs 1-2 reproduced static_vbo's buffer handling in 14 settings (the port's formats, lit draws,
+  textures, VRAM full, a heavy frame, a thread on core 1): 0 of 600 frames wrong each
+  (performance-facts §1b, §4g). GPU buffers for frozen meshes may be proposed again (§4s (e)).
 - Keying the frozen lit sources by address and size (the « two sizes » ban relaxed): the sources
   are buffers the game refills, they change in probation; +2 frozen draws a frame, removed
   (2026-11-15, performance-facts.md §4f).

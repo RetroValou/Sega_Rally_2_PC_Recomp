@@ -103,7 +103,23 @@ buffer the GPU still reads is not what broke static_vbo** 🔶 (in these pattern
 did not have and the port had: lit draws (48-byte vertices with normals, a sixth attribute),
 the fog attribute, strides changing between draws (vitaGL's vertex layout cache), a render thread
 apart from the game's, VRAM nearly full (60-73 MB free then), merged runs of up to 65 535 vertices.
-Next run: those, one at a time.
+**Run 2 (gpubench_2.txt), part C**: those, one at a time then together, the drawing on a thread
+of core 1 (vitaGL made on the main thread, as the port); each variant its own reference:
+
+| variant (static_vbo as it was / the plan: frames wrong of 600) | ref ms | as it was | the plan |
+|---|--:|--:|--:|
+| run 1's scene (32-byte vertices) | 10.97 | 0, 6.30 ms | 0, 6.32 |
+| 36-byte vertices with a fog attribute (hal_vertex then) | 9.34 | 0, 6.37 | 0, 6.40 |
+| + lit draws (48 bytes, normals, an attribute on and off, a second program) | 9.61 | 0, 6.46 | 0, 6.48 |
+| + textures (one uploaded again every 50 frames) | 9.49 | 0, 6.48 | 0, 6.49 |
+| fog + lit + textures | 9.70 | 0, 6.52 | 0, 6.54 |
+| the same, VRAM nearly full (8.2 MB free) | 9.71 | 0, 6.52 | 0, 6.55 |
+| the same, a heavy frame (96 big meshes, 3 300 buffers made, a 20 000-vertex client run) | 32.36 | 0, 21.54 | 0, 21.63 |
+
+**No pattern breaks vitaGL's buffers** ✅ (in these settings). With the record of 2026-11-15 read again
+(§4g, corrected), static_vbo was very likely not the cause of the console's polygons. And the frame
+with GPU buffers is ~3 ms shorter than its reference here (the reference also waits on glFinish;
+the heavy frame 32.4 → 21.5 ms).
 
 ## 2. Rules that follow ✅ / 🔶
 
@@ -295,6 +311,15 @@ own. On the console it gave one-frame nonsense polygons (year 2's snow and other
 `static_vbo=0`, the owner's test): a buffer replaced or freed while the GPU still read it (vitaGL
 does not wait for the GPU there; the PC's GL driver does, so the PC's shots never showed it).
 Removed (owner): the gain was small and core 1 has had 1-2 ms more room since the check went.
+
+**Corrected 2026-11-20: static_vbo was very likely not the cause.** The polygons went away when
+static_vbo, merge_draws and vis_defer were turned off together; the bisect that was to follow was
+not done, static_vbo was blamed and removed, and the flashes remained (study/wip.md, afternoon).
+They were solved that evening by drawing the standing crowd natively (its 2D quads lived in the
+array [MGameGL+0x12920] that the deferred lighting and the freeze also watch; « Solved », release
+5228bef). The « buffer replaced while the GPU reads it » reading was a deduction, and vitaGL defers
+such frees by 4 frames (buffers.c `mark_as_dirty`). vita_gpubench (§1b) reproduced static_vbo's
+handling in 14 settings: 0 frames wrong in all of them.
 
 
 ## 4h. 56 small Game HLE routines: slower on the console (run67, 2026-11-17) ✅ / ❓
