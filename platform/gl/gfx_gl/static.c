@@ -14,11 +14,15 @@
  *    ~95 frozen meshes, 126-183 KB, of which 64 vertices or more ~20 draws and 60-75 % of the bytes);
  *  - a version is put in a buffer only after `static_age` draws (8): a mesh being faded (a new
  *    version at each draw) never uploads;
- *  - a mesh whose buffer was given up `static_ban` times (2) in a stage keeps its client arrays;
+ *  - a mesh whose buffer is given up again within `static_ban` frames (60) of the last time keeps its
+ *    client arrays for the stage (a churn); one given up now and then is uploaded again (Riviera's
+ *    meshes switch between lit by the GPU and unlit as its lights come and go, a new conversion each
+ *    time, ~0.17 a frame: banning at the second give-up took 117 of its meshes out, run99);
  *  - no buffer deleted while a stage is drawn: a given-up one waits in the graveyard until the
  *    stage's end (gfxgl_static_reset: glFinish, then every buffer deleted). A full graveyard
  *    deletes through vitaGL, which defers the frees of buffers drawn in its last 4 frames;
  *  - `static_vbo=0` (options) turns it all off.
+ * The buffers given up wait in the graveyard until the stage's end: Riviera ~1 000 of them, a few MB.
  * Drawn as gfxgl_draw would: held and sorted with the opaque run when sortable (never merged), a lit
  * opaque one at once, the rest after the run. */
 #ifdef SR2_FAST_INACCURACY
@@ -28,7 +32,8 @@ static struct stat_buf_t {
     uint32_t ver;                               /* the version in the buffers (0: none) */
     uint32_t seen_ver;                          /* the version being counted, and its draws */
     uint16_t seen;
-    uint8_t given_up, banned;
+    uint8_t banned;
+    uint32_t given_frame;                       /* the frame of the last give-up (0: never) */
 } *stat_buf;
 static uint32_t stat_max;
 static GLuint *grave;
@@ -36,11 +41,13 @@ static int ngrave, grave_cap;
 static struct { unsigned long draws, uploads, bytes, given_up, banned, small, young, grave_full, over; } sst;
 
 static int st_min = -1, st_age, st_ban;        /* static_min, static_age, static_ban: read once */
+static uint32_t st_frame = 1;                   /* frames presented (gfxgl_present: static_frame) */
+static void static_frame(void) { st_frame++; }
 static void static_opts(void)
 {
     if (st_min >= 0)
         return;
-    st_min = hal_option("static_min", 64), st_age = hal_option("static_age", 8), st_ban = hal_option("static_ban", 2);
+    st_min = hal_option("static_min", 64), st_age = hal_option("static_age", 8), st_ban = hal_option("static_ban", 60);
 }
 
 static int static_on(void)
@@ -79,8 +86,9 @@ void gfxgl_static_free(int id)
     b->vb = b->ib = 0, b->ver = 0;
     sst.given_up++;
     static_opts();
-    if (++b->given_up >= st_ban && !b->banned)
+    if (b->given_frame && st_frame - b->given_frame <= (uint32_t)st_ban && !b->banned)
         b->banned = 1, sst.banned++;
+    b->given_frame = st_frame;
 }
 
 void gfxgl_static_reset(void)
@@ -133,8 +141,9 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
         stat_max = sr2_gfx_static_max < 2 ? 2 : sr2_gfx_static_max;
         if (!(stat_buf = calloc(stat_max, sizeof *stat_buf)))
             stat_max = 0;
-        fprintf(stderr, "[gfx] frozen meshes with buffers of their own: ids under %u, %d vertices or more, after %d draws, banned "
-                        "after %d given up\n", stat_max, st_min, st_age, st_ban);
+        fprintf(stderr, "[gfx] frozen meshes with buffers of their own: ids under %u, %d vertices or more, after %d draws, kept "
+                        "as client arrays "
+                        "when given up twice within %d frames\n", stat_max, st_min, st_age, st_ban);
     }
     if ((uint32_t)id >= stat_max) {
         sst.over++;
@@ -182,6 +191,7 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
     return 1;
 }
 #else
+static void static_frame(void) {}
 int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
                       const uint16_t *idx, int ni)
 {

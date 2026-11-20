@@ -136,7 +136,7 @@ the render thread, the fix of the crowd's broken polygons; docs/game/hle/exe/gri
 `crowd_verify` (a study check). Added 2026-11-20: `static_vbo` (1: the frozen meshes of
 `static_min` vertices or more, 64, kept in GPU buffers instead of copied by vitaGL at each draw;
 platform/gl/gfx_gl/static.c, performance-facts.md §4s (e)), `static_age` (8 draws unchanged before
-a mesh is uploaded) and `static_ban` (a mesh given up twice in a stage keeps its client arrays). The build flag `--corrected` / `--no-corrected`
+a mesh is uploaded) and `static_ban` (60: a mesh given up twice within that many frames keeps its client arrays for the stage). The build flag `--corrected` / `--no-corrected`
 (scripts/build_vita.py, on by default) holds the original's bug fixes (docs/issues.md
 « Corrections »).
 `catchup` (the catch-up of late frames) is **2, smooth**, by default in the release (since

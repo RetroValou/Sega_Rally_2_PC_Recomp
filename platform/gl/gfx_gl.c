@@ -990,6 +990,7 @@ void gfxgl_write(const uint8_t *rgba)
 
 void gfxgl_present(void)
 {
+    static_frame();                             /* the frozen meshes' buffers: their frame count (static.c) */
     FLUSH_HELD();
     static const float QUAD[] = { -1, -1, 0, 1, 0, 0,  1, -1, 0, 1, 1, 0,  -1, 1, 0, 1, 0, 1,  1, 1, 0, 1, 1, 1 };
     if (!current())

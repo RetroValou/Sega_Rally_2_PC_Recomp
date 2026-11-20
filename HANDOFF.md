@@ -186,7 +186,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - `ux0:sr2_diag.vpk` dd72f873: classic bench, (a)+(b)+(c)+(e) the frozen meshes in GPU buffers
   (static.c, static_min 64): run99 done: **core 1 −0.44 ms a frame, its slow frames 273 → 175, core 0
   −0.16**, no GPU wait added; the trace diverged at step 18569, the RNG first: question #30 (the fast
-  builds' timing dependence) now seen on the console too (performance-facts §4s (e)).
+  builds' timing dependence) now seen on the console too (performance-facts §4s (e)). Riviera
+  gained nothing: its meshes switch layout as its lights come and go and were banned at the second
+  give-up; now banned only on two give-ups within 60 frames (PC: Riviera's draws from buffers +31 %).
 - e2658d80 (kept in build/vita_pkg_keep/sr2_diag_recc_e2658d80.vpk): run98 done, trace
   equal to run97; core 0 −0.12 ms (Riviera 11.47 → 11.35, slow frames 65 → 36), core 1 −0.08,
   vita_bench 1.6 → 1.2 % over 16.67 ms (traces/vita_card_2026-11-20/champ_run98). run97 (1a8d9d36, (a)+(b)) done: trace equal, list −22 % (podium −39 %), slow frames core 0

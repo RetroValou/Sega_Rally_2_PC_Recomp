@@ -805,6 +805,27 @@ the RNG first**: study/questions.md #30, the fast builds' timing-dependent diver
 the PC only; core 1 being faster brought it out on the console. Riviera's figures after that step
 are of a different race.
 
+**Why Riviera did not gain** (owner's question): in run99's sr2.log, Riviera's stage drew 45 166
+times from buffers (~7 a frame) and gave up 235 of its 254 uploads, 117 meshes banned. A count of why
+a kept conversion is made again (PC, temporary, build/tm7_measure.patch, traces/tm7_champ10_1), a
+frame, meshes of 64 vertices or more:
+
+| | new | after a fade | another layout | same |
+|---|--:|--:|--:|--:|
+| race 1 | 0.11 | 0.01 | 0.02 | 0 |
+| race 2 | 0.12 | 0.08 | 0.12 | 0 |
+| race 3 | 0.06 | 0.01 | 0.08 | 0 |
+| Riviera | 0.04 | 0.03 | **0.14** | 0 |
+
+Riviera's meshes switch between lit by the GPU and unlit (another conversion layout) as the town's
+lights come and go: rare (~0.17 a frame), but each a new version, and « banned at the second give-up »
+took the meshes out for the whole stage. Now banned only when given up twice within `static_ban`
+frames (60): on the PC Riviera's stage draws 66 928 times from buffers (51 183 before), 56 meshes
+banned (120); traces and shots equal cn_* (traces/rw3t_champ10_1, arcade_v2, arcade with the render
+thread, rw3f_champ10_1 without), ASan clean (traces/asanx_champ10_1). The buffers given up wait in
+the graveyard until the stage's end (Riviera ~1 000, a few MB of VRAM). Riviera's frames are core 0's
+anyway: core 1's gain reaches them only through the shared L2.
+
 Levers in order (cost, risk): (a) the `lightset` cut from the header when the draw is not device-lit
 (trivial, exact, src/dx6); (b) the header sent as a delta (state, world, viewport jobs on change;
 exact, src/dx6 only); (c) the light snapshot written in place and pointed at on core 1; (d) held draws
