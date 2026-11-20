@@ -1,0 +1,55 @@
+--- a/runtime/win32hle/guest_mem.c
++++ b/runtime/win32hle/guest_mem.c
+@@ -117,11 +117,39 @@
+ }
+ 
+ #ifdef RECOMP_GUEST_WINDOW
++/* PCR-46: a guard of RECOMP_GUEST_GUARD bytes after the window, part of its block but never
++ * handed out (find_gap and find_gap_top stop at SPAN). A guest store a little past an allocation
++ * at the window's top (the game writes past some of its buffers, harmless on Windows: the heap
++ * goes on there) lands in it instead of the host's heap beside the window: on the PS Vita such a
++ * store overwrote the audio mixer's buffer state and crashed it (2026-11-20). Filled with a
++ * pattern; hle_guest_guard_check(w) returns the guest address of the first word changed (w: the
++ * eight words from there), or 0. */
++#ifndef RECOMP_GUEST_GUARD
++#define RECOMP_GUEST_GUARD 0x400000u
++#endif
++#define GUARD_WORD 0x5A5AA5A5u
+ static void mem_init_once(void) {
+     g_host_page = 0x1000;
+-    void *p = aligned_alloc(GRAN, (size_t)SPAN);
++    void *p = aligned_alloc(GRAN, (size_t)SPAN + RECOMP_GUEST_GUARD);
+     if (!p) hle_fatal("cannot allocate the guest's window (%u MB)", (unsigned)(SPAN >> 20));
+     g_mem_base = (ptrdiff_t)p;
++    uint32_t *g = (uint32_t *)((uint8_t *)p + SPAN);
++    for (size_t i = 0; i < RECOMP_GUEST_GUARD / 4; i++)
++        g[i] = GUARD_WORD;
++}
++/* a sample of the guard (one word in 64): cheap enough to call once in a while */
++uint32_t hle_guest_guard_check(uint32_t w[8]) {
++    if (!g_mem_base) return 0;
++    const uint32_t *g = (const uint32_t *)((const uint8_t *)g_mem_base + SPAN);
++    for (size_t i = 0; i < RECOMP_GUEST_GUARD / 4; i += 64)
++        if (g[i] != GUARD_WORD) {
++            size_t j = i;
++            while (j > 0 && j + 64 > i && g[j - 1] != GUARD_WORD) j--;   /* the first changed word of that stretch */
++            for (int k = 0; k < 8; k++)
++                w[k] = j + (size_t)k < RECOMP_GUEST_GUARD / 4 ? g[j + (size_t)k] : 0;
++            return (uint32_t)SPAN + (uint32_t)(j * 4);
++        }
++    return 0;
+ }
+ #else
+ static void mem_init_once(void) {
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -83,6 +83,9 @@
+ /* ---- guest memory (guest_mem.c) ----
+  * Pages: a reservation at va (0: anywhere), zero-filled, 0 on failure. */
+ void     hle_mem_init(void);                            /* map the guest block; idempotent */
++#ifdef RECOMP_GUEST_WINDOW
++uint32_t hle_guest_guard_check(uint32_t w[8]);        /* PCR-46: the guard past the window: the first changed word's guest address, or 0 */
++#endif
+ uint32_t hle_vm_reserve(uint32_t va, uint32_t size);
+ void     hle_vm_release(uint32_t va, uint32_t size);
+ void     hle_vm_zero(uint32_t va, uint32_t size);       /* decommit: reads as zero again */

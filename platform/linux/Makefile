@@ -78,6 +78,10 @@ LIFTOPT ?= -O1
 # the host's own C: -O1 here (the tests' build); the PS Vita's is -O2
 # -fno-strict-aliasing, checked with HOSTOPT='-O2 -fno-strict-aliasing'
 HOSTOPT ?= -O1
+# SAN: a sanitizer for our own code only (the host, the Game HLE, the GL backend), never the lifts:
+# SAN='-fsanitize=address -fno-omit-frame-pointer' (2026-11-20: a heap overwrite on the console)
+SAN ?=
+override HOSTOPT += $(SAN)
 LIFTDEF ?= -DRECOMP_LOOKUP_INLINE   # the dispatch cache read in the lift (pcrecomp PCR-38)
 override LIFTDEF += $(PCR42_DEF)
 # the per-function probes (platform/common/hotprobe.h; scripts/build_hotprobe.py
@@ -140,7 +144,7 @@ $(SDL3)/sdl3.pc:
 	cmake --build $(ROOT)/build/sdl3 && cmake --install $(ROOT)/build/sdl3
 
 $(OUT)/sr2: $(OBJS)
-	$(CC) -rdynamic -o $@ $^ $(LIBS) -ldl
+	$(CC) $(SAN) -rdynamic -o $@ $^ $(LIBS) -ldl
 
 define MODULE
 $(1)_OBJS := $$(patsubst $(GEN)/$(1)/lift/%.c,$(OBJ)/mods/$(1)/%.o,$$(wildcard $(GEN)/$(1)/lift/recomp_*.c))
@@ -152,10 +156,10 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	$(CC) -std=gnu11 $(HOSTOPT) $(FP) $(PCR42_DEF) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) $(HS_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) $(HS_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	@mkdir -p $$(dir $$@)
-	$(CC) -shared -o $$@ $$^ -lm
+	$(CC) $(SAN) -shared -o $$@ $$^ -lm
 endef
 $(foreach m,$(DLLS),$(eval $(call MODULE,$(m))))
 
@@ -186,7 +190,7 @@ $(OBJ)/modules_static.o: $(COMMON)/modules.c Makefile $(RT_H) $(wildcard $(HLE)/
 STATIC_OBJS := $(filter-out $(OBJ)/modules.o,$(OBJS)) $(OBJ)/modules_static.o $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
 static: $(SDL3)/sdl3.pc $(OUT)/sr2_static
 $(OUT)/sr2_static: $(STATIC_OBJS)
-	$(CC) -o $@ $^ $(LIBS)
+	$(CC) $(SAN) -o $@ $^ $(LIBS)
 
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_LIFT_H))
 	@mkdir -p $(dir $@)
@@ -194,7 +198,7 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(if $(GHLE_DEF)$(GATE_DEF),$(GH
 
 $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(HS_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(HS_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 
 $(OBJ)/gate.o: $(ROOT)/src/hle/exe/gate.c $(RT_H) Makefile
 	@mkdir -p $(dir $@)

@@ -40,6 +40,17 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-20 evening, open**: (1) the release crashed once in the audio mixer (a host dsbuf
+  100 KB past the guest's 128 MB window overwritten with MGameGL lighting-like data,
+  traces/vita_card_2026-11-20/release_crash1); fix in place: pcrecomp PCR-46, a 4 MB guard past the
+  window, logged once if touched ([mem] the guest wrote past its window). ASan on our native code
+  (Linux SAN=..., three long scenarios): clean. Next: the window-mode PC build (build/linux_fast_win,
+  GUEST=-DRECOMP_GUEST_WINDOW=0x8000000u, the guard checked in hal_sdl3.c) on champ10_1/arcade_v2/
+  attract; if the guard trips, a gdb watchpoint on that address names the writer. (2) Enhanced:
+  draw_far now also pushes the fog's range and the projection's far plane (src/dx6/d3d.c, race
+  projection 240 → 360; arcade trace equal, shots show farther scenery); classic/enhanced bench
+  packages on the card (sr2_diag.vpk d56bb60a, sr2_diag_enh.vpk 99551214) for the owner's A/B.
+  (3) Owner: the « online » button must do nothing instead of crashing (network not developed): to do.
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding

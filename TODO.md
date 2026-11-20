@@ -204,6 +204,15 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 6. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
    OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
 
+## NEXT — owner requests (2026-11-20 evening)
+
+1. **The « online » menu entry does nothing** instead of crashing (owner: the network is not
+   developed, M7): find the path the entry takes (MainMode → MGNetWk / the lobby), make the press
+   ignored (the item stays, no transition), fast and exact builds alike as a correction or a plain
+   guard; check menus traces unchanged where the entry is not pressed.
+2. **The release crash** (HANDOFF.md « 2026-11-20 evening »): finish the window-mode PC search.
+3. **Classic / Enhanced A/B** on the console, then the start screen (« Ideas »).
+
 ## NEXT — on the console (the owner)
 
 What is on the card: HANDOFF.md « On the card ». Done on 2026-11-15: the cars' colours, the

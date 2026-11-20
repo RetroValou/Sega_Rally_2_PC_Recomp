@@ -220,10 +220,26 @@ void gl_host_size(int *w, int *h)
     SDL_GetWindowSizeInPixels(window, w, h);
 }
 
+/* pcrecomp PCR-46, in a build with the guest's window (GUEST=-DRECOMP_GUEST_WINDOW=...): the guard
+ * past the window, checked once in 600 frames as the PS Vita does (weak: absent otherwise) */
+__attribute__((weak)) uint32_t hle_guest_guard_check(uint32_t w[8]);
+
 void gl_host_swap(void)
 {
     SDL_GL_SwapWindow(window);
     glFinish();
+    static unsigned swaps;
+    static int told;
+    if (hle_guest_guard_check && !told && swaps++ % 600 == 0) {
+        uint32_t w[8];
+        const uint32_t at = hle_guest_guard_check(w);
+        if (at) {
+            told = 1;
+            fprintf(stderr, "[mem] the guest wrote past its window, from guest 0x%08x (frame ~%u): %08x %08x %08x %08x %08x %08x %08x %08x\n",
+                    (unsigned)at, swaps, (unsigned)w[0], (unsigned)w[1], (unsigned)w[2], (unsigned)w[3], (unsigned)w[4],
+                    (unsigned)w[5], (unsigned)w[6], (unsigned)w[7]);
+        }
+    }
 }
 
 void gl_host_render_thread(void)

@@ -12,6 +12,7 @@
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
 #include "gl_host.h"
+uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-46) */
 #include "gfx_gl.h"
 #include "prof.h"
 #include "vita.h"
@@ -445,6 +446,17 @@ static void mem_report(void)
         f[k] = vglMemFree(KIND[k]);
         if (f[k] < low[k])
             low[k] = f[k];
+    }
+    if (presents % 600 == 0) {          /* the guard past the guest's window (pcrecomp PCR-46), once in 10 s */
+        static int told;
+        uint32_t w[8];
+        const uint32_t at = told ? 0 : hle_guest_guard_check(w);
+        if (at) {
+            told = 1;
+            fprintf(stderr, "[mem] the guest wrote past its window, from guest 0x%08x: %08x %08x %08x %08x %08x %08x %08x %08x "
+                    "(the guard took it: no host memory overwritten)\n", (unsigned)at, (unsigned)w[0], (unsigned)w[1],
+                    (unsigned)w[2], (unsigned)w[3], (unsigned)w[4], (unsigned)w[5], (unsigned)w[6], (unsigned)w[7]);
+        }
     }
     if (presents++ % 1800)
         return;

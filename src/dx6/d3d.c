@@ -116,11 +116,54 @@ static void mat_run(const void *data)
     r_ver++;
 }
 
+/* `draw_far` (an enhancement, picture only; 100 %: the game's own): MGameGL's sphere tests draw
+ * the scenery to draw_far % of the game's distances (src/hle/MGameGL/cull.c e30_far); what they
+ * then send would stay in the fog and past the projection's far plane, both the game's. So the
+ * fog's range (table fog, on the depth) and the far plane of the projection the render thread
+ * uses go out by the same factor (2026-11-20, owner: the enhanced mode sees farther). The game's
+ * own matrix (GetTransform) is kept. */
+static float far_k(void)
+{
+    static float k = -1.0f;
+    if (k < 0.0f) {
+        const int pct = hal_option("draw_far", SR2_ENH(100, 150));
+        k = pct > 100 ? (float)pct / 100.0f : 1.0f;
+        if (k != 1.0f)
+            fprintf(stderr, "[d3d] draw_far %d %%: the fog's range and the far plane at %g times the game's\n", pct, (double)k);
+    }
+    return k;
+}
+
+/* a perspective projection (z' = a z + b, w = c z: Direct3D's own form has c = 1) with its far plane
+ * at k times, its near one kept: zn = -b / a, zf = -b / (a - c); a' = c zf' / (zf' - zn), b' = -a' zn.
+ * The game makes two: the menus' (c 1, 0.1 to 1000) and the race's (c 0.906, 0.5 to 240). */
+static void far_plane_out(float *m, float k)
+{
+    const double a = m[10], b = m[14], c = m[11];
+    if (m[15] != 0.0f || !(c > 0.0) || !(a > c) || !(b < 0.0) || m[3] != 0.0f || m[7] != 0.0f) {
+        static int shown;
+        if (shown++ < 2)
+            fprintf(stderr, "[d3d] draw_far: a projection not of the perspective form, its far plane left: "
+                    "%g %g %g %g | %g %g %g %g | %g %g %g %g | %g %g %g %g\n", (double)m[0], (double)m[1], (double)m[2],
+                    (double)m[3], (double)m[4], (double)m[5], (double)m[6], (double)m[7], (double)m[8], (double)m[9],
+                    (double)m[10], (double)m[11], (double)m[12], (double)m[13], (double)m[14], (double)m[15]);
+        return;                                 /* not that form: left as the game made it */
+    }
+    const double zn = -b / a, zf = -b / (a - c), zf2 = zf * (double)k;
+    const double a2 = c * zf2 / (zf2 - zn);
+    m[10] = (float)a2, m[14] = (float)(-a2 * zn);
+    static int shown;
+    if (shown++ < 4)
+        fprintf(stderr, "[d3d] draw_far: a projection's far plane %g -> %g (near %g, w = %g z)\n", zf, zf2, zn, c);
+}
+
 static void mat_send(uint32_t type, const float *m)
 {
     mat_job mj;
     mj.type = type;
     memcpy(mj.m, m, sizeof mj.m);
+    if (type == 3 && far_k() != 1.0f)
+        far_plane_out(mj.m, far_k());
     hal_gfx_job(mat_run, &mj, sizeof mj);
 }
 
@@ -486,6 +529,8 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
         s->fog_color = rs[34];
         s->fog_start = fbits(rs[36]);
         s->fog_end = fbits(rs[37]);
+        if (rs[35] && far_k() != 1.0f)          /* table fog: its range out with draw_far */
+            s->fog_start *= far_k(), s->fog_end *= far_k();
         if (s->fog_end == s->fog_start)
             s->fog_end = s->fog_start + 1;
     }
