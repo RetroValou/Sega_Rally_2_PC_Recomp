@@ -74,6 +74,19 @@ extern uint32_t mod_base, mod_pref, mod_size;  /* platform/common/module_glue.c 
     }
 #endif
 
+/* a native call made without a dispatcher (a function pointer, a module's own helper) put on
+ * the hot probe's shadow stack as the dispatcher's are (below, SR2HP_NATIVE):
+ * HLE_HP_BEGIN(module, va) ... HLE_HP_END() in one block; nothing in other builds */
+#if defined(SR2HP_NATIVE) && !defined(SR2_GAME_HLE_CHECK)
+uint32_t sr2hp_native_push(const char *module, uint32_t va);
+void sr2hp_native_pop(uint32_t depth);
+#define HLE_HP_BEGIN(module, va) const uint32_t hp_d_ = sr2hp_native_push(module, va)
+#define HLE_HP_END() sr2hp_native_pop(hp_d_)
+#else
+#define HLE_HP_BEGIN(module, va) ((void)0)
+#define HLE_HP_END() ((void)0)
+#endif
+
 #ifndef SR2_GAME_HLE_CHECK
 /* a routine names the memory it writes outside the stack before writing it
  * (the check puts it back and compares it); nothing in a normal build */

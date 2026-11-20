@@ -235,6 +235,8 @@ static int gl_method_at(uint32_t va, uint32_t sp)
     if (va == B + 0xFA80u || va == B + 0x3DA0u || va == B + 0xF1D0u || va == B + 0xF160u || va == B + 0xF250u)
         sr2_hle_from_native = 1, sr2_hle_stat("MGameGL", va - B + mod_pref);
 #endif
+    HLE_HP_BEGIN("MGameGL", va - B + mod_pref); /* probe builds: the dev_* helpers on the shadow stack */
+    int done = 1;
     if (va == B + 0xFA80u)
         dev_fa80(sp);
     else if (va == B + 0x3DA0u)
@@ -251,10 +253,11 @@ static int gl_method_at(uint32_t va, uint32_t sp)
         dev_f250(sp);
     else if (va == B + 0x3A80u) {
         g_esp = sp;
-        return hle_3a80();                      /* sr2-patcher's projection (widescreen.c); declines as it does */
+        done = hle_3a80();                      /* sr2-patcher's projection (widescreen.c); declines as it does */
     } else
-        return gl_any_at(va, sp);               /* any other routine of the module (2026-11-18) */
-    return 1;
+        done = gl_any_at(va, sp);               /* any other routine of the module (2026-11-18) */
+    HLE_HP_END();
+    return done;
 }
 
 /* The device's small methods as entries of their own (owner, 2026-11-16: the small lifted methods

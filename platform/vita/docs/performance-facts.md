@@ -609,3 +609,16 @@ probe, ~10 without). Leads, cheapest first:
 3. **scene_list_draw 0x452570's item loop** (+0.39 ms, one call) and the cars' strip_build (+0.27).
 4. **Batching the frozen scenery on core 1** (picture-only, owner's approval): relieves core 1
    most (59 µs a draw); on core 0 only the job's share.
+
+**Seeing inside (2026-11-20, sr2_diag 07a14513, not yet run).** The natives that §4n's own times
+still hid, now on the probe's shadow stack (`HLE_HP_BEGIN`/`HLE_HP_END`, src/hle/hle_dispatch.h,
+probe builds only): inside mesh_draw, `n:MGameGL:0x1000d440` (the mesh's draw from db40), 0x1000c180,
+0x1000cce0 / 0x1000cd30 (the vertex loops) and every MGameGL method reached through gl_method_at
+(the dev_* helpers: 0x1000fa80, f1d0, f160, f250, 3970, 3990, 3da0, 3a80), which strip_build's two
+device calls a node also take; inside scene_list_draw, `n:exe:0x00452af0` and the visibility batch
+`n:MGameGL:0x10003e30` (e30_defer / e30_batch: the verdicts are taken from core 2 in 99 % of frames,
+run76's vis_defer line, so the batch is not expected to be the +0.39 ms). Also seen in run77: three
+chains of lifted callees that appear only in heavy views, ~60 calls a frame each: billboard_draw
+0x45a4e0 → 0x46d560 → 0x46c140 → MGameGL 0x1000f190, crowd_stand_draw 0x456f90 → 0x4812c0
+(together ~0.25 ms a heavy frame). PC check: fast traces and shots equal to cn_* (champ10_1, arcade,
+SALU); the probe build's champ10_1 equal on its second run (the first hit question #30 at 18574).

@@ -76,6 +76,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   with `hp_seconds=2`. **run77 read (§4n): +51 µs of core 0 an extra draw in Riviera = exe natives ~17,
   d3d_draw ~10-15, mesh_draw ~10, lifted ~9; no single routine to rewrite. Next: d3d_draw's
   frozen short path (exact, ~0.5 ms), mesh_draw's inside on the probe, scene_list_draw's loop.**
+  Owner (2026-11-20): points 2 and 3 only. Done first: the probe sees inside mesh_draw, strip_build's
+  device calls and scene_list_draw (§4n « Seeing inside »); package sr2_diag 07a14513
+  (build/vita_pkg_keep/sr2_diag_hotinner_07a14513.vpk) on the card with hp_seconds=2: run78, then
+  rewrite what it shows (windows 207-209 vs 175-176 as in §4n).
 - **Hot probe read (2026-11-19, run75, performance-facts.md §4j)**: Riviera's slow frames are twice
   the draws (~15 µs a draw + ~35 µs a lit mesh on core 0), 72 % of core 0 already in HLE routines,
   the lifted rest 3.6 ms over 314 functions; core 1 15.1 ms there. The podium: both cores ~17 ms,

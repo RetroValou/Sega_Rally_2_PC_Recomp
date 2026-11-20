@@ -209,7 +209,7 @@ static int hle_cd30(void)
  * named by defer_light. 0x1000cce0 is called through its routine (hle_cce0,
  * the lifted function when it declines), the others through their lifted
  * entries. */
-static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void));
+static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void), uint32_t va);
 static int hle_d440(void)
 {
     LP_READ(2);
@@ -221,6 +221,7 @@ static int hle_d440(void)
     const int br = direct ? 0 : (fl & 1u) ? 3 : (fl & 0x80u) ? 2 : 1;
     recomp_func_t lf = 0;
     int (*lnat)(void) = 0;
+    uint32_t lva = 0;                           /* lnat's address, for the probe */
     if (br) {
         const uint32_t t = MEM32(B + 0x12A04u);
         if (br == 3) {                          /* 0x1000c180 writes [0x100128f0]'s block: not over the pointer */
@@ -229,9 +230,9 @@ static int hle_d440(void)
                 return 0;
         }
         if (t == B + 0xCCE0u)
-            lf = sub_1000CCE0, lnat = hle_cce0;
+            lf = sub_1000CCE0, lnat = hle_cce0, lva = 0x1000CCE0u;
         else if (t == B + 0xCD30u)
-            lf = sub_1000CD30, lnat = hle_cd30;
+            lf = sub_1000CD30, lnat = hle_cd30, lva = 0x1000CD30u;
         else
             RECOMP_RESOLVE(t, lf);
         if (!lf)
@@ -271,14 +272,14 @@ static int hle_d440(void)
         MEM32(s) = mesh;
         g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFF8u, g_flag_cf = (uint32_t)(e + 0xFFFFFFF8u < e);
         if (br == 3) {
-            db40_call(s, sub_1000C180, hle_c180);   /* esp back at s (cdecl); its routine without the entry */
+            db40_call(s, sub_1000C180, hle_c180, 0x1000C180u);   /* esp back at s (cdecl); its routine without the entry */
             const uint32_t v = MEM32(B + 0x128F0u);
             MEM32(s) = mesh;
             hle_touch(B + 0x129ACu, 4);
             MEM32(B + 0x129ACu) = v;
             g_eax = v;
         }
-        db40_call(s, lf, lnat);
+        db40_call(s, lf, lnat, lva);
         {                                       /* add esp, 8 */
             const uint32_t a = g_esp;
             g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = 8, g_flag_cf = (uint32_t)(a + 8u < a);
@@ -344,13 +345,20 @@ static int hle_d440(void)
  * 0x1000d440's routine (hle_d440; the lifted function when it declines),
  * without the lifted entry and the module's dispatcher. Writes only the
  * stack. */
-static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void))
+static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void), uint32_t va)
 {
+    (void)va;
     MEM32(s - 4) = RECOMP_RETADDR;
     g_esp = s - 4;
     const uint32_t caller = g_cur_func;
 #ifndef SR2_GAME_HLE_CHECK
-    if (!(native && native()))
+    int done = 0;
+    if (native) {
+        HLE_HP_BEGIN("MGameGL", va);         /* probe builds: its own record (performance-facts §4n) */
+        done = native();
+        HLE_HP_END();
+    }
+    if (!done)
 #else
     (void)native;                               /* checked builds: through the lifted entry (its own check) */
 #endif
@@ -409,7 +417,7 @@ static int hle_db40(void)
     MEM32(s) = mesh;
     g_eax = mesh, g_edx = type;
     g_flag_k = FK_ADD, g_flag_a = e, g_flag_b = 0xFFFFFFF8u, g_flag_cf = (uint32_t)(e + 0xFFFFFFF8u < e);
-    db40_call(s, fn, type == 0xA ? hle_d440 : 0);
+    db40_call(s, fn, type == 0xA ? hle_d440 : 0, 0x1000D440u);
     {                                           /* add esp, 8; mov esp, ebp; pop ebp; ret 8 */
         const uint32_t a = g_esp;
         g_flag_k = FK_ADD, g_flag_a = a, g_flag_b = 8, g_flag_cf = (uint32_t)(a + 8u < a);

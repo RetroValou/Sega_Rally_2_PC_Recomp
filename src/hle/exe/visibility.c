@@ -126,9 +126,15 @@ static int hle_452570(void)
         if (batch == 2 && esi == 0) {         /* every entry before the last in one call (MGameGL's e30_batch) */
             uint32_t cnt;
             int reached;
-            if ((sr2_hle_e30_defer &&
-                 sr2_hle_e30_defer(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) ||
-                sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) {
+            int got;
+            {
+                HLE_HP_BEGIN("MGameGL", 0x10003E30u);  /* probe builds: the batch's own record (performance-facts §4n) */
+                got = (sr2_hle_e30_defer &&
+                       sr2_hle_e30_defer(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) ||
+                      sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0;
+                HLE_HP_END();
+            }
+            if (got) {
                 reached_any = reached, ebx = cnt;
                 esi = last, edi = 0x18u * last;
                 ecx = MEM32(list + 4) + edi;
@@ -155,7 +161,13 @@ static int hle_452570(void)
             MEM32(fp - 4) = esi;                /* push esi; call 0x452af0 */
             MEM32(fp - 8) = RECOMP_RETADDR;
             g_esp = fp - 8, g_ecx = ecx, g_eax = eax, g_ebx = ebx, g_esi = esi, g_edi = edi, g_ebp = list, g_edx = edx;
-            if (!hle_452af0()) {
+            int done;
+            {
+                HLE_HP_BEGIN("exe", 0x00452AF0u);
+                done = hle_452af0();
+                HLE_HP_END();
+            }
+            if (!done) {
                 g_esp = fp - 4;
                 call_atn(fp - 4, 0x00452AF0u, sub_00452AF0);
             }
