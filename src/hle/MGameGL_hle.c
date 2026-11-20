@@ -22,6 +22,7 @@
 #include "MGameGL/faces.c"
 #include "MGameGL/widescreen.c"
 #include "MGameGL/device.c"
+#include "MGameGL/device2.c"
 #include "MGameGL/lights.c"
 #include "MGameGL/writers.c"
 

@@ -34,6 +34,7 @@
 #include "exe/terrain.c"
 #include "exe/matrix.c"
 #include "exe/visibility.c"
+#include "exe/scene.c"
 #include "exe/bg.c"
 #include "exe/crt.c"
 #include "exe/grid.c"
@@ -56,6 +57,8 @@
 #include "exe/wheelfx.c"
 #include "exe/secwalk.c"
 #include "exe/carparts.c"
+#include "exe/cardraws.c"
+#include "exe/careffects.c"
 #include "exe/hud.c"
 #ifndef SR2_GAME_HLE_CHECK
 #include "exe/textentry.c"

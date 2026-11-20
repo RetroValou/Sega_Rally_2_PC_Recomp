@@ -19,7 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-11-18)
+## State (2026-11-20)
 
 | Milestone | State |
 |---|---|
@@ -40,60 +40,26 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- **2026-11-20 evening, open**: (1) the release crashed once in the audio mixer (a host dsbuf
-  100 KB past the guest's 128 MB window overwritten with MGameGL lighting-like data,
-  traces/vita_card_2026-11-20/release_crash1); fix in place: pcrecomp PCR-46, a 4 MB guard past the
-  window, logged once if touched ([mem] the guest wrote past its window). ASan on our native code
-  (Linux SAN=..., three long scenarios): clean. Next: the window-mode PC build (build/linux_fast_win,
-  GUEST=-DRECOMP_GUEST_WINDOW=0x8000000u, the guard checked in hal_sdl3.c) on champ10_1/arcade_v2/
-  attract; if the guard trips, a gdb watchpoint on that address names the writer. (2) Enhanced:
-  draw_far now also pushes the fog's range and the projection's far plane (src/dx6/d3d.c, race
-  projection 240 → 360; arcade trace equal, shots show farther scenery); classic/enhanced bench
-  packages on the card (sr2_diag.vpk d56bb60a, sr2_diag_enh.vpk 99551214) for the owner's A/B.
-  (3) Owner: the « online » button must do nothing instead of crashing (network not developed): to do.
-  (4) The release's start screen (Classic / Enhanced / Enhanced options, platform/vita/README.md):
-  `ux0:sr2.vpk` 989f888f on the card. Enhanced's fog fades the scenery in (d3d.c, race frames
-  marked by exe 0x452570). A/B on the console: run90 enhanced vs run91 classic (same build): +0.24 ms,
-  Riviera heavy +0.9, slow frames 393 → 763. run91 (classic) slower than run89 (113 → 393 slow
-  frames): the order file regenerated with every native function by name, the 4 MB guard, d3d.c's
-  calls: to separate (owner: keep only the surely hot functions in the hot block). The slim order
-  (gen_order.py --slim: 69 natives by perf, 49 lifted/routines by the race probes): run92 156 slow
-  frames against run91's 418 and run89's 135 (performance-facts.md §4r2): kept.
-  (5) The adaptive draw distance (platform/vita/README.md): champ10_1 enhanced on PC, trace equal
-  with the factor moving 0.8-1.5. `ux0:sr2_diag_enh.vpk` ae52e6ba (enhanced, bench, slim order) on
-  the card: to compare with run90 (enhanced fixed, 763 slow frames) and run92 (classic, 156). Then
-  the release rebuilt with the slim order, then core 1 (owner; TODO.md « owner requests » 4).
-  run93 (enhanced + adaptive, trace equal): frames over 16.67 ms 529 against run90's 785 (enhanced
-  fixed) and run92's 156 (classic); Riviera 173 → 68, podium 555 → 399; core 1 922 → 741.
-  (6) The fog is the game's again everywhere (owner): the fade tied to draw_far made it thicker than
-  the game's. The game's race fog is dynamic (PC log, 2026-11-20): its colour changes every few frames
-  (champ10_1: ~970 changes), its range per course and phase (start 1-80, end 120-342).
-  On the card (game's fog, slim order): `ux0:sr2.vpk` ffde40d3 (release, start menu),
-  `ux0:sr2_diag_enh.vpk` 38e1bd2f (enhanced bench, adaptive distance).
-  (7) The adaptive detail weighted over course_lod, draw_far and lod_far, floor 80 % for all
-  (platform/vita/README.md): champ10_1 enhanced (PC) trace equal. Menu without help text, font 72 %.
-  (8) Owner: the enhanced defaults draw_far and view_far 130 %, course_lod and lod_far 150 %
-  (were 150/200/200/150); the detail drops faster (up to 0.2 of pressure a frame, 3 frames apart); the start screen sets them by tens. A graphics.txt already written keeps its
-  values: Triangle in « Enhanced options » restores the defaults. On the card: `ux0:sr2.vpk` aae08f9c,
-  `ux0:sr2_diag_enh.vpk` 1fefb5f5 (these defaults, the faster drop).
-  run94 (that bench): 325 frames over 16.67 ms (run93 529, run90 785, classic run92 156); the rest of
-  the races at classic's level, the podium 235 with the detail at its floor (performance-facts.md §4r3).
-  `ux0:sr2.vpk` df09785c (the « Triangle: reset » line).
-  (9) The PS Vita's keyboard for the game's text fields (owner): exe 0x47ecd0 (the input object's
-  +0x48, the typed character, asked only by text fields: ReplayGallery's replay name) tells the
-  platform and declines ([[outside]], docs/game/hle/exe/textentry.md); platform/vita/ime.c opens
-  sceImeDialog, types the text as DirectInput keys then RETURN, hides the pad meanwhile. PC menus
-  trace and shots equal. Untested on the console.
-  (10) Core 1, exact by construction (owner: « pistes 1 et 2 »): the GPU light made once per light
-  generation and its uniforms sent again only when its stamp changes (was: to_gpu and 5 memcmp of
-  1 280 bytes a lit draw); hal_vertex 32 bytes in the fast builds (no fog field: the shaders make it,
-  every fast vertex carried 0). PC arcade and champ10_1: traces equal, shots identical to the fast
-  references (p13f_*). To measure on the console against run92.
-  (11) Piste 3: copy_fields copies the GPU-lit normals and makes uv_inside's verdict in its own
-  pass (the source read once). PC: arcade trace and 5/5 shots equal; champ10_1 equal and 6/6 on a
-  second run (the first, run beside arcade, left the reference over steps 18 575-19 265 and came
-  back: study/questions.md). On the card: sr2_diag.vpk b68bcc2b (pistes 1-2, run95 to do),
-  sr2.vpk bbc6a60f (release with the keyboard and pistes 1-2).
+- **2026-11-20 evening** (detail: study/log/2026-11-20.md):
+  - **Release crash** (audio mixer, a host buffer past the guest window overwritten): pcrecomp PCR-46
+    guard (4 MB past the window, logged once). ASan clean. Open: the window-mode PC build
+    (build/linux_fast_win) on long scenarios to catch a writer past the window.
+  - **Hot code placement**: the slim order (gen_order.py --slim, 69 natives + 49 lifted) kept: run92
+    156 frames over 16.67 ms, run91 (wide) 418, run89 135 (performance-facts.md §4r2).
+  - **Release start screen** (Classic / Enhanced / Enhanced options, platform/vita/README.md);
+    enhanced defaults draw_far and view_far 130 %, course_lod and lod_far 150 %; the **adaptive
+    detail** (course_lod, then draw_far, then lod_far down to 80 %, fast drop, slow rise): run94
+    enhanced 325 frames over (run90 fixed 785, classic run92 156), the podium 235 at the floor (§4r3).
+    **The fog is the game's in every mode** (a fade tied to draw_far was tried and removed).
+  - **The PS Vita's keyboard for text fields**: exe 0x47ecd0 ([[outside]], declines) +
+    platform/vita/ime.c (docs/game/hle/exe/textentry.md). PC menus equal; untested on the console.
+  - **Core 1, exact**: the GPU light once per generation (piste 1), 32-byte hal_vertex in fast
+    builds (piste 2), normals and uv verdict in the copy pass (piste 3). PC traces and shots equal.
+    To measure: run95 (pistes 1-2, sr2_diag b68bcc2b) and the piste 3 package (b12ad4dd, built).
+  - **Cleanup**: carparts.c split (cardraws.c, careffects.c), visibility.c (scene.c), MGameGL
+    device.c (device2.c), d3d.c (d3d/detail.c): includes only, the same translation units.
+  - Open (owner): the « online » entry must do nothing (TODO « owner requests » 1); core 1 next
+    pistes (TODO 4); the podium's lifted code (wide2d, Champagn, Record).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding
@@ -193,14 +159,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- `ux0:sr2_diag.vpk` **73acbea1**: the **hot probe** (f42a34d's code), installed and run 2026-11-19:
-  run75 + its hotprobe.txt read (performance-facts.md §4j). run74 before it was lot 1's bench package
-  again (the probe not yet installed: a repeat of run73, +0.5 %). The bench package of lot 1 (519a650a)
-  is kept in build/vita_pkg_keep/. `ux0:data/sr2/port/hle_skip.txt` and options.txt (`#hle_skip_set=4`)
-  stay for the sets 4-7 on a bench package.
-- `ux0:sr2.vpk` b1e4ec95: the release (fast, cf11ffc, 2026-11-15).
-- The bench's results fetched so far: traces/vita_card_2026-11-15, -15b, -16, -17, -18 (run68-73), -19 (run74, run75 + hotprobe_run75.txt).
-  On the card: port/bench/out_champ10_1/runNN.
+- `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
+- `ux0:sr2_diag.vpk` b68bcc2b: classic bench, pistes 1-2 (run95 to do); the piste 3 one, b12ad4dd,
+  in build/vita_pkg_keep/ (sr2_diag_p3_b12ad4dd.vpk), not yet copied.
+- `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
+- The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
+  port/bench/out_champ10_1/runNN.
 
 ## What not to re-propose
 

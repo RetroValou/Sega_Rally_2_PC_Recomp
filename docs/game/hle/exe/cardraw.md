@@ -101,7 +101,7 @@ calls them without the lifted entry.
 ## The parts (exe 0x44c320, 0x443720, 0x46ce90, 0x46cf70; 0x44c380 read only)
 
 What they compute ✅ (capstone listing of the patched exe, 2026-11-17); the shims in
-src/hle/exe/carparts.c make the same calls in the same order with the registers and the stack as
+src/hle/exe/carparts.c, cardraws.c and careffects.c make the same calls in the same order with the registers and the stack as
 the lifted code sets them.
 
 - **`exe:0x46ce90`** (ecx the renderer; node, m) thiscall `ret 8`: 0x46cdd0 (this; node), the
@@ -169,7 +169,7 @@ opponents'. The race block is `rb = [0x50b108]`.
 7. **Back**: MGameGL's +0x98 twice (pop); with F (or G) the kept rb+0x10 and +0x14 back through
    +0x24 and +0x28; the light manager's +0x24 and +0x18 (1); MGameGL's +0x3c (0).
 
-The shims (src/hle/exe/carparts.c) make every call with the registers and stack as the lifted
+The shims (src/hle/exe/carparts.c, cardraws.c, careffects.c) make every call with the registers and stack as the lifted
 code sets them; the x87 window by the runtime's own push and pop (fild's shadow kept).
 
 **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/cdc_*): both 0 differ. `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/cdf_*). Since then their callees (0x4436b0, 0x44beb0, 0x44c320, 0x44c3f0, the vector helpers) run inside their native run, unchecked there (src/hle/README.md); their own checks above stand.
@@ -204,7 +204,7 @@ model's node list, each facing the camera.
   0x4956c0. The size from r and d (clamped by the floats at 0x4d03e4, 0x4d03ec, 0x4d03f0, 0x4d03f4,
   by the race block's +0x54); the sprite's texture and colours from the tables at 0x4d0284 (0x20
   bytes per E+0x24) and 0x553548; its alpha = ftol(the car's +4 () × d-scaled × two constants)
-  (0x488630) << 24; its centre through MGameGL's +0xe8; queued by the renderer's 0x46d560. ✅ Read whole 2026-11-20 and native since (src/hle/exe/carparts.c
+  (0x488630) << 24; its centre through MGameGL's +0xe8; queued by the renderer's 0x46d560. ✅ Read whole 2026-11-20 and native since (src/hle/exe/careffects.c
   hle_485920): kind 2 first measures the quad's four edges (the shortest kept in a frame slot,
   read by nothing; 0x46b580's root leaves xmm0 lane 0 and [0x5085c4]), the size s = r × [0x4d03e4]
   raised to [0x4d03ec], × d, lowered to [0x4d03f0]; the fade 2 (d − [0x4953b0]) or, in the race

@@ -123,7 +123,7 @@ trackside banners are layers drawn in one plane (background, then text), and the
 is what draws them right. Skipped (a test, fast build), arcade's s11000 differed in 16 633 pixels
 on the banners (traces/nos_arcade), the traces equal. Kept.
 
-**The shim** (src/hle/exe/visibility.c `hle_47bed0`): the calls as the lifted code makes
+**The shim** (src/hle/exe/scene.c `hle_47bed0`): the calls as the lifted code makes
 them; the sort natively on a copy of the keys and entries (`bed0_sort`, the same
 exchange, so the same order), written back with the frame's swap slot as its last swap
 left it; the loop's registers as it ends.
@@ -163,7 +163,7 @@ material (the batch flushed between materials: the alpha-blended or sorted piece
 12 ordered buckets (a draw order by layer). The hot probe's draw note (traces/hd_champ10_1):
 14.8 % of champ10_1's draws, 51 % of them from the frozen scenery.
 
-**The shim** (src/hle/exe/visibility.c `hle_47b610`): the lists walked natively, every
+**The shim** (src/hle/exe/scene.c `hle_47b610`): the lists walked natively, every
 method and both callees (0x47b810, 0x47b7a0) called as the lifted code calls them, with its
 registers at each call; dec's flags with the carry kept.
 
@@ -181,7 +181,7 @@ is not above `[[0x50afdc]+0x4c]` (unsigned), the next entry of the list at 0x54e
 test) on it; passed, the entry's +0 = the node, the count + 1. Then the node's
 children (+0x60) the same way. Flags of `test edi, edi` (zero) at the end.
 
-**The shim** (src/hle/exe/visibility.c `hle_47c050`): the recursion natively (each
+**The shim** (src/hle/exe/scene.c `hle_47c050`): the recursion natively (each
 level's frame written as the lifted code's), the two methods by MGameGL's routines
 (`sr2_hle_gl_method_at`) when they are those, else through their calls.
 

@@ -9,7 +9,7 @@ vtable is the one at 0x100111f0 (its +0x108 is 0x10003f40). The matrix stack: it
 
 All SSE single precision: a scalar broadcast (movss, shufps 0) times a row (mulps), sums (addps)
 in the order given, each operation rounded to float; xmm registers, eax, ecx and the flags left as
-the lifted code leaves them (the shims, src/hle/MGameGL/device.c).
+the lifted code leaves them (the shims, src/hle/MGameGL/device.c and device2.c).
 
 | Method | Address | Computes ✅ (listing) |
 |---|---|---|
