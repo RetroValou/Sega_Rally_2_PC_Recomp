@@ -71,6 +71,40 @@ Second-hand (rule 12: leads until measured here); what our own measures say is i
 | a 16 KB hash: 64-bit FNV-like / four NEON 32-bit lanes | warm 75.6 / **37.6** µs; cold 195 / **125** µs | hashes in NEON 32-bit lanes |
 | **core 0's work while core 1 streams 8 MB** / stays in 256 KB | **+46 %** / +2.7 % | the shared L2: core 1's large transfers slow core 0 |
 
+## 1b. vitaGL and the GPU, measured apart from the game (vita_gpubench run 1, 2026-11-20) ✅
+
+study/vita_gpubench with the port's vitaGL, settings, clocks and core 1 (traces/vita_card_2026-11-20/
+gpubench_1.txt). **B, a draw's cost on the drawing thread**, 32-byte vertices, 16-bit indices:
+
+| a draw | client arrays (the port) | GPU buffers | GPU time after (glFinish), client / buffers |
+|---|--:|--:|--:|
+| 81 vertices (2.5 KB) + 384 indices, ×200 | 12.9 µs | 4.1 µs | 2.78 / 3.37 ms |
+| 289 vertices (9 KB) + 1 536 indices, ×200 | 43.4 µs | 4.1 µs | 7.99 / 8.48 ms |
+| 1 089 vertices (34 KB) + 6 144 indices, ×40 | 164.0 µs | 4.6 µs | 6.34 / 7.49 ms |
+| 4 225 vertices (132 KB) + 24 576 indices, ×40 | 639.2 µs | 4.6 µs | 10.44 / 11.38 ms |
+
+- **vitaGL's copy of client arrays costs ~3.5 µs a KB** (vertices + indices; 2.7 µs at 2.5 KB) on
+  core 1, about three times a memcpy (§1: ~1 µs a KB): it writes into uncached memory. A draw
+  from GPU buffers costs ~4-4.6 µs whatever its size.
+- With the port's 230-335 KB a frame given to vitaGL (§4s: 200-300 KB of vertices, 26-39 KB of
+  indices), **vitaGL's copies would be ~0.8-1.2 ms of core 1 a frame** 🔶 (this rate, not measured
+  in the game); the frozen meshes' share (111-152 KB of vertices and their indices) ~0.4-0.6 ms.
+- The GPU is not lightened: its time after the draws is the same or 0.5-1 ms more with buffers
+  (with client arrays part of the GPU's work overlaps the slow submission; not separated).
+
+**A, buffer lifetimes**: the same 600 frames drawn seven ways, each frame read back three frames
+later (vitaGL does not wait for a target not in use) and compared with client arrays + glFinish:
+**0 of 600 frames differ in every mode**, the control (client arrays pipelined) included, and:
+static_vbo as it was (824 buffers made, 776 deleted at once), glBufferData again on the same
+buffer, a new buffer every frame deleted right after its draw (28 800), the plan (none deleted
+while drawing), and an attribute left on a deleted buffer. **vitaGL's deferred frees
+(`mark_as_dirty` within FRAME_PURGE_FREQ 4 frames, buffers.c) hold: deleting or replacing a
+buffer the GPU still reads is not what broke static_vbo** 🔶 (in these patterns). What the bench
+did not have and the port had: lit draws (48-byte vertices with normals, a sixth attribute),
+the fog attribute, strides changing between draws (vitaGL's vertex layout cache), a render thread
+apart from the game's, VRAM nearly full (60-73 MB free then), merged runs of up to 65 535 vertices.
+Next run: those, one at a time.
+
 ## 2. Rules that follow ✅ / 🔶
 
 - **Large memory traffic on any core costs core 0** (§1: +46 %). Lightening core 1's big transfers
