@@ -41,6 +41,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - **2026-11-20 evening** (detail: study/log/2026-11-20.md):
+  - **The data between the cores, counted** (PC, fast build, temporary `SR2_TM` instrumentation kept
+    as build/tm2_measure.patch; performance-facts.md §4s): draw headers 1/3-1/2 of the command list
+    (36-86 KB a frame), their 56 B lightset unused in 99-100 % of draws, viewport never changing;
+    core 1 copies the held vertices again (36-88 KB a frame); vitaGL 200-300 KB a frame. Light
+    snapshots small on the PC, their lights changing mesh to mesh (no dedup lever); textures no lever.
+    Levers (a)-(e) in TODO « owner requests » 4.
   - **Release crash** (audio mixer, a host buffer past the guest window overwritten): pcrecomp PCR-46
     guard (4 MB past the window, logged once). ASan clean. Open: the window-mode PC build
     (build/linux_fast_win) on long scenarios to catch a writer past the window.

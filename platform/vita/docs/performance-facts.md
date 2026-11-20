@@ -556,6 +556,71 @@ A small gain on core 1 (-0.10 ms whole run, -0.15 at the podium, -0.25 ms of « 
 heaviest windows); core 0 within its noise (±0.05-0.1 ms between runs of one build). Piste 3 (the
 normals and the uv verdict in the copy's pass): sr2_diag cc12e4ad, run96.
 
+## 4s. What moves between the cores, byte by byte (PC, 2026-11-20) ✅ / 🔶
+
+The data flow read in the code (d3d.c, freeze.c, defer_light.c, gfx_thread.c, gfx_gl.c, batch.c,
+lighting_defer.c), then counted by a temporary instrumentation (`SR2_TM=1`, not committed; the patch
+in build/tm2_measure.patch): fast build (FAST=1 GAMEHLE=1, build/linux_tm), arcade, arcade_v2 and
+champ10_1 under run.py --target recomp (traces/tm2_*, 146 / 209 / 223 s). Means a frame over the
+windows of 60 frames with more than 60 draws; max in brackets. **The PC at 640x480, classic
+detail: the console draws more in its heavy views (§3), so the bytes there are higher; the shares
+hold.** champ10_1's phases by frame (≈ step): race 1 2 000-7 000, Riviera 16 000-22 000, podium
+22 000-24 000.
+
+**Who carries what.** Core 0 records each draw into the frame's command list (one hand-over a frame
+at Present, double list, no added latency); core 1 runs it (draw_run, the batch, vitaGL); vitaGL
+copies the client arrays into its uncached pool. A frozen draw is a header alone; its vertices go
+`cv` (the kept conversion) → `held_v` (gfxgl_draw's copy) → vitaGL's pool. A lit mesh's light
+snapshot is copied three times: guest → light_snapshot's buffer → the list → `lcur.snap` (core 1).
+
+| a frame | arcade | arcade_v2 | champ race 1 | Riviera | podium |
+|---|--:|--:|--:|--:|--:|
+| draws (3D / 2D) | 120 (109/11) | 135 (115/20) | 143 (126/18) | 122 (109/13) | 289 (153/136) |
+| draws sent as a header alone | 99 | 97 | 102 | 82 | 67 |
+| **list: draw headers** | **35.6 KB** [68.5] | **40.3** [164] | **42.7** [67.7] | **36.4** [62.3] | **86.0** [129] |
+| list: vertices and indices | 51.9 [155] | 55.5 [151] | 70.3 [141] | 76.8 [168] | 59.6 [103] |
+| list: light snapshots | 5.5 [21] | 10.1 [61] | 15.0 [37] | 23.9 [60] | 8.8 [22] |
+| list: native draws' payload (gen) | 4.6 | 4.5 | 1.9 | 21.1 | 10.7 |
+| list: textures / target writes | 1.2 / 0 | 1.2 / 0 | 1.3 / 0 | 1.0 / 0 | 2.7 / 0 |
+| header's `lightset` (56 B) unused | 99 % (6.5 KB) | 99 % (7.3) | 99 % (7.8) | 99 % (6.6) | 100 % (15.8) |
+| same as the draw before: world (3D) / state / viewport / all three | 47 / 74 / 100 / 36 % | 49 / 75 / 100 / 40 % | 57 / 75 / 100 / 47 % | 51 / 68 / 100 / 36 % | 45 / 88 / 100 / 63 % |
+| light snapshots (B each, point lights) | 20 (278, 0.4) | 27 (388, 2.1) | 55 (281, 0.5) | 62 (394, 2.2) | 35 (261, 0.1) |
+| … lights / per-mesh part the same as the snapshot before | 21 / 43 % | 23 / 46 % | 10 / 71 % | 22 / 69 % | 11 / 37 % |
+| core 1: kept conversions drawn | 138 KB | 142 | 143 | 111 | 121 |
+| **core 1: copied into held_v** | **88** [176] | **74** [187] | **80** [267] | **36** [91] | **42** [136] |
+| core 1: merge copies (not in place) | 0 | 0.5 | 4.4 | 1.3 | 17.9 |
+| core 1: held_draw structs sorted | 16.7 KB | 15.8 | 13.8 | 8.2 | 16.9 |
+| **vitaGL's copies: vertices / indices** | **204** [417] / 28 | **210** [410] / 27 | **296** [443] / 39 | **239** [396] / 26 | **227** [445] / 26 |
+
+What it says:
+1. **The draw headers are a third to more than half of the command list** (296 B each, 312 with the
+   job's own 16): 36-43 KB a race frame, 86 KB at the podium. Of them, the 56 B `lightset` header is
+   unused in 99-100 % of the draws (it serves only the device-lit FVF 0x112, arcade's marshal):
+   6.5-16 KB a frame for nothing. The viewport (vx..clip, tw, th: 40 B) never changed between two
+   draws; the state (56 B) is the previous draw's in 68-88 %, the world (64 B) in 45-57 % of the 3D
+   draws. 🔶 A record of ~40 B plus each part only when it changed would carry ~70 % fewer header
+   bytes (36 → ~11 KB in Riviera, 86 → ~25 KB at the podium), exact by construction.
+2. **Core 1 copies every held draw's vertices once more** (`gfxgl_draw`: `cv` → `held_v`), 36-88 KB a
+   frame on average, up to 267-418 KB; the merges themselves are nearly all in place. 🔶 Held draws
+   that point at their source (the kept conversion, freed only after the flush) remove it.
+3. **vitaGL copies 200-300 KB of vertices a frame** (max ~525 KB), half of them the frozen meshes'
+   kept conversions (111-152 KB): the L1 lever (the frozen meshes in GPU buffers, frees deferred,
+   §4g's bug) is still the largest one.
+4. **The light snapshots are small on the PC** (5-24 KB a frame, 0.1-2.2 point lights on): their
+   lights change from one mesh to the next (the same in 10-23 %), so sending the lights only on a
+   change is not a lever; writing the snapshot in place and pointing at it on core 1 saves two copies
+   of ~5-24 KB. To read again on the console, where Riviera has up to 72 lights on (§4).
+5. **Textures and target writes are not a lever in play**: ~1-3 KB a frame on average (the peaks are
+   the loads); the target is never written in these scenarios (the native .bg).
+6. Small: the sort moves 8-17 KB of 200-byte `held_draw` structs (a key array would do); both cores
+   memset and fill a 160-byte hal_draw_state a draw to keep 56 B of it.
+
+Levers in order (cost, risk): (a) the `lightset` cut from the header when the draw is not device-lit
+(trivial, exact, src/dx6); (b) the header sent as a delta (state, world, viewport jobs on change;
+exact, src/dx6 only); (c) the light snapshot written in place and pointed at on core 1; (d) held draws
+by pointer (platform/gl: the owner's go-ahead for render-side work); (e) L1. Each to be measured on the
+console (a bench against run95/run96), the PC's counts are a proxy.
+
 ## 4k. What the heavy views draw more of, and what the HLE still calls lifted (2026-11-19) ✅
 
 Read on the PC (draw counts and calls are the game's, the same in lockstep on the console:

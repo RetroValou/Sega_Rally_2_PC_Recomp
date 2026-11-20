@@ -220,6 +220,11 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    levers (« The PS Vita's speed » 6, the L2 notes: frozen meshes in GPU buffers with deferred frees,
    converted vertices straight to GPU memory, a smaller command list). Render-side work: with the
    owner's go-ahead (memory: no rendering changes without approval).
+   **The data between the cores counted (2026-11-20, performance-facts.md §4s)**, levers in order:
+   (a) the header's unused 56 B lightset cut (99-100 % of draws, 6.5-16 KB a frame); (b) the draw
+   header as a delta (viewport never changes, state/world often repeat: ~-70 % of 36-86 KB);
+   (c) the light snapshot written in place and pointed at on core 1; (d) held draws by pointer
+   (core 1's cv → held_v copy, 36-88 KB a frame; platform/gl: owner's go-ahead); (e) L1.
 
 ## NEXT — on the console (the owner)
 
