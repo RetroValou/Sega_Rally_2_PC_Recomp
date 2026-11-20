@@ -179,12 +179,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card
 
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
-  **Ready, not yet on the card** (the card was not mounted): release 027210c8 (48aa6b0,
+  **Now on the card as ux0:sr2.vpk** (replacing bbc6a60f): release 027210c8 (48aa6b0,
   build/vita_pkg/sr2.vpk = build/vita_pkg_keep/sr2_vbo_027210c8.vpk) with (a)+(b)+(c)+(e): the draw
   records, the light snapshot in place, the frozen meshes in GPU buffers (`static_vbo=0` turns the
   last off). bbc6a60f kept as build/vita_pkg_keep/sr2_p12_bbc6a60f.vpk.
 - `ux0:sr2_diag.vpk` dd72f873: classic bench, (a)+(b)+(c)+(e) the frozen meshes in GPU buffers
-  (static.c, static_min 64): **run99 to do** against run98; `static_vbo=0` in options.txt turns it off.
+  (static.c, static_min 64): run99 done: **core 1 −0.44 ms a frame, its slow frames 273 → 175, core 0
+  −0.16**, no GPU wait added; the trace diverged at step 18569, the RNG first: question #30 (the fast
+  builds' timing dependence) now seen on the console too (performance-facts §4s (e)).
 - e2658d80 (kept in build/vita_pkg_keep/sr2_diag_recc_e2658d80.vpk): run98 done, trace
   equal to run97; core 0 −0.12 ms (Riviera 11.47 → 11.35, slow frames 65 → 36), core 1 −0.08,
   vita_bench 1.6 → 1.2 % over 16.67 ms (traces/vita_card_2026-11-20/champ_run98). run97 (1a8d9d36, (a)+(b)) done: trace equal, list −22 % (podium −39 %), slow frames core 0

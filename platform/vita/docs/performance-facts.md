@@ -782,7 +782,28 @@ so `static_min` 64 (was 256 in 2026-11-13's plan 2b: 15-25 % of the bytes): ~16-
 small meshes still merged. Checked: fast traces and shots equal cn_* on six scenarios (traces/
 rw2f_*) and on three with the render thread (rw2t_*); ASan with the render thread over champ10_1:
 no error, 382 276 draws from buffers, 2 024 uploads, 1 093 given up, 413 meshes banned
-(traces/asanw_champ10_1). Console: run99 against run98.
+(traces/asanw_champ10_1).
+
+**On the console, run99** (sr2_diag dd72f873; sr2.log: 421 384 draws from buffers, 2 216 uploads,
+1 269 given up, 489 meshes banned, no `[guard]` line) against run98. Spins and diag frames out:
+
+| | run98 | run99 |
+|---|--:|--:|
+| core 1 whole run: mean, p50, p90 (over 16.67 ms) | 7.67, 7.35, 12.21 (273) | **7.23, 6.73, 12.13 (175)** |
+| core 1 race 1 / the rest (steps < 16 000): mean | 8.32 / 6.90 | **7.78 / 6.27** |
+| core 1 Riviera: mean (over) | 8.65 (25) | 8.62 (27) |
+| core 0 whole run: mean, p90 (over) | 9.95, 13.32 (175) | 9.79, 13.21 (152) |
+| core 0 race 1 / Riviera / the rest: mean | 9.99 / 11.35 / 8.92 | 9.81 / 11.37 / 8.70 |
+| the game's wait for core 1 (mean) | 0.040 ms | 0.044 ms |
+| vita_bench total (over 16.67 ms, all frames) | 10.94 ms (1.2 %) | **10.78 ms (1.1 %)** |
+
+**Core 1 −0.44 ms a frame (−0.6 ms in race 1 and the early stages), its slow frames 273 → 175**;
+core 0 −0.16 ms through the shared L2 (−0.2 in the early stages); no GPU wait added (the swap's wait
+unchanged): the ~16-20 unmerged draws cost the GPU nothing visible. Riviera unchanged (291 uploads
+there: its frozen meshes are mostly under 64 vertices). **The trace differs from step 18569 (Riviera),
+the RNG first**: study/questions.md #30, the fast builds' timing-dependent divergence seen before on
+the PC only; core 1 being faster brought it out on the console. Riviera's figures after that step
+are of a different race.
 
 Levers in order (cost, risk): (a) the `lightset` cut from the header when the draw is not device-lit
 (trivial, exact, src/dx6); (b) the header sent as a delta (state, world, viewport jobs on change;

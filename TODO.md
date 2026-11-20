@@ -225,7 +225,9 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    of the headers, PC; console bench to do); ~~(c) the light snapshot in place~~ done 2026-11-20
    (run98: core 0 −0.12 ms, 1.2 % over); ~~(d) held draws by pointer~~ measured, dropped (most of the
    copy is merged runs': net 9-31 KB a frame, performance-facts §4s); ~~(e) L1~~ done on the PC
-   2026-11-20 (static.c, static_min 64; run99 to do).
+   2026-11-20 (static.c, static_min 64; run99: core 1 −0.44 ms, core 0 −0.16). **Question #30 now on
+   the console** (run99's trace off from step 18569, the RNG first): the fast builds' dependence on
+   the render thread's timing, to find (study/questions.md #30's leads).
 
 ## NEXT — on the console (the owner)
 
