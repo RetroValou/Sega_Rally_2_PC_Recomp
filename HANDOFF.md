@@ -70,6 +70,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (champ10_1: ~970 changes), its range per course and phase (start 1-80, end 120-342).
   On the card (game's fog, slim order): `ux0:sr2.vpk` ffde40d3 (release, start menu),
   `ux0:sr2_diag_enh.vpk` 38e1bd2f (enhanced bench, adaptive distance).
+  (7) The adaptive detail weighted over course_lod, draw_far and lod_far, floor 80 % for all
+  (platform/vita/README.md): champ10_1 enhanced (PC) trace equal. Menu without help text, font 72 %.
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding

@@ -146,30 +146,64 @@ float d3d_far_factor(void)
     return far_k();
 }
 
-/* The adaptive draw distance (owner, 2026-11-20; options draw_adapt, on in the enhanced defaults,
- * and draw_min, the floor in %, 80 by default: it may go below the game's own). A frame's work is
- * the time from one present to the next less what is not work: the frame gate's wait for the 60 Hz
- * line (gate.c) and the bench harness's own (harness.c), both added to d3d_idle_us. It includes a
- * wait for the render thread, so a core 1 at its limit lowers the distance too. The factor moves
- * between draw_min and draw_far: down a 5 % notch when a frame's work passed 15.5 ms, up one after
- * 60 frames under 13.5 ms; at most one notch in 15 frames (the deferred visibility verdicts, made
- * for one distance, are not used across a change: cull.c vd_same_view). Picture only (the game's state does not depend on the
- * distance). Its cost when on: three clock reads a frame; off (Classic, draw_far 100, or
- * draw_adapt=0): one test a frame. */
+/* The adaptive detail (owner, 2026-11-20; options draw_adapt, on in the enhanced defaults, and
+ * draw_min, the floor in % of the game's for all three settings, 80 by default: it may go below
+ * the game's own). A frame's work is the time from one present to the next less what is not work:
+ * the frame gate's wait for the 60 Hz line (gate.c) and the bench harness's own (harness.c), both
+ * added to d3d_idle_us; it includes a wait for the render thread, so a core 1 at its limit counts.
+ * One pressure p in [0, 1] moves by 0.05: up when a frame's work passed 15.5 ms, down after 60
+ * frames under 13.5 ms, at most one notch in 15 frames. Each setting goes from its value (the
+ * Enhanced options) to the floor over its own part of p, the least visible for the most geometry
+ * first (owner: weighted, not linear):
+ *   course_lod  p 0    - 0.5   the course's sections take their simpler models nearer
+ *   draw_far    p 0.25 - 0.85  the scenery's draw distance (the deferred visibility verdicts, made
+ *                              for one distance, are not used across a change: cull.c vd_same_view)
+ *   lod_far     p 0.6  - 1     the cars' simpler models nearer (few, close to the eye: last)
+ * Picture only (the game's state does not depend on them). Cost when on: three clock reads a
+ * frame; off (Classic, draw_adapt=0): one test a frame. */
 int d3d_adapt_on;                       /* read by gate.c and harness.c before they time anything */
 uint32_t d3d_idle_us;
+static float course_max = -1.0f, course_cur, car_max, car_cur, adapt_lo;
+static void lod_init(void)
+{
+    if (course_max >= 0.0f)
+        return;
+    int c = hal_option("course_lod", SR2_ENH(100, 200)), l = hal_option("lod_far", SR2_ENH(100, 200));
+    course_max = course_cur = (float)(c < 1 ? 1 : c) / 100.0f;
+    car_max = car_cur = (float)(l < 1 ? 100 : l) / 100.0f;
+    const int m = hal_option("draw_min", 80);
+    adapt_lo = (float)(m < 50 ? 50 : m > 100 ? 100 : m) / 100.0f;
+}
+/* the course's switch distance's factor now (src/hle/exe/course.c course_lod_scale) */
+float d3d_course_lod_k(void)
+{
+    lod_init();
+    return course_cur;
+}
+/* the cars' detail distances' factor now (src/hle/exe/cardraw.c cd_lod_far) */
+float d3d_car_lod_k(void)
+{
+    lod_init();
+    return car_cur;
+}
+static float adapt_part(float p, float a, float b, float max)
+{
+    const float t = p <= a ? 0.0f : p >= b ? 1.0f : (p - a) / (b - a);
+    return max <= adapt_lo ? max : max - (max - adapt_lo) * t;
+}
 static void far_adapt(void)
 {
     static int on = -1;
-    static float lo;
+    static float p;
     static unsigned since, calm;
     static uint64_t last;
     if (on < 0) {
-        on = far_k_max() > 1.0f && hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
-        int m = hal_option("draw_min", 80);
-        lo = (float)(m < 50 ? 50 : m > 100 ? 100 : m) / 100.0f;
+        lod_init();
+        far_k_max();
+        on = hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
         if (on)
-            fprintf(stderr, "[d3d] the adaptive draw distance: %g to %g times the game's\n", (double)lo, (double)far_max);
+            fprintf(stderr, "[d3d] the adaptive detail: course %g, scenery %g, cars %g down to %g of the game's\n",
+                    (double)course_max, (double)far_max, (double)car_max, (double)adapt_lo);
         d3d_adapt_on = on;
     }
     if (!on)
@@ -184,19 +218,23 @@ static void far_adapt(void)
     calm = us < 13500u ? calm + 1 : 0;
     if (since < 15 || us > 200000u)     /* a loading frame says nothing of the view */
         return;
-    float k = far_cur;
+    float q = p;
     if (us > 15500u)
-        k -= 0.05f;
+        q += 0.05f;
     else if (calm >= 60)
-        k += 0.05f, calm = 0;
-    k = k < lo ? lo : k > far_max ? far_max : k;
-    if (k != far_cur) {
-        far_cur = k;
+        q -= 0.05f, calm = 0;
+    q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
+    if (q != p) {
+        p = q;
         since = 0;
+        course_cur = adapt_part(p, 0.0f, 0.5f, course_max);
+        far_cur = adapt_part(p, 0.25f, 0.85f, far_max);
+        car_cur = adapt_part(p, 0.6f, 1.0f, car_max);
         static unsigned changes;
         changes++;
         if (!(changes & (changes - 1)))
-            fprintf(stderr, "[d3d] the adaptive draw distance: %u changes, now %g\n", changes, (double)k);
+            fprintf(stderr, "[d3d] the adaptive detail: %u changes, now pressure %.2f (course %g, scenery %g, cars %g)\n",
+                    changes, (double)p, (double)course_cur, (double)far_cur, (double)car_cur);
     }
 }
 

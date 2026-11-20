@@ -89,6 +89,9 @@ void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
  * draw_far's fog ends before the scenery's draw distance in those frames (the fade into the fog) */
 /* src/dx6/d3d.c: draw_far's factor now (the adaptive draw distance moves it) */
 float d3d_far_factor(void);
+float d3d_course_lod_k(void);           /* src/dx6/d3d.c: the adaptive detail's factors now */
+float d3d_car_lod_k(void);
+extern int d3d_adapt_on;
 /* src/dx6/d3d.c: the n 32-byte vertices at verts were recoloured (exe
  * 0x4810b0's fades): a frozen mesh stays frozen, its colours sent with its
  * next draw */

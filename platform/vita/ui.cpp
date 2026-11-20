@@ -210,7 +210,7 @@ void row(const char *text, bool cur, const char *value = nullptr)
     ImGui::PushStyleColor(ImGuiCol_Text, cur ? on : off);
     ImGui::Text("%s %s", cur ? ">" : " ", text);
     if (value) {
-        ImGui::SameLine(560);
+        ImGui::SameLine(410);
         ImGui::Text(cur ? "<  %s  >" : "   %s", value);
     }
     ImGui::PopStyleColor();
@@ -267,20 +267,17 @@ extern "C" void sr2_ui_start_menu(void)
         io.DeltaTime = 1.0f / 60.0f;
         ImGui::NewFrame();
         ImGui::SetNextWindowPos(ImVec2(W / 2, H / 2), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
-        ImGui::SetNextWindowSize(ImVec2(page ? 860 : 560, 0), ImGuiCond_Always);
+        ImGui::SetNextWindowSize(ImVec2(page ? 640 : 400, 0), ImGuiCond_Always);
         ImGui::Begin("##graphics", nullptr,
                      ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
                          ImGuiWindowFlags_NoInputs);
+        ImGui::SetWindowFontScale(0.72f);       /* smaller than the shaders' bar (owner) */
         if (page == 0) {
             ImGui::TextUnformatted("Graphics");
             ImGui::Separator();
             row("Enhanced", cur == 0);
             row("Classic", cur == 1);
             row("Enhanced options", cur == 2);
-            ImGui::Separator();
-            ImGui::TextDisabled(cur == 0 ? "Farther scenery and detail, smoother edges, sharper textures"
-                                : cur == 1 ? "The game's own picture (its bugs fixed)" : "Set the enhanced values");
-            ImGui::TextDisabled("Cross: choose");
         } else {
             ImGui::TextUnformatted("Enhanced options");
             ImGui::Separator();
@@ -290,8 +287,6 @@ extern "C" void sr2_ui_start_menu(void)
                 row(sr2_gfx_opts[i].label, ocur == i, v);
             }
             row("Back", ocur == SR2_GFX_N);
-            ImGui::Separator();
-            ImGui::TextDisabled("Left/Right: change   Triangle: defaults   Circle: back");
         }
         ImGui::End();
         ImGui::Render();

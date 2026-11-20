@@ -615,7 +615,7 @@ static double course_lod_scale(void)
         pct = pct < 1 ? 1 : pct;
         fprintf(stderr, "[hle] the course's detailed sections up to %d %% of the game's distance (course_lod)\n", pct);
     }
-    return pct / 100.0;
+    return (double)d3d_course_lod_k();         /* course_lod's, or the adaptive detail's (d3d.c) */
 #else
     return 1.0;
 #endif

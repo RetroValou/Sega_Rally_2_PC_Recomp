@@ -23,8 +23,8 @@ static double cd_lod_far(double c)
         if (pct != 100)
             fprintf(stderr, "[hle] exe 0x44c430: the cars' detail distances at %d %% (lod_far)\n", pct);
     }
-    if (pct != 100)
-        return (double)(float)(c * pct / 100.0);
+    if (pct != 100 || d3d_adapt_on)
+        return (double)(float)(c * (double)d3d_car_lod_k());   /* lod_far's, or the adaptive detail's (d3d.c) */
 #endif
     return c;
 }
