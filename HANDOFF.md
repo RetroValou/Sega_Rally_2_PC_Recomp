@@ -185,7 +185,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - `ux0:gpubench.vpk` (study/vita_gpubench, SRCH90010): run 1 read (performance-facts §1b): vitaGL's
   client-array copy ~3.5 µs a KB on core 1 (a buffer draw ~4 µs flat: the port's ~0.8-1.2 ms a frame
   🔶); every lifetime pattern, static_vbo's included, 0 of 600 frames wrong: static_vbo's cause is
-  elsewhere (lit 48-byte stride, layout cache, VRAM full, thread: next run).
+  elsewhere (lit 48-byte stride, layout cache, VRAM full, thread). **Run 2 on the card** (part C:
+  static_vbo with the fog attribute, lit 48-byte draws, textures, VRAM nearly full, a heavy frame,
+  drawn on a thread of core 1; seven variants × reference / as it was / the plan): to run, then read.
 - `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
 - The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
   port/bench/out_champ10_1/runNN.

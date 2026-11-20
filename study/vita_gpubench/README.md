@@ -20,3 +20,9 @@ framebuffer object), the port's clocks, on core 1 (the render thread's), vsync o
   arrays, glFinish every frame). Mode 1 is the control of the read-back; mode 2 is static_vbo as it
   was; mode 5 the plan (no buffer deleted while racing, attributes reset); mode 6 a deliberately
   dangling attribute (it may crash: it runs last, every line before it is written).
+- **C (run 2), static_vbo with what the port had and run 1 did not**: 36-byte vertices with a fog
+  attribute, lit draws (48 bytes, normals, a sixth attribute on and off, a second program), textures
+  (one uploaded again every 50 frames), VRAM nearly full, a heavy frame (96 big meshes and a merged
+  client run of ~20 000 vertices); one at a time, then together; each drawn three ways (its own
+  reference, static_vbo as it was, the plan), the drawing on a thread of core 1 as the port's.
+  Run 2 runs C only (RUN_A, RUN_B in main.c).
