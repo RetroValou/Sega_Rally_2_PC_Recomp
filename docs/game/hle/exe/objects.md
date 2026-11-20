@@ -96,7 +96,7 @@ model's +0xc; 0x46d560 (ecx [0x50b110]; +0x54, the object + 0x5c, the origin's l
 **Computes** ✅ (read 2026-11-20; check 0 differ over arcade, arcade_v2, SALU, champ10_1,
 traces/p11c_*): (ecx the renderer; model, item, key) ret 0xc. When the item's pass (+0x14) is not
 −1 and bit 3 of the renderer's table +0x18 at it is set: 0x46c140 (model, item, key): with fewer than
-256 queued (+0x238), entry +0x23c + 0x54 × count gets the 3D device [renderer]'s +0x8c (MGameD3D's
+256 queued (+0x238), entry +0x23c + 0x54 × count gets the 3D device [renderer]'s +0x8c (MGameGL's
 current matrix, 64 bytes: MGameGL 0x1000f190), +0x40 the model, +0x44 the item, +0x48 key &
 0x7fff80, +0x4c the key as a float (fld / fstp), count + 1. Else drawn at once: [renderer]'s +0x3c
 (a depth bias from [0x4cdcc8] − [0x49e014] when the item's +0x10 has bit 0x1000, else

@@ -47,7 +47,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   0.2 ms); x87 shims must compute in locals and set the window once; hle_touch the argument slots
   a routine writes. Checks: traces/p11f_* equal to cn_*, gate 1; p11c_* 0 differ but 0x429d70's
   3-4 a run in [0x5b2454] (its lifted element callbacks run twice by the check). Next in the HUD:
-  0x42ac60, 0x42dba0, the list walk 0x4010d0 (sr2-patcher's hook inside).
+  0x42ac60, 0x42dba0, the list walk 0x4010d0 (sr2-patcher's hook inside). objects.md: 0x46d560 spec.
 - **2026-11-20, prefetch along the quads and the objects** (owner: « que 1 et 2 »): sq_loop
   (0x46d240) and objloop.c's three loops (0x47af90, 0x47b030, 0x47b530) fetch ahead. run80:
   frames over 16.67 ms 393 → 245 (Riviera 76 → 32), Riviera heavy −0.23 ms, whole run +0.03
