@@ -72,3 +72,11 @@ mean and tail on those spans measure the harness's spin, not the game; the oracl
 so any change to the clock changes every lockstep trace (re-qualification, rules.md #19-20). How:
 count the clock imports' callers in those frames (a counter on the IAT thunks); then decide with
 the owner. Priority: low (read medians meanwhile).
+
+## A lockstep run of champ10_1 that left the reference and came back (2026-11-20) ❓
+
+traces/p3_champ10_1 (linux_fast13 with core 1's « piste 3 », run beside arcade on the same PC): the
+trace differs from p13f_champ10_1 over steps 18 575-19 265 only (rng and the four cars), equal before
+and after; its shot s19000 differs. The same binary run again alone (traces/p3b_champ10_1): trace
+equal, 6 of 6 shots identical. A lockstep run should not depend on the host's load (rules.md 20, 24):
+which input or step slipped is not known. To watch: another such window in a run made beside another.

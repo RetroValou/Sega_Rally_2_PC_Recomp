@@ -726,11 +726,16 @@ static void shader_xform(const draw_job *j, const float *wv, const float *wvp, h
  * position is not a number or infinite (q - q is a NaN only then: a sum, no
  * branch), a draw the GPUs would make differently (screen-wide triangles on the
  * Vita's), so not drawn */
+/* In the same pass (2026-11-20, « piste 3 »: the source read once, while in the cache): with nrm,
+ * the normal at +0xc after each vertex (hal_lit_vertex, a draw lit by the GPU); with uv_in, whether
+ * every texture coordinate lies within [0, 1] (uv_inside's verdict, NaN outside). */
 static inline __attribute__((always_inline)) int copy_fields(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv,
                                                               uint32_t stride, int rhw, int diff, int spec, int tex,
-                                                              uint32_t od, uint32_t os, uint32_t ot)
+                                                              uint32_t od, uint32_t os, uint32_t ot, int nrm, int *uv_in)
 {
     float bad = 0;
+    const float lo = -1.0f / 1024.0f, hi = 1.0f + 1.0f / 1024.0f;
+    int inside = 1;
     for (uint32_t i = 0; i < nv; i++, p += stride, o = (hal_vertex *)(void *)((uint8_t *)o + ostride)) {
         float q[4];
         memcpy(q, p, rhw ? 16 : 12);
@@ -744,11 +749,19 @@ static inline __attribute__((always_inline)) int copy_fields(hal_vertex *o, size
             memcpy(&o->specular, p + os, 4);
         else
             o->specular = 0;
-        if (tex)
-            memcpy(&o->u, p + ot, 8);
-        else
+        if (tex) {
+            float uv[2];
+            memcpy(uv, p + ot, 8);
+            memcpy(&o->u, uv, 8);
+            if (uv_in)
+                inside &= uv[0] >= lo && uv[0] <= hi && uv[1] >= lo && uv[1] <= hi;
+        } else
             o->u = o->v = 0;
+        if (nrm)
+            memcpy(((hal_lit_vertex *)(void *)o)->n, p + 0xc, 12);
     }
+    if (uv_in)
+        *uv_in = tex ? inside : 0;
     return bad == 0;
 }
 
@@ -781,10 +794,11 @@ static int uv_inside(const uint8_t *p, uint32_t nv, uint32_t stride)
 }
 
 #define COPY_CASE(k) \
-    case k: return copy_fields(o, ostride, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot)
-/* ostride: sizeof(hal_vertex), or sizeof(hal_lit_vertex) for a draw lit by the GPU */
+    case k: return copy_fields(o, ostride, p, nv, stride, (k) & 8, (k) & 4, (k) & 2, (k) & 1, od, os, ot, nrm, uv_in)
+/* ostride: sizeof(hal_vertex), or sizeof(hal_lit_vertex) for a draw lit by the GPU (nrm: its normals
+ * copied in the same pass); uv_in: NULL, or the texture coordinates' verdict (copy_fields) */
 static int copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv, uint32_t stride, uint32_t fvf,
-                     uint32_t pos, uint32_t od, uint32_t os, uint32_t ot)
+                     uint32_t pos, uint32_t od, uint32_t os, uint32_t ot, int nrm, int *uv_in)
 {
     switch ((pos == 0x4) << 3 | !!(fvf & 0x40) << 2 | !!(fvf & 0x80) << 1 | !!((fvf >> 8) & 0xf)) {
         COPY_CASE(0); COPY_CASE(1); COPY_CASE(2); COPY_CASE(3); COPY_CASE(4); COPY_CASE(5); COPY_CASE(6); COPY_CASE(7);
@@ -916,18 +930,17 @@ static void draw_run(const void *data)
     hal_draw_state st;
     draw_state_of(j, &st);
     shader_xform(j, wv, wvp, &st);
-    if (st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on()) {
+    /* a wrapped texture whose coordinates all lie within [0, 1]: clamped (uv_clamp_on). The verdict
+     * is the kept one (cv), else made in copy_all's pass below (« piste 3 »), else read apart */
+    const int uv_ask = st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on();
+    const int by_copy = !cv && (!(fvf & 0x10) || (fvf & 0x40));
+    if (uv_ask && !by_copy) {
         if (uv_in < 0)
             uv_in = uv_inside(raw + off_tex, j->nv, j->stride);
         if (uv_in)
             st.tex_wrap = 0;
     }
-    if (on_gpu) {
-        if (!cv) {
-            hal_lit_vertex *lv = (hal_lit_vertex *)(void *)v;
-            for (uint32_t i = 0; i < j->nv; i++)
-                memcpy(lv[i].n, raw + (size_t)i * 32 + 0xc, sizeof lv[i].n);
-        }
+    if (on_gpu) {                               /* the normals: copied in copy_all's pass */
         glight.mode = (uint8_t)gpu_light;
         st.light = &glight;
         once("vertex lighting by the GPU (light_shader)");
@@ -951,16 +964,17 @@ static void draw_run(const void *data)
     const hal_draw_state *ds = &st;
     WORK_R_ADD(WR_CONV_VERTS, j->nv);
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
-        if (!copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex)) {
+        int uv_copy = 0;
+        if (!copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex, on_gpu,
+                      uv_ask || cacheable ? &uv_copy : NULL)) {
             once("a draw with a position not a number or infinite: not drawn");
             PROF_END(PROF_B_XFORM, t_xform);
             return;
         }
-        if (cacheable) {
-            if (uv_in < 0)                      /* the verdict kept too (texture coordinates only) */
-                uv_in = ((fvf >> 8) & 0xf) ? uv_inside(raw + off_tex, j->nv, j->stride) : 0;
-            fz_conv_put(j->fz_id, ckey, v, cbytes, uv_in);
-        }
+        if (uv_ask && uv_copy)
+            st.tex_wrap = 0;
+        if (cacheable)                          /* the verdict kept too (texture coordinates only) */
+            fz_conv_put(j->fz_id, ckey, v, cbytes, uv_copy);
         goto drawn;
     }
 #else

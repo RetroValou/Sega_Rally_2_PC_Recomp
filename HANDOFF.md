@@ -89,6 +89,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   1 280 bytes a lit draw); hal_vertex 32 bytes in the fast builds (no fog field: the shaders make it,
   every fast vertex carried 0). PC arcade and champ10_1: traces equal, shots identical to the fast
   references (p13f_*). To measure on the console against run92.
+  (11) Piste 3: copy_fields copies the GPU-lit normals and makes uv_inside's verdict in its own
+  pass (the source read once). PC: arcade trace and 5/5 shots equal; champ10_1 equal and 6/6 on a
+  second run (the first, run beside arcade, left the reference over steps 18 575-19 265 and came
+  back: study/questions.md). On the card: sr2_diag.vpk b68bcc2b (pistes 1-2, run95 to do),
+  sr2.vpk bbc6a60f (release with the keyboard and pistes 1-2).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding
