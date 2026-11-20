@@ -179,6 +179,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card
 
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
+  **Ready, not yet on the card** (the card was not mounted): release 027210c8 (48aa6b0,
+  build/vita_pkg/sr2.vpk = build/vita_pkg_keep/sr2_vbo_027210c8.vpk) with (a)+(b)+(c)+(e): the draw
+  records, the light snapshot in place, the frozen meshes in GPU buffers (`static_vbo=0` turns the
+  last off). bbc6a60f kept as build/vita_pkg_keep/sr2_p12_bbc6a60f.vpk.
 - `ux0:sr2_diag.vpk` dd72f873: classic bench, (a)+(b)+(c)+(e) the frozen meshes in GPU buffers
   (static.c, static_min 64): **run99 to do** against run98; `static_vbo=0` in options.txt turns it off.
 - e2658d80 (kept in build/vita_pkg_keep/sr2_diag_recc_e2658d80.vpk): run98 done, trace
