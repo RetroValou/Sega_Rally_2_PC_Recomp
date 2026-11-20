@@ -212,6 +212,14 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    guard; check menus traces unchanged where the entry is not pressed.
 2. **The release crash** (HANDOFF.md « 2026-11-20 evening »): finish the window-mode PC search.
 3. **Classic / Enhanced A/B** on the console, then the start screen (« Ideas »).
+4. **Core 1 (owner, 2026-11-20: « faudra optimiser le core 1, on s'est beaucoup concentré sur le
+   core 0 »)**: the podium's limit (~17.7 ms busy) and the enhanced mode's (run90: 944 frames of core 1
+   over 16.67 ms). First a profile of the render thread on the console at the podium and in Riviera
+   (the diagnostics' core 1 split: transform, lighting, draw, conversion, texture uploads, swap, the
+   GPU's wait): CPU work (NEON, fewer copies) or GPU-bound (msaa, pixels, geometry). Then the known
+   levers (« The PS Vita's speed » 6, the L2 notes: frozen meshes in GPU buffers with deferred frees,
+   converted vertices straight to GPU memory, a smaller command list). Render-side work: with the
+   owner's go-ahead (memory: no rendering changes without approval).
 
 ## NEXT — on the console (the owner)
 
