@@ -13,7 +13,8 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 a frame, **1.1-1.2 % of frames over 16.67 ms** (run68 4.3 %); core 0 ~9.8-10.0 ms (Riviera ~11.35, its
 slow frames 36), core 1 ~7.2-7.7 ms (static.c's GPU buffers: run99 −0.44 ms). The podium is left
 aside (its Game HLE not finished, both cores ~17 ms). run100 core 0 +0.22 ms on run99 (placement 🔶).
-**Next, in order:** run101 (HAL_LIGHTS_MAX 32) on the console; (2) the podium's lifted heads as Game
+run101 (HAL_LIGHTS_MAX 32): 10.68 ms, 1.0 % over (§4s2).
+**Next, in order:** (2) the podium's lifted heads as Game
 HLE: sr2-patcher's wide2d quad path (MGameD3D 0x10005120 → 0x10017c94 tally, d69 bbox, de9 find,
 18700 extend, resume 0x10005126: 1.77 ms a podium frame, console's 960x544 only, checked at a
 non-640x480 resolution; §4j), then Champagn 0x10009760, Record 0x1000e8f0..., MGameGL 0x10003b50/b90
@@ -170,7 +171,7 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    2026-11-20 (static.c, static_min 64; run99: core 1 −0.44 ms, core 0 −0.16). **Question #30 now on
    the console** (run99's trace off from step 18569, the RNG first): the fast builds' dependence on
    the render thread's timing, to find (study/questions.md #30's leads).
-   **2026-11-20 night (performance-facts §4s2)**: HAL_LIGHTS_MAX 32 (bench to do); core 0's sprite
+   **2026-11-20 night (performance-facts §4s2)**: HAL_LIGHTS_MAX 32 (run101: Riviera core 1 −0.33 ms, 1.0 % over; core 1's slow frames up 250 → 309, to look at); core 0's sprite
    placement and cull to core 1 (owner: core 1, not core 2): MGameD3D's counters proven unread;
    grid_pass2's own writes still to prove.
 

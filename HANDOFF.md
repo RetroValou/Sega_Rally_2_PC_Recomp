@@ -186,9 +186,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   last off). bbc6a60f kept as build/vita_pkg_keep/sr2_p12_bbc6a60f.vpk.
 - e1fca30a (2bec473, the ban on two give-ups within 60 frames): run100 done, trace equal to run98,
   core 0 +0.22 ms against run99 (placement 🔶), core 1 equal. Release 96522cd4 of that commit.
-- `ux0:sr2_diag.vpk` f3e2c1a0 (b334a04): classic bench, HAL_LIGHTS_MAX 32 (§4s2): **run101 to do**
-  against run100 (Riviera's core 1 « light » and frames over 16.67 ms). The shader cache is rebuilt at
-  the first start (~35 s: new shader text).
+- `ux0:sr2_diag.vpk` f3e2c1a0 (b334a04): classic bench, HAL_LIGHTS_MAX 32 (§4s2): **run101 done**:
+  trace equal to run100; 10.68 ms a frame, **1.0 % over 16.67 ms** (run100 1.9, run99 1.1); Riviera's
+  core 1 −0.33 ms, core 0 −0.32 everywhere (placement 🔶), core 1's slow frames 250 → 309.
+  traces/vita_card_2026-11-20/champ_run101.
 - dd72f873 (build/vita_pkg_keep/sr2_diag_vbo_dd72f873.vpk): classic bench, (a)+(b)+(c)+(e) the frozen meshes in GPU buffers
   (static.c, static_min 64): run99 done: **core 1 −0.44 ms a frame, its slow frames 273 → 175, core 0
   −0.16**, no GPU wait added; the trace diverged at step 18569, the RNG first: question #30 (the fast

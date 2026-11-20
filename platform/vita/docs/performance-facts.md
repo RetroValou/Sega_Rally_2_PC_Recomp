@@ -855,7 +855,28 @@ CPU (« light » 1.4-3.4 ms a frame in run99's prof windows). The arrays are now
 on only, when they changed (gfx_gl.c). PC (fast, the render thread): traces and shots equal cn_*
 (traces/l32t_champ10_1, arcade_v2, arcade; l32f_champ10_1 without the thread); the loops still lit
 on the CPU (counted at powers of two): champ10_1 ≥ 8 192 → ≥ 4 096, arcade_v2 ≥ 8 192 → ≥ 2 048
-(some loops have up to 72 lights on). Console bench to do.
+(some loops have up to 72 lights on).
+**On the console, run101** (sr2_diag f3e2c1a0, b334a04) against run100 (e1fca30a): **trace equal over
+every step**. Diag frames out; core 0 = pre + gate + draw less the wait for core 1 (catch-up spins in,
+so the phases' means are higher than §4s's), core 1 = r_busy_ns:
+
+| | run98 | run99 | run100 | run101 |
+|---|--:|--:|--:|--:|
+| vita_bench total, mean (over 16.67 ms, all frames) | 10.94 (1.2 %) | 10.78 (1.1 %) | 11.05 (1.9 %) | **10.68 (1.0 %)** |
+| p99 of the frame | 16.86 | 16.79 | 17.31 | **16.68** |
+| core 0 whole / < 16 000 / Riviera / podium | 10.79 / 9.33 / 13.47 / 14.02 | 10.64 / 9.10 / 13.53 / 13.80 | 10.89 / 9.33 / 13.84 / 14.11 | **10.57 / 9.04 / 13.40 / 13.84** |
+| core 0 frames over 16.67 ms | 253 | 229 | 419 | **204** |
+| core 1 whole / < 16 000 / Riviera / podium | 7.80 / 7.05 / 8.75 / 10.52 | 7.36 / 6.41 / 8.73 / 10.33 | 7.35 / 6.39 / 8.73 / 10.39 | 7.34 / 6.47 / **8.40** / 10.58 |
+| core 1 frames over 16.67 ms (< 16 000 / Riviera / podium) | 297 (50/35/212) | 199 (47/37/115) | 250 (54/50/146) | 309 (81/51/177) |
+| sr2.log: loops lit on the CPU (powers of two) | | | ≥ 8 192 (16) | ≥ 4 096 (32) |
+| sr2.log: core 1 « light », mean of the prof windows | | | 1.49 ms (42) | 1.41 ms (28) |
+
+What it says: **Riviera's core 1 −0.33 ms a frame** (the loops of 17-32 lights now on the GPU), as
+sought. Core 0 −0.32 ms in every phase: run100's +0.22 against run99 (placement, 🔶) is gone, and
+more; nothing in b334a04 touches core 0's work, so placement again 🔶 (§4r). Core 1's slow frames are
+up (250 → 309, the early stages 54 → 81, the podium 146 → 177) with its means flat outside Riviera:
+the longer uniform arrays a lit draw may send (up to 32) in the frames that change lights 🔶. Kept:
+the bench's frames over 16.67 ms 1.9 → 1.0 % (run99 1.1 %), the best so far.
 
 ## 4k. What the heavy views draw more of, and what the HLE still calls lifted (2026-11-19) ✅
 
