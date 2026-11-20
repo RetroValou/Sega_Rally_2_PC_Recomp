@@ -668,6 +668,25 @@ core 1. Checked: fast traces and shots equal cn_* on the six scenarios without t
 (traces/rcf2_*) and on arcade, arcade_v2, champ10_1 with it (traces/rct2_*). Console package
 sr2_diag e2658d80 (build/vita_pkg_keep/sr2_diag_recc_e2658d80.vpk), after run97.
 
+**On the console, run98** (sr2_diag e2658d80, (a)+(b)+(c), commit cd73638) against run97 ((a)+(b)):
+**trace equal over every step**. Spins and diag frames out, the podium left aside (its Game HLE is
+not done yet, owner); « over » = frames over 16.67 ms:
+
+| | run96 | run97 | run98 |
+|---|--:|--:|--:|
+| core 0 whole run: mean, p90, over | 9.94, 13.49, 388 | 10.07, 13.50, 274 | **9.95, 13.32, 175** |
+| core 0 race 1: mean (over) | 10.26 (13) | 10.13 (11) | **9.99 (8)** |
+| core 0 Riviera: mean, p90 (over) | 11.59, 14.15 (81) | 11.47, 13.96 (65) | **11.35, 13.81 (36)** |
+| core 0 the rest (steps < 16 000): mean (over) | 9.12 (33) | 9.03 (30) | **8.92 (28)** |
+| core 1 whole run: mean, p90, over | 7.73, 12.49, 382 | 7.75, 12.32, 322 | **7.67, 12.21, 273** |
+| vita_bench total, over 16.67 ms (all frames) | 2.1 % | 1.6 % | **1.2 %** |
+
+The command list is the same size (109.3 KB: (c) removes copies around the snapshot, not bytes in
+the list). Core 0 −0.12 to −0.14 ms in every phase, core 1 −0.05 to −0.08, Riviera's slow frames
+65 → 36. More than (c)'s ~5-24 KB of copies would explain alone 🔶: the code's placement moved too
+(light_snapshot split, §4r: 0.1-0.2 ms), and between-run noise is ±0.05-0.1 ms (§5); but the gain
+is in every phase and on both cores. Kept.
+
 **(d) measured before writing it (2026-11-20): not worth it.** Held draws by pointer would save only
 the copies of the frozen draws drawn alone: a merged run must lie contiguous, so its members would be
 copied into the merge buffer instead (the same one copy), and a run holding a frozen member would
