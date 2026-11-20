@@ -55,3 +55,5 @@ hle_neon_exact, the fast builds' default), where each lane is the same bits as t
 emulation; with `ieee_fp=1` the scalar lanes run (out of line). On the PC the intrinsics are
 src/hle/neon_emu.h's IEEE lanes, so the PC's traces and the check test the NEON code's order and
 writes. Check: below, with the lot's run.
+
+- **0x1000f190** (this, out) ret 8, the device's +0x8c ✅ (2026-11-20, check 0 differ over arcade, arcade_v2, SALU, champ10_1): the stack's top [BASE+0x12c68] (64 bytes) copied to out; xmm0-3 its rows, eax the top, ecx out.

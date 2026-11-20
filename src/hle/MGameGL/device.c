@@ -213,6 +213,17 @@ static void dev_f160(uint32_t sp)
     g_esp = dev_ret(sp, 8);
 }
 
+/* 0x1000f190 (this, out) ret 8, the device's +0x8c: the stack's top (64 bytes) copied to out
+ * (four movaps from the top, four movups to out); xmm0-3 its rows, eax the top, ecx out */
+static void dev_f190(uint32_t sp)
+{
+    const uint32_t out = MEM32(sp + 8), top = MEM32(BASE_MGameGL + 0x12C68u);
+    g_eax = top, g_ecx = out;
+    hle_touch(out, 0x40);
+    n_copy64(out, top, 1);
+    g_esp = dev_ret(sp, 8);
+}
+
 static void dev_f250(uint32_t sp)
 {
     const uint32_t top = MEM32(BASE_MGameGL + 0x12C68u);
@@ -232,7 +243,8 @@ static int gl_method_at(uint32_t va, uint32_t sp)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
 #ifdef SR2_HLE_STAT
-    if (va == B + 0xFA80u || va == B + 0x3DA0u || va == B + 0xF1D0u || va == B + 0xF160u || va == B + 0xF250u)
+    if (va == B + 0xFA80u || va == B + 0x3DA0u || va == B + 0xF1D0u || va == B + 0xF160u || va == B + 0xF190u ||
+        va == B + 0xF250u)
         sr2_hle_from_native = 1, sr2_hle_stat("MGameGL", va - B + mod_pref);
 #endif
     HLE_HP_BEGIN("MGameGL", va - B + mod_pref); /* probe builds: the dev_* helpers on the shadow stack */
@@ -249,6 +261,8 @@ static int gl_method_at(uint32_t va, uint32_t sp)
         dev_f1d0(sp);
     else if (va == B + 0xF160u)
         dev_f160(sp);
+    else if (va == B + 0xF190u)
+        dev_f190(sp);
     else if (va == B + 0xF250u)
         dev_f250(sp);
     else if (va == B + 0x3A80u) {
@@ -551,6 +565,7 @@ static inline __attribute__((always_inline)) int dev_entry(void (*fn)(uint32_t))
 static int hle_f1d0(void) { return dev_entry(dev_f1d0); }
 static int hle_f250(void) { return dev_entry(dev_f250); }
 static int hle_f160(void) { return dev_entry(dev_f160); }
+static int hle_f190(void) { return dev_entry(dev_f190); }
 static int hle_fa80(void) { return dev_entry(dev_fa80); }
 static int hle_3da0(void) { return dev_entry(dev_3da0); }
 static int hle_f280(void) { return dev_entry(dev_f280); }

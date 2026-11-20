@@ -393,6 +393,55 @@ static int hle_459ff0(void)
     return 1;
 }
 
+/* exe:0x46d560 (ecx the renderer [0x50b110]; model, item, key) thiscall ret 0xc: an item drawn
+ * now, or, when its pass (+0x14, -1 none) is marked deferred (bit 3 of the renderer's table +0x18
+ * at it), queued for the flush (0x46c210) by 0x46c140, inline here: entry +0x238 (at most 256) of
+ * the list at +0x23c, 0x54 bytes each, gets the 3D device [renderer]'s current matrix through its
+ * +0x8c (MGameGL 0x1000f190: the stack's top, 64 bytes), then the model, the item, the key's bits
+ * & 0x7fff80 (its sort key) and the key as a float (fld / fstp), and the count + 1. Spec:
+ * docs/game/hle/exe/objects.md. Declines (nothing written) on the drawn-now path and on a full
+ * list. Registers, flags (the inc, CF 0 from the and), the x87 slot the fld / fstp pair leaves,
+ * the stack below esp as the lifted pair leaves them; the method natively when it is a routine
+ * (method_at). Reads only, NEON brings nothing: one 64-byte copy (MGameGL's routine, NEON already). */
+static int hle_46d560(void)
+{
+    const uint32_t sp = g_esp;
+    if (MEM32(sp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t self = g_ecx, a1 = MEM32(sp + 4), obj = MEM32(sp + 8), a3 = MEM32(sp + 0xc);
+    const uint32_t pass = MEM32(obj + 0x14);
+    if (pass == 0xFFFFFFFFu || !(MEM8(MEM32(self + 0x18) + pass * 4u) & 8))
+        return 0;                               /* drawn now: the lifted code */
+    const uint32_t n = MEM32(self + 0x238);
+    if (n >= 0x100u)
+        return 0;                               /* the list full */
+    const uint32_t esi0 = g_esi, edi0 = g_edi;
+    MEM32(sp - 4) = esi0, MEM32(sp - 8) = edi0; /* push esi; push edi */
+    MEM32(sp - 0xc) = a3, MEM32(sp - 0x10) = obj, MEM32(sp - 0x14) = a1;
+    const uint32_t S = sp - 0x18;               /* call 0x46c140: its return slot */
+    MEM32(S) = RECOMP_RETADDR;
+    const uint32_t dev = MEM32(self), vt = MEM32(dev), item = self + 0x23Cu + 0x54u * n;
+    MEM32(S - 4) = self, MEM32(S - 8) = obj;    /* push esi; push edi */
+    MEM32(S - 0xc) = item, MEM32(S - 0x10) = dev;
+    g_eax = 21u * n, g_ecx = dev, g_edx = item, g_esi = self, g_edi = vt;
+    g_flag_k = FK_CMP, g_flag_a = 8u * n, g_flag_b = n, g_flag_cf = (uint32_t)(8u * n < n);   /* sub eax, edx */
+    RECOMP_CALL_SITE(0x0046C16Fu);
+    method_at(S - 0x10, MEM32(vt + 0x8C));      /* the matrix into the item; ret 8 */
+    const uint32_t c = MEM32(self + 0x238), it = self + 0x23Cu + 0x54u * c;
+    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(S + 0xc));   /* fld [esp+0x14]: the key */
+    hle_touch(it + 0x40, 0x10);
+    MEM32(it + 0x40) = a1, MEM32(it + 0x44) = obj, MEM32(it + 0x48) = a3 & 0x7FFF80u;
+    hle_put_f32(it + 0x4c, (float)g_st[0]);   /* fstp */
+    fp_pop_impl(g_st, &g_fp_top);
+    hle_touch(self + 0x238, 4);
+    MEM32(self + 0x238) = c + 1;
+    g_eax = c + 1, g_ecx = 21u * c, g_edx = a3 & 0x7FFF80u;
+    g_flag_k = FK_INC, g_flag_a = c, g_flag_b = 1, g_flag_cf = 0;
+    g_esi = esi0, g_edi = edi0;
+    g_esp = sp + 0x10;
+    return 1;
+}
+
 /* exe:0x45a580 inline (ecx a billboard, its model at the argument slot E2 + 4), its return
  * slot at E2: the device's +0xe8 (the matrix's origin, the zero point at F, into F + 0x10);
  * +0x68 = +0x74, +0x70 = the model's +0xc; 0x46d560 (thiscall [0x50b110]; +0x54, +0x5c, the

@@ -697,3 +697,38 @@ separated: a run with the objects' part alone would tell). Kept: both (run80), f
 Riviera's remaining slow frames (run80, spins out): 32 of 5 840, median +0.12 ms, p90 ~+1 ms;
 0.5 ms more would leave 4. Riviera's > 33 ms frames are all the bench's spins (#32: 0x4287a0 read
 720 000 times in a window), not the game.
+
+## 4p. The heaviest lifted code in Riviera as Game HLE (2026-11-20) ✅
+
+Owner: « transforme en hle le code lifté le plus lourd sur Riviera ». run78's heavy windows, the
+lifted code's own time summed over each root's lifted callees (traces/ed_champ10_1's edges): spread
+thin, no function over 0.17 ms. Taken: the sprites' chain (the cars' effects and the billboards,
+0.23 ms heavy: exe 0x46d560 with 0x46c140 inline, MGameGL 0x1000f190, exe 0x485920 with 0x46b580,
+0x46b510 and __ftol inline) and the HUD (exe 0x429d70 the frame, 0x42d5d0 the glyphs; its 67
+reachable functions are four that count). Five routines, 160 of 500 (the cap raised by the owner the
+same day).
+
+| run (sr2_diag) | whole ms | Riviera | Riviera heavy | frames over 16.67 ms |
+|---|--:|--:|--:|--:|
+| run80 (before) | 11.00 | 13.64 | 15.56 | 243 |
+| run82 (run81's package again: the noise) | 11.01 | 13.69 | 15.62 | 277 |
+| run83 (the five, the dispatcher's hash at 1024 slots) | 11.13 | 13.92 | 15.68 | 384 |
+| run84 (the hash back to 256) | 11.09 | 13.71 | 15.60 | 343 |
+| run85 (the x87 work in locals) | 10.99 | 13.65 | 15.54 | 264 |
+
+- **The dispatcher's hash table is on every native call's path**: 1024 slots a module (raised with
+  the cap) cost ~0.2 ms in Riviera (run83 → run84). Back to 256, a module's table held under 192
+  routines by a static assert (hle_dispatch.h).
+- **x87 code written through the window costs what the lifted code costs**: pcrecomp keeps the x87
+  stack in memory (g_st_buf, a recentring check on each push; sub_00485920 calls fp_st_recentre 44
+  times). A shim that replays every fld/fstp the same way gains nothing (0x485920 native 6.4 KB
+  against 6.0 KB lifted). Computed in local doubles in the same order (the same bits), the window set
+  once: a push/pop sequence reaching depth m leaves st(8−m)..st7 zero and the rest as they were
+  (hle_x87_clear_from(8 − m)); GAMEHLE=check compares the window and agrees.
+- **Code run once a frame costs less than the probe suggests**: 0x429d70's lifted code is 12.6 KB
+  (2.2 KB native), the probe gave it 0.022 → 0.091 ms light → heavy; native, no measurable gain.
+- Net: run85 against run80 within the noise (±0.05 ms on the means, ±50 on the slow-frame count,
+  run81/run82). Kept (not slower, owner 2026-11-06).
+- Check harness trap: a routine that uses its argument slots as scratch must name them with
+  hle_touch (above esp + 0x10 they are outside the check's window): 0x42d5d0's check crashed the
+  lifted rerun on a float read as a pointer.

@@ -40,6 +40,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-20, the heaviest lifted code in Riviera as Game HLE** (owner): the sprites' chain (exe
+  0x46d560 + 0x46c140, MGameGL 0x1000f190, exe 0x485920) and the HUD (exe 0x429d70, 0x42d5d0); the
+  cap raised to 500 (owner). run85 (90442bbb) against run80: 11.00 → 10.99 ms, within the noise;
+  kept. Learned (performance-facts §4p): the dispatcher's hash must stay at 256 slots (1024 cost
+  0.2 ms); x87 shims must compute in locals and set the window once; hle_touch the argument slots
+  a routine writes. Checks: traces/p11f_* equal to cn_*, gate 1; p11c_* 0 differ but 0x429d70's
+  3-4 a run in [0x5b2454] (its lifted element callbacks run twice by the check). Next in the HUD:
+  0x42ac60, 0x42dba0, the list walk 0x4010d0 (sr2-patcher's hook inside).
 - **2026-11-20, prefetch along the quads and the objects** (owner: « que 1 et 2 »): sq_loop
   (0x46d240) and objloop.c's three loops (0x47af90, 0x47b030, 0x47b530) fetch ahead. run80:
   frames over 16.67 ms 393 → 245 (Riviera 76 → 32), Riviera heavy −0.23 ms, whole run +0.03
@@ -56,7 +64,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   to cn_* on the six scenarios, gate 1 24/24 (traces/p3f_*); GAMEHLE=check arcade and SALU the
   same counts as d2c_* (452570 and 425170 0 differ); arcade_v2 and champ10_1 check (p3c_*) were
   still running at the commit. Not taken: points 1 (d3d_draw's frozen path) and 4 (batching).
-- **Game HLE**: 155 of 200 routines, fast builds only (`analysis/hle/registry.toml`,
+- **Game HLE**: 160 of 500 routines (cap raised from 200 to 500 by the owner, 2026-11-20), fast builds only (`analysis/hle/registry.toml`,
   src/hle/README.md; readable kernels in src/game/). 2026-11-16/17: 56 small hot routines and the
   cars' draws (TODO NEXT 0 steps 1-2), slower on the console at first (run67). 2026-11-18: why
   (each entry cost more than its body) and the fix a2.1-a2.4 (the dispatcher's set-up out of line,

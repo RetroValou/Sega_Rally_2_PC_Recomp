@@ -174,7 +174,7 @@ code sets them; the x87 window by the runtime's own push and pop (fild's shadow 
 
 **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/cdc_*): both 0 differ. `GAMEHLE=1` traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/cdf_*). Since then their callees (0x4436b0, 0x44beb0, 0x44c320, 0x44c3f0, the vector helpers) run inside their native run, unchecked there (src/hle/README.md); their own checks above stand.
 
-## The effects (exe 0x4855f0, 0x4856a0; 0x485920 read, left lifted)
+## The effects (exe 0x4855f0, 0x4856a0, 0x485920)
 
 What they compute ✅ (capstone listing of the patched exe, 2026-11-17). An effect E (the car's
 +0x218 holds up to six: +0, +4, +8, +0x10 ...) draws sprites (the lamps, the exhaust 🔶) along a
@@ -204,9 +204,17 @@ model's node list, each facing the camera.
   0x4956c0. The size from r and d (clamped by the floats at 0x4d03e4, 0x4d03ec, 0x4d03f0, 0x4d03f4,
   by the race block's +0x54); the sprite's texture and colours from the tables at 0x4d0284 (0x20
   bytes per E+0x24) and 0x553548; its alpha = ftol(the car's +4 () × d-scaled × two constants)
-  (0x488630) << 24; its centre through MGameGL's +0xe8; queued by the renderer's 0x46d560. Left
-  lifted: heavy x87 (fst, fcom without pop, the unordered cases) for a small share; a candidate
-  once the others are measured.
+  (0x488630) << 24; its centre through MGameGL's +0xe8; queued by the renderer's 0x46d560. ✅ Read whole 2026-11-20 and native since (src/hle/exe/carparts.c
+  hle_485920): kind 2 first measures the quad's four edges (the shortest kept in a frame slot,
+  read by nothing; 0x46b580's root leaves xmm0 lane 0 and [0x5085c4]), the size s = r × [0x4d03e4]
+  raised to [0x4d03ec], × d, lowered to [0x4d03f0]; the fade 2 (d − [0x4953b0]) or, in the race
+  block's +0x54 modes 0, 4, 5, (d − [0x49acec]) × [0x49acd0], raised to [0x4952f4]; d = fade ×
+  [0x4d03f4]; each vertex x, y × s. Other kinds: d = 2 (d − [0x4953b0]), 0 when below [0x4952f4];
+  x × [0x4956c0]; kind 4 d × [0x4d03fc]. The sprite at [E+8]: E+0x20 the colour slot, its rectangle
+  from vertices 0 and 3 and the table at 0x4d0284 (E+0x24), its colour (__ftol(level × d ×
+  [0x4958e8] × [0x4956bc]) << 24) | 0xffffff, +0xc = 1; the zero point through the device's +0xe8;
+  0x46d560 (the renderer; [E+8], E+0xc, the depth). Check: 0 differ over arcade, arcade_v2, SALU,
+  champ10_1 (traces/p11c_*).
 
 **Check**: ✅ (2026-11-17) `GAMEHLE=check` over arcade, arcade_v2, SALU and champ10_1 (traces/fxc_*):
 0x4855f0 0 differ; 0x4856a0 runs only inside 0x4855f0's native run, so it is checked with it.

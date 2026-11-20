@@ -2828,3 +2828,94 @@ declines = "a call not made by a recompiled call (its return slot)"
 check    = "arcade 27 967, arcade_v2 60 001, SALU 410, champ10_1 61 797 calls: 0 differ, every call inside 0x4855f0's native run, so checked with it (0x4855f0 0 differ, its lifted run the whole tree lifted); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/fxf_*) (2026-11-17, traces/fxc_*)"
 weight   = "under the cars' draws (owner's plan 2026-11-16, step 2)"
 gain     = ""
+
+[[routine]]
+key      = "exe_46d560"
+va       = 0x46d560
+module   = "exe"
+origin   = "game"
+file     = "exe/objloop.c"
+spec     = "exe/objects.md"
+name     = "item_queue"
+what     = "an item handed to the renderer: queued (0x46c140 inline: the current matrix through the 3D device's +0x8c, the model, the item, the sort key) when its pass is marked deferred, else drawn at once (declined)"
+inlines  = ["0x46c140"]
+kernel   = ""
+core     = 0
+core_why = "writes the renderer's deferred list, read by its flush (0x46c210) on core 0 the same frame; calls the device's +0x8c"
+declines = "the drawn-now path (pass -1 or not deferred) and a full list (256)"
+check    = "arcade 18 528, arcade_v2 187 217, SALU 780, champ10_1 210 403 calls: 0 differ (2026-11-20, traces/p11c_*); fast traces and shots equal to cn_*, gate 1 (traces/p11f_*)"
+weight   = "run78 (Riviera heavy): 0x46d560 + 0x46c140 + MGameGL 0x1000f190 lifted 0.136 ms a frame, 59 calls (billboards, the cars' effects)"
+gain     = "run85 (sr2_diag 90442bbb, with the four others of 2026-11-20) against run80: whole run 11.00 → 10.99 ms, Riviera heavy 15.56 → 15.54, within the runs' noise (±0.05 ms, run81/run82): kept, not slower (owner 2026-11-06)"
+
+[[routine]]
+key      = "MGameGL_1000f190"
+va       = 0x1000f190
+module   = "MGameGL"
+origin   = "game"
+file     = "MGameGL/device.c"
+spec     = "MGameGL/methods.md"
+name     = ""
+what     = "the stack's top (64 bytes) copied out (device +0x8c)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "its caller reads its result or the state it leaves at once (the matrix stack, the verdict, st0)"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 37 358, arcade_v2 214 919, SALU 11 322, champ10_1 251 039 calls: 0 differ (2026-11-20, traces/p11c_*)"
+weight   = "run78 (Riviera heavy): 61 calls a frame from 0x46c140"
+gain     = "run85 (sr2_diag 90442bbb, with the four others of 2026-11-20) against run80: whole run 11.00 → 10.99 ms, Riviera heavy 15.56 → 15.54, within the runs' noise (±0.05 ms, run81/run82): kept, not slower (owner 2026-11-06)"
+
+[[routine]]
+key      = "exe_485920"
+va       = 0x485920
+module   = "exe"
+origin   = "game"
+file     = "exe/carparts.c"
+spec     = "exe/cardraw.md"
+name     = "effect_sprite"
+what     = "a car effect's node sprite: its model's vertices from the node's template (kind 2 scaled by a size from the distance, others by a constant), the sprite's rectangle, colour slot and alpha, its depth through the device's +0xe8, handed to 0x46d560"
+inlines  = ["0x46b580", "0x46b510", "0x488630"]
+kernel   = ""
+core     = 0
+core_why = "x87 window and frame slots read by its caller; calls the effect's +4 method, the device's +0xe8 and 0x46d560 (the renderer's list, core 0)"
+declines = "the effect's +4 method not found"
+check    = "arcade 21 062, arcade_v2 56 184, SALU 648, champ10_1 60 788 calls: 0 differ, the x87 window set once from the depth reached (2026-11-20, traces/p11c_*)"
+weight   = "run78 (Riviera heavy): 0.051 ms own lifted, 11 calls a frame, plus its share of __ftol"
+gain     = "run85 (sr2_diag 90442bbb, with the four others of 2026-11-20) against run80: whole run 11.00 → 10.99 ms, Riviera heavy 15.56 → 15.54, within the runs' noise (±0.05 ms, run81/run82): kept, not slower (owner 2026-11-06)"
+
+[[routine]]
+key      = "exe_429d70"
+va       = 0x429d70
+module   = "exe"
+origin   = "game"
+file     = "exe/hud.c"
+spec     = "exe/hud.md"
+name     = "hud_draw"
+what     = "the race HUD's frame: the state device's states saved and set, the buckets emptied, the elements' callbacks (0x4010d0), the three buckets drawn by texture (__ftol of 1.5 × the count for the indices), the black quad in modes 4 and 5, the states restored"
+inlines  = ["0x488630"]
+kernel   = ""
+core     = 0
+core_why = "calls the state device's methods and the elements' callbacks (lifted, core 0); the draws read the buckets the callbacks fill"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 13 797, arcade_v2 20 417, SALU 10 775, champ10_1 21 132 calls: 3, 4, 1, 4 differ, all in [0x5b2454] (the third bucket's end, written by the elements' lifted callbacks, which the check runs twice: a few elements write differently the second time); fast traces and shots equal to cn_* (2026-11-20, traces/p11c_*, p11f_*)"
+weight   = "run78 (Riviera heavy): 0.091 ms own lifted, once a frame (0.022 light): 13.6 KB of lifted ARM code run once a frame"
+gain     = "run85 (sr2_diag 90442bbb, with the four others of 2026-11-20) against run80: whole run 11.00 → 10.99 ms, Riviera heavy 15.56 → 15.54, within the runs' noise (±0.05 ms, run81/run82): kept, not slower (owner 2026-11-06)"
+
+[[routine]]
+key      = "exe_42d5d0"
+va       = 0x42d5d0
+module   = "exe"
+origin   = "game"
+file     = "exe/hud.c"
+spec     = "exe/hud.md"
+name     = "hud_glyphs"
+what     = "n HUD glyph quads written at out (four 32-byte vertices each): corners from (x, y) and the item's offsets, fixed z and rhw, the item's colours, u and v from the glyph table at 0x5aa820"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "writes the HUD's buckets, drawn by 0x429d70 on core 0 the same frame; its caller reads eax at once"
+declines = "a call not made by a recompiled call (its return slot)"
+check    = "arcade 75 194, arcade_v2 130 303, SALU 93 685, champ10_1 114 677 calls: 0 differ (2026-11-20, traces/p11c_*; its argument slots named by hle_touch: without, the check's lifted rerun read a float as the glyph pointer and crashed, traces/p7c_*)"
+weight   = "run78 (Riviera heavy): 0.051 ms own lifted, 7 calls a frame"
+gain     = "run85 (sr2_diag 90442bbb, with the four others of 2026-11-20) against run80: whole run 11.00 → 10.99 ms, Riviera heavy 15.56 → 15.54, within the runs' noise (±0.05 ms, run81/run82): kept, not slower (owner 2026-11-06)"
+

@@ -91,7 +91,9 @@ void sr2hp_native_pop(uint32_t depth);
 /* a routine names the memory it writes outside the stack before writing it
  * (the check puts it back and compares it); nothing in a normal build */
 #define hle_touch(a, n) ((void)0)
-/* the routine of an entry address: a hash of the table (256 slots, open addressing) made
+/* the routine of an entry address: a hash of the table (256 slots, open addressing; a module's table
+ * stays under 192 routines, checked when the slots are made; 1024 slots cost the console ~0.1 ms a
+ * frame, run83, 2026-11-20) made
  * when the module is loaded, instead of a scan of the whole table at each call (with ~30
  * routines the scan was 1.5 % of the game thread's instructions, the PC's perf count of
  * 2026-11-11); the same routine either way */
@@ -155,6 +157,7 @@ void sr2hp_native_pop(uint32_t depth);
     int name(uint32_t va);                                                      \
     static __attribute__((noinline, cold)) int hle_first_(uint32_t va)          \
     {                                                                           \
+        _Static_assert(sizeof hle_table / sizeof hle_table[0] < 192, "a module's routines: 256 slots"); \
         for (unsigned i = 0; i < sizeof hle_table / sizeof hle_table[0]; i++) { \
             if (hle_skipped(hle_table[i].va, module))                           \
                 continue;                                                       \
@@ -327,7 +330,7 @@ static void hle_differ(const char *module, uint32_t va, const hle_machine *h, co
 
 /* per-routine counters: one per entry of a module's table, up to the cap
  * (rules.md « Game HLE ») */
-#define HLE_CHECK_MAX 200
+#define HLE_CHECK_MAX 500
 
 /* the game ends in _exit, without atexit: the counts print at powers of two
  * and every 2^20 calls, and at each difference */

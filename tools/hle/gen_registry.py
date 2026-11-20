@@ -26,7 +26,7 @@ HLE = ROOT / "src/hle"
 HEADER = HLE / "game_hle.h"
 README = HLE / "README.md"
 SPECS = "docs/game/hle"          # as a path in the README; never read
-CAP = 200                        # rules.md « Game HLE » (owner, 2026-11-16: 100 → 150 → 200)
+CAP = 500                        # rules.md « Game HLE » (owner, 2026-11-16: 100 → 150 → 200; 2026-11-20: 500)
 MODULES = ["exe", "MGameGL", "MGameD3D", "MGInput", "Title", "Champagn", "MGLBackground"]   # the order of game_hle.h
 FIELDS = ["key", "va", "module", "origin", "file", "spec", "name", "what", "inlines",
           "kernel", "core", "core_why", "declines", "check", "weight", "gain"]

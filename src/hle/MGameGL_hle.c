@@ -45,6 +45,7 @@ static const hle_entry hle_table[] = {
     {0x1000F1D0u, hle_f1d0, sub_1000F1D0},
     {0x1000F250u, hle_f250, sub_1000F250},
     {0x1000F160u, hle_f160, sub_1000F160},
+    {0x1000F190u, hle_f190, sub_1000F190},
     {0x1000FA80u, hle_fa80, sub_1000FA80},
     {0x10003DA0u, hle_3da0, sub_10003DA0},
     {0x1000F280u, hle_f280, sub_1000F280},
