@@ -57,8 +57,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Riviera heavy +0.9, slow frames 393 → 763. run91 (classic) slower than run89 (113 → 393 slow
   frames): the order file regenerated with every native function by name, the 4 MB guard, d3d.c's
   calls: to separate (owner: keep only the surely hot functions in the hot block). The slim order
-  (gen_order.py --slim: 69 natives by perf, 49 lifted/routines by the race probes) in sr2_diag.vpk
-  1f09cb5b on the card for run92. Next (owner): the adaptive draw distance (TODO.md « Ideas »), then
+  (gen_order.py --slim: 69 natives by perf, 49 lifted/routines by the race probes): run92 156 slow
+  frames against run91's 418 and run89's 135 (performance-facts.md §4r2): kept. Next (owner): the adaptive draw distance (TODO.md « Ideas »), then
   core 1 (owner: optimise the render thread; TODO.md « owner requests » 4).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.

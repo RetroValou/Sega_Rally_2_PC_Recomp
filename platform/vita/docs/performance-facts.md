@@ -500,6 +500,25 @@ the windows and bench.csv are what to read.
   core 0 part is already the native kernel sprite_cull: one 4-lane transform an item (NEON would save
   ~microseconds a frame), a double length and branchy plane tests; its vertices are on core 1.
 
+## 4r2. The slim hot order (run92, 2026-11-20) ✅
+
+sr2_diag.vpk 1f09cb5b (classic, bench), order.ld by `gen_order.py --slim`: 69 native functions (90 %
+of our code's perf samples in a PC race replay) and 49 lifted functions and routines (90 % of the
+race probes' samples, seen in 4 of 5 scenarios) first, the rest in the default order. Trace equal to
+run89's. Frames over 16.67 ms on core 0 (bench.csv, spins and diag frames out):
+
+| run | order | whole run | Riviera | podium | rest |
+|---|---|--:|--:|--:|--:|
+| run89 | wide (before the guard, d3d.c's fog and the new HLE order) | 9.89 ms, 135 | 11.77, 1 | 13.46, 96 | 9.09, 36 |
+| run91 | wide, regenerated with every native function by name | 10.21 ms, 418 | 12.12, 61 | 13.87, 313 | 9.39, 42 |
+| run92 | slim | 10.01 ms, 156 | 11.91, 16 | 13.51, 98 | 9.22, 41 |
+
+The slim order takes back ~90 % of run91's loss (418 → 156 slow frames; run89 135). The remaining
++0.12 ms against run89 is the code added since (the guard's check, d3d.c's fog fade and scene mark)
+or placement noise. Core 1 unchanged (8.07 ms, 515 frames over: its own limit, the podium's 421).
+**Fewer, surely hot functions first beat a long list**: a long list spreads the hot code over more
+cache sets and moves it when the list changes.
+
 ## 4k. What the heavy views draw more of, and what the HLE still calls lifted (2026-11-19) ✅
 
 Read on the PC (draw counts and calls are the game's, the same in lockstep on the console:
