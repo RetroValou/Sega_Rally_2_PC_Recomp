@@ -182,6 +182,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   388 → 274, core 1 382 → 322, vita_bench 2.1 → 1.6 % over 16.67 ms (traces/vita_card_2026-11-20/
   champ_run97). Kept in build/vita_pkg_keep/ (sr2_diag_recab_1a8d9d36, sr2_diag_recc_e2658d80,
   cc12e4ad, b68bcc2b).
+- `ux0:gpubench.vpk` (study/vita_gpubench, SRCH90010): vitaGL apart from the game with the port's
+  settings; writes ux0:data/sr2/gpubench.txt (a draw's cost by client arrays or GPU buffers; buffer
+  lifetimes: why static_vbo broke, whether the plan of §4s (e) holds). To run, then read.
 - `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
 - The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
   port/bench/out_champ10_1/runNN.
