@@ -74,7 +74,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (platform/vita/README.md): champ10_1 enhanced (PC) trace equal. Menu without help text, font 72 %.
   (8) Owner: the enhanced defaults draw_far and view_far 130 %, course_lod and lod_far 150 %
   (were 150/200/200/150); the detail drops faster (up to 0.2 of pressure a frame, 3 frames apart); the start screen sets them by tens. A graphics.txt already written keeps its
-  values: Triangle in « Enhanced options » restores the defaults.
+  values: Triangle in « Enhanced options » restores the defaults. On the card: `ux0:sr2.vpk` aae08f9c,
+  `ux0:sr2_diag_enh.vpk` 1fefb5f5 (these defaults, the faster drop).
 - **2026-11-20, the course map and the code's placement**: the map before a race 16.67 → 12.88 ms
   (MGameGL 0x1000cf30's faces in NEON lanes, §4q); the podium's people (Champagn 0x10006e10) native.
   **The placement of the code moves the console's times by 0.1-0.2 ms** (run88: 1.7 KB of padding
