@@ -629,7 +629,31 @@ records' bytes; the job's own 16 B counted in both):
 | champ10_1 Riviera | 38.3 KB | 11.6 KB (96 B) |
 | champ10_1 podium | 90.5 KB, max 135.8 | 21.1 KB (74 B), max 35.4 |
 
-−70 to −77 % of the headers, the command list ~25-70 KB lighter a frame. Exact by construction:
+−70 to −77 % of the headers, the command list ~25-70 KB lighter a frame.
+
+**On the console, run97** (sr2_diag 1a8d9d36, commit 1dc4882, classic bench, champ10_1) against
+run96 (cc12e4ad, pistes 1-3): **trace equal over the whole run**. Spins (> 100 ms) and diag frames
+out; « over » = frames over 16.67 ms:
+
+| | run95 | run96 | run97 |
+|---|--:|--:|--:|
+| command list, whole run (bench `list_bytes`) | 144.1 KB | 140.9 KB | **109.3 KB** |
+| … Riviera / podium | 171 / 205 KB | 171 / 198 KB | **143 / 121 KB** |
+| core 0 whole run: mean, p50, over | 10.08, 9.94, 162 | 9.94, 9.79, 388 | 10.07, 9.87, 274 |
+| core 0 race 1 / Riviera: mean (over) | 10.26 (13) / 11.43 (26) | 10.26 (13) / 11.59 (81) | 10.13 (11) / 11.47 (65) |
+| core 0 podium: p50, p90, p99 (over) | 13.15, –, – (104) | 13.46, 16.88, 18.04 (272) | 13.57, **16.62, 17.71** (179) |
+| core 1 whole run: mean, over | 7.97, 505 | 7.73, 382 | 7.75, **322** |
+| core 1 podium: p50, p90 (over) | 11.26, – (426) | 10.97, 17.17 (303) | **9.98, 16.95** (254) |
+| vita_bench total, over 16.67 ms (all frames) | – | 2.1 % | **1.6 %** |
+
+The list −22 % (podium −39 %); the slow frames fewer on both cores (core 0 388 → 274, core 1 382 →
+322; the podium's tail p90/p99 −0.26/−0.33 ms on core 0, its core 1 median −1 ms). The light frames
+did not gain: core 0's whole-run mean +0.13 ms against run96 but equal to run95's (run96 was low;
+between-run noise ±0.05-0.1 ms, §5), the podium's quarter of lightest frames slower (p25 10.87 →
+12.05). On the owner's measure (slow frames, memory « optimise slow frames »): a gain. 🔶 The
+records' compares (~160 B a draw on core 0) may cost the light frames; not separated.
+
+Exact by construction:
 the fast build's traces and shots equal cn_* over probe, menus, arcade, arcade_v2, replay_salu and
 champ10_1 (traces/rcf_*), and with the render thread (`SR2_GFX_THREAD=1`, the Vita's path: arcade,
 arcade_v2, champ10_1, traces/rct_*); the exact build matches its six baselines (traces/rce_*) and

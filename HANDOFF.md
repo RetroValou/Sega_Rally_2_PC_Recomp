@@ -174,10 +174,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card
 
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
-- `ux0:sr2_diag.vpk` 1a8d9d36: classic bench, the draw records (a)+(b) (performance-facts §4s), run97
-  to do against run96 (cc12e4ad, pistes 1-3, done, traces/vita_card_2026-11-20/champ_run96). Kept in
-  build/vita_pkg_keep/ (sr2_diag_recab_1a8d9d36.vpk, and cc12e4ad, b68bcc2b). Next on the card after
-  run97: sr2_diag_recc_e2658d80.vpk ((a)+(b)+(c)) as ux0:sr2_diag.vpk, run98.
+- `ux0:sr2_diag.vpk` e2658d80: classic bench, (a)+(b)+(c) (performance-facts §4s): run98 to do against
+  run97. run97 (1a8d9d36, (a)+(b)) done: trace equal, list −22 % (podium −39 %), slow frames core 0
+  388 → 274, core 1 382 → 322, vita_bench 2.1 → 1.6 % over 16.67 ms (traces/vita_card_2026-11-20/
+  champ_run97). Kept in build/vita_pkg_keep/ (sr2_diag_recab_1a8d9d36, sr2_diag_recc_e2658d80,
+  cc12e4ad, b68bcc2b).
 - `ux0:sr2_diag_enh.vpk` 1fefb5f5: enhanced bench, adaptive detail (run94).
 - The bench's results: traces/vita_card_2026-11-20 (run83-94); on the card
   port/bench/out_champ10_1/runNN.
