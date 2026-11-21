@@ -271,3 +271,22 @@ end:
     g_esp += 4;                         /* ret */
     return 1;
 }
+
+/* The network is not worked on before M7 (rules.md #14; owner, 2026-11-20): MODE SELECT's
+ * MULTI-PLAYER made the exe build the lobby screen (id 10, its factory 0x450c80 in the screen
+ * table 0x4c9d4c, read by 0x451ef1), whose first call (0x43f880) reaches imports the port does
+ * not have, and the game stopped. Every build: the lobby's factory runs MODE SELECT's instead (id 4,
+ * 0x450700, which loads MainMode.dll), so the choice comes back to the menu. Never reached by the
+ * oracle's scenarios (none chooses MULTI-PLAYER). TODO.md « owner requests » 1. */
+int sr2_no_lobby(void)
+{
+    static int said;
+    if (!said++)
+        fprintf(stderr, "[sr2] MULTI-PLAYER: the network is not in this port yet; back to MODE SELECT\n");
+    if (MEM32(g_esp) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t caller = g_cur_func;
+    sub_00450700();                             /* a tail call: the same stack (screen at [esp+4]), its ret ours */
+    g_cur_func = caller;
+    return 1;
+}

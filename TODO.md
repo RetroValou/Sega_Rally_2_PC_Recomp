@@ -149,10 +149,11 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 
 ## NEXT — owner requests (2026-11-20 evening)
 
-1. **The « online » menu entry does nothing** instead of crashing (owner: the network is not
-   developed, M7): find the path the entry takes (MainMode → MGNetWk / the lobby), make the press
-   ignored (the item stays, no transition), fast and exact builds alike as a correction or a plain
-   guard; check menus traces unchanged where the entry is not pressed.
+1. ~~The « online » menu entry~~ **done** (2026-11-21): MODE SELECT's MULTI-PLAYER built the lobby (screen
+   10, factory 0x450c80) whose first call hit an import the port lacks (SystemParametersInfoA): the
+   game stopped. A guard in every build (src/hle/exe/gate.c sr2_no_lobby) runs MODE SELECT's factory
+   (screen 4, 0x450700) instead: back to the menu, its cursor on ARCADE (the menu is reloaded).
+   Fast traces and shots = cn_* (probe, menus, arcade, SALU: traces/nlf_*).
 2. **The release crash** (HANDOFF.md « 2026-11-20 evening »): finish the window-mode PC search.
 3. **Classic / Enhanced A/B** on the console, then the start screen (« Ideas »).
 4. **Core 1 (owner, 2026-11-20: « faudra optimiser le core 1, on s'est beaucoup concentré sur le
@@ -315,8 +316,8 @@ cost draws.
 
 ## Ideas (owner, 2026-11-14; not started)
 
-- ~~**The PS Vita's on-screen keyboard where the game asks for text**~~ (done 2026-11-20, to test on the
-  console: docs/game/hle/exe/textentry.md) (owner, 2026-11-15): the
+- ~~**The PS Vita's on-screen keyboard where the game asks for text**~~ (done 2026-11-20, works on the
+  console, owner 2026-11-21: docs/game/hle/exe/textentry.md); Device Settings with the pad works too (owner, 2026-11-15): the
   replay save's name (and any other name entry) cannot be typed on the console, so a replay saved
   there takes the default name and overwrote SALU.SR2. The system's IME dialog
   (sceImeDialog) opened when the game's text entry starts, its result fed as key presses.
@@ -390,8 +391,6 @@ cost draws.
         (sr2.log, no « viewport past the picture » line) — that guess was wrong; the clamp stays
         (harmless, exact in GL). Next: dump the title draw's state on the console (its viewport,
         vertices, texture) at 720x540 against the PC's.
-  - [ ] Options → Device Settings with the console's pad (fixed on Linux, 2026-11-02);
-        not run on the console.
   - [ ] Each options.txt switch's gain on the console (`defer_light`,
         `shader_variants`, `sema`, one at a time): a switch that gains nothing is a
         candidate for removal.
