@@ -1609,7 +1609,7 @@ core_why = "writes the mesh vertices the draws that follow read on core 0"
 declines = "n 0, a null holder, IEEE FPSCR (hle_neon_exact false), MXCSR rounding not nearest"
 check    = "arcade 17 262, arcade_v2 39 796, champ10_1 43 006 calls: 0 differ (2026-11-21, traces/mcc_*); fast traces and shots = cn_* on six scenarios, gate 1 (traces/mcf_*)"
 weight   = "every step of a race"
-gain     = "no time: its frames drawn from an old frozen copy avoided"
+gain     = "run102 vs run101 (console, champ10_1): podium core 0 -0.07 ms a frame, its frames over 16.67 ms 71 -> 40; whole run within noise"
 
 [[routine]]
 key      = "MGameGL_1000f1d0"
