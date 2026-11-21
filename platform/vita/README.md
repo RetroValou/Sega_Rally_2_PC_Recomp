@@ -64,7 +64,10 @@ removed, it made the fog thicker than the game's).
 default, the floor of all three, both in « Enhanced options »): one pressure, moved by each frame's
 work (present to present, the gate's 60 Hz wait and the bench harness's own taken off: up fast,
 +0.05 when a frame's work passed 15.5 ms and 0.05 more a ms past it, at most 0.2, 3 frames apart;
-down slowly, -0.05 after 60 frames under 13.5 ms, 15 frames apart),
+down slowly, -0.05 after 60 frames under 13.5 ms, 15 frames apart; options.txt `adapt_rate` r, 2 by
+default since 2026-11-21 (owner: faster changes), multiplies the lowering's notches by r and divides
+its wait by r: +0.1 as often as every frame; the way back up unchanged (owner); between 13.5 and
+15.5 ms the detail holds),
 (defaults, owner 2026-11-20: draw_far and view_far 130 %, course_lod and lod_far 150 %, set by tens) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
 0-0.5, draw_far over 0.25-0.85, lod_far over 0.6-1, each from its value down to draw_min (it may go
 below the game's own). Picture only: champ10_1's trace equal with all three moving (PC, enhanced,

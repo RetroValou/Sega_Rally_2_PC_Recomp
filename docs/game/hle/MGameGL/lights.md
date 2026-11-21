@@ -142,3 +142,13 @@ GAMEHLE=check (build/linux_hlecheck, 2026-11-16, traces/lc_*), whole runs, 0 dif
 
 The other routines' differences are the known ones (the draws counted twice by the check, the
 MGameD3D draw counter's flags), as in the previous check runs (traces/cc_*).
+
+## `MGameGL:0x1000b600` — one vertex lit (+0x28)
+
+**Computes** ✅ (capstone listing 0x1000b600-0x1000b685, 2026-11-21) — `(this, v)`, `ret 8`: the
+vertex v's first 24 bytes (position, normal) copied into the scratch vertex S = `[0x1001292c]`, its
+two colours (v+0x18, v+0x1c) into S+0x30/+0x34; 0x1000c2d0 with esi = S, edi = S+0x20 (the point
+lights added to S+0x30/+0x34); those two words copied back to v+0x10/+0x14; `[this+0x14]` = 0; eax 0.
+Registers after: ebx, esi, edi, ebp restored; ecx the second colour; edx as 0x1000c2d0 leaves it.
+**Never called** ✅ in arcade, arcade_v2, SALU, champ10_1 (a GAMEHLE=check build with a shim for it,
+2026-11-21, traces/bpc_*: 0 calls): not a Game HLE routine (no gain, no proof); the shim was removed.

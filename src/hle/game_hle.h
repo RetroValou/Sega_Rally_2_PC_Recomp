@@ -74,18 +74,18 @@
      (va) == 0x00484A50u || (va) == 0x004855F0u || (va) == 0x004856A0u || (va) == 0x00485920u || \
      (va) == 0x00488A77u || (va) == 0x00491670u)
 #elif defined(SR2_HLE_MODULE_MGameGL)
-#define SR2_HLE_LIST(va) /* 42 */ \
+#define SR2_HLE_LIST(va) /* 41 */ \
     ((va) == 0x10002980u || (va) == 0x100039C0u || (va) == 0x10003A80u || (va) == 0x10003BF0u || \
      (va) == 0x10003DA0u || (va) == 0x10003E30u || (va) == 0x10003FB0u || (va) == 0x100042D0u || \
-     (va) == 0x1000B330u || (va) == 0x1000B520u || (va) == 0x1000B600u || (va) == 0x1000B690u || \
-     (va) == 0x1000B6B0u || (va) == 0x1000B6E0u || (va) == 0x1000C180u || (va) == 0x1000C2D0u || \
-     (va) == 0x1000C5F0u || (va) == 0x1000C700u || (va) == 0x1000C850u || (va) == 0x1000C870u || \
-     (va) == 0x1000CBE0u || (va) == 0x1000CCE0u || (va) == 0x1000CD30u || (va) == 0x1000CF30u || \
-     (va) == 0x1000D440u || (va) == 0x1000D6F0u || (va) == 0x1000D870u || (va) == 0x1000DB40u || \
-     (va) == 0x1000E000u || (va) == 0x1000E500u || (va) == 0x1000E710u || (va) == 0x1000F160u || \
-     (va) == 0x1000F190u || (va) == 0x1000F1D0u || (va) == 0x1000F250u || (va) == 0x1000F280u || \
-     (va) == 0x1000F370u || (va) == 0x1000F410u || (va) == 0x1000F4F0u || (va) == 0x1000F580u || \
-     (va) == 0x1000F610u || (va) == 0x1000FA80u)
+     (va) == 0x1000B330u || (va) == 0x1000B520u || (va) == 0x1000B690u || (va) == 0x1000B6B0u || \
+     (va) == 0x1000B6E0u || (va) == 0x1000C180u || (va) == 0x1000C2D0u || (va) == 0x1000C5F0u || \
+     (va) == 0x1000C700u || (va) == 0x1000C850u || (va) == 0x1000C870u || (va) == 0x1000CBE0u || \
+     (va) == 0x1000CCE0u || (va) == 0x1000CD30u || (va) == 0x1000CF30u || (va) == 0x1000D440u || \
+     (va) == 0x1000D6F0u || (va) == 0x1000D870u || (va) == 0x1000DB40u || (va) == 0x1000E000u || \
+     (va) == 0x1000E500u || (va) == 0x1000E710u || (va) == 0x1000F160u || (va) == 0x1000F190u || \
+     (va) == 0x1000F1D0u || (va) == 0x1000F250u || (va) == 0x1000F280u || (va) == 0x1000F370u || \
+     (va) == 0x1000F410u || (va) == 0x1000F4F0u || (va) == 0x1000F580u || (va) == 0x1000F610u || \
+     (va) == 0x1000FA80u)
 #elif defined(SR2_HLE_MODULE_MGameD3D)
 #define SR2_HLE_LIST(va) /* 12 */ \
     ((va) == 0x10004F00u || (va) == 0x10005030u || (va) == 0x10005170u || (va) == 0x10005360u || \

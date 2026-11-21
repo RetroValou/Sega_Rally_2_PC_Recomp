@@ -103,7 +103,7 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    lighting snapshot sent with the replayed draw.
    **Owner's order: the lighting as Game HLE first** — done for the manager (2026-11-16); left
    of it: who calls 0x1000b330 and how often a frame (which lights move: headlights? ❓), and
-   0x1000b600 (one vertex lit) if it shows in a profile.
+   0x1000b600 (one vertex lit): never called in the four check scenarios (2026-11-21): dropped.
 2. **The podium's figures as Game HLE (owner, 2026-11-16)**: the bench's slowest slices (champ10_1
    steps ~22 250-23 000, 87-91 % of frames over 16.67 ms in run61) are the end screen, where
    Champagn draws ~200 figures (6.4 ms of core 0 in the arcade's podium, performance-facts §3).

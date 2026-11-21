@@ -38,7 +38,9 @@ float d3d_far_factor(void)
  * added to d3d_idle_us; it includes a wait for the render thread, so a core 1 at its limit counts.
  * One pressure p in [0, 1]: up fast when a frame's work passed 15.5 ms (0.05, one more 0.05 a ms
  * past it, at most 0.2; 3 frames apart at least: owner, « avoid a big spike »), down slowly (0.05
- * after 60 frames under 13.5 ms, 15 frames apart at least). Each setting goes from its value (the
+ * after 60 frames under 13.5 ms, 15 frames apart at least); options adapt_rate r (2 by default since
+ * 2026-11-21) multiplies the lowering's notches by r and divides its wait by r; the way back up
+ * stays slow (owner). Between 13.5 and 15.5 ms nothing moves: the detail holds where it is. Each setting goes from its value (the
  * Enhanced options) to the floor over its own part of p, the least visible for the most geometry
  * first (owner: weighted, not linear):
  *   course_lod  p 0    - 0.5   the course's sections take their simpler models nearer
@@ -81,9 +83,16 @@ static void far_adapt(void)
 {
     static int on = -1;
     static float p;
-    static unsigned since, calm;
+    static unsigned since, calm, gap_up = 3, gap_down = 15, calm_n = 60;
+    static float step = 0.05f;
     static uint64_t last;
     if (on < 0) {
+        /* adapt_rate (owner, 2026-11-21: « faster changes », the way back up left as it was; 2 by
+         * default, 1 the first tuning of 2026-11-20): the detail's lowering only, its notches that
+         * much larger and the frames between them that much fewer (at least one) */
+        int r = hal_option("adapt_rate", 2);
+        r = r < 1 ? 1 : r > 6 ? 6 : r;
+        step = 0.05f * (float)r, gap_up = 3u / (unsigned)r ? 3u / (unsigned)r : 1u;
         lod_init();
         far_k_max();
         on = hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
@@ -105,9 +114,9 @@ static void far_adapt(void)
     if (us > 200000u)                   /* a loading frame says nothing of the view */
         return;
     float q = p;
-    if (us > 15500u && since >= 3)      /* down fast: a notch, one more a ms past 15.5, at most 4 */
-        q += 0.05f * (float)(1u + ((us - 15500u) / 1000u > 3u ? 3u : (us - 15500u) / 1000u));
-    else if (calm >= 60 && since >= 15) /* up slowly */
+    if (us > 15500u && since >= gap_up) /* down fast: a notch, one more a ms past 15.5, at most 4 */
+        q += step * (float)(1u + ((us - 15500u) / 1000u > 3u ? 3u : (us - 15500u) / 1000u));
+    else if (calm >= calm_n && since >= gap_down) /* up slowly */
         q -= 0.05f, calm = 0;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
     if (q != p) {
