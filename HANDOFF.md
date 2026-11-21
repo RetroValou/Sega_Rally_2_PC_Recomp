@@ -134,7 +134,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Fast builds keep the FPU in RunFast, exact builds IEEE (docs/issues.md).
 - **Heavy frames**: the bench's slowest slices are champ10_1's end screen (Champagn's podium);
   d3d_draw is ~1.2 ms of ~11 (run43), the game's drawing code per object weighs more (TODO NEXT 2, 3).
-- **Adaptive detail** lowers twice as fast since 2026-11-21 (`adapt_rate` 2; back up unchanged): package sr2_diag_enh 533d22f7 on the card (`ux0:sr2_diag_enh.vpk`), run104 to do against run103. 0x1000b600 never called: dropped.
+- **Adaptive detail** lowers twice as fast since 2026-11-21 (`adapt_rate` 2; back up unchanged): run104 (533d22f7): no measurable change against run103 (0.9 % both; Riviera's slow frames 111 → 102). 0x1000b600 never called: dropped.
 - **run103 (enhanced, adaptive detail)**: 10.71 ms, 0.9 % over 16.67 ms = classic run102; run94 was 1.8 %.
 - **MULTI-PLAYER** goes back to MODE SELECT (2026-11-21, gate.c sr2_no_lobby, every build).
 - **mesh_compose 0x10003fb0** native since 2026-11-21 (b50/b90 inlined, NEON; check 0 differ, traces = cn_*); console bench to do.
@@ -183,7 +183,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- Release 0f4237ec (0c481b5: adapt_rate 2, MULTI-PLAYER guard) built: build/vita_pkg_keep/sr2_0f4237ec.vpk, **to copy** as `ux0:sr2.vpk` (card not mounted).
+- `ux0:sr2.vpk` 0f4237ec (0c481b5: adapt_rate 2, MULTI-PLAYER guard): the release, build/vita_pkg_keep/sr2_0f4237ec.vpk.
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
   Release 027210c8 (replaced on the card by 96522cd4) (48aa6b0,
   build/vita_pkg/sr2.vpk = build/vita_pkg_keep/sr2_vbo_027210c8.vpk) with (a)+(b)+(c)+(e): the draw
