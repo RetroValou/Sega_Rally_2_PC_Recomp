@@ -183,6 +183,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
+- Release 0f4237ec (0c481b5: adapt_rate 2, MULTI-PLAYER guard) built: build/vita_pkg_keep/sr2_0f4237ec.vpk, **to copy** as `ux0:sr2.vpk` (card not mounted).
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
   Release 027210c8 (replaced on the card by 96522cd4) (48aa6b0,
   build/vita_pkg/sr2.vpk = build/vita_pkg_keep/sr2_vbo_027210c8.vpk) with (a)+(b)+(c)+(e): the draw
