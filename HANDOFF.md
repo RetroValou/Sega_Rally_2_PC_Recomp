@@ -204,7 +204,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- **obj_view built (febbf78), to copy** (card not mounted): `ux0:sr2_diag_enh.vpk` 1e924acc
+- **draw_far sections + cars' lamps built (84a849b), to copy**: `ux0:sr2_diag_enh.vpk` 0572f9c9
+  (enhanced bench: build/vita_pkg_keep/sr2_diag_enh_df_0572f9c9.vpk), `ux0:sr2.vpk` e4c06c39 (release:
+  sr2_df_e4c06c39.vpk). They replace 1e924acc and b831124c below. run105 with 0572f9c9: more scenery
+  drawn (the sections at draw_far), so a cost to watch; the trace differs from run104's by design.
+- obj_view built (febbf78), replaced by the line above: `ux0:sr2_diag_enh.vpk` 1e924acc
   (enhanced diagnostics bench, obj_view on: build/vita_pkg_keep/sr2_diag_enh_ov_1e924acc.vpk), run105
   against run104 (533d22f7); `ux0:sr2.vpk` b831124c (release, obj_view on under Enhanced:
   build/vita_pkg_keep/sr2_ov_b831124c.vpk). The bench's trace will differ from run104's (the cars
