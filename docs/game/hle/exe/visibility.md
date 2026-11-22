@@ -263,5 +263,16 @@ as it was: probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots ide
 (traces/ov_*, with the earlier car variant, picture only); champ10_1 at 1280x720 one shot of six
 differs (s19000, 5 955 px: the road's markings under the player's car).
 
-❓ `view_far` (cardraw.c `cd_draw_far`) draws a car the game marked 2 through the same +0xcc: by
-the above, it probably draws nothing either (its shots never showed such a car). To check.
+Correction (same day): +0xcc is not the body but the car's lamps (cardraw.md « The method +0xcc »):
+the variant added the lamps (nothing to see by day in arcade), the body stayed undrawn because
+0x442b30 skips a car marked 2. `view_far` likewise adds a far car's lamps, not its body.
+
+**The lamps of a car out of view** (owner, 2026-11-22: the cars passed were better, their light on
+the road still popped). A car whose sphere fails the view test is hidden and its lamps are not
+added, though a lamp's light can reach the picture from behind the camera. With obj_view, such a
+car gets the game's « already hidden » calls (cardraw.c `cd_lamps`): its matrix and +0xcc, so each
+lamp is offered to the light manager, which keeps it only when its reach meets the view (MGameGL
+0x1000b330's own test). The car stays hidden, no body is drawn. Checked: arcade and champ10_1
+traces identical to the obj_view runs before it (traces/lp_* against ov2_*); champ10_1 shots
+s3000 (dusk) and s19000 (rain) differ: the player's car lit by the lamps of the car behind it, out
+of view (before, that light went at once when the car left the view).

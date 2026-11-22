@@ -126,7 +126,7 @@ static void cd_fcomp(double a, double b)
 
 /* the level the model is drawn at: the game's, plus `delta` (the level the scaled distances
  * give less the game's) and lod_bias, within 0-3; the game's as it is when both are off */
-static unsigned long cd_n_lod, cd_n_far, cd_n_near;        /* the enhancements' work, logged at powers of two */
+static unsigned long cd_n_lod, cd_n_far, cd_n_near, cd_n_lamps;        /* the enhancements' work, logged at powers of two */
 static void cd_log(unsigned long *n, const char *what)
 {
     ++*n;
@@ -161,6 +161,24 @@ static void cd_draw_far(uint32_t S, uint32_t self, double d)
 {
     const int lv = cd_dist_level(d, cd_lod_far(hle_f(0x49BAC4u)), cd_lod_far(hle_f(0x49BAC8u)));
     cd_log(&cd_n_far, "cars the game hides drawn (view_far)");
+    cd_dev(S, 0x90, 1, 0x0044C46Eu);
+    MEM32(S - 4) = self + 0x128;
+    g_ecx = self + 0x128;
+    cd_dev(S - 4, 0xA0, 2, 0x0044C483u);
+    const uint32_t m = cd_model(self, cd_draw_level((uint32_t)lv, 0));
+    cd_part(S, self, MEM32(m + 0x64), 0x0044C4D1u);
+    cd_dev(S, 0x98, 1, 0x0044C7B9u);
+}
+
+/* obj_view (visibility.c): a car out of the view keeps its lamps, as the game's own « already
+ * hidden » path does: the car's matrix, its lamps' part through +0xcc (0x44bf80: each lamp added
+ * to the light manager, which keeps it only when its reach meets the view, MGameGL 0x1000b330),
+ * no body. The car stays hidden (+0x174 2): what the lamps light no longer pops when it leaves
+ * the view (owner, 2026-11-22: the light of the cars passed) */
+static void cd_lamps(uint32_t S, uint32_t self, double d)
+{
+    const int lv = cd_dist_level(d, cd_lod_far(hle_f(0x49BAC4u)), cd_lod_far(hle_f(0x49BAC8u)));
+    cd_log(&cd_n_lamps, "cars out of view keeping their lamps (obj_view)");
     cd_dev(S, 0x90, 1, 0x0044C46Eu);
     MEM32(S - 4) = self + 0x128;
     g_ecx = self + 0x128;
@@ -298,6 +316,8 @@ static int hle_44c430(void)
             if (hidden) {
                 hle_touch(self + 0x174, 4);
                 MEM32(self + 0x174) = 2;
+                if (obj_view_on())
+                    cd_lamps(S, self, d);
                 goto ret;
             }
         }

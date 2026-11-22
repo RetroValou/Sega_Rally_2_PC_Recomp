@@ -50,7 +50,18 @@ are written as the game computes them, and only the model drawn changes:
   within view_far of it is drawn as the « already hidden » path draws (its model at the level
   its distance gives, no effect), +0x174 left at 2.
 - `obj_view` (0 or 1, 2026-11-22): the depth test against 0x4bc3b4 skipped, the car not hidden
-  for the logic either (changes the game's state when on; visibility.md « obj_view »).
+  for the logic either (changes the game's state when on; visibility.md « obj_view »); a car out of
+  the view (the sphere test) keeps its lamps (`cd_lamps`, below), still hidden.
+
+**The method +0xcc is the car's lamps, not its body** ✅ (2026-11-22: 0x44bf80 at +0xcc of the six
+vtables, 0x49593c + 0xcc = 0x495a08 holds it; its listing): unless 0x46b3c0 and the method +0x44's
+nibble say otherwise and the lights are off (0x4812c0 / 0x4812e0 on `[0x50afd8]`), the 3D device's
++0x90, then for `[0x4bc3b0]` lamp nodes (1 in the exe's data) along +0x60: the device's +0xa8 at the
+node's +0x20..+0x28, the node's description `[node]` +0xc = 1, the light manager `[0x50b124]`'s +0x1c
+(MGameGL 0x1000b330, which keeps a lamp only when its sphere, the reach as radius, meets the view);
+the device's +0x98. So the « already hidden » path adds the car's lamps and draws no body, and
+`view_far` (`cd_draw_far`, the same calls) adds the lamps of a far car, not its body. The body is
+drawn by 0x442b30 / 0x413e30, which skip a car marked 2.
 Measured: lod_far 300, view_far 200, lod_bias 1, each alone on arcade: traces identical to the
 default's (traces/lod2_arcade, vfar2_arcade, lodb_arcade); both at 300: 8 192+ cars drawn at
 another level, 16 384+ hidden cars drawn, traces identical (traces/enh_arcade). arcade's five

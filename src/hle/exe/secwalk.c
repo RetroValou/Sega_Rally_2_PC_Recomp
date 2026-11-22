@@ -132,7 +132,13 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
         MEM32(0x5530F4u) = r->eax;
         r->eax = MEM32(0x50B114u), r->ecx = MEM32(r->eax);
         wf_push(r, 0x5530E8u), wf_push(r, r->eax);
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = d3d_far_on();
+#endif
         sw_dev(r, 0xF8, 0x47BBA6u);
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = 0;
+#endif
         if (!r->eax)
             goto children;
         /* d = its distance less the radius (0 inside), kept in the section's slot */
@@ -235,7 +241,7 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
                 sw_keep(r->esp + 0x14);
                 r->eax += 1;
             } else if (r->edx != 8 && r->edx != 0xC) {
-                r->eax = sw_fcomp(r->eax, hle_f(0x54E2BCu), hle_f(r->esp + 0x14));
+                r->eax = sw_fcomp(r->eax, (double)course_detail_limit(r->edx), hle_f(r->esp + 0x14));
                 if ((r->eax >> 8) & 1)
                     continue;
             }

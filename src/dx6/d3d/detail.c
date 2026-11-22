@@ -30,6 +30,13 @@ float d3d_far_factor(void)
 {
     return far_k();
 }
+/* draw_far asked (not 100 %): the course's sections go out with it (src/hle/exe/course.c
+ * hle_47b170, the section walks 0x47b8b0 and 0x47bb00; docs/game/hle/exe/course.md « draw_far ») */
+int d3d_far_on(void)
+{
+    return far_k_max() != 1.0f;
+}
+int d3d_sections_test;                  /* a section walk's sphere test is running (MGameGL dev_3da0) */
 
 /* The adaptive detail (owner, 2026-11-20; options draw_adapt, on in the enhanced defaults, and
  * draw_min, the floor in % of the game's for all three settings, 80 by default: it may go below

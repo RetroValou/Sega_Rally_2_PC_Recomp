@@ -416,10 +416,20 @@ cost draws.
 - [ ] Question #26: the attract ranking screen's mirrored logo (the same
       at 640x480: compare with the oracle).
 - [ ] Widescreen details: the race HUD's 16:9 frame, menus at every size.
+- [ ] **Dithered fade-in at the draw distance** (owner, 2026-11-22; to do after draw_far's course
+  limits, below): the fragment shader trams a draw's pixels in a band before its limit L (4x4 Bayer,
+  discard), L one value a draw: the sphere test's far for the objects (75 for the whole scene list),
+  the bucket's limit for the course's sections ([0x54de3c] bucket 0, [0x54e2bc] the detail buckets),
+  0 for no fade (2D, sky). Enhanced option, several steps (band 0/10/20/30 %). Not the LOD
+  cross-fade. Open: the shader's depth in L's units, the frozen meshes' state, the pattern at
+  960x544; alpha to coverage with MSAA 4x ❓ (study/log/2026-11-22.md).
+- [x] **draw_far for the course's sections** (2026-11-22): bucket 0, the detail buckets and the
+  sections' sphere test scaled (docs/game/hle/exe/course.md « draw_far »). Console look: to do.
 - [ ] `obj_view` (2026-11-22): measure on the Vita (run105: frames over 16.67 ms with it on/off),
-  look at a night stage (the lamps). Check whether `view_far` draws anything (a car marked +0x174 = 2
-  is skipped by 0x442b30: docs/game/hle/exe/visibility.md « obj_view »); if not, fix it the same way
-  (not hidden for the logic) or remove it.
+  look at a night stage (the lamps, now kept for the cars out of view: cardraw.c `cd_lamps`).
+  `view_far` adds a far car's lamps but never its body (+0xcc is the lamps; 0x442b30 skips a car
+  marked 2: docs/game/hle/exe/cardraw.md): make it draw the body (not hidden for the logic, as
+  obj_view) or rename it to what it does.
 
 ## Open questions
 

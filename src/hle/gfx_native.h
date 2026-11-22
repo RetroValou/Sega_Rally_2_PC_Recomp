@@ -89,6 +89,10 @@ void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
  * draw_far's fog ends before the scenery's draw distance in those frames (the fade into the fog) */
 /* src/dx6/d3d.c: draw_far's factor now (the adaptive draw distance moves it) */
 float d3d_far_factor(void);
+/* src/dx6/d3d/detail.c: draw_far asked; d3d_sections_test set by the course's section walks around
+ * their sphere test (exe 0x47b8b0, 0x47bb00): MGameGL's 0x10003da0 then takes its far by draw_far */
+int d3d_far_on(void);
+extern int d3d_sections_test;
 float d3d_course_lod_k(void);           /* src/dx6/d3d.c: the adaptive detail's factors now */
 float d3d_car_lod_k(void);
 extern int d3d_adapt_on;

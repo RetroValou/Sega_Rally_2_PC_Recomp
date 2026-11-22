@@ -18,6 +18,33 @@ drawn at its highest detail already.
 +0x5648's). Then, each an x87 product stored to float: the scene's +0x226c = z × its +0x28;
 `[0x54de3c]` = `[0x553500]` × z; `[0x54e2bc]` = z × the float at 0x4956fc. Flags untouched.
 
+**`draw_far` for the sections** (2026-11-22, owner: cliffs pop; fast builds, never in check
+builds; src/hle/exe/course.c, secwalk.c, MGameGL/device.c `dev_3da0`, src/dx6/d3d/detail.c). Until
+then draw_far scaled only the sphere test 0x10003e30 (the objects); the course's sections kept the
+game's distances. Measured over champ10_1 at 1280x720 (a temporary print, traces/df0_champ): bucket
+0's limit `[0x54de3c]` 170, the detail buckets' `[0x54e2bc]` 100, the switch to the simpler node
+(+0x226c) 100, the lateral +0x22f0 30, zoom 1; the sections' sphere test (+0xf8, MGameGL
+0x10003da0) against MGameGL's far [BASE+0x128e4] 160 to 240 by course; the fog's end 120.7 in most
+races (86 to 288 by course and moment). So the detail buckets were dropped at 100, inside the fog's
+reach. With draw_far not 100: 0x47b170 multiplies `[0x54de3c]` by draw_far's factor (the adaptive
+one: 0x47b170 runs every frame) after storing it; the walks compare every detail bucket with
+`[0x54e2bc]` times that factor (course.c `course_detail_limit`, mask `COURSE_DETAIL_FAR`); the section walks 0x47b8b0 and 0x47bb00 set `d3d_sections_test` around their +0xf8, and
+0x10003da0's native code then compares with MGameGL's far times the same factor (the cars' calls of
+the same test keep the game's far).
+
+**What touches the game's state** ✅ (arcade, draw_far 150, against traces/cn_arcade, 2026-11-22):
+the sections' sphere test alone and bucket 0's limit alone leave the trace identical
+(traces/df2_nolim, df3_only0); the detail limit on all buckets made the RNG diverge from step 1761
+(traces/df1_arcade, df3_onlydet). Bucket by bucket (traces/df4_k*): 4 from step 2831, 5 from 3400,
+6 from 1761; 1, 2, 3, 7, 9, 10, 11 identical. What buckets 4-6 hold that draws the RNG ❓ (animated
+pieces: the crowd, flags 🔶). With the mask 0xE8E (buckets 4-6 at the game's distance) the six
+scenarios' traces equal cn_* (traces/df5_*). **The owner took buckets 4-6 too** (2026-11-22, the
+gap accepted as obj_view's): with draw_far not 100 the game's state differs from the game's
+(arcade's RNG from step 1761, traces/df6_arcade); at 100 (every non-enhanced build) arcade and SALU
+equal cn_*, gate 1 24/24 (traces/df6_off_*).
+The level of detail stays `course_lod`'s. The projection's far plane already goes out with draw_far
+(d3d/detail.c). The fog stays the game's.
+
 ## `exe:0x46d050` — `scene_batch_draw`
 
 **Computes** ✅ — `(ecx the renderer; batch)`, thiscall, `ret 4`: `[this]`'s +0x64 with the

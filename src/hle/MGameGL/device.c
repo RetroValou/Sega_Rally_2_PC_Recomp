@@ -152,7 +152,12 @@ static void dev_3da0(uint32_t sp)
     comi(x0.f32[0], hle_f32(BASE_MGameGL + 0x128E0u));
     if (g_flag_a != 0)                          /* jbe: below, equal or unordered */
         goto zero;
-    comi(x1.f32[0], hle_f32(BASE_MGameGL + 0x128E4u));
+    float far = hle_f32(BASE_MGameGL + 0x128E4u);
+#if !defined(SR2_GAME_HLE_CHECK)
+    if (d3d_sections_test)                      /* a course section's test: draw_far's distance */
+        far = (float)(far * d3d_far_factor());
+#endif
+    comi(x1.f32[0], far);
     if (!(g_flag_a & 1u))                       /* jae: not below */
         goto zero;
     MEM32(sp - 4) = RECOMP_RETADDR;             /* call 0x10003bf0 */

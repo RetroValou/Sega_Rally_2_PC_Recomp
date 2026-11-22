@@ -20,6 +20,22 @@ static int hle_46d050(void)
     return 1;
 }
 
+/* draw_far for the course's detail buckets (the walks 0x47b8b0, 0x47bb00): bucket k's limit
+ * [0x54e2bc] times draw_far's factor. Buckets 1, 2, 3, 7, 9, 10, 11 leave the game's state alone;
+ * 4, 5 and 6 drawn farther make the RNG diverge (arcade from steps 2831, 3400, 1761; traces/df4_k*,
+ * 2026-11-22), taken all the same (owner, 2026-11-22: the gap accepted, as obj_view's). The mask
+ * keeps the split, should a picture-only draw_far be wanted again (0xE8E). */
+#define COURSE_DETAIL_FAR 0xEFEu
+static float course_detail_limit(uint32_t k)
+{
+    const float lim = hle_f32(0x54E2BCu);
+#ifndef SR2_GAME_HLE_CHECK
+    if (d3d_far_on() && k < 32 && (COURSE_DETAIL_FAR >> k & 1))
+        return (float)(lim * d3d_far_factor());
+#endif
+    return lim;
+}
+
 /* exe:0x47b170 (ecx the scene), plain ret: the scene's distances from the camera's zoom.
  * z = the renderer [0x50b110]'s +0x564c (its +0x5648 first stored at 0x5530e4, then
  * overwritten: eax and edx keep them); the scene's +0x226c = z × its +0x28; [0x54de3c] =
@@ -48,6 +64,15 @@ static int hle_47b170(void)
     g_st[0] *= (double)hle_f32(0x4956FCu);
     hle_touch(0x54E2BCu, 4);
     hle_put_f32(0x54E2BCu, (float)fp_pop_impl(g_st, &g_fp_top));
+#ifndef SR2_GAME_HLE_CHECK
+    if (d3d_far_on()) {                         /* draw_far: the sections' buckets drawn farther (picture only) */
+        const double k = (double)d3d_far_factor();
+        hle_put_f32(0x54DE3Cu, (float)(hle_f32(0x54DE3Cu) * k));
+        static int said;
+        if (!said)
+            said = 1, fprintf(stderr, "[hle] exe 0x47b170: the course's bucket distances by draw_far (%g)\n", k);
+    }
+#endif
     g_esp += 4;                                 /* ret */
     return 1;
 }
@@ -674,7 +699,13 @@ static int hle_47b8b0(void)
         g_edx = S + 0x1C;
         rf_push(g_edx);
         rf_push(g_eax);
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = d3d_far_on();
+#endif
         rf_method(MEM32(g_ecx + 0xF8));
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = 0;
+#endif
         hle_flags_test(g_eax);
         if (!g_eax)
             goto next;
@@ -807,7 +838,7 @@ static int hle_47b8b0(void)
                     take = g_edx == 0xC;
                 }
                 if (!take) {
-                    fp_push_impl(g_st, &g_fp_top, (double)hle_f32(0x54E2BCu));
+                    fp_push_impl(g_st, &g_fp_top, (double)course_detail_limit(g_edx));
                     const double c = g_st[0];
                     (void)fp_pop_impl(g_st, &g_fp_top);
                     g_eax = fnstsw_ax(g_eax, c, dist);

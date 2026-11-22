@@ -40,6 +40,16 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-22, draw_far for the course's sections and the cars' lamps** (owner: cliffs pop; the
+  light of the cars passed pops). draw_far scaled only the objects' sphere test; now also bucket 0
+  (170 m), the detail buckets (100 m, inside the fog's 120) and the sections' sphere test (MGameGL's
+  far 160-240). Detail buckets 4, 5, 6 draw the RNG (arcade from step 1761): taken anyway, owner's
+  choice, so **draw_far not 100 changes the game's state** (enhanced default 130); at 100 traces =
+  cn_*, gate 1. The car method +0xcc is its lamps (0x44bf80), not its body: obj_view now adds the
+  lamps of a car out of view (`cd_lamps`, the game's « already hidden » calls; the light manager keeps
+  a lamp only when its reach meets the view): traces = the obj_view runs', the player's car lit from
+  behind in dusk and rain shots. `view_far` adds far cars' lamps only (TODO). Detail:
+  docs/game/hle/exe/course.md « draw_far », visibility.md « obj_view », study/log/2026-11-22.md.
 - **2026-11-22, `obj_view` « Increase object view »** (owner: popping in 16:9, cars passed gone too
   early with their lamps; detail study/log/2026-11-22.md, docs/game/hle/exe/visibility.md
   « obj_view »). Measured at 1280x720: **the sphere tests' side planes are 2x too wide, not too
@@ -240,9 +250,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## What not to re-propose
 
-- Drawing a car the game keeps hidden (+0x174 = 2) from 0x44c430 (2026-11-22): its body is drawn
-  later by 0x442b30, which skips it; nothing shows (11 shots equal to the plain run's). A car is
-  shown only by not hiding it (obj_view), which changes the state.
+- Drawing a car the game keeps hidden (+0x174 = 2) from 0x44c430 (2026-11-22): its +0xcc is its
+  lamps, not its body; the body is drawn later by 0x442b30, which skips it; nothing shows (11 shots
+  equal to the plain run's). A car is shown only by not hiding it (obj_view), which changes the state.
 - Reading g_mem_base in native code through a const noinline function (2026-11-18): the compiler
   calls it again on every branch (0x46b670: 6 calls where it had 3 loads). A one-instruction asm
   with no memory input does it (hle_helpers.h). And converting the large shims' guest registers to
