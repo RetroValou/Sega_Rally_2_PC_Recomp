@@ -194,6 +194,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
+- **obj_view built (febbf78), to copy** (card not mounted): `ux0:sr2_diag_enh.vpk` 1e924acc
+  (enhanced diagnostics bench, obj_view on: build/vita_pkg_keep/sr2_diag_enh_ov_1e924acc.vpk), run105
+  against run104 (533d22f7); `ux0:sr2.vpk` b831124c (release, obj_view on under Enhanced:
+  build/vita_pkg_keep/sr2_ov_b831124c.vpk). The bench's trace will differ from run104's (the cars
+  passed are no longer hidden for the logic).
 - `ux0:sr2.vpk` 0f4237ec (0c481b5: adapt_rate 2, MULTI-PLAYER guard): the release, build/vita_pkg_keep/sr2_0f4237ec.vpk.
 - `ux0:sr2.vpk` bbc6a60f: the release (start screen, adaptive detail, the keyboard, pistes 1-2).
   Release 027210c8 (replaced on the card by 96522cd4) (48aa6b0,
