@@ -204,7 +204,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- **draw_far sections + cars' lamps built (84a849b), to copy**: `ux0:sr2_diag_enh.vpk` 0572f9c9
+- **On the card (84a849b, copied 2026-11-22)**: `ux0:sr2_diag_enh.vpk` 0572f9c9
   (enhanced bench: build/vita_pkg_keep/sr2_diag_enh_df_0572f9c9.vpk), `ux0:sr2.vpk` e4c06c39 (release:
   sr2_df_e4c06c39.vpk). They replace 1e924acc and b831124c below. run105 with 0572f9c9: more scenery
   drawn (the sections at draw_far), so a cost to watch; the trace differs from run104's by design.
