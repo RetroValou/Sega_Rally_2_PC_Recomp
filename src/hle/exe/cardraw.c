@@ -126,7 +126,7 @@ static void cd_fcomp(double a, double b)
 
 /* the level the model is drawn at: the game's, plus `delta` (the level the scaled distances
  * give less the game's) and lod_bias, within 0-3; the game's as it is when both are off */
-static unsigned long cd_n_lod, cd_n_far;        /* the enhancements' work, logged at powers of two */
+static unsigned long cd_n_lod, cd_n_far, cd_n_near;        /* the enhancements' work, logged at powers of two */
 static void cd_log(unsigned long *n, const char *what)
 {
     ++*n;
@@ -288,6 +288,12 @@ static int hle_44c430(void)
                 cd_fcomp(hle_f(S + 0x30), hle_f(0x4BC3B4u));
                 hle_flags_test((g_eax >> 8) & 1u);
                 hidden = ((g_eax >> 8) & 1u) != 0; /* nearer than the constant */
+                /* obj_view (visibility.c): a car this near but in view is not hidden, for the logic
+                 * too (owner, 2026-11-22: the game's state may then differ from the game's) */
+                if (hidden && obj_view_on()) {
+                    hidden = 0;
+                    cd_log(&cd_n_near, "cars near the camera kept visible (obj_view)");
+                }
             }
             if (hidden) {
                 hle_touch(self + 0x174, 4);

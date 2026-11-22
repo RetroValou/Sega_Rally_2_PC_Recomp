@@ -416,6 +416,10 @@ cost draws.
 - [ ] Question #26: the attract ranking screen's mirrored logo (the same
       at 640x480: compare with the oracle).
 - [ ] Widescreen details: the race HUD's 16:9 frame, menus at every size.
+- [ ] `obj_view` (2026-11-22): measure on the Vita (run105: frames over 16.67 ms with it on/off),
+  look at a night stage (the lamps). Check whether `view_far` draws anything (a car marked +0x174 = 2
+  is skipped by 0x442b30: docs/game/hle/exe/visibility.md « obj_view »); if not, fix it the same way
+  (not hidden for the logic) or remove it.
 
 ## Open questions
 

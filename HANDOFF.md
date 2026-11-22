@@ -19,7 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-11-20)
+## State (2026-11-22)
 
 | Milestone | State |
 |---|---|
@@ -40,6 +40,17 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-22, `obj_view` « Increase object view »** (owner: popping in 16:9, cars passed gone too
+  early with their lamps; detail study/log/2026-11-22.md, docs/game/hle/exe/visibility.md
+  « obj_view »). Measured at 1280x720: **the sphere tests' side planes are 2x too wide, not too
+  narrow** (rect in pixels, focal in 640 units): not the cause. The causes: the scene list's quads
+  dropped when one vertex is nearer than 0.1, and a car hidden when its centre is nearer than 1.2 m.
+  Option 0/1 (owner: binary), 1 in enhanced builds, also on the Vita's Enhanced options screen.
+  Quads: picture only (six scenarios = cn_*). Cars: not hidden for the logic either (owner's
+  choice): the state differs from the game's when on (arcade RNG from step 2753), so .REP demos
+  and replays recorded in Classic desync in Enhanced. Off: traces = baselines. A « drawn but hidden »
+  variant draws nothing (0x442b30 skips a car marked 2): `view_far` probably draws nothing either
+  (❓, TODO). Vita: not built, not measured (run105 to do).
 - **2026-11-20 evening** (detail: study/log/2026-11-20.md):
   - **The data between the cores, counted** (PC, fast build, temporary `SR2_TM` instrumentation kept
     as build/tm2_measure.patch; performance-facts.md §4s): draw headers 1/3-1/2 of the command list
@@ -224,6 +235,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## What not to re-propose
 
+- Drawing a car the game keeps hidden (+0x174 = 2) from 0x44c430 (2026-11-22): its body is drawn
+  later by 0x442b30, which skips it; nothing shows (11 shots equal to the plain run's). A car is
+  shown only by not hiding it (obj_view), which changes the state.
 - Reading g_mem_base in native code through a const noinline function (2026-11-18): the compiler
   calls it again on every branch (0x46b670: 6 calls where it had 3 loads). A one-instruction asm
   with no memory input does it (hle_helpers.h). And converting the large shims' guest registers to

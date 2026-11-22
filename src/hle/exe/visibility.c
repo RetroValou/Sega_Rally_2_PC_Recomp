@@ -469,6 +469,31 @@ static void sq_flush(uint32_t D, const float *M, const uint32_t *ents, uint32_t 
 }
 
 /* the loop natively, or 0 (nothing written): the lifted loop then */
+/* `obj_view` (« Increase object view »; an enhancement, fast builds, never in check
+ * builds; 0 the game's, 1 by default in enhanced builds): what the game hides when it comes near
+ * the camera, though still in the picture, is drawn. In 4:3 these objects had left the picture
+ * when they were hidden; the widescreen's wider view shows them go (measured 2026-11-22 at
+ * 1280x720, docs/game/hle/exe/visibility.md « obj_view »):
+ * - the scene list's quads (sq_loop): the game drops a quad when one of its four vertices is
+ *   nearer than 0x49533c (0.1); kept here when another is not (the GPU clips the rest);
+ * - the cars (exe 0x44c430, cardraw.c): a car whose centre is nearer than 0x4bc3b4 (1.2 m) is
+ *   hidden though its sphere passed the view test; not hidden here, for the logic too (owner,
+ *   2026-11-22): the game's state may differ with obj_view on. */
+static int obj_view_on(void)
+{
+#ifndef SR2_GAME_HLE_CHECK
+    static int v = -1;
+    if (v < 0) {
+        v = hal_option("obj_view", SR2_ENH(0, 1)) != 0;
+        if (v)
+            fprintf(stderr, "[hle] exe: obj_view on, the objects near the camera kept in the picture\n");
+    }
+    return v;
+#else
+    return 0;
+#endif
+}
+
 static int sq_loop(uint32_t self, uint32_t F)
 {
     if (sq_verify_on() || !GFX_NATIVE_ON("native_quads"))
@@ -487,6 +512,9 @@ static int sq_loop(uint32_t self, uint32_t F)
     const uint32_t buf = MEM32(self + 0x5670u), cnt = MEM32(F + 0x54);
     uint32_t lp = MEM32(F + 0x44), q = 0;
     int tested = 0;
+    const int obj_view = obj_view_on();
+    static unsigned long n_near;                /* obj_view's kept quads, logged at powers of two */
+    const unsigned long n_near0 = n_near;
     for (uint32_t i = 0; (int32_t)i < (int32_t)cnt; i++) {
         if ((int32_t)(i + 8) < (int32_t)cnt) {  /* the quad 8 entries on fetched ahead, its four vertices (2026-11-20) */
             const uint32_t pe = MEM32(lp + 32);
@@ -499,12 +527,24 @@ static int sq_loop(uint32_t self, uint32_t F)
         if (!e)
             continue;
         int keep = 1;
-        for (uint32_t k = 0; k < 4 && keep; k++) {
-            const uint32_t s = e + 0x20u * k;
-            const double z = sq_z(M, hle_f32(s), hle_f32(s + 4), hle_f32(s + 8));
-            tested = 1;
-            keep = z < far_z && z >= near_z;
-        }
+        if (obj_view) {                         /* all four nearer than far_z, one at least not nearer than near_z */
+            int front = 0, all_front = 1;
+            for (uint32_t k = 0; k < 4 && keep; k++) {
+                const uint32_t s = e + 0x20u * k;
+                const double z = sq_z(M, hle_f32(s), hle_f32(s + 4), hle_f32(s + 8));
+                tested = 1;
+                keep = z < far_z;               /* NaN refused, as the game's test */
+                front |= z >= near_z, all_front &= z >= near_z;
+            }
+            keep = keep && front;
+            n_near += keep && !all_front;
+        } else
+            for (uint32_t k = 0; k < 4 && keep; k++) {
+                const uint32_t s = e + 0x20u * k;
+                const double z = sq_z(M, hle_f32(s), hle_f32(s + 4), hle_f32(s + 8));
+                tested = 1;
+                keep = z < far_z && z >= near_z;
+            }
         if (!keep)
             continue;
         ents[q++] = e;
@@ -513,6 +553,9 @@ static int sq_loop(uint32_t self, uint32_t F)
     }
     if (q)
         sq_flush(D, M, ents, q, buf);
+    for (unsigned long n = n_near0 + 1; n <= n_near; n++)
+        if (!(n & (n - 1)))
+            fprintf(stderr, "[hle] exe 0x46d240: %lu quads near the camera kept (obj_view)\n", n);
     if (tested)
         hle_x87_clear_from(7);                  /* as the lifted loop's compares leave the x87 stack */
     MEM32(F + 0x44) = lp, MEM32(F + 0x1c) = 0, MEM32(F + 0x10) = 0, MEM32(F + 0x14) = 0;

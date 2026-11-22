@@ -49,6 +49,8 @@ are written as the game computes them, and only the model drawn changes:
 - `view_far` (percent, 100: none): a car the game hides for being past the threshold but
   within view_far of it is drawn as the « already hidden » path draws (its model at the level
   its distance gives, no effect), +0x174 left at 2.
+- `obj_view` (0 or 1, 2026-11-22): the depth test against 0x4bc3b4 skipped, the car not hidden
+  for the logic either (changes the game's state when on; visibility.md « obj_view »).
 Measured: lod_far 300, view_far 200, lod_bias 1, each alone on arcade: traces identical to the
 default's (traces/lod2_arcade, vfar2_arcade, lodb_arcade); both at 300: 8 192+ cars drawn at
 another level, 16 384+ hidden cars drawn, traces identical (traces/enh_arcade). arcade's five

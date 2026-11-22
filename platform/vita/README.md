@@ -48,12 +48,13 @@ option of `options.txt`, which wins over the build's default:
 | `draw_far` | 100 | 130 | the scenery drawn to 130 % of the game's distances (the game's fog and far plane still apply) |
 | `lod_far` | 100 | 150 | the cars' detailed models to 150 % of the game's distances |
 | `view_far` | 100 | 130 | the cars the game hides far away drawn to 130 % of its threshold |
+| `obj_view` | 0 | 1 | « Increase object view »: what the game hides near the camera though still in the picture is drawn (the scene list's quads with a vertex behind the camera; the cars passed and their lamps, no longer hidden for the logic either: the state may differ from the game's; docs/game/hle/exe/visibility.md « obj_view ») |
 | `course_lod` | 100 | 150 | the course's sections keep their detailed models to 150 % of the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
 
 **The release asks at start (2026-11-20, owner):** a screen before the game (ImGui, ui.cpp;
 platform/vita/graphics.c) offers « Enhanced » (first, the default), « Classic » and « Enhanced
 options » (each value above but `msaa`'s 2x/4x/off, the mipmaps, the bias, aniso, draw_far,
-lod_far, view_far, course_lod, with these defaults; Triangle restores them). The choice is kept in
+lod_far, view_far, obj_view, course_lod, with these defaults; Triangle restores them). The choice is kept in
 `ux0:data/sr2/port/graphics.txt` and comes back under the cursor at the next start (Cross goes
 on). Under Enhanced those values replace the defaults (a line of `options.txt` still wins);
 Classic keeps the plain ones. A choice that changes the antialiasing starts the application

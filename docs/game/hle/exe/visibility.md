@@ -205,3 +205,63 @@ level's frame written as the lifted code's), the two methods by MGameGL's routin
 **Check** ✅: check: arcade 278 960, SALU 540 138 calls, 0 differ; GAMEHLE=1 traces as above
 
 **Gain**: console ❓
+
+## `obj_view` — « Increase object view » (an enhancement, 2026-11-22)
+
+The owner saw objects pop near the camera in 16:9 and the cars passed vanish too early, their
+lamps with them. What was measured (Linux fast build with temporary prints, arcade and champ10_1
+at 1280x720, traces/ws1_arcade, traces/ws1_champ):
+
+- **The sphere tests' side planes are not the cause** ✅. MGameGL 0x10002ab0 makes them from the
+  viewport rect, the centre and the focal [0x100128e8]: per edge, (edge − centre) × scale over the
+  focal. sr2-patcher scales the rect to the picture's pixels (0, 0, 1280, 720) but the focal stays
+  in units of a 640-wide picture (261.95 at the race's angle). The planes' tangents came out
+  2.44 across and 1.37 up, the picture's 1.22 and 0.69: twice too wide at 1280x720 (W / 640: 1.5
+  at the Vita's 960). 0x10003e30 and 0x10003da0 (the cars', the sections') never drop what is in
+  the picture. Widening them would change nothing.
+- **The scene list's quads** (0x46d240): a quad is dropped when one of its four vertices is
+  nearer than the float at 0x49533c (0.1). champ10_1: of 65 536 quads dropped, 18 453 had a vertex
+  in front, 3 750 a vertex in the 16:9 picture, 2 787 in the 4:3 picture.
+- **The cars** (0x44c430): a car not the player's is hidden when its centre's view depth is below
+  the float at 0x4bc3b4 (1.2), even though its sphere passed 0x10003da0. Its effects (the lamps'
+  sprites, 0x485e30) are drawn only on the full path, so they go too. The other two tests stay:
+  the view's distance threshold and the sphere test (behind the near plane or outside the planes). arcade: 64 such frames, in
+  59 the sphere reached the 16:9 picture (55 the 4:3 one).
+
+In 4:3 those objects had mostly left the picture when they were dropped. The 16:9 view is 34 %
+wider near the camera, so they are seen to go.
+
+**The option** (`obj_view`, 0 or 1; 1 by default in enhanced builds, 0 otherwise; fast builds
+only, never in check builds; src/hle/exe/visibility.c `obj_view_on`):
+- sq_loop (the native quads' draw) keeps a quad whose four vertices are nearer than 0x49e010 and
+  of which at least one is not nearer than 0x49533c; the GPU clips the rest. Picture only. The
+  lifted path (native_quads off, quads_verify) stays the game's.
+- 0x44c430 (src/hle/exe/cardraw.c): the depth test against 0x4bc3b4 is not applied, so a car whose
+  sphere passed 0x10003da0 goes the full way: +0x174 0, its level in +0x220, its effects, +0x248.
+  **This changes the game's state** (owner, 2026-11-22: a car the logic believes hidden but drawn
+  could be updated as a hidden one, which may show; the state is to follow the picture). The
+  cars' +0x174 and +0x220 feed their update (cardraw.md, bridge 3 of study/graphics-vs-logic.md),
+  so traces with obj_view on may differ from the game's. Rules.md « Enhancements »: allowed when
+  on; parity and regression checks run with it off (the default of every non-enhanced build).
+
+**Why not « drawn but hidden for the logic »** ✅ (2026-11-22, arcade at 1280x720, shots at the
+steps where a car is hidden for its depth: traces/ov3_off, ov3_log, ov3_pic2, steps from
+traces/ov3_nearlog). The logic reads +0x174 = 2 in two places that matter for the picture: the
+cars' body draw exe 0x442b30 returns at once for a car marked 2 (0x442b6f), and the wheel effects
+0x449db0 (wheelfx.md, step 8) emit no dust or spray for it. A variant that drew the car with
++0x174 left at 2 (the model through +0xcc, its effects, +0x248 put back; even with +0x174 set to 0
+around that draw) drew nothing: its 11 shots equal the plain run's to the pixel, because the body
+is drawn later by 0x442b30, which reads 2 again. So a car cannot be shown while the game holds it
+hidden without faking its state up to that later draw. The variant kept (the car not hidden at
+all) shows the car passed at the picture's edge (steps 4623, 8240: the car at the bottom left,
+absent from the plain run) and drawn whole.
+
+The cars' state then follows the picture: arcade's RNG differs from step 2753 (the first such
+car), car0 from 2790; champ10_1's car1 from 4551 (traces/ov2_*). With obj_view off the traces are
+the baselines' (traces/ov2off_arcade, ov2off_replay_salu). The quads' half alone leaves the state
+as it was: probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*
+(traces/ov_*, with the earlier car variant, picture only); champ10_1 at 1280x720 one shot of six
+differs (s19000, 5 955 px: the road's markings under the player's car).
+
+❓ `view_far` (cardraw.c `cd_draw_far`) draws a car the game marked 2 through the same +0xcc: by
+the above, it probably draws nothing either (its shots never showed such a car). To check.
