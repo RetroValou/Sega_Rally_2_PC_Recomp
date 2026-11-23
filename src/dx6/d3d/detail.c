@@ -110,19 +110,54 @@ static void far_adapt(void)
     }
     if (!on)
         return;
+    /* What a frame costs (2026-11-23, owner: the cores nearly idle, the detail at its floor): until
+     * then the time from one present to the next less the gate's and the harness's waits, which
+     * held the game's thread's wait for the render thread and, through it, the render thread's wait
+     * in the swap (the GPU's and the display's): a frame that missed a vblank by its picture alone
+     * counted as 33 ms of work. Now the work is the larger of core 0's (that time less its wait for
+     * the render thread) and core 1's (its lists less the present), against the same thresholds;
+     * the GPU apart: a frame period over 17.5 ms (a vblank missed) while both cores stayed under
+     * 15.5 ms counts as one notch only when it happens in 3 of the last 8 frames (a lone miss is the
+     * display's phase, not the picture's weight). The floor (draw_min) and the way back up are as
+     * they were (owner). */
     const uint64_t now = hal_now_us();
+    uint64_t w_tot, b_tot, p_tot;
+    hal_gfx_times(&w_tot, &b_tot, &p_tot);
+    static uint64_t w_last, b_last, p_last;
     const uint64_t span = last ? now - last : 0, idle = d3d_idle_us;
+    const uint64_t dw = w_tot - w_last, db = b_tot - b_last, dp = p_tot - p_last;
+    w_last = w_tot, b_last = b_tot, p_last = p_tot;
     last = now, d3d_idle_us = 0;
     if (!span)
         return;
-    const uint64_t us = span > idle ? span - idle : 0;
+    const uint64_t period = span > idle ? span - idle : 0;          /* as before: the frame's time */
+    uint64_t core0 = period > dw ? period - dw : 0;                 /* the game's thread's own work */
+    if (!b_tot && core0 > dp)                                       /* no render thread: its present apart */
+        core0 -= dp;
+    const uint64_t us = core0 > db ? core0 : db;                    /* the busier core */
+    static uint8_t missed_hist;                                     /* the last 8 frames: a vblank missed by the GPU */
+    const int gpu_miss = period > 17500u && us <= 15500u;
+    missed_hist = (uint8_t)(missed_hist << 1 | (gpu_miss ? 1 : 0));
+    {                                                               /* the log: every 300 frames (~5 s) */
+        static unsigned n, misses;
+        static uint64_t s0, s1, sp;
+        n++, s0 += core0, s1 += db, sp += period, misses += gpu_miss;
+        if (n == 300) {
+            fprintf(stderr, "[d3d] adaptive: pressure %.2f (course %g, scenery %g, cars %g); a frame: core 0 %.2f ms, core 1 %.2f ms, "
+                    "period %.2f ms, GPU misses %u of 300\n", (double)p, (double)course_cur, (double)far_cur, (double)car_cur,
+                    (double)s0 / n / 1000.0, (double)s1 / n / 1000.0, (double)sp / n / 1000.0, misses);
+            n = misses = 0, s0 = s1 = sp = 0;
+        }
+    }
     since++;
-    calm = us < 13500u ? calm + 1 : 0;
-    if (us > 200000u)                   /* a loading frame says nothing of the view */
+    calm = us < 13500u && !gpu_miss ? calm + 1 : 0;
+    if (period > 200000u)               /* a loading frame says nothing of the view */
         return;
     float q = p;
     if (us > 15500u && since >= gap_up) /* down fast: a notch, one more a ms past 15.5, at most 4 */
         q += step * (float)(1u + ((us - 15500u) / 1000u > 3u ? 3u : (us - 15500u) / 1000u));
+    else if (gpu_miss && __builtin_popcount(missed_hist) >= 3 && since >= gap_up)   /* the GPU: one notch */
+        q += step;
     else if (calm >= calm_n && since >= gap_down) /* up slowly */
         q -= 0.05f, calm = 0;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;

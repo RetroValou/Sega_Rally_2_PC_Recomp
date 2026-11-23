@@ -40,6 +40,17 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the adaptive detail measures the work, the GPU apart** (owner: cores nearly idle, the
+  detail at its floor): src/dx6/d3d/detail.c far_adapt now takes the busier of core 0 (its frame less
+  its wait for the render thread) and core 1 (its lists less the present: hal_gfx_times, gfx_thread.c);
+  a frame over 17.5 ms with both under 15.5 ms is a GPU miss, a notch only in 3 of the last 8 frames.
+  Floor (draw_min 80) and the way up unchanged (owner). A line every 300 frames: « [d3d] adaptive:
+  pressure, factors, core 0, core 1, period, GPU misses ». PC (llvmpipe, slow) at 400 %: misses
+  236-291 of 300, the floor: the mechanism shown, not the console's numbers. The release writes no
+  sr2.log unless options.txt `log=1` (owner: the players' cards). The console's probe run106
+  (classic, hp_mode 1): calibration 36 ns a call (cold 120, off 11), the probe ~0.3-1.0 of 13.3 ms a
+  frame (traces/vita_card_2026-11-23). On the card: sr2.vpk e0c89a61, sr2_diag_enh.vpk 3999ee8b
+  (0f89a24 + these; build/vita_pkg_keep/*_0f89a24p_*).
 - **2026-11-23, draw_far's later cuts** (owner: no difference at 400 % on the console, popping): the
   nodes' tests in 0x47c050, the native quads, the grid pass and the sprites follow draw_far
   (course.md). On the PC 400 % draws +30-65 % scenery, the crowd farther; shots barely change (fog,

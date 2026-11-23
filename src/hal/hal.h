@@ -225,6 +225,11 @@ void hal_gfx_on_list_end(void (*fn)(void));
  * draws on a thread of its own is a frame late otherwise): before a
  * screenshot */
 void hal_gfx_sync(void);
+/* the render side's times so far, in µs (2026-11-23, the adaptive detail): *wait the game's thread
+ * waiting for the render thread, *busy the render thread carrying out lists less the present (the
+ * swap: the GPU's and the display's wait), *present that present; without a render thread, *present
+ * is the game's thread's present and the others stay 0 */
+void hal_gfx_times(uint64_t *wait, uint64_t *busy, uint64_t *present);
 /* the drawing programs a former start made, made now ahead of their first
  * draw (once; src/dx6 calls it at a loading picture, where the game waits) */
 void hal_gfx_prewarm(void);

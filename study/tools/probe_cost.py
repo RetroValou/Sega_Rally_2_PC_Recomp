@@ -33,7 +33,7 @@ def read(path: Path):
     for line in path.read_text().splitlines():
         p = line.split(" ")
         if p[0] == "C":
-            cal = dict(on=float(p[1]), cold=float(p[2]), off=float(p[3]))
+            cal = dict(hot=float(p[1]), on=float(p[1]), cold=float(p[2]), off=float(p[3]))
         elif p[0] == "W":
             wins.append(dict(no=int(p[1]), sec=float(p[2]), samples=int(p[3]), idle=int(p[4]), on=1, frames=0, us=0,
                              steps=None, t={}))
