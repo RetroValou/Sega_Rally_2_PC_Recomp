@@ -154,7 +154,7 @@ to ux0: (main.c), so each line is a write to the memory card by the printing thr
   two of the centres checked: 25 lines a run, inside 0x452570's batch;
 - the freeze's « found changed » and « N vertices changed » (src/dx6/d3d/freeze.c, every fast build,
   release included, up to 32 + 32 lines): 2324 → peak 2332, 2454 → 2462 (fz_frame counts 8 behind).
-Neither is the game's: the original writes no such log. Fix (platform/vita/log.c, exact, nothing on
+Neither is the game's: the original writes no such log. Fix (platform/vita/system/log.c, exact, nothing on
 screen): stderr's write function replaced by a copy into a 256 KB ring; a thread made by
 pthread_create (core 2, cores.c) writes the ring to the card through the stream's own write. Same
 lines, same order, a few ms later; `log_sync=1` in options.txt writes directly (a crash then loses no

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A recording made on the PS Vita by the audit build (platform/vita/record.c) turned into a
+"""A recording made on the PS Vita by the audit build (platform/vita/measure/record.c) turned into a
 scenario the PC replays (under the oracle, or the recompiled build with the audit or gdb).
 
     study/tools/vita_record.py <the run's folder copied from ux0:data/sr2/port/record/runN> NAME
@@ -32,7 +32,7 @@ def main() -> None:
     if keys:
         last = max(last, int(keys[-1].split()[0]))
     out = ROOT / "tests" / "oracle" / "scenarios" / "study" / f"{name}.txt"
-    lines = [f"# Recorded on the PS Vita by the audit build (platform/vita/record.c), {run.name}:",
+    lines = [f"# Recorded on the PS Vita by the audit build (platform/vita/measure/record.c), {run.name}:",
              "# the pad as the keyboard's default bindings, sampled once per step; replays in lockstep."]
     if save.exists():
         dest = ROOT / "games" / "Replays" / f"SR2_SAVE_{name}.DAT"

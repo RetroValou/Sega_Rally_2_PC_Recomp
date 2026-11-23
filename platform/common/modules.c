@@ -81,7 +81,7 @@ static const char *stem_of(const char *path, char *out, size_t n)
 }
 
 /* a platform's look at a lifted DLL's image once mapped, before its DllMain
- * (the PS Vita's resolution table: platform/vita/resolution.c); NULL: none */
+ * (the PS Vita's resolution table: platform/vita/screens/resolution.c); NULL: none */
 void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);
 /* after a lifted DLL's DllMain, attach or detach (a screen of the game loaded
  * or freed): platform/common/autosave.c; NULL: none */

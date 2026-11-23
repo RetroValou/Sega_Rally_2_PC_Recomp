@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """vita_bench.py — the PS Vita bench: a scenario replayed on the console in
-lockstep, every drawn frame timed (platform/vita/bench.c, harness.c).
+lockstep, every drawn frame timed (platform/vita/measure/bench.c, harness.c).
 
     extern/venv/bin/python study/tools/vita_bench.py pack arcade
         -> build/vita_bench_pack/bench/: copy it to ux0:data/sr2/port/bench/

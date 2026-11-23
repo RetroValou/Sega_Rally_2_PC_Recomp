@@ -1,7 +1,7 @@
 /* aux_worker.c — hal_aux_post (src/hal/hal.h): one thread for the work the
  * game's thread hands off and never waits for (rules.md « Game HLE off core
  * 0 »). Made by pthread_create, so on the PS Vita it runs on core 2 with the
- * other threads (platform/vita/cores.c). Its wake-up is the platform's
+ * other threads (platform/vita/system/cores.c). Its wake-up is the platform's
  * semaphore (aux_host_wait / aux_host_wake: a kernel semaphore on the Vita,
  * sem_t on Linux), never a condition variable (HANDOFF.md « What not to
  * re-propose »). One job at a time: posting while it runs is refused. */

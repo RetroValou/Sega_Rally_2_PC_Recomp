@@ -2,7 +2,7 @@
 
 Owner, 2026-11-20 (TODO.md « The PS Vita's on-screen keyboard where the game asks for text »).
 Not a Game HLE routine: an `[[outside]]` entry of `analysis/hle/registry.toml`, not counted, not in
-check builds (`src/hle/exe/textentry.c`; the platform side `platform/vita/ime.c`).
+check builds (`src/hle/exe/textentry.c`; the platform side `platform/vita/screens/ime.c`).
 
 ## What the game does
 

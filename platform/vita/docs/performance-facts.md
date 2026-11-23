@@ -10,7 +10,7 @@ study/arcade-v2-town.md, study/heavy-stages.md; the micro-measurements: study/vi
 
 The console as the port runs it: 444 MHz ARM Cortex-A9, four cores (the game's thread on core 0,
 the render thread on core 1, the sampler, the aux worker and the probes on core 2), bus 222 MHz,
-GPU 222 MHz (platform/vita/main.c). One L2 cache shared by the cores.
+GPU 222 MHz (platform/vita/system/main.c). One L2 cache shared by the cores.
 
 **A constraint on every optimisation (owner, 2026-11-18): no added frame of latency.** No more
 display buffers (`buffers` stays 2), no pipelining that shows a picture a frame later than the game
@@ -132,12 +132,12 @@ the heavy frame 32.4 → 21.5 ms).
   through the VFP's double (the truncated quotient corrected once by a multiply): vita_microbench
   run 2, unsigned 320 → **115 ns**, signed 249 → **128 ns**, **4 000 000 hard pairs, 0 wrong** (the
   conversions and the check cost more than the division itself: not the ~10 ns first hoped).
-  Applied to every function of the build at link time (platform/vita/fastdiv.c, `-Wl,--wrap` of
+  Applied to every function of the build at link time (platform/vita/speed/fastdiv.c, `-Wl,--wrap` of
   `__aeabi_uidiv`, `__aeabi_idiv` and their `divmod`s; a zero divisor and INT_MIN / -1 to libgcc's;
   options.txt `fastdiv=0` to undo). The binary holds ~420 call sites of 32-bit divisions (lift,
   host, vitaGL) and ~130 of 64-bit ones (`__aeabi_uldivmod`: not replaced; mostly the C library and
   the probes). The bench's `divs` column counts them a frame.
-- **Small copies and memcmp, link-time too** (platform/vita/fastmem.c): memcpy and memmove of 64 bytes
+- **Small copies and memcmp, link-time too** (platform/vita/speed/fastmem.c): memcpy and memmove of 64 bytes
   or less copied in place (the call to sceClibMemcpy cost more), memcmp through sceClibMemcmp,
   (memcmp of 64 bytes or less compared in place, 2026-11-16: run66 12.06 against run65 12.05 ms,
   no gain though 1 766 calls a frame: removed);
@@ -338,7 +338,7 @@ code without them). Traces equal over every step.
 The gate (the game's step) took the loss: +0.24 ms a frame. ❓ which routines: the step runs the
 vector helpers and the wheels' effects; a dispatched native call may cost more than a few lifted
 instructions (the HLE table lookup, the registers through globals). Not yet measured apart:
-platform/vita/hle_skip.txt holds six sets (1: all 56, a control that should give run65 back; 2:
+platform/vita/config/hle_skip.txt holds six sets (1: all 56, a control that should give run65 back; 2:
 the vector helpers; 3: wheelfx and secwalk; 4: MGameGL's methods; 5: MGameD3D's and
 MGLBackground's; 6: the cars' draws), picked by options.txt `hle_skip_set=N` (copy the file to
 ux0:data/sr2/port/). Owner, 2026-11-17: that bench later. Rule « Game HLE »: a routine that makes

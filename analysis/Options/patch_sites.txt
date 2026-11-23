@@ -6,5 +6,5 @@
 # .sr2 section (sr2-patcher 0.9.1's resolution.asm, init: the ASPECT RATIO row's
 # count, GROUPS = 5). Bytes c7 46 74 05 00 00 00 checked in
 # games/Raw_Comparison/Options.dll (2026-11-05). The file keeps 5 (every build
-# but the Vita's, which writes 2: platform/vita/resolution.c).
+# but the Vita's, which writes 2: platform/vita/screens/resolution.c).
 0x1015431D

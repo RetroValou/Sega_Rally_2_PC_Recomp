@@ -13,7 +13,7 @@
  *  B. What the client arrays cost core 1 against GPU buffers: the time of a draw on this thread
  *     (vitaGL copies the arrays inside the call) by size, and the frame's GPU time.
  *
- * The port's settings (platform/vita/hal_vita.c hal_init, main.c): the same vitaGL (extern/vitagl,
+ * The port's settings (platform/vita/system/hal_vita.c hal_init, main.c): the same vitaGL (extern/vitagl,
  * the release profile), the same pool sizes, garbage collector on core 2, 2 display buffers, no
  * MSAA, a 960x544 RGBA target with a 16-bit depth buffer drawn through a framebuffer object, the
  * clocks 444/222/222/166 MHz, the drawing thread on core 1, vsync off (the measuring builds').

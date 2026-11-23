@@ -147,7 +147,7 @@ void sr2hp_native_pop(uint32_t depth);
 #define HLE_ON_MADE() ((void)0)
 #endif
 /* the slots are made at the first call, not by a constructor: SR2_HLE_SKIP can then be set by
- * the platform's main (the PS Vita's hle_skip_set option, platform/vita/main.c). That first call
+ * the platform's main (the PS Vita's hle_skip_set option, platform/vita/system/main.c). That first call
  * goes out of line (noinline, cold): compiled into the dispatcher, its getenv and strtoul made
  * every call save and restore nine registers (the Vita's objects, 2026-11-18,
  * platform/vita/docs/performance-facts.md §4h); the hot path is now a hash and a tail jump. */

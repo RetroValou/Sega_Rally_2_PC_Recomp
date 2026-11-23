@@ -5,6 +5,21 @@ The same lifted game as `platform/linux`; `src/` is unchanged.
 A picture of how it runs (cores, a draw's path, frames of latency, sound),
 in French: `docs/pipeline.html`.
 
+## The folder (tidied 2026-11-23, owner)
+
+| folder | what |
+|---|---|
+| `system/` | the host: `main.c` (start, options), `hal_vita.c` (src/hal for the console: picture, sound, pad, files), `log.c`, `vgl_log.c`, `sched.c`, `cores.c` (threads on cores 0-2), `pad.c` (the ELF's padding), `vita.h` |
+| `screens/` | the console's own screens and settings: `ui.cpp` (Dear ImGui: start screen, Enhanced options), `graphics.c/.h` (Classic / Enhanced and their values), `ime.c/.h` (the keyboard for text fields), `resolution.c` |
+| `speed/` | link-time replacements, exact: `fastdiv.c` (divisions), `fastmem.c` (small copies) |
+| `measure/` | `bench.c` (the bench mode), `record.c` (the audit build's recordings), `prof_wrap.c` (the probe's waits) |
+| `tools/` | the link's scripts: `stamp.sh` (the build stamp), `elf_room.sh` (room after the code segment) |
+| `config/` | `hle_skip.txt`, the template of the console's list of Game HLE routines to skip |
+| `layout/` | `order.ld`, the hot code's order (tools/layout/gen_order.py) |
+| `docs/` | `performance-facts.md` (every speed finding), `pipeline.html` |
+
+The Makefile finds the sources through `vpath` and the headers through `-Isystem -Iscreens`.
+
 ## Building
 
 Needs VitaSDK (`$VITASDK`, default `/usr/local/vitasdk`, with taiHEN), git,
@@ -44,7 +59,7 @@ option of `options.txt`, which wins over the build's default:
 | `mipmaps` | 0 | 2 | the textures' smaller levels, trilinear: no shimmer far away |
 | `mip_bias` | -10 | -15 | the mipmaps' bias in tenths: lower is sharper far away (owner, 2026-11-13: the far road looked blurred), a little more shimmer on fine patterns |
 | `msaa` | 0 | 4 | the display's 4x multisampling: smooth edges |
-| `aniso` | 0 | 1 | anisotropic filtering: the road and walls sharp at a grazing angle (🔶 the sceGxm filter value, platform/vita/hal_vita.c `gl_host_tex_aniso`, not yet checked on the console) |
+| `aniso` | 0 | 1 | anisotropic filtering: the road and walls sharp at a grazing angle (🔶 the sceGxm filter value, platform/vita/system/hal_vita.c `gl_host_tex_aniso`, not yet checked on the console) |
 | `draw_far` | 100 | 130 | the scenery drawn to 130 % of the game's distances, the course's sections and their detail pieces too (since 2026-11-22; the game's fog still applies); not 100, the game's state differs from the game's (docs/game/hle/exe/course.md « draw_far ») |
 | `lod_far` | 100 | 150 | the cars' detailed models to 150 % of the game's distances |
 | `view_far` | 100 | 130 | the cars the game hides far away drawn to 130 % of its threshold |
@@ -52,7 +67,7 @@ option of `options.txt`, which wins over the build's default:
 | `course_lod` | 100 | 150 | the course's sections keep their detailed models to 150 % of the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
 
 **The release asks at start (2026-11-20, owner):** a screen before the game (ImGui, ui.cpp;
-platform/vita/graphics.c) offers « Enhanced » (first, the default), « Classic » and « Enhanced
+platform/vita/screens/graphics.c) offers « Enhanced » (first, the default), « Classic » and « Enhanced
 options » (each value above but `msaa`'s 2x/4x/off, the mipmaps, the bias, aniso, draw_far,
 lod_far, view_far, obj_view, course_lod, with these defaults; Triangle restores them). The choice is kept in
 `ux0:data/sr2/port/graphics.txt` and comes back under the cursor at the next start (Cross goes
@@ -122,7 +137,7 @@ a BGM port at 44 100 Hz (hal_vita.c). A bench scenario (sr2_diag with
 
 **options.txt** (`ux0:data/sr2/port/options.txt`, `name=value` a line, `#` a
 comment): written at the first start when missing, every switch commented out at
-its default (platform/vita/main.c's template lists them), so it changes nothing
+its default (platform/vita/system/main.c's template lists them), so it changes nothing
 until a line is uncommented; each line set is written to sr2.log as
 `[opt] options.txt: ...`. Set a switch to 0 when a build misbehaves, to tell
 which path is at fault. (`scratch`, vertices written straight into vitaGL's
@@ -135,7 +150,7 @@ halo at their edges), `mipmaps` (2 trilinear, 1 nearest level, 0 none; **0 by
 default on the Vita** while its speed is short) and `msaa` (2 or 4; **0 by
 default** for the same reason). Other switches added 2026-11-15: `ieee_fp` (1 the FPU in IEEE mode as
 x86, 0 the system's RunFast: denormals flushed; **0 by default in fast builds** (−1.5 % a frame),
-1 in exact ones; platform/vita/cores.c), `native_crowd` (1: the standing crowd's quads made on
+1 in exact ones; platform/vita/system/cores.c), `native_crowd` (1: the standing crowd's quads made on
 the render thread, the fix of the crowd's broken polygons; docs/game/hle/exe/grid.md) and
 `crowd_verify` (a study check). Added 2026-11-20: `static_vbo` (1: the frozen meshes of
 `static_min` vertices or more, 64, kept in GPU buffers instead of copied by vitaGL at each draw;

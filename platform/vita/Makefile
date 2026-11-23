@@ -44,7 +44,7 @@ PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(C
 # change rebuilds the lifts (a stale lift's smaller records
 # under a new hotprobe.c crashed the console's sampler)
 PROBE_H := $(if $(filter 1,$(HOTPROBE)),$(COMMON)/hotprobe.h)
-# BENCH=1: the bench mode (platform/vita/bench.c; scripts/build_vita.py
+# BENCH=1: the bench mode (platform/vita/measure/bench.c; scripts/build_vita.py
 # --bench): a scenario from ux0:data/sr2/bench/ replayed in lockstep, each
 # frame timed; it needs the entry probe in the exe's lift (WATCH below)
 BENCH    ?= 0
@@ -177,18 +177,18 @@ PROFLD   := $(if $(PROF_DEF),$(WRAPS)) $(if $(filter 1,$(GPUPROF)),$(VGLWRAP))
 all: $(OUT)/sr2.vpk
 
 # linked again with pad.c's 8 KB when the code segment leaves vita-elf-create
-# no room at its end (elf_room.sh)
+# no room at its end (tools/elf_room.sh)
 # LAYOUT: the hot functions' order (tools/layout/gen_order.py), when the file is there; LAYOUT= none
 LAYOUT  ?= $(wildcard layout/order.ld)
 comma := ,
 LAYOUTLD := $(if $(LAYOUT),-Wl$(comma)--section-ordering-file=$(abspath $(LAYOUT)))
 LINK := $(CC) -Wl,-q -Wl,--gc-sections $(LAYOUTLD) -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(DIVWRAP) $(PROFLD) $(ARCH) -O2
 $(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o $(LAYOUT)
-	sh stamp.sh $(ROOT) > $(OBJ)/stamp.c
+	sh tools/stamp.sh $(ROOT) > $(OBJ)/stamp.c
 	$(CC) -c $(ARCH) $(OBJ)/stamp.c -o $(OBJ)/stamp.o
 	$(LINK) -o $@ $(OBJS) $(OBJ)/stamp.o $(LIBS)
-	sh elf_room.sh $@ $(PREFIX)readelf || { echo "[vita] no room after the code segment: linked again with 8 KB of padding"; \
-	  $(LINK) -Wl,--undefined=sr2_elf_pad -o $@ $(OBJS) $(OBJ)/stamp.o $(OBJ)/pad.o $(LIBS) && sh elf_room.sh $@ $(PREFIX)readelf; }
+	sh tools/elf_room.sh $@ $(PREFIX)readelf || { echo "[vita] no room after the code segment: linked again with 8 KB of padding"; \
+	  $(LINK) -Wl,--undefined=sr2_elf_pad -o $@ $(OBJS) $(OBJ)/stamp.o $(OBJ)/pad.o $(LIBS) && sh tools/elf_room.sh $@ $(PREFIX)readelf; }
 $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
@@ -260,7 +260,13 @@ $(OUT)/mods.flag: FORCE
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' > $@
 FORCE:
 
-SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/prof.flag $(OUT)/host.flag vita.h
+# this folder's sources by subfolder (2026-11-23, owner: tidied): system (the host: main, hal, log,
+# threads, cores), screens (the Vita's own screens and settings), speed (link-time replacements),
+# measure (bench, recording, the probe's wraps), tools (the link's scripts), config (templates)
+vpath %.c system screens speed measure
+vpath %.cpp screens
+VITA_INC := -Isystem -Iscreens
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/prof.flag $(OUT)/host.flag system/vita.h
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(wildcard $(ROOT)/src/dx6/d3d/* $(ROOT)/src/dx6/com/*) $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE) $(INC) -c $< -o $@
@@ -279,24 +285,24 @@ $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sample
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
 $(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/ime.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/record.o $(OBJ)/pad.o $(OBJ)/log.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' $(DIAGAPP_DEF) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) $(VITA_INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' $(DIAGAPP_DEF) -c $< -o $@
 
 $(OBJ)/imgui/%.o: $(IMGUI)/%.cpp
 	@mkdir -p $(dir $@)
 	$(CXX) $(UI_CXX) -w -I$(IMGUI) -c $< -o $@
-$(OBJ)/ui.o: ui.cpp $(IMGUI)/imgui.h
+$(OBJ)/ui.o: screens/ui.cpp $(IMGUI)/imgui.h
 	@mkdir -p $(dir $@)
-	$(CXX) $(UI_CXX) -Wall -Wextra $(VGL_INC) -I$(IMGUI) -c $< -o $@
+	$(CXX) $(UI_CXX) -Wall -Wextra $(VGL_INC) $(VITA_INC) -I$(IMGUI) -c $< -o $@
 
 $(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
-$(OBJ)/vgl_log.o: vgl_log.c
+$(OBJ)/vgl_log.o: system/vgl_log.c
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) -c $< -o $@
-$(OBJ)/prof_wrap.o: prof_wrap.c $(SRC_H)
+$(OBJ)/prof_wrap.o: measure/prof_wrap.c $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) $(VITA_INC) -c $< -o $@
 
 clean:
 	rm -rf $(OUT)

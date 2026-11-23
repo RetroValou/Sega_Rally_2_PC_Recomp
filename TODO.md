@@ -337,7 +337,7 @@ cost draws.
   equal), a cheap « nothing changed ». Not the whole game (cars, sky, sprites, crowd, podium each
   their own path: too much).
 
-- **The Vita's clocks per load.** The CPU is set to 444 MHz, the GPU to 222 (platform/vita/main.c).
+- **The Vita's clocks per load.** The CPU is set to 444 MHz, the GPU to 222 (platform/vita/system/main.c).
   Estimated from av2_run3 (diagnostics build, probes on): at 333 MHz the desert, mountain and snow
   medians 12-14 ms, the town 17.4-18.5 ms (over the frame), so a fixed 333 is out for now. Idea: an
   automatic governor, each race started at 333 and raised to 444 for the rest of the race when the

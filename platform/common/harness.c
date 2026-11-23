@@ -18,7 +18,7 @@
  *   read (question #22).
  * - The keys: the scenario's key state is OR-ed into the keyboard buffer
  *   GetDeviceState fills (dinput.c), as the hook does.
- * - The bench (SR2H_BENCH=1, the PS Vita's bench mode, platform/vita/bench.c):
+ * - The bench (SR2H_BENCH=1, the PS Vita's bench mode, platform/vita/measure/bench.c):
  *   each drawn frame timed in three parts, <out>/bench.csv; SR2H_SHOTS=0
  *   skips the screenshots (nobody grabs the display there). */
 #include <stdio.h>
@@ -526,7 +526,7 @@ static void post_keys(const uint8_t *keys)
  * recorder), are written as « <step> down|up 0x<dik> » lines when they change, the hook's
  * format, to the card or disk at each change of screen and at the end (a quit, the game's
  * EXIT; owner 2026-11-15: not at each change, not on a timer); each step then waits for its 1/60 s of real time (lockstep stays: the replay's
- * steps are the recording's). The PS Vita's audit build (AUDIT=1, platform/vita/record.c)
+ * steps are the recording's). The PS Vita's audit build (AUDIT=1, platform/vita/measure/record.c)
  * records too, its pad given as keys. */
 static FILE *rec_f;
 static uint8_t rec_live[256], rec_cur[256];

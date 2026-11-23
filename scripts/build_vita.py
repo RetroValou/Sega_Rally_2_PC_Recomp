@@ -55,7 +55,7 @@ The kinds and their folders:
   --hotprobe        build/vita_hot          --diagnostics + every lifted function counted
                                             and sampled with its callees (HOTPROBE=1,
                                             platform/common/hotprobe.h): hotprobe.txt
-  --bench           <folder>_bench          + the bench mode (BENCH=1, platform/vita/bench.c):
+  --bench           <folder>_bench          + the bench mode (BENCH=1, platform/vita/measure/bench.c):
                                             the scenario study/tools/vita_bench.py pack puts
                                             in ux0:data/sr2/port/bench/ replayed in lockstep, each
                                             frame timed; vita_bench.py report reads it back

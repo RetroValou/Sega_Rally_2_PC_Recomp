@@ -50,7 +50,7 @@ PINS = {
                "e1473ffa06246ca283a923cc4b92b0fbc80ec897"),  # 2026-11-08
 }
 
-# Dear ImGui (MIT): the PS Vita's own screens (platform/vita/ui.cpp: the shader
+# Dear ImGui (MIT): the PS Vita's own screens (platform/vita/screens/ui.cpp: the shader
 # compilation's progress at a first start); sources only, compiled by
 # platform/vita/Makefile.
 IMGUI = ("https://github.com/ocornut/imgui.git", "f1cc2ae15e53a861a874c3034aae6798fde194ab")  # v1.92.9b

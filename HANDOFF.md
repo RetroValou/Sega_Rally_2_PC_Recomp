@@ -40,6 +40,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, platform/vita tidied** (owner): system/, screens/, speed/, measure/, tools/, config/
+  (platform/vita/README.md « The folder »); the Makefile by vpath and -Isystem -Iscreens; every path
+  in the docs and tools/layout/gen_order.py's NATIVE_SRC updated. The release builds and links
+  (build/vita_tidy.log). On the card: sr2_diag.vpk cbc426aa (the probe, not enhanced: hp_mode),
+  sr2.vpk c61f377c, sr2_diag_enh.vpk 8951d5d0, all of cf582fa (build/vita_pkg_keep/*_cf582fa_*).
 - **2026-11-23, the probe's own cost** (owner): `hp_mode` 0/1/2 (off in the same binary, on, a window
   each), a calibration line at start, `F` lines per window, study/tools/probe_cost.py (correct, fit,
   windows); platform/vita/README.md « The probe's own cost ». PC: champ10_1 traces and shots = cn_*
@@ -133,7 +138,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     enhanced 325 frames over (run90 fixed 785, classic run92 156), the podium 235 at the floor (§4r3).
     **The fog is the game's in every mode** (a fade tied to draw_far was tried and removed).
   - **The PS Vita's keyboard for text fields**: exe 0x47ecd0 ([[outside]], declines) +
-    platform/vita/ime.c (docs/game/hle/exe/textentry.md). PC menus equal; untested on the console.
+    platform/vita/screens/ime.c (docs/game/hle/exe/textentry.md). PC menus equal; untested on the console.
   - **Core 1, exact**: the GPU light once per generation (piste 1), 32-byte hal_vertex in fast
     builds (piste 2), normals and uv verdict in the copy pass (piste 3). PC traces and shots equal.
     run95 (pistes 1-2): core 1 8.07 → 7.97 ms, podium 12.43 → 12.28, frames over 515 → 507;

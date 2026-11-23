@@ -38,8 +38,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 NM = "/usr/local/vitasdk/bin/arm-vita-eabi-nm"
-NATIVE_SRC = ("src/dx6/", "src/hle/exe_hle.c", "src/hle/exe/", "src/game/", "platform/vita/gfx_", "platform/vita/hal_vita.c",
-              "platform/vita/fastmem.c", "platform/vita/fastdiv.c")
+NATIVE_SRC = ("src/dx6/", "src/hle/exe_hle.c", "src/hle/exe/", "src/game/", "platform/vita/gfx_", "platform/vita/system/hal_vita.c",
+              "platform/vita/speed/fastmem.c", "platform/vita/speed/fastdiv.c")
 NATIVE_OBJS = ["exe_hle.o", "gate.o", "d3d.o", "dx6.o", "gfx_gl.o", "gfx_thread.o", "hal_vita.o", "fastmem.o", "fastdiv.o"]
 
 

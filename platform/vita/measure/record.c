@@ -64,7 +64,7 @@ void sr2_record_setup(void)
         fprintf(stderr, "[record] cannot write %s: no recording\n", path);
         return;
     }
-    fputs("# the audit build's recording (platform/vita/record.c)\nclock lockstep\n", f);
+    fputs("# the audit build's recording (platform/vita/measure/record.c)\nclock lockstep\n", f);
     fclose(f);
     setenv("SR2H_SCENARIO", path, 1);
     setenv("SR2H_OUT", run, 1);
