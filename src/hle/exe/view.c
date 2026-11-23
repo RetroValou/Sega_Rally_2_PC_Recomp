@@ -1,6 +1,6 @@
 /* exe/view.c — a view's setup before its draw (0x418f30): the viewport by mode, the camera,
- * the distance threshold the cars and the logic use (left as the game computes it: the
- * logic reads it; the cars drawn farther are 0x44c430's view_far). Spec: docs/game/hle/exe/view.md.
+ * the distance threshold the objects and the cars use (times draw_far for the objects since
+ * 2026-11-23; the cars keep the game's: theirs is view_far). Spec: docs/game/hle/exe/view.md.
  * Part of exe_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
 
@@ -111,7 +111,23 @@ static int hle_418f30(void)
     g_edx = MEM32(0x50AFDCu);
     g_st[0] *= (double)hle_f32(0x49AE40u);
     hle_touch(g_edx + 0x88, 4);
-    hle_put_f32(g_edx + 0x88, (float)fp_pop_impl(g_st, &g_fp_top));
+    {
+        const float game = (float)fp_pop_impl(g_st, &g_fp_top);
+        float v = game;
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+        /* draw_far for the course's objects (owner, 2026-11-23: the crowd and the animals appear
+         * late at 400 %): this threshold decides when they wake, sleep and draw (exe 0x457c50,
+         * 0x457d54, 0x45a2b6, 0x45a47c, the batches 0x455dc2, 0x4562f9, 0x456784, 0x456bc5:
+         * docs/game/hle/exe/view.md « draw_far »); stored times draw_far's factor, the cars keep
+         * the game's (cardraw.c cd_view_threshold). Changes the game's state when not 100 % (the
+         * objects woken farther), as the buckets of draw_far do. */
+        vw_scaled = d3d_far_on();
+        vw_game_threshold = game;
+        if (vw_scaled)
+            v = (float)((double)game * (double)d3d_far_factor());
+#endif
+        hle_put_f32(g_edx + 0x88, v);
+    }
     vw_cam(S, self, 0xC, 0x004190AAu, 1);
     g_edx = MEM32(G_RACE_BLOCK);
     MEM32(S - 4) = g_edx, MEM32(S - 8) = S + 0x24;

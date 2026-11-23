@@ -12,6 +12,7 @@
 #include <vitaGL.h>
 #include <psp2/ctrl.h>
 #include <psp2/kernel/threadmgr.h>
+#include <psp2/kernel/processmgr.h>
 #include "imgui.h"
 #include "graphics.h"
 
@@ -171,10 +172,14 @@ extern "C" void sr2_ui_done(void)
 }
 
 namespace {
-/* the pad's buttons pressed since the last frame */
+/* the pad's buttons pressed since the last frame; a direction held repeats (owner, 2026-11-23: a
+ * click changes a value at once, a held key keeps changing it): after 400 ms, every 80 ms, every
+ * 30 ms once held 1.5 s. A key held when the screen opened does not repeat until pressed again. */
 unsigned pressed()
 {
-    static unsigned last = ~0u;
+    static unsigned last = ~0u, fresh;
+    static uint64_t since[4], next[4];
+    static const unsigned dir[4] = { SCE_CTRL_UP, SCE_CTRL_DOWN, SCE_CTRL_LEFT, SCE_CTRL_RIGHT };
     SceCtrlData pad;
     sceCtrlPeekBufferPositive(0, &pad, 1);
     unsigned b = pad.buttons;
@@ -182,7 +187,21 @@ unsigned pressed()
     if (pad.ly > 215) b |= SCE_CTRL_DOWN;
     if (pad.lx < 40) b |= SCE_CTRL_LEFT;
     if (pad.lx > 215) b |= SCE_CTRL_RIGHT;
-    const unsigned now = b & ~last;
+    unsigned now = b & ~last;
+    const uint64_t t = sceKernelGetProcessTimeWide();
+    for (int i = 0; i < 4; i++) {
+        const unsigned d = dir[i];
+        if (!(b & d)) {
+            fresh &= ~d;
+            continue;
+        }
+        if (now & d) {
+            fresh |= d, since[i] = t, next[i] = t + 400000;
+        } else if ((fresh & d) && t >= next[i]) {
+            now |= d;
+            next[i] = t + (t - since[i] > 1500000 ? 30000 : 80000);
+        }
+    }
     last = b;
     return now;
 }

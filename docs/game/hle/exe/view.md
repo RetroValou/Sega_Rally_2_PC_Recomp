@@ -36,3 +36,19 @@ drawn farther are 0x44c430's `view_far` (docs/game/hle/exe/cardraw.md), picture 
 **Calls**: once a drawn view a frame ❓ (two in split screen).
 
 **Check**: see analysis/hle/registry.toml (exe_418f30).
+
+## `draw_far` for the course's objects (2026-11-23)
+
+The owner saw the crowd and the animals of arcade's first course appear late at 400 %. The
+threshold 0x418f30 stores at `[[0x50afdc]+0x88]` (the renderer's +0x564c times the float at
+0x49ae40, every race frame) is what the course's objects wake, sleep and draw by: its readers ✅
+(a byte scan of the patched exe for `[0x50afdc]` then `+0x88`): the moving crowd 0x457c50 and
+0x457d54, the billboards 0x45a2b6 and 0x45a47c, the batches 0x455dc2, 0x4562f9, 0x456784, 0x456bc5
+(squared distances kept at 0x505288..), the cars 0x44c533 (cardraw.c), and 0x47e2b9. draw_far did
+not reach it. Now (fast builds, never in check builds, when draw_far is not 100 %) the shim stores
+it times draw_far's factor (the adaptive one), and the cars keep the game's value (cardraw.c
+`cd_view_threshold`; view_far is theirs). The near models (0x45d4a0, objects.c `nm_limit`) take
+their x/z distance (the float at 0x4956fc) times the same factor (picture only). **The objects woken
+farther change the game's state** (arcade at 400 %: the RNG from step 5975, car0 from 6156, against
+the same settings before, traces/c400_arcade, o400_arcade; shots s8000 11 119 px, s14000 13 279 px);
+at 100 % arcade and SALU traces and shots = cn_* (traces/o100_*).

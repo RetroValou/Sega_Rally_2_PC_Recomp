@@ -308,6 +308,18 @@ with each function's calls in them; frames in which a diagnostic wrote are kept 
 `--steps A-B` takes the windows of a part of the scenario (`hot_report.py steps` lists them).
 The method: study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) A3; the results: study/vita-optimisation.md.
 
+**The probe's own cost (2026-11-23, owner: measures without its slowdown, or with it known).**
+- `hp_mode` in `options.txt`: 1 on (the default), 0 compiled in but off (each lifted entry and
+  return costs a test: the real times with the same binary and code layout), 2 a window on, a
+  window off (an `M 0|1` line per window). Each window has an `F <frames> <us>` line, the frames'
+  work summed (bench runs).
+- At start the probe times itself: a `C <ns on> <ns cold> <ns off> <calls>` line and a `[hot]
+  calibration` line (a probed call against a plain one; cold: records past the caches).
+- `study/tools/probe_cost.py correct hotprobe.txt [--steps A-B] [--ns hot|cold|N]`: each
+  function's own time a frame with its calls' probe cost taken out; `fit ON_RUN OFF_RUN --hot
+  ON_HOT`: two bench runs of the same build (hp_mode 1 and 0, lockstep: the same frames) give the
+  probe's real cost a frame and the cost a call that fits it, to pass as `--ns`.
+
 ## Profiling
 
 `make -C platform/vita PROF=1 -j8` builds the same game with a performance

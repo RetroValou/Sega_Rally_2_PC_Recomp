@@ -117,10 +117,15 @@ static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
         RECOMP_FLAGS_OUT(); esp += 4 + _hp_rec.drop_pop; { RECOMP_REGS_OUT(); return; } \
     }
 #define SR2HP_ENTER_MORE() sr2fx_enter(&_hp_f, &_hp_rec)
+#define sr2hp_on 1                      /* the effects' build: always on */
 #else
+/* the probe on (options.txt / SR2_OPT_ `hp_mode`, hotprobe.c): when off, a function's entry and return
+ * cost a test each and nothing is counted (the run's real times, in the same binary) */
+extern volatile int sr2hp_on;
 static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
 {
-    f->c->depth = f->depth;
+    if (f->c)
+        f->c->depth = f->depth;
 }
 #define SR2FX_DROP_CHECK()
 #define SR2HP_ENTER_MORE() ((void)0)
@@ -141,22 +146,28 @@ void sr2hp_edge(sr2hp_rec *parent, sr2hp_rec *child);
 /* One store and three loads more per function than the normal build, plus
  * the counter; the frame's cleanup is what sees every return. SR2HP_ENTER
  * is the probe alone: src/hle/game_hle.h puts its routines after it, so a
- * fast build can be probed too (a routine's native time is its own). */
+ * fast build can be probed too (a routine's native time is its own).
+ * sr2hp_on 0 (hotprobe.c, `hp_mode`): only the test and the frame's NULL
+ * (2026-11-23, owner: measures without the probe's slowdown, or with it
+ * known: hotprobe.c's calibration, study/tools/probe_cost.py). */
 #define RECOMP_ENTER_EXTRA(va) SR2HP_ENTER(va)
 #define SR2HP_ENTER(va) \
     static sr2hp_rec _hp_rec = { (va), SR2HP_MODULE }; \
-    if (__builtin_expect(!_hp_rec.id, 0)) sr2hp_register(&_hp_rec); \
     SR2FX_DROP_CHECK(); \
-    _hp_rec.calls++; \
-    sr2hp_ctx *_hp_c = (sr2hp_ctx *)g_recomp_probe_ctx; \
-    if (__builtin_expect(!_hp_c, 0)) _hp_c = sr2hp_new_ctx(); \
     sr2hp_frame _hp_f __attribute__((cleanup(sr2hp_leave))); \
-    _hp_f.c = _hp_c; \
-    _hp_f.depth = _hp_c->depth; \
-    if (_hp_f.depth < SR2HP_DEPTH) _hp_c->stack[_hp_f.depth] = &_hp_rec; \
-    _hp_c->depth = _hp_f.depth + 1; \
-    if (__builtin_expect(sr2hp_tag_on, 0)) sr2hp_tag(&_hp_rec, _hp_c, _hp_f.depth); \
-    SR2HP_EDGE(_hp_c, _hp_f.depth, &_hp_rec); \
+    _hp_f.c = 0; \
+    if (__builtin_expect(sr2hp_on, 1)) { \
+        if (__builtin_expect(!_hp_rec.id, 0)) sr2hp_register(&_hp_rec); \
+        _hp_rec.calls++; \
+        sr2hp_ctx *_hp_c = (sr2hp_ctx *)g_recomp_probe_ctx; \
+        if (__builtin_expect(!_hp_c, 0)) _hp_c = sr2hp_new_ctx(); \
+        _hp_f.c = _hp_c; \
+        _hp_f.depth = _hp_c->depth; \
+        if (_hp_f.depth < SR2HP_DEPTH) _hp_c->stack[_hp_f.depth] = &_hp_rec; \
+        _hp_c->depth = _hp_f.depth + 1; \
+        if (__builtin_expect(sr2hp_tag_on, 0)) sr2hp_tag(&_hp_rec, _hp_c, _hp_f.depth); \
+        SR2HP_EDGE(_hp_c, _hp_f.depth, &_hp_rec); \
+    } \
     SR2HP_ENTER_MORE()
 
 #endif

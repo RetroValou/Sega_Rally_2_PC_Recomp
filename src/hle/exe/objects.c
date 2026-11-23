@@ -3,6 +3,17 @@
  * Part of exe_hle.c, included there: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
 
+/* the near models' x/z distance (the float at 0x4956fc), times draw_far in fast builds (owner,
+ * 2026-11-23: the scenery's pieces appear late at 400 %): picture only, this routine draws */
+static inline double nm_limit(void)
+{
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    if (d3d_far_on())
+        return (double)hle_f32(0x4956FCu) * (double)d3d_far_factor();
+#endif
+    return (double)hle_f32(0x4956FCu);
+}
+
 /* exe:0x45d4a0 (ecx an object, a point), thiscall ret 4: nothing when [[0x50afdc]+0x4c] is zero or
  * the mode's table ([0x50b108]: mode +0x38, +0x54, +0x58; entries of 12
  * bytes at 0x4cf410 for mode 0, else at 0x4cf4dc: by +0x54 times 3 for any
@@ -121,7 +132,7 @@ static int hle_45d4a0(void)
                 const float fz = (float)((double)hle_f32(it + 8) - (double)hle_f32(p + 8));
                 const double x2 = (double)fx * (double)fx, z2 = (double)fz * (double)fz;
                 const double len = sqrt(z2 + (0.0 + x2));
-                c = FPU_CMP(len, (double)hle_f32(0x4956FCu));
+                c = FPU_CMP(len, nm_limit());
                 const uint32_t sw = c == 2 ? 0x4500u : c < 0 ? 0x0100u : c == 0 ? 0x4000u : 0u;
                 if (!((sw >> 8) & 0x41u)) {     /* out of range: kept, written later */
                     pend = 1, pend_eax = 1, pend_o = o;
@@ -156,7 +167,7 @@ static int hle_45d4a0(void)
                 hle_put_f32(L + 0x18, (float)fp_pop_impl(g_st, &g_fp_top));
                 g_esp = L - 4;
                 inl_len2(1);
-                c = FPU_CMP(g_st[0], (double)hle_f32(0x4956FCu));
+                c = FPU_CMP(g_st[0], nm_limit());
                 (void)fp_pop_impl(g_st, &g_fp_top);
             }
             g_esp = L;

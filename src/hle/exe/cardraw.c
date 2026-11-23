@@ -12,6 +12,16 @@
  * - `view_far` (percent, 100: none): a car the game hides for being past the view's threshold
  *   but within view_far of it is still drawn, as the game draws a hidden car (its model, no
  *   effect: the « already hidden » path), +0x174 left at 2. */
+/* the view's distance threshold [[0x50afdc]+0x88] as the game computes it: exe 0x418f30's shim
+ * (view.c) scales the stored one by draw_far for the objects (their wake and draw distances,
+ * 2026-11-23); the cars keep the game's, view_far being theirs */
+static float vw_game_threshold;
+static int vw_scaled;
+static inline double cd_view_threshold(void)
+{
+    return vw_scaled ? (double)vw_game_threshold : hle_f(MEM32(0x50AFDCu) + 0x88);
+}
+
 static double cd_lod_far(double c)
 {
 #ifndef SR2_GAME_HLE_CHECK
@@ -271,13 +281,13 @@ static int hle_44c430(void)
         g_esp = S;
         hle_put_f32(S + 0x10, (float)g_st[0]);
         const double d = fp_pop_impl(g_st, &g_fp_top);
-        g_eax = fnstsw_ax(g_eax, d, hle_f(g_eax + 0x88));
+        g_eax = fnstsw_ax(g_eax, d, cd_view_threshold());
         hle_flags_test((g_eax >> 8) & 0x41u);
         if (!((g_eax >> 8) & 0x41u)) {          /* farther than the view's threshold: not drawn */
             hle_touch(self + 0x174, 4);
             MEM32(self + 0x174) = 2;
             const int vf = cd_view_far();
-            if (vf != 100 && d <= hle_f(MEM32(0x50AFDCu) + 0x88) * vf / 100.0)
+            if (vf != 100 && d <= cd_view_threshold() * vf / 100.0)
                 cd_draw_far(S, self, d);
             goto ret;
         }

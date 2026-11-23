@@ -4,7 +4,13 @@
  * --hotprobe). What a run writes:
  *
  *   hotprobe.txt (SR2HP_OUT)    a window every SR2_SAMPLE_SECONDS (default 10):
+ *     C <ns on> <ns cold> <ns off> <calls>   once, first: the calibration (sr2hp_start):
+ *                                  a probed call's cost against a plain one, hot (one
+ *                                  record) and cold (records past the caches), and the
+ *                                  cost of the probe switched off (hp_mode 0)
  *     W <no> <seconds> <samples> <idle> <render_wait> <thread samples...>
+ *     M <on>                       the probe on (1) or off (0) in this window (hp_mode)
+ *     F <frames> <us>              its frames (diagnostics' apart) and their work, summed
  *     T <module> <va> <calls in the window> <self samples> <incl samples>
  *     H <samples> <import>         time inside an import, by name
  *     S <frames> <slow frames> <threshold us> <samples in slow frames> <diag frames>
@@ -33,6 +39,21 @@ void sr2_gfx_stall_check(void);
 
 static sr2hp_rec *recs;
 static uint32_t nrecs;
+
+/* hp_mode (options.txt on the console, SR2_OPT_HP_MODE on the PC; owner, 2026-11-23: « measures
+ * without the probe's slowdown, or with it known »): 1 on (the default, as before), 0 off for the
+ * whole run (the probe compiled in but idle: the real times with the same binary and code layout,
+ * the reference for study/tools/probe_cost.py), 2 a window on, a window off (the M line says which).
+ * Off: each lifted entry and return costs a test, the sampler samples nothing, the frames' times
+ * are still written (F). */
+#ifndef SR2FX
+volatile int sr2hp_on = 1;
+#endif
+static int hp_mode = 1;
+static double cal_on, cal_cold, cal_off;        /* ns a call (sr2hp_start's calibration) */
+static uint32_t cal_n;
+static uint64_t win_us;                         /* the window's frames' work (frame_close) */
+static uint32_t win_frames;
 
 #define MAX_THREADS 32
 static sr2hp_ctx *ctxs[MAX_THREADS];
@@ -132,7 +153,7 @@ static void frame_close(void)                   /* the sampler: the frame that j
     const int diag = frame_diag != 0;
     const int slow = !diag && (spike_rel ? over_recent(frame_us) : frame_us > spike_us);
     if (!diag)
-        recent[nrecent++ & 7] = frame_us;
+        recent[nrecent++ & 7] = frame_us, win_us += frame_us, win_frames++;
     frames++;
     if (diag)
         diag_frames++;
@@ -262,6 +283,7 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
         for (uint32_t i = 0; i < nctx; i++)
             fprintf(f, " %u", ctxs[i]->samples);
         fprintf(f, "\n");
+        fprintf(f, "M %d\nF %u %llu\n", sr2hp_on, win_frames, (unsigned long long)win_us);
         if (win_first != UINT32_MAX)
             fprintf(f, "P %u %u\n", win_first, win_last);
         for (uint32_t i = 0; i < n; i++)
@@ -301,6 +323,11 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
     memset(hosts, 0, sizeof hosts);
     samples = idle = render_wait = 0;
     win_first = UINT32_MAX;
+    win_us = 0, win_frames = 0;
+#ifndef SR2FX
+    if (hp_mode == 2)                   /* the next window the other way */
+        sr2hp_on = !sr2hp_on;
+#endif
 }
 
 static void *run(void *arg)
@@ -316,7 +343,12 @@ static void *run(void *arg)
 #else
         usleep(1000);
         sr2_gfx_stall_check();
-        sample();
+        if (sr2hp_on)
+            sample();
+        else if (frame_seq != frame_seen) {     /* the frames still closed: their times (F) */
+            frame_seen = frame_seq;
+            frame_close();
+        }
         clock_gettime(CLOCK_MONOTONIC, &now);
         double s = (double)(now.tv_sec - t0.tv_sec) + (double)(now.tv_nsec - t0.tv_nsec) * 1e-9;
         if (s >= period) {
@@ -450,8 +482,97 @@ static void tag_frame(uint32_t step)
         tag_dump();
 }
 
+/* The calibration (2026-11-23): what a probed call costs on this machine, in this build. Two
+ * functions alike but for the probe's entry, called N times each; hot: always the same record;
+ * cold: 16 384 records in turn (2.6 MB, past the console's L2), as the game's thousands of functions
+ * leave them; off: the probe compiled in, switched off. Made on the thread that starts the probe
+ * (the game's), before the sampler runs; its records are never registered (no report shows them). */
+int hal_option(const char *name, int def);
+#ifndef SR2FX
+#define CAL_RECS 16384u
+static sr2hp_rec *cal_recs;
+static volatile uint32_t cal_sink;
+__attribute__((noinline)) static void cal_plain(sr2hp_rec *r)
+{
+    cal_sink += r->va;
+}
+__attribute__((noinline)) static void cal_probed(sr2hp_rec *r)
+{
+    sr2hp_frame _hp_f __attribute__((cleanup(sr2hp_leave)));
+    _hp_f.c = 0;
+    if (__builtin_expect(sr2hp_on, 1)) {
+        r->calls++;
+        sr2hp_ctx *_hp_c = (sr2hp_ctx *)g_recomp_probe_ctx;
+        if (__builtin_expect(!_hp_c, 0))
+            _hp_c = sr2hp_new_ctx();
+        _hp_f.c = _hp_c;
+        _hp_f.depth = _hp_c->depth;
+        if (_hp_f.depth < SR2HP_DEPTH)
+            _hp_c->stack[_hp_f.depth] = r;
+        _hp_c->depth = _hp_f.depth + 1;
+        if (__builtin_expect(sr2hp_tag_on, 0))
+            sr2hp_tag(r, _hp_c, _hp_f.depth);
+    }
+    cal_sink += r->va;
+}
+static double cal_ns(void (*fn)(sr2hp_rec *), uint32_t n, uint32_t stride)
+{
+    struct timespec a, b;
+    clock_gettime(CLOCK_MONOTONIC, &a);
+    for (uint32_t i = 0; i < n; i++)
+        fn(&cal_recs[(i * stride) & (CAL_RECS - 1)]);
+    clock_gettime(CLOCK_MONOTONIC, &b);
+    return ((double)(b.tv_sec - a.tv_sec) * 1e9 + (double)(b.tv_nsec - a.tv_nsec)) / n;
+}
+static void calibrate(void)
+{
+    if (!(cal_recs = (sr2hp_rec *)calloc(CAL_RECS, sizeof *cal_recs)))
+        return;
+    for (uint32_t i = 0; i < CAL_RECS; i++)
+        cal_recs[i].va = i, cal_recs[i].mod = "cal", cal_recs[i].id = 0xFFFFFFFFu;
+    const uint32_t n = 1u << 20;
+    const int was = sr2hp_on;
+    /* each probed measure against the plain one made right before it (the same disturbance),
+     * the least of seven: a machine's other work only ever adds time */
+    double best_on = 1e9, best_cold = 1e9, best_off = 1e9;
+    for (int k = 0; k < 7; k++) {
+        sr2hp_on = 1;
+        double plain = cal_ns(cal_plain, n, 0);
+        const double on = cal_ns(cal_probed, n, 0) - plain;
+        const double plain_cold = cal_ns(cal_plain, n, 977);
+        const double cold = cal_ns(cal_probed, n, 977) - plain_cold;
+        sr2hp_on = 0;
+        plain = cal_ns(cal_plain, n, 0);
+        const double off = cal_ns(cal_probed, n, 0) - plain;
+        best_on = on < best_on ? on : best_on, best_cold = cold < best_cold ? cold : best_cold;
+        best_off = off < best_off ? off : best_off;
+    }
+    best_on = best_on < 0 ? 0 : best_on, best_cold = best_cold < 0 ? 0 : best_cold, best_off = best_off < 0 ? 0 : best_off;
+    sr2hp_on = was;
+    cal_on = best_on, cal_cold = best_cold, cal_off = best_off, cal_n = n;
+    const char *name = getenv("SR2HP_OUT");
+    FILE *f = fopen(name && *name ? name : "hotprobe.txt", "a");
+    if (f) {
+        fprintf(f, "C %.1f %.1f %.1f %u\n", cal_on, cal_cold, cal_off, cal_n);
+        fclose(f);
+    }
+    fprintf(stderr, "[hot] calibration: a probed call costs %.1f ns more (hot), %.1f ns (cold records), %.1f ns with the probe off (hp_mode 0)\n",
+            cal_on, cal_cold, cal_off);
+}
+#endif
+
 void sr2hp_start(void)
 {
+    hp_mode = hal_option("hp_mode", 1);
+    hp_mode = hp_mode < 0 || hp_mode > 2 ? 1 : hp_mode;
+#ifndef SR2FX
+    calibrate();
+    sr2hp_on = hp_mode != 0;
+#else
+    hp_mode = 1;
+#endif
+    fprintf(stderr, "[hot] hp_mode %d: the probe %s\n", hp_mode,
+            hp_mode == 1 ? "on" : hp_mode == 0 ? "off (the real times; F lines)" : "on and off a window each (M lines)");
     const char *spk = getenv("SR2HP_SPIKE_US");
     if (spk && atoi(spk) > 0)
         spike_us = (uint32_t)atoi(spk);
@@ -521,6 +642,8 @@ uint32_t sr2hp_native_push(const char *module, uint32_t va)
     if (!c)
         c = sr2hp_new_ctx();
     const uint32_t d = c->depth;
+    if (!sr2hp_on)
+        return d;
     sr2hp_rec *r = native_rec(module, va);
     if (r) {
         r->calls++;

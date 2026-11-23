@@ -40,6 +40,18 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the probe's own cost** (owner): `hp_mode` 0/1/2 (off in the same binary, on, a window
+  each), a calibration line at start, `F` lines per window, study/tools/probe_cost.py (correct, fit,
+  windows); platform/vita/README.md « The probe's own cost ». PC: champ10_1 traces and shots = cn_*
+  in the three modes (traces/hpm*_champ10_1); the PC's calibration is a few ns, noisy (the console's
+  is the one to read).
+- **2026-11-23, draw_far for the course's objects** (owner: crowd and animals late at 400 %): the
+  objects' wake/draw threshold [[0x50afdc]+0x88] and the near models' distance times draw_far's
+  factor, the cars keep the game's (docs/game/hle/exe/view.md « draw_far for the course's objects »).
+  Changes the state when draw_far is not 100 %; at 100 % = cn_*. Vita menu: a held direction repeats
+  (400 ms, then 80 ms, 30 ms after 1.5 s), a click at once (ui.cpp pressed). The visible level-of-detail
+  changes at 400 % on the console: likely the adaptive detail lowering course_lod first (p 0-0.5)
+  when frames pass 15.5 ms ❓ (to test with « Adaptive detail » off).
 - **2026-11-23, course_lod in the section walk**: 0x47bb00 (arcade's path) ignored course_lod, so the
   Vita's « Course detail distance » did nothing there; fixed (course.md). The skip's PC measure (game
   thread's instructions, lockstep): arcade_v2 −0.12 %, champ10_1 −0.28 % (~21 k / 57 k a frame): small,
