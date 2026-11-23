@@ -40,6 +40,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the writers of model vertices rewritten** (owner: for the code's reading, before the
+  scenery's short-circuit): exe 0x459610, 0x482080, 0x480460, 0x480790, 0x480c60, 0x4579d0,
+  0x484a50, 0x414840 and Champagn 0x10004720, 0x10004cb0, 0x10006f20 now compute natively (kernels
+  src/game/mesh.c; mesh_vertex's position and texture named); MGameGL 0x10003fb0 already was.
+  GAMEHLE=check over arcade, arcade_v2, SALU, champ10_1: 0 differ each; fast traces and shots = cn_*,
+  gate 1 (traces/wrc_*, wrf_*). Not split one routine per commit (readable layer rule 6): one shared
+  kernel file, one check run for all.
 - **2026-11-23, the check build links again**: GAMEHLE=check without FAST failed to link since
   2026-11-22 (cardraw.c calls obj_view_on, defined only under SR2_NATIVE_QUADS): a stub returning 0.
 - **2026-11-23, which flows of the scenery are frozen** (owner: by bucket; study build `SCENETAG=1`,
