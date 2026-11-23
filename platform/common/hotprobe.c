@@ -48,8 +48,35 @@ static uint32_t nrecs;
  * are still written (F). */
 #ifndef SR2FX
 volatile int sr2hp_on = 1;
+uint32_t sr2hp_ncalls;
 #endif
 static int hp_mode = 1;
+/* hp_mode 3 (the default since 2026-11-23, owner: « one run must give the times without the probe,
+ * no setting changed between runs »): the probe on for one bench frame, off for the next. The off
+ * frames' work is the real one, measured; the on frames give the profile; a frame's probed calls
+ * are counted exactly (sr2hp_ncalls), so two neighbouring frames (lockstep: alike) give the cost a
+ * call with everything in it (study/tools/probe_cost.py bench). bench.csv gets the columns hp and
+ * hp_calls (harness.c); each window an `A <frames on> <us on> <calls on> <frames off> <us off>` line. */
+static uint32_t fr_calls0;
+static volatile uint32_t a_on_frames, a_off_frames, a_on_calls;
+static volatile uint64_t a_on_us, a_off_us;
+void sr2hp_frame_info(int *on, uint32_t *calls)
+{
+    *on = sr2hp_on;
+    *calls = sr2hp_ncalls - fr_calls0;
+}
+void sr2hp_frame_flip(uint32_t us, int on, uint32_t calls)
+{
+    if (on)
+        a_on_frames++, a_on_us += us, a_on_calls += calls;
+    else
+        a_off_frames++, a_off_us += us;
+#ifndef SR2FX
+    if (hp_mode == 3)
+        sr2hp_on = !sr2hp_on;
+#endif
+    fr_calls0 = sr2hp_ncalls;
+}
 static double cal_on, cal_cold, cal_off;        /* ns a call (sr2hp_start's calibration) */
 static uint32_t cal_n;
 static uint64_t win_us;                         /* the window's frames' work (frame_close) */
@@ -283,7 +310,10 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
         for (uint32_t i = 0; i < nctx; i++)
             fprintf(f, " %u", ctxs[i]->samples);
         fprintf(f, "\n");
-        fprintf(f, "M %d\nF %u %llu\n", sr2hp_on, win_frames, (unsigned long long)win_us);
+        fprintf(f, "M %d\nF %u %llu\n", hp_mode == 3 ? 3 : sr2hp_on, win_frames, (unsigned long long)win_us);
+        fprintf(f, "A %u %llu %u %u %llu\n", a_on_frames, (unsigned long long)a_on_us, a_on_calls, a_off_frames,
+                (unsigned long long)a_off_us);
+        a_on_frames = a_off_frames = a_on_calls = 0, a_on_us = a_off_us = 0;
         if (win_first != UINT32_MAX)
             fprintf(f, "P %u %u\n", win_first, win_last);
         for (uint32_t i = 0; i < n; i++)
@@ -563,8 +593,8 @@ static void calibrate(void)
 
 void sr2hp_start(void)
 {
-    hp_mode = hal_option("hp_mode", 1);
-    hp_mode = hp_mode < 0 || hp_mode > 2 ? 1 : hp_mode;
+    hp_mode = hal_option("hp_mode", 3);
+    hp_mode = hp_mode < 0 || hp_mode > 3 ? 3 : hp_mode;
 #ifndef SR2FX
     calibrate();
     sr2hp_on = hp_mode != 0;
@@ -572,7 +602,8 @@ void sr2hp_start(void)
     hp_mode = 1;
 #endif
     fprintf(stderr, "[hot] hp_mode %d: the probe %s\n", hp_mode,
-            hp_mode == 1 ? "on" : hp_mode == 0 ? "off (the real times; F lines)" : "on and off a window each (M lines)");
+            hp_mode == 1 ? "on" : hp_mode == 0 ? "off (the real times; F lines)" : hp_mode == 2 ? "on and off a window each (M lines)"
+            : "on and off a bench frame each (bench.csv hp, hp_calls; A lines): the real times and the profile in one run");
     const char *spk = getenv("SR2HP_SPIKE_US");
     if (spk && atoi(spk) > 0)
         spike_us = (uint32_t)atoi(spk);
@@ -644,6 +675,7 @@ uint32_t sr2hp_native_push(const char *module, uint32_t va)
     const uint32_t d = c->depth;
     if (!sr2hp_on)
         return d;
+    sr2hp_ncalls++;
     sr2hp_rec *r = native_rec(module, va);
     if (r) {
         r->calls++;

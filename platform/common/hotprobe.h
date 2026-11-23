@@ -118,10 +118,12 @@ static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
     }
 #define SR2HP_ENTER_MORE() sr2fx_enter(&_hp_f, &_hp_rec)
 #define sr2hp_on 1                      /* the effects' build: always on */
+static uint32_t sr2hp_ncalls __attribute__((unused));
 #else
 /* the probe on (options.txt / SR2_OPT_ `hp_mode`, hotprobe.c): when off, a function's entry and return
  * cost a test each and nothing is counted (the run's real times, in the same binary) */
 extern volatile int sr2hp_on;
+extern uint32_t sr2hp_ncalls;           /* every probed call (and native entry) while on: hotprobe.c's frame counts */
 static inline __attribute__((always_inline)) void sr2hp_leave(sr2hp_frame *f)
 {
     if (f->c)
@@ -159,6 +161,7 @@ void sr2hp_edge(sr2hp_rec *parent, sr2hp_rec *child);
     if (__builtin_expect(sr2hp_on, 1)) { \
         if (__builtin_expect(!_hp_rec.id, 0)) sr2hp_register(&_hp_rec); \
         _hp_rec.calls++; \
+        sr2hp_ncalls++; \
         sr2hp_ctx *_hp_c = (sr2hp_ctx *)g_recomp_probe_ctx; \
         if (__builtin_expect(!_hp_c, 0)) _hp_c = sr2hp_new_ctx(); \
         _hp_f.c = _hp_c; \

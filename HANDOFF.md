@@ -40,6 +40,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the course's visibility zones under draw_far; settings to 1000 %; the probe in one run**:
+  0x485210's zones (course.md « The visibility zones ») kept the other zones' pieces out whatever
+  draw_far: the mask now takes the zones within draw_far's extra distance (champ10_1 400 %: +21 %
+  scenery drawn; 100 % = cn_*). Vita Enhanced options up to 1000 % (owner; the far plane ~2 400 m at
+  1000 %: depth precision to watch). Probe hp_mode 3 (default): a bench frame on, one off; bench.csv
+  hp, hp_calls; `probe_cost.py bench` gives the real times, the cost a call and the corrected profile
+  from ONE run (PC arcade: traces and shots = cn_*, 5.8 ns a call, traces/hp3_arcade).
 - **2026-11-23, the adaptive detail measures the work, the GPU apart** (owner: cores nearly idle, the
   detail at its floor): src/dx6/d3d/detail.c far_adapt now takes the busier of core 0 (its frame less
   its wait for the render thread) and core 1 (its lists less the present: hal_gfx_times, gfx_thread.c);

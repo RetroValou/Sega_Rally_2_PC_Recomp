@@ -36,7 +36,14 @@
 void sr2hp_dump(void);                  /* hotprobe.c */
 void sr2hp_frame_end(uint32_t us);      /* hotprobe.c: the slow frames' profile */
 void sr2hp_frame_calls(uint32_t step);  /* hotprobe.c: each frame's calls (SR2HP_CALLS) */
+void sr2hp_frame_info(int *on, uint32_t *calls);   /* hotprobe.c: hp_mode 3's frame: the probe on, its calls */
+void sr2hp_frame_flip(uint32_t us, int on, uint32_t calls);
 void sr2hp_draw_frame(uint32_t step, uint32_t us);   /* hotprobe.c: draws by function by slices of frames */
+#endif
+#ifdef SR2_HOTPROBE
+#define HP_COLS ",hp,hp_calls"                  /* hp_mode 3: the probe on in this frame, its calls */
+#else
+#define HP_COLS ""
 #endif
 /* prof.c's count of the diagnostics' own writes (absent without PROF=1) */
 extern volatile uint32_t sr2_prof_writes __attribute__((weak));
@@ -389,11 +396,18 @@ static void bench_frame(void)                  /* at a frame's entry: the frame 
             work_r_seen[i] = r;
         }
 #endif
+#ifdef SR2_HOTPROBE
+        int hp_on;
+        uint32_t hp_calls;
+        sr2hp_frame_info(&hp_on, &hp_calls);
+        fprintf(bench_csv, ",%d,%u", hp_on, hp_calls);
+#endif
         fputc('\n', bench_csv);
         for (int i = 0; i < 5; i++)
             b_sum[i] += v[i], b_win[i] += v[i];
 #ifdef SR2_HOTPROBE
         sr2hp_frame_end((uint32_t)(v[0] + v[1] + v[2]));   /* the frame's own work, the harness's apart */
+        sr2hp_frame_flip((uint32_t)(v[0] + v[1] + v[2]), hp_on, hp_calls);
         sr2hp_frame_calls(T.frame);
         sr2hp_draw_frame(T.frame, (uint32_t)(v[0] + v[1] + v[2]));
 #endif
@@ -822,11 +836,11 @@ void sr2_harness_start(void)
 #ifdef SR2_WORK
         sr2_work_laps = hal_option("work_laps", 0) != 0;
         fprintf(stderr, "[bench] d3d_draw's timed laps %s (options.txt work_laps)\n", sr2_work_laps ? "on" : "off: the ph_* columns only");
-        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag," WK_NAMES "," WR_NAMES "\n");
+        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag," WK_NAMES "," WR_NAMES HP_COLS "\n");
         for (int i = 0; i < WR_COUNT; i++)      /* the r_* columns count from here */
             work_r_seen[i] = sr2_work_r[i];
 #else
-        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag\n");
+        fprintf(bench_csv, "frame,step,pre_us,gate_us,draw_us,render_wait_us,harness_us,diag" HP_COLS "\n");
 #endif
         watch(DRAW_ADDR);
     }

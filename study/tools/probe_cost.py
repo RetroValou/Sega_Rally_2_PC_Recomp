@@ -10,6 +10,10 @@ without the probe's slowdown, or with it known »). Reads platform/common/hotpro
     extern/venv/bin/python study/tools/probe_cost.py fit ON_DIR OFF_DIR [--steps A-B] [--hot ON_HOT]
     # hp_mode=2 (a window on, a window off in one run): the frames' work in each kind of window
     extern/venv/bin/python study/tools/probe_cost.py windows HOT
+    # hp_mode=3, the default (a bench frame on, the next off): ONE run gives the real times (the off
+    # frames, measured), the cost a call (each on frame against its two off neighbours, its calls
+    # counted exactly) and the profile corrected with it
+    extern/venv/bin/python study/tools/probe_cost.py bench RUN_DIR HOT [-n 30]
 
 The cost a call: the calibration's C line (made at the probe's start on the machine that runs it:
 hot, one record; cold, records past the caches), or `fit`'s, which holds everything (the caches the
@@ -36,7 +40,7 @@ def read(path: Path):
             cal = dict(hot=float(p[1]), on=float(p[1]), cold=float(p[2]), off=float(p[3]))
         elif p[0] == "W":
             wins.append(dict(no=int(p[1]), sec=float(p[2]), samples=int(p[3]), idle=int(p[4]), on=1, frames=0, us=0,
-                             steps=None, t={}))
+                             steps=None, t={}, a=None))
         elif not wins:
             continue
         elif p[0] == "M":
@@ -45,6 +49,8 @@ def read(path: Path):
             wins[-1]["frames"], wins[-1]["us"] = int(p[1]), int(p[2])
         elif p[0] == "P":
             wins[-1]["steps"] = (int(p[1]), int(p[2]))
+        elif p[0] == "A":                               # hp_mode 3: frames on (count, us, calls), off (count, us)
+            wins[-1]["a"] = (int(p[1]), int(p[2]), int(p[3]), int(p[4]), int(p[5]))
         elif p[0] == "S" and not wins[-1]["frames"]:   # a probe from before the F lines: its frame count
             wins[-1]["frames"] = int(p[1]) - int(p[5])
         elif p[0] == "T":
@@ -74,11 +80,17 @@ def cmd_correct(a):
         ns = cal[a.ns]
     else:
         ns = float(a.ns)
-    frames = sum(w["frames"] for w in wins) or 1
+    # hp_mode 3: the samples come from the probed frames only: their time is those frames' share of
+    # the window, and the times are per probed frame
+    alt = any(w["a"] and w["a"][3] for w in wins)
+    frames = sum((w["a"][0] if alt and w["a"] else w["frames"]) for w in wins) or 1
     per = collections.defaultdict(lambda: [0.0, 0.0, 0])          # self ms, incl ms, calls
     total_ms = 0.0
     for w in wins:
-        ms_a_sample = w["sec"] * 1000.0 / max(w["samples"], 1)
+        share = 1.0
+        if alt and w["a"] and (w["a"][1] + w["a"][4]):
+            share = w["a"][1] / (w["a"][1] + w["a"][4])
+        ms_a_sample = w["sec"] * 1000.0 * share / max(w["samples"], 1)
         total_ms += w["sec"] * 1000.0
         for k, (calls, s, i) in w["t"].items():
             r = per[k]
@@ -86,8 +98,9 @@ def cmd_correct(a):
             r[1] += i * ms_a_sample
             r[2] += calls
     probe = sum(r[2] for r in per.values()) * ns * 1e-6
-    work = sum(w["us"] for w in wins) / 1000.0
-    print(f"# {len(wins)} windows on, {frames} frames; {ns:.1f} ns a call ({a.ns}); calls {sum(r[2] for r in per.values()) / frames:.0f} a frame")
+    work = sum((w["a"][1] if alt and w["a"] else w["us"]) for w in wins) / 1000.0
+    print(f"# {len(wins)} windows on, {frames} {'probed ' if alt else ''}frames; {ns:.1f} ns a call ({a.ns}); "
+          f"calls {sum(r[2] for r in per.values()) / frames:.0f} a frame (the sampled functions')")
     if work:
         print(f"# the frames' work {work / frames:.2f} ms a frame as measured, the probe's {probe / frames:.2f} ms of it: "
               f"{(work - probe) / frames:.2f} ms without it (the calibration's estimate; `fit` measures it)")
@@ -160,6 +173,40 @@ def cmd_windows(a):
     print("(windows of a run differ in what they show: `fit` on two runs compares the same frames)")
 
 
+def cmd_bench(a):
+    rows = []
+    with open(Path(a.run) / "bench.csv") as f:
+        for r in csv.DictReader(f):
+            if "hp" not in r:
+                sys.exit("bench.csv has no hp column: a probe from before hp_mode 3")
+            rows.append((int(r["step"]), int(r["pre_us"]) + int(r["gate_us"]) + int(r["draw_us"]), int(r["hp"]), int(r["hp_calls"]),
+                         r.get("diag", "0") != "0"))
+    ok = [r for r in rows if not r[4] and r[1] < 200000]          # the diagnostics' and the loads' frames apart
+    off = [r for r in ok if not r[2]]
+    if not off:
+        sys.exit("no frame without the probe (hp_mode was not 3?)")
+    over_off = sum(r[1] > 16670 for r in off)
+    print(f"# the real times, the frames without the probe ({len(off)} of {len(ok)}, measured): {sum(r[1] for r in off) / len(off) / 1000:.3f} ms a frame, "
+          f"{over_off} over 16.67 ms ({100 * over_off / len(off):.2f} %), {sum(r[1] > 20000 for r in off)} over 20 ms")
+    # the cost a call: each probed frame against the mean of its two neighbours without the probe
+    extra = calls = 0
+    for i in range(1, len(rows) - 1):
+        p, b, n = rows[i - 1], rows[i], rows[i + 1]
+        if b[2] and not p[2] and not n[2] and not (p[4] or b[4] or n[4]) and max(p[1], b[1], n[1]) < 200000:
+            extra += b[1] - (p[1] + n[1]) / 2.0
+            calls += b[3]
+    ns = extra * 1000.0 / calls if calls else 0.0
+    on = [r for r in ok if r[2]]
+    print(f"# the probe: {calls / max(len(on), 1):.0f} calls a probed frame, {ns:.1f} ns a call measured (neighbouring frames), "
+          f"{extra / max(len(on), 1) / 1000:.3f} ms a probed frame")
+    corr = [r[1] - r[3] * ns / 1000.0 if r[2] else r[1] for r in ok]
+    over = sum(t > 16670 for t in corr)
+    print(f"# every frame, the probed ones corrected: {sum(corr) / len(corr) / 1000:.3f} ms a frame, {over} over 16.67 ms ({100 * over / len(corr):.2f} %)")
+    if a.hot:
+        a.ns, a.windows, a.steps = str(ns), None, None
+        cmd_correct(a)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -174,10 +221,14 @@ def main():
     f.add_argument("off")
     f.add_argument("--steps")
     f.add_argument("--hot", help="the ON run's hotprobe.txt (default ON_DIR/hotprobe.txt; the console writes it in PORT_DIR)")
+    bb = sub.add_parser("bench")
+    bb.add_argument("run")
+    bb.add_argument("hot", nargs="?")
+    bb.add_argument("-n", type=int, default=30)
     w = sub.add_parser("windows")
     w.add_argument("hot")
     a = ap.parse_args()
-    {"correct": cmd_correct, "fit": cmd_fit, "windows": cmd_windows}[a.cmd](a)
+    {"correct": cmd_correct, "fit": cmd_fit, "windows": cmd_windows, "bench": cmd_bench}[a.cmd](a)
 
 
 if __name__ == "__main__":

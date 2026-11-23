@@ -324,7 +324,13 @@ with each function's calls in them; frames in which a diagnostic wrote are kept 
 The method: study/vita-optimisation-early.md (removed 2026-11-18, `git show b35c9c7:study/vita-optimisation-early.md`) A3; the results: study/vita-optimisation.md.
 
 **The probe's own cost (2026-11-23, owner: measures without its slowdown, or with it known).**
-- `hp_mode` in `options.txt`: 1 on (the default), 0 compiled in but off (each lifted entry and
+- **One run is enough (hp_mode 3, the default since 2026-11-23, owner)**: in a bench the probe is on
+  for one frame and off for the next. bench.csv gets `hp` (1 probed) and `hp_calls` (that frame's
+  probed calls, all of them). `study/tools/probe_cost.py bench RUN_DIR hotprobe.txt` prints the real
+  times (the frames without the probe: mean, over 16.67 ms), the cost a call measured against the
+  neighbouring frames, every frame corrected, and the profile per probed frame corrected with it.
+  No setting to change between runs.
+- `hp_mode` in `options.txt` (other modes): 1 on everywhere, 0 compiled in but off (each lifted entry and
   return costs a test: the real times with the same binary and code layout), 2 a window on, a
   window off (an `M 0|1` line per window). Each window has an `F <frames> <us>` line, the frames'
   work summed (bench runs).

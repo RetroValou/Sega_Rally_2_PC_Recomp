@@ -465,6 +465,8 @@ static int hle_47b470(void)
     return 1;
 }
 
+static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask);   /* below */
+
 /* exe:0x47bdb0 (ecx the scene; section index, camera point), thiscall ret 8: one section of
  * the course collected, the pass 0x47bed0 takes when the scene's +0x22e4 is set and bit 4 of
  * the race block's +0x44 clear. Nothing for a negative index. The section s =
@@ -585,7 +587,11 @@ static int hle_47bdb0(void)
     rf_push(g_ebx);
     g_ecx = g_esi;
     RECOMP_CALL_SITE(0x0047BEACu);
-    call_atn(g_esp, 0x00485210u, sub_00485210);
+    {
+        const uint32_t zk = MEM32(g_esp), zp = MEM32(g_esp + 4);   /* k and the point, as pushed */
+        call_atn(g_esp, 0x00485210u, sub_00485210);
+        g_eax = course_zone_mask_wide(zk, zp, g_eax);                /* draw_far: the zones nearby too */
+    }
     g_ecx = MEM32(g_esi + 0x20);
     rf_push(g_eax);
     g_eax = MEM32(g_esp + 0x18);                /* v */
@@ -623,6 +629,48 @@ static void course_chain_append(uint32_t bucket, uint32_t node)
     }
     hle_touch(g_ecx + 8, 4);
     MEM32(g_ecx + 8) = node;
+}
+
+/* The course's visibility zones (2026-11-23, owner: « the map loads by pieces »): exe 0x485210 (k,
+ * point) gives the sections' mask for the camera's place: per course a function of the table at
+ * 0x4d0150 (0x484d30 and its variants: the first of the course's circles on x/z holding the point
+ * gives its mask; none, 1); 0x47b8b0 and 0x47bdb0 keep a section only when its +0x14 shares a bit
+ * with it. So the pieces of the other zones are never drawn, however far draw_far reaches: they
+ * are not dimmed by the fog, they are absent. With draw_far above 100 % (fast builds, never in
+ * check builds), the mask also takes those of the zones met within draw_far's extra distance: the
+ * game's own function asked again at 24 points around the camera (16 at that distance, 8 at its
+ * half), so every course's kind of zone is read as the game reads it. The extra distance: bucket 0's
+ * limit [0x54de3c] (already times draw_far) less the game's own. Picture and the objects drawn
+ * (the buckets' pieces may draw the RNG: draw_far not 100 % already changes the state). eax the
+ * wider mask; ecx and edx as the game's call left them. */
+static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask)
+{
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    if (!d3d_far_on())
+        return mask;
+    const double f = (double)d3d_far_factor();
+    const double far = (double)hle_f32(0x54DE3Cu), extra = f > 1.0 ? far - far / f : 0.0;
+    if (!(extra > 1.0))
+        return mask;
+    const uint32_t ecx0 = g_ecx, edx0 = g_edx, sp = g_esp, P = sp - 0x40;
+    const float x = hle_f32(point), y = hle_f32(point + 4), z = hle_f32(point + 8);
+    for (int ring = 0; ring < 2; ring++) {
+        const int n = ring ? 16 : 8;
+        const double r = ring ? extra : extra * 0.5;
+        for (int i = 0; i < n; i++) {
+            const double a = 6.283185307179586 * i / n;
+            hle_put_f32(P, (float)(x + r * cos(a))), hle_put_f32(P + 4, y), hle_put_f32(P + 8, (float)(z + r * sin(a)));
+            MEM32(sp - 4) = P, MEM32(sp - 8) = k;
+            call_atn(sp - 8, 0x00485210u, sub_00485210);   /* ret 8: esp back to sp */
+            g_esp = sp;
+            mask |= g_eax;
+        }
+    }
+    g_ecx = ecx0, g_edx = edx0;
+#else
+    (void)k, (void)point;
+#endif
+    return mask;
 }
 
 /* `course_lod` (fast builds; percent of the game's switch distance, 100 by default, 200 in
@@ -672,7 +720,11 @@ static int hle_47b8b0(void)
     rf_push(g_eax);
     g_ecx = g_edi;
     RECOMP_CALL_SITE(0x0047B8D4u);
-    call_atn(g_esp, 0x00485210u, sub_00485210);                      /* the sections' mask for this mode */
+    {
+        const uint32_t zk = MEM32(g_esp), zp = MEM32(g_esp + 4);   /* k and the point, as pushed */
+        call_atn(g_esp, 0x00485210u, sub_00485210);                  /* the sections' mask for this mode */
+        g_eax = course_zone_mask_wide(zk, zp, g_eax);                /* draw_far: the zones nearby too */
+    }
     g_esi = g_ebp + 0x18;
     MEM32(S + 0x18) = g_eax;
     MEM32(S + 0x10) = g_esi;

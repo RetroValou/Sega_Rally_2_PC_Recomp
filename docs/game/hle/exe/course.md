@@ -173,6 +173,19 @@ every section detailed. Only the shim's comparison is scaled, guest memory keeps
 value. More geometry: more draws for core 0 and core 1 and more triangles for the GPU, hence
 the enhanced build only. Picture only, if the traces stay equal (below).
 
+**The visibility zones** ✅ (2026-11-23, owner: « the map loads by pieces »; read on the patched
+exe): 0x485210 (k, point), ret 8, reads the course k's entry of the table at 0x4d0150 (a function,
+two arguments) and returns its mask, 1 without a function. 0x484d30 (the most common; 0x484d80,
+0x484dd0, 0x484e00 are variants) walks the course's list of circles (x, z, r², mask; the second
+argument its count): the first holding the point on x/z gives its mask, else 1. 0x47b8b0 and
+0x47bdb0 keep only the sections whose +0x14 shares a bit with that mask: the other zones' pieces
+are absent, whatever draw_far. With draw_far above 100 % (fast builds, never in check builds;
+course.c `course_zone_mask_wide`) the mask also takes those the game's own function gives at 24
+points around the camera (16 at draw_far's extra distance, 8 at half of it; the extra distance:
+bucket 0's limit [0x54de3c] less the game's). champ10_1 at 400 %: the frozen scenery drawn 336 →
+408 KB a frame (traces/q400_champ10_1, z400_champ10_1); at 100 % traces and shots = cn_*
+(traces/z100_champ10_1).
+
 **draw_far's later cuts** (2026-11-23, owner: 400 % looks like 100 % on the console): the nodes'
 sphere tests in 0x47c050 (called from 0x47b8b0 and 0x47bb00) now run with `d3d_sections_test` set
 (MGameGL's far times draw_far), the native quads' far depth (0x49e010, visibility.c sq_loop), the
