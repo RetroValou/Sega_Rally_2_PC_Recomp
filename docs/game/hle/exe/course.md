@@ -181,10 +181,13 @@ argument its count): the first holding the point on x/z gives its mask, else 1. 
 0x47bdb0 keep only the sections whose +0x14 shares a bit with that mask: the other zones' pieces
 are absent, whatever draw_far. With draw_far above 100 % (fast builds, never in check builds;
 course.c `course_zone_mask_wide`) the mask also takes those the game's own function gives at 24
-points around the camera (16 at draw_far's extra distance, 8 at half of it; the extra distance:
-bucket 0's limit [0x54de3c] less the game's). champ10_1 at 400 %: the frozen scenery drawn 336 →
-408 KB a frame (traces/q400_champ10_1, z400_champ10_1); at 100 % traces and shots = cn_*
-(traces/z100_champ10_1).
+points around the camera, then (the same day, owner: spheres of missing scenery at 1000 %, small
+zones fell between those points; and 0x484dd0 / 0x484e00 write [0x54e2b8], 0x484e00 the device's
+output at 0x553530) exactly: every circle of the course's list within the extra distance
+(`zone_list_union`; the lists of 0x484d30, 0x484dd0, 0x484d80's modes 1-2 at 0x4a29a0), 0x484e00's
+courses asked at 256 points with what it writes put back. champ10_1: the frozen scenery drawn 336
+(400 %, no zones) → 408 (400 %, 24 points) → 499 KB a frame (1000 %, exact; traces/y1000_champ10_1);
+at 100 % traces and shots = cn_* (traces/y100_champ10_1).
 
 **draw_far's later cuts** (2026-11-23, owner: 400 % looks like 100 % on the console): the nodes'
 sphere tests in 0x47c050 (called from 0x47b8b0 and 0x47bb00) now run with `d3d_sections_test` set

@@ -40,6 +40,15 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the zones exact; the console's probe run107** (sr2_diag f5d0fbc8, classic, hp_mode 3,
+  champ10_1; traces/vita_card_2026-11-23b): the real times **11.54 ms a frame, 4.58 % over 16.67 ms**
+  (the frames without the probe, measured); the probe 131.9 ns a call measured (calibration 35 hot,
+  118 cold: the real cost is the cold one), 1.07 ms a probed frame. Slow frames: Riviera (steps
+  18000-21000, 10-19 %) and the podium (22000-24000, 22-47 %). Riviera corrected: MGameD3D's draw path
+  2.14 ms, sphere tests 0.52, 0x4547b0 0.40, mesh_draw 0.36 own; the podium: the draw path 2.70,
+  sr2-patcher's wide2d (0x10005120, 0x10017c94, 0x10017de9) ~2 ms. exe 0x4287a0 (2 898 calls a frame
+  in Riviera) is the gate's clock read in its wait loop: idle time, not work; not to skip. Zones:
+  the circle lists read exactly (course.md « The visibility zones »).
 - **2026-11-23, the course's visibility zones under draw_far; settings to 1000 %; the probe in one run**:
   0x485210's zones (course.md « The visibility zones ») kept the other zones' pieces out whatever
   draw_far: the mask now takes the zones within draw_far's extra distance (champ10_1 400 %: +21 %

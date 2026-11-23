@@ -637,28 +637,60 @@ static void course_chain_append(uint32_t bucket, uint32_t node)
  * gives its mask; none, 1); 0x47b8b0 and 0x47bdb0 keep a section only when its +0x14 shares a bit
  * with it. So the pieces of the other zones are never drawn, however far draw_far reaches: they
  * are not dimmed by the fog, they are absent. With draw_far above 100 % (fast builds, never in
- * check builds), the mask also takes those of the zones met within draw_far's extra distance: the
- * game's own function asked again at 24 points around the camera (16 at that distance, 8 at its
- * half), so every course's kind of zone is read as the game reads it. The extra distance: bucket 0's
+ * check builds), the mask also takes those of every zone whose circle lies within draw_far's extra
+ * distance (zone_list_union, below; 0x484e00's courses by asking it around the camera). The extra distance: bucket 0's
  * limit [0x54de3c] (already times draw_far) less the game's own. Picture and the objects drawn
  * (the buckets' pieces may draw the RNG: draw_far not 100 % already changes the state). eax the
  * wider mask; ecx and edx as the game's call left them. */
+/* a course's list of zone circles (16 bytes each: x, z, r², mask; 0x484d30's form): the masks of every
+ * circle within `extra` of the point on x/z, whichever holds the point first (a superset) */
+static uint32_t zone_list_union(uint32_t list, uint32_t n, double px, double pz, double extra)
+{
+    uint32_t m = 0;
+    for (uint32_t i = 0; i < n && i < 256; i++) {
+        const uint32_t e = list + 16u * i;
+        const double dx = px - (double)hle_f32(e), dz = pz - (double)hle_f32(e + 4), r2 = (double)hle_f32(e + 8);
+        const double r = r2 > 0.0 ? sqrt(r2) : 0.0;
+        if (sqrt(dx * dx + dz * dz) < r + extra)
+            m |= MEM32(e + 0xC);
+    }
+    return m;
+}
+
 static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask)
 {
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
-    if (!d3d_far_on())
+    if (!d3d_far_on() || k >= 64)
         return mask;
     const double f = (double)d3d_far_factor();
     const double far = (double)hle_f32(0x54DE3Cu), extra = f > 1.0 ? far - far / f : 0.0;
     if (!(extra > 1.0))
         return mask;
-    const uint32_t ecx0 = g_ecx, edx0 = g_edx, sp = g_esp, P = sp - 0x40;
+    const uint32_t t = 0x4D0150u + 12u * k, fn = MEM32(t), la = MEM32(t + 4), lb = MEM32(t + 8);
+    const double px = (double)hle_f32(point), pz = (double)hle_f32(point + 8);
+    /* the circle lists, read natively and exactly (2026-11-23: 24 points of the game's function left
+     * small zones between them at 1000 %, seen as spheres of missing scenery): 0x484d30 and 0x484dd0
+     * take the table's list; 0x484d80 the list at 0x4a29a0 (6 circles) in the race modes 1 and 2 */
+    if (fn == 0x484D30u || fn == 0x484DD0u)
+        return mask | zone_list_union(la, lb, px, pz, extra);
+    if (fn == 0x484D80u) {
+        const uint32_t mode = MEM32(MEM32(0x50B108u) + 0x38);
+        return mask | (mode == 1 || mode == 2 ? zone_list_union(0x4A29A0u, 6, px, pz, extra) : zone_list_union(la, lb, px, pz, extra));
+    }
+    if (fn != 0x484E00u)
+        return mask;
+    /* 0x484e00 (courses 13-15, its own chain of tests and a device call): asked at points around
+     * the camera, 8 rings of 32; what it writes (the float at 0x54e2b8, the device's output at
+     * 0x553530) put back as the game's own call left it */
+    const uint32_t ecx0 = g_ecx, edx0 = g_edx, sp = g_esp, P = sp - 0x40, keep_b8 = MEM32(0x54E2B8u);
+    uint32_t keep_out[4];
+    for (int i = 0; i < 4; i++)
+        keep_out[i] = MEM32(0x553530u + 4u * i);
     const float x = hle_f32(point), y = hle_f32(point + 4), z = hle_f32(point + 8);
-    for (int ring = 0; ring < 2; ring++) {
-        const int n = ring ? 16 : 8;
-        const double r = ring ? extra : extra * 0.5;
-        for (int i = 0; i < n; i++) {
-            const double a = 6.283185307179586 * i / n;
+    for (int ring = 1; ring <= 8; ring++) {
+        const double r = extra * ring / 8.0;
+        for (int i = 0; i < 32; i++) {
+            const double a = 6.283185307179586 * i / 32;
             hle_put_f32(P, (float)(x + r * cos(a))), hle_put_f32(P + 4, y), hle_put_f32(P + 8, (float)(z + r * sin(a)));
             MEM32(sp - 4) = P, MEM32(sp - 8) = k;
             call_atn(sp - 8, 0x00485210u, sub_00485210);   /* ret 8: esp back to sp */
@@ -666,6 +698,9 @@ static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask)
             mask |= g_eax;
         }
     }
+    MEM32(0x54E2B8u) = keep_b8;
+    for (int i = 0; i < 4; i++)
+        MEM32(0x553530u + 4u * i) = keep_out[i];
     g_ecx = ecx0, g_edx = edx0;
 #else
     (void)k, (void)point;
