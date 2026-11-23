@@ -234,7 +234,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card
 
-- **To copy (032f8de, 2026-11-23)**: `ux0:sr2_diag_enh.vpk` bdfe2679 (enhanced bench:
+- **On the card (032f8de, copied 2026-11-23)**: `ux0:sr2_diag_enh.vpk` bdfe2679 (enhanced bench:
   build/vita_pkg_keep/sr2_diag_enh_skip_bdfe2679.vpk) and `ux0:sr2.vpk` 7930db84 (release:
   sr2_skip_7930db84.vpk): the writers native, course_lod in the section walk, draw_far and view_far up
   to 400 % in Enhanced options, the scenery's skip compiled in but off. The skip's bench: two runs of
