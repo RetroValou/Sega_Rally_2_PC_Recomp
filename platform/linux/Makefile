@@ -49,6 +49,12 @@ override GUEST += $(WSET_DEF)
 # Game HLE routine's calls counted, from native or lifted callers ([hlestat] lines; hle_dispatch.h)
 HLESTAT ?= 0
 HS_DEF := $(if $(filter 1,$(HLESTAT)),-DSR2_HLE_STAT)
+# SCENETAG=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1): the freeze's verdict per draw
+# counted by the scene's flow (exe 0x46cfc0's items, 0x47b610's buckets): « [stag] » lines
+# (src/dx6/d3d/scenetag.c, src/hle/exe/scene.c)
+SCENETAG ?= 0
+ST_DEF := $(if $(filter 1,$(SCENETAG)),-DSR2_SCENETAG)
+override GUEST += $(ST_DEF)
 LIGHTPROOF ?= 0
 LP_DEF := $(if $(filter 1,$(LIGHTPROOF)),-DSR2_LIGHTPROOF)
 override GUEST += $(LP_DEF)

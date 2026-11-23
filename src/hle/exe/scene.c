@@ -12,6 +12,20 @@
 uint32_t sr2_scene_sort_max = 1024;
 static uint32_t (*bed0_ent)[5], *bed0_key, bed0_max;
 static unsigned long bed0_over;
+
+#ifdef SR2_SCENETAG
+/* A study build (SCENETAG=1, with FAST=1 GAMEHLE=1): each draw tagged by the scene's flow that
+ * makes it (src/dx6/d3d/scenetag.c counts the freeze's verdict per tag): 1 exe 0x46cfc0's items
+ * (the course's nodes), 2 0x47b610's sorted items (bucket 0), 3..14 buckets 1..12, 15 the rest of
+ * 0x47bed0, 16 the batch flush 0x47b7a0; sr2_scene_vt the piece's vtable in 0x47b610 */
+extern uint32_t sr2_scene_tag, sr2_scene_vt;
+extern void sr2_st_bucket_frame(uint32_t b, uint32_t hash, uint32_t pieces, uint32_t drawn);
+#define ST_TAG(t) (sr2_scene_tag = (t))
+#define ST_VT(v) (sr2_scene_vt = (v))
+#else
+#define ST_TAG(t) ((void)0)
+#define ST_VT(v) ((void)0)
+#endif
 static void bed0_sort(uint32_t n, uint32_t tmp)
 {
     const uint32_t A = 0x54E2C0u;
@@ -69,6 +83,7 @@ static int hle_47bed0(void)
     MEM32(F - 4) = 1, MEM32(F - 8) = o, MEM32(F + 4) = self;
     method_at(F - 8, MEM32(g_ecx + 0x108));
     g_ecx = g_esi;
+    ST_TAG(15);
     RECOMP_CALL_SITE(0x0047BEF1u);
     call_atn(F, 0x00470FF0u, sub_00470FF0);
     g_ecx = g_esi;
@@ -129,7 +144,9 @@ static int hle_47bed0(void)
     MEM32(F - 4) = g_eax, MEM32(F - 8) = g_ecx, MEM32(F - 0xc) = 0x54E2C0u;
     g_ecx = MEM32(0x50B110u);
     RECOMP_CALL_SITE(two ? 0x0047BFFAu : 0x0047C03Au);
+    ST_TAG(1), ST_VT(0);
     call_atn(F - 0xc, 0x0046CFC0u, sub_0046CFC0);
+    ST_TAG(15);
     if (two) {
         o = MEM32(0x50B118u);
         g_eax = o, g_edx = MEM32(o);
@@ -141,6 +158,7 @@ static int hle_47bed0(void)
     g_ecx = g_esi;
     RECOMP_CALL_SITE(two ? 0x0047C016u : 0x0047C046u);
     call_atn(F - 4, 0x0047B610u, sub_0047B610);
+    ST_TAG(0);
     g_esi = MEM32(F);                           /* pop esi; add esp, 0x18; ret 0xc */
     flags_add(E - 0x18, 0x18);
     g_esp = E + 4 + 0xc;
@@ -221,7 +239,9 @@ static int hle_47b610(void)
             if (g_edi != g_eax) {
                 g_edi = g_eax;
                 RECOMP_CALL_SITE(0x0047B6A8u);
+                ST_TAG(16);
                 call_atn(S, 0x0047B7A0u, sub_0047B7A0);
+                ST_TAG(2);
                 g_eax = MEM32(g_esi);
                 g_ecx = g_esi;
                 method_at(S, MEM32(g_eax + 0x14));
@@ -232,6 +252,7 @@ static int hle_47b610(void)
                 method_at(S - 4, MEM32(g_edx + 0x20));
             }
             do {                                /* 0x47b6c0: the item's pieces */
+                ST_TAG(2), ST_VT(MEM32(g_esi));
                 g_edx = MEM32(g_esi);
                 g_ecx = g_esi;
                 method_at(S, MEM32(g_edx + 0x18));
@@ -249,6 +270,7 @@ static int hle_47b610(void)
         g_esi = MEM32(S + 0x10);                /* the scene, from the saved ecx slot */
     }
     RECOMP_CALL_SITE(0x0047B6DFu);
+    ST_TAG(16), ST_VT(0);
     call_atn(S, 0x0047B7A0u, sub_0047B7A0);
     g_eax = MEM32(0x50B110u);
     hle_touch(g_eax + 0xF688u, 4);
@@ -261,7 +283,14 @@ static int hle_47b610(void)
     flags_add(g_eax - 0xC, 0xC);
     g_ebp = g_eax + 4;
     MEM32(S + 0x10) = 0xC;                      /* the buckets' count, in the saved ecx slot */
+#ifdef SR2_SCENETAG
+    uint32_t st_b = 0;
+#endif
     do {
+#ifdef SR2_SCENETAG
+        uint32_t st_h = 2166136261u, st_np = 0, st_nd = 0;
+        ST_TAG(3 + st_b);
+#endif
         g_ebx = MEM32(g_ebp);
         g_ebp += 0xC;
         g_edi = 0;
@@ -284,8 +313,13 @@ static int hle_47b610(void)
                 }
                 g_edx = MEM32(g_esi);
                 g_ecx = g_esi;
+                ST_VT(MEM32(g_esi));
                 method_at(S, MEM32(g_edx + 4));
                 hle_flags_test(g_eax);
+#ifdef SR2_SCENETAG
+                st_np++, st_nd += g_eax != 0;
+                st_h = (st_h ^ g_esi) * 16777619u, st_h = (st_h ^ (g_eax != 0)) * 16777619u;
+#endif
                 if (g_eax) {
                     g_eax = MEM32(g_esi);
                     g_ecx = g_esi;
@@ -303,6 +337,10 @@ static int hle_47b610(void)
             g_ecx = g_edi;
             method_at(S, MEM32(g_edx + 0x1C));
         }
+#ifdef SR2_SCENETAG
+        sr2_st_bucket_frame(st_b++, st_h, st_np, st_nd);
+        ST_TAG(15), ST_VT(0);
+#endif
         const uint32_t was = MEM32(S + 0x10);    /* dec [esp + 0x10]: the old value, the carry kept */
         MEM32(S + 0x10) = was - 1;
         g_flag_k = FK_DEC, g_flag_a = was, g_flag_b = 1;

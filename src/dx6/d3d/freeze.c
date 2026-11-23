@@ -54,7 +54,27 @@ typedef struct {
     uint32_t cgen;                              /* the fade generation its frozen copy's colours are of */
     uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
     uint32_t pg;                                /* its pages' generations when it was last taken (fz_pages) */
+#ifdef SR2_SCENETAG
+    uint32_t st_tags;                           /* the study build: the scene's flows that drew it (bits) */
+    uint8_t st_was_frozen, st_unfrozen;
+#endif
 } fz_ent;
+#ifdef SR2_SCENETAG
+/* the study build's verdict of each draw (d3d/scenetag.c) */
+enum { STW_OFF, STW_NOSTATIC, STW_BANNED, STW_NOSLOT, STW_MOBILE, STW_FULL, STW_DIRTY, STW_FROZEN,
+       STW_LITCHG, STW_PROB, STW_NEW, STW_IDSOVER, STW_N };
+static int st_why;
+static fz_ent *st_e;
+#define ST_WHY(w) (st_why = (w))
+#define ST_ENT(x) (st_e = (x))
+#else
+#define ST_WHY(w) ((void)0)
+#define ST_ENT(x) ((void)0)
+#endif
+#ifdef SR2_SCENETAG
+static void st_count(const draw_job *j, int why, fz_ent *e, uint32_t vb);
+static void st_stage_end(void);
+#endif
 
 /* Guest memory given back (pcrecomp PCR-44's hle_memory_freed: a heap block freed, a DLL unloaded, a
  * VirtualFree): each 4 KB page has a generation, raised when memory there is freed; a mesh's entry
@@ -559,6 +579,9 @@ static void fz_reset(void)                       /* the game's thread: a stage l
      * memory right after (VirtualFree: PROT_NONE on the PC, a crash under perf's slower
      * render thread at arcade's frame 1411, traces/oa7_arcade, 2026-11-11) */
     hal_gfx_sync();
+#ifdef SR2_SCENETAG
+    st_stage_end();
+#endif
     memset(fz_tab, 0, FZ_TAB * sizeof *fz_tab);
     memset(fz_src, 0, FZ_SRC * sizeof *fz_src);
     memset(fz_fade, 0, FZ_FADE * sizeof *fz_fade);
@@ -658,6 +681,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     fz_alloc();
     j->fz_mode = j->fz_id = j->fz_fade = 0;
     j->fz_v = verts;
+    ST_WHY(STW_OFF), ST_ENT(NULL);
     if (!freeze_on())
         return;
 #ifdef SR2_WORK
@@ -677,8 +701,10 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         verts = lit_src;                        /* the model's vertices the output array's copy came from */
         j->fz_v = verts;
         lit_banned = fz_src_banned(verts, vb);
-    } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1)))
+    } else if (!shint.v1 || verts < shint.v0 || verts + vb > shint.v1 || (ib && (idx < shint.i0 || idx + ib > shint.i1))) {
+        ST_WHY(STW_NOSTATIC);
         return;
+    }
     WORK_LAP(WK_FZ_LIT_NS, fz_tz);
     fz_ent *e = NULL, *spare = NULL;
     uint32_t k = (verts * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
@@ -704,13 +730,16 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         memset(e, 0, sizeof *e);
         e->used = 1, e->v = verts, e->vb = vb, e->i = idx, e->ib = ib, e->pg = pg;
     }
+    ST_ENT(e);
     if (lit_banned) {                           /* a refilled buffer: copied at every draw, its frozen copy dropped */
+        ST_WHY(STW_BANNED);
         if (e)
             e->id = 0, e->mobile = 1;
         return;
     }
     if (!e) {
         if (!spare) {
+            ST_WHY(STW_NOSLOT);
             fz_over.tab++;
             return;
         }
@@ -718,9 +747,12 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         e = spare;
         e->used = 1, e->v = verts, e->vb = vb, e->i = idx, e->ib = ib, e->pg = pg;
     }
+    ST_ENT(e);
     e->last = fz_frame;
-    if (e->mobile)
+    if (e->mobile) {
+        ST_WHY(STW_MOBILE);
         return;
+    }
     const uint32_t *fg = j->stride == 32 ? fade_gen(verts, vb, 0, 0) : NULL;
     j->fz_fade = fg != NULL;
     WORK_LAP(WK_FZ_FADEGEN_NS, fz_tz);
@@ -732,11 +764,13 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         marked = 0;
     }
     if (marked && (mark & 0x8000u)) {           /* no room for its copy: copied at every draw, as before */
+        ST_WHY(STW_FULL);
         fz_stat.full++;
         e->id = 0, e->mobile = 1;
         return;
     }
     if (marked) {                               /* its bytes changed: not scenery, copied from now on */
+        ST_WHY(STW_DIRTY);
         fz_stat.dirty++;
         e->id = 0, e->mobile = 1;
         if (fz_stat.dirty <= 32)
@@ -751,6 +785,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         return;
     }
     if (e->id) {
+        ST_WHY(STW_FROZEN);
         j->fz_mode = 2, j->fz_id = e->id;
         if (fg && e->cgen != *fg)
             j->fz_mode = 4, e->cgen = *fg;
@@ -761,23 +796,30 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         const uint64_t h = fg ? fz_hash_nocol((const uint8_t *)hle_ptr(verts), vb) : fz_hash((const uint8_t *)hle_ptr(verts), vb);
         WORK_ADD(WK_CMP_BYTES, vb);
         if (e->seen && h != e->h) {
+            ST_WHY(STW_LITCHG);
             e->mobile = 1;
             return;
         }
         e->h = h, e->lit = 1;
     }
     const uint32_t thr = j->light ? FZ_LIT_PROBATION : 3;
+    ST_WHY(STW_PROB);
     ++e->seen;
     if (e->seen == thr && fz_next >= FZ_IDS)
-        fz_over.ids++;                          /* a mesh ready to freeze, no id left */
+        fz_over.ids++, ST_WHY(STW_IDSOVER);     /* a mesh ready to freeze, no id left */
     if (e->seen >= thr && fz_next < FZ_IDS) {
         e->id = (uint16_t)fz_next++;
         e->cgen = fg ? *fg : 0;
         j->fz_mode = 1, j->fz_id = e->id;
+        ST_WHY(STW_NEW);
         fz_stat.ids++;
         WORK_ADD(WK_FZ_NEW, 1);
     }
 }
+
+#ifdef SR2_SCENETAG
+#include "scenetag.c"
+#endif
 
 /* fz_decide_in, its laps' clock kept here so that the time after its last lap (the paths that end
  * with none: a lit mesh's probation hash, a mobile or banned draw, a new id) is counted too */
@@ -785,6 +827,9 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
 {
     fz_tz = 0;
     fz_decide_in(j, verts, vb, idx, ib);
+#ifdef SR2_SCENETAG
+    st_count(j, st_why, st_e, vb);
+#endif
     WORK_LAP(WK_FZ_HASH_NS, fz_tz);
 }
 

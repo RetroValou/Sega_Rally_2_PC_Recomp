@@ -40,6 +40,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, which flows of the scenery are frozen** (owner: by bucket; study build `SCENETAG=1`,
+  29 runs with fz_check=1, traces/stag_*; docs/game/hle/exe/course.md « Which of the scene's flows
+  are frozen », study/log/2026-11-23.md). No frozen copy changed in any run. Buckets 1-12 are ~1 draw
+  a frame (3, 4, 5, 8, 12 always frozen after probation; 2, 9, 10 never; 1, 6 no draw; 7, 11 empty):
+  nothing to gain there. The frozen scenery is 0x46cfc0's items (58 draws a frame, 98.9 % unlit /
+  94.1 % lit frozen) and bucket 0 (21 a frame). Each still runs its chain and d3d_draw on core 0.
+  Next (owner's question): skip d3d_draw itself for those, not replay it (scene_skip's +2 %).
 - **2026-11-22, draw_far for the course's sections and the cars' lamps** (owner: cliffs pop; the
   light of the cars passed pops). draw_far scaled only the objects' sphere test; now also bucket 0
   (170 m), the detail buckets (100 m, inside the fog's 120) and the sections' sphere test (MGameGL's

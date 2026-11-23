@@ -45,6 +45,36 @@ equal cn_*, gate 1 24/24 (traces/df6_off_*).
 The level of detail stays `course_lod`'s. The projection's far plane already goes out with draw_far
 (d3d/detail.c). The fog stays the game's.
 
+## Which of the scene's flows are frozen ✅ (2026-11-23)
+
+Measured with the study build `SCENETAG=1` (platform/linux/Makefile; src/dx6/d3d/scenetag.c, the
+tags set in src/hle/exe/scene.c): every draw tagged by the flow that makes it, the freeze's verdict
+counted (d3d/freeze.c `fz_decide_in`), `fz_check=1` on (every frozen copy compared with the game's
+bytes at every draw). 29 runs, fast build at 84a849b: probe, menus, arcade, arcade_v2, SALU,
+champ10_1, attract (the 12 ADV demos), the 19 CAR demos, the owner's console runs vita_run1-4
+(years 2 to 5): 224 251 frames of 0x47b610. Traces and shots of the six usual scenarios identical
+to cn_* (traces/stag_*). **No frozen copy changed in any run** (no « found changed at frame »).
+
+| Flow | draws a frame | unlit frozen | lit frozen | what is not frozen |
+|---|---|---|---|---|
+| 0x46cfc0's items (the course's nodes, 0x47c050) | 58.3 | 98.93 % | 94.11 % | probation (3 / 30 draws a mesh), meshes on pages of known writers (`mobile`: 20.6 k unlit, 31.7 k lit draws, the town and the championship), 1.6 k lit banned |
+| bucket 0, 0x47b610's sorted pieces (class 0x49db78) | 20.9 | 99.98 % | 79.37 % | lit: 625 k draws of a banned lit source (two sizes at one address), championship runs only (champ10_1, vita_run1-4) |
+| buckets 3, 4, 5, 12 (classes 0x49d714; 0x49d5b0 for 4, 5, 12), 8 (0x49d664) | 1.0 together | 98.7-99.9 % | 91.7-98.2 % | probation only: never mobile, never banned, never changed |
+| buckets 2 (0x49d9f8), 9 and 10 (0x49d61c) | 0.03 | 0 % | 0 % | no static hint (not a model's own data) or a banned lit source: never frozen |
+| buckets 1 and 6 | 0 | — | — | their pieces (12.3 a frame in bucket 1, 0.9 in bucket 6) make no draw of their own: they feed a batch drawn later (🔶 the scene list's quads) |
+| buckets 7 and 11 | — | — | — | always empty |
+| the rest of 0x47bed0 (0x470ff0, 0x47b170) | 0.72 | 99.87 % | 94.14 % | probation |
+| outside the scene pass (cars, sky, HUD, 2D) | 59.8 | 24.3 % | 55.6 % | 6.76 M draws with no static hint |
+
+The buckets' lists (the pieces and their « visible » answers, hashed per frame) change in 1-3 % of
+the frames where they are not empty (bucket 1: 3 387 of 99 267), with the camera. A mesh is never
+drawn by two flows (`shared` 0 everywhere).
+
+So the buckets 1 to 12 weigh about one draw a frame: the frozen scenery is the course's nodes
+(0x46cfc0) and bucket 0. Every frozen draw still runs, on core 0, its item's chain (0x46cdd0,
+the lamps' choice +0x20, 0x4810b0, mesh_draw) and d3d_draw (record, state, the freeze's lookup):
+the short-circuit of TODO.md « A frozen course item's whole chain short-circuited ».
+
 ## `exe:0x46d050` — `scene_batch_draw`
 
 **Computes** ✅ — `(ecx the renderer; batch)`, thiscall, `ret 4`: `[this]`'s +0x64 with the
