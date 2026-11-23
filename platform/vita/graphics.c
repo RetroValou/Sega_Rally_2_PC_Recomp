@@ -14,10 +14,10 @@
 /* the enhancements the screen sets, their default (the --enhanced build's: platform/vita/README.md
  * « Enhancements »), range and step */
 const sr2_gfx_opt sr2_gfx_opts[SR2_GFX_N] = {
-    {"draw_far", "Scenery draw distance", 130, 100, 300, 10, "%"},
+    {"draw_far", "Scenery draw distance", 130, 100, 400, 10, "%"},
     {"course_lod", "Course detail distance", 150, 100, 400, 10, "%"},
     {"lod_far", "Car detail distance", 150, 100, 400, 10, "%"},
-    {"view_far", "Far cars shown up to", 130, 100, 300, 10, "%"},
+    {"view_far", "Far cars shown up to", 130, 100, 400, 10, "%"},
     {"obj_view", "Increase object view", 1, 0, 1, 1, ""},
     {"msaa", "Antialiasing", 4, 0, 4, 2, "x"},
     {"mipmaps", "Mipmaps", 2, 0, 2, 1, ""},

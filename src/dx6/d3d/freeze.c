@@ -85,11 +85,14 @@ static void st_stage_end(void);
  * makes a mesh new once more. */
 static uint32_t fz_pg[1u << 16], fz_pg_all;
 static uint32_t fz_pg_new;                      /* meshes made new by a free (the [freeze] line) */
+static uint32_t fz_frees;                       /* frees seen (d3d/skip.c: no page to check while unchanged) */
+static void *fz_cur_e;                          /* the entry of the draw just decided frozen (fz_mode 2), or NULL */
 static inline uint32_t fz_pg_slot(uint32_t page) { return (page * 2654435761u) >> 16; }
 void hle_memory_freed(uint32_t va, uint32_t bytes)
 {
     if (!bytes)
         return;
+    fz_frees++;
     const uint32_t p0 = va >> 12, p1 = (uint32_t)(((uint64_t)va + bytes - 1) >> 12);
     if (p1 - p0 >= (1u << 16)) {
         fz_pg_all++;
@@ -681,6 +684,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     fz_alloc();
     j->fz_mode = j->fz_id = j->fz_fade = 0;
     j->fz_v = verts;
+    fz_cur_e = NULL;
     ST_WHY(STW_OFF), ST_ENT(NULL);
     if (!freeze_on())
         return;
@@ -787,6 +791,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     if (e->id) {
         ST_WHY(STW_FROZEN);
         j->fz_mode = 2, j->fz_id = e->id;
+        fz_cur_e = e;
         if (fg && e->cgen != *fg)
             j->fz_mode = 4, e->cgen = *fg;
         WORK_LAP(WK_FZ_REST_NS, fz_tz);

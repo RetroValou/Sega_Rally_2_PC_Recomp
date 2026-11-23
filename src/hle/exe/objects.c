@@ -211,6 +211,144 @@ static int hle_45d4a0(void)
     return 1;
 }
 
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+/* The scenery's skip (owner, 2026-11-23; option `scene_skip`, 0 by default; docs/game/hle/exe/
+ * scene_skip.md, src/dx6/d3d/skip.c). An item's draw [this]'s +0x64 is MGameGL's mesh_draw
+ * (0x1000db40): when the item comes again with the renderer's same material and texture, the same
+ * state digest and MGameGL's same words as when its draws were kept (all frozen, nothing changed),
+ * mesh_draw is not run: its first call +0x148 (the world matrix from MGameGL's current matrix) is
+ * made, src/dx6 sends the kept draws (d3d_replay: it checks the freeze still holds each), and the
+ * words mesh_draw writes are set: MGameGL +0x12914, +0x12918, +0x12c14 and MGameD3D +0x11fc4 their
+ * recorded value, MGameD3D +0x12764 and +0x12d64 the recorded change added (scene_rec.md, measured
+ * 2026-11-16); a word found changed by a draw without a rule gets « change added », logged. */
+static const struct { uint8_t gl; uint32_t off; } sk_word[] = {
+    {1, 0x113F4u}, {1, 0x12910u}, {1, 0x12914u}, {1, 0x12918u}, {1, 0x1291Cu}, {1, 0x129E8u}, {1, 0x129ECu},
+    {1, 0x129F0u}, {1, 0x129F4u}, {1, 0x12C0Cu}, {1, 0x12C10u}, {1, 0x12C14u}, {1, 0x12C18u}, {1, 0x12958u},
+    {0, 0x11224u}, {0, 0x11238u}, {0, 0x11258u}, {0, 0x11FC4u}, {0, 0x12764u}, {0, 0x12D64u},
+    {0, 0x12D68u}, {0, 0x12D6Cu}, {0, 0x12D70u},
+};
+#define SK_WORDS ((int)(sizeof sk_word / sizeof sk_word[0]))
+#define SK_RECS 16384u
+typedef struct {
+    uint32_t item, ok, mat, tex;
+    uint64_t dig;
+    uint32_t pre[SK_WORDS], fin[SK_WORDS], dlt[SK_WORDS];
+} sk_rec;
+static struct {
+    int mode;
+    uint32_t glb, d3b, item, mat, tex, before[SK_WORDS];
+    uint64_t dig;
+    uint8_t rule[SK_WORDS];
+    sk_rec *t;
+    unsigned long items, skipped;
+} sk = { .mode = -1 };
+
+static int sk_on(void)
+{
+    if (sk.mode < 0) {
+        sk.mode = hal_option("scene_skip", 0) != 0;
+        if (sk.mode)
+            fprintf(stderr, "[skip] scene_skip=1: the scenery's frozen items sent from their record, without mesh_draw and d3d_draw\n");
+    }
+    return sk.mode;
+}
+
+static sk_rec *sk_rec_find(uint32_t item, int make)
+{
+    if (!sk.t && !(sk.t = (sk_rec *)calloc(SK_RECS, sizeof *sk.t)))
+        return NULL;
+    for (uint32_t k = (item * 2654435761u) >> 18, n = 0; n < SK_RECS; k = (k + 1) & (SK_RECS - 1), n++) {
+        if (sk.t[k].item == item)
+            return &sk.t[k];
+        if (!sk.t[k].item)
+            return make ? (sk.t[k].item = item, &sk.t[k]) : NULL;
+    }
+    return NULL;
+}
+
+static inline uint32_t sk_addr(int i)
+{
+    return (sk_word[i].gl ? sk.glb : sk.d3b) + sk_word[i].off;
+}
+
+/* before the item's draw (self the renderer, the draw's two arguments pushed below e, vt its
+ * object's vtable): 1 when it was sent here (the caller skips the call), else 0 with the capture on */
+static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
+{
+    sk.item = 0;
+    if (!sk_on())
+        return 0;
+    if (!sk.glb) {
+        sk.glb = MEM32(vt + 0x64) - 0xDB40u;    /* mesh_draw's entry */
+        const uint32_t dev = MEM32(sk.glb + 0x1274Cu);
+        sk.d3b = dev ? MEM32(MEM32(dev) + 0xC4) - 0x5170u : 0;
+        sk.rule[2] = sk.rule[3] = sk.rule[11] = 1;
+        sk.rule[17] = 1, sk.rule[18] = sk.rule[19] = 2;
+        fprintf(stderr, "[skip] MGameGL at 0x%08x, MGameD3D at 0x%08x\n", sk.glb, sk.d3b);
+    }
+    if (!sk.d3b || MEM32(vt + 0x64) != sk.glb + 0xDB40u)
+        return 0;
+    sk.items++;
+    sk.item = item, sk.mat = MEM32(self + 0x214), sk.tex = MEM32(self + 0x9A80), sk.dig = d3d_state_digest();
+    for (int i = 0; i < SK_WORDS; i++)
+        sk.before[i] = MEM32(sk_addr(i));
+    sk_rec *r = sk_rec_find(item, 0);
+    int can = r && r->ok && r->mat == sk.mat && r->tex == sk.tex && r->dig == sk.dig;
+    for (int i = 0; can && i < SK_WORDS; i++)
+        if (sk.rule[i] != 2 && sk.before[i] != r->pre[i])
+            can = 0;
+    if (can) {
+        /* mesh_draw's first call: the device's +0x148 (dev, MGameGL's current matrix): the world
+         * matrix; below the draw's two arguments, as a call from there */
+        const uint32_t dev = MEM32(sk.glb + 0x1274Cu), s = e - 0x10;
+        MEM32(s) = dev, MEM32(s + 4) = MEM32(sk.glb + 0x12C68u);
+        call_va(s, MEM32(MEM32(dev) + 0x148u), 0x1000DB6Bu);
+        g_esp = e;
+        if (d3d_replay(item)) {
+            for (int i = 0; i < SK_WORDS; i++)
+                if (sk.rule[i] == 1)
+                    MEM32(sk_addr(i)) = r->fin[i];
+                else if (sk.rule[i] == 2)
+                    MEM32(sk_addr(i)) += r->dlt[i];
+            sk.item = 0;
+            if (pow2_hit(&sk.skipped))
+                fprintf(stderr, "[skip] %lu of %lu scenery items sent from their record\n", sk.skipped, sk.items);
+            return 1;
+        }
+    }
+    d3d_capture_begin();
+    return 0;
+}
+
+static void sk_after(void)
+{
+    if (!sk.item)
+        return;
+    const int kept = d3d_capture_end(sk.item);
+    sk_rec *r = sk_rec_find(sk.item, kept);
+    if (!r)
+        return;
+    r->ok = 0;
+    if (!kept)
+        return;
+    uint32_t after[SK_WORDS];
+    for (int i = 0; i < SK_WORDS; i++) {
+        after[i] = MEM32(sk_addr(i));
+        if (after[i] != sk.before[i] && !sk.rule[i]) {
+            sk.rule[i] = 2;
+            fprintf(stderr, "[skip] word %d (%s+0x%x) found changed by an item's draw: its change added from now on\n", i,
+                    sk_word[i].gl ? "MGameGL" : "MGameD3D", sk_word[i].off);
+        }
+    }
+    r->ok = 1, r->mat = sk.mat, r->tex = sk.tex, r->dig = sk.dig;
+    for (int i = 0; i < SK_WORDS; i++)
+        r->pre[i] = sk.before[i], r->fin[i] = after[i], r->dlt[i] = after[i] - sk.before[i];
+}
+#else
+#define sk_before(self, item, vt, e) 0
+#define sk_after() ((void)0)
+#endif
+
 /* exe:0x46cfc0 (ecx an object, list, count, a third argument), thiscall ret
  * 0xc, once a frame from the scene walk (0x47bff5, 0x47c035): count zero,
  * nothing (eax 0, the flags of test eax, eax). Else [this+0x214] = 0,
@@ -319,8 +457,13 @@ static int hle_46cfc0(void)
             e = g_esp;
             MEM32(e - 4) = edx, MEM32(e - 8) = o2;
             g_edx = edx, g_eax = o2, g_ecx = vt2;
-            RECOMP_CALL_SITE(0x0046D030u);
-            call_va(e - 8, MEM32(vt2 + 0x64), 0x0046D02Du);
+            if (sk_before(edi, g_esi, vt2, e - 8))
+                g_esp = e;                      /* sent from its record: as after the call's ret 8 */
+            else {
+                RECOMP_CALL_SITE(0x0046D030u);
+                call_va(e - 8, MEM32(vt2 + 0x64), 0x0046D02Du);
+                sk_after();
+            }
 #ifdef SR2_LIGHTPROOF
             {
                 extern void sr2_lp_item(uint32_t);

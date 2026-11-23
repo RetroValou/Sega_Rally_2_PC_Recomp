@@ -1,0 +1,202 @@
+/* d3d/skip.c — the scenery's frozen draws sent again without d3d_draw (fast builds, the `scene_skip`
+ * option; owner, 2026-11-23: « sauter d3d pour ce qui reste gelé »). Part of d3d.c, included after
+ * freeze.c (one translation unit: d3d.c's static state is shared); never compiled alone.
+ *
+ * What may make such a draw wrong, and how each is caught: docs/game/hle/exe/scene_skip.md.
+ *
+ * exe 0x46cfc0's shim (src/hle/exe/objects.c) brackets an item's mesh_draw with d3d_capture_begin
+ * and d3d_capture_end(item): when every call reaching d3d_draw was a frozen header alone (fz_mode 2,
+ * not lit, no generated vertices, no fade), at most 8 of them, and nothing changed a state, the
+ * item's draws are kept (their arguments and the freeze's entry of each). The next time the item
+ * comes with the same state (the shim checks the digest, the material and texture, MGameGL's words),
+ * d3d_replay(item) checks each kept draw against the freeze (the same entry, its id, epoch, pages,
+ * no mark, not mobile, no fade generation moved, no handed-over fade over it, not in the lit
+ * path's output) and, when all hold, sends their records as d3d_draw would have: the current
+ * viewport, world matrix and draw state (the fog's distances), the frozen id. Nothing else of
+ * d3d_draw runs (the lit path's lookups, the device lights, the freeze's hash probe, the fade's
+ * work), and MGameGL's mesh_draw and MGameD3D's draw path do not run at all (the shim sets the
+ * words they write). When a check fails nothing is sent and the item is drawn as before. */
+#ifdef SR2_FAST_INACCURACY
+#define SK_DRAWS 8
+#define SK_SLOTS 16384u
+typedef struct {
+    uint32_t prim, fvf, verts, nv, idx, ni, vb, ib, stride;
+    fz_ent *e;
+    uint16_t id;
+} sk_draw;
+typedef struct {
+    uint32_t item, epoch, frees, n;
+    sk_draw d[SK_DRAWS];
+} sk_item;
+static sk_item *sk_tab;
+static struct {
+    uint32_t calls, n, bad;
+    sk_draw d[SK_DRAWS];
+} skc;
+static struct { unsigned long replayed, draws, refused, kept, why[8]; } sk_stat;
+
+static sk_item *sk_find(uint32_t item, int make)
+{
+    if (!sk_tab && !(sk_tab = (sk_item *)calloc(SK_SLOTS, sizeof *sk_tab)))
+        return NULL;
+    for (uint32_t k = (item * 2654435761u) >> 18, n = 0; n < SK_SLOTS; k = (k + 1) & (SK_SLOTS - 1), n++) {
+        if (sk_tab[k].item == item)
+            return &sk_tab[k];
+        if (!sk_tab[k].item)
+            return make ? (sk_tab[k].item = item, &sk_tab[k]) : NULL;
+    }
+    return NULL;
+}
+
+uint64_t d3d_state_digest(void)
+{
+    defaults();
+    return st_dig;
+}
+
+void d3d_capture_begin(void)
+{
+    sk_capturing = 1, sk_changes = sk_xforms = 0;
+    skc.calls = skc.n = skc.bad = 0;
+}
+
+/* draw_body: each call while capturing (counted before anything can return) */
+static inline void sk_call(void)
+{
+    skc.calls += sk_capturing;
+}
+
+/* draw_body: a draw about to be sent (its decision made) */
+static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint32_t vb, uint32_t ib)
+{
+    if (!sk_capturing)
+        return;
+    fz_ent *e = (fz_ent *)fz_cur_e;
+    if (j->fz_mode != 2 || j->light || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
+        skc.bad++;
+        return;
+    }
+    sk_draw *d = &skc.d[skc.n++];
+    d->prim = j->prim, d->fvf = j->fvf, d->verts = verts, d->nv = j->nv, d->idx = j->has_idx ? idx : 0, d->ni = j->ni;
+    d->vb = vb, d->ib = ib, d->stride = j->stride, d->e = e, d->id = (uint16_t)j->fz_id;
+}
+
+/* the item's capture ended: 1 when its draws were kept */
+int d3d_capture_end(uint32_t item)
+{
+    sk_capturing = 0;
+    const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1;
+    sk_item *r = sk_find(item, ok);
+    if (!r)
+        return 0;
+    if (!ok) {
+        r->n = 0;
+        return 0;
+    }
+    r->epoch = fz_epoch, r->frees = fz_frees, r->n = skc.n;
+    memcpy(r->d, skc.d, skc.n * sizeof r->d[0]);
+    sk_stat.kept++;
+    return 1;
+}
+
+/* a handed-over fade over [v, v + n) that d3d_draw would make now (it makes none for a frozen
+ * draw whose mesh's fade covers it whole) */
+static int sk_fade_pending(uint32_t v, uint32_t n)
+{
+    if (!fd_n)
+        return 0;
+    const fd_ent *fd = fd_find(v);
+    if (fd && n <= fd->n * 32u)
+        return 0;
+    uint32_t i = fd_lower(v);
+    if (i > 0 && fd_list[i - 1].v + fd_list[i - 1].n * 32u > v)
+        return 1;
+    return i < fd_n && fd_list[i].v < v + n;
+}
+
+/* the kept draw still the freeze's, as fz_decide would find it now: 0 why, or the reason + 1 */
+static int sk_check(const sk_draw *d, int pages)
+{
+    const fz_ent *e = d->e;
+    if (!e->used || e->id != d->id || e->v != d->verts || e->vb != d->vb || e->i != d->idx || e->ib != d->ib || e->mobile)
+        return 1;
+    const uint16_t mark = fz_dirty[e->id];
+    if (mark && (mark & 0x3FFFu) == fz_epoch)
+        return 2;
+    if (fz_is_mobile(d->verts, d->vb))
+        return 3;
+    if (pages && fz_pages(d->verts, d->vb) + fz_pages(d->idx, d->ib) * 3u != e->pg)
+        return 4;
+    if (d->stride == 32) {
+        const uint32_t *fg = fade_gen(d->verts, d->vb, 0, 0);
+        if (fg && e->cgen != *fg)
+            return 5;                           /* new colours to send: d3d_draw's fz_mode 4 */
+    }
+    if (sk_fade_pending(d->verts, d->vb))
+        return 6;
+    if (dl.on && d->verts < dl.hi && d->verts + d->vb > dl.lo)
+        return 7;                               /* in the lit path's output: light_of would light it */
+    return 0;
+}
+
+/* the item's kept draws sent: 1 done (or nothing to draw, as d3d_draw would draw nothing), 0 not
+ * (nothing sent: the caller draws it as before) */
+int d3d_replay(uint32_t item)
+{
+    sk_item *r = sk_find(item, 0);
+    if (!r || !r->n || r->epoch != fz_epoch || !freeze_on())
+        return 0;
+    const int pages = r->frees != fz_frees;
+    for (uint32_t k = 0; k < r->n; k++) {
+        const int why = sk_check(&r->d[k], pages);
+        if (why) {
+            sk_stat.refused++, sk_stat.why[why & 7]++;
+            return 0;
+        }
+    }
+    r->frees = fz_frees;
+    defaults();
+    if (hal_gfx_ready())
+        return 1;                               /* d3d_draw would send nothing either */
+    static draw_job hdr;
+    draw_job *j = &hdr;
+    float minz, maxz;
+    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
+    for (uint32_t k = 0; k < r->n; k++) {
+        const sk_draw *d = &r->d[k];
+        WORK_ADD(WK_DRAWS, 1);
+        WORK_ADD(WK_DRAW_VERTS, d->nv);
+        const uint32_t pos = d->fvf & 0xe;
+        j->prim = d->prim, j->fvf = d->fvf, j->nv = d->nv, j->ni = d->ni, j->stride = d->stride, j->pos = pos;
+        j->has_idx = d->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+        j->gen = NULL, j->light = 0, j->lights.n = 0;
+        memcpy(j->world, world, sizeof world);
+        {
+            hal_draw_state ds_;
+            draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+            memcpy(j->s_core, &ds_, DS_CORE);
+        }
+        fz_ent *e = d->e;
+        e->last = fz_frame;
+        j->fz_mode = 2, j->fz_id = e->id, j->fz_v = d->verts, j->fz_i = d->idx, j->fz_epoch = fz_epoch;
+        j->fz_fade = d->stride == 32 && fade_gen(d->verts, d->vb, 0, 0) != NULL;
+        j->fd_apply = 0;
+        draw_rec *rec;
+        rec_put(j, 0, &rec);
+        hal_gfx_job_done();
+        WORK_ADD(WK_DRAW_FROZEN, 1);
+        fz_stat.frozen_b += d->vb + d->ib;
+        target_drawn();
+    }
+    sk_stat.replayed++, sk_stat.draws += r->n;
+    if (!(sk_stat.replayed & (sk_stat.replayed - 1)))
+        fprintf(stderr, "[skip] %lu items sent from their record (%lu draws), %lu refused (entry %lu, mark %lu, mobile %lu, "
+                "pages %lu, colours %lu, fade %lu, lit %lu), %lu records kept\n", sk_stat.replayed, sk_stat.draws,
+                sk_stat.refused, sk_stat.why[1], sk_stat.why[2], sk_stat.why[3], sk_stat.why[4], sk_stat.why[5],
+                sk_stat.why[6], sk_stat.why[7], sk_stat.kept);
+    return 1;
+}
+#else
+static inline void sk_call(void) {}
+#define sk_note(j, v, i, vb, ib) ((void)0)
+#endif

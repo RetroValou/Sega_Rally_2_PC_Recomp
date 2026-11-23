@@ -106,6 +106,13 @@ void d3d_vertices_written(uint32_t lo, uint32_t bytes);
 /* src/dx6/d3d/freeze.c: [v, v + bytes) is rewritten every step: the meshes on its pages never
  * frozen (exe 0x414840, 0x484a50, 0x459610, Champagn's, MGameGL 0x10003fb0) */
 void d3d_vertices_mobile(uint32_t v, uint32_t bytes);
+/* the scenery's skip (src/dx6/d3d/skip.c, docs/game/hle/exe/scene_skip.md; fast builds): an item's
+ * draws captured, kept when all frozen and nothing changed; sent again from the record when the
+ * freeze still holds them (1), else nothing sent (0); the state's digest at the item's start */
+void d3d_capture_begin(void);
+int d3d_capture_end(uint32_t item);
+int d3d_replay(uint32_t item);
+uint64_t d3d_state_digest(void);
 /* src/dx6/d3d/freeze.c: the n 32-byte vertices at verts are to take src/game/color.c's
  * mesh_color_fade(from, to, t), made where they are drawn; 1 taken (their colours are left
  * unwritten until a reader on the game's thread makes them, d3d_fade_flush), 0 not */

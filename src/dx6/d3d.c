@@ -64,6 +64,35 @@ static void once(const char *what)
     }
 }
 
+#ifdef SR2_FAST_INACCURACY
+/* The scenery's skip (d3d/skip.c; docs/game/hle/exe/scene_skip.md): a digest of the state the game
+ * sets, the render states, the texture and the viewport object (not the world matrix: the camera's,
+ * taken current by every draw), an XOR of one mixed word per value updated at each change; and the
+ * count of the changes made while a capture is on (an item's draw that changes a state is never
+ * replayed). Equal digests, the same state (to a 2^-64 chance). */
+static uint64_t st_dig;
+static int sk_capturing;
+static uint32_t sk_changes, sk_xforms;
+static inline uint64_t dig_mix(uint64_t x)
+{
+    x += 0x9E3779B97F4A7C15ull;
+    x = (x ^ (x >> 30)) * 0xBF58476D1CE4E5B9ull;
+    x = (x ^ (x >> 27)) * 0x94D049BB133111EBull;
+    return x ^ (x >> 31);
+}
+#define DIG(k, v) dig_mix(((uint64_t)(k) << 32) | (uint32_t)(v))
+#define SK_CHANGE(c) do { if (sk_capturing && (c)) sk_changes++; } while (0)
+static inline void set_tex(uint32_t t)
+{
+    SK_CHANGE(t != cur_tex);
+    st_dig ^= DIG(256, cur_tex) ^ DIG(256, t);
+    cur_tex = t;
+}
+#else
+#define SK_CHANGE(c) ((void)0)
+#define set_tex(t) (cur_tex = (t))
+#endif
+
 /* Direct3D's defaults (DirectX 6 SDK), before the game sets its own */
 static void defaults(void)
 {
@@ -87,6 +116,11 @@ static void defaults(void)
     identity(world);
     identity(view);
     identity(proj);
+#ifdef SR2_FAST_INACCURACY
+    st_dig = DIG(256, cur_tex) ^ DIG(257, cur_vp);
+    for (int i = 0; i < 256; i++)
+        st_dig ^= DIG(i, rs[i]);
+#endif
 }
 
 /* The view and projection on the render thread (2026-11-11, the run19 split: the matrices'
@@ -150,9 +184,13 @@ void d3d_render_state(uint32_t state, uint32_t value)
     WORK_ADD(WK_STATE_CALLS, 1);
     if (state >= 256)
         return;
+    SK_CHANGE(rs[state] != value);
+#ifdef SR2_FAST_INACCURACY
+    st_dig ^= DIG(state, rs[state]) ^ DIG(state, value);
+#endif
     rs[state] = value;
     if (state == 1) {                   /* TEXTUREHANDLE: the legacy way to set a texture */
-        cur_tex = value && value < MAX_HANDLES ? handle_surf[value] : 0;
+        set_tex(value && value < MAX_HANDLES ? handle_surf[value] : 0);
         if (value && !cur_tex)
             fprintf(stderr, "[d3d] TEXTUREHANDLE %u is no texture's\n", value);
     }
@@ -172,6 +210,12 @@ void d3d_transform(uint32_t type, const float *m)
         once("SetTransform of an unknown type");
         return;
     }
+    /* the world matrix is no change for the skip: its replay sets it again, as mesh_draw does
+     * first (MGameGL's device +0x148, MGameD3D 0x10005dd0); any transform call is counted */
+    SK_CHANGE(t != world && memcmp(t, m, 16 * sizeof *t) != 0);
+#ifdef SR2_FAST_INACCURACY
+    sk_xforms += sk_capturing;
+#endif
     memcpy(t, m, 16 * sizeof *t);
     if (t != world)
         mat_send(type, t);
@@ -189,6 +233,7 @@ void d3d_multiply_transform(uint32_t type, const float *m)
         return;
     }
     mul(m, t, r);
+    SK_CHANGE(1);
     memcpy(t, r, sizeof r);
     if (t != world)
         mat_send(type, t);
@@ -206,6 +251,10 @@ void d3d_get_transform(uint32_t type, float *m)
 
 void d3d_viewport(uint32_t vp)
 {
+    SK_CHANGE(vp != cur_vp);
+#ifdef SR2_FAST_INACCURACY
+    st_dig ^= DIG(257, cur_vp) ^ DIG(257, vp);
+#endif
     cur_vp = vp;
 }
 
@@ -214,7 +263,7 @@ void d3d_viewport(uint32_t vp)
 void d3d_texture(uint32_t surface)
 {
     WORK_ADD(WK_STATE_CALLS, 1);
-    cur_tex = surface;
+    set_tex(surface);
 }
 
 void d3d_texture_handle(uint32_t handle, uint32_t surface)
@@ -420,7 +469,7 @@ void d3d_surface_gone(uint32_t s)
         hal_gfx_texture_free((int)MEM32(s + S_HAL));
     MEM32(s + S_HAL) = 0;
     if (cur_tex == s)
-        cur_tex = 0;
+        set_tex(0);
     for (int i = 0; i < MAX_HANDLES; i++)
         if (handle_surf[i] == s)
             handle_surf[i] = 0;
@@ -809,6 +858,7 @@ static int copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv
 #endif
 
 #include "d3d/freeze.c"
+#include "d3d/skip.c"
 
 static void draw_run(const void *data)
 {
@@ -1045,6 +1095,7 @@ drawn:
 static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
 {
     static draw_job hdr;                        /* filled first: draw_state may make a job of its own */
+    sk_call();
     defaults();
     if (!nv || nv > 65536 || !verts || hal_gfx_ready())
         return;
@@ -1159,6 +1210,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             sr2_wset_frozen++;
     }
 #endif
+    sk_note(j, verts, idx, (uint32_t)vbytes, (uint32_t)ibytes);
     draw_rec *rec;
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
         rec_put(j, 0, &rec);
@@ -1254,6 +1306,8 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
 static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
     static draw_job hdr;
+    if (sk_capturing)
+        skc.bad++;                              /* a generated draw: an item drawing one is never replayed */
     defaults();
     const uint32_t pos = fvf & 0xe;
     if (!nv || nv > 65536 || ni > 3 * 65536 || !gen || hal_gfx_ready() || (pos != 0x4 && pos != 0x2) || (fvf & 0x10))

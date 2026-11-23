@@ -40,6 +40,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the scenery's skip without d3d_draw** (`scene_skip`, 0 by default; docs/game/hle/exe/
+  scene_skip.md « The skip »; src/dx6/d3d/skip.c, objects.c sk_before/sk_after): a frozen unlit item's
+  kept draws sent straight to the command list, mesh_draw and d3d_draw not run. Traces and shots = cn_*
+  on six scenarios on and off, gate 1. 51-85 % of 0x46cfc0's items skipped (lit and recoloured ones
+  refused). Core 1 unchanged by construction. Next: the console bench, then carry the colours (B).
+  Vita Enhanced options: draw_far and view_far up to 400 % (owner), as course_lod and lod_far.
 - **2026-11-23, what unfreezes the scenery or forbids the skip** (docs/game/hle/exe/scene_skip.md): only
   the writers (A) take a mesh out of the freeze, all told to it; the fades, the sky, the light cap
   (B) never unfreeze: a skipped draw must carry its colours; C (camera, fog, states, lamps, ids) is

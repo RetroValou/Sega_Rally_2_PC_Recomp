@@ -55,3 +55,27 @@ change (study/wip.md, measured).
 Nothing but A forces a mesh out of the freeze, and A is told to the freeze by its writers. The
 fade (B) never unfreezes: a skipped draw must carry its colours or its fade's parameters, as
 d3d_draw does. C asks for a check per item (states, light count, ids) and the current camera and fog.
+
+## The skip (2026-11-23, option `scene_skip`, 0 by default; fast builds, never in check builds)
+
+src/hle/exe/objects.c (`sk_before`, `sk_after` around 0x46cfc0's call of [this]'s +0x64) and
+src/dx6/d3d/skip.c. An item's mesh_draw is captured (d3d_capture_begin / end): kept when every
+call reaching src/dx6 was a frozen header alone (fz_mode 2, unlit, no fade to apply, no generated
+vertices), at most 8, no state, texture, viewport or transform changed but the world matrix. Next
+time, with the renderer's same material and texture, the same state digest and MGameGL's same words
+(+0x12958 the lamps among them), the shim makes mesh_draw's first call +0x148 (the world matrix)
+and d3d_replay sends the kept draws: each checked against the freeze first (A of the table above:
+entry, id, epoch, mark, mobile pages, the pages' generations when anything was freed since, B: no
+colour generation moved, no handed-over fade over it, C: not in the lit path's output); one fails,
+nothing is sent and the item is drawn as before. Sent: the current viewport, world matrix and draw
+state (the fog), fz_mode 2 with its id; then the words mesh_draw writes (D). Not run: mesh_draw,
+MGameD3D's draw path, d3d_draw's lit lookups, device lights, the freeze's hash probe, the fade's work.
+Not handled yet (refused, drawn as before): lit items, an item whose colours changed (fades, sky,
+light cap) — B's « carry » is the next step.
+
+**Checked** ✅ (PC, fast build, 2026-11-23): `scene_skip=1` probe, menus, arcade, arcade_v2, SALU,
+champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk1_*); off, the same
+(traces/sk0_*). Items sent from their record (the last [skip] line): arcade 262 144 of 308 692,
+arcade_v2 524 288 of 845 290, SALU 262 144 of 369 646, champ10_1 262 144 of 510 272 (the lines are
+printed at powers of two: the shares, 85 %, 62 %, 71 %, 51 %, hold). Core 1 receives the same
+records: its work is unchanged. The console's gain: to bench.
