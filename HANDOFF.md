@@ -40,6 +40,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, course_lod in the section walk**: 0x47bb00 (arcade's path) ignored course_lod, so the
+  Vita's « Course detail distance » did nothing there; fixed (course.md). The skip's PC measure (game
+  thread's instructions, lockstep): arcade_v2 −0.12 %, champ10_1 −0.28 % (~21 k / 57 k a frame): small,
+  as the frozen draw was already cheap; the console bench will say.
 - **2026-11-23, the scenery's skip without d3d_draw** (`scene_skip`, 0 by default; docs/game/hle/exe/
   scene_skip.md « The skip »; src/dx6/d3d/skip.c, objects.c sk_before/sk_after): a frozen unlit item's
   kept draws sent straight to the command list, mesh_draw and d3d_draw not run. Traces and shots = cn_*

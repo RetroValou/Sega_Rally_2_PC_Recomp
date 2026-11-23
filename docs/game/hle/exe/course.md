@@ -173,6 +173,13 @@ every section detailed. Only the shim's comparison is scaled, guest memory keeps
 value. More geometry: more draws for core 0 and core 1 and more triangles for the GPU, hence
 the enhanced build only. Picture only, if the traces stay equal (below).
 
+**course_lod in the section walk** (2026-11-23): until then only 0x47b8b0's shim scaled the switch
+distance; 0x47bb00's (secwalk.c, the path 0x47bdb0 takes, arcade's) compared with the game's, so
+course_lod did nothing there (no « detailed sections » line in arcade's log). Now both. Checked:
+arcade at 400 % (draw_far, course_lod, lod_far, view_far) shots differ from the same without the
+fix (s2000 2 032 px), course_lod 100 arcade and champ10_1 traces and shots = cn_* (traces/c400_arcade,
+cl100_*).
+
 **The shims** (src/hle/exe/course.c): the stack moved as the lifted code moves it
 (raceframe.c's `rf_push`/`rf_pop`), the methods called with its registers, the x87 window by
 the runtime's push and pop.

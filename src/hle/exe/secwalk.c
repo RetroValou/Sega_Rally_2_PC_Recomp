@@ -158,7 +158,10 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
         {
             const double v = g_st[0];
             fp_pop_impl(g_st, &g_fp_top);
-            r->eax = fnstsw_ax(r->eax, v, hle_f(T + 0x226C));
+            /* course_lod (fast builds, course.c course_lod_scale): the detailed node kept up to that
+             * percent of the switch distance, as 0x47b8b0's shim does; the guest keeps the game's */
+            const double lod = course_lod_scale();
+            r->eax = fnstsw_ax(r->eax, v, lod == 1.0 ? hle_f(T + 0x226C) : hle_f(T + 0x226C) * lod);
         }
         /* its level of detail: the near model (+4) within the scene's +0x226c, else the far one
          * (+8, or +4 without one) */
