@@ -246,7 +246,10 @@ typedef struct {
     uint32_t pre[SK_WORDS], fin[SK_WORDS], dlt[SK_WORDS];
 } sk_rec;
 static struct {
-    int mode;
+    int mode, stat;                             /* scene_skip; scene_lit_stat (a study: classes and times, no skip) */
+    uint64_t t0;
+    uint64_t cls_n[3], cls_ns[3], cls_draws[3], cls_dns[3], cls_sns[3];
+    unsigned long reports;
     uint32_t glb, d3b, item, mat, tex, before[SK_WORDS];
     uint64_t dig;
     uint8_t rule[SK_WORDS];
@@ -254,14 +257,26 @@ static struct {
     unsigned long items, skipped;
 } sk = { .mode = -1 };
 
+#include <time.h>
+static inline uint64_t hal_now_us_ns(void)   /* the study's clock (ns) */
+{
+    struct timespec t;
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
+}
+
 static int sk_on(void)
 {
     if (sk.mode < 0) {
         sk.mode = hal_option("scene_skip", 0) != 0;
+        sk.stat = hal_option("scene_lit_stat", 0) != 0;
+        sr2_lit_study = sk.stat;
+        if (sk.stat)
+            fprintf(stderr, "[skip] scene_lit_stat=1: the scenery items classed (A unlit kept, B lit all frozen, C other) and timed\n");
         if (sk.mode)
             fprintf(stderr, "[skip] scene_skip=1: the scenery's frozen items sent from their record, without mesh_draw and d3d_draw\n");
     }
-    return sk.mode;
+    return sk.mode || sk.stat;
 }
 
 static sk_rec *sk_rec_find(uint32_t item, int make)
@@ -308,7 +323,7 @@ static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
     for (int i = 0; can && i < SK_WORDS; i++)
         if (sk.rule[i] != 2 && sk.before[i] != r->pre[i])
             can = 0;
-    if (can) {
+    if (can && sk.mode) {
         /* mesh_draw's first call: the device's +0x148 (dev, MGameGL's current matrix): the world
          * matrix; below the draw's two arguments, as a call from there */
         const uint32_t dev = MEM32(sk.glb + 0x1274Cu), s = e - 0x10;
@@ -328,6 +343,8 @@ static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
         }
     }
     d3d_capture_begin();
+    if (sk.stat)
+        sk.t0 = hal_now_us_ns();
     return 0;
 }
 
@@ -335,6 +352,29 @@ static void sk_after(void)
 {
     if (!sk.item)
         return;
+    if (sk.stat) {                              /* the class of this item's draw, and its time */
+        const uint64_t ns = hal_now_us_ns() - sk.t0;
+        uint32_t calls, kept, litf, lito, ch;
+        d3d_capture_stats(&calls, &kept, &litf, &lito, &ch);
+        int c = 2;
+        if (!ch && calls && calls <= 8 && kept == calls)
+            c = 0;
+        else if (!ch && calls && calls <= 8 && litf && !lito && kept + litf == calls)
+            c = 1;
+        uint64_t dns, sns;
+        d3d_capture_parts(&dns, &sns);
+        sk.cls_n[c]++, sk.cls_ns[c] += ns, sk.cls_draws[c] += calls, sk.cls_dns[c] += dns, sk.cls_sns[c] += sns;
+        if (pow2_hit(&sk.reports)) {
+            static const char *const nm[3] = { "A unlit kept", "B lit all frozen", "C other" };
+            for (int i = 0; i < 3; i++)
+                if (sk.cls_n[i])
+                    fprintf(stderr, "[litstat] %s: %llu items, %.2f draws each, %.2f us each (mesh_draw with d3d_draw): d3d_draw %.2f, "
+                            "the light's snapshot %.2f, the rest of mesh_draw %.2f\n", nm[i],
+                            (unsigned long long)sk.cls_n[i], (double)sk.cls_draws[i] / sk.cls_n[i], (double)sk.cls_ns[i] / sk.cls_n[i] / 1000.0,
+                            (double)sk.cls_dns[i] / sk.cls_n[i] / 1000.0, (double)sk.cls_sns[i] / sk.cls_n[i] / 1000.0,
+                            (double)(sk.cls_ns[i] - sk.cls_dns[i] - sk.cls_sns[i]) / sk.cls_n[i] / 1000.0);
+        }
+    }
     const int kept = d3d_capture_end(sk.item);
     sk_rec *r = sk_rec_find(sk.item, kept);
     if (!r)

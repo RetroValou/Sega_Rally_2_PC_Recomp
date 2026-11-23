@@ -112,6 +112,10 @@ void d3d_vertices_mobile(uint32_t v, uint32_t bytes);
 void d3d_capture_begin(void);
 int d3d_capture_end(uint32_t item);
 int d3d_replay(uint32_t item);
+extern int sr2_lit_study;
+void d3d_study_add(int k, uint64_t ns);
+void d3d_capture_parts(uint64_t *draw_ns, uint64_t *snap_ns);
+void d3d_capture_stats(uint32_t *calls, uint32_t *kept, uint32_t *lit_frozen, uint32_t *lit_other, uint32_t *changes);
 uint64_t d3d_state_digest(void);
 /* src/dx6/d3d/freeze.c: the n 32-byte vertices at verts are to take src/game/color.c's
  * mesh_color_fade(from, to, t), made where they are drawn; 1 taken (their colours are left

@@ -79,3 +79,24 @@ champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk1_*); off, 
 arcade_v2 524 288 of 845 290, SALU 262 144 of 369 646, champ10_1 262 144 of 510 272 (the lines are
 printed at powers of two: the shares, 85 %, 62 %, 71 %, 51 %, hold). Core 1 receives the same
 records: its work is unchanged. The console's gain: to bench.
+
+## The lit items: worth skipping? ✅ (2026-11-23, owner's question; option `scene_lit_stat`, a study)
+
+Each item of 0x46cfc0 captured as the skip does and classed: A unlit and kept (what the skip takes),
+B lit with every draw sent frozen and nothing changed (a lit skip's candidates), C the rest; its
+mesh_draw timed, and in it d3d_draw and the light's snapshot (d3d_defer_light). PC, fast build,
+traces and shots = cn_*:
+
+| a item, core 0 | arcade_v2 | champ10_1 |
+|---|--:|--:|
+| share B of the items | 3.4 % | 12.8 % |
+| A, render thread on | 0.63 µs | 0.70 µs |
+| B, render thread on | 1.05 µs (d3d_draw 0.57, snapshot 0.13, the rest 0.36) | 0.87 µs (0.50, 0.10, 0.26) |
+| B, no render thread (the tests' default) | 32.3 µs (d3d_draw 31.4) | 26.6 µs (25.8) |
+
+Without the render thread the lighting and the software GL run inside d3d_draw: the 26-31 µs are
+core 1's work on the console, already off core 0. With it (as on the console), a lit frozen item
+costs core 0 ~0.3 µs more than an unlit one, and a lit skip would save ~0.8 µs an item on the PC
+(the snapshot staying): 🔶 0.1-0.25 ms a frame at most in Riviera on the console. Not done: the
+lever is d3d_draw's cost for every draw (run107: MGameD3D's draw path 2.14 ms for ~130 draws a
+Riviera frame), to be read from the scene_skip bench first (traces/ls3_*).

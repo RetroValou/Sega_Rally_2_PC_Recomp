@@ -25,6 +25,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <time.h>
 #include "win32hle.h"
 #include "hal.h"
 #include "prof.h"
@@ -1291,6 +1292,15 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
 {
     WORK_T0V(t);                                /* src/dx6's time, with its laps: one draw in four, work_laps=1 (work.h) */
     PHASE(WK_PH_D_LITOF);
+#ifdef SR2_FAST_INACCURACY
+    if (sk_capturing && sr2_lit_study) {        /* the study's part (scene_lit_stat): only while an item is captured */
+        struct timespec a, b;
+        clock_gettime(CLOCK_MONOTONIC, &a);
+        draw_body(prim, fvf, verts, nv, idx, ni);
+        clock_gettime(CLOCK_MONOTONIC, &b);
+        d3d_study_add(0, (uint64_t)((b.tv_sec - a.tv_sec) * 1000000000ll + (b.tv_nsec - a.tv_nsec)));
+    } else
+#endif
     draw_body(prim, fvf, verts, nv, idx, ni);
     PHASE(WK_PH_GAME);
     WORK_LAP(WK_DX6_DRAW_NS, t);

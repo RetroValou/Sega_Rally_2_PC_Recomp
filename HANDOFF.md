@@ -40,6 +40,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the lit items studied** (owner: avoid d3d_draw for dynamically lit objects): study
+  option `scene_lit_stat` (objects.c, d3d/skip.c, MGameGL/mesh.c timed parts, off by default, no cost
+  off). With the render thread on (as the console) a lit frozen item costs core 0 ~0.9-1.05 µs on the
+  PC (unlit 0.63-0.70), its lighting already on core 1: a lit skip would give 🔶 0.1-0.25 ms a frame at
+  most; not done (scene_skip.md « The lit items »). The tests without the render thread put the
+  lighting inside d3d_draw (26-31 µs): read the PC's per-draw times with SR2_GFX_THREAD=1.
 - **2026-11-23, the zones exact; the console's probe run107** (sr2_diag f5d0fbc8, classic, hp_mode 3,
   champ10_1; traces/vita_card_2026-11-23b): the real times **11.54 ms a frame, 4.58 % over 16.67 ms**
   (the frames without the probe, measured); the probe 131.9 ns a call measured (calibration 35 hot,

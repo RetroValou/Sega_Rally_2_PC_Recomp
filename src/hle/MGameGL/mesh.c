@@ -1,3 +1,4 @@
+#include <time.h>
 /* MGameGL/mesh.c — meshes: the vertex loops (0x1000cce0, 0x1000cd30), a type-0xa mesh's
  * draw (0x1000d440), the draw by mesh type (0x1000db40).
  * Part of MGameGL_hle.c, included there: one translation unit per module, never
@@ -59,7 +60,16 @@ static int hle_cce0(void)
                 memset((void *)ADDR(out), 0xFF, (size_t)n * 32);
             else if (!direct)
                 memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
-            if (d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0)) {
+            int dl_ok;
+            if (sr2_lit_study) {                /* the study's part (scene_lit_stat; d3d_study_add counts only under a capture) */
+                struct timespec ta, tb;
+                clock_gettime(CLOCK_MONOTONIC, &ta);
+                dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
+                clock_gettime(CLOCK_MONOTONIC, &tb);
+                d3d_study_add(1, (uint64_t)((tb.tv_sec - ta.tv_sec) * 1000000000ll + (tb.tv_nsec - ta.tv_nsec)));
+            } else
+                dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
+            if (dl_ok) {
                 MEM32(sp - 4) = ebp0;           /* the frame's pushes, as the routine leaves them */
                 MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
                 g_esp = sp + 4;

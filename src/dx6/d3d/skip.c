@@ -30,7 +30,8 @@ typedef struct {
 } sk_item;
 static sk_item *sk_tab;
 static struct {
-    uint32_t calls, n, bad;
+    uint32_t calls, n, bad, lit_frozen, lit_other;
+    uint64_t ns[2];                             /* the study: the item's time in d3d_draw, in the light's snapshot */
     sk_draw d[SK_DRAWS];
 } skc;
 static struct { unsigned long replayed, draws, refused, kept, why[8]; } sk_stat;
@@ -57,7 +58,8 @@ uint64_t d3d_state_digest(void)
 void d3d_capture_begin(void)
 {
     sk_capturing = 1, sk_changes = sk_xforms = 0;
-    skc.calls = skc.n = skc.bad = 0;
+    skc.calls = skc.n = skc.bad = skc.lit_frozen = skc.lit_other = 0;
+    skc.ns[0] = skc.ns[1] = 0;
 }
 
 /* draw_body: each call while capturing (counted before anything can return) */
@@ -72,6 +74,12 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     if (!sk_capturing)
         return;
     fz_ent *e = (fz_ent *)fz_cur_e;
+    if (j->light) {                             /* the study (scene_lit_stat): a lit draw sent frozen, or not */
+        if ((j->fz_mode == 2 || j->fz_mode == 5) && !j->gen && !j->fd_apply)
+            skc.lit_frozen++;
+        else
+            skc.lit_other++;
+    }
     if (j->fz_mode != 2 || j->light || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
         skc.bad++;
         return;
@@ -79,6 +87,26 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     sk_draw *d = &skc.d[skc.n++];
     d->prim = j->prim, d->fvf = j->fvf, d->verts = verts, d->nv = j->nv, d->idx = j->has_idx ? idx : 0, d->ni = j->ni;
     d->vb = vb, d->ib = ib, d->stride = j->stride, d->e = e, d->id = (uint16_t)j->fz_id;
+}
+
+/* the capture so far (scene_lit_stat): the calls, the draws kept (frozen unlit), the lit ones sent
+ * frozen and not, the state changes */
+/* the study (scene_lit_stat): a part's time added to the item under capture (0 d3d_draw, 1 the snapshot) */
+int sr2_lit_study;                              /* scene_lit_stat on: the parts timed (objects.c sets it) */
+void d3d_study_add(int k, uint64_t ns)
+{
+    if (sk_capturing && k >= 0 && k < 2)
+        skc.ns[k] += ns;
+}
+void d3d_capture_parts(uint64_t *draw_ns, uint64_t *snap_ns)
+{
+    *draw_ns = skc.ns[0], *snap_ns = skc.ns[1];
+}
+
+void d3d_capture_stats(uint32_t *calls, uint32_t *kept, uint32_t *lit_frozen, uint32_t *lit_other, uint32_t *changes)
+{
+    *calls = skc.calls, *kept = skc.n, *lit_frozen = skc.lit_frozen, *lit_other = skc.lit_other;
+    *changes = sk_changes + (sk_xforms > 1);
 }
 
 /* the item's capture ended: 1 when its draws were kept */
