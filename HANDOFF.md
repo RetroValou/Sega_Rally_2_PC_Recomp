@@ -49,6 +49,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   sr2-patcher's wide2d (0x10005120, 0x10017c94, 0x10017de9) ~2 ms. exe 0x4287a0 (2 898 calls a frame
   in Riviera) is the gate's clock read in its wait loop: idle time, not work; not to skip. Zones:
   the circle lists read exactly (course.md « The visibility zones »).
+  On the card (a83b353): sr2.vpk 3f1e3c5e, sr2_diag_enh.vpk 1d70da5a; sr2_diag.vpk f5d0fbc8 (d81ac59).
 - **2026-11-23, the course's visibility zones under draw_far; settings to 1000 %; the probe in one run**:
   0x485210's zones (course.md « The visibility zones ») kept the other zones' pieces out whatever
   draw_far: the mask now takes the zones within draw_far's extra distance (champ10_1 400 %: +21 %
