@@ -47,6 +47,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   1000 %: depth precision to watch). Probe hp_mode 3 (default): a bench frame on, one off; bench.csv
   hp, hp_calls; `probe_cost.py bench` gives the real times, the cost a call and the corrected profile
   from ONE run (PC arcade: traces and shots = cn_*, 5.8 ns a call, traces/hp3_arcade).
+  Packages of d81ac59, to copy (the card was not mounted): sr2_diag.vpk f5d0fbc8 (the probe, not
+  enhanced, hp_mode 3), sr2.vpk 66f50f53, sr2_diag_enh.vpk d3aa8016 (build/vita_pkg_keep/*_d81ac59_*).
 - **2026-11-23, the adaptive detail measures the work, the GPU apart** (owner: cores nearly idle, the
   detail at its floor): src/dx6/d3d/detail.c far_adapt now takes the busier of core 0 (its frame less
   its wait for the render thread) and core 1 (its lists less the present: hal_gfx_times, gfx_thread.c);
