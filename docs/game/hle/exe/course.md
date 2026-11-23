@@ -173,6 +173,15 @@ every section detailed. Only the shim's comparison is scaled, guest memory keeps
 value. More geometry: more draws for core 0 and core 1 and more triangles for the GPU, hence
 the enhanced build only. Picture only, if the traces stay equal (below).
 
+**draw_far's later cuts** (2026-11-23, owner: 400 % looks like 100 % on the console): the nodes'
+sphere tests in 0x47c050 (called from 0x47b8b0 and 0x47bb00) now run with `d3d_sections_test` set
+(MGameGL's far times draw_far), the native quads' far depth (0x49e010, visibility.c sq_loop), the
+grid pass's (gq_place, [MGameGL+0x128f4]) and the sprites' (sp_fill, [MGameGL+0x128e4]) take the
+same factor (exe_shim.h `draw_far_k`). Arcade at 400 %: no shot changed by these (the game's own
+distances already reach what this course shows); the frozen scenery drawn a frame +30-65 % against
+100 % ([freeze] lines, traces/p400_arcade, p100_arcade), mostly past the fog's end or behind the
+ground; at 100 % arcade and champ10_1 = cn_*.
+
 **course_lod in the section walk** (2026-11-23): until then only 0x47b8b0's shim scaled the switch
 distance; 0x47bb00's (secwalk.c, the path 0x47bdb0 takes, arcade's) compared with the game's, so
 course_lod did nothing there (no « detailed sections » line in arcade's log). Now both. Checked:

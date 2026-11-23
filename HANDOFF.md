@@ -40,6 +40,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, draw_far's later cuts** (owner: no difference at 400 % on the console, popping): the
+  nodes' tests in 0x47c050, the native quads, the grid pass and the sprites follow draw_far
+  (course.md). On the PC 400 % draws +30-65 % scenery, the crowd farther; shots barely change (fog,
+  ground). Lead for the console ❓: the adaptive detail (on in Enhanced) climbs at any frame over
+  15.5 ms and comes back only after 60 frames under 13.5 ms, down to draw_min 80 % (below the
+  game's): its « [d3d] the adaptive detail » lines in sr2.log will say.
 - **2026-11-23, platform/vita tidied** (owner): system/, screens/, speed/, measure/, tools/, config/
   (platform/vita/README.md « The folder »); the Makefile by vpath and -Isystem -Iscreens; every path
   in the docs and tools/layout/gen_order.py's NATIVE_SRC updated. The release builds and links

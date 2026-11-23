@@ -176,10 +176,16 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
         MEM32(r->esp - 4) = RECOMP_RETADDR;
         wf_out(r);
         g_esp = r->esp - 4;
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = d3d_far_on();       /* the nodes' sphere tests (+0xf8) at draw_far too */
+#endif
         if (!hle_47c050()) {
             g_esp = r->esp;
             call_atn(r->esp, 0x0047C050u, sub_0047C050);
         }
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = 0;
+#endif
         wf_in(r);
         /* in the depth range: the view depth z = [0x5530e8] against the scene's far +0x22f0 */
         int near_far;                           /* 1: within (all buckets), 0: beyond */

@@ -52,7 +52,7 @@ static int sp_fill(sprite_snap *s, uint32_t glb, uint32_t obj, uint32_t index, u
         return 0;
     memcpy(s->top, (const void *)ADDR(MEM32(glb + 0x12C68u)), 64);
     memcpy(s->near_m, (const void *)ADDR(obj + 0x1ACu + 64u * index), 64);
-    s->z_near = hle_f32(glb + 0x128E0u), s->z_far = hle_f32(glb + 0x128E4u), s->side_k = hle_f32(glb + 0x12940u);
+    s->z_near = hle_f32(glb + 0x128E0u), s->z_far = hle_f32(glb + 0x128E4u) * draw_far_k(), s->side_k = hle_f32(glb + 0x12940u);
     static const uint32_t pl[4] = {0x1289Cu, 0x128A0u, 0x12898u, 0x12894u};
     for (int k = 0; k < 4; k++) {
         const uint32_t p = MEM32(glb + pl[k]);

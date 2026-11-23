@@ -235,7 +235,8 @@ static int gq_place(uint32_t B, uint32_t model, uint32_t sph)
         memcpy((void *)ADDR(P), r, 16);
     }
     const float z = hle_f32(P + 8);
-    return !(z > hle_f32(B + 0x128F4u) || !(z >= hle_f32(B + 0x128F8u)));
+    const float zfar = draw_far_k() == 1.0f ? hle_f32(B + 0x128F4u) : hle_f32(B + 0x128F4u) * draw_far_k();   /* draw_far */
+    return !(z > zfar || !(z >= hle_f32(B + 0x128F8u)));
 }
 
 /* MGameGL 0x1000e500's decision for (model, sphere), its position written as it writes it;

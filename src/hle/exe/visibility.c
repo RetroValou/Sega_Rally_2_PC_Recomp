@@ -508,7 +508,7 @@ static int sq_loop(uint32_t self, uint32_t F)
     static uint32_t ents[SQ_MAX + 1];
     float M[16];
     memcpy(M, (const void *)ADDR(MEM32(glb + 0x12C68u)), 64);
-    const double far_z = hle_f(0x49E010u), near_z = hle_f(0x49533Cu);
+    const double far_z = hle_f(0x49E010u) * (double)draw_far_k(), near_z = hle_f(0x49533Cu);   /* draw_far: the quads too */
     const uint32_t buf = MEM32(self + 0x5670u), cnt = MEM32(F + 0x54);
     uint32_t lp = MEM32(F + 0x44), q = 0;
     int tested = 0;

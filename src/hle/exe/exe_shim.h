@@ -295,4 +295,15 @@ static void dev_call(uint32_t va, uint32_t site)
 {
     call_va(g_esp, va, site);
 }
+/* draw_far's factor for the native draw paths' own far limits (owner, 2026-11-23: 400 % looked like
+ * 100 %, later cuts at the game's distance; picture only): 1 when draw_far is 100 % and in check
+ * builds */
+static inline float draw_far_k(void)
+{
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    return d3d_far_on() ? d3d_far_factor() : 1.0f;
+#else
+    return 1.0f;
+#endif
+}
 #endif

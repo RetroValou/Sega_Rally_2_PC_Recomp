@@ -745,7 +745,13 @@ static int hle_47b8b0(void)
         rf_push(g_eax);
         g_ecx = g_edi;
         RECOMP_CALL_SITE(0x0047B96Bu);
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = d3d_far_on();       /* the nodes' sphere tests (+0xf8) at draw_far too */
+#endif
         call_atn(g_esp, 0x0047C050u, sub_0047C050);
+#ifndef SR2_GAME_HLE_CHECK
+        d3d_sections_test = 0;
+#endif
         /* the section's lateral offset (lane 0) against the scene's +0x22f0, radius included */
         int lateral_in;
         {
