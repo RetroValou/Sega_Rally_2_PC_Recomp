@@ -1,4 +1,4 @@
-# Recorded on the PS Vita by the audit build (platform/vita/record.c), run3:
+# Recorded on the PS Vita by the audit build (platform/vita/measure/record.c), run3:
 # the pad as the keyboard's default bindings, sampled once per step; replays in lockstep.
 #!put games/Replays/SR2_SAVE_vita_run3.DAT SR2_SAVE.DAT
 clock lockstep

@@ -45,6 +45,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   in the docs and tools/layout/gen_order.py's NATIVE_SRC updated. The release builds and links
   (build/vita_tidy.log). On the card: sr2_diag.vpk cbc426aa (the probe, not enhanced: hp_mode),
   sr2.vpk c61f377c, sr2_diag_enh.vpk 8951d5d0, all of cf582fa (build/vita_pkg_keep/*_cf582fa_*).
+  The paths in the study scenarios' comments and src/hle/hle_helpers.h followed in the next commit.
 - **2026-11-23, the probe's own cost** (owner): `hp_mode` 0/1/2 (off in the same binary, on, a window
   each), a calibration line at start, `F` lines per window, study/tools/probe_cost.py (correct, fit,
   windows); platform/vita/README.md « The probe's own cost ». PC: champ10_1 traces and shots = cn_*
