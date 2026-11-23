@@ -1,0 +1,57 @@
+# What unfreezes the scenery, or forbids skipping its draw (2026-11-23)
+
+The owner's plan (2026-11-23): a scenery item of exe 0x46cfc0 whose draws are all frozen and
+for which nothing changed is no longer sent through mesh_draw and src/dx6's d3d_draw on core 0;
+its frozen draws go to the command list straight from a record. Before that, the list of
+everything that can make such a record wrong. Each line: what it is, where it is seen, what it
+means for the skip. ✅ read in our code or measured; the numbers are the measurements cited.
+
+Measurements: SCENETAG (course.md « Which of the scene's flows are frozen », 29 runs, traces/stag_*),
+scene_rec's verify mode (scene_rec.md, arcade_v2 and champ10_1, 2026-11-16), the fades' counter
+(fd_stat, the [freeze] lines of traces/stag_champ10_1: 228 612 fades handed over).
+
+## A. The mesh's bytes change: the frozen copy is no longer the game's
+
+| What | Who | Freeze today ✅ | Skip |
+|---|---|---|---|
+| Texture coordinates of a gate (a gate passed, a lap) | exe 0x482080 (writers.md) | d3d_vertices_written: the pages' generation raised, the mesh taken as new (sent whole, frozen again three draws later) | refuse: the record's ids are stale (generation check) |
+| Vertices rewritten every step: a 3-vertex mesh, key-framed meshes (flags, banners), texture animation, MGameGL's composed figure, the podium's banner and people | exe 0x414840, 0x484a50, 0x459610; MGameGL 0x10003fb0; Champagn 0x10004720, 0x10006f20 | d3d_vertices_mobile: never frozen (`mobile`: 20.6 k unlit and 31.7 k lit draws of 0x46cfc0's items over the 29 runs) | never recorded: an item with one draw not frozen is never skipped |
+| Memory freed and reused for another mesh (a heap block, a DLL unloaded, VirtualFree) | pcrecomp PCR-44 hle_memory_freed | the pages' generation: a new mesh at the same place | refuse when a generation changed (one global count of frees, then the pages) |
+| A stage left: a texture made or released | d3d_surface_gone, texture creation → fz_reset | every copy forgotten, a new epoch | every record forgotten (the epoch) |
+| A lit mesh's source is a buffer the game refills (two sizes at one address), or its bytes changed during its probation | fz_src_banned, the lit probation hash | never frozen (`banned`, `litchg`) | never recorded |
+| A writer not known yet | — | none: no frozen copy changed in the 29 runs with fz_check=1 nor in the owner's audit of years 2-5 | the same risk as today: a mesh kept in its old shape (picture only, fast builds) |
+
+## B. The colours change, the mesh stays frozen
+
+| What | Who | Freeze today ✅ | Skip |
+|---|---|---|---|
+| The object colour fades (time of day, lights on and off) | exe 0x4810b0 (fade.md), every item, in 0x46cfc0's chain | d3d_fade_defer: the fade's parameters sent with the frozen header (fz_mode 5), the colours made on core 1; 228 612 fades over champ10_1, 0 in arcade | **carry, do not refuse**: 0x4810b0 still runs in the chain; the skipped draw's header takes its fade fields (fd_from, fd_to, fd_t) or its new colours (fz_mode 4) as d3d_draw would. In champ10_1 4.7 % of compared items had fade fields (24 595 of 524 288, scene_rec) |
+| The sky's and the sea's colours | exe 0x480460, 0x480790, 0x480c60 | d3d_fade_hint: a new colour generation, its colours sent with its next draw (fz_mode 4) | the same: carry the colours when the generation moved (the sky is not drawn by 0x46cfc0 today: 0 in SCENETAG's flows) |
+| A course object's colours capped by the course's light | exe 0x4579d0 | d3d_fade_hint when the light changes | carry (fz_mode 4) |
+| The podium's champagne drops' alpha | Champagn 0x10004cb0 | d3d_fade_hint | not in 0x46cfc0: unaffected |
+
+## C. The draw changes, not the mesh
+
+| What | Where | Measured | Skip |
+|---|---|---|---|
+| The camera: the world matrix | mesh_draw's first call +0x148 (MGameD3D 0x10005dd0) sets it from MGameGL's current matrix [B+0x12c68] | every frame, every item (scene_rec) | carry: the matrix taken current (the call +0x148 made, or its matrix read) |
+| The fog's distances in the draw state | src/dx6's draw state (time of day, weather) | 6 848 items in arcade_v2, 468 in champ10_1 differed from their record only there (scene_rec) | carry: the draw state made from the current states (src/dx6's state at the item) |
+| A render state, the texture, the viewport changed before the item | 0x46cdd0 (material, texture), the device's state methods | 182 items (arcade_v2), 133 (champ10_1) of 523 966 / 522 809 compared (scene_rec) | refuse: a running digest of the states equal to the record's at the item's start, and the renderer's current material and texture the item's |
+| The lamps near the item: the item becomes lit | the light manager's 0x1000b520 (lights.md), in the chain before mesh_draw; MGameGL +0x12958 | lit draws: 14 % of 0x46cfc0's draws (SCENETAG); a lit item's deferred lighting generation changes (26 598 / 85 381 headers, scene_rec) | 0x1000b520 always runs (its choice is read by later draws); first version: unlit items only, refuse when the item's light count is not the record's |
+| The level of detail, the visibility, draw_far / course_lod / obj_view | 0x47b8b0, 0x47bb00, 0x47c050 | the lists change in 1-3 % of frames (SCENETAG) | nothing to do: another node is another item (the record's key) |
+| An item's draw no longer frozen (its probation, a mobile page, a ban) | fz_decide | 140 / 1 346 items (scene_rec) | refuse: every recorded id still valid (entry, epoch, generations, not mobile) |
+| Transparent items (a material with flag bit 3) | 0x46d8f0, drawn later by 0x47b610 | not reached in arcade, SALU, champ10_1 | not skipped (another path) |
+
+## D. What mesh_draw writes that the game could read
+
+MGameGL +0x12914, +0x12918, +0x12c14: the recorded final value; MGameD3D +0x11fc4 (the draw's result:
+the recorded value), +0x12764 (the index total) and +0x12d64 (the draw count): their read only by the
+debug overlay that never runs (visibility.md « Who reads the draw counters »), kept anyway by adding
+the recorded change (scene_rec.md « The replay »). The 18 other words of the chain's write set never
+change (study/wip.md, measured).
+
+## So
+
+Nothing but A forces a mesh out of the freeze, and A is told to the freeze by its writers. The
+fade (B) never unfreezes: a skipped draw must carry its colours or its fade's parameters, as
+d3d_draw does. C asks for a check per item (states, light count, ids) and the current camera and fog.
