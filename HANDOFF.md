@@ -40,6 +40,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-23, the check build links again**: GAMEHLE=check without FAST failed to link since
+  2026-11-22 (cardraw.c calls obj_view_on, defined only under SR2_NATIVE_QUADS): a stub returning 0.
 - **2026-11-23, which flows of the scenery are frozen** (owner: by bucket; study build `SCENETAG=1`,
   29 runs with fz_check=1, traces/stag_*; docs/game/hle/exe/course.md « Which of the scene's flows
   are frozen », study/log/2026-11-23.md). No frozen copy changed in any run. Buckets 1-12 are ~1 draw

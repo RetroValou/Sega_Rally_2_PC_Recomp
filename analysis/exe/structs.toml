@@ -170,6 +170,12 @@ size  = 0x20
 proof = "by computation: exe 0x4810b0 walks a mesh's vertices and its two colour sets with a stride of 0x20 (registry exe_4810b0, spec exe/fade.md)"
 
 [[struct.field]]
+offset = 0x0
+type   = "f32[3]"
+name   = "position"
+proof  = "by computation: exe 0x484a50 writes +0, +4, +8 with two frames' +0, +4, +8 blended by t (registry exe_484a50); src/dx6 draws these meshes as FVF 0x1e2, whose first 12 bytes are the position (XYZ)"
+
+[[struct.field]]
 offset = 0x10
 type   = "u32"
 name   = "diffuse"
@@ -180,6 +186,12 @@ offset = 0x14
 type   = "u32"
 name   = "specular"
 proof  = "by computation: 0x4810b0 sets +0x14 to 0x505050 on its flagged path; FVF 0x1e2's +0x14 is the specular colour (d3d.c off_spec)"
+
+[[struct.field]]
+offset = 0x18
+type   = "f32[2]"
+name   = "texture"
+proof  = "by computation: exe 0x459610 and 0x482080 copy pairs of words into +0x18, +0x1c of each vertex (registry exe_459610, exe_482080); FVF 0x1e2's +0x18 is the texture coordinates (d3d.c off_tex)"
 
 [[struct]]
 name  = "mesh"

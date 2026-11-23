@@ -86,13 +86,16 @@ _Static_assert(offsetof(triangle_corners, c) == 0x8, "triangle_corners.c");
 
 /* exe: by computation: exe 0x4810b0 walks a mesh's vertices and its two colour sets with a stride of 0x20 (registry exe_4810b0, spec exe/fade.md) */
 typedef struct SR2_GUEST mesh_vertex {
-    uint8_t _0x0[0x10];
+    float position[3];
+    uint8_t _0xc[0x4];
     uint32_t diffuse;
     uint32_t specular;
-    uint8_t _0x18[0x8];
+    float texture[2];
 } mesh_vertex;
+_Static_assert(offsetof(mesh_vertex, position) == 0x0, "mesh_vertex.position");
 _Static_assert(offsetof(mesh_vertex, diffuse) == 0x10, "mesh_vertex.diffuse");
 _Static_assert(offsetof(mesh_vertex, specular) == 0x14, "mesh_vertex.specular");
+_Static_assert(offsetof(mesh_vertex, texture) == 0x18, "mesh_vertex.texture");
 _Static_assert(sizeof(mesh_vertex) == 0x20, "sizeof mesh_vertex");
 
 /* exe: by computation: exe 0x4810b0's item points to it ([item]); its size is not known (registry exe_4810b0) */

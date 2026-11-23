@@ -603,6 +603,12 @@ static void sq_verify_draw(uint32_t buf, uint32_t nv, uint32_t ni)
     sq.vq = 0;
 }
 #endif
+#ifndef SR2_NATIVE_QUADS
+static int obj_view_on(void)                    /* the builds without the native quads: the game's */
+{
+    return 0;
+}
+#endif
 
 /* exe:0x46d240 (ecx the draw object [0x50b110]; list, f, a, flags, count), thiscall ret 0x14,
  * from 0x452570 once a frame: the scene list's quads. Spec: docs/game/hle/exe/visibility.md.

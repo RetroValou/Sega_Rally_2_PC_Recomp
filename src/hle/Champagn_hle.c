@@ -4,8 +4,8 @@
 #include "hle_common.h"
 #include "gfx_native.h"
 
-#include "Champagn/writers.c"   /* the routines (src/hle/README.md « Files ») */
-#include "Champagn/people.c"
+#include "Champagn/people.c"    /* the routines (src/hle/README.md « Files »); its call helpers first */
+#include "Champagn/writers.c"
 
 static const hle_entry hle_table[] = {
     {0x10004720u, hle_10004720, sub_10004720},

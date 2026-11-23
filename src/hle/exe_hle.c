@@ -166,9 +166,9 @@ static const hle_entry hle_table[] = {
     {0x00484A50u, hle_484a50, sub_00484A50},
     {0x00459610u, hle_459610, sub_00459610},
     {0x004579D0u, hle_4579d0, sub_004579D0},
-    {0x00480460u, hle_sky_colours, sub_00480460},
-    {0x00480790u, hle_sky_colours, sub_00480790},
-    {0x00480C60u, hle_sky_colours, sub_00480C60},
+    {0x00480460u, hle_480460, sub_00480460},
+    {0x00480790u, hle_480790, sub_00480790},
+    {0x00480C60u, hle_480c60, sub_00480C60},
 };
 
 HLE_DISPATCH(sr2_hle_exe, "exe")

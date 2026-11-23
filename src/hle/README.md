@@ -202,14 +202,14 @@ Routines: **161 of 500** (the game's 156, sr2-patcher's 5). One line each; the r
 | `exe:0x46d240` | — | the scene list's quads, once a frame from 0x452570: each through the device's +0xe8 (MGameGL 0x1000fa80 natively), kept between two depths, colours copied, drawn in batches of 4 000 vertices | [exe/visibility.c](exe/visibility.c) | [exe/visibility.md](../../docs/game/hle/exe/visibility.md) | — | 0 |
 | `exe:0x453d20` | — | the falling particles' step: each view's camera copied (0x4540c0 lifted), a set of 0x20-byte items drifted by two RNG draws each, moved and wrapped under the floor (the 3D device locked around it), a set of 0x60-byte items moved and wrapped, their trails reset | [exe/weather.c](exe/weather.c) | [exe/weather.md](../../docs/game/hle/exe/weather.md) | `src/game/weather.c:weather_drift` | 0 |
 | `exe:0x449db0` | `car_wheel_effects` | a car's wheel effects in the step: how it faces the camera (two vectors turned and a dot product, to its +0xe0), its four wheels' positions (0x4794a0), each wheel's surface and the puffs along its way (the car's +0xd4, +0xe4, +0xdc, +0xd8) | [exe/wheelfx.c](exe/wheelfx.c) | [exe/wheelfx.md](../../docs/game/hle/exe/wheelfx.md) | — | 0 |
-| `exe:0x414840` | `tri_mesh_step` | a 3-vertex mesh rewritten and drawn every step: marked never frozen, then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
-| `exe:0x4579d0` | `object_light_cap` | a course object's mesh colours capped by the course's colour: told to the freeze when the cap changes, then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
-| `exe:0x459610` | `mesh_uv_set` | a mesh's texture coordinates set from pairs (the animated objects): marked never frozen, then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
-| `exe:0x480460` | `sky_colours_480460` | the sky's or the sea's mesh recoloured: told to the freeze (stays frozen, its colours sent), then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
-| `exe:0x480790` | `sky_colours_480790` | the sky's or the sea's mesh recoloured: told to the freeze (stays frozen, its colours sent), then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
-| `exe:0x480c60` | `sky_colours_480c60` | the sky's or the sea's mesh recoloured: told to the freeze (stays frozen, its colours sent), then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
-| `exe:0x482080` | `gate_uv_set` | a gate's mesh gets the texture coordinates of a state's set: told to the freeze (its vertices taken as new), then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
-| `exe:0x484a50` | `morph_blend` | a key-framed mesh's vertices blended between two frames every step: marked never frozen, then the lifted code runs | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | — | 0 |
+| `exe:0x414840` | `tri_mesh_step` | a 3-vertex mesh rewritten (state word, x, y, colours) natively and drawn through the device's methods; marked never frozen first | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_triangle_corners` | 0 |
+| `exe:0x4579d0` | `object_light_cap` | a course object's mesh colours capped by the course's light after its two calls (0x483930, 0x482690), natively; told to the freeze when the light changes | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_cap_colours` | 0 |
+| `exe:0x459610` | `mesh_uv_set` | a mesh's texture coordinates set from pairs (the animated objects), natively; marked never frozen first | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_set_texture_coordinates` | 0 |
+| `exe:0x480460` | `sky_colours_480460` | the sky's or the sea's mesh recoloured by the blend of two sets, opaque, natively; told to the freeze as a fade | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_blend_colours` | 0 |
+| `exe:0x480790` | `sky_colours_480790` | the sky's or the sea's mesh set to one colour, natively; told to the freeze as a fade (stays frozen) | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_set_colour` | 0 |
+| `exe:0x480c60` | `sky_colours_480c60` | the sky's or the sea's mesh recoloured by the blend of two sets, its alpha from a time, natively; told to the freeze as a fade | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_blend_colours` | 0 |
+| `exe:0x482080` | `gate_uv_set` | a gate's mesh gets the texture coordinates of a state's set, natively; its vertices told to the freeze as new first | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_set_texture_coordinates` | 0 |
+| `exe:0x484a50` | `morph_blend` | a key-framed mesh's positions blended between two frames, natively (0x46b730 and 0x46b7e0 inlined); marked never frozen first | [exe/writers.c](exe/writers.c) | [exe/writers.md](../../docs/game/hle/exe/writers.md) | `src/game/mesh.c:mesh_morph_positions` | 0 |
 | `MGameGL:0x10003bf0` | `sphere_planes_test` | a view-space sphere against the four side planes: 0 outside, 2 crossing the near distance, else 1 | [MGameGL/cull.c](MGameGL/cull.c) | [MGameGL/cull.md](../../docs/game/hle/MGameGL/cull.md) | — | 0 |
 | `MGameGL:0x10003e30` | `sphere_cull` | a sphere through the view matrix, against the near and far distances, then 0x10003bf0 | [MGameGL/cull.c](MGameGL/cull.c) | [MGameGL/cull.md](../../docs/game/hle/MGameGL/cull.md) | — | 0 |
 | `MGameGL:0x10003da0` | — | a view-space sphere against the near and far distances, then the four side planes (device +0xf8) | [MGameGL/device.c](MGameGL/device.c) | [MGameGL/methods.md](../../docs/game/hle/MGameGL/methods.md) | — | 0 |
@@ -268,9 +268,9 @@ Routines: **161 of 500** (the game's 156, sr2-patcher's 5). One line each; the r
 | `MGInput:0x100056c0` (sr2-patcher) | `patcher_xinput_query` | sr2-patcher's XInput query: a pressed pad button or a stick value below 10 000 answered from the pad's cached state | [MGInput/xinput.c](MGInput/xinput.c) | [MGInput/xinput.md](../../docs/game/hle/MGInput/xinput.md) | — | 0 |
 | `Title:0x10131000` (sr2-patcher) | `patcher_bg_row_copy` | sr2-patcher's .bg row copy: the title picture's 640x480 rows into the locked back buffer | [Title/bgrow.c](Title/bgrow.c) | [Title/bgrow.md](../../docs/game/hle/Title/bgrow.md) | — | 1 |
 | `Champagn:0x10006e10` | `podium_people` | the podium's people (~200): each one's frame texture (0x10006f20), the device's push, translate, turn, origin and sphere test, visible ones drawn (0x10009760), pop | [Champagn/people.c](Champagn/people.c) | [Champagn/people.md](../../docs/game/hle/Champagn/people.md) | — | 0 |
-| `Champagn:0x10004720` | `podium_banner_step` | the podium's 16-vertex banner blended and retextured every step: marked never frozen, then the lifted code runs | [Champagn/writers.c](Champagn/writers.c) | [Champagn/writers.md](../../docs/game/hle/Champagn/writers.md) | — | 0 |
-| `Champagn:0x10004cb0` | `spray_drop_draw` | one champagne drop drawn: the shared quad's alpha rewritten: told to the freeze (stays frozen, its colours sent), then the lifted code runs | [Champagn/writers.c](Champagn/writers.c) | [Champagn/writers.md](../../docs/game/hle/Champagn/writers.md) | — | 0 |
-| `Champagn:0x10006f20` | `podium_quad_uv` | a podium figure's 4 vertices get a frame's texture coordinates every step: marked never frozen, then the lifted code runs | [Champagn/writers.c](Champagn/writers.c) | [Champagn/writers.md](../../docs/game/hle/Champagn/writers.md) | — | 0 |
+| `Champagn:0x10004720` | `podium_banner_step` | the podium's banner: four times the key-framed blend (0x1000e3d0), the 16 texture coordinates natively, the draw through the device; never frozen | [Champagn/writers.c](Champagn/writers.c) | [Champagn/writers.md](../../docs/game/hle/Champagn/writers.md) | `src/game/mesh.c:mesh_set_texture_coordinates` | 0 |
+| `Champagn:0x10004cb0` | `spray_drop_draw` | one champagne drop: the device's transform calls, the scale, the shared quad's alpha natively, its draw; told to the freeze as a fade | [Champagn/writers.c](Champagn/writers.c) | [Champagn/writers.md](../../docs/game/hle/Champagn/writers.md) | `src/game/mesh.c:mesh_set_colour` | 0 |
+| `Champagn:0x10006f20` | `podium_quad_uv` | a podium figure's 4 vertices get a frame's texture coordinates, natively; marked never frozen first | [Champagn/writers.c](Champagn/writers.c) | [Champagn/writers.md](../../docs/game/hle/Champagn/writers.md) | `src/game/mesh.c:mesh_set_texture_coordinates` | 0 |
 | `MGLBackground:0x10002f80` | — | the background's vertices turned about a point made in perspective (x87 factor, an object's +0x7c), their texture coordinates written | [MGLBackground/sky.c](MGLBackground/sky.c) | [MGLBackground/sky.md](../../docs/game/hle/MGLBackground/sky.md) | — | 0 |
 | `MGLBackground:0x10003360` | — | the background's vertices moved by its flags: texture coordinates or positions scrolled, positions turned, or 0x10002f80 | [MGLBackground/sky.c](MGLBackground/sky.c) | [MGLBackground/sky.md](../../docs/game/hle/MGLBackground/sky.md) | — | 0 |
 
@@ -295,7 +295,7 @@ callers), kept in the registry's `core` and `core_why`:
 | entry | core | why |
 |---|---|---|
 | `exe:0x413e30` | 0 (game thread) | calls lifted code (the car's methods, the devices, the effects); writes the car's +0x1e8 and +0x220 the logic reads |
-| `exe:0x414840` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
+| `exe:0x414840` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
 | `exe:0x418b00` | 0 (game thread) | a relay: every call under it is the game code on its thread |
 | `exe:0x418f30` | 0 (game thread) | calls lifted code (the camera's and the device's methods); its threshold +0x88 is read by the logic (0x457c50) and by the cars' draw (0x44c430) |
 | `exe:0x41b290` | 0 (game thread) | a relay: every call under it is the game code on its thread |
@@ -321,10 +321,10 @@ callers), kept in the registry's `core` and `core_why`:
 | `exe:0x4547b0` | 0 (game thread) | calls lifted code (the devices' methods) |
 | `exe:0x4562a0` | 0 (game thread) | calls MGameGL's open (lifted): device state on core 0 |
 | `exe:0x457200` | 0 (game thread) | calls the model draws (lifted) per body part |
-| `exe:0x4579d0` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
+| `exe:0x4579d0` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
 | `exe:0x458780` | 0 (game thread) | calls the model draws (lifted) per body part |
 | `exe:0x458db0` | 0 (game thread) | calls the model draws (lifted) per part |
-| `exe:0x459610` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
+| `exe:0x459610` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
 | `exe:0x459ff0` | 0 (game thread) | calls the devices' methods (lifted) and the model's draw |
 | `exe:0x45a310` | 0 (game thread) | under the step: eax read by its caller, the object's +0x2c and +0x74 read by game logic |
 | `exe:0x45a4e0` | 0 (game thread) | calls the devices' methods and the renderer (lifted) |
@@ -377,11 +377,11 @@ callers), kept in the registry's `core` and `core_why`:
 | `exe:0x47c050` | 0 (game thread) | its list read at once by 0x47bed0's sort and 0x46cfc0's draws on core 0 |
 | `exe:0x47c280` | 0 (game thread) | a relay: every call under it is the game code on its thread |
 | `exe:0x47e450` | 0 (game thread) | calls lifted code (the device's methods and 0x46d050) and reads their results |
-| `exe:0x480460` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
-| `exe:0x480790` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
-| `exe:0x480c60` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
-| `exe:0x482080` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
-| `exe:0x484a50` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
+| `exe:0x480460` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
+| `exe:0x480790` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
+| `exe:0x480c60` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
+| `exe:0x482080` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
+| `exe:0x484a50` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
 | `exe:0x4855f0` | 0 (game thread) | calls lifted code (the vector helpers, the device, 0x485920) |
 | `exe:0x4856a0` | 0 (game thread) | calls lifted code (the vector helpers, the device, 0x485920) |
 | `exe:0x485920` | 0 (game thread) | x87 window and frame slots read by its caller; calls the effect's +4 method, the device's +0xe8 and 0x46d560 (the renderer's list, core 0) |
@@ -437,10 +437,10 @@ callers), kept in the registry's `core` and `core_why`:
 | `MGInput:0x100056c0` | 0 (game thread) | its answer is read at once by its caller (the game's input) |
 | `MGInput:0x100078b0` | 0 (game thread) | its answer is read at once by its caller (the game's input) |
 | `MGInput:0x10008630` | 0 (game thread) | the pad action, read by the game logic |
-| `Champagn:0x10004720` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
-| `Champagn:0x10004cb0` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
+| `Champagn:0x10004720` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
+| `Champagn:0x10004cb0` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
 | `Champagn:0x10006e10` | 0 (game thread) | calls the 3D device's methods and the lifted model draw (core 0); the matrix stack is read at once |
-| `Champagn:0x10006f20` | 0 (game thread) | declines always: the lifted function runs; it only tells src/dx6's freeze first |
+| `Champagn:0x10006f20` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |
 | `MGLBackground:0x10002f80` | 0 (game thread) | the vertices are read by the background's draw right after, on core 0 |
 | `MGLBackground:0x10003360` | 0 (game thread) | the vertices are read by the background's draw right after, on core 0 |
 | `exe:0x454500` | 1 (render thread) | the native draw (D14, option native_grid, fast builds): each item's depth test and the batch's counters on core 0, its quad made on the render thread from a snapshot (d3d_draw_gen_indexed), MGameD3D's draw path left as its routine leaves memory; the state calls and the sphere tests stay on core 0. grid_verify: 0 batches differ over 557 833 quads (arcade) and 642 369 (champ10_1) |
