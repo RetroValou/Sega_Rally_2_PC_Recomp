@@ -57,7 +57,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   the source as fz_decide does. PC fast build: probe, menus, arcade, arcade_v2, SALU, champ10_1 =
   cn_*, gate 1 24/24 (traces/lsk_*); lit items 12.4 % (arcade_v2) and 20.8 % (champ10_1) of those
   sent. An unlit item is no longer kept when a lighting call came during it. Next: the console's
-  bench, `scene_skip=1` with and without `scene_skip_lit=0` (scene_skip.md « The lit skip »).
+  bench: runs 108-109 (scene_skip=1, lit on / off): 11.24 / 11.21 ms, no gain (performance-facts §4t).
+  options.txt on the card restored.
 - **2026-11-23, the lit items studied** (owner: avoid d3d_draw for dynamically lit objects): study
   option `scene_lit_stat` (objects.c, d3d/skip.c, MGameGL/mesh.c timed parts, off by default, no cost
   off). With the render thread on (as the console) a lit frozen item costs core 0 ~0.9-1.05 µs on the

@@ -1165,3 +1165,20 @@ map 16.67 → 12.88 ms, 47 → 0 frames over. GAMEHLE=check 0 differ (traces/p13
   Game HLE, src/game, the GL backend, the HAL: ~470, draw_body included, which LTO kept apart and
   the diagnostics build inlines). The release sr2.vpk 86308f7b: d3d_draw, draw_body, the HLE
   routines and the hot lifted code in the first 2 MB. Not benched (the release has no bench mode).
+
+## 4t. The lit items' skip: no gain (runs 108-109, 2026-11-24) ✅
+
+sr2_diag 4b57c640 (2f7760d, classic bench, champ10_1), options.txt `scene_skip=1`, run108 with
+`scene_skip_lit=1`, run109 with `scene_skip_lit=0`; traces equal (and equal to run107). Real
+times (pre + gate + draw, steps over 100; traces/vita_card_2026-11-24):
+
+| | run108 lit skipped | run109 not |
+|---|--:|--:|
+| whole run | 11.240 ms, 2.17 % over 16.67 | 11.206 ms, 2.03 % |
+| Riviera (18000-21000) | 16.031 ms, 6.64 % | 15.973 ms, 6.64 % |
+| podium (22000-24400) | 14.564 ms, 10.35 % | 14.504 ms, 9.03 % |
+
+Within the noise of placement (§4r: 0.1-0.2 ms), if anything slower. The PC study's 🔶 0.1-0.25 ms
+(docs/game/hle/exe/scene_skip.md « The lit items ») did not show: a lit replay still makes
+0x1000c180's block, the snapshot and the +0x148 call, and lit items are ~20 % of the items replayed.
+`scene_skip` stays off by default; with it on, `scene_skip_lit=0` costs nothing to keep.

@@ -132,4 +132,5 @@ menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, ga
 among those sent from their record (the last [skip] line): arcade 269 of 262 144, arcade_v2 64 846 of
 524 288 (12.4 %), SALU 247 of 262 144, champ10_1 108 915 of 524 288 (20.8 %); refused: arcade_v2 5
 (lit source banned), champ10_1 598 (colours). `scene_skip=0` not run again: the lighting's code
-(cce0_defer) runs in every non-skipped item of these runs. The console's gain: to bench.
+(cce0_defer) runs in every non-skipped item of these runs. The console: no gain, runs 108-109
+(11.24 ms lit skipped, 11.21 not; platform/vita/docs/performance-facts.md §4t).
