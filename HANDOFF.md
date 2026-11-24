@@ -40,6 +40,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- On the card (d4114f7): sr2_diag.vpk 4083ef11 (classic bench: the specular kinds, the lockstep clock
+  skip, 0x10018ed0); options.txt as before the lit-skip bench. Next run: run110, against run109.
 - **2026-11-24, MGameD3D 0x10018ed0 native** (owner; sr2-patcher's texture scan, a pixel's channels,
   ~20 000 calls in a slow frame where a texture is made mid-race): texscan.c, 162 of 500. Check 0
   differ over 26.9 M calls, fast = cn_* (traces/tsc_*, tsf_*). NEON: only in its caller 0x10018d82
