@@ -40,6 +40,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-24, the lighting left lifted made native** (owner): 0x1000cce0 / 0x1000cd30 now take the
+  specular kinds 0x1000c890 / c8b0 (c680's colour, +0x30 | 0xffffff, c8b0 then c2d0; lighting.c
+  `light_kind_at`, c680_at moved from faces.c), deferred to the render thread's CPU (`c680_pure`).
+  Riviera ran 0x1000cce0 lifted once a frame with them (0.14 ms incl, run107). GAMEHLE=check 0
+  differ, MGameGL's declined calls 43 006 → 0 in champ10_1; fast traces = cn_* (traces/lkc_*, lkf_*).
 - **2026-11-24, scenery missing at 1000 % (owner's night picture)**: two causes. (1) The fog is the
   game's (owner, 2026-11-20): past its end (~120 units in most races) the scenery is drawn in the
   fog's colour. (2) 0x47bdb0's `v` is the depth of 0x47bb00's section walk (5 or 10, not a variant

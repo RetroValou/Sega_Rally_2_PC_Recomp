@@ -961,8 +961,8 @@ inlines  = []
 kernel   = ""
 core     = 1
 core_why = "defer_light: core 0 copies the vertices and snapshots the lights, lit where the draw runs"
-declines = "a lighting kind other than 0x1000c850, c870, c810, c830, c840"
-check    = "arcade 286 232, SALU 279 121 calls: 0 differ (2026-11-03)"
+declines = "a lighting kind other than 0x1000c850, c870, c810, c830, c840, c890, c8b0"
+check    = "arcade 286 232, SALU 279 121 calls: 0 differ (2026-11-03); with c890/c8b0 (2026-11-24, traces/lkc_*): arcade 542 890, arcade_v2 1 072 395, SALU 546 688, champ10_1 2 247 975 calls, 0 differ, 0 declined in MGameGL (39 796 / 43 006 before in arcade_v2 / champ10_1)"
 weight   = "2.21 ms own a frame"
 gain     = ""
 
@@ -980,7 +980,7 @@ inlines  = [0x1000cbe0]
 kernel   = ""
 core     = 0
 core_why = "its caller draws the output array at once"
-declines = "a lighting kind other than 0x1000c850, c870, c810, c830, c840, or a texture-coordinate routine other than 0x1000cbe0"
+declines = "a lighting kind other than 0x1000c850, c870, c810, c830, c840, c890, c8b0, or a texture-coordinate routine other than 0x1000cbe0"
 check    = "arcade 62 180, arcade_v2 132 444, SALU 40 694, champ10_1 78 644 calls: 0 differ (2026-11-19, traces/d2c_*); fast traces and shots identical to cn_*, gate 1 (traces/d2f_*)"
 weight   = "console run75 (Riviera heavy): 0.081 ms own a frame, 2.7 calls; called by the cars' draws (PC edges, traces/ed_champ10_1)"
 gain     = ""
@@ -2943,4 +2943,3 @@ declines = "a call not made by a recompiled call (its return slot)"
 check    = "arcade_v2 1 662, champ10_1 2 886 calls: each differs in ecx and [esp-48] only: ecx as 0x1000db40 (mesh_draw, under 0x10009760) leaves it (its known ecx-only class), [esp-48] a slot below esp its callees write (the check runs MGameGL's methods natively in the first run, lifted in the second); fast traces and shots equal to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 (2026-11-20, traces/p13c_*, p13f_*)"
 weight   = "run78 podium: 0.50 ms own lifted a frame, 3 calls, ~1 400 method calls through lifted entries"
 gain     = "run89 (sr2_diag 043e6e13, with the layout of §4r): podium 14.09 → 14.07 ms, within the noise; kept (not slower)"
-

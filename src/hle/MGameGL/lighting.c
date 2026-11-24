@@ -361,9 +361,100 @@ static void c840_at(uint32_t sp)
     g_flag_k = FK_ADD, g_flag_a = sp - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(sp < sp - 8);
 }
 
+/* MGameGL:0x1000c680 (vertex) -> a packed colour (the specular): the vertex normal dotted with the
+ * second light [BASE + 0x12880], plus [BASE + 0x113b0], times the parameters' +0x2c, broadcast,
+ * plus their four +0x20.., floored by BASE + 0x129b0's four (maxps), three converted and packed
+ * (no +0x30). No frame of its own. Leaves xmm0 the four lanes, xmm1 lane 1 and xmm2 lane 2 in all
+ * four; eax the colour (the flags of its last or), edx the second channel shifted, ecx the third.
+ * sp: its return slot. */
+static void c680_at(uint32_t sp)
+{
+    const uint32_t B = BASE_MGameGL, v = MEM32(sp + 4), l = MEM32(B + 0x12880u), q = MEM32(B + 0x129ACu);
+    float x0 = hle_f32(v + 0xc) * hle_f32(l);
+    const float x1 = hle_f32(v + 0x10) * hle_f32(l + 4), x2 = hle_f32(v + 0x14) * hle_f32(l + 8);
+    x0 = x0 + x1;
+    x0 = x0 + x2;
+    x0 = x0 + hle_f32(B + 0x113B0u);
+    x0 = x0 * hle_f32(q + 0x2c);
+    xmm_t r;
+    for (int k = 0; k < 4; k++) {
+        const float a = (float)(x0 + hle_f32(q + 0x20 + 4u * (uint32_t)k));
+        r.f32[k] = (float)sse_maxf(a, hle_f32(B + 0x129B0u + 4u * (uint32_t)k));
+    }
+    const uint32_t a = (uint32_t)hle_cvt_i32((double)r.f32[0]), b = (uint32_t)hle_cvt_i32((double)r.f32[1]);
+    const uint32_t c = (uint32_t)hle_cvt_i32((double)r.f32[2]);
+    const uint32_t col = (a << 16) | c | (b << 8);
+    g_xmm[0] = r;
+    for (int k = 0; k < 4; k++)
+        g_xmm[1].u32[k] = r.u32[1], g_xmm[2].u32[k] = r.u32[2];
+    g_eax = col, g_edx = b << 8, g_ecx = c;
+    hle_flags_test(col);
+}
+
+/* MGameGL:0x1000c890 / 0x1000c8b0 (esi the source, edi the copy; reached only from the vertex
+ * loops' call, not in the table): 0x1000c680's colour (the specular, from the source vertex) at
+ * edi+0x10, [[BASE + 0x129ac] + 0x30] | 0xffffff at edi+0x14 (ecx), and for c8b0 then 0x1000c2d0
+ * on the same pair. c890: push esi, the call, add esp 4, then the flags of `or ecx`; c8b0: push edi,
+ * push esi, the call, the stores, 0x1000c2d0, the flags of `add esp, 8` (2026-11-24, the lifted
+ * kinds left in Riviera: docs/game/hle/MGameGL/lighting.md) */
+static void c890_at(uint32_t sp)
+{
+    MEM32(sp - 4) = g_esi;                      /* push esi; call */
+    MEM32(sp - 8) = RECOMP_RETADDR;
+    c680_at(sp - 8);
+    g_ecx = MEM32(MEM32(BASE_MGameGL + 0x129ACu) + 0x30) | 0x00FFFFFFu;
+    hle_touch(g_edi + 0x10, 8);
+    MEM32(g_edi + 0x10) = g_eax, MEM32(g_edi + 0x14) = g_ecx;
+    g_flag_k = FK_TEST, g_flag_a = g_ecx, g_flag_b = g_ecx, g_flag_cf = 0;
+}
+
+static void c8b0_at(uint32_t sp)
+{
+    MEM32(sp - 4) = g_edi, MEM32(sp - 8) = g_esi;  /* push edi; push esi; call */
+    MEM32(sp - 0xc) = RECOMP_RETADDR;
+    c680_at(sp - 0xc);
+    g_ecx = MEM32(MEM32(BASE_MGameGL + 0x129ACu) + 0x30) | 0x00FFFFFFu;
+    hle_touch(g_edi + 0x10, 8);
+    MEM32(g_edi + 0x10) = g_eax, MEM32(g_edi + 0x14) = g_ecx;
+    c2d0_at(sp - 0xc);
+    g_flag_k = FK_ADD, g_flag_a = sp - 8, g_flag_b = 8, g_flag_cf = (uint32_t)(sp < sp - 8);
+}
+
 /* the vertex loop's lighting kinds (0x1000cce0's routine at [BASE + 0x129e8]):
- * 1 c850, 2 c870, 3 c810, 4 c830, 5 c840; the point lights (c2d0) in 2, 3, 5 */
+ * 1 c850, 2 c870, 3 c810, 4 c830, 5 c840, 6 c890, 7 c8b0; the point lights (c2d0) in 2, 3, 5, 7 */
 static inline int kind_lights(int kind)
 {
-    return kind == 2 || kind == 3 || kind == 5;
+    return kind == 2 || kind == 3 || kind == 5 || kind == 7;
+}
+
+/* the kind of the routine fn, 0 when none of them */
+static inline int light_kind_of(uint32_t fn)
+{
+    const uint32_t o = fn - BASE_MGameGL;
+    return o == 0xC850u ? 1 : o == 0xC870u ? 2 : o == 0xC810u ? 3 : o == 0xC830u ? 4 : o == 0xC840u ? 5 :
+           o == 0xC890u ? 6 : o == 0xC8B0u ? 7 : 0;
+}
+
+/* the kind's routine on (g_esi, g_edi), call_sp its return slot (RECOMP_RETADDR there), as the
+ * lifted routine leaves the machine */
+static void light_kind_at(int kind, uint32_t call_sp)
+{
+    switch (kind) {
+    case 1: {                                   /* 0x1000c850 */
+        const uint32_t esi = g_esi, edi = g_edi;
+        MEM32(call_sp - 4) = esi, MEM32(call_sp - 8) = RECOMP_RETADDR;
+        c5f0_at(call_sp - 8);
+        hle_touch(edi + 0x10, 8);
+        MEM32(edi + 0x10) = g_eax, MEM32(edi + 0x14) = 0;
+        g_ecx = 0;
+        hle_flags_test(0);
+        break;
+    }
+    case 2: c870_at(call_sp); break;
+    case 3: c810_at(call_sp); break;
+    case 4: c830_at(call_sp); break;
+    case 5: c840_at(call_sp); break;
+    case 6: c890_at(call_sp); break;
+    default: c8b0_at(call_sp); break;
+    }
 }

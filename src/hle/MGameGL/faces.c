@@ -53,35 +53,7 @@ static void c960_at(uint32_t sp)
     hle_flags_test(col);
 }
 
-/* MGameGL:0x1000c680 (vertex) -> a packed colour (the specular): the vertex normal dotted with the
- * second light [BASE + 0x12880], plus [BASE + 0x113b0], times the parameters' +0x2c, broadcast,
- * plus their four +0x20.., floored by BASE + 0x129b0's four (maxps), three converted and packed
- * (no +0x30). No frame of its own. Leaves xmm0 the four lanes, xmm1 lane 1 and xmm2 lane 2 in all
- * four; eax the colour (the flags of its last or), edx the second channel shifted, ecx the third.
- * sp: its return slot. */
-static void c680_at(uint32_t sp)
-{
-    const uint32_t B = BASE_MGameGL, v = MEM32(sp + 4), l = MEM32(B + 0x12880u), q = MEM32(B + 0x129ACu);
-    float x0 = hle_f32(v + 0xc) * hle_f32(l);
-    const float x1 = hle_f32(v + 0x10) * hle_f32(l + 4), x2 = hle_f32(v + 0x14) * hle_f32(l + 8);
-    x0 = x0 + x1;
-    x0 = x0 + x2;
-    x0 = x0 + hle_f32(B + 0x113B0u);
-    x0 = x0 * hle_f32(q + 0x2c);
-    xmm_t r;
-    for (int k = 0; k < 4; k++) {
-        const float a = (float)(x0 + hle_f32(q + 0x20 + 4u * (uint32_t)k));
-        r.f32[k] = (float)sse_maxf(a, hle_f32(B + 0x129B0u + 4u * (uint32_t)k));
-    }
-    const uint32_t a = (uint32_t)hle_cvt_i32((double)r.f32[0]), b = (uint32_t)hle_cvt_i32((double)r.f32[1]);
-    const uint32_t c = (uint32_t)hle_cvt_i32((double)r.f32[2]);
-    const uint32_t col = (a << 16) | c | (b << 8);
-    g_xmm[0] = r;
-    for (int k = 0; k < 4; k++)
-        g_xmm[1].u32[k] = r.u32[1], g_xmm[2].u32[k] = r.u32[2];
-    g_eax = col, g_edx = b << 8, g_ecx = c;
-    hle_flags_test(col);
-}
+/* 0x1000c680: c680_at, in lighting.c (the vertex loop's kinds 0x1000c890 / c8b0 call it too) */
 
 /* the parameters' own routine m on the vertex at [slot + 4] (slot: its return slot), as the lifted
  * function leaves the machine: 0x1000c960, 0x1000c5f0, or 0x1000c830 (push edi; push esi;

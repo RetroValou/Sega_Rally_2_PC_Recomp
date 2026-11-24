@@ -48,6 +48,28 @@ The lighting kinds the vertex loop (`0x1000cce0`, [mesh.md](mesh.md)) calls thro
 
 **Check** ✅: check champ10_1 580 563 calls (per-routine count: the check log); GAMEHLE=1 (2026-11-05 night): probe, menus, arcade, SALU traces equal to the exact build's, gate 1; champ10_1 trace equal to the fast build without them over 24 373 steps, 6/6 shots identical; arcade 1280x720 5/5 full shots identical
 
+## `MGameGL:0x1000c890` / `0x1000c8b0` — `light_kind_specular`, `light_kind_specular_points`
+
+**Computes** ✅ (read on the patched module's lift, 2026-11-24): (esi the source vertex, edi the
+copy), reached only from the vertex loops' call (not in the table). `0x1000c680` (cdecl, the source
+vertex: the normal · the second light [BASE+0x12880], + the float at BASE+0x113b0, × the
+parameters' +0x2c, + their four +0x20.., floored by BASE+0x129b0's four, three converted and packed)
+at edi+0x10; `[[BASE+0x129ac]+0x30] | 0xffffff` at edi+0x14 (ecx). c8b0 then `0x1000c2d0` on the
+same pair. c890: `push esi`, the call, `add esp, 4`, the flags of `or ecx`; c8b0: `push edi`, `push
+esi`, the call, the stores, 0x1000c2d0, the flags of `add esp, 8`. The kind the device's 0x1000d870
+picks for render flags bits 0 and 0x1000 (c8b0 with lights, c890 without).
+
+**Why** (2026-11-24, owner: « rend HLE l'éclairage encore lifté »): run107's Riviera (steps
+18000-21000) still ran 0x1000cce0 lifted once a frame with c8b0 (incl 0.14 ms a frame with the lifted
+c2d0, c8b0, c680). Now 0x1000cce0 and 0x1000cd30 take kinds 6 (c890) and 7 (c8b0) natively
+(lighting.c `light_kind_at`), and in fast builds the deferred lighting lights them on the render
+thread's CPU (`c680_pure`; the GPU's shader does not take them: light_to_gpu answers 0).
+
+**Check** ✅ (2026-11-24): GAMEHLE=check (traces/lkc_*) 0x1000cce0 arcade 542 890, arcade_v2 1 072 395,
+SALU 546 688, champ10_1 2 247 975 calls and 0x1000cd30 62 180 / 132 444 / 40 694 / 78 644: 0 differ;
+MGameGL's declined calls 0 (39 796 in arcade_v2, 43 006 in champ10_1 before: these kinds); traces equal
+to traces/a2c_*. Fast build (traces/lkf_*): probe, menus, arcade, arcade_v2, SALU, champ10_1 = cn_*.
+
 ## Notes and earlier checks
 
 Check of the three lighting routines and of every routine's memory (2026-11-03): each

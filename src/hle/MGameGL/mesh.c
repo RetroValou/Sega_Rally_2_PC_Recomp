@@ -9,8 +9,9 @@
  * the output array at [BASE + 0x12920], then the lighting routine at
  * [BASE + 0x129e8] called on the pair (esi source, edi copy). Run here when
  * that routine is 0x1000c850, 0x1000c870, 0x1000c810, 0x1000c830 or 0x1000c840 (called natively:
- * the indirect call's dispatch was most of the loop's cost); any other, an
- * empty list, or lights the lifted code alone handles, declined. */
+ * the indirect call's dispatch was most of the loop's cost), or 0x1000c890, 0x1000c8b0 (the
+ * specular kinds, 2026-11-24); any other, an empty list, or lights the lifted code alone
+ * handles, declined. */
 #ifdef SR2_DEFER_LIGHT
 static int lit_direct(void)                     /* hal_option `lit_direct`: 0, 1 (default), 2 (the output array filled with 0xff) */
 {
@@ -74,8 +75,7 @@ static int hle_cce0(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
     const uint32_t list = MEM32(sp + 4), fn = MEM32(B + 0x129E8u);
-    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : fn == B + 0xC830u ? 4 :
-                     fn == B + 0xC840u ? 5 : 0;
+    const int kind = light_kind_of(fn);
     uint32_t n = MEM32(list + 0xc);
     WORK_ADD(WK_LIT_VERTS, n);
     if (!kind || !n || (kind_lights(kind) && !c2d0_ok())) {
@@ -110,20 +110,7 @@ static int hle_cce0(void)
         memcpy((void *)ADDR(edi + 0x18), &g_xmm[1], 8);
         g_esi = esi, g_edi = edi, g_ebx = n, g_ebp = sp - 4;
         MEM32(call_sp) = RECOMP_RETADDR;
-        if (kind == 1) {                        /* 0x1000c850 */
-            MEM32(call_sp - 4) = esi, MEM32(call_sp - 8) = RECOMP_RETADDR;
-            c5f0_at(call_sp - 8);
-            MEM32(edi + 0x10) = g_eax, MEM32(edi + 0x14) = 0;
-            g_ecx = 0;
-            hle_flags_test(0);
-        } else if (kind == 2)
-            c870_at(call_sp);
-        else if (kind == 3)
-            c810_at(call_sp);
-        else if (kind == 4)
-            c830_at(call_sp);
-        else
-            c840_at(call_sp);
+        light_kind_at(kind, call_sp);
         const uint32_t cf = (uint32_t)(esi + 0x20 < esi);
         edi += 0x20, esi += 0x20;
         if (!--n) {
@@ -154,8 +141,7 @@ static int hle_cd30(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
     const uint32_t list = MEM32(sp + 4), fn = MEM32(B + 0x129E8u), tc = MEM32(B + 0x129ECu);
-    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : fn == B + 0xC830u ? 4 :
-                     fn == B + 0xC840u ? 5 : 0;
+    const int kind = light_kind_of(fn);
     uint32_t n = MEM32(list + 0xc);
 #ifdef SR2_FREEZE_SCENERY
     if (n)
@@ -175,21 +161,7 @@ static int hle_cd30(void)
         memcpy((void *)ADDR(edi), &g_xmm[0], 16);
         g_esi = esi, g_edi = edi, g_ebx = n, g_ebp = sp - 4, g_edx = edx;
         MEM32(call_sp) = RECOMP_RETADDR;
-        if (kind == 1) {                        /* 0x1000c850 */
-            MEM32(call_sp - 4) = esi, MEM32(call_sp - 8) = RECOMP_RETADDR;
-            c5f0_at(call_sp - 8);
-            hle_touch(edi + 0x10, 8);
-            MEM32(edi + 0x10) = g_eax, MEM32(edi + 0x14) = 0;
-            g_ecx = 0;
-            hle_flags_test(0);
-        } else if (kind == 2)
-            c870_at(call_sp);
-        else if (kind == 3)
-            c810_at(call_sp);
-        else if (kind == 4)
-            c830_at(call_sp);
-        else
-            c840_at(call_sp);
+        light_kind_at(kind, call_sp);
         g_esi = esi, g_edi = edi;               /* (the lighting routines leave them so) */
         MEM32(call_sp) = RECOMP_RETADDR;
         g_esp = call_sp;
@@ -396,8 +368,7 @@ static int lit_prep(uint32_t mesh, uint32_t s)
     MEM32(B + 0x12918u) = n;
     MEM32(B + 0x12914u) = MEM32(mesh + 0x10);
     const uint32_t fn = MEM32(B + 0x129E8u);
-    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : fn == B + 0xC830u ? 4 :
-                     fn == B + 0xC840u ? 5 : 0;
+    const int kind = light_kind_of(fn);
     if (!kind || (kind_lights(kind) && !c2d0_ok()))
         return 0;
     WORK_ADD(WK_MESH_LIT, 1);

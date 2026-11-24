@@ -20,9 +20,10 @@ typedef struct {
     float l[3], zero, k1;
     uint32_t mask;
     uint8_t q[0x38], nbuf[16], mat[0x40], lo4[16], hi4[16];
-    float l2[3], k2;                            /* 0x1000c700's second term: [BASE + 0x12880], BASE + 0x113d0 */
+    float l2[3], k2;                            /* 0x1000c700's second term: [BASE + 0x12880], BASE + 0x113d0;
+                                                   kinds 6, 7 (0x1000c680): [BASE + 0x12880], BASE + 0x113b0 */
     uint32_t mask2;                             /* its mask, BASE + 0x113c0 */
-    uint8_t smin[16];                           /* its floor, BASE + 0x129d0 */
+    uint8_t smin[16];                           /* its floor, BASE + 0x129d0; kinds 6, 7: BASE + 0x129b0 */
     uint8_t lights[];                           /* nl x 64 */
 } lsnap;
 
@@ -75,6 +76,26 @@ static uint32_t c5f0_pure(const lsnap *S, const uint8_t *v)
     const uint32_t a = (uint32_t)cvt_m((double)r[0], S->mxcsr), b = (uint32_t)cvt_m((double)r[1], S->mxcsr);
     const uint32_t c = (uint32_t)cvt_m((double)r[2], S->mxcsr);
     return (a << 16) | (c | su(S->q, 0x30)) | (b << 8);
+}
+
+/* 0x1000c680's colour (the specular: the normal · the second light, + k, × the parameters' +0x2c,
+ * + their +0x20.., floored, packed without +0x30), from the snapshot (kinds 6, 7) */
+static uint32_t c680_pure(const lsnap *S, const uint8_t *v)
+{
+    float x0 = sf(v, 0xc) * S->l2[0];
+    const float x1 = sf(v, 0x10) * S->l2[1], x2 = sf(v, 0x14) * S->l2[2];
+    x0 = x0 + x1;
+    x0 = x0 + x2;
+    x0 = x0 + S->k2;
+    x0 = x0 * sf(S->q, 0x2c);
+    float r[3];
+    for (int k = 0; k < 3; k++) {
+        const float a = (float)(x0 + sf(S->q, 0x20 + 4u * (uint32_t)k));
+        r[k] = (float)sse_maxf(a, sf(S->smin, 4u * (uint32_t)k));
+    }
+    const uint32_t a = (uint32_t)cvt_m((double)r[0], S->mxcsr), b = (uint32_t)cvt_m((double)r[1], S->mxcsr);
+    const uint32_t c = (uint32_t)cvt_m((double)r[2], S->mxcsr);
+    return (a << 16) | c | (b << 8);
 }
 
 /* 0x1000c700's two colours (above), from the snapshot */
@@ -249,7 +270,11 @@ static void light_vertex(const void *snap, uint8_t *v)
     const lsnap *S = (const lsnap *)snap;
     uint8_t src[32];
     memcpy(src, v, 32);
-    if (S->kind == 4 || S->kind == 5) {         /* 0x1000c830 / c840: c700's two colours */
+    if (S->kind == 6 || S->kind == 7) {         /* 0x1000c890 / c8b0: c680's colour, then +0x30 | 0xffffff */
+        const uint32_t col = c680_pure(S, src), w = su(S->q, 0x30) | 0x00FFFFFFu;
+        memcpy(v + 0x10, &col, 4);
+        memcpy(v + 0x14, &w, 4);
+    } else if (S->kind == 4 || S->kind == 5) {  /* 0x1000c830 / c840: c700's two colours */
         uint32_t col, spec;
         c700_pure(S, src, &col, &spec);
         memcpy(v + 0x10, &col, 4);
@@ -272,7 +297,8 @@ static int light_to_gpu(const void *snap, hal_light *L)
     const lsnap *S = (const lsnap *)snap;
     const uint32_t q30 = su(S->q, 0x30);
     /* kinds 1, 2 (0x1000c850 / c870): c5f0's colour; 4, 5 (c830 / c840): c700's two colours;
-     * 3 (c810): the source's colours; then the point lights for 2, 3 and 5 (kind_lights) */
+     * 3 (c810): the source's colours; then the point lights for 2, 3 and 5 (kind_lights); 6, 7
+     * (c890 / c8b0, the specular) not: lit on the render thread's CPU (light_vertex) */
     if (S->kind == 1 || S->kind == 2) {
         if ((q30 & 0x00FFFFFFu) || S->mask != 0x7FFFFFFFu)
             return 0;
@@ -358,6 +384,11 @@ static void light_snapshot_into(void *dst, int kind)
         S->l2[0] = hle_f32(l2), S->l2[1] = hle_f32(l2 + 4), S->l2[2] = hle_f32(l2 + 8);
         S->k2 = hle_f32(B + 0x113D0u), S->mask2 = MEM32(B + 0x113C0u);
         memcpy(S->smin, (const void *)ADDR(B + 0x129D0u), 16);
+    } else if (kind == 6 || kind == 7) {        /* 0x1000c680's inputs */
+        const uint32_t l2 = MEM32(B + 0x12880u);
+        S->l2[0] = hle_f32(l2), S->l2[1] = hle_f32(l2 + 4), S->l2[2] = hle_f32(l2 + 8);
+        S->k2 = hle_f32(B + 0x113B0u);
+        memcpy(S->smin, (const void *)ADDR(B + 0x129B0u), 16);
     }
     if (kind_lights(kind) && S->f58) {
         memcpy(S->mat, (const void *)ADDR(MEM32(B + 0x12C68u)), sizeof S->mat);
