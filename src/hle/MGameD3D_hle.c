@@ -9,6 +9,7 @@
 
 #include "MGameD3D/draw.c"     /* the routines (src/hle/README.md « Files ») */
 #include "MGameD3D/state.c"
+#include "MGameD3D/texscan.c"   /* sr2-patcher's texture scan (.sr2 section) */
 
 static const hle_entry hle_table[] = {
     {0x10005170u, hle_5170, sub_10005170},
@@ -23,6 +24,7 @@ static const hle_entry hle_table[] = {
     {0x10005D90u, hle_5d90, sub_10005D90},
     {0x10004F00u, hle_4f00, sub_10004F00},
     {0x10005580u, hle_5580, sub_10005580},
+    {0x10018ED0u, hle_18ed0, sub_10018ED0},
 };
 
 HLE_MOD_AT(d3d_any_at, sr2_hle_MGameD3D)

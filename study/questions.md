@@ -80,3 +80,11 @@ trace differs from p13f_champ10_1 over steps 18 575-19 265 only (rng and the fou
 and after; its shot s19000 differs. The same binary run again alone (traces/p3b_champ10_1): trace
 equal, 6 of 6 shots identical. A lockstep run should not depend on the host's load (rules.md 20, 24):
 which input or step slipped is not known. To watch: another such window in a run made beside another.
+
+## The check build's champ10_1 diverged once under load (2026-11-24) ❓
+
+traces/tsc_champ10_1 (GAMEHLE=check, 10 runs at once on the PC) left traces/a2c_champ10_1 at step
+18574 (rng), right after Riviera's 2-step frames (18446-18568); the same binary run again with 2 at
+once, with and without the lockstep clock skip, gave a2c's trace (traces/ns_skip, ns_noskip). The fast
+build under the same load stayed equal (traces/tsf_*, clk_*). What of the check build depends on the
+machine's load there is not known.

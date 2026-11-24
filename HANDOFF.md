@@ -40,6 +40,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-24, MGameD3D 0x10018ed0 native** (owner; sr2-patcher's texture scan, a pixel's channels,
+  ~20 000 calls in a slow frame where a texture is made mid-race): texscan.c, 162 of 500. Check 0
+  differ over 26.9 M calls, fast = cn_* (traces/tsc_*, tsf_*). NEON: only in its caller 0x10018d82
+  (a patcher detour ending in `jmp ebp+0x4129`), gain 🔶 under 1 ms on 45-80 ms frames: not done.
+  The check build's champ10_1 diverged once under load, not again (study/questions.md). On PC no
+  file is opened during races 1-3: the mid-race spikes are not file opens (traces/fl_champ10_1).
 - **2026-11-24, the bench's 2-step frames were the harness's** (owner: « pics de frames lentes »):
   every lockstep frame with a catch-up step waited 166 666 clock reads (~120 ms on the Vita: 91
   frames of champ10_1). Fixed (gate.c asks harness.c's `sr2_harness_clock_skip`; Linux traces =

@@ -2943,3 +2943,21 @@ declines = "a call not made by a recompiled call (its return slot)"
 check    = "arcade_v2 1 662, champ10_1 2 886 calls: each differs in ecx and [esp-48] only: ecx as 0x1000db40 (mesh_draw, under 0x10009760) leaves it (its known ecx-only class), [esp-48] a slot below esp its callees write (the check runs MGameGL's methods natively in the first run, lifted in the second); fast traces and shots equal to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 (2026-11-20, traces/p13c_*, p13f_*)"
 weight   = "run78 podium: 0.50 ms own lifted a frame, 3 calls, ~1 400 method calls through lifted entries"
 gain     = "run89 (sr2_diag 043e6e13, with the layout of §4r): podium 14.09 → 14.07 ms, within the noise; kept (not slower)"
+
+[[routine]]
+key      = "MGameD3D_10018ed0"
+va       = 0x10018ed0
+module   = "MGameD3D"
+origin   = "patcher"
+file     = "MGameD3D/texscan.c"
+spec     = "MGameD3D/texscan.md"
+name     = ""
+what     = "a 16-bit pixel's channels (1555, or 4444 widened to 5 bits), CF when not taken: sr2-patcher's texture scan"
+inlines  = ["0x10018f27"]
+kernel   = ""
+core     = 0
+core_why = "its caller (0x10018d82, lifted) reads the channels and CF at once"
+declines = "its return slot not the lifted call's"
+check    = "arcade 6 187 878, arcade_v2 9 019 630, SALU 3 020 656, champ10_1 8 645 041 calls: 0 differ (2026-11-24, traces/tsc_*); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/tsf_*)"
+weight   = "console run107 slow frames: 19 863 calls, 2.14 ms own a slow frame (the probe's cost inside)"
+gain     = ""
