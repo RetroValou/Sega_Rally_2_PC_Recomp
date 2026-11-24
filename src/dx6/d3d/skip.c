@@ -15,17 +15,23 @@
  * viewport, world matrix and draw state (the fog's distances), the frozen id. Nothing else of
  * d3d_draw runs (the lit path's lookups, the device lights, the freeze's hash probe, the fade's
  * work), and MGameGL's mesh_draw and MGameD3D's draw path do not run at all (the shim sets the
- * words they write). When a check fails nothing is sent and the item is drawn as before. */
+ * words they write). When a check fails nothing is sent and the item is drawn as before.
+ * A lit item (2026-11-24, `scene_skip_lit`): every draw lit by the one d3d_defer_light of its
+ * mesh_draw; its replay has MGameGL make that lighting again first (lit_prep: the words mesh_draw
+ * writes before its draw, the snapshot of the lights of now), then sends the headers lit with it. */
 #ifdef SR2_FAST_INACCURACY
 #define SK_DRAWS 8
 #define SK_SLOTS 16384u
 typedef struct {
     uint32_t prim, fvf, verts, nv, idx, ni, vb, ib, stride;
+    uint32_t out;                               /* where the draw read its vertices: verts, or for a lit draw the lit path's output */
     fz_ent *e;
     uint16_t id;
+    uint8_t lit;                                /* lit where it runs (d3d_defer_light): verts its source, the freeze's key */
 } sk_draw;
 typedef struct {
     uint32_t item, epoch, frees, n;
+    uint32_t lit, dl_lo, dl_hi, dl_src, dl_direct;   /* a lit item: its one d3d_defer_light's range, made again by the prep */
     sk_draw d[SK_DRAWS];
 } sk_item;
 static sk_item *sk_tab;
@@ -34,7 +40,7 @@ static struct {
     uint64_t ns[2];                             /* the study: the item's time in d3d_draw, in the light's snapshot */
     sk_draw d[SK_DRAWS];
 } skc;
-static struct { unsigned long replayed, draws, refused, kept, why[8]; } sk_stat;
+static struct { unsigned long replayed, lit, draws, refused, kept, why[10]; } sk_stat;
 
 static sk_item *sk_find(uint32_t item, int make)
 {
@@ -57,7 +63,7 @@ uint64_t d3d_state_digest(void)
 
 void d3d_capture_begin(void)
 {
-    sk_capturing = 1, sk_changes = sk_xforms = 0;
+    sk_capturing = 1, sk_changes = sk_xforms = 0, sk_dl_n = 0;
     skc.calls = skc.n = skc.bad = skc.lit_frozen = skc.lit_other = 0;
     skc.ns[0] = skc.ns[1] = 0;
 }
@@ -80,19 +86,24 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
         else
             skc.lit_other++;
     }
-    if (j->fz_mode != 2 || j->light || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
+    /* a lit draw kept: lit by this item's own d3d_defer_light (its generation), colours in the
+     * vertices (no device lights to snapshot), sent frozen as a header alone */
+    const int lit_ok = j->light && j->light == dl.gen && sk_dl_n == 1 && j->stride == 32 && !((j->fvf & 0x10) && !(j->fvf & 0x40));
+    if (j->fz_mode != 2 || (j->light && !lit_ok) || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
         skc.bad++;
         return;
     }
     sk_draw *d = &skc.d[skc.n++];
-    d->prim = j->prim, d->fvf = j->fvf, d->verts = verts, d->nv = j->nv, d->idx = j->has_idx ? idx : 0, d->ni = j->ni;
+    d->prim = j->prim, d->fvf = j->fvf, d->verts = j->fz_v, d->nv = j->nv, d->idx = j->has_idx ? idx : 0, d->ni = j->ni;
     d->vb = vb, d->ib = ib, d->stride = j->stride, d->e = e, d->id = (uint16_t)j->fz_id;
+    d->out = verts, d->lit = j->light != 0;
 }
 
 /* the capture so far (scene_lit_stat): the calls, the draws kept (frozen unlit), the lit ones sent
  * frozen and not, the state changes */
 /* the study (scene_lit_stat): a part's time added to the item under capture (0 d3d_draw, 1 the snapshot) */
 int sr2_lit_study;                              /* scene_lit_stat on: the parts timed (objects.c sets it) */
+int sr2_skip_lit = 1;                           /* scene_skip_lit: the lit items kept too (objects.c sets it) */
 void d3d_study_add(int k, uint64_t ns)
 {
     if (sk_capturing && k >= 0 && k < 2)
@@ -113,7 +124,13 @@ void d3d_capture_stats(uint32_t *calls, uint32_t *kept, uint32_t *lit_frozen, ui
 int d3d_capture_end(uint32_t item)
 {
     sk_capturing = 0;
-    const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1;
+    uint32_t nl = 0;
+    for (uint32_t k = 0; k < skc.n; k++)
+        nl += skc.d[k].lit;
+    /* a lit item: every draw lit by its one lighting call; an unlit one: no lighting call (the
+     * replay would leave the lit path's range as the item found it) */
+    const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1 &&
+                   (nl ? nl == skc.n && sk_dl_n == 1 && sr2_skip_lit : !sk_dl_n);
     sk_item *r = sk_find(item, ok);
     if (!r)
         return 0;
@@ -122,6 +139,7 @@ int d3d_capture_end(uint32_t item)
         return 0;
     }
     r->epoch = fz_epoch, r->frees = fz_frees, r->n = skc.n;
+    r->lit = nl != 0, r->dl_lo = sk_dl_lo, r->dl_hi = sk_dl_hi, r->dl_src = sk_dl_src, r->dl_direct = sk_dl_direct;
     memcpy(r->d, skc.d, skc.n * sizeof r->d[0]);
     sk_stat.kept++;
     return 1;
@@ -142,10 +160,24 @@ static int sk_fade_pending(uint32_t v, uint32_t n)
     return i < fd_n && fd_list[i].v < v + n;
 }
 
+/* a lit draw: a handed-over fade that d3d_draw would make now over the lit path's source (it makes
+ * none when one fade holds the source whole: fd_cover) */
+static int sk_lit_fade(uint32_t src, uint32_t n)
+{
+    if (!fd_n || fd_cover(src, n))
+        return 0;
+    uint32_t i = fd_lower(src);
+    if (i > 0 && fd_list[i - 1].v + fd_list[i - 1].n * 32u > src)
+        return 1;
+    return i < fd_n && fd_list[i].v < src + n;
+}
+
 /* the kept draw still the freeze's, as fz_decide would find it now: 0 why, or the reason + 1 */
 static int sk_check(const sk_draw *d, int pages)
 {
     const fz_ent *e = d->e;
+    if (d->lit && (!freeze_lit_on() || fz_src_banned(d->verts, d->vb)))
+        return 8;                               /* fz_decide would not freeze its source */
     if (!e->used || e->id != d->id || e->v != d->verts || e->vb != d->vb || e->i != d->idx || e->ib != d->ib || e->mobile)
         return 1;
     const uint16_t mark = fz_dirty[e->id];
@@ -160,16 +192,18 @@ static int sk_check(const sk_draw *d, int pages)
         if (fg && e->cgen != *fg)
             return 5;                           /* new colours to send: d3d_draw's fz_mode 4 */
     }
-    if (sk_fade_pending(d->verts, d->vb))
+    if (d->lit ? sk_lit_fade(d->verts, d->vb) : sk_fade_pending(d->verts, d->vb))
         return 6;
-    if (dl.on && d->verts < dl.hi && d->verts + d->vb > dl.lo)
+    if (!d->lit && dl.on && d->verts < dl.hi && d->verts + d->vb > dl.lo)
         return 7;                               /* in the lit path's output: light_of would light it */
     return 0;
 }
 
 /* the item's kept draws sent: 1 done (or nothing to draw, as d3d_draw would draw nothing), 0 not
- * (nothing sent: the caller draws it as before) */
-int d3d_replay(uint32_t item)
+ * (nothing sent: the caller draws it as before). A lit item's lighting is made first by prep(a, b)
+ * (MGameGL's lit_prep: what mesh_draw writes up to its draw, and d3d_defer_light with the lights of
+ * now); it must leave the lit path's range as the record's, every draw inside it */
+int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint32_t b)
 {
     sk_item *r = sk_find(item, 0);
     if (!r || !r->n || r->epoch != fz_epoch || !freeze_on())
@@ -178,7 +212,17 @@ int d3d_replay(uint32_t item)
     for (uint32_t k = 0; k < r->n; k++) {
         const int why = sk_check(&r->d[k], pages);
         if (why) {
-            sk_stat.refused++, sk_stat.why[why & 7]++;
+            sk_stat.refused++, sk_stat.why[why]++;
+            return 0;
+        }
+    }
+    if (r->lit) {
+        int ok = prep && prep(a, b) && dl.on && dl.lo == r->dl_lo && dl.hi == r->dl_hi && dl.src == r->dl_src &&
+                 (uint32_t)dl.direct == r->dl_direct;
+        for (uint32_t k = 0; ok && k < r->n; k++)
+            ok = light_of(r->d[k].out, r->d[k].vb, 32) == dl.gen && dl.src + (r->d[k].out - dl.lo) == r->d[k].verts;
+        if (!ok) {                              /* the caller's mesh_draw makes the same writes and lighting again */
+            sk_stat.refused++, sk_stat.why[9]++;
             return 0;
         }
     }
@@ -198,6 +242,10 @@ int d3d_replay(uint32_t item)
         j->prim = d->prim, j->fvf = d->fvf, j->nv = d->nv, j->ni = d->ni, j->stride = d->stride, j->pos = pos;
         j->has_idx = d->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
         j->gen = NULL, j->light = 0, j->lights.n = 0;
+        if (d->lit) {                           /* lit where it runs with this item's lighting, as d3d_draw sends it */
+            (void)lit_read_from(d->out, d->vb, dl.gen);
+            j->light = dl.gen;
+        }
         memcpy(j->world, world, sizeof world);
         {
             hal_draw_state ds_;
@@ -216,12 +264,12 @@ int d3d_replay(uint32_t item)
         fz_stat.frozen_b += d->vb + d->ib;
         target_drawn();
     }
-    sk_stat.replayed++, sk_stat.draws += r->n;
+    sk_stat.replayed++, sk_stat.lit += r->lit, sk_stat.draws += r->n;
     if (!(sk_stat.replayed & (sk_stat.replayed - 1)))
-        fprintf(stderr, "[skip] %lu items sent from their record (%lu draws), %lu refused (entry %lu, mark %lu, mobile %lu, "
-                "pages %lu, colours %lu, fade %lu, lit %lu), %lu records kept\n", sk_stat.replayed, sk_stat.draws,
-                sk_stat.refused, sk_stat.why[1], sk_stat.why[2], sk_stat.why[3], sk_stat.why[4], sk_stat.why[5],
-                sk_stat.why[6], sk_stat.why[7], sk_stat.kept);
+        fprintf(stderr, "[skip] %lu items sent from their record (%lu lit, %lu draws), %lu refused (entry %lu, mark %lu, mobile %lu, "
+                "pages %lu, colours %lu, fade %lu, in the lit output %lu, lit source %lu, lighting %lu), %lu records kept\n",
+                sk_stat.replayed, sk_stat.lit, sk_stat.draws, sk_stat.refused, sk_stat.why[1], sk_stat.why[2], sk_stat.why[3],
+                sk_stat.why[4], sk_stat.why[5], sk_stat.why[6], sk_stat.why[7], sk_stat.why[8], sk_stat.why[9], sk_stat.kept);
     return 1;
 }
 #else

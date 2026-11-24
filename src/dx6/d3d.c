@@ -74,6 +74,7 @@ static void once(const char *what)
 static uint64_t st_dig;
 static int sk_capturing;
 static uint32_t sk_changes, sk_xforms;
+static uint32_t sk_dl_n, sk_dl_lo, sk_dl_hi, sk_dl_src, sk_dl_direct;   /* the item's d3d_defer_light calls, the last one's range */
 static inline uint64_t dig_mix(uint64_t x)
 {
     x += 0x9E3779B97F4A7C15ull;

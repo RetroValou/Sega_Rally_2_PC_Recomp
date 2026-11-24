@@ -14,6 +14,7 @@ int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, 
 int (*sr2_hle_e30_defer)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
 int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
 int (*sr2_hle_d3d_method_at)(uint32_t va, uint32_t sp);
+int (*sr2_hle_lit_prep)(uint32_t mesh, uint32_t s);
 #endif
 
 static recomp_func_t icall_fn(uint32_t va)     /* RECOMP_ICALL's lookup, kept */

@@ -49,6 +49,10 @@ extern int (*sr2_hle_gl_method_at)(uint32_t va, uint32_t sp);
  * address a vtable holds, from another module's native code: sp the return slot (written); 1 done,
  * 0 not one (nothing changed). MGameD3D's set when its slots are made (2026-11-18) */
 extern int (*sr2_hle_d3d_method_at)(uint32_t va, uint32_t sp);
+/* the scenery's skip, a lit item (MGameGL/mesh.c lit_prep; fast builds): what mesh_draw writes for
+ * the type-0xa mesh at `mesh` up to its draw, and its lighting handed to src/dx6 (d3d_defer_light);
+ * s a free stack slot for a call. 1 done, 0 not such a mesh (nothing written). Set by mesh_draw */
+extern int (*sr2_hle_lit_prep)(uint32_t mesh, uint32_t s);
 #endif
 #if defined(SR2_GAME_HLE) && !defined(SR2_GAME_HLE_CHECK)
 #define SR2_NATIVE_BG 1
@@ -111,8 +115,9 @@ void d3d_vertices_mobile(uint32_t v, uint32_t bytes);
  * freeze still holds them (1), else nothing sent (0); the state's digest at the item's start */
 void d3d_capture_begin(void);
 int d3d_capture_end(uint32_t item);
-int d3d_replay(uint32_t item);
+int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint32_t b);
 extern int sr2_lit_study;
+extern int sr2_skip_lit;                        /* scene_skip_lit: lit items kept (their lighting made by the prep) */
 void d3d_study_add(int k, uint64_t ns);
 void d3d_capture_parts(uint64_t *draw_ns, uint64_t *snap_ns);
 void d3d_capture_stats(uint32_t *calls, uint32_t *kept, uint32_t *lit_frozen, uint32_t *lit_other, uint32_t *changes);

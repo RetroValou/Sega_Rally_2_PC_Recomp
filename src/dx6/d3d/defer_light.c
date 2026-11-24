@@ -100,6 +100,10 @@ int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const voi
             dl.slo = lo < dl.slo ? lo : dl.slo, dl.shi = hi > dl.shi ? hi : dl.shi;
     } else if (lo <= dl.slo && hi >= dl.shi)
         dl.slo = dl.shi = 0;
+#ifdef SR2_FAST_INACCURACY
+    if (sk_capturing)                           /* the scenery's skip: the item's lighting (skip.c, a lit record) */
+        sk_dl_n++, sk_dl_lo = lo, sk_dl_hi = hi, sk_dl_src = src, sk_dl_direct = (uint32_t)direct;
+#endif
     return 1;
 }
 

@@ -271,10 +271,12 @@ static int sk_on(void)
         sk.mode = hal_option("scene_skip", 0) != 0;
         sk.stat = hal_option("scene_lit_stat", 0) != 0;
         sr2_lit_study = sk.stat;
+        sr2_skip_lit = hal_option("scene_skip_lit", 1) != 0;
         if (sk.stat)
             fprintf(stderr, "[skip] scene_lit_stat=1: the scenery items classed (A unlit kept, B lit all frozen, C other) and timed\n");
         if (sk.mode)
-            fprintf(stderr, "[skip] scene_skip=1: the scenery's frozen items sent from their record, without mesh_draw and d3d_draw\n");
+            fprintf(stderr, "[skip] scene_skip=1: the scenery's frozen items sent from their record, without mesh_draw and d3d_draw "
+                    "(lit ones too: scene_skip_lit=%d)\n", sr2_skip_lit);
     }
     return sk.mode || sk.stat;
 }
@@ -330,7 +332,12 @@ static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
         MEM32(s) = dev, MEM32(s + 4) = MEM32(sk.glb + 0x12C68u);
         call_va(s, MEM32(MEM32(dev) + 0x148u), 0x1000DB6Bu);
         g_esp = e;
-        if (d3d_replay(item)) {
+#ifdef SR2_HLE_DIRECT
+        int (*prep)(uint32_t, uint32_t) = sr2_hle_lit_prep;   /* a lit item's lighting (MGameGL/mesh.c lit_prep) */
+#else
+        int (*prep)(uint32_t, uint32_t) = NULL;
+#endif
+        if (d3d_replay(item, prep, MEM32(e + 4), s)) {
             for (int i = 0; i < SK_WORDS; i++)
                 if (sk.rule[i] == 1)
                     MEM32(sk_addr(i)) = r->fin[i];

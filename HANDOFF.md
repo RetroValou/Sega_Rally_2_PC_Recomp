@@ -40,6 +40,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-24, the lit skip** (owner: « oui fait le », despite the study's 🔶 0.1-0.25 ms): under
+  `scene_skip=1` a lit item is sent from its record too (option `scene_skip_lit`, 1 by default). Its
+  lighting is made again at each replay by MGameGL/mesh.c `lit_prep` (what 0x1000d440 writes before
+  its draw, then the snapshot of the lights of now, cce0_defer, shared with hle_cce0); skip.c checks
+  the source as fz_decide does. PC fast build: probe, menus, arcade, arcade_v2, SALU, champ10_1 =
+  cn_*, gate 1 24/24 (traces/lsk_*); lit items 12.4 % (arcade_v2) and 20.8 % (champ10_1) of those
+  sent. An unlit item is no longer kept when a lighting call came during it. Next: the console's
+  bench, `scene_skip=1` with and without `scene_skip_lit=0` (scene_skip.md « The lit skip »).
 - **2026-11-23, the lit items studied** (owner: avoid d3d_draw for dynamically lit objects): study
   option `scene_lit_stat` (objects.c, d3d/skip.c, MGameGL/mesh.c timed parts, off by default, no cost
   off). With the render thread on (as the console) a lit frozen item costs core 0 ~0.9-1.05 µs on the

@@ -27,6 +27,46 @@ static int lit_direct(void)                     /* hal_option `lit_direct`: 0, 1
 static int hle_c180(void);                     /* device.c: a material's colours made ready for the lighting */
 static int hle_cbe0(void);                      /* device.c: a vertex's texture coordinates (an environment map) */
 
+#ifdef SR2_DEFER_LIGHT
+/* 0x1000cce0's lighting handed to src/dx6 (d3d_defer_light) for the n vertices of list's array, of
+ * kind `kind`: the output array left unwritten (`lit_direct` 1), copied (0) or filled with 0xff (2),
+ * the snapshot of the lights written in the command list. 1 handed over; 0 not (`defer_light` off,
+ * too many lights or vertices: nothing written; or src/dx6 refused: the output array then holds the
+ * source, to be lit as before) */
+static int cce0_defer(uint32_t list, int kind, uint32_t n)
+{
+    if (!GFX_NATIVE_ON("defer_light"))
+        return 0;
+    const uint32_t B = BASE_MGameGL;
+    const uint32_t sz = light_snapshot_size(kind);
+    const uint32_t src = MEM32(list), out = MEM32(B + 0x12920u);
+    if (!sz || n > 0x10000u)
+        return 0;
+    /* `lit_direct` (hal_option, 1 by default): the output array not
+     * written; the draw takes the vertices from their source (src/dx6
+     * d3d_defer_light, dl.direct). Only the draw reads that array
+     * between here and the next such loop (2 fills it with 0xff
+     * instead, to show any other reader: traces and shots) */
+    const int direct = lit_direct();
+    if (direct == 2)
+        memset((void *)ADDR(out), 0xFF, (size_t)n * 32);
+    else if (!direct)
+        memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
+    int dl_ok;
+    if (sr2_lit_study) {                        /* the study's part (scene_lit_stat; d3d_study_add counts only under a capture) */
+        struct timespec ta, tb;
+        clock_gettime(CLOCK_MONOTONIC, &ta);
+        dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
+        clock_gettime(CLOCK_MONOTONIC, &tb);
+        d3d_study_add(1, (uint64_t)((tb.tv_sec - ta.tv_sec) * 1000000000ll + (tb.tv_nsec - ta.tv_nsec)));
+    } else
+        dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
+    if (!dl_ok)
+        memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);   /* lit below, as before */
+    return dl_ok;
+}
+#endif
+
 static int hle_cce0(void)
 {
     LP_READ(3);
@@ -46,37 +86,11 @@ static int hle_cce0(void)
     }
     const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
 #ifdef SR2_DEFER_LIGHT
-    if (GFX_NATIVE_ON("defer_light")) {         /* the vertices whole and unlit; lit where the draw runs */
-        const uint32_t sz = light_snapshot_size(kind);
-        const uint32_t src = MEM32(list), out = MEM32(B + 0x12920u);
-        if (sz && n <= 0x10000u) {
-            /* `lit_direct` (hal_option, 1 by default): the output array not
-             * written; the draw takes the vertices from their source (src/dx6
-             * d3d_defer_light, dl.direct). Only the draw reads that array
-             * between here and the next such loop (2 fills it with 0xff
-             * instead, to show any other reader: traces and shots) */
-            const int direct = lit_direct();
-            if (direct == 2)
-                memset((void *)ADDR(out), 0xFF, (size_t)n * 32);
-            else if (!direct)
-                memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
-            int dl_ok;
-            if (sr2_lit_study) {                /* the study's part (scene_lit_stat; d3d_study_add counts only under a capture) */
-                struct timespec ta, tb;
-                clock_gettime(CLOCK_MONOTONIC, &ta);
-                dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
-                clock_gettime(CLOCK_MONOTONIC, &tb);
-                d3d_study_add(1, (uint64_t)((tb.tv_sec - ta.tv_sec) * 1000000000ll + (tb.tv_nsec - ta.tv_nsec)));
-            } else
-                dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
-            if (dl_ok) {
-                MEM32(sp - 4) = ebp0;           /* the frame's pushes, as the routine leaves them */
-                MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
-                g_esp = sp + 4;
-                return 1;
-            }
-            memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);   /* lit below, as before */
-        }
+    if (cce0_defer(list, kind, n)) {            /* the vertices whole and unlit; lit where the draw runs */
+        MEM32(sp - 4) = ebp0;                   /* the frame's pushes, as the routine leaves them */
+        MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
+        g_esp = sp + 4;
+        return 1;
     }
 #endif
 #ifdef SR2_FREEZE_SCENERY
@@ -342,6 +356,56 @@ static int hle_d440(void)
     return 1;
 }
 
+#if defined(SR2_DEFER_LIGHT) && defined(SR2_HLE_DIRECT)
+/* The scenery's skip, a lit item (exe objects.c sk_before; docs/game/hle/exe/scene_skip.md « The
+ * lit skip »; gfx_native.h sr2_hle_lit_prep): of mesh_draw for a type-0xa mesh on hle_d440's lit
+ * branches with 0x1000cce0 as its vertex loop, everything up to its draw: the words hle_d440 writes
+ * (+0x12c14 the mesh; +0x129ac [+0x128f0], or +0x129e0 the mesh's +8, or 0x1000c180's block then
+ * +0x129ac; +0x12918 and +0x12914 the counts), then the loop's lighting handed to src/dx6 with the
+ * lights of now (cce0_defer). s: a free stack slot for 0x1000c180's call (its frame below it). 1
+ * done; 0 not such a mesh (nothing written), or the lighting not handed over (the words written:
+ * mesh_draw, run next, writes them again the same) */
+static int lit_prep(uint32_t mesh, uint32_t s)
+{
+    const uint32_t B = BASE_MGameGL;
+    if (MEM32(mesh + 0x18) != 0xAu)
+        return 0;
+    const uint32_t fl = MEM32(B + 0x12910u), n = MEM32(mesh + 0xc);
+    const int direct = (fl & 0x2000u) || (!(fl & 1u) && !(fl & 0x80u) && !MEM32(B + 0x12958u));
+    const int br = direct ? 0 : (fl & 1u) ? 3 : (fl & 0x80u) ? 2 : 1;
+    if (!br || !n || MEM32(B + 0x12A04u) != B + 0xCCE0u)
+        return 0;
+    if (br == 3) {                              /* as hle_d440: 0x1000c180's block not over the loop's pointer */
+        const uint32_t blk = MEM32(B + 0x128F0u);
+        if (blk + 0x38u > B + 0x12A04u && blk < B + 0x12A08u)
+            return 0;
+    }
+    MEM32(B + 0x12C14u) = mesh;
+    if (br == 1)
+        MEM32(B + 0x129ACu) = MEM32(B + 0x128F0u);
+    else if (br == 2)
+        MEM32(B + 0x129E0u) = MEM32(mesh + 8);
+    else {
+        const uint32_t esp0 = g_esp;
+        MEM32(s) = mesh, MEM32(s - 4) = RECOMP_RETADDR;
+        g_esp = s - 4;
+        hle_c180();
+        g_esp = esp0;
+        MEM32(B + 0x129ACu) = MEM32(B + 0x128F0u);
+    }
+    MEM32(B + 0x12918u) = n;
+    MEM32(B + 0x12914u) = MEM32(mesh + 0x10);
+    const uint32_t fn = MEM32(B + 0x129E8u);
+    const int kind = fn == B + 0xC850u ? 1 : fn == B + 0xC870u ? 2 : fn == B + 0xC810u ? 3 : fn == B + 0xC830u ? 4 :
+                     fn == B + 0xC840u ? 5 : 0;
+    if (!kind || (kind_lights(kind) && !c2d0_ok()))
+        return 0;
+    WORK_ADD(WK_MESH_LIT, 1);
+    WORK_ADD(WK_LIT_VERTS, n);
+    return cce0_defer(mesh, kind, n);
+}
+#endif
+
 /* MGameGL:0x1000db40 (this, mesh), stdcall 8: the device [0x1001274c]'s
  * method +0x148 (stdcall: device, the matrix [0x10012c68]), then the mesh
  * drawn by its type (+0x18): 0xa 0x1000d440, 0xb 0x1000d320, 1 0x1000d1f0,
@@ -400,6 +464,9 @@ static void d3d_call(uint32_t s, uint32_t va, recomp_func_t fn)
 static int hle_db40(void)
 {
     LP_READ(1);
+#if defined(SR2_DEFER_LIGHT) && defined(SR2_HLE_DIRECT)
+    sr2_hle_lit_prep = lit_prep;                /* for the scenery's skip (exe objects.c) */
+#endif
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;

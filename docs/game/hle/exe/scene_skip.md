@@ -70,8 +70,8 @@ colour generation moved, no handed-over fade over it, C: not in the lit path's o
 nothing is sent and the item is drawn as before. Sent: the current viewport, world matrix and draw
 state (the fog), fz_mode 2 with its id; then the words mesh_draw writes (D). Not run: mesh_draw,
 MGameD3D's draw path, d3d_draw's lit lookups, device lights, the freeze's hash probe, the fade's work.
-Not handled yet (refused, drawn as before): lit items, an item whose colours changed (fades, sky,
-light cap) — B's « carry » is the next step.
+Not handled yet (refused, drawn as before): an item whose colours changed (fades, sky, light cap) —
+B's « carry » is the next step. Lit items: below, « The lit skip ».
 
 **Checked** ✅ (PC, fast build, 2026-11-23): `scene_skip=1` probe, menus, arcade, arcade_v2, SALU,
 champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk1_*); off, the same
@@ -100,3 +100,36 @@ costs core 0 ~0.3 µs more than an unlit one, and a lit skip would save ~0.8 µs
 (the snapshot staying): 🔶 0.1-0.25 ms a frame at most in Riviera on the console. Not done: the
 lever is d3d_draw's cost for every draw (run107: MGameD3D's draw path 2.14 ms for ~130 draws a
 Riviera frame), to be read from the scene_skip bench first (traces/ls3_*).
+
+## The lit skip (2026-11-24, owner: « oui fait le »; option `scene_skip_lit`, 1 by default under `scene_skip=1`)
+
+Done although the study above put its gain at 🔶 0.1-0.25 ms a frame on the console: the owner's
+choice, to be measured there. A lit item's mesh_draw (type 0xa, MGameGL 0x1000d440's lit branches,
+0x1000cce0 its vertex loop, the lighting deferred) does two things the unlit skip had not to make:
+the words 0x1000d440 writes before its draw, and the lighting's snapshot of the lights of now
+(d3d_defer_light). The lights move with the car and the lamps; the snapshot is never recorded, it is
+taken again at each replay.
+
+- **Capture** (src/dx6/d3d/skip.c): an item is kept lit when every draw of it was lit by the one
+  d3d_defer_light made during its mesh_draw (its generation), sent frozen as a header alone (fz_mode
+  2, no fade to apply, colours in the vertices: no device light), and nothing else changed. Its
+  record keeps the lighting's range (output array, its source, lit_direct) and, for each draw, the
+  freeze's key (the source) and the output address it read. An unlit item is kept now only when no
+  lighting call came during it (before, a call there would have been skipped with it: none seen).
+- **Replay** (objects.c sk_before → d3d_replay with MGameGL/mesh.c `lit_prep`): the same checks as an
+  unlit item's on the source (entry, id, epoch, mark, mobile, pages, colour generation), and what
+  fz_decide checks for a lit mesh (`freeze_lit`, the source not banned, no fade over part of the
+  source); then lit_prep writes what 0x1000d440 writes (+0x12c14, +0x129ac or +0x129e0 or 0x1000c180's
+  block then +0x129ac, +0x12918, +0x12914) and hands the lighting over as 0x1000cce0's routine does
+  (cce0_defer, the snapshot of now); the lighting's range must come out as the record's and every
+  draw inside it, or nothing is sent (the item's mesh_draw then runs and writes the same again). Sent:
+  each draw's header with this lighting's generation, as d3d_draw sends a lit frozen draw.
+- Not run for such an item: mesh_draw's call chain, MGameD3D's draw path, d3d_draw (its lookups, the
+  freeze's probe, the fade's work). Still run: the world matrix (+0x148), 0x1000c180, the snapshot.
+
+**Checked** ✅ (PC, fast build `FAST=1 GAMEHLE=1`, `scene_skip=1`, 2026-11-24, traces/lsk_*): probe,
+menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, gate 1 24/24. Lit items
+among those sent from their record (the last [skip] line): arcade 269 of 262 144, arcade_v2 64 846 of
+524 288 (12.4 %), SALU 247 of 262 144, champ10_1 108 915 of 524 288 (20.8 %); refused: arcade_v2 5
+(lit source banned), champ10_1 598 (colours). `scene_skip=0` not run again: the lighting's code
+(cce0_defer) runs in every non-skipped item of these runs. The console's gain: to bench.
