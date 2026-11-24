@@ -48,6 +48,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   depth »). At 100 %: arcade, champ10_1 = cn_* (traces/wd100_*); at 1000 % champ10_1 s15000,
   s19000, s23000 show more far trees than before (traces/wd1000_* against y1000_champ10_1). A
   `fog_far` (the fog moved with draw_far) offered to the owner, not done.
+  Release of 4bdb7f8 to copy (the card was unplugged): sr2.vpk 34b97654
+  (build/vita_pkg_keep/sr2_depth_34b97654.vpk, --release --fast-inaccuracy).
 - **2026-11-24, the lit skip** (owner: « oui fait le », despite the study's 🔶 0.1-0.25 ms): under
   `scene_skip=1` a lit item is sent from its record too (option `scene_skip_lit`, 1 by default). Its
   lighting is made again at each replay by MGameGL/mesh.c `lit_prep` (what 0x1000d440 writes before
