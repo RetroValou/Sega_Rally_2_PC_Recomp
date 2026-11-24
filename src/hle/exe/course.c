@@ -595,6 +595,15 @@ static int hle_47bdb0(void)
     g_ecx = MEM32(g_esi + 0x20);
     rf_push(g_eax);
     g_eax = MEM32(g_esp + 0x18);                /* v */
+    {
+        /* draw_far: the walk's depth v (0x47bb00 stops v sections from this one) by its factor
+         * (2026-11-24, owner: scenery missing at 1000 %: Riviera's walk reached 21-32 of the 59
+         * sections at depth 10, all of them at 40; course.md « The walk's depth »). The pushed
+         * argument only: the slot keeps the game's v */
+        const float k = draw_far_k();
+        if (k != 1.0f)
+            g_eax = (uint32_t)ceilf((float)g_eax * k);
+    }
     flags_add(g_ecx, g_edi);
     g_ecx += g_edi;
     rf_push(g_eax);

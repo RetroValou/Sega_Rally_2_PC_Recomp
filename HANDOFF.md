@@ -40,6 +40,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-24, scenery missing at 1000 % (owner's night picture)**: two causes. (1) The fog is the
+  game's (owner, 2026-11-20): past its end (~120 units in most races) the scenery is drawn in the
+  fog's colour. (2) 0x47bdb0's `v` is the depth of 0x47bb00's section walk (5 or 10, not a variant
+  as believed): Riviera reached 21-32 of its 59 sections at 1000 %, all at depth ×4 (a temporary
+  count). Now the pushed depth is ceil(v × draw_far's factor) (course.c, course.md « The walk's
+  depth »). At 100 %: arcade, champ10_1 = cn_* (traces/wd100_*); at 1000 % champ10_1 s15000,
+  s19000, s23000 show more far trees than before (traces/wd1000_* against y1000_champ10_1). A
+  `fog_far` (the fog moved with draw_far) offered to the owner, not done.
 - **2026-11-24, the lit skip** (owner: « oui fait le », despite the study's 🔶 0.1-0.25 ms): under
   `scene_skip=1` a lit item is sent from its record too (option `scene_skip_lit`, 1 by default). Its
   lighting is made again at each replay by MGameGL/mesh.c `lit_prep` (what 0x1000d440 writes before
@@ -63,7 +71,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   sr2-patcher's wide2d (0x10005120, 0x10017c94, 0x10017de9) ~2 ms. exe 0x4287a0 (2 898 calls a frame
   in Riviera) is the gate's clock read in its wait loop: idle time, not work; not to skip. Zones:
   the circle lists read exactly (course.md « The visibility zones »).
-  On the card (a83b353): sr2.vpk 3f1e3c5e, sr2_diag_enh.vpk 1d70da5a; sr2_diag.vpk f5d0fbc8 (d81ac59).
+  On the card (2f7760d, 2026-11-24): sr2_diag.vpk 4b57c640 (classic bench, the lit skip; options.txt
+  `scene_skip=1`, `scene_skip_lit=1` appended, the old file in traces/vita_card_2026-11-24).
+  Before (a83b353): sr2.vpk 3f1e3c5e, sr2_diag_enh.vpk 1d70da5a; sr2_diag.vpk f5d0fbc8 (d81ac59).
 - **2026-11-23, the course's visibility zones under draw_far; settings to 1000 %; the probe in one run**:
   0x485210's zones (course.md « The visibility zones ») kept the other zones' pieces out whatever
   draw_far: the mask now takes the zones within draw_far's extra distance (champ10_1 400 %: +21 %

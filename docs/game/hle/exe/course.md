@@ -140,9 +140,18 @@ block's +0x54 (`k`): `k` = 2 with its mode (+0x38) 1, 2 or 3 → the byte after 
 the float at 0x49debc → `[0x54e244]` = 1 and `v` = 0x10, else its z below the float at 0x495a40
 and its x below the float at 0x4a144c → `v` = 5 (x87 compares). Bit 2 of the race block's +0x44:
 `v` + 6. Then 0x485210 (`k`, the point) and 0x47bb00 (the section, `v`, that result). `v` lives
-in the first argument's slot. 🔶 The variants read as the course's parts per mode (the
-championship's courses, the stage's special zones) and a set +6 apart (bit 2: another lighting
-or season).
+in the first argument's slot. ✅ (2026-11-24) `v` is the **depth** of 0x47bb00's walk
+(secwalk.md: each level walks the children with depth − 1, nothing at 0): champ10_1 gives 5 (race
+block +0x54 = 2) and 10 (= 3). The earlier reading (« the course's parts per mode », 🔶) was wrong.
+
+**The walk's depth and draw_far** ✅ (2026-11-24, owner: at 1000 % scenery missing ahead at night,
+not only fogged). draw_far scaled every distance but not this count of sections. Measured on
+champ10_1's Riviera (steps 18000-19700, draw_far 1000, a temporary count, traces/rivs1000*): of the
+59 sections of the zone, 21-32 were reached at depth 10, some within 120 units missing (behind or
+beside the camera in those frames: the shots there did not change), all 58-59 at depth 40. Since:
+with draw_far not 100 the pushed depth is `ceil(v × draw_far's factor)` (the adaptive one), the
+slot keeps the game's v (course.c hle_47bdb0). The fog stays the game's (the other half of what the
+owner saw: what is drawn past its end is the fog's colour).
 
 ## `exe:0x47b8b0` — `scene_collect_course`, the course's level of detail
 
