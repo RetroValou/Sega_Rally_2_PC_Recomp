@@ -107,6 +107,7 @@ static void step(void)                  /* ecx = [esi]; call 0x470fd0 */
     call(sub_00470FD0);
 }
 
+int sr2_harness_clock_skip(uint32_t n) __attribute__((weak));   /* platform/common/harness.c: lockstep */
 extern int d3d_adapt_on;                /* src/dx6/d3d.c: the adaptive draw distance */
 extern uint32_t d3d_idle_us;
 uint64_t hal_now_us(void);
@@ -244,6 +245,11 @@ int sr2_gate_run(void)
                 g_eax -= l;
                 g_edx = imul_f(g_ebx, MEM32(g_esi + 0x24));
                 f_cmp(g_eax, g_edx);
+                /* lockstep, the clock read through QueryPerformanceCounter ([+0x28]): one tick a
+                 * read, so the reads up to the deadline are skipped and the next one ends the
+                 * spin with the value it would have had (the harness's clock_skip) */
+                if (!smooth && g_eax < g_edx && g_edx - g_eax > 1 && MEM32(g_esi + 0x28) && sr2_harness_clock_skip)
+                    (void)sr2_harness_clock_skip(g_edx - g_eax);
             } while (smooth ? (uint64_t)g_eax + debt <= g_edx : g_eax <= g_edx);
             if (w0)                     /* the wait is not the frame's work */
                 d3d_idle_us += (uint32_t)(hal_now_us() - w0);

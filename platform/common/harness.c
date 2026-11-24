@@ -251,6 +251,18 @@ static void c_QueryPerformanceCounter(void)
     }
     RET(1, 1);
 }
+/* Lockstep: the gate's spin on the clock (src/hle/exe/gate.c) jumped to its end. Each read of the
+ * exe's clock adds one tick (v_QueryPerformanceCounter), so a wait for n more ticks was n reads:
+ * after a catch-up step the gate waits one more budget, 166 666 reads, ~120 ms on the PS Vita (the
+ * bench's 2-step frames, 2026-11-24). Adding n at once gives the read that ends the spin the
+ * value it had. 1 done; 0 not lockstep (the caller spins as before). */
+int sr2_harness_clock_skip(uint32_t n)
+{
+    if (!active || !T.lockstep)
+        return 0;
+    vclock += n;
+    return 1;
+}
 static void v_QueryPerformanceCounter(void)   /* the exe's, in lockstep */
 {
     uint64_t v = ++vclock;

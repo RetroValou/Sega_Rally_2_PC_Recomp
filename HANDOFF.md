@@ -40,6 +40,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
+- **2026-11-24, the bench's 2-step frames were the harness's** (owner: « pics de frames lentes »):
+  every lockstep frame with a catch-up step waited 166 666 clock reads (~120 ms on the Vita: 91
+  frames of champ10_1). Fixed (gate.c asks harness.c's `sr2_harness_clock_skip`; Linux traces =
+  cn_*, traces/clk_*). Real numbers without them: run109 10.66 ms, Riviera 12.63 ms 4.05 % over
+  16.67 (was read 15.97 ms, 6.64 %). The real slow frames: Riviera's heavy views, the podium,
+  loading frames (race starts, mid-race texture and file loads 45-80 ms): performance-facts §4u.
+  To rebuild sr2_diag for the console with it before the next bench.
 - **2026-11-24, the lighting left lifted made native** (owner): 0x1000cce0 / 0x1000cd30 now take the
   specular kinds 0x1000c890 / c8b0 (c680's colour, +0x30 | 0xffffff, c8b0 then c2d0; lighting.c
   `light_kind_at`, c680_at moved from faces.c), deferred to the render thread's CPU (`c680_pure`).

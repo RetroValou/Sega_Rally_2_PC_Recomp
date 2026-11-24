@@ -66,3 +66,15 @@ it.
   baselines, lockstep: see HANDOFF.md (2026-11-13, traces/gx_*).
 - The smooth pacing: Linux, real clock, a slower machine simulated (`SR2_PACE_SIM`, harness.c):
   see HANDOFF.md (traces/gp_*).
+
+## The lockstep spin skipped (2026-11-24)
+
+In lockstep the harness's clock (platform/common/harness.c) moves one tick a read of
+QueryPerformanceCounter, and each drawn frame starts one budget after the last read. A frame that
+runs a catch-up step (two steps: the recording's pacing, kept by lockstep) then waits one budget
+more: 166 666 reads of 0x4287a0, ~120 ms on the PS Vita (0.7 µs a read), invisible on the PC. Its
+bench's 2-step frames were all ~120-135 ms (91 of them in champ10_1, runs 107-109). Now the gate's
+spin, in lockstep with the clock read through QueryPerformanceCounter ([+0x28] set), asks the
+harness to add the ticks up to the deadline at once (`sr2_harness_clock_skip`): the read that ends
+the spin has the value it had, so the state is the same. ✅ Linux fast build: probe, menus, arcade,
+arcade_v2, SALU, champ10_1 traces and shots = cn_*, gate 1 24/24 (traces/clk_*).

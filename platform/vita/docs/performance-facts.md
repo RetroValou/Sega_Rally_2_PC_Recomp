@@ -1182,3 +1182,31 @@ Within the noise of placement (§4r: 0.1-0.2 ms), if anything slower. The PC stu
 (docs/game/hle/exe/scene_skip.md « The lit items ») did not show: a lit replay still makes
 0x1000c180's block, the snapshot and the +0x148 call, and lit items are ~20 % of the items replayed.
 `scene_skip` stays off by default; with it on, `scene_skip_lit=0` costs nothing to keep.
+
+## 4u. The bench's 2-step frames were the harness's; the real slow frames (2026-11-24) ✅ / 🔶
+
+**An artefact** ✅: every bench frame that ran two steps (a catch-up kept by lockstep) took
+120-135 ms, all in the gate (bench.csv `gate_us`), the same 91 steps in runs 107, 108 and 109; the
+hot probe's slow frames show exe 0x4287a0 (the gate's clock read) 30 814 calls. The harness's
+clock moves a tick a read, so the gate's wait for one more budget was 166 666 reads (gate.md « The
+lockstep spin skipped », fixed: harness `sr2_harness_clock_skip`). Not in play: the real clock.
+Without those frames (run109, champ10_1):
+
+| | as measured | 2-step frames out |
+|---|--:|--:|
+| whole run | 11.21 ms, 2.03 % over 16.67 | 10.66 ms, 1.64 % |
+| Riviera (18000-21000) | 15.97 ms, 6.64 % | 12.63 ms, 4.05 % |
+| podium (22000-24400) | 14.50 ms, 9.03 % | 14.31 ms, 8.99 % |
+
+Every Riviera and whole-run number before this (§4m-§4t) holds those frames (the comparisons between
+runs stay valid: the same frames in each).
+
+**The real slow frames** (run109, 2-step frames out; phases by `vis_entries`):
+
+| where | frames over 16.67 ms | what |
+|---|--:|---|
+| Riviera 18000-21000 | 115 (none over 40 ms) | heavy views: 226 draws against 133, lit draws ×2; core 0's draw part 12.6 ms against 8.2, core 1 busy 14.3 ms against 8.9 |
+| podium / results | 195 (2 over 40) | 418 draws, draw part 14.5 ms (MGameD3D's draw path, wide2d: §4n) |
+| race starts | 1-3 frames each, 250-430 ms | loading: 27-62 textures uploaded, files read |
+| mid-race | 1-2 per race, 45-80 ms | a texture made (3 uploads, 393 KB) or files read: in the probe's slow frames ReadFile 11.4 ms, CreateFileA 5.6, LoadLibraryA 2.4, MGameD3D 0x10003f90 4.5, sr2-patcher's texture scan 0x10018ed0 2.1 (19 863 calls) 🔶 |
+| menus, between races | loading frames up to 1.7 s | the screens' DLLs, files and textures |
