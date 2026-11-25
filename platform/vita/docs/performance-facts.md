@@ -1271,3 +1271,20 @@ and the frame has had fewer than 32 texture events: the finishes keep their copi
 the stage loads reset at their 32nd event. PC: the six scenarios' traces and shots = f16_* (traces/k16_*,
 gate 1), and champ10_1 with shots right after each finish (scenarios/study/champ10_1_finish.txt) the
 same with the option 0 and 1 (traces/fk0_*, fk1_*). The console's gain: the next bench.
+
+## 4x. run113: wide2d, the scan, the grid's fold, the freeze kept at the finish, against run110 (2026-11-25) ✅
+
+sr2_diag.vpk 3d8f2f13 (114f1b3, classic bench, classic graphics; traces/vita_card_2026-11-25d) against
+run110 (d4114f7): traces equal over every step. Single-step frames (two.py):
+
+| | run110 | run113 |
+|---|--:|--:|
+| whole run | 10.36 ms, 195 over 16.67 (0.82 %) | **10.28 ms, 155 (0.65 %)** |
+| Riviera (16000-22000) | 11.70 ms, 1.01 % | 11.77 ms, 0.87 % |
+| podium (22000-) | 14.12 ms, 3.86 % | **12.17 ms, 2.49 %** |
+
+The podium −1.95 ms a frame (wide2d native: its quads); Riviera within the noise (the grid's −0.11 ms
+of §4w does not show against the placement's ±0.1-0.2 ms, §4r); render wait 0.14 → 0.33 ms (core 0
+now waits for core 1 at the podium). Finish frames (frame, next): race 1 58.7 / 25.6 → 43.3 / 17.0 ms,
+race 2 62.0 / 34.0 → 50.5 / 10.9; race 3 36.1 / 22.2 unchanged (❓ its swap not kept: to look at with
+SR2_FZ_LOG on its frames).

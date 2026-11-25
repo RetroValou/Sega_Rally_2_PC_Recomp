@@ -60,6 +60,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   The rest of 0x10003f90 is DirectDraw calls (timed apart as imports): nothing more to take there.
 - **2026-11-25, grid_pass2's fold** (owner: « oui »): exe 0x4547b0's items but the last write only
   their result (grid.md « The fold »); check champ10_1 5 944 calls 0 differ; fast traces = cn_*.
+- **2026-11-25, run113** (the bench of 114f1b3, classic; performance-facts §4x): 10.36 → 10.28 ms,
+  over 16.67 ms 0.82 → 0.65 %; podium 14.12 → 12.17 ms (3.86 → 2.49 %); Riviera unchanged; the
+  finishes of races 1-2 −15/−12 ms and their next frames −9/−23 ms, race 3's unchanged (❓). run112
+  was not a measurement (the old probe app still installed, Enhanced graphics chosen).
 - **2026-11-25, Enhanced defaults at 200 %** (owner): draw_far, course_lod, lod_far, view_far default
   to 200 % in Enhanced (the start screen's table, platform/vita/screens/graphics.c, and the
   --enhanced builds' SR2_ENH defaults); Classic and every PC test unchanged (100 %). A graphics.txt
