@@ -175,10 +175,46 @@ static int over_recent(uint32_t us)
     return us > (v[3] + v[4]) / 2 + spike_rel;
 }
 
+/* SR2HP_FRAME_DUMP_US=<us> (2026-11-25, the mid-race slow frames): each frame longer than that
+ * written alone to SR2HP_FRAMES_OUT, its functions and imports by own samples (milliseconds):
+ *     X <last bench step> <frame us> <samples>
+ *     x <module> <va> <self> <incl>      (self or incl of 2 or more)
+ *     xh <samples> <import>
+ * The window's profiles see such a frame among the others; this says what that one did. */
+static uint32_t dump_us;
+static FILE *dump_out;
+static void win_step_last(uint32_t *s);
+
+static void frame_dump(void)
+{
+    if (!dump_out) {
+        const char *n = getenv("SR2HP_FRAMES_OUT");
+        dump_out = fopen(n ? n : "hotframes.txt", "w");
+        if (!dump_out) {
+            dump_us = 0;
+            return;
+        }
+    }
+    uint32_t step;
+    win_step_last(&step);
+    fprintf(dump_out, "X %u %u %u\n", step, frame_us, fsamples);
+    for (uint32_t i = 0; i < nftouched; i++) {
+        const sr2hp_rec *r = ftouched[i];
+        if (r->fself >= 2 || r->fincl >= 2)
+            fprintf(dump_out, "x %s 0x%08x %u %u\n", r->mod, r->va, r->fself, r->fincl);
+    }
+    for (int i = 0; i < HOSTS && shosts[i].name; i++)
+        if (shosts[i].f)
+            fprintf(dump_out, "xh %u %s\n", shosts[i].f, shosts[i].name);
+    fflush(dump_out);
+}
+
 static void frame_close(void)                   /* the sampler: the frame that just ended */
 {
     const int diag = frame_diag != 0;
     const int slow = !diag && (spike_rel ? over_recent(frame_us) : frame_us > spike_us);
+    if (dump_us && !diag && frame_us > dump_us)
+        frame_dump();
     if (!diag)
         recent[nrecent++ & 7] = frame_us, win_us += frame_us, win_frames++;
     frames++;
@@ -291,6 +327,10 @@ static int by_incl(const void *a, const void *b)
  * (hot_report.py --steps). Written by the game's thread, read by the sampler:
  * a step at a window's edge may land in either. */
 static volatile uint32_t win_first = UINT32_MAX, win_last;
+static void win_step_last(uint32_t *s)
+{
+    *s = win_last;
+}
 
 __attribute__((unused)) static void report(unsigned window, double seconds)
 {
@@ -607,6 +647,9 @@ void sr2hp_start(void)
     const char *spk = getenv("SR2HP_SPIKE_US");
     if (spk && atoi(spk) > 0)
         spike_us = (uint32_t)atoi(spk);
+    const char *fd = getenv("SR2HP_FRAME_DUMP_US");
+    if (fd && atoi(fd) > 0)
+        dump_us = (uint32_t)atoi(fd);
     const char *rel = getenv("SR2HP_SPIKE_REL");
     if (rel && atoi(rel) > 0)
         spike_rel = (uint32_t)atoi(rel);

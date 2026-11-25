@@ -179,6 +179,16 @@ int main(void)
     }
     setenv("SR2HP_OUT", PORT_DIR "/hotprobe.txt", 0);    /* platform/common/hotprobe.c */
     setenv("SR2HP_SPIKE_REL", "6000", 0);               /* its slow frames: 6 ms over their neighbours */
+    {                                                   /* each frame over hp_dump_ms written alone (options.txt;
+                                                           0 none; 2026-11-25: the mid-race slow frames) */
+        static char dms[16];
+        const int ms = sr2_vita_option("hp_dump_ms", 30);
+        if (ms > 0) {
+            snprintf(dms, sizeof dms, "%d", ms * 1000);
+            setenv("SR2HP_FRAME_DUMP_US", dms, 0);
+            setenv("SR2HP_FRAMES_OUT", PORT_DIR "/hotframes.txt", 0);
+        }
+    }
     {                                                   /* the probe's and the sampler's window (options.txt
                                                            hp_seconds, 10 by default; 2 to see a course's heavy
                                                            views apart, 2026-11-19) */

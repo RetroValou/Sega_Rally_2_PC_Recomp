@@ -100,13 +100,24 @@ static int hle_454360(void)
  * same slots and goes as deep on the x87 stack). 0 when a case the routine
  * handles otherwise could arise: the floor not rounding down, the precision
  * exception unmasked, a value not finite or not within 2^31. */
+static int place_r(uint32_t q, uint32_t p, float r[3]);
 static int place_fast(uint32_t out, uint32_t q, uint32_t p)
+{
+    float r[3];
+    if (!place_r(q, p, r))
+        return 0;
+    for (int k = 0; k < 3; k++)
+        hle_put_f32(out + 4u * (uint32_t)k, r[k]);
+    return 1;
+}
+
+/* place_fast's three floats into r, nothing written */
+static int place_r(uint32_t q, uint32_t p, float r[3])
 {
     const uint16_t cw = g_fpu_cw;
     if (!(cw & 0x20) || ((MEM32(0x4D0430u) >> 10) & 3) != 1)
         return 0;
     const float c = sse_f32(MEM32(0x49ACD0u));
-    float r[3];
     for (int k = 0; k < 3; k++) {
         const float d = (float)(sse_f32(MEM32(q + 4u * (uint32_t)k)) - sse_f32(MEM32(p + 4u * (uint32_t)k)));
         const float v = (float)(80000.0f + d);
@@ -122,8 +133,6 @@ static int place_fast(uint32_t out, uint32_t q, uint32_t p)
         const int32_t i = (int32_t)t & 7;               /* chop, as __ftol */
         r[k] = (float)(((double)i - (double)c) + f);
     }
-    for (int k = 0; k < 3; k++)
-        hle_put_f32(out + 4u * (uint32_t)k, r[k]);
     return 1;
 }
 
@@ -697,6 +706,29 @@ static int hle_4547b0(void)
             MEM32(L + 0x40) = MEM32(L + 0x44) = MEM32(L + 0x48) = 0;
             uint32_t ebx = esi + (idx ? 0x30u : 0x20u);
             for (;;) {
+                float r[3];
+                if (n > 1 && place_r(esi, L + 0x10, r)) {
+                    /* not the last item: only what stays (grid.md « The fold »): its former point
+                     * kept 0x20 further, its new one = 0x454360's result plus the origin (0x46b6f0's
+                     * three float sums) and the origin's fourth word; the frames, registers and xmm
+                     * the next item writes again are left to the last one's whole run */
+                    const uint32_t q = ebx + 0x20;
+                    if (changed) {
+                        MEM32(q) = MEM32(q + 4) = MEM32(q + 8) = 0x47C35000u;
+                        MEM32(q + 0xc) = MEM32(L + 0x3c);
+                    } else {
+                        MEM32(q) = MEM32(ebx), MEM32(q + 4) = MEM32(ebx + 4), MEM32(q + 8) = MEM32(ebx + 8);
+                        MEM32(q + 0xc) = MEM32(ebx + 0xc);
+                    }
+                    float o[3], v[3];
+                    memcpy(o, (const void *)ADDR(L + 0x10), 12);
+                    for (int k = 0; k < 3; k++)
+                        v[k] = (float)(r[k] + o[k]);
+                    memcpy((void *)ADDR(ebx), v, 12);
+                    MEM32(ebx + 0xc) = MEM32(L + 0x1c);
+                    esi += 0x60, ebx += 0x60, n--;
+                    continue;
+                }
                 const uint32_t q = ebx + 0x20;
                 uint32_t w3;
                 if (changed) {

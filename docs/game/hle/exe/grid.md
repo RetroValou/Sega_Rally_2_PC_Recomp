@@ -20,6 +20,18 @@ Items of the course put on an 8-unit grid around the camera, tested and batched.
 
 **Check** ✅: check champ10_1 5 941 calls, 0 differ (the source block named by hle_touch since the device's +0x8c rewrites it in place: the check's second run copied the rewritten one, shown by a probe, 2026-11-06); GAMEHLE=1: [« Checks over several routines »](../README.md#checks-over-several-routines), the round of 2026-11-06
 
+### The fold (2026-11-25, owner: « oui »)
+
+Every item but the last now writes only what stays: its former point kept 0x20 further (or
+100000.0 three times and the stack word esp+0x3c when the table entry changed), and its new point
+= 0x454360's result (`place_r`, place_fast's floats without the out slot) plus the origin at
+esp+0x10 (0x46b6f0's three float sums) with the origin's fourth word. The guest frames (0x454360's
+arguments and out slot, 0x46b6f0's arguments and esp+0x20), the registers and xmm0-2 that each
+item wrote are all written again by the next, so only the last item's whole run leaves them; an
+item place_r declines runs whole as before. Check ✅ (2026-11-25): champ10_1 5 944 calls, 0 differ
+(traces/c16_champ10_1); fast traces and shots = cn_* (traces/f16_*). 🔶 The console's gain: run111
+(Riviera, ~212 items a frame).
+
 ## `exe:0x454500` — `grid_pass`
 
 **Computes** ✅ (the checks below) — `exe:0x454500`: the

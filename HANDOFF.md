@@ -43,6 +43,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - On the card (2026-11-25, these commits): sr2_diag.vpk 4c16524c (--hotprobe --fast-inaccuracy --bench:
   hp_mode 3, the real times and the profile in one run; hotframes.txt each frame over 30 ms alone).
   Next run: run111, against run110 (build/vita_pkg_keep/sr2_diag_w2d_4c16524c.vpk).
+  Its commits: 1098edd (wide2d, the scan), then the grid's fold and the probe's frame dump.
 - **2026-11-25, run110** (the specular kinds, the clock skip, 0x10018ed0; performance-facts §4v;
   traces/vita_card_2026-11-25): traces equal to run109 over every step. Single-step frames 10.62 →
   **10.36 ms**, over 16.67 ms 384 → **195 (0.82 %)**: Riviera 2.12 → 1.01 %, podium 8.78 → 3.86 %
