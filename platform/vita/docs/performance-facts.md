@@ -1230,3 +1230,35 @@ only (diag frames out):
 (median 16.98 ms, just over the line). The gain is not split between the three changes (one run).
 The frames over 20 ms are the loading ones (race starts 1.6-1.9 s, a texture made mid-race
 20-60 ms), unchanged.
+
+## 4w. run111: wide2d, the texture scan, the grid's fold; what the mid-race spikes are (2026-11-25) ✅ / 🔶
+
+sr2_diag.vpk 4c16524c (6d4d2a3, --hotprobe --fast-inaccuracy --bench, hp_mode 3; traces/vita_card_2026-11-25b:
+run111, hotprobe_run111.txt cut at its last C line, hotframes.txt). Real times (the frames without the
+probe): 10.98 ms, 4.79 % over 16.67 ms; not comparable with run110 (classic bench, no probe built in);
+the probe's runs to compare are run107 (11.54 ms, 4.58 %) and run111. Corrected profiles
+(`probe_cost.py correct --ns cold`), against run107:
+
+| | run107 | run111 |
+|---|--:|--:|
+| podium (22000-24400): MGameD3D 0x10005120 incl | 4.55 ms | 3.73 ms (native 2.88, d3d_draw inside; 33 quads a frame declined, extend) |
+| podium: the frame's work, probe out | 16.21 ms | 14.56 ms |
+| Riviera (16000-22000): exe 0x4547b0 own | 0.396 ms | 0.284 ms (the fold) |
+| Riviera: the frame's work, probe out | 15.32 ms | 13.67 ms |
+| slow frames: 0x10003f90 own + 0x10018ed0 (the scan) | 4.49 + 2.14 ms | 0x10018d82 native 0.81 ms |
+
+(The frame's work includes runs 108-110's changes too: the specular kinds, the clock skip.)
+
+**The mid-race spikes** (bench.csv render_wait_us, run110 and run111 alike; hotframes.txt):
+- **start + 2** (steps 1432, 6007, 11553, 16298): 110-150 ms, ~95 % of it the game waiting for the
+  render thread, which converts and uploads the 37-62 textures the race's first two frames sent.
+- **start + 180** (1612, 6187, 11733, 16478): 47-78 ms in the gate, no upload, no render wait; the only
+  sampled one (11733) has 23 samples in 70 ms (MGAudio 0x10001c60 → CreateThread 3): ~45 ms with no
+  lifted code running and no import named. ❓ Under the bench the sound is off (DirectSoundCreate
+  fails, as the oracle); MGAudio makes a thread per command (0x10001b50/0x10001b70) and polls the
+  last one (WaitForSingleObject timeout 0, or INFINITE when the call's flag 0x80000000 is set).
+- **a texture made** (11075, 15897): 37-63 ms; 15897 (sampled): Surface4::Release 9 ms (MGameD3D
+  0x10004410/0x10004430 → 0x1000443a, 10 ms incl). In fast builds a released texture runs fz_reset
+  (src/dx6/d3d.c d3d_surface_gone): hal_gfx_sync (a wait for the render thread), the freeze's tables
+  cleared, every copy freed; the next frame (11076, 15898: 19-34 ms, render wait 7-24 ms) copies
+  every mesh again.

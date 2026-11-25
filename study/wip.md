@@ -194,9 +194,9 @@ against the baseline probe bench of champ10_1.
 
 ## The mid-race slow frames (owner, 2026-11-25)
 
-**For:** the 1-2 frames of 36-68 ms in each race (run110, performance-facts §4v). **Where it stands:**
-run111's package on the card (sr2_diag 4c16524c) writes hotframes.txt: each frame over 30 ms with
-its step, functions and imports. **Next:** read it for steps start+180 (1612, 6187, 11733, 16478) and
-11075 / 15897; if the music's open (MGAudio, music.asm, DirectSound) → the fill off the game's
-thread; if ReadFile/CreateFileA → the files read ahead at the race's load (exact).
-
+**For:** the 1-2 frames of 36-68 ms in each race (run110, performance-facts §4v). **Where it stands
+(run111, §4w):** start + 2 = texture uploads on the render thread; a texture made = fz_reset on a
+texture release; start + 180 = unknown (no lifted code ~45 ms, MGAudio's CreateThread). **Next:** a
+texture release that does not clear the whole freeze (only what used that texture; exact); the
+uploads of a race's start spread or made before it; a timer on the guest threads' hand-overs and
+CreateThread on the Vita for start + 180.

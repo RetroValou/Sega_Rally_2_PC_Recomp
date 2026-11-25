@@ -40,10 +40,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- On the card (2026-11-25, these commits): sr2_diag.vpk 4c16524c (--hotprobe --fast-inaccuracy --bench:
-  hp_mode 3, the real times and the profile in one run; hotframes.txt each frame over 30 ms alone).
-  Next run: run111, against run110 (build/vita_pkg_keep/sr2_diag_w2d_4c16524c.vpk).
-  Its commits: 1098edd (wide2d, the scan), then the grid's fold and the probe's frame dump.
+- On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
 - **2026-11-25, run110** (the specular kinds, the clock skip, 0x10018ed0; performance-facts §4v;
   traces/vita_card_2026-11-25): traces equal to run109 over every step. Single-step frames 10.62 →
   **10.36 ms**, over 16.67 ms 384 → **195 (0.82 %)**: Riviera 2.12 → 1.01 %, podium 8.78 → 3.86 %
@@ -63,12 +60,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   The rest of 0x10003f90 is DirectDraw calls (timed apart as imports): nothing more to take there.
 - **2026-11-25, grid_pass2's fold** (owner: « oui »): exe 0x4547b0's items but the last write only
   their result (grid.md « The fold »); check champ10_1 5 944 calls 0 differ; fast traces = cn_*.
-- **2026-11-25, the mid-race slow frames** (run110): two kinds. ~180 steps after each start (steps
-  1612, 6187, 11733, 16478: 47-68 ms, no texture, all in the gate): unknown, 🔶 the music track
-  opened at « GO » (music.asm fills a DirectSound buffer from the WAV); a texture made (11075,
-  15897: 36-62 ms). The probe's per-frame dump (hotprobe.c SR2HP_FRAME_DUMP_US, options.txt
-  hp_dump_ms, 30 by default) says which in run111. Then: the music off the game's thread, or the
-  files read ahead at the race's load (owner agreed to measure first).
+- **2026-11-25, run111** (performance-facts §4w): the podium's 0x10005120 4.55 → 3.73 ms (33 quads a
+  frame left lifted: one edge, extend), podium work 16.21 → 14.56 ms; the grid's fold 0.40 → 0.28 ms
+  in Riviera; the scan 6.6 → 0.8 ms in the slow frames. The mid-race spikes: start + 2 (110-150 ms)
+  = the render thread uploading the race's textures (render_wait); a texture made (37-63 ms) =
+  Surface4::Release → fz_reset (a sync and the whole freeze cleared, the next frame copies all
+  again); start + 180 (47-78 ms) = ❓ ~45 ms with no lifted code, MGAudio's CreateThread there. The
+  music idea was wrong for the bench: the sound is off there (DirectSoundCreate fails).
 - **2026-11-24, MGameD3D 0x10018ed0 native** (owner; sr2-patcher's texture scan, a pixel's channels,
   ~20 000 calls in a slow frame where a texture is made mid-race): texscan.c, 162 of 500. Check 0
   differ over 26.9 M calls, fast = cn_* (traces/tsc_*, tsf_*). NEON: only in its caller 0x10018d82
