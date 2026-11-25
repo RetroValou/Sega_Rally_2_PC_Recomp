@@ -728,7 +728,7 @@ static double course_lod_scale(void)
 #ifdef SR2_FAST_INACCURACY
     static int pct = -1;
     if (pct < 0) {
-        pct = hal_option("course_lod", SR2_ENH(100, 150));
+        pct = hal_option("course_lod", SR2_ENH(100, 200));
         pct = pct < 1 ? 1 : pct;
         fprintf(stderr, "[hle] the course's detailed sections up to %d %% of the game's distance (course_lod)\n", pct);
     }

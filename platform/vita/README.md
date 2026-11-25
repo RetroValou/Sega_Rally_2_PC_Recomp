@@ -60,11 +60,11 @@ option of `options.txt`, which wins over the build's default:
 | `mip_bias` | -10 | -15 | the mipmaps' bias in tenths: lower is sharper far away (owner, 2026-11-13: the far road looked blurred), a little more shimmer on fine patterns |
 | `msaa` | 0 | 4 | the display's 4x multisampling: smooth edges |
 | `aniso` | 0 | 1 | anisotropic filtering: the road and walls sharp at a grazing angle (🔶 the sceGxm filter value, platform/vita/system/hal_vita.c `gl_host_tex_aniso`, not yet checked on the console) |
-| `draw_far` | 100 | 130 | the scenery drawn to 130 % of the game's distances, the course's sections and their detail pieces too (since 2026-11-22; the game's fog still applies); not 100, the game's state differs from the game's (docs/game/hle/exe/course.md « draw_far ») |
-| `lod_far` | 100 | 150 | the cars' detailed models to 150 % of the game's distances |
-| `view_far` | 100 | 130 | the cars the game hides far away drawn to 130 % of its threshold |
+| `draw_far` | 100 | 200 | the scenery drawn to 200 % of the game's distances, the course's sections and their detail pieces too (since 2026-11-22; the game's fog still applies); not 100, the game's state differs from the game's (docs/game/hle/exe/course.md « draw_far ») |
+| `lod_far` | 100 | 200 | the cars' detailed models to 200 % of the game's distances |
+| `view_far` | 100 | 200 | the cars the game hides far away drawn to 200 % of its threshold |
 | `obj_view` | 0 | 1 | « Increase object view »: what the game hides near the camera though still in the picture is drawn (the scene list's quads with a vertex behind the camera; the cars passed and their lamps, no longer hidden for the logic either: the state may differ from the game's; docs/game/hle/exe/visibility.md « obj_view ») |
-| `course_lod` | 100 | 150 | the course's sections keep their detailed models to 150 % of the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
+| `course_lod` | 100 | 200 | the course's sections keep their detailed models to 200 % of the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
 
 **The release asks at start (2026-11-20, owner):** a screen before the game (ImGui, ui.cpp;
 platform/vita/screens/graphics.c) offers « Enhanced » (first, the default), « Classic » and « Enhanced
@@ -84,7 +84,7 @@ down slowly, -0.05 after 60 frames under 13.5 ms, 15 frames apart; options.txt `
 default since 2026-11-21 (owner: faster changes), multiplies the lowering's notches by r and divides
 its wait by r: +0.1 as often as every frame; the way back up unchanged (owner); between 13.5 and
 15.5 ms the detail holds),
-(defaults, owner 2026-11-20: draw_far and view_far 130 %, course_lod and lod_far 150 %, set by tens) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
+(defaults, owner 2026-11-25: all four at 200 %, set by tens; 2026-11-20 to 11-25: draw_far and view_far 130 %, course_lod and lod_far 150 %) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
 0-0.5, draw_far over 0.25-0.85, lod_far over 0.6-1, each from its value down to draw_min (it may go
 below the game's own). Picture only: champ10_1's trace equal with all three moving (PC, enhanced,
 2026-11-20). Off: one test a frame. The start screen shows no help text (owner) but « Triangle: reset to defaults » under « Enhanced options »'s title, its font at 72 %.

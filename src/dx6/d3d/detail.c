@@ -12,7 +12,7 @@ static float far_cur = -1.0f;           /* the adaptive distance's factor now (f
 static float far_k_max(void)
 {
     if (far_max < 0.0f) {
-        const int pct = hal_option("draw_far", SR2_ENH(100, 130));
+        const int pct = hal_option("draw_far", SR2_ENH(100, 200));
         far_max = pct > 100 ? (float)pct / 100.0f : 1.0f;
         far_cur = far_max;
         if (far_max != 1.0f)
@@ -63,7 +63,7 @@ static void lod_init(void)
 {
     if (course_max >= 0.0f)
         return;
-    int c = hal_option("course_lod", SR2_ENH(100, 150)), l = hal_option("lod_far", SR2_ENH(100, 150));
+    int c = hal_option("course_lod", SR2_ENH(100, 200)), l = hal_option("lod_far", SR2_ENH(100, 200));
     course_max = course_cur = (float)(c < 1 ? 1 : c) / 100.0f;
     car_max = car_cur = (float)(l < 1 ? 100 : l) / 100.0f;
     const int m = hal_option("draw_min", 80);

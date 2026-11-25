@@ -60,6 +60,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   The rest of 0x10003f90 is DirectDraw calls (timed apart as imports): nothing more to take there.
 - **2026-11-25, grid_pass2's fold** (owner: « oui »): exe 0x4547b0's items but the last write only
   their result (grid.md « The fold »); check champ10_1 5 944 calls 0 differ; fast traces = cn_*.
+- **2026-11-25, Enhanced defaults at 200 %** (owner): draw_far, course_lod, lod_far, view_far default
+  to 200 % in Enhanced (the start screen's table, platform/vita/screens/graphics.c, and the
+  --enhanced builds' SR2_ENH defaults); Classic and every PC test unchanged (100 %). A graphics.txt
+  already on the card keeps its values.
 - **2026-11-25, the freeze kept at a texture swap** (owner, point 1 after run111): the « texture made
   mid-race » frames are each race's finish (14 textures released, 3 made, 600-1 900 frozen copies
   dropped). fz_reset (src/dx6/d3d/freeze.c) keeps them when the course words are unchanged and
