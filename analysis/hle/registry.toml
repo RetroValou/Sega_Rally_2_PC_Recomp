@@ -674,7 +674,7 @@ kernel   = ""
 core     = 0
 core_why = "calls lifted code (the devices' methods)"
 declines = ""
-check    = "champ10_1 5 941 calls: 0 differ (2026-11-06)"
+check    = "champ10_1 5 941 calls: 0 differ (2026-11-06); with the fold (items but the last: their result only): champ10_1 5 944 calls, 0 differ (2026-11-25, traces/c16_champ10_1), GAMEHLE=1 traces and shots = cn_* (traces/f16_*)"
 weight   = "champ10_1 run2: 1.2 ms of 0x454360 a frame, steps 16000-22999"
 gain     = ""
 
@@ -2961,3 +2961,46 @@ declines = "its return slot not the lifted call's"
 check    = "arcade 6 187 878, arcade_v2 9 019 630, SALU 3 020 656, champ10_1 8 645 041 calls: 0 differ (2026-11-24, traces/tsc_*); GAMEHLE=1 traces and shots identical to cn_* on probe, menus, arcade, arcade_v2, SALU, champ10_1, gate 1 24/24 (traces/tsf_*)"
 weight   = "console run107 slow frames: 19 863 calls, 2.14 ms own a slow frame (the probe's cost inside)"
 gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10005120"
+va       = 0x10005120
+module   = "MGameD3D"
+origin   = "patcher"
+file     = "MGameD3D/wide2d.c"
+spec     = "MGameD3D/wide2d.md"
+name     = ""
+what     = "the quad draw with sr2-patcher's wide2d in front: the 2D quad's width tallied, the quad copied and scaled to the buffer (centred, or stretched across), then DrawPrimitive"
+inlines  = ["0x10017c94", "0x10017d69", "0x10017de9", "0x1001740b", "0x1001798a", "0x10017e68", "0x1001727a", "0x10018700", "0x10005126"]
+kernel   = ""
+core     = 0
+core_why = "the draw itself is called from it, and its callers read the draw's counters"
+declines = "its return slot not the lifted call's; a .bg picture pending; the trace on; the bar's own draw; a quad at one edge only (extend); a centred quad while the race HUD flag is set (anchor)"
+check    = "arcade 64 632, SALU 71 427, champ10_1 414 124 calls at 640x480 and champ10_1 424 524 at 1280x720 (the scaled path, scenarios/study/champ10_1_1280x720): 0 differ (2026-11-25, traces/w2c_*)"
+weight   = "console run75 podium: 166 quads a frame, 1.77 ms a frame (0x10005120 0.82, 0x10005126 0.24, find 0.19, tally 0.19, extend 0.17, bbox 0.08)"
+gain     = ""
+
+[[routine]]
+key      = "MGameD3D_10018d82"
+va       = 0x10018d82
+module   = "MGameD3D"
+origin   = "patcher"
+file     = "MGameD3D/texscan.c"
+spec     = "MGameD3D/texscan.md"
+name     = ""
+what     = "sr2-patcher's texture scan: a new texture's kind (opaque picture, mostly dark, or neither) from its pixels, then the texture create's rest (BASE+0x4129) as the lift's tail"
+inlines  = ["0x1001740b", "0x10018ed0", "0x10018f27", "0x100181e2"]
+kernel   = ""
+core     = 0
+core_why = "the create's rest runs right after it, on the game's thread"
+declines = "the trace on; in check builds always (compared at 0x10004129, the create's rest cannot run twice)"
+check    = "checked at 0x10004129 (the create's rest): arcade, arcade_v2, champ10_1 at least 256 textures each, SALU 64: 0 differ (2026-11-25, traces/c16_*); the relifted exact build = the oracle's baselines on probe, menus, arcade, SALU, champ10_1, gate 1 (traces/ex16_*); GAMEHLE=1 traces and shots = cn_* on the six scenarios, gate 1 (traces/f16_*)"
+weight   = "console run107 slow frames: 0x10003f90's own 4.49 ms (the lifted scan inside it) with 0x10018ed0's 2.14 ms, a frame where a texture is made"
+gain     = ""
+
+[[outside]]
+key      = "MGameD3D_10004129"
+va       = 0x10004129
+module   = "MGameD3D"
+file     = "MGameD3D/texscan.c"
+why      = "the texture create's rest after sr2-patcher's scan: in check builds only, where 0x10018d82's native result is compared with the lifted one (ts_rest_check, always declines); not a Game HLE routine"

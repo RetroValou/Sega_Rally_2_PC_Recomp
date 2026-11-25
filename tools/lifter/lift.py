@@ -68,6 +68,9 @@ def main() -> int:
         extra += ["--seed-functions", str(seeds)]
     if catalog.exists():
         extra += ["--tail-call-starts", str(catalog)]
+    tails = ana / "tail_starts.txt"            # jump-entered continuations made tail calls (2026-11-25)
+    if tails.exists():
+        extra += ["--tail-call-starts", str(tails)]
     patch_sites = ana / "patch_sites.txt"      # immediates the port writes at run time (PCR-40)
     if patch_sites.exists():
         extra += ["--patch-sites", str(patch_sites)]

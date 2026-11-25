@@ -1,0 +1,4 @@
+# champ10_1 at 1280x720 (2026-11-25): sr2-patcher's wide2d scales the 2D (at 640x480 its path is
+# skipped), for GAMEHLE=check of MGameD3D 0x10005120 (docs/game/hle/MGameD3D/wide2d.md)
+#!put games/Replays/SR2_CFG_1280x720.CFG SR2.CFG
+include ../champ10_1.txt

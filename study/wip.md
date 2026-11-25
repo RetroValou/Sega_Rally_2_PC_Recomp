@@ -192,14 +192,11 @@ lit items, the default.
 against the baseline probe bench of champ10_1.
 
 
-## Podium wide2d quad path as Game HLE (owner, 2026-11-20 night; code 2026-11-25)
+## The mid-race slow frames (owner, 2026-11-25)
 
-Read: extern/sr2-patcher/asm/wide2d.asm (MIT) and the patched MGameD3D's .sr2 bytes (capstone,
-build/w2d/w2ddis.py): the object at BASE+0x17040, its fields confirmed on the bytes (bar 0x1f4c, sc
-0x1f50, edges 0x1f54, bx0..bw 0x1f80-0x1f90, inbar 0x1f9c, hud 0x1f38, sizes 0x2288, nsizes 0x2408,
-copy 0x2590; the asm's own layout guess gave sizes 0x227c: wrong). Shim src/hle/MGameD3D/wide2d.c
-hle_5120: plain path (640x480 or not 2D) and the scaled path centred (no edge, hud 0) or stretched
-(both edges); declines one edge (extend), centred in a HUD frame (anchor), bg pending, trace, inbar.
-Stack words left by tally's calls E-0x20..E-0x2c written; x87 3 deep. **Next:** build, GAMEHLE=check
-at 640x480 (arcade, SALU, champ10_1) and at 1280x720 (champ10_1 with SR2_CFG_1280x720 via #!put,
-the podium), the decline rate at the podium; then the spec page docs/game/hle/MGameD3D/wide2d.md.
+**For:** the 1-2 frames of 36-68 ms in each race (run110, performance-facts §4v). **Where it stands:**
+run111's package on the card (sr2_diag 4c16524c) writes hotframes.txt: each frame over 30 ms with
+its step, functions and imports. **Next:** read it for steps start+180 (1612, 6187, 11733, 16478) and
+11075 / 15897; if the music's open (MGAudio, music.asm, DirectSound) → the fill off the game's
+thread; if ReadFile/CreateFileA → the files read ahead at the race's load (exact).
+

@@ -19,6 +19,29 @@ test (three quarters of its pixels near black).
 **Cost** (console run107, its frames over 16.67 ms): 0x10018ed0 19 863 calls, 2.14 ms own a slow
 frame, the probe's own cost (35-130 ns a call) inside: textures made during a race.
 
+**Lifted inside the create** ✅ (generated MGameD3D lift, 2026-11-25): the jump 0x10017068 → 0x10018d82
+was a `goto` into a copy of the scan inside `sub_10003F90` (and a second copy in another function),
+so no HLE entry could take it: the probe counted it as 0x10003f90's own time. Since 2026-11-25,
+analysis/MGameD3D/tail_starts.txt makes that jump a tail call to `sub_10018D82` (the scan never
+comes back into the create's body: its only exit is `jmp edx` to BASE+0x4129, itself a function of
+the lift, called as a tail; no `ret` in 0x10018d82..0x10018ece, read on the patched bytes). The
+relift changed exactly those two lines.
+
+**Natively** (2026-11-25, owner: point 4 of the slow frames): src/hle/MGameD3D/texscan.c `hle_18d82`,
+from the read above and wide2d.asm's texload (MIT): the object's words +0x1fb0..+0x1fe0 and the kind
+at +0x2008 + 4 × the texture's number, the walk with 0x10018ed0 inlined, the 31 words zeroed at
+esp+0x20, the stack words (ebp, ebx, the calls' return slots, getbase's pushed BASE+0x17410 or the
+pushed edi, the last widening's return slot and green), eax 0, ecx 0, edi esp+0x9c, edx BASE+0x4129,
+the flags of 0x100181e2's `cmp` with the trace off; then BASE+0x4129 called as the lift's tail.
+Declines with the trace on. **Check**: the create's rest makes the texture's surfaces and cannot run
+twice, so in check builds the shim computes, keeps its result, puts memory back and declines; at
+0x10004129 (a check-only entry, registry [[outside]]) the lifted scan's machine is compared with it:
+registers, flags, the object's words, the kind, the stack words, the zeroed words. ✅ (2026-11-25,
+build linux_check16, traces/c16_*): arcade, arcade_v2, champ10_1 at least 256 textures each (the
+count is printed at powers of two), SALU 64: 0 differ. The relifted exact build equals the oracle's
+baselines on probe, menus, arcade, SALU, champ10_1, gate 1 24/24 (traces/ex16_*); the fast build's
+traces and shots equal cn_* on the six scenarios, gate 1 (traces/f16_*). The console's gain: run111.
+
 ## `MGameD3D:0x10018ed0` — a pixel's channels
 
 **Computes** ✅ (read on the lift, 2026-11-24): eax a 16-bit pixel, ebx the object, plain `ret`.

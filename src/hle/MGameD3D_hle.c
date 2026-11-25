@@ -10,6 +10,7 @@
 #include "MGameD3D/draw.c"     /* the routines (src/hle/README.md « Files ») */
 #include "MGameD3D/state.c"
 #include "MGameD3D/texscan.c"   /* sr2-patcher's texture scan (.sr2 section) */
+#include "MGameD3D/wide2d.c"    /* the quad draw with sr2-patcher's 2D scaling (.sr2 section) */
 
 static const hle_entry hle_table[] = {
     {0x10005170u, hle_5170, sub_10005170},
@@ -25,6 +26,11 @@ static const hle_entry hle_table[] = {
     {0x10004F00u, hle_4f00, sub_10004F00},
     {0x10005580u, hle_5580, sub_10005580},
     {0x10018ED0u, hle_18ed0, sub_10018ED0},
+    {0x10005120u, hle_5120, sub_10005120},
+    {0x10018D82u, hle_18d82, sub_10018D82},
+#ifdef SR2_GAME_HLE_CHECK
+    {0x10004129u, ts_rest_check, sub_10004129},   /* the scan's check point, check builds only */
+#endif
 };
 
 HLE_MOD_AT(d3d_any_at, sr2_hle_MGameD3D)

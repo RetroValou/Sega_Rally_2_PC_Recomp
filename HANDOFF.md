@@ -40,14 +40,34 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- On the card (d4114f7): sr2_diag.vpk 4083ef11 (classic bench). Its run110 read (2026-11-25).
+- On the card (2026-11-25, these commits): sr2_diag.vpk 4c16524c (--hotprobe --fast-inaccuracy --bench:
+  hp_mode 3, the real times and the profile in one run; hotframes.txt each frame over 30 ms alone).
+  Next run: run111, against run110 (build/vita_pkg_keep/sr2_diag_w2d_4c16524c.vpk).
 - **2026-11-25, run110** (the specular kinds, the clock skip, 0x10018ed0; performance-facts §4v;
   traces/vita_card_2026-11-25): traces equal to run109 over every step. Single-step frames 10.62 →
   **10.36 ms**, over 16.67 ms 384 → **195 (0.82 %)**: Riviera 2.12 → 1.01 %, podium 8.78 → 3.86 %
   (76 of 82 within +10 %). The 2-step frames 138 → 29 ms (two real steps). Over 20 ms: loading only.
-- **2026-11-25, wide2d's quad path as Game HLE started** (owner: part 2 during the run; 0x4547b0
-  asked: already Game HLE since 2026-11-06, grid.c): src/hle/MGameD3D/wide2d.c `hle_5120` written,
-  in the registry (163 of 500), not built nor checked yet (study/wip.md « Podium wide2d »).
+- **2026-11-25, wide2d's quad path native** (owner: the podium, part 2): MGameD3D 0x10005120
+  (wide2d.c, docs/game/hle/MGameD3D/wide2d.md): the plain draws and the centred or stretched quads;
+  declines one edge (extend), HUD frames (anchor), bg pending, trace, the bar. The object's fields read
+  on the patched bytes (the asm's own layout counted by hand gave the width table 12 bytes early).
+  Check 0 differ over 974 707 calls, 424 524 of them at 1280x720 (scenarios/study/champ10_1_1280x720:
+  the scaled path runs only off 640x480). How many podium quads it declines: the console's probe.
+- **2026-11-25, sr2-patcher's texture scan native** (owner: point 4 of the mid-race slow frames): the
+  lift had a copy of the scan (0x10018d82) inside the texture create 0x10003f90 (a goto: no HLE entry,
+  the probe's « 4.49 ms own » of 0x10003f90). analysis/MGameD3D/tail_starts.txt makes the jump a tail
+  call (2 lines of the lift changed; exact build = the oracle's baselines, gate 1, traces/ex16_*).
+  texscan.c hle_18d82: the walk natively, then the create's rest as the lift's tail. Checked at
+  0x10004129 (check builds only: the rest makes surfaces and cannot run twice): 0 differ.
+  The rest of 0x10003f90 is DirectDraw calls (timed apart as imports): nothing more to take there.
+- **2026-11-25, grid_pass2's fold** (owner: « oui »): exe 0x4547b0's items but the last write only
+  their result (grid.md « The fold »); check champ10_1 5 944 calls 0 differ; fast traces = cn_*.
+- **2026-11-25, the mid-race slow frames** (run110): two kinds. ~180 steps after each start (steps
+  1612, 6187, 11733, 16478: 47-68 ms, no texture, all in the gate): unknown, 🔶 the music track
+  opened at « GO » (music.asm fills a DirectSound buffer from the WAV); a texture made (11075,
+  15897: 36-62 ms). The probe's per-frame dump (hotprobe.c SR2HP_FRAME_DUMP_US, options.txt
+  hp_dump_ms, 30 by default) says which in run111. Then: the music off the game's thread, or the
+  files read ahead at the race's load (owner agreed to measure first).
 - **2026-11-24, MGameD3D 0x10018ed0 native** (owner; sr2-patcher's texture scan, a pixel's channels,
   ~20 000 calls in a slow frame where a texture is made mid-race): texscan.c, 162 of 500. Check 0
   differ over 26.9 M calls, fast = cn_* (traces/tsc_*, tsf_*). NEON: only in its caller 0x10018d82
