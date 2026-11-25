@@ -40,8 +40,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   on by default: the smooth catch-up; docs/issues.md « Corrections »), `GAMEHLE=1` / `check`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
-- On the card (d4114f7): sr2_diag.vpk 4083ef11 (classic bench: the specular kinds, the lockstep clock
-  skip, 0x10018ed0); options.txt as before the lit-skip bench. Next run: run110, against run109.
+- On the card (d4114f7): sr2_diag.vpk 4083ef11 (classic bench). Its run110 read (2026-11-25).
+- **2026-11-25, run110** (the specular kinds, the clock skip, 0x10018ed0; performance-facts §4v;
+  traces/vita_card_2026-11-25): traces equal to run109 over every step. Single-step frames 10.62 →
+  **10.36 ms**, over 16.67 ms 384 → **195 (0.82 %)**: Riviera 2.12 → 1.01 %, podium 8.78 → 3.86 %
+  (76 of 82 within +10 %). The 2-step frames 138 → 29 ms (two real steps). Over 20 ms: loading only.
+- **2026-11-25, wide2d's quad path as Game HLE started** (owner: part 2 during the run; 0x4547b0
+  asked: already Game HLE since 2026-11-06, grid.c): src/hle/MGameD3D/wide2d.c `hle_5120` written,
+  in the registry (163 of 500), not built nor checked yet (study/wip.md « Podium wide2d »).
 - **2026-11-24, MGameD3D 0x10018ed0 native** (owner; sr2-patcher's texture scan, a pixel's channels,
   ~20 000 calls in a slow frame where a texture is made mid-race): texscan.c, 162 of 500. Check 0
   differ over 26.9 M calls, fast = cn_* (traces/tsc_*, tsf_*). NEON: only in its caller 0x10018d82

@@ -192,9 +192,14 @@ lit items, the default.
 against the baseline probe bench of champ10_1.
 
 
-## Podium wide2d quad path as Game HLE (owner, 2026-11-20 night; stopped before code)
+## Podium wide2d quad path as Game HLE (owner, 2026-11-20 night; code 2026-11-25)
 
-Read only: extern/sr2-patcher/asm/wide2d.asm (MIT) draw/tally/bbox/find/anchor/extend; MGameD3D quad
-0x10005120 = jmp 0x10017040 (the blob, .sr2 at 0x10017000), resume 0x10005126 (DrawPrimitive +0x70,
-ret 8). Plan: native common case (centred, no edge, hud 0), decline on edges/bar/trace/bgpending/inbar.
-Next: the blob's variable offsets (nasm listing or the patched bytes), then the shim.
+Read: extern/sr2-patcher/asm/wide2d.asm (MIT) and the patched MGameD3D's .sr2 bytes (capstone,
+build/w2d/w2ddis.py): the object at BASE+0x17040, its fields confirmed on the bytes (bar 0x1f4c, sc
+0x1f50, edges 0x1f54, bx0..bw 0x1f80-0x1f90, inbar 0x1f9c, hud 0x1f38, sizes 0x2288, nsizes 0x2408,
+copy 0x2590; the asm's own layout guess gave sizes 0x227c: wrong). Shim src/hle/MGameD3D/wide2d.c
+hle_5120: plain path (640x480 or not 2D) and the scaled path centred (no edge, hud 0) or stretched
+(both edges); declines one edge (extend), centred in a HUD frame (anchor), bg pending, trace, inbar.
+Stack words left by tally's calls E-0x20..E-0x2c written; x87 3 deep. **Next:** build, GAMEHLE=check
+at 640x480 (arcade, SALU, champ10_1) and at 1280x720 (champ10_1 with SR2_CFG_1280x720 via #!put,
+the podium), the decline rate at the podium; then the spec page docs/game/hle/MGameD3D/wide2d.md.

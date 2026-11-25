@@ -1210,3 +1210,23 @@ runs stay valid: the same frames in each).
 | race starts | 1-3 frames each, 250-430 ms | loading: 27-62 textures uploaded, files read |
 | mid-race | 1-2 per race, 45-80 ms | a texture made (3 uploads, 393 KB) or files read: in the probe's slow frames ReadFile 11.4 ms, CreateFileA 5.6, LoadLibraryA 2.4, MGameD3D 0x10003f90 4.5, sr2-patcher's texture scan 0x10018ed0 2.1 (19 863 calls) 🔶 |
 | menus, between races | loading frames up to 1.7 s | the screens' DLLs, files and textures |
+
+## 4v. run110: the specular kinds, the clock skip and 0x10018ed0 on the console (2026-11-25) ✅
+
+sr2_diag.vpk 4083ef11 (d4114f7: the specular lighting kinds c890/c8b0 native and deferred, the
+lockstep clock skip, sr2-patcher's texture scan 0x10018ed0 native), classic bench, champ10_1,
+against run109 (traces/vita_card_2026-11-25/run110; `vita_bench.py diff`). **Traces equal over
+every step.** The 2-step frames (95, the same steps) now cost 28.7 ms in Riviera (gate 16.6),
+was 138.3: the clock skip works; they are two steps of the game, as in play. Single-step frames
+only (diag frames out):
+
+| | run109 | run110 |
+|---|--:|--:|
+| whole run | 10.62 ms, 384 over 16.67 (1.61 %) | **10.36 ms, 195 (0.82 %)** |
+| Riviera (16000-22000) | 12.05 ms, 122 (2.12 %) | 11.70 ms, 58 (1.01 %) |
+| podium (22000-) | 14.30 ms, 205 (8.78 %) | 14.12 ms, 90 (3.86 %) |
+
+−0.27 ms a frame (−2.5 %), the slow frames halved; the podium's left: 76 of 82 within +10 %
+(median 16.98 ms, just over the line). The gain is not split between the three changes (one run).
+The frames over 20 ms are the loading ones (race starts 1.6-1.9 s, a texture made mid-race
+20-60 ms), unchanged.
