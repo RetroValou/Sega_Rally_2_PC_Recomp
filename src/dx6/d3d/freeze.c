@@ -563,19 +563,44 @@ static int fa_noticed(uint32_t lo, uint32_t n)
 #define FA_LOG(...) do { if (fa_lines < FA_MAX) { fa_lines++; fprintf(stderr, __VA_ARGS__); } } while (0)
 #endif
 
+static int fz_log = -1;                         /* SR2_FZ_LOG */
 static void fz_reset(void)                       /* the game's thread: a stage load */
 {
     d3d_fade_flush_why(0, 0xFFFFFFFFu, 6);
     {                                           /* SR2_FZ_LOG (a study, 2026-11-25): each reset's frame
                                                    and cause (1 a texture made, 2 a texture released) */
-        static int on = -1;
-        if (on < 0)
-            on = getenv("SR2_FZ_LOG") != NULL;
-        if (on)
+        if (fz_log < 0)
+            fz_log = getenv("SR2_FZ_LOG") != NULL;
+        if (fz_log)
             fprintf(stderr, "[freeze] reset frame %u why %d copies %u\n", fz_frame, fz_reset_why, fz_next - 1);
     }
     if (fz_next == 1)
         return;
+    {   /* A texture swapped within a stage keeps the frozen scenery (2026-11-25, performance-facts §4w:
+         * at each race's finish 14 textures released and 3 made, 600-1 900 copies dropped and made
+         * again, ~17 ms of the console). Kept when the race block's course words ([0x50b108] + 0x54,
+         * + 0x58; the audit's fa_course) are those of the last reset and the frame has had fewer than
+         * 32 texture events; a stage load (dozens of textures, another course) or no race block
+         * resets as before. Exact for the vertices whatever the texture: a frozen copy is the game's
+         * vertices (a page freed since it was taken makes it new: fz_pages), never a texture. */
+        static uint32_t last_a = 0xFFFFFFFFu, last_b = 0xFFFFFFFFu, ev_frame, ev_n;
+        const uint32_t *rb = (const uint32_t *)hle_ptr(0x50B108u);
+        const uint32_t blk = rb ? *rb : 0;
+        const uint32_t *f = blk ? (const uint32_t *)hle_ptr(blk + 0x54u) : NULL;
+        const uint32_t a = f ? f[0] : 0xFFFFFFFFu, b = f ? f[1] : 0xFFFFFFFFu;
+        if (ev_frame != fz_frame)
+            ev_frame = fz_frame, ev_n = 0;
+        ev_n++;
+        static int keep = -1;                   /* option fz_keep_on_swap (1; 0 resets at every texture, as before) */
+        if (keep < 0)
+            keep = hal_option("fz_keep_on_swap", 1) != 0;
+        if (f && a == last_a && b == last_b && ev_n < 32 && keep) {
+            if (fz_log)
+                fprintf(stderr, "[freeze] kept frame %u (course %u/%u, event %u)\n", fz_frame, a, b, ev_n);
+            return;
+        }
+        last_a = a, last_b = b;
+    }
 #ifdef SR2_FREEZE_AUDIT
     {
         uint32_t ca, cb;

@@ -60,6 +60,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   The rest of 0x10003f90 is DirectDraw calls (timed apart as imports): nothing more to take there.
 - **2026-11-25, grid_pass2's fold** (owner: « oui »): exe 0x4547b0's items but the last write only
   their result (grid.md « The fold »); check champ10_1 5 944 calls 0 differ; fast traces = cn_*.
+- **2026-11-25, the freeze kept at a texture swap** (owner, point 1 after run111): the « texture made
+  mid-race » frames are each race's finish (14 textures released, 3 made, 600-1 900 frozen copies
+  dropped). fz_reset (src/dx6/d3d/freeze.c) keeps them when the course words are unchanged and
+  the frame has had < 32 texture events (option fz_keep_on_swap); stage loads reset as before.
+  Traces and shots = f16_* (k16_*), shots after each finish equal with the option 0/1 (fk0/fk1).
+  performance-facts §4w. To measure on the console.
 - **2026-11-25, scripts/prepare_game.py** (owner: a tool players use on their discs): one file, Python
   3.11+ stdlib: finds the discs, downloads sr2-patcher 0.9.1's two files at the pinned commit (the
   script and net/MGNetWk.dll, which its --install's default patches need) checked by SHA-256,

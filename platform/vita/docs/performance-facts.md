@@ -1262,3 +1262,12 @@ the probe's runs to compare are run107 (11.54 ms, 4.58 %) and run111. Corrected 
   (src/dx6/d3d.c d3d_surface_gone): hal_gfx_sync (a wait for the render thread), the freeze's tables
   cleared, every copy freed; the next frame (11076, 15898: 19-34 ms, render wait 7-24 ms) copies
   every mesh again.
+
+**The finish's swap kept (2026-11-25, option fz_keep_on_swap, 1 by default)**: SR2_FZ_LOG over champ10_1
+(traces/fzl_champ10_1, fzl2_champ10_1): 934 texture events; at each race's finish (frames 5501, 11052,
+15861, 21562) 14 releases then 3 made, the first dropping 595-1 938 frozen copies; a stage load 37-74
+events a frame. fz_reset now returns when the race block's course words are those of the last reset
+and the frame has had fewer than 32 texture events: the finishes keep their copies (« kept » lines);
+the stage loads reset at their 32nd event. PC: the six scenarios' traces and shots = f16_* (traces/k16_*,
+gate 1), and champ10_1 with shots right after each finish (scenarios/study/champ10_1_finish.txt) the
+same with the option 0 and 1 (traces/fk0_*, fk1_*). The console's gain: the next bench.
