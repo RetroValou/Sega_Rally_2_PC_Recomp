@@ -43,6 +43,7 @@ static void mul(const float *a, const float *b, float *r);
 static uint32_t presents;
 #ifdef SR2_FAST_INACCURACY
 static void fz_reset(void);              /* the frozen scenery forgotten (below) */
+static int fz_reset_why;                 /* its cause, for SR2_FZ_LOG */
 #endif
 
 static void identity(float *m)
@@ -465,7 +466,7 @@ void d3d_surface_gone(uint32_t s)
     pending_drop(s);
 #ifdef SR2_FAST_INACCURACY
     if (MEM32(s + S_HAL))
-        fz_reset();                             /* a texture released: the same */
+        fz_reset_why = 2, fz_reset();           /* a texture released: the same */
 #endif
     if (MEM32(s + S_HAL))
         hal_gfx_texture_free((int)MEM32(s + S_HAL));

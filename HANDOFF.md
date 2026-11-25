@@ -60,6 +60,20 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   The rest of 0x10003f90 is DirectDraw calls (timed apart as imports): nothing more to take there.
 - **2026-11-25, grid_pass2's fold** (owner: « oui »): exe 0x4547b0's items but the last write only
   their result (grid.md « The fold »); check champ10_1 5 944 calls 0 differ; fast traces = cn_*.
+- **2026-11-25, scripts/prepare_game.py** (owner: a tool players use on their discs): one file, Python
+  3.11+ stdlib: finds the discs, downloads sr2-patcher 0.9.1's two files at the pinned commit (the
+  script and net/MGNetWk.dll, which its --install's default patches need) checked by SHA-256,
+  installs, rips, patches (all but EXCLUDED), checks the MD5s (README.md « Your game files »).
+  patch_game.py now runs its steps with the project's clone and refuses to go on if its constants
+  differ from manifest/raw-comparison.toml and builds.toml. The owner's other European dump
+  (games/other_ISO, Redump .cue split tracks): the same 3 971 game files but the music's samples
+  (aligned differently, same sizes); fast16 traces and shots = f16_* on probe, menus, arcade, SALU
+  (traces/oth_*, tests/oracle/common.py SR2_GAME_DIR). Languages: French, German, Italian, Spanish
+  install the same game files (HELP/ and README.txt only); SR2_MSG.dll is the same in all; the
+  game is in English in every language (menus are pictures). Japanese: sr2-patcher 0.9.1 refuses
+  its files (OPTIONS.TXR sheet 4), left out. SR2_LANG (platform/common/shims.c; the Vita's options
+  lang 0-4) gives the game's GetUserDefaultLangID (exe 0x4272b0 → [config+0x60]): menus traces and
+  shots unchanged in fr, es, de, it (traces/l*_menus).
 - **2026-11-25, run111** (performance-facts §4w): the podium's 0x10005120 4.55 → 3.73 ms (33 quads a
   frame left lifted: one edge, extend), podium work 16.21 → 14.56 ms; the grid's fold 0.40 → 0.28 ms
   in Riviera; the scan 6.6 → 0.8 ms in the slow frames. The mid-race spikes: start + 2 (110-150 ms)

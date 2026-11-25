@@ -566,6 +566,14 @@ static int fa_noticed(uint32_t lo, uint32_t n)
 static void fz_reset(void)                       /* the game's thread: a stage load */
 {
     d3d_fade_flush_why(0, 0xFFFFFFFFu, 6);
+    {                                           /* SR2_FZ_LOG (a study, 2026-11-25): each reset's frame
+                                                   and cause (1 a texture made, 2 a texture released) */
+        static int on = -1;
+        if (on < 0)
+            on = getenv("SR2_FZ_LOG") != NULL;
+        if (on)
+            fprintf(stderr, "[freeze] reset frame %u why %d copies %u\n", fz_frame, fz_reset_why, fz_next - 1);
+    }
     if (fz_next == 1)
         return;
 #ifdef SR2_FREEZE_AUDIT

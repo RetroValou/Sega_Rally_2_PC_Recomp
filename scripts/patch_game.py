@@ -21,7 +21,11 @@ oracle runs them. It is made for the project, not for playing. Steps:
      test run's slot (tests/oracle/run.py).
 
 games/ISO is read-only for this project (rules.md #16): it is only read.
-sr2-patcher is fetched by scripts/download_patch.py if missing.
+sr2-patcher is fetched by scripts/download_patch.py if missing. Steps 1 to 4
+are scripts/prepare_game.py's, the standalone tool players use (one file,
+no project needed); this script runs them with the project's clone of the
+patcher, checks that prepare_game.py's constants still equal
+manifest/raw-comparison.toml and manifest/builds.toml, then does 5 and 6.
 
 Usage:
     scripts/patch_game.py [--force] [--lang English] [--dry-run]
@@ -41,6 +45,9 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+import prepare_game  # noqa: E402  (the standalone tool: discs, patcher steps, checks)
+from prepare_game import EXE, md5, disc_files, split_discs  # noqa: E402,F401
 SRC = ROOT / "games" / "ISO"
 DST = ROOT / "games" / "Raw_Comparison"
 PRISTINE = DST / ".pristine"
@@ -51,9 +58,8 @@ MANIFEST = ROOT / "manifest" / "raw-comparison.toml"
 BUILDS = ROOT / "manifest" / "builds.toml"
 HOOK_DIR = ROOT / "tests" / "oracle" / "hook"
 HOOK_DLL = ROOT / "build" / "hook" / "dinput.dll"
-EXE = "SEGA RALLY 2.exe"
 TARGET_MD5 = "51b3da97c3c73611d3516b65bb684cb5"   # European Pentium III exe
-LANGUAGES = ("English", "French", "German", "Italian", "Spanish", "Japanese")
+LANGUAGES = prepare_game.LANGUAGES
 # Written by the game itself; snapshot in .pristine/ and copied into every
 # test run's slot (tests/oracle/common.py prepare_slot).
 MUTABLE = ("SR2.CFG", "SR2.DSP", "SR2_SAVE.DAT", "MPDATA.DAT", "MPDATA.TMP")
@@ -88,42 +94,6 @@ def ensure_patcher(dry: bool) -> None:
         die(f"{PATCHER} still missing after the download.")
 
 
-def disc_files(src: Path) -> list[Path]:
-    """.cue and .iso files, data1.cab, and .bin files that have no .cue beside them."""
-    out = []
-    for p in sorted(q for q in src.rglob("*") if q.is_file()):
-        ext = p.suffix.lower()
-        if ext in (".cue", ".iso") or p.name.lower() == "data1.cab":
-            out.append(p)
-        elif ext == ".bin" and not any(c.suffix.lower() == ".cue" for c in p.parent.iterdir()):
-            out.append(p)
-    return out
-
-
-def has_audio(cue: Path) -> bool:
-    return re.search(r"^\s*TRACK\s+\d+\s+AUDIO", cue.read_text(errors="replace"),
-                     re.M | re.I) is not None
-
-
-def split_discs(discs: list[Path]) -> tuple[Path | None, Path | None]:
-    """(install disc, play disc) among the disc files found."""
-    play = next((d for d in discs if d.suffix.lower() == ".cue" and has_audio(d)), None)
-    rest = [d for d in discs if d != play]
-    rank = lambda d: (0 if d.name.lower() == "data1.cab" else
-                      1 if d.suffix.lower() == ".iso" else
-                      2 if d.suffix.lower() == ".cue" else 3)
-    return (min(rest, key=rank) if rest else None), play
-
-
-def python_exe() -> str:
-    venv_py = ROOT / "extern" / "venv" / "bin" / "python"
-    return str(venv_py if venv_py.exists() else sys.executable)
-
-
-def patcher(*args: str) -> list[str]:
-    return [python_exe(), str(PATCHER), *args]
-
-
 def manifest_keys() -> list[str]:
     """the patcher's keys: the ones listed, or (mode "all-but") every patch
     but the excluded ones, the patcher's leading minus"""
@@ -133,45 +103,28 @@ def manifest_keys() -> list[str]:
     return list(conf["patches"]) + ["-" + k for k in conf.get("excluded_forced", [])]
 
 
-def md5(path: Path) -> str:
-    h = hashlib.md5()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
 def verify(dst: Path) -> tuple[bool, bool]:
-    """(source build ok, patched target ok). The patched files are checked
-    against manifest/builds.toml; on a mismatch the measured MD5 is printed,
-    for the manifest update a deliberate change of the patch list needs."""
-    ok = True
-    exe, bak = dst / EXE, dst / (EXE + ".bak")
-    if not exe.exists():
-        print(f"  [--] {EXE} missing in {dst}")
-        return False, False
-    print(f"  [ok] {EXE}")
-    if bak.exists():
-        good = md5(bak) == TARGET_MD5
-        print(f"  [{'ok' if good else '--'}] {EXE}.bak MD5 "
-              f"{'= European Pentium III target' if good else 'differs from the European P3 target (another build?)'}")
-        ok &= good
-    else:
-        print("  [--] no .bak next to the exe: cannot confirm the original build")
-        ok = False
-    for rel in ("MUSASHI", "BINDATA", "music"):
-        present = (dst / rel).is_dir()
-        print(f"  [{'ok' if present else '--'}] {rel}/")
-        ok &= present
-    target_ok = True
-    target = tomllib.loads(BUILDS.read_text())["build"]["eu-p3"]["patched"]["md5"]
-    for rel, want in target.items():
-        got = md5(dst / rel) if (dst / rel).exists() else "missing"
-        good = got == want
-        print(f"  [{'ok' if good else '--'}] {rel} MD5 "
-              + ("= patched target" if good else f"{got}, target {want}"))
-        target_ok &= good
-    return ok, target_ok
+    """(source build ok, patched target ok): prepare_game.py's checks"""
+    return prepare_game.verify(dst)
+
+
+def same_as_manifests() -> None:
+    """prepare_game.py carries the target as constants (it runs without the project): they must
+    still be the manifests' (rules.md #18: the patch list and the hashes define the target)"""
+    conf = tomllib.loads(MANIFEST.read_text())
+    target = tomllib.loads(BUILDS.read_text())["build"]["eu-p3"]
+    bad = []
+    if conf.get("mode") != "all-but" or tuple(conf.get("excluded", {})) != prepare_game.EXCLUDED:
+        bad.append("the excluded patches")
+    if conf.get("patcher") != prepare_game.PATCHER_VERSION or target["patched"]["patcher"] != prepare_game.PATCHER_VERSION:
+        bad.append("the patcher's version")
+    if target["exe_md5"] != prepare_game.SOURCE_EXE_MD5 or TARGET_MD5 != prepare_game.SOURCE_EXE_MD5:
+        bad.append("the source exe's MD5")
+    if dict(target["patched"]["md5"]) != prepare_game.PATCHED_MD5:
+        bad.append("the patched files' MD5")
+    if bad:
+        die("scripts/prepare_game.py's constants differ from the manifests: " + ", ".join(bad)
+            + ". Update both together.", 5)
 
 
 def target_mismatch() -> None:
@@ -202,19 +155,6 @@ def snapshot(keys: list[str]) -> None:
         "exe_md5": md5(DST / EXE), "hook_md5": md5(HOOK_DLL)}, indent=1) + "\n")
 
 
-def run(cmd: list[str], dry: bool) -> None:
-    log("$ " + " ".join(shlex.quote(c) for c in cmd))
-    if dry:
-        return
-    out = subprocess.run(cmd, cwd=PATCHER_DIR, capture_output=True, text=True)
-    for line in out.stdout.splitlines():   # the per-file lines are many: keep the summary
-        if not re.search(r"backup written|back to stock|^install: .*files$|written, pad", line):
-            print("   " + line)
-    if out.returncode != 0:
-        print(out.stderr, file=sys.stderr)
-        die(f"sr2-patcher exited with code {out.returncode}. {DST} may be incomplete: re-run with --force.")
-
-
 def main() -> int:
     ap = argparse.ArgumentParser(description="Build games/Raw_Comparison from games/ISO.")
     ap.add_argument("--force", action="store_true", help="rebuild if games/Raw_Comparison exists")
@@ -230,6 +170,7 @@ def main() -> int:
         install_hook()
         return 0
 
+    same_as_manifests()
     ensure_ignored()
     if (DST / EXE).exists() and (PRISTINE / "build.json").exists() and not args.force:
         log(f"{DST.relative_to(ROOT)} already built (--force to rebuild); refreshing the hook.")
@@ -254,12 +195,14 @@ def main() -> int:
     if not args.dry_run:
         shutil.rmtree(DST, ignore_errors=True)
         DST.mkdir(parents=True)
-    run(patcher("--install", str(install), str(DST), args.lang), args.dry_run)
-    run(patcher("--rip", str(play), str(DST)), args.dry_run)
-    run(patcher("--patch", str(DST), *keys), args.dry_run)
+    steps = (("--install", str(install), str(DST), args.lang), ("--rip", str(play), str(DST)), ("--patch", str(DST), *keys))
     if args.dry_run:
+        for st in steps:
+            log("would run: sr2-patcher " + " ".join(st))
         log("dry run: nothing executed.")
         return 0
+    for st in steps:                            # prepare_game.py's steps, the project's clone of the patcher
+        prepare_game.run_patcher(PATCHER.resolve(), *st)
 
     log(f"verification of {DST.relative_to(ROOT)}:")
     source_ok, target_ok = verify(DST)

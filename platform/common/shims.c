@@ -4,6 +4,8 @@
  * one by one: a permissive bind stops at the first one called
  * (recomp_host_boot_permissive). */
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include "win32hle.h"
 
 #define LOG(...) fprintf(stderr, "[sr2 shim] " __VA_ARGS__)
@@ -54,7 +56,30 @@ static void k_TerminateThread(void)
     RET(1, 2);
 }
 
+/* kernel32: the user's language, which the game reads at each start (exe 0x4272b0, called from
+ * 0x427672: [config+0x60], its primary language 7..0x11 choosing the text: German 7, English 9,
+ * Spanish 0xa, French 0xc, Italian 0x10). SR2_LANG (en, fr, de, it, es; the PS Vita: options.txt
+ * lang) gives what a Windows set to that language answers; unset or unknown: US English, 0x0409,
+ * the oracle's (2026-11-25, owner: the game in the other languages). Every language installs the
+ * same game files (scripts/prepare_game.py: only HELP/ and README.txt differ). */
+static void k_GetUserDefaultLangID(void)
+{
+    static const struct { const char *k; uint32_t id; } langs[] = {
+        {"en", 0x0409u}, {"fr", 0x040Cu}, {"de", 0x0407u}, {"it", 0x0410u}, {"es", 0x040Au},
+    };
+    static int logged;
+    const char *e = getenv("SR2_LANG");
+    uint32_t id = 0x0409u;
+    for (unsigned i = 0; e && i < sizeof langs / sizeof langs[0]; i++)
+        if (!strcmp(e, langs[i].k))
+            id = langs[i].id;
+    if (!logged++)
+        LOG("GetUserDefaultLangID -> 0x%04x (SR2_LANG %s)\n", id, e ? e : "unset");
+    RET(id, 0);
+}
+
 static const win32hle_shim sr2_shims[] = {
+    { "GetUserDefaultLangID", k_GetUserDefaultLangID },
     { "TerminateThread", k_TerminateThread },
     { "DisableThreadLibraryCalls", k_DisableThreadLibraryCalls },
     { "dsound.dll#1", s_DirectSoundCreate },

@@ -19,7 +19,10 @@ __all__ = ["EXE", "HOOK_DIR", "HOOK_DLL", "MUTABLE", "md5", "ROOT", "GAMES", "RA
            "SLOTS", "slot_dir", "prepare_slot"]
 
 GAMES = ROOT / "games"
-RAW = GAMES / "Raw_Comparison"
+# SR2_GAME_DIR (a study, 2026-11-25): another game folder made by scripts/prepare_game.py (another
+# disc dump, another language), with its own .pristine/ (scripts/prepare_game.py --pristine); the
+# reference stays games/Raw_Comparison (rules.md #31)
+RAW = Path(os.environ["SR2_GAME_DIR"]).resolve() if os.environ.get("SR2_GAME_DIR") else GAMES / "Raw_Comparison"
 PRISTINE = RAW / ".pristine"            # the mutable files as built, restored before each run
 EXTERN = ROOT / "extern"
 WINE = EXTERN / "wine" / "bin" / "wine"

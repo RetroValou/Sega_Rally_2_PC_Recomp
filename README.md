@@ -36,6 +36,32 @@ natively on other platforms, Linux first, then consoles and handhelds
 **No game data is in this repository.** You need your own two discs; the
 project builds everything else from them, locally.
 
+## Your game files (for players)
+
+`scripts/prepare_game.py` turns your discs into the game folder the port runs. It is one file
+that needs only Python 3.11+: copy it anywhere, no need for the rest of this repository.
+
+```bash
+python3 prepare_game.py MY_DISCS/ SR2_GAME/       # MY_DISCS: disc 1 and disc 2 images
+python3 prepare_game.py --check SR2_GAME/         # check a folder made before
+```
+
+- **The European release only** (disc EI-1183-1): the port is a translation of its Pentium III
+  exe and DLLs as patched by sr2-patcher 0.9.1, and the script refuses anything else. Any dump
+  of it works: tested with two (an .iso + .cue/.bin pair, and a Redump .cue with split tracks):
+  the same game files, only the music's samples aligned differently.
+- **Disc 1** (install): an `.iso`, a `.cue`/`.bin`, or `data1.cab`. **Disc 2** (play): a `.cue`
+  with its audio tracks, for the music (`--no-music` without it).
+- It downloads sr2-patcher 0.9.1 (MIT) at its pinned commit, checks it by SHA-256, installs,
+  rips the music, applies the patches the port is built for, and checks every patched file's
+  MD5.
+- `--lang` (English, French, German, Italian, Spanish) changes only the HTML help and the
+  readme: the European PC game itself is in English in every language (checked 2026-11-25).
+  Japanese is not offered: sr2-patcher 0.9.1 refuses that install's files.
+
+Then: the PS Vita, the folder's contents into `ux0:data/sr2/`; Linux, the folder as the
+native build's game folder.
+
 ## Quick start (Linux)
 
 ```bash

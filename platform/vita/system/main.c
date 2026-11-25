@@ -177,6 +177,13 @@ int main(void)
         if (set > 0 && n != set)
             fprintf(stderr, "[sr2] hle_skip_set=%d: no such line in hle_skip.txt\n", set);
     }
+    {                                                   /* the game's language (options.txt lang: 0 English, 1 French,
+                                                           2 German, 3 Italian, 4 Spanish; platform/common/shims.c) */
+        static const char *const lang[] = {"en", "fr", "de", "it", "es"};
+        const int l = sr2_vita_option("lang", 0);
+        if (l > 0 && l < 5)
+            setenv("SR2_LANG", lang[l], 0);
+    }
     setenv("SR2HP_OUT", PORT_DIR "/hotprobe.txt", 0);    /* platform/common/hotprobe.c */
     setenv("SR2HP_SPIKE_REL", "6000", 0);               /* its slow frames: 6 ms over their neighbours */
     {                                                   /* each frame over hp_dump_ms written alone (options.txt;

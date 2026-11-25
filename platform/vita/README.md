@@ -176,7 +176,8 @@ never published.
 
 VitaShell to install the `.vpk`; `ur0:data/libshacccg.suprx` (vitaGL's shader
 compiler); the contents of `games/Raw_Comparison/` (the patched game, the
-recompilation target) copied to `ux0:data/sr2/`, `SEGA RALLY 2.exe` directly
+recompilation target), or of the folder `scripts/prepare_game.py` makes from your discs
+(README.md « Your game files »), copied to `ux0:data/sr2/`, `SEGA RALLY 2.exe` directly
 in it. The `*.bak` can be left out; `music/` (394 MB) must be there, or the
 `music` patch falls back to the CD (MCI: answered "no device", PCR-22, a path
 no test has run). The application writes `ux0:data/sr2/port/sr2.log` from its first
