@@ -157,6 +157,9 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    view_far alone 1 (traces/sp_enh, sp_enh_nolamps, sp_objview, sp_viewfar); classic = the night as the
    game. Proposed: no lamps for the hidden cars (obj_view's other parts and view_far's bodies kept).
    Also: the exact cause of the over-brightness (lamps added twice? at full reach?) not read yet.
+   **Done (owner: keep the lamps, only not on that course)**: course 16 (mode 3) leaves them out
+   (cardraw.c `cd_hidden_lamps_ok`, option `hidden_lamps_off`, 16 by default, -1 none): the 14 shots
+   at Enhanced equal the run without them (traces/sp_enh_fix). Other night courses not checked.
 2. **Popping left at 500 %** (put aside, course.md « What was left on the first course »): course_lod's
    swaps at 400-600 units; trees the owner saw at ~37 s on the first course; next a recorded run replayed.
 3. **The adaptive detail**: run116 enhanced, a notch per 8 calm frames since 32ee505; a bench of it

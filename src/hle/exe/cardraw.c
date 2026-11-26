@@ -56,6 +56,29 @@ static int cd_view_far(void)
 #endif
 }
 
+/* The hidden cars' lamps (obj_view's cd_lamps, view_far's cd_draw_far) left out on the courses where
+ * they over-light the night (owner, 2026-11-26: the special course of the complete save, 16 cars' lamps
+ * on the player's car and the ground; tests/oracle/scenarios/study/special.txt). The course: the race
+ * block's +0x54 (as 0x485210 takes it). Logged at each new course. */
+static int cd_hidden_lamps_ok(void)
+{
+#ifndef SR2_GAME_HLE_CHECK
+    static uint32_t last = 0xFFFFFFFFu;
+    const uint32_t k = MEM32(MEM32(G_RACE_BLOCK) + 0x54u), mode = MEM32(MEM32(G_RACE_BLOCK) + 0x38u);
+    static int skip = -2;
+    if (skip == -2)
+        skip = hal_option("hidden_lamps_off", 16);   /* the course left out; -1 none */
+    if (k != last) {
+        last = k;
+        fprintf(stderr, "[hle] exe 0x44c430: course %u (mode %u)%s\n", k, mode,
+                (int)k == skip ? ": the hidden cars' lamps left out (hidden_lamps_off)" : "");
+    }
+    return (int)k != skip;
+#else
+    return 1;
+#endif
+}
+
 static int cd_lod_bias(void)
 {
 #ifndef SR2_GAME_HLE_CHECK
@@ -287,7 +310,7 @@ static int hle_44c430(void)
             hle_touch(self + 0x174, 4);
             MEM32(self + 0x174) = 2;
             const int vf = cd_view_far();
-            if (vf != 100 && d <= cd_view_threshold() * vf / 100.0)
+            if (vf != 100 && d <= cd_view_threshold() * vf / 100.0 && cd_hidden_lamps_ok())
                 cd_draw_far(S, self, d);
             goto ret;
         }
@@ -326,7 +349,7 @@ static int hle_44c430(void)
             if (hidden) {
                 hle_touch(self + 0x174, 4);
                 MEM32(self + 0x174) = 2;
-                if (obj_view_on())
+                if (obj_view_on() && cd_hidden_lamps_ok())
                     cd_lamps(S, self, d);
                 goto ret;
             }

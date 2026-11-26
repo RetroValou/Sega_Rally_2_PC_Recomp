@@ -50,7 +50,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
 - **2026-11-26, the special course's lighting in Enhanced** (owner's recording, study/special.txt): the hidden
-  cars' lamps (obj_view's cd_lamps, view_far) over-light the night course; TODO « owner requests
+  cars' lamps (obj_view's cd_lamps, view_far) over-light the night course; left out on course 16 only
+  (`hidden_lamps_off`, owner): Enhanced shots there = without them (traces/sp_enh_fix). TODO « owner requests
   (2026-11-26) » 1. run.py --record now honours --target recomp (it forced the original). The card's bench
   is the special course (champ10_1's saved in traces/vita_card_2026-11-26/bench_champ10_1_backup); the
   card's save is SR2_SAVE_ALL (the earlier one there too).
