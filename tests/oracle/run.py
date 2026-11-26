@@ -454,7 +454,8 @@ def main() -> int:
         args.scenario = args.scenario or ROOT / "tests" / "oracle" / "scenarios" / "record_base.txt"
         args.out = args.out or TRACES / "record" / args.record
         args.stall = args.timeout = 6 * 3600     # the player pauses, menus wait
-        args.target = "original"
+        # the original unless --target recomp was asked (its help says the native build plays then;
+        # the line forced the original, 2026-11-26)
     scenario = args.scenario.resolve()
     require(scenario, "scenario file")
     masked = scenario_masked(scenario)

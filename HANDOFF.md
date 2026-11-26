@@ -49,6 +49,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, the special course's lighting in Enhanced** (owner's recording, study/special.txt): the hidden
+  cars' lamps (obj_view's cd_lamps, view_far) over-light the night course; TODO « owner requests
+  (2026-11-26) » 1. run.py --record now honours --target recomp (it forced the original). The card's bench
+  is the special course (champ10_1's saved in traces/vita_card_2026-11-26/bench_champ10_1_backup); the
+  card's save is SR2_SAVE_ALL (the earlier one there too).
 - **2026-11-26, run116 (enhanced bench, 500 %)**: 11.74 ms, 1.0 % over 16.67 (performance-facts §4z2); the
   adaptive detail's pressure high on isolated spikes: its way back up now a notch per 8 calm frames, 5 apart
   (owner). Simulated on run116: scenery at 100 % or less 13 → 5.4 % of frames 🔶.

@@ -148,6 +148,28 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 6. The rest of « Ideas »: the clocks per load, the frozen copies' raw bytes freed (the keyboard and
    the classic / enhanced choice: done, below).
 
+## NEXT — owner requests (2026-11-26)
+
+1. **Night special course over-lit in Enhanced** (found 2026-11-26, the owner's recording
+   tests/oracle/scenarios/study/special.txt, complete save): the cars the game hides keep their lamps
+   (cardraw.c `cd_lamps` under obj_view, and the view_far path), and on that night course with 16 cars
+   they over-light the player's car and the ground. PC shots: obj_view alone changes 13 of 14 shots,
+   view_far alone 1 (traces/sp_enh, sp_enh_nolamps, sp_objview, sp_viewfar); classic = the night as the
+   game. Proposed: no lamps for the hidden cars (obj_view's other parts and view_far's bodies kept).
+   Also: the exact cause of the over-brightness (lamps added twice? at full reach?) not read yet.
+2. **Popping left at 500 %** (put aside, course.md « What was left on the first course »): course_lod's
+   swaps at 400-600 units; trees the owner saw at ~37 s on the first course; next a recorded run replayed.
+3. **The adaptive detail**: run116 enhanced, a notch per 8 calm frames since 32ee505; a bench of it
+   (frames over 16.67 ms and the scenery's mean factor); the « 3 of 8 frames » rule simulated, not built.
+4. **The loads**: point 3 of study/wip.md « Loading on the Vita » (the prefetch on core 2); PCR-47 gave
+   −1 to −3 % (run115): ReadFile's bytes and LoadLibraryA are what is left.
+5. **Enhanced hotprobe** (build/vita_pkg_keep/sr2_diag_enh_hotprobe_32ee505.vpk, not yet on the card):
+   Riviera's slow frames (core 0 draw 12 ms, core 1 14.4 ms busy, lit meshes ×2); the lit meshes'
+   freeze: why each is not frozen (the SCENETAG study build, platform/linux/Makefile).
+6. **The podium's remaining routines as Game HLE** (paused, study/wip.md « Podium's remaining routines »).
+7. **The championship's left/right sign** that keeps appearing: the owner's description awaited;
+   the sign's timing read (exe 0x4310c0 ff.: a voice queue, the next sign at the next voice's start).
+
 ## NEXT — owner requests (2026-11-20 evening)
 
 1. ~~The « online » menu entry~~ **done** (2026-11-21): MODE SELECT's MULTI-PLAYER built the lobby (screen
