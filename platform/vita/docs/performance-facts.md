@@ -1326,3 +1326,15 @@ run111 and run115, under 100 ms in run114 ❓): the four 1.7 s screens 1 690 / 1
 / 341 ms (within ±8 %). PCR-47 cut the path lookups (CreateFileA was ~4 % of a 1.7 s screen, run111);
 what is left there is ReadFile (~62 %: the bytes themselves) and LoadLibraryA: the prefetch (study/wip.md
 « Loading on the Vita », point 3) is what could shorten them.
+
+## 4z2. run116: the enhanced bench at 500 % (2026-11-26) ✅ / 🔶
+
+sr2_diag_enh 257b2720 (= 027a9b4 + PCR-47), graphics.txt all four at 500 %, the adaptive detail on;
+traces/vita_card_2026-11-26/run116, sr2_run116.log, graphics_run116.txt. 11.74 ms a frame, 1.0 % over
+16.67 ms, 0.65 % over 20 (run115, classic: 10.05, 0.9 %); draws a frame by race 224 / 170 / 195 / 194
+against 186 / 129 / 99 / 167, draw_us +14 to +60 %. (run112 was not an enhanced measurement: its draws
+are the classic's.) The adaptive detail: 14 loads reset it; its 5 s log lines at pressure 0.85 or more
+in 38 of 79. 690 frames over 15.5 ms of work (2.8 %), 142 of them alone within ±8 frames; a notch up
+for each, back down after 20 calm frames: a simulation on the run's frame totals (the work's proxy)
+gives a mean pressure 0.44 and the scenery at 100 % or less in 13 % of the frames; with the way back
+up after 8 calm frames, 5 apart (owner: faster), 0.16 and 5.4 % 🔶 (to measure: frames over 16.67 ms).

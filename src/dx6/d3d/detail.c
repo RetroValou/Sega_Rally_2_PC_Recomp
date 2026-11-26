@@ -54,8 +54,9 @@ int d3d_sections_test;                  /* a section walk's sphere test is runni
  * added to d3d_idle_us; it includes a wait for the render thread, so a core 1 at its limit counts.
  * One pressure p in [0, 1]: up fast when a frame's work passed 15.5 ms (0.05, one more 0.05 a ms
  * past it, at most 0.2; 3 frames apart at least: owner, « avoid a big spike »), down (0.05 after
- * 20 frames under 14.5 ms, 10 frames apart at least; until 2026-11-26 60 frames under 13.5 ms, 15
- * apart: owner, « a faster way back up »); options adapt_rate r (2 by default since
+ * 8 frames under 14.5 ms, 5 frames apart at least: from the floor to full detail in ~160 frames, 2.7 s;
+ * owner, 2026-11-26, twice « a faster way back up »: 60 frames under 13.5 ms and 15 apart, then 20
+ * and 10); options adapt_rate r (2 by default since
  * 2026-11-21) multiplies the lowering's notches by r and divides its wait by r; the way back up
  * stays slow (owner). Between 14.5 and 15.5 ms nothing moves: the detail holds where it is. Each setting goes from its value (the
  * Enhanced options) to the floor over its own part of p, the least visible for the most geometry
@@ -100,7 +101,7 @@ static void far_adapt(void)
 {
     static int on = -1;
     static float p;
-    static unsigned since, calm, gap_up = 3, gap_down = 10, calm_n = 20;
+    static unsigned since, calm, gap_up = 3, gap_down = 5, calm_n = 8;
     static float step = 0.05f;
     static uint64_t last;
     if (on < 0) {
