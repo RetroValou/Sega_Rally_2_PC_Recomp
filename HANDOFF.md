@@ -49,7 +49,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
-- **2026-11-26, Vita packages of 87bbb45** (the wide walk), to copy: sr2_diag.vpk c13acc8e (probe, bench),
+- **2026-11-26, Vita packages of 87bbb45** (the wide walk), on the card (copied, md5 checked): sr2_diag.vpk c13acc8e (probe, bench),
   sr2_diag_enh.vpk ae9efee9 (probe, Enhanced, bench), sr2.vpk a371cd9a (release); build/vita_pkg_keep/*_87bbb45_*.
 - **2026-11-26, a global fog colour tested** (owner's question; course.md « A global change of the
   fog's colour »): scaling or offsetting the fog's colour only moves it away from the sky beside the
