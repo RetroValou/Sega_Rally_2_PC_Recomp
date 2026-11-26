@@ -1306,3 +1306,23 @@ sr2_run114.log. **Traces equal over every step**; the work counters equal race b
 The same work in +0.2 ms of draw: the code's placement 🔶 (the code between the two changed size:
 secwalk.c, course.c, detail.c; layout/order.ld of 2026-11-23 not regenerated; §4r: placement alone
 moves times by 0.1-0.2 ms). Not a cost of the changes, which are off in this bench.
+
+## 4z. run115: PCR-47 (the directory listings kept, read-ahead) and the walk's depth (2026-11-26) ✅ / 🔶
+
+sr2_diag.vpk d5cd0258 (5408882 + the walk's depth and zones from draw_far as set, = 027a9b4), classic
+bench champ10_1; traces/vita_card_2026-11-26/run115, sr2_run115.log. Traces equal to run114 over every
+step, the work counters equal.
+
+| | run113 | run114 | run115 |
+|---|--:|--:|--:|
+| whole run | 10.41 ms, 1.1 % | 10.43 ms, 1.5 % | **10.05 ms, 0.9 %** over 16.67 |
+| races 1-4 draw_us | 7087, 5085, 5699, 8172 | 7323, 5299, 5876, 8392 | 7051, 5059, 5686, 8122 |
+
+The race frames' −0.38 ms against run114 are not these changes (none runs in a classic race frame:
+draw_far 100, the files read at the loads only): run114 was the slow one, placement 🔶 (§4y).
+**The loads** (frames over 100 ms, the same 21 in both plus step 413's 1.1 s screen, present in
+run111 and run115, under 100 ms in run114 ❓): the four 1.7 s screens 1 690 / 1 712 / 1 690 / 1 688 →
+1 660 / 1 678 / 1 668 / 1 634 ms (−1 to −3 %), the race starts 425 / 323 / 270 / 330 → 415 / 349 / 272
+/ 341 ms (within ±8 %). PCR-47 cut the path lookups (CreateFileA was ~4 % of a 1.7 s screen, run111);
+what is left there is ReadFile (~62 %: the bytes themselves) and LoadLibraryA: the prefetch (study/wip.md
+« Loading on the Vita », point 3) is what could shorten them.
