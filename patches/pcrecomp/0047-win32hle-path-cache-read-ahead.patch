@@ -1,0 +1,367 @@
+--- a/runtime/win32hle/hle_path.c
++++ b/runtime/win32hle/hle_path.c
+@@ -39,10 +39,122 @@
+     return i == 'z' - 'a' ? "" : NULL;          /* Z: is the host's root */
+ }
+ 
++/* ---- PCR-47: each directory read once ----
++ *
++ * A component not spelled as on disk cost a read of its whole directory, and
++ * every component a stat, at each open: on the PS Vita's memory card each of
++ * those calls is slow (the game opens ~1 250 files to its fourth race, ~580 of
++ * them in another case than the disk's). A directory's names are read once and
++ * kept; a lookup is then a search in memory, the name found as spelled first,
++ * else without case (the order readdir gave, as before). A name not in a kept
++ * listing falls back to the old way (stat, then the directory read again, and
++ * the listing renewed): a file made by another program meanwhile is still
++ * found. Every change a guest makes through win32hle (a file created, deleted,
++ * renamed, a directory made or removed) forgets them all (hle_path_cache_flush);
++ * a host that changes the game's folder behind the guest's back calls it too. */
++#include <pthread.h>
++#define DC_SLOTS 512
++typedef struct { char *dir; char **names; int n; } dir_list;
++static dir_list g_dc[DC_SLOTS];
++static int g_dc_used;
++static pthread_mutex_t g_dc_lock = PTHREAD_MUTEX_INITIALIZER;
++static int g_dc_off = -1;
++
++static int dc_off(void) {
++    if (g_dc_off < 0) { const char *e = getenv("HLE_PATH_CACHE"); g_dc_off = e && *e == '0'; }
++    return g_dc_off;
++}
++static void dc_free_all(void) {
++    for (int i = 0; i < DC_SLOTS; i++) {
++        if (!g_dc[i].dir) continue;
++        for (int k = 0; k < g_dc[i].n; k++) free(g_dc[i].names[k]);
++        free(g_dc[i].names); free(g_dc[i].dir);
++        g_dc[i].dir = NULL, g_dc[i].names = NULL, g_dc[i].n = 0;
++    }
++    g_dc_used = 0;
++}
++void hle_path_cache_flush(void) {
++    pthread_mutex_lock(&g_dc_lock);
++    dc_free_all();
++    pthread_mutex_unlock(&g_dc_lock);
++}
++static unsigned dc_hash(const char *d) {
++    unsigned h = 2166136261u;
++    for (; *d; d++) h = (h ^ (unsigned char)*d) * 16777619u;
++    return h;
++}
++/* the slot holding dir's listing, read now when it is not kept; NULL when it cannot be read.
++ * renew: read it again even when kept. Under g_dc_lock. */
++static dir_list *dc_get(const char *dir, int renew) {
++    unsigned i = dc_hash(dir) % DC_SLOTS;
++    for (int probe = 0; probe < DC_SLOTS; probe++, i = (i + 1) % DC_SLOTS) {
++        if (!g_dc[i].dir) break;
++        if (!strcmp(g_dc[i].dir, dir)) {
++            if (!renew) return &g_dc[i];
++            for (int k = 0; k < g_dc[i].n; k++) free(g_dc[i].names[k]);
++            free(g_dc[i].names), g_dc[i].names = NULL, g_dc[i].n = 0;
++            goto read;
++        }
++    }
++    if (g_dc_used >= DC_SLOTS * 3 / 4) { dc_free_all(); i = dc_hash(dir) % DC_SLOTS; }
++    while (g_dc[i].dir) i = (i + 1) % DC_SLOTS;
++    g_dc[i].dir = strdup(dir), g_dc_used++;
++read:;
++    DIR *d = opendir(dir);
++    if (!d) { g_dc[i].n = -1; return NULL; }
++    int cap = 0;
++    struct dirent *e;
++    while ((e = readdir(d))) {
++        if (g_dc[i].n == cap) {
++            cap = cap ? cap * 2 : 32;
++            char **nn = (char **)realloc(g_dc[i].names, (size_t)cap * sizeof *nn);
++            if (!nn) break;
++            g_dc[i].names = nn;
++        }
++        g_dc[i].names[g_dc[i].n++] = strdup(e->d_name);
++    }
++    closedir(d);
++    return &g_dc[i];
++}
++/* dir's entry named want: as spelled first, else without case; NULL when the kept listing has
++ * none (or there is none) */
++static const char *dc_find(const dir_list *l, const char *want) {
++    if (!l || l->n < 0) return NULL;
++    for (int k = 0; k < l->n; k++) if (!strcmp(l->names[k], want)) return l->names[k];
++    for (int k = 0; k < l->n; k++) if (!strcasecmp(l->names[k], want)) return l->names[k];
++    return NULL;
++}
++
+ /* Append one component to out (which holds an existing directory, or ""
+  * for the cwd), matching it without case if it is not there as spelled.
+  * Returns 1 if the result exists. */
++static int join_component_disk(char *out, size_t n, const char *comp, size_t clen);
+ static int join_component(char *out, size_t n, const char *comp, size_t clen) {
++    if (dc_off() || (clen <= 2 && comp[0] == '.' && (clen == 1 || comp[1] == '.')) || clen >= 512)
++        return join_component_disk(out, n, comp, clen);
++    size_t len = strlen(out);
++    char want[512], dir[1024];
++    memcpy(want, comp, clen), want[clen] = 0;
++    snprintf(dir, sizeof dir, "%s", len ? out : ".");
++    const char *sep = len && out[len - 1] != '/' ? "/" : "";
++    pthread_mutex_lock(&g_dc_lock);
++    const char *got = dc_find(dc_get(dir, 0), want);
++    if (got) {
++        snprintf(out + len, n - len, "%s%s", sep, got);
++        pthread_mutex_unlock(&g_dc_lock);
++        return 1;
++    }
++    pthread_mutex_unlock(&g_dc_lock);
++    int found = join_component_disk(out, n, comp, clen);   /* not kept: the disk, as before */
++    if (found) {                                            /* there after all: the listing renewed */
++        pthread_mutex_lock(&g_dc_lock);
++        dc_get(dir, 1);
++        pthread_mutex_unlock(&g_dc_lock);
++    }
++    return found;
++}
++
++static int join_component_disk(char *out, size_t n, const char *comp, size_t clen) {
+     size_t len = strlen(out);
+     if (clen == 1 && comp[0] == '.') return 1;
+     if (clen == 2 && comp[0] == '.' && comp[1] == '.') {
+@@ -125,6 +237,7 @@
+  * the game's (its directories made; with keep, the game's file copied there
+  * first, so a write into the middle of it keeps the rest). */
+ int hle_host_path_for_write(const char *guest, char *out, size_t n, int keep) {
++    hle_path_cache_flush();                     /* PCR-47: a file or a directory about to be made */
+     int exists = hle_host_path(guest, out, n);
+     char ov[1024];
+     if (hle_overlay_of(out, ov, sizeof ov) < 0) return exists;
+--- a/runtime/win32hle/kernel32_ext.c
++++ b/runtime/win32hle/kernel32_ext.c
+@@ -71,8 +71,46 @@
+ }
+ 
+ /* ---- file objects ---- */
+-typedef struct { int fd; char *path; } hfile;   /* path: the host file's, for hle_read_hook */
+-static void file_closer(void *o) { hfile *f = (hfile *)o; if (f->fd > 2) close(f->fd); free(f->path); free(f); }
++/* PCR-47: a file opened read-only is read through a window of RA_BYTES kept in memory: the game
++ * reads its files in many small pieces (4 KB, 832 bytes, 8 bytes), and on the PS Vita each read is
++ * a slow call to the card. pos is the file pointer the guest sees; the descriptor's own offset is
++ * not it while ra is set. Any use of the descriptor other than ReadFile, SetFilePointer and
++ * GetFileSize first puts the offset back at pos and ends the window (ra_drop): those see the file
++ * as before. HLE_READ_AHEAD=0 turns it off. */
++#define RA_BYTES 65536u
++typedef struct { int fd; char *path; uint8_t *ra; uint64_t pos, ra_at, fd_at; uint32_t ra_n, gen; int64_t size; } hfile;   /* path: the host file's, for hle_read_hook */
++static void file_closer(void *o) { hfile *f = (hfile *)o; if (f->fd > 2) close(f->fd); free(f->path); free(f->ra); free(f); }
++/* a write anywhere (WriteFile, a file made or truncated, SetEndOfFile) moves this on; a window made
++ * before reads its file again (its size, its bytes): another handle may have changed it */
++static uint32_t g_ra_gen;
++static void ra_check(hfile *f) {
++    if (f->gen == g_ra_gen) return;
++    struct stat rs;
++    f->ra_n = 0, f->gen = g_ra_gen;
++    if (fstat(f->fd, &rs) == 0) f->size = (int64_t)rs.st_size;
++}
++/* n bytes at offset at into dst: lseek only when the descriptor is not there already */
++static ssize_t ra_read(hfile *f, void *dst, size_t n, uint64_t at) {
++    if (f->fd_at != at && lseek(f->fd, (off_t)at, SEEK_SET) < 0) return -1;
++    f->fd_at = at;
++    ssize_t r;
++    do r = read(f->fd, dst, n); while (r < 0 && errno == EINTR);
++    if (r > 0) f->fd_at += (uint64_t)r;
++    else f->fd_at = (uint64_t)-1;
++    return r;
++}
++/* a host changed files of the game's folder behind the guest (PCR-47): listings and windows renewed */
++void hle_files_changed(void) { g_ra_gen++; hle_path_cache_flush(); }
++static int ra_off(void) {
++    static int off = -1;
++    if (off < 0) { const char *e = getenv("HLE_READ_AHEAD"); off = e && *e == '0'; }
++    return off;
++}
++static void ra_drop(hfile *f) {
++    if (!f || !f->ra) return;
++    lseek(f->fd, (off_t)f->pos, SEEK_SET);
++    free(f->ra), f->ra = NULL;
++}
+ 
+ /* The standard handles (kernel32_crt.c's GetStdHandle) are 0x11..0x13. */
+ static int fd_of(uint32_t h) {
+@@ -80,6 +118,7 @@
+     if (h == 0x12u) return 1;
+     if (h == 0x13u) return 2;
+     hfile *f = (hfile *)hle_handle_obj(h, HLE_H_FILE);
++    ra_drop(f);
+     return f ? f->fd : -1;
+ }
+ 
+@@ -88,9 +127,10 @@
+ static uint32_t new_file(int fd, const char *path) {
+     static int closer_set;
+     if (!closer_set) hle_handle_set_closer(HLE_H_FILE, file_closer), closer_set = 1;
+-    hfile *f = (hfile *)malloc(sizeof *f);
++    hfile *f = (hfile *)calloc(1, sizeof *f);
+     f->fd = fd;
+     f->path = path ? strdup(path) : NULL;
++    f->size = -1;
+     uint32_t h = hle_handle_alloc(HLE_H_FILE, f);
+     if (!h) { close(fd); free(f); return INVALID_HANDLE; }
+     return h;
+@@ -157,11 +197,20 @@
+         RET(INVALID_HANDLE, 7);
+     }
+     int fd = open(path, fl | O_CLOEXEC, 0644);
++    if (fd >= 0 && (fl & (O_CREAT | O_TRUNC))) hle_path_cache_flush();   /* PCR-47 */
++    if (fd >= 0 && fl != O_RDONLY) g_ra_gen++;
+     if (hle_filetrace())
+         fprintf(stderr, "[file] CreateFileA \"%s\" -> %s %s\n", name, path, fd >= 0 ? "ok" : strerror(errno));
+     if (fd < 0) { hle_set_last_error(errno_to_win(errno)); RET(INVALID_HANDLE, 7); }
+     hle_set_last_error(exists && (disp == 2 || disp == 4) ? ERROR_ALREADY_EXISTS : 0);
+-    RET(new_file(fd, path), 7);
++    uint32_t h = new_file(fd, path);
++    if (h != INVALID_HANDLE && fl == O_RDONLY && !ra_off()) {   /* PCR-47: read through a window */
++        struct stat rs;
++        hfile *f = (hfile *)hle_handle_obj(h, HLE_H_FILE);
++        if (f && fstat(fd, &rs) == 0 && S_ISREG(rs.st_mode) && (f->ra = (uint8_t *)malloc(RA_BYTES)))
++            f->size = (int64_t)rs.st_size, f->pos = 0, f->ra_at = 0, f->ra_n = 0, f->fd_at = 0, f->gen = g_ra_gen;
++    }
++    RET(h, 7);
+ }
+ 
+ /* A host may take a read itself: a destination that is not memory it wants
+@@ -171,6 +220,38 @@
+ int (*hle_read_hook)(const char *host_path, uint64_t offset, uint32_t dest, uint32_t n, uint32_t *got);
+ 
+ static void k_ReadFile(void) {                           /* (h,buf,n,&read,ovl) */
++    hfile *rf = (hfile *)hle_handle_obj(A32(0), HLE_H_FILE);
++    if (rf && rf->ra) {                                  /* PCR-47: through the window */
++        uint8_t *buf = (uint8_t *)APTR(1);
++        uint32_t n = A32(2), *pr = (uint32_t *)APTR(3), got = 0;
++        if (pr) *pr = 0;
++        if (hle_read_hook && rf->path && hle_read_hook(rf->path, rf->pos, A32(1), n, &got)) {
++            rf->pos += got;
++            if (pr) *pr = got;
++            RET(1, 5);
++        }
++        ra_check(rf);
++        while (got < n && (int64_t)rf->pos < rf->size) {
++            if (rf->pos >= rf->ra_at && rf->pos < rf->ra_at + rf->ra_n) {      /* in the window */
++                uint32_t k = (uint32_t)(rf->ra_at + rf->ra_n - rf->pos);
++                if (k > n - got) k = n - got;
++                memcpy(buf + got, rf->ra + (rf->pos - rf->ra_at), k);
++                got += k, rf->pos += k;
++                continue;
++            }
++            if (n - got >= RA_BYTES) {                   /* a large read: straight into the guest */
++                ssize_t r = ra_read(rf, buf + got, n - got, rf->pos);
++                if (r <= 0) break;
++                got += (uint32_t)r, rf->pos += (uint64_t)r;
++                continue;
++            }
++            ssize_t r = ra_read(rf, rf->ra, RA_BYTES, rf->pos);   /* the window refilled here */
++            if (r <= 0) { rf->ra_n = 0; break; }
++            rf->ra_at = rf->pos, rf->ra_n = (uint32_t)r;
++        }
++        if (pr) *pr = got;
++        RET(1, 5);
++    }
+     int fd = fd_of(A32(0));
+     uint8_t *buf = (uint8_t *)APTR(1);
+     uint32_t n = A32(2), *pr = (uint32_t *)APTR(3), got = 0;
+@@ -195,6 +276,7 @@
+     RET(1, 5);                                           /* EOF is success with 0 read */
+ }
+ static void k_WriteFile(void) {                          /* (h,buf,n,&written,ovl) */
++    g_ra_gen++;                                          /* PCR-47 */
+     int fd = fd_of(A32(0));
+     const uint8_t *buf = (const uint8_t *)APTR(1);
+     uint32_t n = A32(2), *pw = (uint32_t *)APTR(3), put = 0;
+@@ -210,6 +292,19 @@
+     RET(put == n ? 1u : 0u, 5);
+ }
+ static void k_SetFilePointer(void) {                     /* (h,dist,&distHigh,method) -> new pos */
++    hfile *sf = (hfile *)hle_handle_obj(A32(0), HLE_H_FILE);
++    if (sf && sf->ra) {                                  /* PCR-47: the window's pointer, as lseek moves it */
++        int64_t dist = (int32_t)A32(1);
++        uint32_t *hi = (uint32_t *)APTR(2), method = A32(3);
++        if (hi) dist = (int64_t)(((uint64_t)*hi << 32) | A32(1));
++        ra_check(sf);
++        int64_t base = method == 1 ? (int64_t)sf->pos : method == 2 ? sf->size : 0, r = base + dist;
++        if (r < 0) { hle_set_last_error(131u /* NEGATIVE_SEEK */); RET(INVALID_HANDLE, 4); }
++        sf->pos = (uint64_t)r;
++        if (hi) *hi = (uint32_t)((uint64_t)r >> 32);
++        hle_set_last_error(0);
++        RET((uint32_t)r, 4);
++    }
+     int fd = fd_of(A32(0));
+     int64_t dist = (int32_t)A32(1);
+     uint32_t *hi = (uint32_t *)APTR(2), method = A32(3);
+@@ -221,12 +316,21 @@
+     RET((uint32_t)r, 4);
+ }
+ static void k_SetEndOfFile(void) {
++    g_ra_gen++;                                          /* PCR-47 */
+     int fd = fd_of(A32(0));
+     off_t pos = fd >= 0 ? lseek(fd, 0, SEEK_CUR) : -1;
+     RET(pos >= 0 && ftruncate(fd, pos) == 0 ? 1u : 0u, 1);
+ }
+ static void k_FlushFileBuffers(void) { int fd = fd_of(A32(0)); RET(fd >= 0 ? 1u : 0u, 1); }
+ static void k_GetFileSize(void) {                        /* (h,&high) -> low */
++    hfile *zf = (hfile *)hle_handle_obj(A32(0), HLE_H_FILE);
++    if (zf && zf->ra) {                                  /* PCR-47: its size (read again after a write) */
++        ra_check(zf);
++        uint32_t *hi = (uint32_t *)APTR(1);
++        if (hi) *hi = (uint32_t)((uint64_t)zf->size >> 32);
++        hle_set_last_error(0);
++        RET((uint32_t)zf->size, 2);
++    }
+     int fd = fd_of(A32(0));
+     uint32_t *hi = (uint32_t *)APTR(1);
+     struct stat st;
+@@ -385,20 +489,20 @@
+ static void k_CreateDirectoryA(void) {
+     char path[1024];
+     hle_host_path_for_write(ASTR(0), path, sizeof path, 0);
+-    if (mkdir(path, 0755) == 0) RET(1, 2);
++    if (mkdir(path, 0755) == 0) { hle_path_cache_flush(); RET(1, 2); }
+     hle_set_last_error(errno == EEXIST ? ERROR_ALREADY_EXISTS : errno_to_win(errno));
+     RET(0, 2);
+ }
+ static void k_RemoveDirectoryA(void) {
+     char path[1024];
+     hle_host_path(ASTR(0), path, sizeof path);
+-    if (rmdir(path) == 0) RET(1, 1);
++    if (rmdir(path) == 0) { hle_path_cache_flush(); RET(1, 1); }
+     hle_set_last_error(errno_to_win(errno));
+     RET(0, 1);
+ }
+ static void k_DeleteFileA(void) {
+     char path[1024];
+-    if (hle_host_path(ASTR(0), path, sizeof path) && unlink(path) == 0) RET(1, 1);
++    if (hle_host_path(ASTR(0), path, sizeof path) && unlink(path) == 0) { hle_path_cache_flush(); RET(1, 1); }
+     hle_set_last_error(ERROR_FILE_NOT_FOUND);
+     RET(0, 1);
+ }
+@@ -406,7 +510,7 @@
+     char a[1024], b[1024];
+     hle_host_path(ASTR(0), a, sizeof a);
+     hle_host_path(ASTR(1), b, sizeof b);
+-    if (rename(a, b) == 0) RET(1, 2);
++    if (rename(a, b) == 0) { hle_path_cache_flush(); RET(1, 2); }
+     hle_set_last_error(errno_to_win(errno));
+     RET(0, 2);
+ }
+@@ -772,6 +876,7 @@
+     char path[1024];
+     hle_host_path(name, path, sizeof path);
+     int fd = open(path, fl | O_CLOEXEC | (create ? (O_CREAT | O_TRUNC) : 0), 0644);
++    if (fd >= 0 && create) hle_path_cache_flush();   /* PCR-47 */
+     if (hle_filetrace()) fprintf(stderr, "[file] _lopen \"%s\" -> %s %s\n", name, path, fd >= 0 ? "ok" : strerror(errno));
+     if (fd < 0) { hle_set_last_error(errno_to_win(errno)); return INVALID_HANDLE; }
+     return new_file(fd, path);
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -239,6 +239,8 @@
+ int  hle_overlay_of(const char *host, char *out, size_t n);       /* -1: not under base; else whether it exists there */
+ int  hle_host_path_for_write(const char *guest, char *out, size_t n, int keep);
+ int  hle_host_path_base(const char *guest, char *out, size_t n);  /* ignoring the overlay */
++void hle_path_cache_flush(void);
++void hle_files_changed(void);      /* PCR-47: a host wrote in the game's folder: the listings and the read windows renewed */   /* PCR-47: forget the kept directory listings (the game's folder changed) */
+ void hle_guest_path(const char *host, char *out, size_t n);
+ 
+ /* ---- host services a shim may need (kernel32.c) ---- */

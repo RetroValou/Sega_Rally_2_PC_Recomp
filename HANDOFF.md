@@ -49,6 +49,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, faster loads: PCR-47** (owner: points 1 and 2 of study/wip.md « Loading on the Vita »):
+  win32hle keeps each directory's listing (a name not kept: the disk as before; every guest create,
+  delete, rename, mkdir, rmdir and autosave.c's write forget them) and reads read-only files through a
+  64 KB window (large reads straight, other descriptor uses end it, a write renews it). Fast build
+  linux_fast18: traces and shots = cn_* on probe, menus, arcade, arcade_v2, champ10_1, SALU, gate 1
+  24/24 (traces/f18_*). Not yet: the exact build's run, the console's load times. Off:
+  HLE_PATH_CACHE=0, HLE_READ_AHEAD=0. The popping: a 128 MB guest window build on the PC
+  (build/linux_fast_win, traces/ww1000) and the render thread (traces/wt1000) show no pop either.
 - **2026-11-26, the console's popping and the loads** (owner): on the PC at 1000 % Riviera shows no scenery
   appearing in view, 4:3 or 16:9 (traces/w1000*, n1000o); the owner still sees it with the adaptive detail
   off, « the course built piece by piece »: something console-only (texture uploads, the GPU copies, a

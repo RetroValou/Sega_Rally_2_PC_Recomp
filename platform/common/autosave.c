@@ -90,6 +90,7 @@ static int write_file(const uint8_t *img)
         if (rename("SR2_SAVE.TMP", "SR2_SAVE.DAT"))
             return 0;
     }
+    hle_files_changed();                            /* win32hle's kept listings and read windows (PCR-47) */
     return 1;
 }
 
