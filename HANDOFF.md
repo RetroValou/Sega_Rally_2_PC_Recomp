@@ -49,6 +49,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, Riviera's popping: the adaptive detail stuck at its floor** (owner): course.md « Riviera's
+  far buildings popping ». PC probe: 500 % = 1000 % on Riviera; at the floor (0.8) the scenery pops at
+  100-150 units, nearer than the game. The card's log: the start-up's loads put the pressure at 1
+  before the first race. A load frame (>200 ms) now resets the pressure to 0; the way back up faster
+  (20 frames under 14.5 ms a notch, was 60 under 13.5); floor 80 % kept (owner). Console: to measure.
+  Podium HLE paused (study/wip.md « Podium's remaining routines »).
 - **2026-11-26, the VPK's images** (owner): platform/vita/logo/ (README.md: icon0 128x128, bg 840x500,
   startup 280x158, pic0 960x544, 8-bit indexed PNG), packaged by the Makefile through tools/logo.sh
   (checks size and format, writes a minimal template.xml); the images git-ignored. Model: the

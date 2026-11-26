@@ -192,6 +192,31 @@ wide walk, all four distances at 100, 1000, 2000):
   sky's own texture; the scenery (D 10-60 levels) is the fog's opposite, dark under a pale sky. The
   fog stays the game's.
 
+**Riviera's far buildings popping on the console** ✅ / 🔶 (2026-11-26, owner). Measured on the PC
+(champ10_1 steps 16000-22000, Riviera; a temporary probe of every 3D draw keyed by its guest
+vertices, its eye-space box each frame, build/fogc/popan5.py; traces/rv100, rv200, rv500, rv1000,
+ra_old, ra_new): objects of radius 5 or more appearing fully inside the view and staying (the race's
+start left out):
+
+| setting | true pops (nothing there before) | model swaps (simpler and detailed) |
+|---|---|---|
+| 100 % | 116 at 150-200 units, 26 at 100-150 | 184 at 100-200 |
+| 200 % | 164 at 300-400 (past the fog's end) | 217 at 200-400 |
+| 500 % | 8 (a buffer the game rewrites, not scenery) | 109 at 400-600 |
+| 1000 % | the same 8 | none |
+| 200 %, the adaptive detail at its floor (0.8) | 130 at 100-150, 60 at 150-200 | 176 at 100-150 |
+
+So 500 % and 1000 % show the same scenery on Riviera (500 %'s swaps lie past the fog's end), and
+the adaptive detail at its floor draws the scenery nearer than the game itself. The card's sr2.log
+(the enhanced probe of 2026-11-25) shows how it got there: the start-up's loads and menus took the
+pressure to 1.00 before the first race (« 4 changes, now pressure 1.00 (course 0.8, scenery 0.8,
+cars 0.8) »), and it came back up one notch after 60 frames under 13.5 ms, which Riviera rarely
+gives. Changes (src/dx6/d3d/detail.c far_adapt): a loading frame (over 200 ms) sets the pressure
+back to 0, each race starting at full detail; the way back up one notch after 20 frames under
+14.5 ms, 10 frames apart (owner: « faster »); the floor stays 80 % (owner: « let them go down to
+80 % if necessary »; a version keeping the scenery and course_lod above the game's own was
+measured, ra_new, and not kept). On the console: not measured yet 🔶.
+
 ## `exe:0x47b8b0` — `scene_collect_course`, the course's level of detail
 
 **Computes** ✅ — `(ecx the scene; k, the camera point)`, thiscall, `ret 8`, the pass 0x47bed0

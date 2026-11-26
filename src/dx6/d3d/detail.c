@@ -44,10 +44,11 @@ int d3d_sections_test;                  /* a section walk's sphere test is runni
  * the frame gate's wait for the 60 Hz line (gate.c) and the bench harness's own (harness.c), both
  * added to d3d_idle_us; it includes a wait for the render thread, so a core 1 at its limit counts.
  * One pressure p in [0, 1]: up fast when a frame's work passed 15.5 ms (0.05, one more 0.05 a ms
- * past it, at most 0.2; 3 frames apart at least: owner, « avoid a big spike »), down slowly (0.05
- * after 60 frames under 13.5 ms, 15 frames apart at least); options adapt_rate r (2 by default since
+ * past it, at most 0.2; 3 frames apart at least: owner, « avoid a big spike »), down (0.05 after
+ * 20 frames under 14.5 ms, 10 frames apart at least; until 2026-11-26 60 frames under 13.5 ms, 15
+ * apart: owner, « a faster way back up »); options adapt_rate r (2 by default since
  * 2026-11-21) multiplies the lowering's notches by r and divides its wait by r; the way back up
- * stays slow (owner). Between 13.5 and 15.5 ms nothing moves: the detail holds where it is. Each setting goes from its value (the
+ * stays slow (owner). Between 14.5 and 15.5 ms nothing moves: the detail holds where it is. Each setting goes from its value (the
  * Enhanced options) to the floor over its own part of p, the least visible for the most geometry
  * first (owner: weighted, not linear):
  *   course_lod  p 0    - 0.5   the course's sections take their simpler models nearer
@@ -90,7 +91,7 @@ static void far_adapt(void)
 {
     static int on = -1;
     static float p;
-    static unsigned since, calm, gap_up = 3, gap_down = 15, calm_n = 60;
+    static unsigned since, calm, gap_up = 3, gap_down = 10, calm_n = 20;
     static float step = 0.05f;
     static uint64_t last;
     if (on < 0) {
@@ -150,9 +151,19 @@ static void far_adapt(void)
         }
     }
     since++;
-    calm = us < 13500u && !gpu_miss ? calm + 1 : 0;
-    if (period > 200000u)               /* a loading frame says nothing of the view */
+    calm = us < 14500u && !gpu_miss ? calm + 1 : 0;
+    if (period > 200000u) {             /* a loading frame says nothing of the view */
+        /* and the frames before it (the menus, the loads) neither: the next race starts at full
+         * detail, lowered again only if its own frames need it (2026-11-26: the start-up's loads
+         * had left the pressure at 1, every setting at its floor before the first race, and
+         * Riviera's frames, rarely under 13.5 ms, never brought it back up) */
+        if (p != 0.0f) {
+            p = 0.0f, since = 0, calm = 0;
+            course_cur = course_max, far_cur = far_max, car_cur = car_max;
+            fprintf(stderr, "[d3d] the adaptive detail: a load, back to full detail\n");
+        }
         return;
+    }
     float q = p;
     if (us > 15500u && since >= gap_up) /* down fast: a notch, one more a ms past 15.5, at most 4 */
         q += step * (float)(1u + ((us - 15500u) / 1000u > 3u ? 3u : (us - 15500u) / 1000u));
