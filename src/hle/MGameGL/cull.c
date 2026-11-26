@@ -114,7 +114,7 @@ static float e30_far(float far)
 #ifndef SR2_GAME_HLE_CHECK
     static int pct = -1;
     if (pct < 0) {
-        pct = hal_option("draw_far", SR2_ENH(100, 200));
+        pct = hal_option("draw_far", SR2_ENH(100, 500));
         if (pct <= 0)
             pct = 100;
         if (pct != 100)

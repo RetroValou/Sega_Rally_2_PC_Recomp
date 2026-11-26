@@ -49,6 +49,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, Enhanced defaults at 500 %** (owner): draw_far, course_lod, lod_far, view_far (SR2_ENH and
+  the start screen's table); Riviera on the PC draws the same at 500 and 1000 %. The card's graphics.txt
+  keeps the owner's own values (1000 everywhere).
 - **2026-11-26, Riviera's popping: the adaptive detail stuck at its floor** (owner): course.md « Riviera's
   far buildings popping ». PC probe: 500 % = 1000 % on Riviera; at the floor (0.8) the scenery pops at
   100-150 units, nearer than the game. The card's log: the start-up's loads put the pressure at 1
