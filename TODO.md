@@ -9,15 +9,16 @@ after a change. Every speed figure below is 🔶 until a console bench says it.
 
 ## NEXT — from 2026-11-15 (the order to follow)
 
-**Where it stands (2026-11-20, run98-100, performance-facts.md §4s):** vita_bench champ10_1 10.8-10.9 ms
+**Latest (2026-11-25, run113, classic, performance-facts.md §4x):** 10.28 ms a frame, **0.65 % over
+16.67 ms**; the podium 12.17 ms (2.49 % over), Riviera unchanged.
+**Where it stood (2026-11-20, run98-100, performance-facts.md §4s):** vita_bench champ10_1 10.8-10.9 ms
 a frame, **1.1-1.2 % of frames over 16.67 ms** (run68 4.3 %); core 0 ~9.8-10.0 ms (Riviera ~11.35, its
 slow frames 36), core 1 ~7.2-7.7 ms (static.c's GPU buffers: run99 −0.44 ms). The podium is left
 aside (its Game HLE not finished, both cores ~17 ms). run100 core 0 +0.22 ms on run99 (placement 🔶).
 run101 (HAL_LIGHTS_MAX 32): 10.68 ms, 1.0 % over (§4s2).
 **Next, in order:** (2) the podium's lifted heads as Game
-HLE: sr2-patcher's wide2d quad path (MGameD3D 0x10005120 → 0x10017c94 tally, d69 bbox, de9 find,
-18700 extend, resume 0x10005126: 1.77 ms a podium frame, console's 960x544 only, checked at a
-non-640x480 resolution; §4j), then Champagn 0x10009760, Record 0x1000e8f0..., MGameGL 0x10003b50/b90
+HLE: ~~sr2-patcher's wide2d quad path~~ done 2026-11-25 (MGameD3D 0x10005120 with its callees inlined,
+wide2d.c; check 0 differ at 640x480 and 1280x720; run113 podium 14.12 → 12.17 ms), then Champagn 0x10009760, Record 0x1000e8f0..., MGameGL 0x10003b50/b90
 (owner 2026-11-20: game side only at the podium, no d3d_draw or batching); (3) core 1 (NEXT owner
 requests 4); question #30 now seen on the console.
 
@@ -113,8 +114,8 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    calls/s). Already HLE in Champagn: 0x10004cb0 (a writer notice). First: the steps of the scenario's
    screens confirmed, a new hot probe of the current code, the static look (rules « Look before you
    measure »), docs/game/hle/Champagn/writers.md's notes. Done since: 0x10006e10 (the people,
-   Champagn/people.c, 1fec748). Left: 0x10009760, 0x1000fb10, 0x10003c30, 0x10003010, the wide2d path
-   (above); 161 of 500 slots used.
+   Champagn/people.c, 1fec748), the wide2d path (2026-11-25). Left: 0x10009760, 0x1000fb10,
+   0x10003c30, 0x10003010; 167 of 500 slots used (2026-11-26).
 3. **Speed without changing the picture (owner, 2026-11-15), after 1:**
    a. **d3d_draw's cost per draw** — re-read 2026-11-16: ~1.2 ms of ~11 ms on the console (run43;
       the hot probe's 26 % and 13 % were the probe's own weight); two attempts gave nothing (the
@@ -130,7 +131,7 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    d. **Game HLE candidates in the race** (study/vita-optimisation.md « Game HLE candidates »; most
       of that list is done: MGameGL's matrix stack, 0x449db0, the sky, 0x1000cd30, 0x1000c180,
       0x45d4a0). Left: MGameGL 0x10003b50 / 0x10003b90 (a vertex's position / normal through the
-      matrix); the lifted callers of the small routines by HLESTAT (0x457ee0, 0x46c140, 0x45a240);
+      matrix) for their other callers (inlined in mesh_compose, NEON, already); the lifted callers of the small routines by HLESTAT (0x457ee0, 0x46c140, 0x45a240);
       the car's dynamics 0x4036e0 only after a study (logic, RNG, exactness). A new hot probe of the
       current code before choosing.
 4. **The lamps' off bits left by the last scenery item, as a correction** (owner, 2026-11-16:
@@ -144,8 +145,8 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    per draw); then docs/issues.md « Corrections ». Traces unchanged (lighting is picture only).
 5. ~~The fog's reach~~ solved (owner, 2026-11-20 on the console): study/findings.md
    « Finished TODO items (2026-11-20) ».
-6. The rest of « Ideas »: the Vita's keyboard for names, classic or enhanced in the game's
-   OPTIONS, the clocks per load, the frozen copies' raw bytes freed.
+6. The rest of « Ideas »: the clocks per load, the frozen copies' raw bytes freed (the keyboard and
+   the classic / enhanced choice: done, below).
 
 ## NEXT — owner requests (2026-11-20 evening)
 
@@ -155,7 +156,9 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    (screen 4, 0x450700) instead: back to the menu, its cursor on ARCADE (the menu is reloaded).
    Fast traces and shots = cn_* (probe, menus, arcade, SALU: traces/nlf_*).
 2. **The release crash** (HANDOFF.md « 2026-11-20 evening »): finish the window-mode PC search.
-3. **Classic / Enhanced A/B** on the console, then the start screen (« Ideas »).
+3. ~~**Classic / Enhanced A/B** on the console, then the start screen~~ **done** (2026-11-20/21:
+   runs 90-94, the release start screen Classic / Enhanced / Enhanced options, the adaptive detail;
+   HANDOFF.md, platform/vita/README.md).
 4. **Core 1 (owner, 2026-11-20: « faudra optimiser le core 1, on s'est beaucoup concentré sur le
    core 0 »)**: the podium's limit (~17.7 ms busy) and the enhanced mode's (run90: 944 frames of core 1
    over 16.67 ms). First a profile of the render thread on the console at the podium and in Riviera
@@ -309,7 +312,9 @@ Kernels so far (src/game/): the matrix, the terrain (0x477700, 0x478390, 0x4785a
 ## Enhancements (fast builds, off by default, picture only)
 
 `draw_far` (the scenery's far distances), `lod_far`, `lod_bias`, `view_far` (the cars, exe 0x44c430).
-Left: the fog's end and the far plane for draw_far; a shot that shows the cars' options. Idea: a
+The far plane follows draw_far (src/dx6/d3d/detail.c far_k); the fog's end stays the game's (owner,
+2026-11-20 and 2026-11-24: not to re-propose; 2026-11-26 a global fog colour measured, no gain:
+docs/game/hle/exe/course.md). Left: a shot that shows the cars' options. Idea: a
 more detailed car model farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the
 patcher's notes: traces and gate 1 first, the car code being near the physics). On the Vita they
 cost draws.
@@ -345,7 +350,9 @@ cost draws.
   for the GPU at 166 if it has room (core 1's swap wait ~0.1 ms says it finishes in time, not by how
   much). First a measuring package without probes, options `arm_mhz` and `gpu_mhz`, the arcade_v2
   bench at 444/222, 333/222, 444/166. Gain: heat and battery, not speed.
-- **Classic or enhanced chosen at start, one build (owner, 2026-11-20, replaces the in-game row).**
+- ~~**Classic or enhanced chosen at start, one build**~~ **done** (2026-11-21, platform/vita/screens/
+  graphics.c; Enhanced options and the adaptive detail too, src/dx6/d3d/detail.c). As asked
+  (owner, 2026-11-20, replaces the in-game row):
   At the application's start, before the game, a black screen offers the graphics choice:
   « Enhanced » first and selected by default, then « Classic ». Classic: no visual enhancement,
   only the game's bug fixes (`--corrected`), and the application's own graphics settings as they
@@ -417,14 +424,15 @@ cost draws.
       at 640x480: compare with the oracle).
 - [ ] Widescreen details: the race HUD's 16:9 frame, menus at every size.
 - [ ] **Dithered fade-in at the draw distance** (owner, 2026-11-22; to do after draw_far's course
-  limits, below): the fragment shader trams a draw's pixels in a band before its limit L (4x4 Bayer,
+  limits, below; studied 2026-11-22, not started): the fragment shader trams a draw's pixels in a band before its limit L (4x4 Bayer,
   discard), L one value a draw: the sphere test's far for the objects (75 for the whole scene list),
   the bucket's limit for the course's sections ([0x54de3c] bucket 0, [0x54e2bc] the detail buckets),
   0 for no fade (2D, sky). Enhanced option, several steps (band 0/10/20/30 %). Not the LOD
   cross-fade. Open: the shader's depth in L's units, the frozen meshes' state, the pattern at
   960x544; alpha to coverage with MSAA 4x ❓ (study/log/2026-11-22.md).
 - [x] **draw_far for the course's sections** (2026-11-22): bucket 0, the detail buckets and the
-  sections' sphere test scaled (docs/game/hle/exe/course.md « draw_far »). Console look: to do.
+  sections' sphere test scaled (docs/game/hle/exe/course.md « draw_far »). Console look: done (owner,
+  2026-11-25: pieces popping at 1000 %, fixed 2026-11-26 by the wide walk, docs/game/hle/exe/secwalk.md).
 - [ ] `obj_view` (2026-11-22): measure on the Vita (run105: frames over 16.67 ms with it on/off),
   look at a night stage (the lamps, now kept for the cars out of view: cardraw.c `cd_lamps`).
   `view_far` adds a far car's lamps but never its body (+0xcc is the lamps; 0x442b30 skips a car
