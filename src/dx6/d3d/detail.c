@@ -30,6 +30,15 @@ float d3d_far_factor(void)
 {
     return far_k();
 }
+/* draw_far's factor as set (the Enhanced options), never lowered by the adaptive detail: the section
+ * walk's depth (src/hle/exe/course.c hle_47bdb0). A count of sections, not a distance: lowered with
+ * the adaptive detail it dropped whole far pieces of the course, behind and ahead alike (owner,
+ * 2026-11-26, Riviera on the console: « pieces of the map far away do not appear »); the distances
+ * the walk's sections then meet still adapt. */
+float d3d_far_factor_max(void)
+{
+    return far_k_max();
+}
 /* draw_far asked (not 100 %): the course's sections go out with it (src/hle/exe/course.c
  * hle_47b170, the section walks 0x47b8b0 and 0x47bb00; docs/game/hle/exe/course.md « draw_far ») */
 int d3d_far_on(void)

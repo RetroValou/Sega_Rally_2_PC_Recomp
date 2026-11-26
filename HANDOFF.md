@@ -49,6 +49,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, the console's popping: the walk's depth and the zones no longer adapted** (owner: far pieces
+  missing after a U-turn at Riviera; graphics.txt draw_adapt=1): course.md « The walk's depth and the zones
+  are not adapted ». Equal without pressure (traces/f19_1000 = fog_f17_1000, f19_champ10_1 = cn_*).
+  Packages on the card: sr2.vpk c4415c28, sr2_diag d5cd0258, sr2_diag_enh 257b2720 (also PCR-47). The
+  card's graphics.txt set to 500 % (owner; the earlier one in traces/vita_card_2026-11-26).
 - **2026-11-26, run114** (eeab97d, classic bench; performance-facts §4y): traces equal, work counters equal,
   10.41 → 10.43 ms (draw +0.2 ms, 1.1 → 1.5 % over 16.67): placement 🔶, the changes are off in classic.
 - **2026-11-26, faster loads: PCR-47** (owner: points 1 and 2 of study/wip.md « Loading on the Vita »):

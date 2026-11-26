@@ -153,6 +153,20 @@ with draw_far not 100 the pushed depth is `ceil(v × draw_far's factor)` (the ad
 slot keeps the game's v (course.c hle_47bdb0). The fog stays the game's (the other half of what the
 owner saw: what is drawn past its end is the fog's colour).
 
+**The walk's depth and the zones are not adapted** ✅ / 🔶 (2026-11-26, owner on the console at Riviera:
+after a U-turn the scenery already passed disappears; « pieces of the map far away, behind or ahead,
+do not appear »; none on the PC). The card's graphics.txt had draw_adapt=1, and the adaptive factor
+also scaled the walk's depth (a count of sections, not a distance: at 0.8 the walk stops at 8
+sections instead of the game's 10, whole far pieces gone in every direction, back when the pressure
+falls) and the zones' extra distance (under 100 % the game's zones, whole zones coming and going).
+Since: the depth is `ceil(v × draw_far as set)` (detail.c `d3d_far_factor_max`) and the zones'
+extra distance the game's bucket-0 limit × (draw_far as set − 1); the distances (sphere tests,
+buckets) still adapt down to draw_min. With no pressure both equal the earlier values: champ10_1 at
+1000 % traces and 45 shots = traces/fog_f17_1000 (traces/f19_1000), at 100 % = cn_champ10_1
+(traces/f19_champ10_1). Also measured that day on the PC at 1000 % on Riviera: no pop with the render
+thread (traces/wt1000) or a 128 MB guest window as the console's (build/linux_fast_win,
+traces/ww1000). On the console: to see 🔶.
+
 **What still limits the view at 1000 %: the fog, not a cut** ✅ (2026-11-26, owner: « a soft limit
 at 1000 %, does 2000 % show everything? », and « is the fog's colour the PC game's? »). Measured on
 champ10_1 (scenario with a shot every 500 steps, build/fog/champ_shots.txt; fast build with the

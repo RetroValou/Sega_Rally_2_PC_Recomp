@@ -655,7 +655,11 @@ static int hle_47bdb0(void)
          * (2026-11-24, owner: scenery missing at 1000 %: Riviera's walk reached 21-32 of the 59
          * sections at depth 10, all of them at 40; course.md « The walk's depth »). The pushed
          * argument only: the slot keeps the game's v */
-        const float k = draw_far_k();
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+        const float k = d3d_far_on() ? d3d_far_factor_max() : 1.0f;   /* as set: not the adaptive one */
+#else
+        const float k = 1.0f;
+#endif
         if (k != 1.0f)
             g_eax = (uint32_t)ceilf((float)g_eax * k);
         sw_wide_begin(k != 1.0f, g_esi);        /* the walk by the longest path (secwalk.c) */
@@ -728,8 +732,11 @@ static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask)
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
     if (!d3d_far_on() || k >= 64)
         return mask;
-    const double f = (double)d3d_far_factor();
-    const double far = (double)hle_f32(0x54DE3Cu), extra = f > 1.0 ? far - far / f : 0.0;
+    /* the zones by draw_far as set, not the adaptive factor (2026-11-26: under it whole zones came and
+     * went with the pressure); [0x54de3c] holds the game's limit times the adaptive factor */
+    const double fa = (double)d3d_far_factor(), f = (double)d3d_far_factor_max();
+    const double game = fa > 0.0 ? (double)hle_f32(0x54DE3Cu) / fa : (double)hle_f32(0x54DE3Cu);
+    const double extra = f > 1.0 ? game * (f - 1.0) : 0.0;
     if (!(extra > 1.0))
         return mask;
     const uint32_t t = 0x4D0150u + 12u * k, fn = MEM32(t), la = MEM32(t + 4), lb = MEM32(t + 8);
