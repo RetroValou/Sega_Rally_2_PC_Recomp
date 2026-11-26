@@ -49,6 +49,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, the first course's far trees: put aside (owner)**: course.md « What was left on the first
+  course at 500 % ». course_lod 1000 removes the swaps below 600 units but the owner still sees trees pop;
+  `walk_depth` and the near models' +0xf8 scaling tried and removed (no change). Next: a recorded run.
 - **2026-11-26, run115** (027a9b4 + PCR-47, classic bench; performance-facts §4z): traces equal, 10.05 ms,
   0.9 % over 16.67 (run114's +0.2 ms was placement); the 1.7 s screen loads −1 to −3 %: ReadFile's bytes and
   LoadLibraryA are what is left (the prefetch, point 3).

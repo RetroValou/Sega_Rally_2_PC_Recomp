@@ -167,6 +167,17 @@ buckets) still adapt down to draw_min. With no pressure both equal the earlier v
 thread (traces/wt1000) or a 128 MB guest window as the console's (build/linux_fast_win,
 traces/ww1000). On the console: to see 🔶.
 
+**What was left on the first course at 500 % (owner: « trees far away at the fog's edge pop », on the PC
+too; put aside the same day, 2026-11-26)** 🔶 / ❓. Probe (traces/c1_500*, c1_d1000, build/fogc/popan_c1b.py):
+course_lod 500 swaps 537 sections' models at 400-600 units (simpler ↔ detailed, the detailed carrying
+the trees), none below 600 with course_lod 1000 (c1_500c), yet the owner still saw trees pop on the
+PC with course_lod 1000, and with the walk's depth at 20 × the game's (a `walk_depth` option, tried,
+removed). Not the sphere test 0x10003e30 (e30_force: no change, c1_500f), not 0x45d4a0's +0xf8 test
+scaled (c1_500n: no change; tried, removed). The probe's pops at ~100 units straight ahead were the
+opponents' cars. A frame-by-frame look at steps 2000-3190 (traces/c1shots) found camera motion only.
+Next, when taken up again: record the owner's run (run.py --record) and replay it frame by frame at the
+moment seen.
+
 **What still limits the view at 1000 %: the fog, not a cut** ✅ (2026-11-26, owner: « a soft limit
 at 1000 %, does 2000 % show everything? », and « is the fog's colour the PC game's? »). Measured on
 champ10_1 (scenario with a shot every 500 steps, build/fog/champ_shots.txt; fast build with the
