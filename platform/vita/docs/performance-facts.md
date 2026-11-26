@@ -1288,3 +1288,21 @@ of §4w does not show against the placement's ±0.1-0.2 ms, §4r); render wait 0
 now waits for core 1 at the podium). Finish frames (frame, next): race 1 58.7 / 25.6 → 43.3 / 17.0 ms,
 race 2 62.0 / 34.0 → 50.5 / 10.9; race 3 36.1 / 22.2 unchanged (❓ its swap not kept: to look at with
 SR2_FZ_LOG on its frames).
+
+## 4y. run114: eeab97d against run113 (2026-11-26) ✅ / 🔶
+
+sr2_diag.vpk d5407eb8 (eeab97d: the wide walk, the adaptive detail's reset at a load and faster way
+back up, the Enhanced defaults at 500 %; none of them runs in the classic bench, draw_far 100),
+classic bench champ10_1, against run113 (114f1b3); traces/vita_card_2026-11-26/run114,
+sr2_run114.log. **Traces equal over every step**; the work counters equal race by race (draws 186,
+129, 99, 167; vertices, frozen and lit draws the same).
+
+| | run113 | run114 |
+|---|--:|--:|
+| whole run | 10.41 ms, 1.1 % over 16.67 | 10.43 ms, 1.5 % over |
+| gate / draw (mean) | 3.45 / 6.41 | 3.25 / 6.62 |
+| races 1-4 draw_us | 7087, 5085, 5699, 8172 | 7323, 5299, 5876, 8392 (+3-4 %) |
+
+The same work in +0.2 ms of draw: the code's placement 🔶 (the code between the two changed size:
+secwalk.c, course.c, detail.c; layout/order.ld of 2026-11-23 not regenerated; §4r: placement alone
+moves times by 0.1-0.2 ms). Not a cost of the changes, which are off in this bench.

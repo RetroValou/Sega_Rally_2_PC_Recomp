@@ -49,6 +49,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, run114** (eeab97d, classic bench; performance-facts §4y): traces equal, work counters equal,
+  10.41 → 10.43 ms (draw +0.2 ms, 1.1 → 1.5 % over 16.67): placement 🔶, the changes are off in classic.
 - **2026-11-26, faster loads: PCR-47** (owner: points 1 and 2 of study/wip.md « Loading on the Vita »):
   win32hle keeps each directory's listing (a name not kept: the disk as before; every guest create,
   delete, rename, mkdir, rmdir and autosave.c's write forget them) and reads read-only files through a
