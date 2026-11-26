@@ -49,6 +49,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, a global fog colour tested** (owner's question; course.md « A global change of the
+  fog's colour »): scaling or offsetting the fog's colour only moves it away from the sky beside the
+  fogged scenery (error 7.92 levels unchanged, 10-15 with ×0.95/×1.05 or ±3-6). Not added.
 - **2026-11-26, the « soft limit » at 1000 % and the fog's colour** (owner's questions; course.md
   « What still limits the view at 1000 % »): measured, the limit is the game's fog (end 118-186
   units by course), not a cut: at 1000 % the vertices reach 500-1000 units, at 2000 % the same

@@ -179,6 +179,18 @@ wide walk, all four distances at 100, 1000, 2000):
   px a shot, ±1-2 levels) are in the textures (filtering), not in the fog or the sky. A Windows
   driver of the time may round the fog differently ❓ (no capture of the PC game on period
   hardware, docs/design.md D11).
+- **A global change of the fog's colour does not bring it closer to the sky** ✅ (2026-11-26, owner:
+  « could a slightly different colour, a global constant, match the scenery better? »). Pixels fully
+  in the fog are the fog's colour exactly, so the test needs no build: champ10_1 at 1000 %
+  (traces/fog_f17_1000 with the fog, fog_nf1000 without, same trace), on each shot the fog's colour
+  F, the sky's pixels within 6 px of the fully fogged ones S (unchanged without fog), the scenery
+  hidden under the fog D (build/fogc/an.py, an.txt). 25 shots where that sky is found: mean |F − S|
+  5.9, 7.8, 10.1 levels (R, G, B), mean S − F +2.4, +1.3, +0.9: the game's colour is already the
+  sky's beside it. Error over the three channels: F × 0.9 15.2, × 0.95 10.75, **× 1 7.92**, × 1.05
+  10.39; F − 6 10.21, F − 3 8.49, **F + 0 7.92**, F + 3 9.13. What is left is per course and per
+  frame (Riviera 19500-20000: F 128,166,175, the sky beside 117,148,154; the snow stage 0), the
+  sky's own texture; the scenery (D 10-60 levels) is the fog's opposite, dark under a pale sky. The
+  fog stays the game's.
 
 ## `exe:0x47b8b0` — `scene_collect_course`, the course's level of detail
 
