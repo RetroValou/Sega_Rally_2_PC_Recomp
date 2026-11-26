@@ -192,9 +192,12 @@ $(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o $(LAYOUT)
 $(OUT)/eboot.bin: $(OUT)/sr2.elf
 	$(VITASDK)/bin/vita-elf-create $< $(OUT)/sr2.velf
 	$(VITASDK)/bin/vita-make-fself -c $(OUT)/sr2.velf $@
-$(OUT)/sr2.vpk: $(OUT)/eboot.bin
+# the optional images of logo/ (logo/README.md; never committed: .gitignore)
+LOGO_FILES := $(wildcard logo/*.png logo/template.xml)
+$(OUT)/sr2.vpk: $(OUT)/eboot.bin $(LOGO_FILES) logo
 	$(VITASDK)/bin/vita-mksfoex -s TITLE_ID=$(TITLE_ID) -d ATTRIBUTE2=12 "$(TITLE)" $(OUT)/param.sfo
-	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< -a $(IMGUI)/LICENSE.txt=licenses/imgui.txt -a $(ROOT)/extern/pcrecomp/LICENSE=licenses/pcrecomp.txt -a $(ROOT)/extern/sr2-patcher/LICENSE=licenses/sr2-patcher.txt $@
+	logo_args=$$(sh tools/logo.sh logo $(OUT)) || exit 1; \
+	$(VITASDK)/bin/vita-pack-vpk -s $(OUT)/param.sfo -b $< $$logo_args -a $(IMGUI)/LICENSE.txt=licenses/imgui.txt -a $(ROOT)/extern/pcrecomp/LICENSE=licenses/pcrecomp.txt -a $(ROOT)/extern/sr2-patcher/LICENSE=licenses/sr2-patcher.txt $@
 
 # the exe's lift
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(OUT)/lift.flag $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_LIFT_H))

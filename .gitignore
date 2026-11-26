@@ -35,3 +35,7 @@ __pycache__/
 *.gpr
 *.rep/
 ghidra_*/
+# the PS Vita's VPK images (platform/vita/logo/README.md): the owner's own, never committed;
+# only the README is kept
+platform/vita/logo/*
+!platform/vita/logo/README.md

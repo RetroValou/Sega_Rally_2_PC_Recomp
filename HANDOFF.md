@@ -49,6 +49,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, the VPK's images** (owner): platform/vita/logo/ (README.md: icon0 128x128, bg 840x500,
+  startup 280x158, pic0 960x544, 8-bit indexed PNG), packaged by the Makefile through tools/logo.sh
+  (checks size and format, writes a minimal template.xml); the images git-ignored. Model: the
+  daytona-arcade-recomp project's logo_livearea.
 - **2026-11-26, TODO.md checked against what was done** (owner): ticked the wide2d path (NEXT 2), the
   Classic / Enhanced start screen and A/B (owner requests 3, Ideas), draw_far's console look, the far
   plane; the fog's end marked not to do. Still open: Champagn 0x10009760, 0x1000fb10, 0x10003c30,

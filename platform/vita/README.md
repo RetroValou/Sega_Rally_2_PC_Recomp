@@ -172,6 +172,11 @@ GPL-3.0 when distributed. It also holds the lifted game code
 (game-derived, rules.md #8): the `.vpk` is for the owner's own console,
 never published.
 
+## The VPK's icon and LiveArea
+
+Your own images in `platform/vita/logo/` (its README: names, sizes, 8-bit indexed PNG) go into
+every VPK the build makes; that folder's images are never committed (`.gitignore`).
+
 ## On the console
 
 VitaShell to install the `.vpk`; `ur0:data/libshacccg.suprx` (vitaGL's shader

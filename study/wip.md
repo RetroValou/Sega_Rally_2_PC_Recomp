@@ -200,3 +200,24 @@ texture release; start + 180 = unknown (no lifted code ~45 ms, MGAudio's CreateT
 texture release that does not clear the whole freeze (only what used that texture; exact); the
 uploads of a race's start spread or made before it; a timer on the guest threads' hand-overs and
 CreateThread on the Vita for start + 180.
+
+## Podium's remaining routines as Game HLE (2026-11-26, started, paused for Riviera's popping)
+
+Read on the patched Champagn.dll (capstone, build/w2d/w2ddis.py):
+- 0x10009760 (thiscall obj, model; ret 4): eax = [obj], ecx = [eax]; push model, eax; call [ecx+0x64]
+  (stdcall): a trampoline to the device's +0x64.
+- 0x10003010 (node, flag) cdecl, recursive: per sibling (edi, +0x14 next): S = [node]; device +0x54
+  ([S+4]); [S+0x68] == 3: +0x94, +0x50(0), 0x10009760([S]), +0x98, then the epilogue (no sibling);
+  else +0x90, 0x10002f60(node, flag), +0x50(0), 0x10009760([S]), [S+0x70] set: +0x128([S+0x70],
+  [S+0x74]), child [node+0x10]: recurse (child, flag), +0x98.
+- 0x10002f60 (node, flag&0x7fffffff index): position (node+4 table or [node]+0x20), angles (node+8
+  table or [node]+0x30); [[node]+8] != 6: +0xa8 (x, y, z floats via fld/fstp); +0xdc, +0xd4, +0xcc when
+  non-zero.
+- 0x10003c30: if [B+0xa67d4]: 0x10007650([B+0xa68f0]) thiscall, [B+0xa68f8] = 0, +0x54(B+0xa2428),
+  +0x90, 0x10003850 (+0xa8 with x + [B+0xa67d8], +0xd4(0x7fff) when [[[B+0xa6128]+0x10]+4] == 2),
+  0x10003db0(...), +0x98, +0x90, 0x100038e0, 0x10003db0, +0x98, tail jmp 0x10003cf0 (sort of
+  [B+0xa68f8] items of 0x40 by +0x38, +0x94, +0x74 each, +0x98).
+- 0x1000fa80 (model, P, D) cdecl: 0x1000fa30 sphere pre-test, then each face (0x20 bytes from
+  [model+0x38], count +0x3c) through 0x1000fb10 (indices, verts, P, D): the nearest t in [0, 1].
+  0x1000fb10: 3 edges in xz (table 0x100a4c9c {0,1,2,0}), constants 0.0 0x1001c414, 1.0
+  0x1001c19c, -1.0 0x1009d1f8; returns st0.
