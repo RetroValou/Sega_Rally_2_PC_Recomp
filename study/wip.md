@@ -221,3 +221,18 @@ Read on the patched Champagn.dll (capstone, build/w2d/w2ddis.py):
   [model+0x38], count +0x3c) through 0x1000fb10 (indices, verts, P, D): the nearest t in [0, 1].
   0x1000fb10: 3 edges in xz (table 0x100a4c9c {0,1,2,0}), constants 0.0 0x1001c414, 1.0
   0x1001c19c, -1.0 0x1009d1f8; returns st0.
+
+## Loading on the Vita (2026-11-26, measured, nothing changed yet)
+
+- Console run111 hotframes (traces/vita_card_2026-11-25b/hotframes.txt, xh lines, samples): the 1.7 s
+  frame between races ReadFile 823 of 1318, LoadLibraryA 103, CreateFileA 50; Riviera's start (348 ms)
+  ReadFile 955, CreateFileA 760 of 3868.
+- PC strace of champ10_1 to step 16400 (build/fogc/strace.txt, traces/st_load, HLE_FILETRACE): 1 246
+  CreateFileA, 582 directory scans of game folders (a name not found as spelled, e.g. fire.txr for
+  FIRE.TXR: win32hle hle_path.c join_component lstat then opendir/readdir, every time), 6 673 stats
+  under the game folder (21 676 in all: each component of the guest's Z:\ path lstat'ed from /),
+  reads mostly 4096, 8, 832 bytes; some files opened and closed unread; oc_eng.wav opened 15 times.
+- Proposed (pcrecomp patch, same bytes to the game by construction): a cache of each game folder's
+  listing and of resolved paths (writes, creates, deletes, renames update it); a read-only file up
+  to a few MB read whole at its open, ReadFile / SetFilePointer served from memory; later a
+  prefetch on core 2. Waiting for the owner's go.

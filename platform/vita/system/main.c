@@ -101,11 +101,11 @@ static void options_template(void)
           "# log=0              the release only: 1 writes sr2.log (off by default: the card spared)\n"
           "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n"
           "# autosave=1         0: the save (championship, records) written only when the game is quit from its menu\n"
-          "# draw_far=" ENH_S("100", "150") "       the scenery drawn up to this percent of the game's distances (picture only)\n"
-          "# lod_far=" ENH_S("100", "200") "        the cars' detailed models up to this percent of the game's distances\n"
-          "# view_far=" ENH_S("100", "150") "       the cars the game hides far away drawn up to this percent of its threshold\n"
+          "# draw_far=" ENH_S("100", "500") "       the scenery drawn up to this percent of the game's distances (picture only)\n"
+          "# lod_far=" ENH_S("100", "500") "        the cars' detailed models up to this percent of the game's distances\n"
+          "# view_far=" ENH_S("100", "500") "       the cars the game hides far away drawn up to this percent of its threshold\n"
           "# lod_bias=0         added to the level (0-3) of the cars' model the game picks\n"
-          "# course_lod=" ENH_S("100", "200") "     the course's detailed sections up to this percent of the game's distance (10000: always)\n", f);
+          "# course_lod=" ENH_S("100", "500") "     the course's detailed sections up to this percent of the game's distance (10000: always)\n", f);
     fclose(f);
 }
 

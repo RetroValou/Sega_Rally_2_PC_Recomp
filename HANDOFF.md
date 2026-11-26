@@ -49,6 +49,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
   visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
   traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, the console's popping and the loads** (owner): on the PC at 1000 % Riviera shows no scenery
+  appearing in view, 4:3 or 16:9 (traces/w1000*, n1000o); the owner still sees it with the adaptive detail
+  off, « the course built piece by piece »: something console-only (texture uploads, the GPU copies, a
+  shader made at first use) 🔶, to find with sr2_diag_enh and a screenshot. Loads: study/wip.md « Loading
+  on the Vita » (the path lookups and small reads of win32hle; a cache and whole-file reads proposed).
 - **2026-11-26, Enhanced defaults at 500 %** (owner): draw_far, course_lod, lod_far, view_far (SR2_ENH and
   the start screen's table); Riviera on the PC draws the same at 500 and 1000 %. The card's graphics.txt
   keeps the owner's own values (1000 everywhere).
