@@ -153,6 +153,33 @@ with draw_far not 100 the pushed depth is `ceil(v × draw_far's factor)` (the ad
 slot keeps the game's v (course.c hle_47bdb0). The fog stays the game's (the other half of what the
 owner saw: what is drawn past its end is the fog's colour).
 
+**What still limits the view at 1000 %: the fog, not a cut** ✅ (2026-11-26, owner: « a soft limit
+at 1000 %, does 2000 % show everything? », and « is the fog's colour the PC game's? »). Measured on
+champ10_1 (scenario with a shot every 500 steps, build/fog/champ_shots.txt; fast build with the
+wide walk, all four distances at 100, 1000, 2000):
+- **How far the scenery is drawn** (a temporary histogram of every drawn vertex's eye depth,
+  world × view's z, in the render thread's draw, d3d.c; traces/fogd100, fogd1000, fogd2000): the
+  fog runs from 19-75 to **118-186 units** by course; at 100 % the vertices stop at 200-500 units,
+  at 1000 % at 500-1000 (a few to 1500), **at 2000 % the same** (step 3000: +2 900 vertices in
+  750-1000 units, of 30 000; the other steps within 1 %). 1000 % already draws all the course
+  holds; what is past the fog's end is drawn in the fog's colour, flat.
+- **The shots** (traces/fog_f1000, fog_f2000; and a study build with the fog off, linux_fast_nofog,
+  traces/fog_nf*): 1000 % against 2000 % 0-95 px a shot until the game's states part (step 9500:
+  5 479 px, the car's shadow); with the fog off at 1000 % the far rows of trees and walls are there
+  (Riviera s20000, the snow stage s15000), with the fog on they are pale shapes of the fog's
+  colour on the sky. **The « soft limit » is the fog's ramp**, from its start to its end. The sky
+  (2-5 draws a frame without fog) is not the fog's colour: at 100 % little is drawn past the fog's
+  end, so the difference never showed; at 1000 % the fog-coloured scenery lies on the sky and shows
+  it. Nothing to scale further: the fog stays the game's (owner, 2026-11-20, 2026-11-24).
+- **The fog's colour is the target's**: the pixels of the oracle's (the patched game under Wine,
+  traces/fog_or) most common sky or fog colour, by course, against the exact build (fog_ex), the
+  fast build at 100 and 1000 % (fog_f100, fog_f1000): the same colour within 1 level (45,57,74;
+  128,166,175; 248,248,255; 79,82,99 ...). The colour is the render state's (D3DRENDERSTATE_FOGCOLOR,
+  d3d.c `rs[34]`), red from bits 16-23. The fast build's other differences from the oracle (50-100 k
+  px a shot, ±1-2 levels) are in the textures (filtering), not in the fog or the sky. A Windows
+  driver of the time may round the fog differently ❓ (no capture of the PC game on period
+  hardware, docs/design.md D11).
+
 ## `exe:0x47b8b0` — `scene_collect_course`, the course's level of detail
 
 **Computes** ✅ — `(ecx the scene; k, the camera point)`, thiscall, `ret 8`, the pass 0x47bed0

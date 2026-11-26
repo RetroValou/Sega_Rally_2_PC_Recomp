@@ -41,6 +41,21 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
+  mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
+  depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping
+  course and a gap of one section moves along the far side. The shim (secwalk.c, course.c
+  `sw_wide_begin`; fast builds, draw_far not 100, option `draw_far_walk`) leaves a depth-0 arrival
+  unmarked and walks again the children of a section reached deeper (secwalk.md « draw_far and the
+  visited mark »): champ10_1 at 1000 %, nodes popping within 850 units 106 → 0. At 100 % off: fast
+  traces and shots = cn_* (traces/f17_*), gate 1.
+- **2026-11-26, the « soft limit » at 1000 % and the fog's colour** (owner's questions; course.md
+  « What still limits the view at 1000 % »): measured, the limit is the game's fog (end 118-186
+  units by course), not a cut: at 1000 % the vertices reach 500-1000 units, at 2000 % the same
+  (+1 % at most); with the fog off the far rows of trees are all there. Past the fog's end the
+  scenery is drawn flat in the fog's colour, which is not the sky's: at 1000 % those shapes show
+  on the sky. The fog's colour equals the oracle's within 1 level on every course (exact and fast
+  builds). Nothing changed: the fog stays the game's (owner).
 - **2026-11-25, run110** (the specular kinds, the clock skip, 0x10018ed0; performance-facts §4v;
   traces/vita_card_2026-11-25): traces equal to run109 over every step. Single-step frames 10.62 →
   **10.36 ms**, over 16.67 ms 384 → **195 (0.82 %)**: Riviera 2.12 → 1.01 %, podium 8.78 → 3.86 %

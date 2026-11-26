@@ -478,6 +478,61 @@ static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask)
  * the race block's +0x44: v + 6. Then 0x485210 (k, the point) and 0x47bb00 (the section, v, that
  * result). v lives in the first argument's slot. The check build runs it natively only: the
  * passes allocate the frame's nodes. */
+/* draw_far's walk by the longest path (2026-11-25, owner: at 1000 % mountains and trees pop in by
+ * pieces). 0x47bb00 is a depth-first walk that marks a section visited (bit 1 of +0x14) on entry,
+ * even when it arrives with depth 0 and draws nothing; a section already marked is not walked
+ * again. With the game's depth (5 or 10) the walk stays near the camera. With the depth times
+ * draw_far's factor, on a course that loops the walk ahead and the walk behind meet on the far
+ * side: the section where the walk ahead runs out (depth 0) is marked but not drawn, and the walk
+ * behind, which still had 20 levels or more, stops there. A gap of one section (its mountain, its
+ * trees) moves along the far side as the camera passes each section (champ10_1's snow stage,
+ * steps 12961-13267: a section with depth 23 gone at 489, then 78 units; secwalk.md « draw_far
+ * and the visited mark »). Under draw_far (fast builds, never in check builds) the shim walks by
+ * the longest path: a depth-0 arrival leaves no mark, and a section reached again with more depth
+ * than its first visit has its children walked again (not drawn again). The guest's marks stay
+ * as the game sets them for every section drawn. */
+static int sw_wide;                             /* this frame's 0x47bb00 is the wide walk */
+static uint32_t sw_base, sw_count, sw_gen, sw_cap;
+static uint32_t *sw_stamp;                      /* per section: sw_gen when visited this frame */
+static int32_t *sw_best;                        /* per section: the depth of its deepest visit */
+
+static void sw_wide_begin(int on, uint32_t scene)
+{
+    sw_wide = 0;
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    static int opt = -1;                        /* option draw_far_walk (1 by default): 0 the game's walk */
+    if (opt < 0) {
+        opt = hal_option("draw_far_walk", 1) != 0;
+        if (!opt)
+            fprintf(stderr, "[hle] draw_far: the section walk's visited marks as the game's (draw_far_walk=0)\n");
+    }
+    if (!on || !opt)
+        return;
+    const uint32_t n = MEM32(scene + 0x18);
+    if (n == 0 || n > (1u << 20))
+        return;
+    if (n > sw_cap) {
+        uint32_t *st = realloc(sw_stamp, n * sizeof *st);
+        int32_t *b = realloc(sw_best, n * sizeof *b);
+        if (!st || !b) {
+            sw_stamp = st ? st : sw_stamp, sw_best = b ? b : sw_best;
+            return;
+        }
+        sw_stamp = st, sw_best = b;
+        memset(sw_stamp + sw_cap, 0, (n - sw_cap) * sizeof *st);
+        sw_cap = n;
+    }
+    if (++sw_gen == 0) {                        /* wrapped: no stale stamp may equal the new one */
+        memset(sw_stamp, 0, sw_cap * sizeof *sw_stamp);
+        sw_gen = 1;
+    }
+    sw_base = MEM32(scene + 0x20), sw_count = n;
+    sw_wide = 1;
+#else
+    (void)on, (void)scene;
+#endif
+}
+
 static int hle_47bdb0(void)
 {
     const uint32_t E = g_esp;
@@ -603,6 +658,7 @@ static int hle_47bdb0(void)
         const float k = draw_far_k();
         if (k != 1.0f)
             g_eax = (uint32_t)ceilf((float)g_eax * k);
+        sw_wide_begin(k != 1.0f, g_esi);        /* the walk by the longest path (secwalk.c) */
     }
     flags_add(g_ecx, g_edi);
     g_ecx += g_edi;
@@ -611,6 +667,7 @@ static int hle_47bdb0(void)
     g_ecx = g_esi;
     RECOMP_CALL_SITE(0x0047BEBFu);
     call_atn(g_esp, 0x0047BB00u, sub_0047BB00);
+    sw_wide = 0;
     g_edi = rf_pop();
     g_ebp = rf_pop();
     g_ebx = rf_pop();

@@ -48,6 +48,13 @@ static inline __attribute__((always_inline)) uint32_t sw_fcomp(uint32_t eax, dou
     return fnstsw_ax(eax, a, b);
 }
 
+/* the section's slot in course.c's sw_stamp / sw_best (the wide walk), or -1 */
+static inline int32_t sw_index(uint32_t S)
+{
+    const uint32_t o = S - sw_base;
+    return o % 0x60u == 0 && o / 0x60u < sw_count ? (int32_t)(o / 0x60u) : -1;
+}
+
 static void sw_walk(wf_regs *r);
 
 /* exe:0x47bb00 (ecx the scene; section, depth, mask) ret 0xc */
@@ -89,6 +96,22 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
     const uint32_t E = r->esp;                  /* E+0x14 the section's slot, +0x18 depth, +0x1c mask */
     r->ebx = S, r->ebp = depth, r->edi = r->ecx;
     const uint32_t T = r->edi;                  /* the scene */
+    /* the wide walk (course.c sw_wide): a depth-0 arrival leaves no mark; a section visited again
+     * (with more depth, the parent's test) walks its children only */
+    int again = 0;
+    if (sw_wide) {
+        const int32_t i = sw_index(S);
+        if ((int32_t)depth <= 0 && i >= 0 && !(MEM32(S + 0x14) & 2)) {
+            hle_flags_test(depth);
+            goto out;                           /* as the game's depth-0 exit, the mark left out */
+        }
+        if (i >= 0) {
+            again = sw_stamp[i] == sw_gen;      /* the deepest visit kept: a later shallow one */
+            if (!again || sw_best[i] < (int32_t)depth)  /* must not make a deeper path walk again */
+                sw_best[i] = (int32_t)depth;
+            sw_stamp[i] = sw_gen;
+        }
+    }
     r->edx = MEM32(S + 0x14) | 2;
     hle_touch(S + 0x14, 4);
     MEM32(S + 0x14) = r->edx;
@@ -97,6 +120,8 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
         hle_flags_test(depth);
         goto out;
     }
+    if (again)
+        goto children;
     if (MEM32(E + 0x1C) & r->eax) {
         r->eax = MEM32(0x50B108u);
         if (MEM32(r->eax + 0x54) == 3) {
@@ -292,7 +317,12 @@ children:
         r->edx = MEM32(S + 0x10);
         r->eax = MEM32(r->edx + r->esi * 4);
         r->ecx = MEM32(r->eax + 0x14) & 3;
-        if ((r->ecx & 0xFF) == 1) {
+        int walk = (r->ecx & 0xFF) == 1;
+        if (!walk && sw_wide && (r->ecx & 0xFF) == 3 && (int32_t)r->ebp - 1 > 0) {
+            const int32_t i = sw_index(r->eax);  /* visited: again when this path is deeper */
+            walk = i >= 0 && sw_stamp[i] == sw_gen && sw_best[i] < (int32_t)r->ebp - 1;
+        }
+        if (walk) {
             r->edx = MEM32(r->esp + 0x1C);
             wf_push(r, r->edx);
             r->ecx = r->ebp - 1;
