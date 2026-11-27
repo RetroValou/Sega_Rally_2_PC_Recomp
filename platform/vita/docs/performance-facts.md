@@ -1575,3 +1575,23 @@ Reading:
    it needs, no state built when it equals the last), checked in the bench by the jobs' fingerprints
    (exact by construction or refused). At ~230 frozen draws in a heavy frame, every µs saved a cold
    frozen draw is ~0.23 ms.
+
+## 4z8. The draw bench, run 3: the prefetch and the state's memo do not pay (2026-11-27) ✅
+
+sr2_drawbench 5db596bd, traces/dcap_mid, results traces/vita_card_2026-11-27/drawbench_run3. Jobs equal
+to the capture's with both variants on (500 of 500 frames, on the console). Noise: the same pass at the
+start and the end, 1 896 / 1 900 µs a frame (0.2 %).
+
+| pass | core 0 in src/dx6 a frame | d3d_draw a draw | frozen | copied | frozen, cold (256 KB) | frozen, cold (1 MB) |
+|---|--:|--:|--:|--:|--:|--:|
+| as it is | 1 896 µs | 5.87 µs | 5.09 | 9.93 | 13.42 | 20.83 |
+| V1 the draw's lines prefetched at its start | 2 001 (+5.5 %) | 6.32 | 5.54 | 10.39 | 13.12 | – |
+| V2 the state's memo (81 % of draws) | 1 868 (−1.5 %) | 5.71 | 4.89 | 10.01 | 13.03 | – |
+| both | 1 959 (+3.3 %) | 6.14 | 5.32 | 10.54 | 13.08 | 20.44 |
+
+Reading: the prefetch costs more than it hides (about 25 PLD a draw; the Cortex-A9 overlaps few
+misses: warming the same lines by hand gave back 2.8 µs in run 2, prefetching them 0.3); the state's
+memo saves ~0.2 µs a draw (the state's build is not where a cold draw loses its time). Neither kept.
+What a cold frozen draw loses (~8 µs) is still mostly in what was not named (run 2: ~5 µs): its job's
+static, the command list, the option statics, the code. Bound: src/dx6 is 2.7-2.8 ms of a 206-draw
+frame cold, ~4.5 ms at 300 draws in the game: halving d3d_draw is ~1.5-2 ms at best.
