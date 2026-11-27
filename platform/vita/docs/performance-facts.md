@@ -1595,3 +1595,28 @@ memo saves ~0.2 µs a draw (the state's build is not where a cold draw loses its
 What a cold frozen draw loses (~8 µs) is still mostly in what was not named (run 2: ~5 µs): its job's
 static, the command list, the option statics, the code. Bound: src/dx6 is 2.7-2.8 ms of a 206-draw
 frame cold, ~4.5 ms at 300 draws in the game: halving d3d_draw is ~1.5-2 ms at best.
+
+## 4z9. The draw bench, run 4: a cold draw waits on its data, not its code (2026-11-27) ✅ / 🔶
+
+sr2_drawbench 651f835e, traces/dcap_mid, results traces/vita_card_2026-11-27/drawbench_run4. Before one
+draw in 8: 256 KB of data touched (« data »), or db_icode run (« code »: 141 KB of straight Thumb code,
+a 64-byte array its only data: the instruction cache and part of the L2 emptied of d3d_draw's code),
+or both; « + warm »: then d3d_draw's known data touched again (warm=11: src/dx6's state, the freeze's
+slots, the vertices). Noise this run: the same pass at the start and the end, 1 974 / 2 017 µs a frame (2 %).
+
+| µs a draw, the draw right after | frozen | copied | lit |
+|---|--:|--:|--:|
+| nothing (warm caches) | 5.5 | 9.9 | 22.8 |
+| code emptied | 7.1 | 13.4 | 24.4 |
+| data emptied | 14.1 | 23.7 | 45.6 |
+| both | 17.3 | 27.2 | 50.9 |
+| data emptied + its known data warmed | 11.3 | 16.0 | 40.7 |
+| both + its known data warmed | 15.1 | 20.7 | 44.2 |
+
+Reading: of what a cold frozen draw loses in the game (~12 µs here with both, ~10 in the game: the
+hot probe's ~15 against 5.5 warm), **~75 % is data, ~25 % code** (+1.6 µs code alone, +8.6 data
+alone; together +11.8: they add). Of the data, the parts named so far (state, freeze slots) are ~2.8
+µs; **~6 µs of data misses are still unnamed** (🔶 the job's static draw_job and its lightset, the
+command list's lines, gfx_thread's statics, the option statics, the stack's hal_draw_state). The
+code's share is the length of the path (draw_body, fz_decide, rec_put, the hal job calls): a
+frozen draw runs all of it to send 32 bytes. Next: TODO.md « NEXT — the draw bench ».

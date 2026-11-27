@@ -148,6 +148,41 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 6. The rest of « Ideas »: the clocks per load, the frozen copies' raw bytes freed (the keyboard and
    the classic / enhanced choice: done, below).
 
+## NEXT — the draw bench (owner, 2026-11-27 night: d3d_draw reopened, « de très nombreux tests avant de faire quoi que ce soit »)
+
+The bench: study/vita_drawbench/README.md (a PC capture of src/dx6's drawing replayed on the console
+by the release code, `build_vita.py --drawbench`, app SRCH90011). Findings so far:
+performance-facts.md §4z6-§4z9. In short: d3d_draw costs ~6 µs a draw warm, ~15 in the game; the
+difference is cache misses, **~75 % data, ~25 % code**; frozen draws are 82-88 % of the draws and
+three quarters of its time; the prefetch (+5.5 %) and the state's memo (−1.5 %) do not pay. Bound:
+src/dx6 is ~4.5 ms of a 300-draw game frame; halving d3d_draw is ~1.5-2 ms at best.
+Rules for every step below: a variant lives in d3d.c behind `DB_VAR` (compiled out of every other
+build), is checked by a `hash=1` pass on the console (jobs equal to the capture's on every frame:
+else refused), and timed warm and cold (`thrash_kb=256 thrash_every=8`, `icode=1`) with a noise pass
+at the start and the end. Nothing goes into the game without the owner's yes, with the bench's numbers.
+
+1. **Name the ~6 µs of unnamed data misses** (§4z9): more `warm=` groups in drawcap.c's db_warm:
+   16 the job's static (draw_body's `hdr`, moved to file scope; its lightset), 32 the command list's
+   next lines (a hal hook giving gfx_thread.c's write pointer), 64 gfx_thread's and hal's statics
+   (use_thread, ready, the list's own state), 128 the option statics a draw reads (freeze_on,
+   sky_mode, fade_defer_on, freeze_lit_on...). One console run (~6 min, traces/dcap_mid).
+2. **Then a frozen draw's short path, as a DB_VAR variant**: what the groups of point 1 and the
+   code's 25 % point at. 🔶 Leads: the hot per-draw state in one compact block (a few lines, the
+   options read once into it); the frozen decision taken from the mesh's entry before any state is
+   built; the record written straight into the list without the job static. Target: a cold frozen
+   draw from ~14 to ~8 µs, ~1-1.5 ms a heavy frame (230 frozen draws).
+3. **d3d_defer_light** (80 calls a frame, 4 µs warm, 5.1 cold, 0.32-0.41 ms): its snapshot's fill
+   into the list; measure it as point 1 does once the draws are done.
+4. **A release check of the winner** in the game itself (the special course's bench and the hot
+   probe at 150 %): the bench's gain must show in the game's slow frames (memory « optimise slow
+   frames »), or it is not kept.
+5. If points 1-2 give little: **fewer calls instead of cheaper ones** (the frozen scenery's draws
+   not made one by one; the scene skip's +2 % of 2026-11-23 is the warning: measure in the bench first).
+Bench upkeep: the capture runs at 640x480 (at 960x544 the PC's race starts 11 steps late, another
+race: study/questions.md if it matters); the PC build `build/linux_drawcap` (DRAWCAP=1, the 128 MB
+window, SR2_ENH_DIST=150); on the card port/drawbench/cap.bin is traces/dcap_mid, the whole race
+kept as cap_full.bin; the bench ignores options.txt and graphics.txt.
+
 ## NEXT — owner requests (2026-11-27)
 
 1. ~~Far scenery cut by the sky in Enhanced~~ **done** (2026-11-27; owner on the PC at 1000 %: « c'est
