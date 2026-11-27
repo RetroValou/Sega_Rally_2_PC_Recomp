@@ -43,6 +43,9 @@ uint64_t hal_now_us(void);
 /* the calling thread's own CPU time in microseconds, its blocked waits out (the adaptive detail,
  * src/dx6/d3d/detail.c: core 0's load as the console's meter shows it); 0 where unknown */
 uint64_t hal_thread_cpu_us(void);
+/* a cheap monotonic clock in ns (the draw bench's: study/vita_drawbench; the PS Vita's in
+ * microsteps of 1 us) */
+uint64_t hal_bench_ns(void);
 /* a game text field waits for text (src/hle/exe/textentry.c, each frame it asks): the PS Vita
  * opens its keyboard and types the result as keys; elsewhere nothing (a keyboard is there) */
 void hal_text_wanted(void);

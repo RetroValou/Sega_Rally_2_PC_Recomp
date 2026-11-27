@@ -77,6 +77,13 @@ override GUEST += $(PCR42_DEF)
 WORK ?= 0
 WORK_DEF := $(if $(filter 1,$(WORK)),-DSR2_WORK)
 override GUEST += $(WORK_DEF)
+# DRAWCAP=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1 and the Vita's window,
+# GUEST="-DRECOMP_GUEST_WINDOW=0x8000000u"): the draw capture (SR2_DRAWCAP=<file>
+# SR2_DRAWCAP_STEPS=<from>:<to>) and its replay (SR2_DRAWBENCH=<dir>): src/dx6/d3d/drawcap.c,
+# study/vita_drawbench/README.md
+DRAWCAP ?= 0
+DC_DEF := $(if $(filter 1,$(DRAWCAP)),-DSR2_DRAWCAP -DSR2_DRAWBENCH)
+override GUEST += $(DC_DEF)
 # the lift's own options (speed; parity checked by the traces):
 #   LIFTOPT (default -O1), LIFTDEF=-DRECOMP_LOCAL_REGS (registers as locals,
 #   pcrecomp PCR-23); a build of its own: make OUT=../../build/linux_fast ...
@@ -137,6 +144,8 @@ OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS   += $(if $(GATE_DEF),$(OBJ)/gate.o)
 OBJS   += $(if $(WSET_DEF),$(OBJ)/wset.o)
 OBJS   += $(if $(LP_DEF),$(OBJ)/lightproof.o)
+# the draw capture plays at the console's sizes (SR2_VITA_SIZES=1): the PS Vita's resolution patch
+OBJS   += $(if $(DC_DEF),$(OBJ)/vita_resolution.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
 DLLS   := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
 
@@ -162,7 +171,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	$(CC) -std=gnu11 $(HOSTOPT) $(FP) $(PCR42_DEF) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) $(HS_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) $(HS_DEF) $(DC_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	@mkdir -p $$(dir $$@)
 	$(CC) $(SAN) -shared -o $$@ $$^ -lm
@@ -224,6 +233,10 @@ $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(wildc
 $(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+
+$(OBJ)/vita_resolution.o: $(ROOT)/platform/vita/screens/resolution.c $(ROOT)/platform/vita/system/vita.h Makefile
+	@mkdir -p $(dir $@)
+	$(CC) $(HOSTOPT) -Wall -Wextra $(GUEST) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/platform/vita/system -c $< -o $@
 
 $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Makefile
 	@mkdir -p $(dir $@)

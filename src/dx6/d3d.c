@@ -32,6 +32,14 @@
 #include "work.h"
 #include "dx6.h"
 #include "d3d_math.h"
+#if defined(SR2_DRAWCAP) || defined(SR2_DRAWBENCH)
+#include "d3d/drawcap.h"                        /* the draw capture and its replay (study builds) */
+#endif
+#ifndef SR2_DRAWCAP
+#define DCAP_HOLD() ((void)0)
+#define DCAP_NOW(...) ((void)0)
+#define DCAP(...) ((void)0)
+#endif
 
 static uint32_t rs[256];                /* render states */
 static float world[16], view[16], proj[16];   /* the game's thread's copies (GetTransform, the draws' world) */
@@ -183,6 +191,7 @@ static void r_products(const float *w, const float **wv_out, const float **wvp_o
 
 void d3d_render_state(uint32_t state, uint32_t value)
 {
+    DCAP(DC_RS, NULL, 0, 2, state, value);
     defaults();
     WORK_ADD(WK_STATE_CALLS, 1);
     if (state >= 256)
@@ -207,6 +216,7 @@ uint32_t d3d_get_render_state(uint32_t state)
 
 void d3d_transform(uint32_t type, const float *m)
 {
+    DCAP(DC_XFORM, m, 64, 1, type);
     defaults();
     float *t = type == 1 ? world : type == 2 ? view : type == 3 ? proj : NULL;
     if (!t) {
@@ -229,6 +239,7 @@ void d3d_transform(uint32_t type, const float *m)
  * applied first). Not called by the game in any run measured. */
 void d3d_multiply_transform(uint32_t type, const float *m)
 {
+    DCAP(DC_MULXFORM, m, 64, 1, type);
     defaults();
     float *t = type == 1 ? world : type == 2 ? view : type == 3 ? proj : NULL, r[16];
     if (!t) {
@@ -254,6 +265,7 @@ void d3d_get_transform(uint32_t type, float *m)
 
 void d3d_viewport(uint32_t vp)
 {
+    DCAP(DC_VIEWPORT, NULL, 0, 1, vp);
     SK_CHANGE(vp != cur_vp);
 #ifdef SR2_FAST_INACCURACY
     st_dig ^= DIG(257, cur_vp) ^ DIG(257, vp);
@@ -265,12 +277,14 @@ void d3d_viewport(uint32_t vp)
 
 void d3d_texture(uint32_t surface)
 {
+    DCAP(DC_TEXTURE, NULL, 0, 1, surface);
     WORK_ADD(WK_STATE_CALLS, 1);
     set_tex(surface);
 }
 
 void d3d_texture_handle(uint32_t handle, uint32_t surface)
 {
+    DCAP(DC_TEX_HANDLE, NULL, 0, 2, handle, surface);
     if (handle < MAX_HANDLES)
         handle_surf[handle] = surface;
 }
@@ -403,6 +417,7 @@ uint32_t fvf_size(uint32_t fvf)
 static void surface_written_body(uint32_t s);
 void d3d_surface_written(uint32_t s)
 {
+    DCAP(DC_SURF_WRITTEN, NULL, 0, 1, s);
     WORK_T0(t);
     surface_written_body(s);
     WORK_NS(WK_DX6_SURF_NS, t);
@@ -463,6 +478,7 @@ static void surface_written_body(uint32_t s)
 
 void d3d_surface_gone(uint32_t s)
 {
+    DCAP(DC_SURF_GONE, NULL, 0, 1, s);
     pending_drop(s);
 #ifdef SR2_FAST_INACCURACY
     if (MEM32(s + S_HAL))
@@ -1302,6 +1318,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 
 void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
 {
+    DCAP(DC_DRAW, NULL, 0, 6, prim, fvf, verts, nv, idx, ni);
     WORK_T0V(t);                                /* src/dx6's time, with its laps: one draw in four, work_laps=1 (work.h) */
     PHASE(WK_PH_D_LITOF);
 #ifdef SR2_FAST_INACCURACY
@@ -1362,6 +1379,10 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
 
 void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
+    DCAP_HOLD();
+#ifdef SR2_DRAWCAP
+    dcap_draw_gen(dcap_v_, prim, fvf, nv, 0, 0, gen, payload, bytes);
+#endif
     WORK_T0V(t);                                /* as d3d_draw: sampled, work_laps=1 */
 #ifdef SR2_HOTPROBE
     void sr2hp_draw_note(int kind, uint32_t nv);
@@ -1373,6 +1394,10 @@ void d3d_draw_gen(uint32_t prim, uint32_t fvf, uint32_t nv, d3d_vgen gen, const 
 
 void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni, d3d_vgen gen, const void *payload, uint32_t bytes)
 {
+    DCAP_HOLD();
+#ifdef SR2_DRAWCAP
+    dcap_draw_gen(dcap_v_, prim, fvf, nv, ni, 1, gen, payload, bytes);
+#endif
     WORK_T0V(t);                                /* as d3d_draw: sampled, work_laps=1 */
 #ifdef SR2_HOTPROBE
     void sr2hp_draw_note(int kind, uint32_t nv);
@@ -1385,6 +1410,7 @@ void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
 
 void d3d_clear(uint32_t vp, uint32_t n, uint32_t rects, uint32_t flags, uint32_t color, float z)
 {
+    DCAP(DC_CLEAR, NULL, 0, 6, vp, n, rects, flags, color, DCAP_F(z));
     (void)vp;
     if (hal_gfx_ready())
         return;
@@ -1410,6 +1436,7 @@ void (*dx6_frame_hook)(void);
 
 void d3d_present(void)
 {
+    DCAP(DC_PRESENT, NULL, 0, 0);
     if (dx6_frame_hook)
         dx6_frame_hook();
     WORK_T0(t_present);
@@ -1443,5 +1470,12 @@ void d3d_present(void)
     WORK_NS(WK_DX6_PRESENT_NS, t_present);
     hal_gfx_present();
     far_adapt();
+#ifdef SR2_DRAWCAP
+    dcap_present_end();                         /* the frame's fingerprints; the capture's start and end */
+#endif
     PROF_FRAME();
 }
+
+#if defined(SR2_DRAWCAP) || defined(SR2_DRAWBENCH)
+#include "d3d/drawcap.c"                        /* the capture and the replay (study builds) */
+#endif

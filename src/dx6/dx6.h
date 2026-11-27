@@ -88,6 +88,16 @@ int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const voi
                     int direct);
 void d3d_surface_gone(uint32_t surface);
 void d3d_present(void);
+/* the draw capture and its replay (src/dx6/d3d/drawcap.c, study builds SR2_DRAWCAP / SR2_DRAWBENCH):
+ * a host function handed to src/dx6 named, so that a capture made on one machine replays on another */
+#if defined(SR2_DRAWCAP) || defined(SR2_DRAWBENCH)
+void d3d_cap_name(const char *name, const void *fn);
+int d3d_drawbench_run(const char *dir);      /* the replay of <dir>/cap.bin: 0 when it ran to its end */
+#ifndef D3D_CAP_NAME
+#define D3D_CAP_NAME(f) \
+    static void __attribute__((constructor)) d3d_cap_name_##f(void) { d3d_cap_name(#f, (const void *)(uintptr_t)(f)); }
+#endif
+#endif
 uint32_t fvf_size(uint32_t fvf);
 
 /* dxrec.c */

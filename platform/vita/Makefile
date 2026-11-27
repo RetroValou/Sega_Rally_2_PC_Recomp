@@ -76,6 +76,11 @@ ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANC
 # per-frame check finds written to the log as « [audit] » lines (src/dx6/d3d/freeze.c)
 AUDIT ?= 0
 AUDIT_DEF := $(if $(and $(filter 1,$(AUDIT)),$(filter 1,$(FAST))),-DSR2_FREEZE_AUDIT)
+# DRAWBENCH=1 (build_vita.py --drawbench; owner, 2026-11-27): the draw bench in place of the game
+# (src/dx6/d3d/drawcap.c, study/vita_drawbench/README.md): ux0:data/sr2/port/drawbench/cap.bin,
+# a PC capture of src/dx6's drawing, replayed and timed call by call. Not in the lift
+DRAWBENCH ?= 0
+DB_DEF := $(if $(filter 1,$(DRAWBENCH)),-DSR2_DRAWBENCH)
 # the lift includes game_hle.h only; the HLE objects the rest (src/hle README « Files »)
 GHLE_LIFT_H := $(ROOT)/src/hle/game_hle.h
 GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h $(ROOT)/src/hal/work.h
@@ -104,7 +109,7 @@ LTO_FLAG := $(if $(filter 1,$(LTO)),-flto=auto)
 MODARCH := -mcpu=cortex-a9 -mfpu=neon -mthumb -ffunction-sections
 ARCH    := $(MODARCH) $(LTO_FLAG)
 FP      := -g -ffp-contract=off -fno-fast-math
-GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u
+GUEST   := -DRECOMP_GUEST_WINDOW=0x8000000u $(DB_DEF)
 # pcrecomp PCR-42 (lighter calls, exact): the guest's registers and flags in one structure (every
 # object that includes recomp_types.h), the guest memory's base in a local of each lifted
 # function, a return to a rewritten address out of line. PCR42=0: without, for a comparison
@@ -226,7 +231,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) $(PCR42_DEF) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(DIAG_DEF) $(WORK_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(DIAG_DEF) $(WORK_DEF) $(DB_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	$(LD) -r -o $$@.tmp $$^
 	$(OBJCOPY) --localize-hidden --redefine-sym mod_init=mod_init_$(1) --redefine-sym mod_lookup=mod_lookup_$(1) $$@.tmp $$@

@@ -65,6 +65,7 @@ static void cq_gen(const void *payload, uint8_t *out, uint32_t nv)   /* on the r
         cq_make(q + k, out + 128 * k);
     memcpy(out + (size_t)nv * 32, q + h->quads, (size_t)h->ni * 2);
 }
+D3D_CAP_NAME(cq_gen)                     /* the draw capture: named (src/dx6/d3d/drawcap.c) */
 
 /* 0x1000e710 for (model, sphere) on the game's thread: 1 kept (counters made, snapshot),
  * 0 refused, -1 a case left to the lifted call */

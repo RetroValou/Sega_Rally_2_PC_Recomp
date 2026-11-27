@@ -187,6 +187,7 @@ static void target_drawn(void)              /* the target changed by a draw, a w
 
 void d3d_target_resized(void)
 {
+    DCAP(DC_RESIZED, NULL, 0, 0);
     cleared.on = 0;
     written.on = 0;
 }
@@ -207,6 +208,7 @@ static int is_target(uint32_t s)
 static void surface_locked_body(uint32_t s);
 void d3d_surface_locked(uint32_t s)
 {
+    DCAP(DC_SURF_LOCKED, NULL, 0, 1, s);
     WORK_T0(t);
     surface_locked_body(s);
     WORK_NS(WK_DX6_SURF_NS, t);

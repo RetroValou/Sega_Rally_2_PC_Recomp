@@ -146,6 +146,17 @@ void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct);
+/* the draw capture (src/dx6/d3d/drawcap.c, study builds): a host function handed to src/dx6
+ * named, so that a capture made on the PC replays on the console (study/vita_drawbench) */
+#ifndef D3D_CAP_NAME
+#if defined(SR2_DRAWCAP) || defined(SR2_DRAWBENCH)
+void d3d_cap_name(const char *name, const void *fn);
+#define D3D_CAP_NAME(f) \
+    static void __attribute__((constructor)) d3d_cap_name_##f(void) { d3d_cap_name(#f, (const void *)(uintptr_t)(f)); }
+#else
+#define D3D_CAP_NAME(f)
+#endif
+#endif
 /* src/dx6: the guest address of its Direct3D device's vtable (0 before DirectDraw is made);
  * a method of a device with that vtable is src/dx6's own (dx6.c dev_*), which MGameD3D's
  * routines call without the import's lookup and shim (MGameD3D/draw.c). Not a picture

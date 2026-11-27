@@ -287,6 +287,7 @@ static void light_vertex(const void *snap, uint8_t *v)
     if (kind_lights((int)S->kind))
         c2d0_pure(S, src, v);
 }
+D3D_CAP_NAME(light_vertex)                     /* the draw capture: named (src/dx6/d3d/drawcap.c) */
 
 /* the snapshot as the GPU's lighting (hal.h hal_light), 0 when the GPU cannot
  * make it: 0x1000c810's colours from the source (kind 3), an alpha word with
@@ -351,6 +352,7 @@ static int light_to_gpu(const void *snap, hal_light *L)
     L->n = (uint8_t)n;
     return 1;
 }
+D3D_CAP_NAME(light_to_gpu)                     /* the draw capture: named (src/dx6/d3d/drawcap.c) */
 
 /* the bytes of the snapshot of what the lighting reads now (light_snapshot_into), 0 when it
  * cannot be taken (more point lights than sr2_light_snap_max) */

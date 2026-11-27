@@ -76,13 +76,21 @@ int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const voi
                     int (*to_gpu)(const void *snap, hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct)
 {
+    DCAP_HOLD();
     dl.on = 0;
-    if (hal_gfx_ready() || !fn || !fill || hi <= lo)
+    if (hal_gfx_ready() || !fn || !fill || hi <= lo) {
+#ifdef SR2_DRAWCAP
+        dcap_defer_light(dcap_v_, lo, hi, src, NULL, NULL, arg, n, direct, NULL);
+#endif
         return 0;
+    }
     once("vertices lit where the draws run (fast-inaccuracy: MGameGL's lighting deferred)");
     light_hdr *h = (light_hdr *)hal_gfx_job_space(light_job, sizeof *h + n);
     h->gen = ++dl.gen ? dl.gen : ++dl.gen, h->n = n, h->fn = fn, h->to_gpu = to_gpu;
     fill(h + 1, arg);                           /* the snapshot written in the list (no copy of it here) */
+#ifdef SR2_DRAWCAP
+    dcap_defer_light(dcap_v_, lo, hi, src, (const void *)fn, (const void *)to_gpu, arg, n, direct, h + 1);
+#endif
     hal_gfx_job_done();
     dl.on = 1, dl.lo = lo, dl.hi = hi, dl.src = src, dl.direct = direct;
     if (direct) {

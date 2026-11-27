@@ -63,6 +63,7 @@ int d3d_sections_test;                  /* a section walk's sphere test is runni
 static int sky_layer;
 void d3d_sky_layer(int layer)
 {
+    DCAP(DC_SKY_LAYER, NULL, 0, 1, (uint32_t)layer);
     sky_layer = layer;
 }
 static int sky_mode(void)

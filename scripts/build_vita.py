@@ -27,6 +27,9 @@ replaces the old one of its app instead of installing beside it:
                --gpu-profile
   diagnostics, SRCH90003  "SEGA Rally 2 (diag enhanced)"  build/vita_pkg/sr2_diag_enh.vpk
   enhanced     the same with --enhanced
+  drawbench    SRCH90011  "SR2 draw bench"              build/vita_pkg/sr2_drawbench.vpk
+               --drawbench (owner, 2026-11-27): no game, src/dx6's drawing replayed from a
+               PC capture (study/vita_drawbench/README.md)
 The apps share ux0:data/sr2 and its port/options.txt (a line set there wins in
 every app).
 
@@ -59,6 +62,10 @@ The kinds and their folders:
                                             the scenario study/tools/vita_bench.py pack puts
                                             in ux0:data/sr2/port/bench/ replayed in lockstep, each
                                             frame timed; vita_bench.py report reads it back
+  --drawbench       build/vita_drawbench    the release, enhanced (LTO, fast, the same code and
+                                            options as the game's) with the draw bench in place of
+                                            the game (DRAWBENCH=1, src/dx6/d3d/drawcap.c): the
+                                            capture ux0:data/sr2/port/drawbench/cap.bin replayed
   --gpu-profile     <folder>_gpu            with --diagnostics: vitaGL built with its profile
                                             (setup_vita.py --profile gpuprof,
                                             extern/vitagl/install-gpuprof), "[vgl]" lines
@@ -102,6 +109,7 @@ NAME = "SEGA Rally 2"
 APP_RELEASE = ("SRCH00002", NAME, "sr2.vpk")
 APP_DIAGNOSTICS = ("SRCH90002", f"{NAME} (diagnostics)", "sr2_diag.vpk")
 APP_DIAG_ENHANCED = ("SRCH90003", f"{NAME} (diag enhanced)", "sr2_diag_enh.vpk")
+APP_DRAWBENCH = ("SRCH90011", "SR2 draw bench", "sr2_drawbench.vpk")   # owner, 2026-11-27
 
 
 def run(cmd: list, **kw) -> None:
@@ -131,6 +139,9 @@ def main() -> int:
                          "objects and cars drawn farther (implies --fast-inaccuracy)")
     ap.add_argument("--bench", action="store_true",
                     help="the bench mode: a scenario from ux0:data/sr2/port/bench/ replayed in lockstep and timed")
+    ap.add_argument("--drawbench", action="store_true",
+                    help="the draw bench (study/vita_drawbench): the release, enhanced, replaying a PC capture of "
+                         "src/dx6's drawing instead of running the game; its own app")
     ap.add_argument("--gpu-profile", action="store_true",
                     help="with --diagnostics: vitaGL's own profile (HAVE_PROFILING) in sr2.log as [vgl] lines; "
                          "its own folder (_gpu)")
@@ -149,6 +160,10 @@ def main() -> int:
     if not GAME.is_dir() or not build.PYTHON.exists():
         sys.exit("[build_vita] no games/Raw_Comparison or extern/venv: run scripts/setup.py first")
 
+    if args.drawbench:
+        if args.diagnostics or args.hotprobe or args.bench or args.gpu_profile or args.freeze_audit:
+            sys.exit("[build_vita] --drawbench is a release of its own (no probe, no bench)")
+        args.release = args.enhanced = args.fast_inaccuracy = True
     if args.enhanced and not args.fast_inaccuracy:
         print("[build_vita] --enhanced: --fast-inaccuracy too (the enhancements are in the fast builds)", flush=True)
         args.fast_inaccuracy = True
@@ -171,10 +186,14 @@ def main() -> int:
         if not args.fast_inaccuracy:
             sys.exit("[build_vita] --freeze-audit goes with --fast-inaccuracy (the freeze is a fast build's)")
         folder, kind = folder + "_audit", kind + " audit"
+    if args.drawbench:
+        folder, kind = "vita_drawbench", "drawbench"
     out = ROOT / "build" / folder
     measures = args.diagnostics or args.hotprobe or args.bench or args.gpu_profile or args.freeze_audit
     app = ("enhanced diagnostics" if args.enhanced else "diagnostics") if measures else "release"
     title_id, title, vpk_name = (APP_DIAG_ENHANCED if args.enhanced else APP_DIAGNOSTICS) if measures else APP_RELEASE
+    if args.drawbench:
+        app, (title_id, title, vpk_name) = "draw bench", APP_DRAWBENCH
 
     t0 = time.time()
     # vitaGL and its libraries at their pinned commits (a quick check when up to date)
@@ -187,7 +206,8 @@ def main() -> int:
             f"PROF={1 if args.diagnostics or args.hotprobe else 0}", f"FAST={1 if args.fast_inaccuracy else 0}",
             f"HOTPROBE={1 if args.hotprobe else 0}", f"BENCH={1 if args.bench else 0}", f"AUDIT={1 if args.freeze_audit else 0}",
             f"LTO={1 if args.release else 0}", f"GPUPROF={1 if args.gpu_profile else 0}",
-            f"ENHANCED={1 if args.enhanced else 0}", f"CORRECTED={1 if args.corrected else 0}"]
+            f"ENHANCED={1 if args.enhanced else 0}", f"CORRECTED={1 if args.corrected else 0}",
+            f"DRAWBENCH={1 if args.drawbench else 0}"]
     run(make)
     pkg = ROOT / "build" / "vita_pkg"
     pkg.mkdir(exist_ok=True)

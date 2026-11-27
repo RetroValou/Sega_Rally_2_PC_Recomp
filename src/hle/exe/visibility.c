@@ -409,6 +409,7 @@ static void sq_gen(const void *payload, uint8_t *out, uint32_t nv)   /* on the r
         sq_vertex(h->M, v + k, out + 32 * k);
     memcpy(out + (size_t)nv * 32, v + 4 * h->quads, (size_t)h->ni * 2);
 }
+D3D_CAP_NAME(sq_gen)                     /* the draw capture: named (src/dx6/d3d/drawcap.c) */
 
 /* the payload of the q quads of ents (their entries' vertices) in the batch at buf */
 static uint32_t sq_fill(const float *M, const uint32_t *ents, uint32_t q, uint32_t buf)

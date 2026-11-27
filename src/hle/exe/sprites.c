@@ -109,6 +109,7 @@ static void sp_gen(const void *payload, uint8_t *out, uint32_t nv)   /* on the r
         sprite_vertices(&h->s, it + 6 * k, it + 6 * k + 3, out + 96 * k, sp_rcp);
     sprite_place(&h->s, out, nv);
 }
+D3D_CAP_NAME(sp_gen)                     /* the draw capture: named (src/dx6/d3d/drawcap.c) */
 
 /* the 2D device's draw of the spn.n items (nv vertices): 1 drawn natively (registers as MGameD3D's
  * draw path leaves eax, ecx, edx), 0 the vertices made into the buffer for the lifted draw */

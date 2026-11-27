@@ -125,7 +125,7 @@ int main(void)
     options_template();
     /* the release writes no sr2.log unless options.txt says log=1 (owner, 2026-11-23: the final
      * version spares the players' cards); the diagnostics apps always write it */
-#ifdef SR2_DIAG_APP
+#if defined(SR2_DIAG_APP) || defined(SR2_DRAWBENCH)
     const int want_log = 1;
 #else
     const int want_log = sr2_vita_option("log", 0) != 0;
@@ -232,6 +232,19 @@ int main(void)
     fprintf(stderr, "[prof] PROFILING BUILD; clocks MHz: arm %d bus %d gpu %d gpu-xbar %d\n", scePowerGetArmClockFrequency(),
             scePowerGetBusClockFrequency(), scePowerGetGpuClockFrequency(), scePowerGetGpuXbarClockFrequency());
     sr2_prof_init();
+#endif
+#ifdef SR2_DRAWBENCH
+    {                                       /* the draw bench (study/vita_drawbench): no game, src/dx6's drawing
+                                               replayed from port/drawbench/cap.bin (src/dx6/d3d/drawcap.c) */
+        int d3d_drawbench_run(const char *dir);
+        hle_mem_init();
+        hal_init("SR2 draw bench");
+        fprintf(stderr, "[sr2] draw bench: " PORT_DIR "/drawbench\n");
+        const int r = d3d_drawbench_run(PORT_DIR "/drawbench");
+        sr2_log_flush();
+        sceKernelExitProcess(r);
+        return r;
+    }
 #endif
 #ifdef SR2_BENCH
     sr2_bench_setup();                      /* port/bench/bench.txt: a scenario in lockstep, timed (before the shims: it says if sound may play) */

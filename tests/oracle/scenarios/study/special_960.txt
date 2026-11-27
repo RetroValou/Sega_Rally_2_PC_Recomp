@@ -1,0 +1,4 @@
+# The special course (special.txt) at the PS Vita's 960x544 (2026-11-27): the game draws what the
+# console's widescreen draws; the draw capture's run (study/vita_drawbench/README.md).
+#!put games/Replays/SR2_CFG_960x544.CFG SR2.CFG
+include special.txt

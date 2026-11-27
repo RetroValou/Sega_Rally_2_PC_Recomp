@@ -210,6 +210,7 @@ static void gq_gen(const void *payload, uint8_t *out, uint32_t nv)   /* on the r
         gq_quad(h, P + 4 * k, out + 128 * k);
     memcpy(out + (size_t)nv * 32, P + 4 * h->quads, (size_t)h->ni * 2);
 }
+D3D_CAP_NAME(gq_gen)                     /* the draw capture: named (src/dx6/d3d/drawcap.c) */
 
 /* the batch's methods MGameGL's own, the draw MGameD3D's hooked indexed draw: the bases, else 0 */
 static int gq_bases(uint32_t v3)

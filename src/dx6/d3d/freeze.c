@@ -19,6 +19,7 @@ static struct { uint32_t v0, v1, i0, i1; } shint;
 
 void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1)
 {
+    DCAP(DC_STATIC_HINT, NULL, 0, 4, v0, v1, i0, i1);
     shint.v0 = v0, shint.v1 = v1, shint.i0 = i0, shint.i1 = i1;
 }
 
@@ -90,6 +91,7 @@ static void *fz_cur_e;                          /* the entry of the draw just de
 static inline uint32_t fz_pg_slot(uint32_t page) { return (page * 2654435761u) >> 16; }
 void hle_memory_freed(uint32_t va, uint32_t bytes)
 {
+    DCAP(DC_MEM_FREED, NULL, 0, 2, va, bytes);
     if (!bytes)
         return;
     fz_frees++;
@@ -251,12 +253,14 @@ static void fd_apply(uint32_t i)
 void d3d_fade_flush(uint32_t lo, uint32_t hi);
 void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why)
 {
+    DCAP(DC_FADE_FLUSH_WHY, NULL, 0, 3, lo, hi, (uint32_t)why);
     fd_why = why;
     d3d_fade_flush(lo, hi);
 }
 
 void d3d_fade_flush(uint32_t lo, uint32_t hi)
 {
+    DCAP(DC_FADE_FLUSH, NULL, 0, 2, lo, hi);
     if (!fd_n || hi <= lo)
         return;
     if (lo == 0 && hi == 0xFFFFFFFFu) {         /* all of them, from the end (nothing to move) */
@@ -1028,6 +1032,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
  * the colours unwritten), 0 not (it writes them, as before) */
 int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float t)
 {
+    DCAP(DC_FADE_DEFER, NULL, 0, 5, verts, from, to, n, DCAP_F(t));
 #ifdef SR2_FAST_INACCURACY
     fz_alloc();
     if (!freeze_on() || !fade_defer_on() || !n || n > 0x10000u || !(fabsf(t) <= 100.0f))
@@ -1073,6 +1078,7 @@ void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why)
 /* exe 0x4810b0's routine: the n 32-byte vertices at verts were recoloured (the fades, above) */
 void d3d_fade_hint(uint32_t verts, uint32_t n)
 {
+    DCAP(DC_FADE_HINT, NULL, 0, 2, verts, n);
 #ifdef SR2_FAST_INACCURACY
     if (freeze_on() && verts && n) {
         (void)fade_gen(verts, 0, 1, n);
@@ -1096,6 +1102,7 @@ void d3d_fade_hint(uint32_t verts, uint32_t n)
 
 void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 {
+    DCAP(DC_VERTS_WRITTEN, NULL, 0, 2, lo, bytes);
 #ifdef SR2_FAST_INACCURACY
 #ifdef SR2_FREEZE_AUDIT
     FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten (a known writer)\n", fz_frame, bytes, lo);
@@ -1109,6 +1116,7 @@ void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 
 void d3d_vertices_mobile(uint32_t v, uint32_t bytes)
 {
+    DCAP(DC_VERTS_MOBILE, NULL, 0, 2, v, bytes);
 #ifdef SR2_FAST_INACCURACY
     if (!v || !bytes || bytes > (16u << 20))    /* a count read wrong: left to the check */
         return;

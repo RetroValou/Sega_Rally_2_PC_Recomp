@@ -122,6 +122,7 @@ static void nbg_compose(const uint8_t *src, uint32_t w, uint32_t h, uint32_t str
 
 void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int blurred)
 {
+    DCAP(DC_NATIVE_BG, NULL, 0, 5, src, w, h, stride, (uint32_t)blurred);
     hal_gfx_prewarm();                          /* a loading picture: the programs of a former start made now */
     if (hal_gfx_ready() || !w || !h || w > 2048 || h > 2048 || stride < 2 * w)
         return;

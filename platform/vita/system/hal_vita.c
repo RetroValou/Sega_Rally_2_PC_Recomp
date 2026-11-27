@@ -9,6 +9,7 @@
 #include <psp2/io/stat.h>
 #include <psp2/display.h>
 #include <psp2/kernel/sysmem.h>
+#include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/threadmgr.h>
 #include "hal.h"
 #include "gl_host.h"
@@ -541,6 +542,11 @@ static const char *opt_line_end(const char *l)
 
 int sr2_vita_option(const char *name, int def)
 {
+#ifdef SR2_DRAWBENCH
+    (void)name;                             /* the draw bench: the build's defaults, as the PC capture had them
+                                               (neither options.txt nor graphics.txt: study/vita_drawbench) */
+    return def;
+#endif
     static char *text;
     static int loaded;
     if (!loaded) {
@@ -673,6 +679,18 @@ void gl_host_tex_aniso(int on)
 uint64_t hal_now_us(void)
 {
     return sceKernelGetSystemTimeWide();
+}
+
+/* the draw bench's clock (study/vita_drawbench): sceKernelGetProcessTimeLow, the cheapest read
+ * (388 ns, performance-facts.md §1; µs steps), its 32 bits carried over; one thread's */
+uint64_t hal_bench_ns(void)
+{
+    static uint32_t last, high;
+    const uint32_t t = sceKernelGetProcessTimeLow();
+    if (t < last)
+        high++;
+    last = t;
+    return (((uint64_t)high << 32) | t) * 1000u;
 }
 
 /* the thread's run time (SceKernelThreadInfo.runClocks, µs of the system clock 🔶: the adaptive

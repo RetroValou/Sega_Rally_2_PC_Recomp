@@ -95,6 +95,16 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (real, probe off), plateaus not spikes, the finish 100 %; core 0 bound (freeze and core 1 not the cause); the
   draw hook ~15 µs a draw the largest item, MGameGL's sphere test the one that grows (1.1 → 7.7 µs a call).
   probe_cost.py now skips the card's torn lines.
+  **The draw bench** (owner, 2026-11-27 night: the d3d_draw work reopened, « de très nombreux tests avant
+  de faire quoi que ce soit », a special Vita package): study/vita_drawbench/README.md. A PC capture of
+  every call into src/dx6's drawing and the guest bytes they read (src/dx6/d3d/drawcap.c, `DRAWCAP=1`
+  build with the 128 MB window, build/linux_drawcap) replayed by the console's release enhanced build
+  in place of the game (`build_vita.py --drawbench`, app SRCH90011), each call timed alone. Capture:
+  traces/dcap_sp150 (special.txt at 640x480: at 960x544 the PC's race starts 11 steps late and is
+  another race; at 640 the RNG equals the console's all along), steps 1250-5665, 4415 frames, 530 MB,
+  ~190 draws a frame (300+ in the heavy parts). PC replay: jobs equal to the capture's on 4415 of 4415
+  frames (loop 2; loop 1's 12 are the first texture uploads). On the card: sr2_drawbench.vpk 3b038eed,
+  port/drawbench/cap.bin. The bench ignores options.txt and graphics.txt (the capture's defaults).
   On the card: sr2_diag_enh.vpk 2b91d168 (--hotprobe --fast-inaccuracy --enhanced --bench, 150 %, adapt off);
   sr2.vpk 3e41481b (graphics.txt on the card: 120 %, draw_adapt 0, the owner's).
   Before: sr2.vpk 3e41481b and sr2_diag_enh.vpk 8e6f186b (the rise together). Before them 991e9ed9 / ab6e7e0d (7af35ce), de377b77 / 508dab44

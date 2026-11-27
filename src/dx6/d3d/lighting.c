@@ -41,6 +41,7 @@ static float lfbits(uint32_t u)
 
 void d3d_material(uint32_t mat, const uint32_t *m)
 {
+    DCAP(DC_MATERIAL, m, 80, 1, mat);
     lighting_alloc();
     int k = -1;
     for (int i = 0; i < MAX_MATS && k < 0; i++)
@@ -60,6 +61,7 @@ void d3d_material(uint32_t mat, const uint32_t *m)
 
 void d3d_material_handle(uint32_t handle, uint32_t mat)
 {
+    DCAP(DC_MAT_HANDLE, NULL, 0, 2, handle, mat);
     lighting_alloc();
     if (handle < mats_n)
         handle_mat[handle] = mat;
@@ -67,6 +69,7 @@ void d3d_material_handle(uint32_t handle, uint32_t mat)
 
 void d3d_light(uint32_t light, const uint32_t *l)
 {
+    DCAP(DC_LIGHT, l, 80, 1, light);
     lighting_alloc();
     int k = -1;
     for (int i = 0; i < MAX_LIGHTS && k < 0; i++)
@@ -87,6 +90,7 @@ void d3d_light(uint32_t light, const uint32_t *l)
 
 void d3d_viewport_light(uint32_t vp, uint32_t light, int add)
 {
+    DCAP(DC_VP_LIGHT, NULL, 0, 3, vp, light, (uint32_t)add);
     int v = -1;
     for (int i = 0; i < 8 && v < 0; i++)
         if (vp_lights[i].vp == vp || (!vp_lights[i].vp && add))
@@ -106,6 +110,7 @@ void d3d_viewport_light(uint32_t vp, uint32_t light, int add)
 
 void d3d_light_state(uint32_t state, uint32_t value)
 {
+    DCAP(DC_LIGHT_STATE, NULL, 0, 2, state, value);
     if (state == 1)
         material_handle = value;
     else if (state == 2)
