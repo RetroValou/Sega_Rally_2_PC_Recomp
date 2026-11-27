@@ -18,7 +18,7 @@
 #include <psp2/appmgr.h>
 /* the release asks Classic or Enhanced at start (graphics.c); the measuring builds keep their
  * build's defaults (a bench runs alone) */
-#if !defined(SR2_PROF) && !defined(SR2_BENCH)
+#if !defined(SR2_PROF) && !defined(SR2_BENCH) && !defined(SR2_DRAWBENCH)
 #define SR2_START_MENU 1
 #endif
 uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-46) */

@@ -22,6 +22,8 @@ thread and vitaGL draw them as in the game (the race plays on the screen).
    at each present the rest of what the frame changed. Each frame ends with the fingerprints of
    the jobs src/dx6 made (draws, matrices, light snapshots, textures). The file is game-derived
    (vertices, textures): it stays in `traces/` and on the card, never committed (rules.md #8).
+   The textures' list is also written beside it (`cap.bin.tex`): the replay reads it first (finding
+   it at the end of 555 MB on the card took minutes: the first console run sat there).
 2. **The replay, on the console** (`SR2_DRAWBENCH`, `scripts/build_vita.py --drawbench`, the
    app SRCH90011 « SR2 draw bench »): it reads `ux0:data/sr2/port/drawbench/cap.bin`, writes the
    guest bytes before each call (outside its clock), carries the call out and times it alone
@@ -43,7 +45,7 @@ thread and vitaGL draw them as in the game (the race plays on the screen).
 |---|---|
 | `loops=N` | the capture replayed N times (the first loop of the run uploads the textures) |
 | `hash=1` | the check above (the hashing is inside the timed calls: not a timing pass) |
-| `thrash_kb=K` | K KB of a 16 MB buffer read and written before each draw: the game's own work between two draws, which leaves d3d_draw's data cold in the caches |
+| `thrash_kb=K` | K KB of a 4 MB buffer read and written before each draw: the game's own work between two draws, which leaves d3d_draw's data cold in the caches |
 | `gap_us=U` | U µs waited before each draw: the render thread draws meanwhile, as in the game |
 | `laps=1` | d3d_draw's work laps (WORK builds only; not the drawbench's) |
 

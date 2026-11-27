@@ -565,6 +565,13 @@ static void dcap_present_end(void)
         dcap_put(DC_TEXLIST, r.p, (uint32_t)r.n);
         dcap_put(DC_END, NULL, 0);
         fclose(dcap_out);
+        {                                       /* the list again in <capture>.tex: the replay reads it first */
+            char tp[600];
+            snprintf(tp, sizeof tp, "%s.tex", getenv("SR2_DRAWCAP"));
+            FILE *t = fopen(tp, "wb");
+            if (t)
+                fwrite(r.p, 1, r.n, t), fclose(t);
+        }
         dcap_on = 0, dcap_done = 1, dcap_hashing = 0;
         fprintf(stderr, "[drawcap] done at step %u: %u frames, %.1f MB, %u textures; calls from other threads not recorded: %u\n",
                 step, dcap_frames, dcap_bytes / 1048576.0, dcap_tex_n, dcap_other_thread);
@@ -617,7 +624,7 @@ static void dcap_draw_gen(int v, uint32_t prim, uint32_t fvf, uint32_t nv, uint3
  * measured and taken off), the guest bytes it read written before its clock starts. A pass:
  *   hash=1        the jobs' fingerprints made and compared with the capture's (exactness; the
  *                 hashing is inside the timed calls: such a pass's times are not the code's)
- *   thrash_kb=K   K KB of a 16 MB buffer read and written before each draw (the game's own
+ *   thrash_kb=K   K KB of a 4 MB buffer read and written before each draw (the game's own
  *                 work between two draws, which leaves the caches to d3d_draw cold)
  *   gap_us=U      U us waited before each draw (the render thread draws meanwhile, as in a game)
  *   laps=1        the work laps inside d3d_draw (work.h, WORK builds: d3d_draw's split by step)
@@ -647,6 +654,25 @@ static void db_fill(void *dst, int arg)
         memcpy(dst, db.snap, db.snap_n);
 }
 
+/* a DC_MEM record's runs read from the file straight into the window (the console has ~15 MB
+ * free beside the guest's 128 MB: no buffer the size of the window's snapshot) */
+static int db_mem_stream(uint32_t len)
+{
+    uint8_t *w = dcap_win();
+    while (len >= 8) {
+        uint32_t run[2];
+        if (fread(run, 4, 2, db.f) != 2)
+            return 0;
+        len -= 8;
+        if (run[1] > len || (uint64_t)run[0] + run[1] > DCAP_SPAN)
+            return 0;
+        if (fread(w + run[0], 1, run[1], db.f) != run[1])
+            return 0;
+        len -= run[1];
+    }
+    return len == 0;
+}
+
 static int db_read(void)                        /* the next record: 0 at the end */
 {
     uint32_t h[2];
@@ -654,6 +680,8 @@ static int db_read(void)                        /* the next record: 0 at the end
         return 0;
     db.op = h[0];
     db.rec.n = 0;
+    if (h[0] == DC_MEM)
+        return db_mem_stream(h[1]);             /* applied as read: before the calls that read it, not timed */
     if (h[1] > db.rec.cap) {
         free(db.rec.p);
         db.rec.p = (uint8_t *)malloc(h[1]);
@@ -667,21 +695,6 @@ static int db_read(void)                        /* the next record: 0 at the end
         return 0;
     db.rec.n = h[1];
     return 1;
-}
-
-static void db_mem(const uint8_t *p, size_t n)
-{
-    uint8_t *w = dcap_win();
-    const uint8_t *e = p + n;
-    while (p + 8 <= e) {
-        uint32_t va, len;
-        memcpy(&va, p, 4), memcpy(&len, p + 4, 4);
-        p += 8;
-        if (p + len > e || (uint64_t)va + len > DCAP_SPAN)
-            break;
-        memcpy(w + va, p, len);
-        p += len;
-    }
 }
 
 static uint64_t db_now(void)
@@ -783,7 +796,7 @@ static void db_thrash(int kb)                   /* kb KB of the scratch read and
 {
     if (!db.thrash || kb <= 0)
         return;
-    const uint32_t n = (uint32_t)kb * 1024u, size = 16u << 20;
+    const uint32_t n = (uint32_t)kb * 1024u, size = 4u << 20;
     if (db.thrash_at + n > size)
         db.thrash_at = 0;
     volatile uint32_t *p = (volatile uint32_t *)(void *)(db.thrash + db.thrash_at);
@@ -814,7 +827,7 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
         fprintf(stderr, "[drawbench] cannot read %s\n", cap);
         return 0;
     }
-    setvbuf(db.f, NULL, _IOFBF, 4 << 20);
+    setvbuf(db.f, NULL, _IOFBF, 1 << 20);
     char magic[8];
     uint32_t hd[6] = { 0 };
     if (fread(magic, 1, 8, db.f) != 8 || memcmp(magic, DCAP_MAGIC, 8) || fread(hd, 4, 6, db.f) != 6 || hd[0] != DCAP_VERSION ||
@@ -859,10 +872,8 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
             memset(dcap_win(), 0, DCAP_SPAN);   /* the window as the capture's start had it (below) */
             continue;
         }
-        if (op == DC_MEM) {
-            db_mem(p, db.rec.n);                /* before the calls that read it: not timed */
-            continue;
-        }
+        if (op == DC_MEM)
+            continue;                           /* written into the window as it was read (db_read) */
         if (!started) {                         /* the window's snapshot applied: the textures given their ids */
             started = 1;
             for (uint32_t i = 0; first && i < db.tex_n; i++) {
@@ -897,6 +908,8 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
             if (S->frame_us)
                 S->frame_us[S->frames] = fus;
             S->frames++, S->frame_ns_sum += frame_ns;
+            if (S->frames % 600 == 0)
+                fprintf(stderr, "[drawbench] %s loop %d: %u frames (step %u)\n", ps->name, loop, S->frames, step);
             if (csv)
                 fprintf(csv, "%s,%d,%u,%u,%u,%u,%d\n", ps->name, loop, step, frame_draws, fus, (uint32_t)(waits / 1000), equal);
             frame_ns = 0, waits = 0, frame_draws = 0;
@@ -1032,6 +1045,17 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
 /* the capture's textures (its last records), read once before the passes */
 static void db_texlist(const char *cap)
 {
+    char tp[600];
+    snprintf(tp, sizeof tp, "%s.tex", cap);
+    FILE *t = fopen(tp, "rb");                  /* the capture's list beside it (its end, without reading it all) */
+    if (t) {
+        uint32_t n = 0;
+        if (fread(&n, 4, 1, t) == 1 && n <= 4096 && fread(db.tex, 4, n, t) == n && fread(db.tex_hal, 4, n, t) == n)
+            db.tex_n = n;
+        fclose(t);
+        return;
+    }
+    fprintf(stderr, "[drawbench] no %s: the textures' list looked for at the capture's end (slow on a card)\n", tp);
     if (!(db.f = fopen(cap, "rb")))
         return;
     char magic[8];
@@ -1076,10 +1100,13 @@ int d3d_drawbench_run(const char *dir)
         qsort(d, 2000, sizeof d[0], db_cmp_u32);
         db.clk_ns = d[1000];
     }
-    db.thrash = (uint8_t *)calloc(1, 16u << 20);
+    db.thrash = (uint8_t *)calloc(1, 4u << 20);   /* the caches' size twice over (L2 2 MB) */
+    if (!db.thrash)
+        fprintf(stderr, "[drawbench] no memory for the thrash buffer: thrash_kb ignored\n");
     db_texlist(cap);
     db_pass ps[16];
     const int np = db_parse_passes(cfg, ps, 16);
+    fprintf(stderr, "[drawbench] %d passes, %u textures, a clock read %llu ns\n", np, db.tex_n, (unsigned long long)db.clk_ns);
     fprintf(o, "drawbench: %s, %d passes; a clock read %llu ns (taken off each call); %u textures in the capture\n", cap, np,
             (unsigned long long)db.clk_ns, db.tex_n);
     fflush(o);
