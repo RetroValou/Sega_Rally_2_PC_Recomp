@@ -70,8 +70,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   **The floor after the GO** (owner: the release fell to 80 % at the GO with room to spare): the gate's
   catch-up steps (real time, in a race only) were counted as the frame's work; now out of it (gate.c,
   d3d_idle_us; « catch-up steps » in the 5 s line). Lockstep benches never showed it. The overlay is top right.
-  Built, not yet on the card (it was not mounted): sr2.vpk de377b77, sr2_diag_enh.vpk 508dab44.
-  On the card: sr2.vpk 63773cbe (--release --fast-inaccuracy) and sr2_diag_enh.vpk 61bed29d (4d93f34), options.txt log=1. Before them sr2.vpk 17de9666 and sr2_diag_enh.vpk a0b8d8f2 (be89011: a late frame acts at once, the overload remembered; the bench: the special course). Before them 1efadcf2 / 6f7ec1aa (8a4a44f, run6). Before them 69bc53da / 4dec2eea (822a418, run5). Before them cd96f682 / 902f8e43 (962cb8b). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
+  The owner's race before it (traces/vita_card_2026-11-27/sr2_release_go80.log, sr2.vpk 63773cbe): in the race
+  « core 0 » 11.6-16.3 ms a frame for a period of 16.4-16.6 ms (the gate almost never waited), 64-120 µs a
+  draw against ~25 on the lockstep bench, the pressure at 1.0: what the catch-up steps would give 🔶; the
+  period under 16.67 ms on average is not explained yet (❓ more presents than gate frames?).
+  On the card: sr2.vpk de377b77 and sr2_diag_enh.vpk 508dab44 (9f96e19). Before them sr2.vpk 63773cbe (--release --fast-inaccuracy) and sr2_diag_enh.vpk 61bed29d (4d93f34), options.txt log=1. Before them sr2.vpk 17de9666 and sr2_diag_enh.vpk a0b8d8f2 (be89011: a late frame acts at once, the overload remembered; the bench: the special course). Before them 1efadcf2 / 6f7ec1aa (8a4a44f, run6). Before them 69bc53da / 4dec2eea (822a418, run5). Before them cd96f682 / 902f8e43 (962cb8b). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
   Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,
   1.5 % over 16.67 ms (19 of the 82 the loads), traces equal; the adaptive detail holds the scenery at
   125-170 % for most of the race (pressure 0.65-0.8). The sky's own cost not separated (no sky_far=0 run).

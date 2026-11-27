@@ -88,3 +88,9 @@ traces/tsc_champ10_1 (GAMEHLE=check, 10 runs at once on the PC) left traces/a2c_
 once, with and without the lockstep clock skip, gave a2c's trace (traces/ns_skip, ns_noskip). The fast
 build under the same load stayed equal (traces/tsf_*, clk_*). What of the check build depends on the
 machine's load there is not known.
+
+- ❓ (2026-11-27) The release's race on the Vita: far_adapt's 5 s lines give a period of 16.37-16.63 ms
+  a present on average (traces/vita_card_2026-11-27/sr2_release_go80.log), under the 60 Hz step. More
+  presents than gate frames, or the gate's smooth line drifting? The catch-up count now in those lines
+  (9f96e19) and the harness's « gate in C » line at a clean quit should say.
+
