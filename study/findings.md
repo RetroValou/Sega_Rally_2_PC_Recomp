@@ -3065,3 +3065,18 @@ sr2_bench_champ.vpk ae2615d0 (diagnostics bench, port/bench set to champ10_1; ru
 run60 RunFast read: traces/vita_card_2026-11-15b). The older packages there are superseded.
 options.txt: no ieee_fp line. The card's earlier bench results: traces/vita_card_2026-11-15.
 
+## Finished TODO items (2026-11-27)
+
+1. ~~Far scenery cut by the sky in Enhanced~~ **done** (owner, 2026-11-27: « Je te confirme que le
+   problème était bien le ciel. C'est parfait maintenant »). The plan of TODO « owner requests
+   (2026-11-27) », in its order: (1) measured: the sky is exe 0x462f50's task (fog off), three domes
+   about the eye through 0x4811e0, as far as the game's far distance (160-240 units), drawn after the
+   scenery with depth test and write; no sea among them; 0x4580a0, which raceframe.md called the sky,
+   draws [0x50b128]'s fogless objects (empty on the special course). (2) 0x462f50, 0x4811e0, 0x4804c0,
+   0x4807b0, 0x480d00 as Game HLE (src/hle/exe/sky.c; check 0 differ over arcade_v2, SALU, champ10_1,
+   the special course; fast traces and shots = cn_*, gate 1). (3) The change in src/dx6 only (depth
+   range [max, max], « less or equal », no write) for the draws 0x4811e0's shim marks, with draw_far
+   not 100 %; nothing in platform/gl. (4) At 1000 % on the special course every changed pixel equals
+   the run without the sky (37 317 over 14 shots), 0 other; at 100 % and with sky_far=0 identical.
+   (5) sky.md, course.md, raceframe.md corrected. The Vita not measured yet.
+

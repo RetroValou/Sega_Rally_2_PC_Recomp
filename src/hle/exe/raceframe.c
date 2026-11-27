@@ -184,7 +184,7 @@ static int hle_47c280(void)
  * other car marked by its sphere against the view (0x47d340); 0x470ff0 (the tasks: the scene
  * and the course are drawn under it); unless [race + 0x44] has 0x90, every car's distance to
  * the camera, the cars sorted far to near (bubble sort on floats, x87) and drawn by their
- * +0x80, then [0x4efee8]'s +8; then 0x4580a0 (the sky), 0x452570 (the scene list, arg), each
+ * +0x80, then [0x4efee8]'s +8; then 0x4580a0 (the fogless objects; the sky is exe/sky.c's), 0x452570 (the scene list, arg), each
  * car's +0x94, [0x4efee4]'s +8, the state calls of [0x50b118]'s +0x108 around 0x46c210 (a
  * float: 0.4 x [0x4b0e28]... or -0.0651), and [0x50b124]'s +0x14. */
 static int hle_418b00(void)
@@ -446,7 +446,7 @@ static int hle_418b00(void)
             rf_method(MEM32(g_eax + 8));
         }
     }
-    g_ecx = MEM32(0x4D6900u);                   /* 0x418ddc: the sky */
+    g_ecx = MEM32(0x4D6900u);                   /* 0x418ddc: the fogless objects (not the sky) */
     RECOMP_CALL_SITE(0x00418DE2u);
     call_atn(g_esp, 0x004580A0u, sub_004580A0);
     g_ecx = MEM32(g_esp + 0x58);

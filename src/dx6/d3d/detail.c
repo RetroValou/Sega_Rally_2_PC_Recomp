@@ -47,6 +47,26 @@ int d3d_far_on(void)
 }
 int d3d_sections_test;                  /* a section walk's sphere test is running (MGameGL dev_3da0) */
 
+/* The sky at the far depth (owner, 2026-11-27; docs/game/hle/exe/sky.md « draw_far »): the course's
+ * sky is three domes about the eye (exe 0x4811e0's layers), as far as the game's far plane (160 to
+ * 240 units), drawn after the scenery with the depth test and write on. With draw_far above 100 %
+ * the scenery goes past that and the dome covered it. Its draws (marked by the exe's 0x4811e0
+ * shim, d3d_sky_layer) then go to the depth range's far end, tested « less or equal », not written:
+ * every pixel where nothing was drawn takes them as before, in their order, and the scenery past
+ * the dome stays. Option sky_far (1; 0 the game's depth); nothing changes at 100 %. */
+static int sky_layer;
+void d3d_sky_layer(int layer)
+{
+    sky_layer = layer;
+}
+static int sky_far(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("sky_far", 1) != 0;
+    return sky_layer && on && far_k_max() != 1.0f;
+}
+
 /* The adaptive detail (owner, 2026-11-20; options draw_adapt, on in the enhanced defaults, and
  * draw_min, the floor in % of the game's for all three settings, 80 by default: it may go below
  * the game's own). A frame's work is the time from one present to the next less what is not work:

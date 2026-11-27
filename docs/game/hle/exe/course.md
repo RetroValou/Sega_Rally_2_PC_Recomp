@@ -44,6 +44,9 @@ gap accepted as obj_view's): with draw_far not 100 the game's state differs from
 equal cn_*, gate 1 24/24 (traces/df6_off_*).
 The level of detail stays `course_lod`'s. The projection's far plane already goes out with draw_far
 (d3d/detail.c). The fog stays the game's.
+**The sky cut the far scenery** ✅ (2026-11-27, owner at 500 and 1000 %): its domes reach only the
+game's far distance (160-240 units) and were drawn over whatever lay past them; with draw_far the sky
+goes to the far depth (option `sky_far`), sky.md « draw_far: the sky at the far depth ».
 
 ## Which of the scene's flows are frozen ✅ (2026-11-23)
 

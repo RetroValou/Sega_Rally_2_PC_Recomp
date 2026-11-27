@@ -551,6 +551,13 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
     s->vp_h = (int)vh;
     s->z_min = pretransformed ? 0.0f : minz;
     s->z_max = pretransformed ? 1.0f : maxz;
+#ifdef SR2_FAST_INACCURACY
+    if (!pretransformed && sky_far()) {         /* the sky at the far depth (d3d/detail.c) */
+        s->z_min = maxz;
+        s->z_write = 0;
+        s->z_func = 4;                          /* D3DCMP_LESSEQUAL */
+    }
+#endif
 }
 
 /* the part of hal_draw_state the game's thread decides: up to the transform's fields */

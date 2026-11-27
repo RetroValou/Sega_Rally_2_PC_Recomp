@@ -19,7 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-11-22)
+## State (2026-11-27)
 
 | Milestone | State |
 |---|---|
@@ -41,13 +41,16 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
-- **2026-11-27, far scenery cut by the sky in Enhanced** (owner, TODO « owner requests
-  (2026-11-27) »): a study build without the sky (build/linux_fast_nosky, build/nosky/*.diff, not
-  committed) played by the owner at 500 % and 1000 %: the cut polygons are whole without the sky.
-  The sky's own data: MGLBackground's 140-vertex band is not the visible sky (hidden, the sky
-  stayed); the .SKY/.SEA meshes (145, 100 vertices) are drawn through MGameGL's staging buffer, so
-  which filter removed it is open. Plan in TODO (measure, HLE rewrite of the sky's functions, the
-  sky at the far depth in src/dx6, check, record), not started: the owner's go first.
+- **2026-11-27, far scenery cut by the sky in Enhanced: done** (owner on the PC at 1000 %: « c'est
+  parfait »). The sky is exe 0x462f50's task: three domes about the eye (0x4811e0: 0x4804c0 the dome,
+  0x4807b0 the clouds, 0x480d00 the band at the horizon) as far as the game's far distance (160-240
+  units), so with draw_far they covered the scenery past them (0x4580a0 is not the sky: raceframe.md
+  corrected). The five as Game HLE (src/hle/exe/sky.c, 169 of 500), check 0 differ (arcade_v2, SALU,
+  champ10_1, the special course; traces/skc_*), fast traces and shots = cn_*, gate 1 (traces/sk_*).
+  0x4811e0's shim marks the layers (d3d_sky_layer); src/dx6 puts them at the far depth, « less or
+  equal », no write, when draw_far is not 100 (option `sky_far`, 1). Special course at 1000 %: every
+  changed pixel = the run without the sky (37 317 px / 14 shots). Spec docs/game/hle/exe/sky.md.
+  Not measured on the Vita. Next: the smallest draw_far showing the whole course (sweep traces/sw_*).
 - **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
   mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
   depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping

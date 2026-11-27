@@ -16,7 +16,7 @@ the share drawn from the frozen scenery in brackets):
     │        └ 0x47c280 scene_view_draw
     │           └ 0x47bed0 the scene drawn ... 49.0 % (79 %): 0x46cfc0 33.7 %, 0x47b610 14.8 %
     ├ the cars, far to near (+0x80), 0x44aec0 9.8 % (60 %)
-    ├ 0x4580a0 the sky ............... 2.7 % (100 %)
+    ├ 0x4580a0 the fogless objects ... 2.7 % (100 %)
     └ 0x452570 the scene list (quads, native gen draws)
 ```
 
@@ -44,7 +44,8 @@ distances (floats, esp + 0x14 …) and their objects (esp + 0x34 …). The cars'
    (`fsubr`), stored as floats; the cars sorted by a bubble sort on those floats (x87
    `fcomp`, swapped when the first is below the second: the farthest first), then each drawn
    by its +0x80; then `[0x4efee8]`'s +8 when set.
-7. 0x4580a0 (`[0x4d6900]`: the sky, all of its draws frozen); 0x452570 (`[0x4d6a40]`, arg: the
+7. 0x4580a0 (`[0x4d6900]`; the objects of `[0x50b128] + 0x2064`, fog off, all of its draws frozen:
+   not the sky, which is 0x462f50's task under 0x470ff0, sky.md); 0x452570 (`[0x4d6a40]`, arg: the
    scene list); each car's +0x94 (the object when set); `[0x4efee4]`'s +8 when set.
 8. `[0x50b118]`'s +0x108 (0); a float into the argument's slot: `[0x4b0e28] × [0x49ae3c]`
    when bit 2 of `[race + 0x44]` is set, else 0xbd8557a2 (−0.0651); 0x46c210

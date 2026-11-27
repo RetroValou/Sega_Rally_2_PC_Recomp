@@ -49,6 +49,7 @@
 #include "exe/cardraw.c"
 #include "exe/view.c"
 #include "exe/raceframe.c"
+#include "exe/sky.c"
 #include "exe/course.c"
 #include "exe/weather.c"
 #include "exe/depthsort.c"
@@ -124,6 +125,11 @@ static const hle_entry hle_table[] = {
     {0x0047BED0u, hle_47bed0, sub_0047BED0},
     {0x0047B610u, hle_47b610, sub_0047B610},
     {0x00418B00u, hle_418b00, sub_00418B00},
+    {0x00462F50u, hle_462f50, sub_00462F50},
+    {0x004811E0u, hle_4811e0, sub_004811E0},
+    {0x004804C0u, hle_4804c0, sub_004804C0},
+    {0x004807B0u, hle_4807b0, sub_004807B0},
+    {0x00480D00u, hle_480d00, sub_00480D00},
     {0x0041B290u, hle_41b290, sub_0041B290},
     {0x0045F1A0u, hle_45f1a0, sub_0045F1A0},
     {0x0047C280u, hle_47c280, sub_0047C280},

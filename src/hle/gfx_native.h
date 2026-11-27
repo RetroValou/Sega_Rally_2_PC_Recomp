@@ -61,6 +61,7 @@ extern int (*sr2_hle_lit_prep)(uint32_t mesh, uint32_t s);
 #define SR2_NATIVE_SPRITES 1
 #define SR2_NATIVE_GRID 1
 #define SR2_NATIVE_QUADS 1
+#define SR2_SKY_FAR 1
 #endif
 
 /* an option read once (hal_option) */
@@ -105,6 +106,10 @@ extern int d3d_adapt_on;
  * 0x4810b0's fades): a frozen mesh stays frozen, its colours sent with its
  * next draw */
 void d3d_fade_hint(uint32_t verts, uint32_t n);
+/* src/dx6/d3d/detail.c: the draws until the next call are the course sky's layer `layer` (1 the
+ * dome, 2 the clouds, 3 the band at the horizon; exe 0x4811e0), 0 none: with draw_far above 100 %
+ * they go to the far depth (option sky_far) */
+void d3d_sky_layer(int layer);
 /* src/dx6/d3d/freeze.c: a game writer of model vertices is about to rewrite [lo, lo + bytes): the
  * meshes there taken as new at their next draw (exe 0x482080) */
 void d3d_vertices_written(uint32_t lo, uint32_t bytes);

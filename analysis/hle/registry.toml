@@ -121,6 +121,96 @@ weight   = "console run23 hot probe: 31.3 % incl, 0.09 % own; 79.7 % of the cham
 gain     = "none expected: written for reading (owner, 2026-11-13)"
 
 [[routine]]
+key      = "exe_462f50"
+va       = 0x462f50
+module   = "exe"
+origin   = "game"
+file     = "exe/sky.c"
+spec     = "exe/sky.md"
+name     = "sky_task_draw"
+what     = "the course's sky drawn when the race block asks for it: the fog off, the dome placed at the camera and scaled by its far distance, the light's flash, the three layers (0x4811e0), the fog and states back"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread (draws, states, the matrix stack)"
+declines = "a return slot that is not the lift one"
+check    = "arcade_v2 16 249, SALU 10 775, champ10_1 21 132, the special course 4 444 calls each: 0 differ (2026-11-27, traces/skc_*); GAMEHLE=1 probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk_*)"
+weight   = "once a frame in a race with a sky (0x462f50's task)"
+gain     = "none expected: written for the sky's mark (owner, 2026-11-27) and for reading"
+
+[[routine]]
+key      = "exe_4811e0"
+va       = 0x4811e0
+module   = "exe"
+origin   = "game"
+file     = "exe/sky.c"
+spec     = "exe/sky.md"
+name     = "sky_layers_draw"
+what     = "the sky's three layers in order (0x4804c0 the dome, 0x4807b0 the clouds, 0x480d00 the band at the horizon), each marked for src/dx6 (d3d_sky_layer)"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread (draws, states, the matrix stack)"
+declines = "a return slot that is not the lift one"
+check    = "arcade_v2 16 249, SALU 10 775, champ10_1 21 132, the special course 4 444 calls each: 0 differ (2026-11-27, traces/skc_*); GAMEHLE=1 probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk_*)"
+weight   = "once a frame in a race with a sky (0x462f50's task)"
+gain     = "none expected: written for the sky's mark (owner, 2026-11-27) and for reading"
+
+[[routine]]
+key      = "exe_4804c0"
+va       = 0x4804c0
+module   = "exe"
+origin   = "game"
+file     = "exe/sky.c"
+spec     = "exe/sky.md"
+name     = "sky_dome_draw"
+what     = "the sky's dome: its colours blended (0x480460), its material, its draw, the next layer's scale"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread (draws, states, the matrix stack)"
+declines = "a return slot that is not the lift one"
+check    = "arcade_v2 16 249, SALU 10 775, champ10_1 21 132, the special course 4 444 calls each: 0 differ (2026-11-27, traces/skc_*); GAMEHLE=1 probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk_*)"
+weight   = "once a frame in a race with a sky (0x462f50's task)"
+gain     = "none expected: written for the sky's mark (owner, 2026-11-27) and for reading"
+
+[[routine]]
+key      = "exe_4807b0"
+va       = 0x4807b0
+module   = "exe"
+origin   = "game"
+file     = "exe/sky.c"
+spec     = "exe/sky.md"
+name     = "sky_clouds_draw"
+what     = "the sky's clouds: material and states, colours and alpha from the time of day (color_lerp, cvtss2si), drawn once or twice (the light's flash), the next layer's scale"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread (draws, states, the matrix stack)"
+declines = "a return slot that is not the lift one"
+check    = "arcade_v2 16 249, SALU 10 775, champ10_1 21 132, the special course 4 444 calls each: 0 differ (2026-11-27, traces/skc_*); GAMEHLE=1 probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk_*)"
+weight   = "once a frame in a race with a sky (0x462f50's task)"
+gain     = "none expected: written for the sky's mark (owner, 2026-11-27) and for reading"
+
+[[routine]]
+key      = "exe_480d00"
+va       = 0x480d00
+module   = "exe"
+origin   = "game"
+file     = "exe/sky.c"
+spec     = "exe/sky.md"
+name     = "sky_band_draw"
+what     = "the sky's band at the horizon: its colours blended (0x480c60), the scale, its material and states, its draw"
+inlines  = []
+kernel   = ""
+core     = 0
+core_why = "a relay: every call under it is the game code on its thread (draws, states, the matrix stack)"
+declines = "a return slot that is not the lift one"
+check    = "arcade_v2 16 249, SALU 10 775, champ10_1 21 132, the special course 4 444 calls each: 0 differ (2026-11-27, traces/skc_*); GAMEHLE=1 probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, gate 1 24/24 (traces/sk_*)"
+weight   = "once a frame in a race with a sky (0x462f50's task)"
+gain     = "none expected: written for the sky's mark (owner, 2026-11-27) and for reading"
+
+[[routine]]
 key      = "exe_41b290"
 va       = 0x41b290
 module   = "exe"
