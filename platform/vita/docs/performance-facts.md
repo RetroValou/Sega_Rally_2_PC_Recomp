@@ -1492,3 +1492,27 @@ overload), no longer its 90th percentile; the way up's brake on 8 frames. 🔶 t
 And (owner: « make going under 100 % harder »): a lowering takes a setting under the game's own distance
 only when the window holds `adapt_below` 5 frames over 16.67 ms of core 0; else it stops at 100 %.
 
+## 4z5. The special course at 150 %, the adaptive detail off, under the hot probe (2026-11-27) ✅ / 🔶
+
+sr2_diag_enh 2b91d168 (--hotprobe --fast-inaccuracy --enhanced --bench, hp_mode 3, 7987691's tree),
+the special course's bench; traces/vita_card_2026-11-27/sp_hot8 (bench.csv, hotprobe_run8.txt: the
+last run of the card's hotprobe.txt, prof_*.md: probe_cost.py correct --ns 213.7 per part). The trace
+equals run7's (5 673 lines).
+
+- The real times (probe_cost.py bench: the frames without the probe): 12.35 ms a frame, **18.6 % over
+  16.67 ms**, 87 over 20 ms. Not the release's figure (no LTO, a test at every lifted entry, the probed
+  frames' cache traffic next door), but where the slow frames are holds. By steps (all frames): 4-13 %
+  slow before step 2000, 22-47 % from 2000 to 5500, **100 % from 5500 (the finish, 20.5 ms)**.
+- **Plateaus, not spikes**: the probe's own slow frames (6 ms over the median of the 8 before) number 0
+  in every race window: whole parts of the course run at 15-17 ms. adapt_report.py slow: 1 064 of 1 439
+  slow frames without more draws than the 30 before, 341 with more, 29 with new frozen meshes, 5
+  waiting for the render thread: core 0 bound, the freeze and core 1 not the cause.
+- Where core 0's time goes (corrected own time, per probed frame; the natives hold most of it): the
+  patcher's draw hook MGameD3D 0x10005170 (d3d_draw behind it) 4.2-5.0 ms for 287-332 draws (~15 µs a
+  draw), the largest item; MGameGL 0x1000db40 0.7, 0x1000d440 0.5-0.7, the scene 0x47bed0 0.4-0.5,
+  MGameGL 0x1000cd30 0.3; the lifted code ~3.5 ms in all.
+- What grows from a light part (steps 1227-1566) to the finish (5261-5622): MGameGL's sphere test
+  0x10003e30 0.16 → 1.37 ms with 147 → 178 calls (each call 1.1 → 7.7 µs: more spheres pass the near and
+  far test and go on to the planes), the draws +45 a frame (+0.34 ms), the lights' reach 0x1000b520 +0.12,
+  the course's collection 0x47b8b0 and the scene 0x47bed0 +0.27; about 3 ms in all.
+

@@ -33,16 +33,25 @@ from pathlib import Path
 
 def read(path: Path):
     """the C line, and per window: number, seconds, samples, idle, on, frames, frame us, steps, T rows"""
-    cal, wins = None, []
+    cal_box, wins = [None], []
     for line in path.read_text().splitlines():
+        try:
+            read_line(line, wins, cal_box)
+        except (ValueError, IndexError):
+            continue                                    # a line torn by the card's write (sp_hot8): skipped
+    return cal_box[0], wins
+
+
+def read_line(line: str, wins: list, cal_box: list) -> None:
+    if True:
         p = line.split(" ")
         if p[0] == "C":
-            cal = dict(hot=float(p[1]), on=float(p[1]), cold=float(p[2]), off=float(p[3]))
+            cal_box[0] = dict(hot=float(p[1]), on=float(p[1]), cold=float(p[2]), off=float(p[3]))
         elif p[0] == "W":
             wins.append(dict(no=int(p[1]), sec=float(p[2]), samples=int(p[3]), idle=int(p[4]), on=1, frames=0, us=0,
                              steps=None, t={}, a=None))
         elif not wins:
-            continue
+            return
         elif p[0] == "M":
             wins[-1]["on"] = int(p[1])
         elif p[0] == "F":
@@ -55,7 +64,6 @@ def read(path: Path):
             wins[-1]["frames"] = int(p[1]) - int(p[5])
         elif p[0] == "T":
             wins[-1]["t"][(p[1], int(p[2], 16))] = (int(p[3]), int(p[4]), int(p[5]))   # calls, self, incl
-    return cal, wins
 
 
 def pick(wins, windows: str | None, steps: str | None):

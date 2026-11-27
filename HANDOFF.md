@@ -91,6 +91,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   in the window (`adapt_below`), the way up on the window's mean (PC: traces/ad_sp350_geo equal). Then
   **the adaptive detail off by default** (`draw_adapt` 0, every build) and **the Vita's distances 150 %**
   (SR2_ENH_DIST); next: the hotprobe enhanced bench (special course) to find where the slow frames are.
+  **Its run** (traces/vita_card_2026-11-27/sp_hot8, performance-facts §4z5): 18.6 % of frames over 16.67 ms
+  (real, probe off), plateaus not spikes, the finish 100 %; core 0 bound (freeze and core 1 not the cause); the
+  draw hook ~15 µs a draw the largest item, MGameGL's sphere test the one that grows (1.1 → 7.7 µs a call).
+  probe_cost.py now skips the card's torn lines.
   On the card: sr2_diag_enh.vpk 2b91d168 (--hotprobe --fast-inaccuracy --enhanced --bench, 150 %, adapt off);
   sr2.vpk 3e41481b (graphics.txt on the card: 120 %, draw_adapt 0, the owner's).
   Before: sr2.vpk 3e41481b and sr2_diag_enh.vpk 8e6f186b (the rise together). Before them 991e9ed9 / ab6e7e0d (7af35ce), de377b77 / 508dab44
