@@ -1388,3 +1388,10 @@ Next (owner, 2026-11-27): a movement every frame, the lowering 4 times faster th
 distance (so no frame lost to vis_defer). Proposed, not done: a real slow frame (over 16.67 ms) acting
 at once; the level that overloaded remembered, the way back up slower near it.
 
+**run6** (8a4a44f: the movement every frame, the verdicts a frame late; traces equal to run3): 10.91 ms
+a frame, **7.2 %** over 16.67 ms, 2.3 % over 20; vis_defer kept (3 733 of 4 096 frames deferred,
+run3 3 667): the frame late costs nothing. The pressure still swings 0 <-> 0.8 several times a race.
+Next (2026-11-27): a frame of core 0 over 16.67 ms lowers at once (4 frames apart at least); the
+pressure an overload left remembered 10 s, coming back past it only after 120 frames with the window
+under 13.5 ms.
+

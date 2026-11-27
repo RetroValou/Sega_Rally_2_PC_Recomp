@@ -170,6 +170,8 @@ static void far_adapt(void)
     static unsigned win_n, win_at;
     static float ease_to[3] = {-1.0f, -1.0f, -1.0f};   /* course, scenery, cars: where they are going */
     static float ease_up = 1.0f / 32.0f, ease_down = 1.0f / 8.0f;
+    static float p_over = -1.0f;                /* the pressure the last overload left (below), -1 none */
+    static unsigned fc, since_over;             /* frames since the last change, since that overload */
     static float step = 0.05f;
     static uint64_t last;
     if (on < 0) {
@@ -235,7 +237,7 @@ static void far_adapt(void)
          * detail, lowered again only if its own frames need it (2026-11-26: the start-up's loads
          * had left the pressure at 1, every setting at its floor before the first race, and
          * Riviera's frames, rarely under 13.5 ms, never brought it back up) */
-        win_n = win_at = 0;
+        win_n = win_at = 0, p_over = -1.0f, fc = 0;
         if (p != 0.0f || ease_to[1] >= 0.0f) {
             p = 0.0f, ease_to[0] = ease_to[1] = ease_to[2] = -1.0f;
             course_cur = course_max, far_cur = far_max, car_cur = car_max;
@@ -273,15 +275,29 @@ static void far_adapt(void)
         if (!left)
             ease_to[0] = ease_to[1] = ease_to[2] = -1.0f;
     }
+    /* (owner, 2026-11-27, run6: the pressure still swung 0 <-> 0.8) a frame really late lowers at once,
+     * not after the window; the pressure an overload left is remembered for 10 s (600 frames): coming
+     * back past it needs 120 frames since the last change with the window under 13.5 ms, so the detail
+     * settles under the level that overloaded instead of climbing back to it */
+    fc++;
+    if (p_over >= 0.0f && ++since_over >= 600u)
+        p_over = -1.0f;
     float q = p;
-    if (win_n >= 10u && w > 15500u)     /* down fast: a notch, one more a ms past 15.5, at most 4 */
-        q += step * (float)(1u + ((w - 15500u) / 1000u > 3u ? 3u : (w - 15500u) / 1000u));
-    else if (win_n >= 8u && w < 14500u) /* up as before */
+    const int late = us > 16670u && fc >= 4u;
+    if (late || (win_n >= 10u && w > 15500u)) {   /* down fast: a notch, one more a ms past 15.5, at most 4 */
+        const uint32_t x = late && us > w ? (uint32_t)us : w;
+        q += step * (float)(1u + ((x - 15500u) / 1000u > 3u ? 3u : (x - 15500u) / 1000u));
+        q = q > 1.0f ? 1.0f : q;
+        p_over = q, since_over = 0;
+    } else if (p_over >= 0.0f && p - 0.05f < p_over) {   /* near the level that overloaded: slowly */
+        if (fc >= 120u && win_n >= 30u && w < 13500u)
+            q -= 0.05f;
+    } else if (win_n >= 8u && w < 14500u) /* up as before */
         q -= 0.05f;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
     if (q != p) {
         p = q;
-        win_n = win_at = 0;
+        win_n = win_at = 0, fc = 0;
         ease_to[0] = adapt_part(p, 0.0f, 0.5f, course_max);
         ease_to[1] = adapt_part(p, 0.25f, 0.85f, far_max);
         ease_to[2] = adapt_part(p, 0.6f, 1.0f, car_max);
