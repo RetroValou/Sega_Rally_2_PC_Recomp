@@ -628,11 +628,21 @@ static void dcap_draw_gen(int v, uint32_t prim, uint32_t fvf, uint32_t nv, uint3
  *                 work between two draws, which leaves the caches to d3d_draw cold)
  *   gap_us=U      U us waited before each draw (the render thread draws meanwhile, as in a game)
  *   laps=1        the work laps inside d3d_draw (work.h, WORK builds: d3d_draw's split by step)
+ *   thrash_every=N  the thrash before one draw in N only: those draws (« cold ») timed apart, the
+ *                 pass N times quicker (the thrash is the slow part: 256 KB from memory a draw)
+ *   warm=MASK     after the thrash, what the coming draw will read touched again, outside the clock:
+ *                 1 src/dx6's state (render states, world, the last record's blocks, the viewport's
+ *                 and the texture's guest structures, the lit array's), 2 the freeze's slots for
+ *                 this draw (its mesh's entry, its pages' generations and mobile bits, its fade
+ *                 slot, its dirty mark, the prefetch sequence), 8 its guest vertices and indices.
+ *                 A cold draw's time less the same with warm=X: what X's cache misses cost
  * Its file: drawbench.txt beside the capture, one pass a line (« pass NAME key=value... »); the
  * results: drawbench_out.txt (a summary a pass and loop), drawbench_frames.csv (each frame). */
 typedef struct {
     char name[32];
     int loops, hash, thrash_kb, gap_us, laps;
+    int thrash_every;                           /* the thrash before one draw in N (those draws' times apart) */
+    int warm;                                   /* after the thrash, what the next draw reads made warm again (db_warm) */
 } db_pass;
 
 static struct {
@@ -707,6 +717,7 @@ static uint64_t db_now(void)
 typedef struct {
     uint64_t ns[DB_OPS], n[DB_OPS];
     uint64_t kns[DK_N], kn[DK_N], kverts[DK_N];
+    uint64_t cns[DK_N], cn[DK_N];               /* the draws after a thrash (thrash_every > 1) */
     uint32_t frames, fp_equal, fp_frames, draws;
     uint64_t frame_ns_sum;
     uint32_t *frame_us;                         /* each frame's core-0 time, for the percentiles */
@@ -803,6 +814,63 @@ static void db_thrash(int kb)                   /* kb KB of the scratch read and
     for (uint32_t i = 0; i < n / 4; i += 8)
         p[i] += 1;                              /* a line in 32 bytes: read and dirtied */
     db.thrash_at += n;
+}
+
+static volatile uint32_t db_sink;
+static void db_touch(const void *p, size_t n)
+{
+    const volatile uint8_t *b = (const volatile uint8_t *)p;
+    uint32_t s = 0;
+    if (!p || !n)
+        return;
+    for (size_t i = 0; i < n; i += 32)
+        s += b[i];
+    db_sink += s + b[n - 1];
+}
+
+/* what draw a[] will read, touched (warm=MASK: the pass's note above) */
+static void db_warm(int mask, const uint32_t *a)
+{
+    const uint32_t fvf = a[1], verts = a[2], nv = a[3], idx = a[4], ni = a[5];
+    const uint32_t stride = fvf_size(fvf), vb = nv * stride, ib = idx ? ni * 2 : 0;
+    if (mask & 1) {
+        db_touch(rs, sizeof rs), db_touch(world, sizeof world), db_touch(&rec_sent, sizeof rec_sent);
+        db_touch(&dl, sizeof dl), db_touch(&shint, sizeof shint), db_touch(&r_job, 64);
+        if (cur_vp)
+            db_touch(hle_ptr(cur_vp), 64);
+        if (cur_tex)
+            db_touch(hle_ptr(cur_tex), 96);
+    }
+#ifdef SR2_FAST_INACCURACY
+    if ((mask & 2) && fz_tab) {
+        uint32_t v = verts;
+        if (light_of(verts, vb, stride))
+            v = dl.src + (verts - dl.lo);
+        uint32_t k = (v * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1);
+        fz_ent *e = NULL;
+        for (uint32_t p = 0; p < 4; p++, k = (k + 1) & (FZ_TAB - 1)) {
+            db_touch(&fz_tab[k], sizeof fz_tab[k]);
+            if (!e && fz_tab[k].used && fz_tab[k].v == v && fz_tab[k].vb == vb && fz_tab[k].i == idx && fz_tab[k].ib == ib)
+                e = &fz_tab[k];
+        }
+        const uint32_t lo[2] = { v, idx }, n[2] = { vb, ib };
+        for (int r = 0; r < 2; r++)
+            for (uint32_t pg = lo[r] >> 12; n[r] && pg <= (lo[r] + n[r] - 1) >> 12; pg++)
+                db_touch(&fz_pg[fz_pg_slot(pg)], 4), db_touch(&fz_mobile[pg >> 5], 4);
+        db_touch(&fz_fade[(v * 2654435761u >> 11) & (FZ_FADE - 1)], 2 * sizeof *fz_fade);
+        db_touch(&fz_src[(v * 2654435761u >> 13) & (FZ_SRC - 1)], 2 * sizeof *fz_src);
+        if (e && e->id)
+            db_touch((const void *)&fz_dirty[e->id], 2);
+        const uint32_t cur = fz_frame & 1, d = fz_seq_frame == fz_frame ? fz_seq_n : 0;
+        if (d + 1 < FZ_SEQ)
+            db_touch(&fz_seq[cur][d], sizeof *fz_seq[0]), db_touch(&fz_seq[cur ^ 1][d + 1], sizeof *fz_seq[0]);
+    }
+#endif
+    if (mask & 8) {
+        db_touch(hle_ptr(verts), vb);
+        if (ib)
+            db_touch(hle_ptr(idx), ib);
+    }
 }
 
 static void db_wait(int us)
@@ -932,8 +1000,15 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
         const uint8_t *blob = p + 4 + na * 4;
         const uint32_t blob_n = (uint32_t)db.rec.n - 4 - na * 4;
         const int is_draw = op == DC_DRAW || op == DC_DRAW_GEN;
+        int cold = 0;
         if (is_draw) {
-            db_thrash(ps->thrash_kb);
+            static uint32_t nth;
+            if (ps->thrash_kb && (ps->thrash_every <= 1 || ++nth % (uint32_t)ps->thrash_every == 0)) {
+                db_thrash(ps->thrash_kb);
+                cold = ps->thrash_every > 1;
+                if (ps->warm && op == DC_DRAW)
+                    db_warm(ps->warm, a);
+            }
             db_wait(ps->gap_us);
         }
         const uint32_t before = dcap_last.draws;
@@ -950,6 +1025,8 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
         if (is_draw) {
             const uint32_t k = dcap_last.draws != before ? dcap_last.kind : DK_NONE;
             S->kns[k] += dt, S->kn[k]++, S->kverts[k] += a[op == DC_DRAW ? 3 : 2];
+            if (cold)
+                S->cns[k] += dt, S->cn[k]++;
             frame_draws++, S->draws++;
         }
     }
@@ -971,8 +1048,8 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         return;
     qsort(S->frame_us, S->frames, sizeof *S->frame_us, db_cmp_u32);
     const double mean = S->frame_ns_sum / 1e3 / S->frames;
-    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB, gap %d us, laps %d)\n", ps->name, loop, ps->hash, ps->thrash_kb,
-            ps->gap_us, ps->laps);
+    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB every %d draws, warm %d, gap %d us, laps %d)\n", ps->name, loop,
+            ps->hash, ps->thrash_kb, ps->thrash_every > 1 ? ps->thrash_every : 1, ps->warm, ps->gap_us, ps->laps);
     fprintf(o, "frames %u, draws %u (%.1f a frame); core 0 in src/dx6 a frame (present's waits apart): mean %.0f us, p50 %u, p90 %u, p99 %u, max %u\n",
             S->frames, S->draws, (double)S->draws / S->frames, mean, S->frame_us[S->frames / 2], S->frame_us[S->frames * 9 / 10],
             S->frame_us[S->frames * 99 / 100], S->frame_us[S->frames - 1]);
@@ -992,6 +1069,13 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         if (S->kn[k])
             fprintf(o, "%-30s %9llu %10.1f %9.2f %10.1f\n", DK_NAME[k], (unsigned long long)S->kn[k], S->kns[k] / 1e3 / S->frames,
                     S->kns[k] / 1e3 / S->kn[k], (double)S->kverts[k] / S->kn[k]);
+    if (ps->thrash_every > 1) {
+        fprintf(o, "%-30s %9s %9s   (the draws right after a thrash; the others are in the table above)\n", "cold draw, by what it became",
+                "draws", "us/draw");
+        for (int k = 0; k < DK_N; k++)
+            if (S->cn[k])
+                fprintf(o, "%-30s %9llu %9.2f\n", DK_NAME[k], (unsigned long long)S->cn[k], S->cns[k] / 1e3 / S->cn[k]);
+    }
 #ifdef SR2_WORK
     if (ps->laps) {
         static const char *const LAP[7] = { "light_of", "record (viewport, world, lights)", "draw_state", "freeze decision",
@@ -1026,6 +1110,8 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
             else if (sscanf(tok, "thrash_kb=%d", &v) == 1) p->thrash_kb = v;
             else if (sscanf(tok, "gap_us=%d", &v) == 1) p->gap_us = v;
             else if (sscanf(tok, "laps=%d", &v) == 1) p->laps = v;
+            else if (sscanf(tok, "thrash_every=%d", &v) == 1) p->thrash_every = v;
+            else if (sscanf(tok, "warm=%d", &v) == 1) p->warm = v;
         }
         n++;
     }
@@ -1033,8 +1119,7 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
         fclose(f);
     if (!n) {                                   /* the default plan */
         static const db_pass def[] = {
-            { "check", 1, 1, 0, 0, 0 }, { "base", 3, 0, 0, 0, 0 }, { "thrash256", 2, 0, 256, 0, 0 },
-            { "thrash1024", 2, 0, 1024, 0, 0 }, { "gap20", 2, 0, 0, 20, 0 }, { "laps", 2, 0, 0, 0, 1 },
+            { "check", 1, 1, 0, 0, 0, 0, 0 }, { "base", 2, 0, 0, 0, 0, 0, 0 }, { "cold", 1, 0, 256, 0, 0, 8, 0 },
         };
         n = (int)(sizeof def / sizeof def[0]);
         memcpy(ps, def, sizeof def);
@@ -1091,14 +1176,12 @@ int d3d_drawbench_run(const char *dir)
     }
     if (csv)
         fprintf(csv, "pass,loop,step,draws,core0_us,present_us,jobs_equal\n");
-    {                                           /* a clock read's cost: the median of 2 000 pairs */
-        static uint32_t d[2000];
-        for (int i = 0; i < 2000; i++) {
-            const uint64_t a = db_now(), b = db_now();
-            d[i] = (uint32_t)(b - a);
-        }
-        qsort(d, 2000, sizeof d[0], db_cmp_u32);
-        db.clk_ns = d[1000];
+    {                                           /* a clock read's cost: 20 000 in a row (the console's clock has
+                                                   1 us steps: a pair's difference is mostly 0) */
+        const uint64_t t0 = db_now();
+        for (int i = 0; i < 20000; i++)
+            (void)db_now();
+        db.clk_ns = (db_now() - t0) / 20001;
     }
     db.thrash = (uint8_t *)calloc(1, 4u << 20);   /* the caches' size twice over (L2 2 MB) */
     if (!db.thrash)

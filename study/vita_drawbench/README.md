@@ -47,6 +47,8 @@ thread and vitaGL draw them as in the game (the race plays on the screen).
 | `hash=1` | the check above (the hashing is inside the timed calls: not a timing pass) |
 | `thrash_kb=K` | K KB of a 4 MB buffer read and written before each draw: the game's own work between two draws, which leaves d3d_draw's data cold in the caches |
 | `gap_us=U` | U µs waited before each draw: the render thread draws meanwhile, as in the game |
+| `thrash_every=N` | the thrash before one draw in N only: those « cold » draws timed apart (a pass N times quicker) |
+| `warm=MASK` | after the thrash, what the coming draw reads touched again outside the clock: 1 src/dx6's state, 2 the freeze's slots for this draw, 8 its guest vertices; a cold draw less the same with warm=X is what X's misses cost |
 | `laps=1` | d3d_draw's work laps (WORK builds only; not the drawbench's) |
 
 The default: `check` (hash, 1 loop), `base` (3 loops), `thrash256`, `thrash1024`, `gap20`.
@@ -76,3 +78,5 @@ core 0 µs, the present's µs, jobs equal). `sr2.log`: the run's log.
 
 The host functions src/dx6 is handed (d3d_draw_gen's vertex makers, the deferred lighting's) are
 named by `D3D_CAP_NAME` (src/hle) so that a PC capture finds them in the console's build.
+
+The plan of run 2 (a 500-frame capture of steps 3300-3800, traces/dcap_mid): `drawbench_mid.txt`.
