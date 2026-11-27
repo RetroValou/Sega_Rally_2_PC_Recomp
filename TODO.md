@@ -155,9 +155,9 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    draw_far is not 100 % (`sky_far`); detail in study/findings.md « Finished TODO items (2026-11-27) »
    and docs/game/hle/exe/sky.md. Left: the Vita's cost and look (one flag test a draw), and the
    owner's question of the clouds (kept with the sky, recommended; a per-layer option if wanted).
-2. **The smallest draw_far that shows the whole course** (owner, 2026-11-27): the sweep 100-2000 % on
-   arcade (study/arcade_shots.txt), champ10_1 (build/fog/champ_shots.txt) and the special course,
-   shots against 2000 % (traces/sw_*). In progress.
+2. ~~The smallest draw_far that shows the whole course~~ **measured** (2026-11-27, course.md): 400 %
+   within the noise of 2000 % on the special course, arcade, champ10_1's first courses; 300 % close.
+   The Vita's default 350 % (owner). Left: champ10_1's later courses (the RNG parts there).
 
 ## NEXT — owner requests (2026-11-26)
 

@@ -47,6 +47,24 @@ The level of detail stays `course_lod`'s. The projection's far plane already goe
 **The sky cut the far scenery** ✅ (2026-11-27, owner at 500 and 1000 %): its domes reach only the
 game's far distance (160-240 units) and were drawn over whatever lay past them; with draw_far the sky
 goes to the far depth (option `sky_far`), sky.md « draw_far: the sky at the far depth ».
+**The smallest draw_far that draws the whole course** ✅ (2026-11-27, owner; the sky fixed; pixels off
+by more than 8 levels from the 2000 % shot, shots before the run's first state divergence only):
+
+| draw_far | the special course (14 shots) | arcade (23-30) | champ10_1 (23, its first ~13 000 steps) |
+|---:|---|---|---|
+| 100 % | 2 978 px a shot, worst 10 712 | 173, worst 783 | 544, worst 965 (2 shots) |
+| 200 % | 271, worst 1 456 | 18, worst 90 | 19, worst 110 |
+| 300 % | 45, worst 218 | 13, worst 51 | 19, worst 59 |
+| 400 % | 25, worst 56 | 10, worst 48 | 15, worst 41 |
+| 500 % | 21, worst 44 | 14, worst 49 | 16, worst 47 |
+| 1000 % | 9, worst 19 | 13, worst 50 | 17, worst 45 |
+
+From 400 % the shots are within the noise of 2000 % (10-25 px a shot, the textures' filtering); 300 %
+is close but for the special course's farthest pieces. The special course's traces are equal at every
+%; arcade's and champ10_1's RNG part with draw_far even with buckets 4-6 at the game's distance
+(build/linux_fast_sky4, COURSE_DETAIL_FAR 0xE8E: from step 5 975 to 13 276), so champ10_1's later
+courses (Riviera) are not in this table (earlier: 500 % draws what 1000 % draws there). traces/sw_sp_*,
+sx_arc_*, sx_champ_*. The Vita's default became 350 % (owner).
 
 ## Which of the scene's flows are frozen ✅ (2026-11-23)
 
