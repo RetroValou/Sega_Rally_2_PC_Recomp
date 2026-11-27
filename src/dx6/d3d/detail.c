@@ -134,6 +134,9 @@ static void sky_world(float *w)
  * frame; off (Classic, draw_adapt=0): one test a frame. */
 int d3d_adapt_on;                       /* read by gate.c and harness.c before they time anything */
 uint32_t d3d_idle_us;
+/* the gate's catch-up steps (src/hle/exe/gate.c, real time only): their time is in d3d_idle_us, not
+ * the frame's work (2026-11-27: counted as work, they held the detail at its floor after the GO) */
+uint32_t d3d_catchup_n;
 static float course_max = -1.0f, course_cur, car_max, car_cur, adapt_lo;
 static float adapt_p;                   /* the pressure now (d3d_detail_now) */
 static int view_pct;                    /* view_far as set: not adapted (src/hle/exe/cardraw.c cd_view_far) */
@@ -281,10 +284,10 @@ static void far_adapt(void)
         if (n == 300) {
             fprintf(stderr, "[d3d] adaptive: pressure %.2f (course %g, scenery %g, cars %g); a frame: core 0 %.2f ms, core 1 %.2f ms, "
                     "period %.2f ms, GPU misses %u of 300; draws %.0f, budget %.0f (%.1f us a draw), brakes %u, late frames "
-                    "with new frozen meshes left %u, freezes held %u\n", (double)p, (double)course_cur, (double)far_cur,
+                    "with new frozen meshes left %u, freezes held %u, catch-up steps %u (not counted as work)\n", (double)p, (double)course_cur, (double)far_cur,
                     (double)car_cur, (double)s0 / n / 1000.0, (double)s1 / n / 1000.0, (double)sp / n / 1000.0, misses,
-                    (double)sd / n, upd > 0.0f ? 14500.0 / (double)upd : 0.0, (double)upd, brakes, fz_lates, ad_fz_held);
-            n = misses = 0, s0 = s1 = sp = sd = 0, brakes = fz_lates = ad_fz_held = 0;
+                    (double)sd / n, upd > 0.0f ? 14500.0 / (double)upd : 0.0, (double)upd, brakes, fz_lates, ad_fz_held, d3d_catchup_n);
+            n = misses = 0, s0 = s1 = sp = sd = 0, brakes = fz_lates = ad_fz_held = d3d_catchup_n = 0;
         }
     }
     if (period > 200000u) {             /* a loading frame says nothing of the view */

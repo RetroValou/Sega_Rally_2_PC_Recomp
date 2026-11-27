@@ -1446,3 +1446,14 @@ Console runs to make (sr2_diag_enh, the special course's bench): the defaults tw
 new build), then `adapt_draws=0` and `adapt_fz_late=0` (run7's controller), then `fz_new_max=4`;
 `adapt_report.py summary|slow|cost` on each.
 
+**The floor after the GO in real time** (owner, 2026-11-27, the release with log=1: « it starts at the
+maximum, after the GO it stays at 80 % with room to spare») 🔶: the frame gate (src/hle/exe/gate.c)
+runs up to four catch-up steps without drawing when a frame is late, only in a race (GATE_RUNNING,
+GATE_CATCHUP: after the GO), between two presents. far_adapt counted them as the frame's work: one
+more race step put a frame past 16.67 ms (lowered at once) and the window's 90th percentile over
+15.5 ms, so the detail went to its floor and never came back. A lockstep bench never runs them,
+which is why runs 2-7 did not show it. Now their time goes to d3d_idle_us like the gate's wait;
+the 5 s line counts them (« catch-up steps N »). The work the detail can change is one step and the
+draw: when it holds, the smooth pacing runs no catch-up step. To confirm on the console (the release's
+sr2.log: the pressure and the catch-up count).
+

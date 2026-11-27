@@ -140,7 +140,7 @@ void draw(const ImDrawData *data, bool over = false)
 bool over_mode;                         /* the context is the overlay's (made after sr2_ui_done) */
 } // namespace
 
-/* A few lines of text over the game's picture, top left on a dark band (options.txt log=1:
+/* A few lines of text over the game's picture, top right on a dark band (options.txt log=1:
  * hal_vita.c's swap, on the render thread, before vglSwapBuffers). Its own ImGui context, made
  * at the first call once the start screens are gone; the game's GL state is unknown after the
  * present anyway (gfx_gl.c forget), so its next draw sets it whole. */
@@ -160,7 +160,8 @@ extern "C" void sr2_ui_overlay(const char *text)
     ImGui::NewFrame();
     ImDrawList *dl = ImGui::GetForegroundDrawList();
     const float size = 18.0f;
-    const ImVec2 at(8, 6), ext = ImGui::GetFont()->CalcTextSizeA(size, 1e9f, 0.0f, text);
+    const ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(size, 1e9f, 0.0f, text);
+    const ImVec2 at(W - ext.x - 10, 6);         /* top right (owner, 2026-11-27) */
     dl->AddRectFilled(ImVec2(at.x - 4, at.y - 2), ImVec2(at.x + ext.x + 4, at.y + ext.y + 2), IM_COL32(0, 0, 0, 160), 4.0f);
     dl->AddText(ImGui::GetFont(), size, at, IM_COL32(255, 230, 120, 255), text);
     ImGui::Render();

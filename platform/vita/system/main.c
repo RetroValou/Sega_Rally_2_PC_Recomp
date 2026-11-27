@@ -98,7 +98,7 @@ static void options_template(void)
           "# mip_bias=" ENH_S("-10", "-15") "       their bias in tenths: lower is sharper (the blur further away)\n"
           "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n"
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
-          "# log=0              1: sr2.log written (the release; the diagnostics always), and the four distances now (course_lod, draw_far, lod_far, view_far, in %) shown top left\n"
+          "# log=0              1: sr2.log written (the release; the diagnostics always), and the four distances now (course_lod, draw_far, lod_far, view_far, in %) shown top right\n"
           "# adapt_draws=1      0: the adaptive detail's way back up not braked by the draws a frame can hold\n"
           "# adapt_room=95      the brake acts past this percent of that budget of draws\n"
           "# adapt_fz_late=1    0: a late frame that froze new meshes lowers the detail too\n"

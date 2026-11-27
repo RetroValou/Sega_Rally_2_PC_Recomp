@@ -82,6 +82,7 @@ float d3d_car_lod_k(void);
 int d3d_detail_now(float now[4], float set[4], float *pressure);   /* the four distances in %: the overlay */
 extern int d3d_adapt_on;               /* the adaptive draw distance (d3d.c): what is not work is */
 extern uint32_t d3d_idle_us;            /* added to d3d_idle_us */
+extern uint32_t d3d_catchup_n;          /* the gate's catch-up steps (their time in d3d_idle_us) */
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, struct hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct);
