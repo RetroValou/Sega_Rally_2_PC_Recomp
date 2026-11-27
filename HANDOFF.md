@@ -83,6 +83,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   back to 100 % together (p 1-0.85), then all on to their values, the course the fastest (owner: « a
   priority is some faster, all come back »; adapt_up); the overlay shows core 0's load.
   PC: traces equal (traces/ad_sp350_cpu against ad_sp350_off); CPU ≈ wall when nothing blocks.
+  **Its run** (sr2_release_cpu.log, 7af35ce): core 0 11-14 ms a frame in the race at any detail (floor or
+  350 %, ~1-2 ms apart): the game's own work, not the draws; the pressure 0.85-1.0 from its spikes, which a
+  lower detail does not remove (performance-facts §4z4). Next: lower only when the draws account for the excess.
   On the card: sr2.vpk 3e41481b and sr2_diag_enh.vpk 8e6f186b (the rise together). Before them 991e9ed9 / ab6e7e0d (7af35ce), de377b77 / 508dab44
   (9f96e19), sr2.vpk 63773cbe (--release --fast-inaccuracy) and sr2_diag_enh.vpk 61bed29d (4d93f34), options.txt log=1. Before them sr2.vpk 17de9666 and sr2_diag_enh.vpk a0b8d8f2 (be89011: a late frame acts at once, the overload remembered; the bench: the special course). Before them 1efadcf2 / 6f7ec1aa (8a4a44f, run6). Before them 69bc53da / 4dec2eea (822a418, run5). Before them cd96f682 / 902f8e43 (962cb8b). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
   Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,

@@ -1466,3 +1466,21 @@ less the gate's busy wait, the way up only under 90 % (15.0 ms, `adapt_up_pct`),
 the way up. The 5 s line gives that CPU time beside the wall figure, so the gap (the blocked waits) is
 measured on the next run. Not yet run on the console.
 
+**The release's race judged on core 0's CPU time** (the owner's run, traces/vita_card_2026-11-27/
+sr2_release_cpu.log, build 7af35ce, 5 s lines of the races, 100 draws or more, period under 17.5 ms) ✅:
+
+| detail (scenery / course / cars) | core 0 CPU, ms a frame | wall less the known waits |
+|---|---:|---:|
+| 80 / 80-93 / 80 (the floor) | 12.65-13.94 | 13.2-14.7 |
+| 80 / 106-156 / 80 | 11.5-13.8 | 12.0-15.4 |
+| 99-118 / 154-214 / 80 | 11.35-11.88 | 11.9-12.4 |
+| 341-350 / 270-350 / 319-350 | 10.4-11.9 (lighter places) | 11.5-15.8 |
+
+Core 0 works 11-14 ms a frame (70-84 %, what the console's meter shows) whatever the detail: from the
+floor to the full 350 % the difference is within the places' own spread, ~1-2 ms at most; the race's
+cost is the game's own work (the cars, the logic), not the draws (50-130 µs a draw by the average,
+~25 on the lockstep bench). The CPU time and the wall figure now differ by 0.4-0.8 ms in most lines
+(3-5 ms at a race's start): the blocked waits were not most of it here. So the pressure sits at
+0.85-1.0 because single frames past 16.67 ms (lowered at once) and a window's 90th percentile over
+15.0 ms come from the game's own spikes, which a lower detail does not remove: picture lost for nothing.
+
