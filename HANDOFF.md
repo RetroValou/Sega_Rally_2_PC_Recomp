@@ -51,7 +51,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   equal », no write, when draw_far is not 100 (option `sky_far`, 1). Special course at 1000 %: every
   changed pixel = the run without the sky (37 317 px / 14 shots). Spec docs/game/hle/exe/sky.md.
   Not measured on the Vita. `sky_far=2` (owner's idea): the sky scaled about the eye by draw_far's factor
-  now, so the scenery appears from behind it as at 100 % (sky.md); not the default. **Vita default
+  now, so the scenery appears from behind it as at 100 % (sky.md); the default (owner, 2026-11-27). **Vita default
   distances 350 %** (owner, 2026-11-27: all four; SR2_ENH_DIST in platform/vita/Makefile, the start
   screen's defaults; the PC's enhanced build keeps 500). Sweep (traces/sw_sp_*): on the special course
   400-500 % within ~25 px a shot of 2000 %; arcade and champ10_1 again with the RNG kept equal

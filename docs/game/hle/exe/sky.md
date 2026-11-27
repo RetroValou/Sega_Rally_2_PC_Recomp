@@ -91,8 +91,8 @@ scenery goes to 500-1000 units (course.md « How far the scenery is drawn ») an
 the dome is covered by it. At 100 % the scenery's far plane is the dome's distance, so nothing was
 covered.
 
-**The change** (fast builds, picture only; option `sky_far`, 1 by default; only when draw_far is not
-100 %): 0x4811e0's shim marks each layer's draws (d3d_sky_layer), and src/dx6 (d3d.c draw_state,
+**The change** (fast builds, picture only; option `sky_far`, 1 by default until 2026-11-27, then 2
+(below); only when draw_far is not 100 %): with `sky_far=1` 0x4811e0's shim marks each layer's draws (d3d_sky_layer), and src/dx6 (d3d.c draw_state,
 d3d/detail.c) gives them the viewport's far depth (depth range [max, max]), the test « less or
 equal », no depth write. Vertices, textures, colours and order are unchanged: a pixel where nothing
 was drawn takes the layers as before, in their order (the clouds and the band blended on the dome);
@@ -111,7 +111,7 @@ against `sky_far=1`, 182-184 pixels over 14 shots, each off by one level, at 300
 traces/sm1_*, sm2_*); the scenery past k × the dome's radius hidden behind it as the game hides it
 at 100 %. On the special course nothing lies past 3 × 180 units, so the two modes look the same
 there. It hides only what appears past the dome: objects whose own distance is shorter still appear
-in front of it. Not the default (the owner chooses after a look).
+in front of it. **The default since 2026-11-27** (owner: « met par défaut =2 »); 1 the far depth, 0 the game's.
 
 ## Check ✅ (2026-11-27)
 

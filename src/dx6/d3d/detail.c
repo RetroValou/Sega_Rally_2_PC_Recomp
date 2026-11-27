@@ -52,10 +52,10 @@ int d3d_sections_test;                  /* a section walk's sphere test is runni
  * 240 units), drawn after the scenery with the depth test and write on. With draw_far above 100 %
  * the scenery goes past that and the dome covered it. Its draws are marked by the exe's 0x4811e0
  * shim (d3d_sky_layer). Option sky_far, only when draw_far is not 100 %:
- *   1 (the default) at the far depth: the depth range's far end, tested « less or equal », not
+ *   1 at the far depth: the depth range's far end, tested « less or equal », not
  *     written; every pixel where nothing was drawn takes the layers as before, in their order, and
  *     all the scenery past the dome stays;
- *   2 at the draw distance: the domes scaled about the eye by draw_far's factor now (the adaptive
+ *   2 (the default, owner 2026-11-27) at the draw distance: the domes scaled about the eye by draw_far's factor now (the adaptive
  *     detail's, so it follows it), their own depth states kept: the same pixels (a uniform scale
  *     about the eye projects to the same place), the scenery hidden past the dome's new distance as
  *     the game hides it past its own at 100 % (what appears there comes out from behind the sky);
@@ -69,8 +69,8 @@ static int sky_mode(void)
 {
     static int mode = -1;
     if (mode < 0) {
-        mode = hal_option("sky_far", 1);
-        mode = mode < 0 || mode > 2 ? 1 : mode;
+        mode = hal_option("sky_far", 2);
+        mode = mode < 0 || mode > 2 ? 2 : mode;
     }
     return sky_layer && far_k_max() != 1.0f ? mode : 0;
 }
