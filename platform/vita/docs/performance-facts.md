@@ -1516,3 +1516,32 @@ equals run7's (5 673 lines).
   far test and go on to the planes), the draws +45 a frame (+0.34 ms), the lights' reach 0x1000b520 +0.12,
   the course's collection 0x47b8b0 and the scene 0x47bed0 +0.27; about 3 ms in all.
 
+
+## 4z6. The draw bench's first run: src/dx6's drawing alone on the console (2026-11-27) ✅
+
+study/vita_drawbench (owner: « très nombreux tests avant de faire quoi que ce soit »): the special
+course's race (steps 1250-5665, 4415 frames, PC capture traces/dcap_sp150 at 640x480, 150 %) replayed
+by the release enhanced code (sr2_drawbench 7c3dcc31), each call into src/dx6 timed alone, nothing of
+the game between them. Results traces/vita_card_2026-11-27/drawbench_run1 (the owner stopped it after
+5 of 7 loops: thrash1024 and gap20 not run). **The console's jobs equal the capture's on 4415 of 4415
+frames** (pass check): these are the game's own draws, made by the game's own code.
+Caveat: the clock's cost was measured 0 (µs steps): each call's time holds ~0.4-0.5 µs of it, ~0.4 ms of
+a frame's ~910 calls (render states, transforms, static hints are mostly that).
+
+| a frame (mean over the race) | base (caches warm) | thrash256 (256 KB touched before each draw) |
+|---|--:|--:|
+| core 0 in src/dx6 | 2.04 ms (p90 3.04) | 4.08 ms (p90 6.01) |
+| d3d_draw | 1.25 ms (6.6 µs a draw) | 2.93 ms (15.5 µs a draw) |
+| … frozen, the header alone (154 a frame) | 6.0 µs a draw, 0.93 ms | 14.2 µs, 2.18 ms |
+| … copied (18 a frame, 44 vertices) | 10.3 µs | 23.7 µs |
+| … lit, copied (17 a frame, 22 vertices) | 8.2 µs | 19.1 µs |
+| d3d_defer_light (68 a frame) | 4.5 µs a call, 0.31 ms | 7.4 µs, 0.50 ms |
+| transforms + render states + static hints (~590 calls) | 0.40 ms | 0.51 ms |
+| the finish (steps 5500+, 266 draws) | 2.84 ms | 5.59 ms |
+
+Reading: **d3d_draw's cost in the game is its cache misses**, not its arithmetic. Warm, a frozen draw
+(a 32-byte record sent) costs 6 µs; with the game's work in between (thrash256) 14 µs, and a draw 15.5
+µs: the hot probe's ~15 µs a draw in the race (§4z5). The frozen draws are 82 % of the draws and 74 %
+of d3d_draw's time: the lever is what a frozen draw touches (the freeze's tables, fz_tab 65 536
+entries, its entry, the record's compares and blocks, the state's build), not the copies. 🔶 Not yet
+split by step: next in the bench (its own loops, no game change).

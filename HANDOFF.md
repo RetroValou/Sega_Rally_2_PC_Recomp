@@ -104,7 +104,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   another race; at 640 the RNG equals the console's all along), steps 1250-5665, 4415 frames, 530 MB,
   ~190 draws a frame (300+ in the heavy parts). PC replay: jobs equal to the capture's on 4415 of 4415
   frames (loop 2; loop 1's 12 are the first texture uploads). On the card: sr2_drawbench.vpk 7c3dcc31 (3b038eed sat minutes looking for the textures list through 4.4 M records: now cap.bin.tex; the snapshot streamed into the window, ~15 MB free; no start menu),
-  port/drawbench/cap.bin. The bench ignores options.txt and graphics.txt (the capture's defaults).
+  port/drawbench/cap.bin. **Run 1** (performance-facts §4z6): jobs equal on 4415 of 4415 frames; d3d_draw 6.6 µs a draw warm, 15.5 with 256 KB touched between draws (the in-game cost: cache misses); frozen draws 82 % of draws, 74 % of its time. The bench ignores options.txt and graphics.txt (the capture's defaults).
   On the card: sr2_diag_enh.vpk 2b91d168 (--hotprobe --fast-inaccuracy --enhanced --bench, 150 %, adapt off);
   sr2.vpk 3e41481b (graphics.txt on the card: 120 %, draw_adapt 0, the owner's).
   Before: sr2.vpk 3e41481b and sr2_diag_enh.vpk 8e6f186b (the rise together). Before them 991e9ed9 / ab6e7e0d (7af35ce), de377b77 / 508dab44
