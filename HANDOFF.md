@@ -63,6 +63,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   **The adaptive detail's yoyo** (owner): judged on core 0 alone and on the 90th percentile of the frames
   since the last change (30 at most), not frame by frame with core 1 (222 of 348 triggers there were core
   1's absorbed spikes); replayed on run3: 483 → 89 changes, scenery mean 141 → 330 % 🔶 (to measure).
+  Each change now eased in 8 steps over 32 frames (`adapt_ease`; steps, not every frame: a change of the
+  distance costs vis_defer one frame), the sky and the scenery together. PC: traces equal, no pressure
+  there (traces/se_sp350): the easing seen only on the console. TODO « owner requests (2026-11-27) » 3:
+  how many pops the sky hides (noted, not done).
 - **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
   mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
   depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping

@@ -158,6 +158,13 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 2. ~~The smallest draw_far that shows the whole course~~ **measured** (2026-11-27, course.md): 400 %
    within the noise of 2000 % on the special course, arcade, champ10_1's first courses; 300 % close.
    The Vita's default 350 % (owner). Left: champ10_1's later courses (the RNG parts there).
+3. **How many pops the sky hides** (owner, 2026-11-27, noted, not to do yet): a study build logging,
+   for each object or section drawn for the first time, its eye distance against the sky's
+   (`sky_far=2`: the dome's radius × draw_far's factor now) and its angle below the horizon (the dome
+   stops ~5° under it, 15.24 units under the eye for 180): which pops the sky hides, which stay seen
+   (objects whose own distance, 75-200 units × the %, is shorter than the dome's; scenery seen below
+   the dome's lower ring). Then decide whether the dome's ring should go lower, or the short-distance
+   objects be scaled further.
 
 ## NEXT — owner requests (2026-11-26)
 

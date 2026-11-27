@@ -119,7 +119,8 @@ static void sky_world(float *w)
  * when, with 10 frames or more, w passed 15.5 ms (0.05, one more 0.05 a ms past it, at most 0.2): one
  * slow frame in ten moves nothing; down (0.05) when, with 8 frames or more, w is under 14.5 ms: from
  * the floor to full detail in ~160 frames, 2.7 s, as before (owner, 2026-11-26, twice « a faster way
- * back up »). Each change starts a new window. Options adapt_rate r (2 by default since 2026-11-21)
+ * back up »). Each change starts a new window, and is made in 8 steps over `adapt_ease` frames (32,
+ * ~0.5 s; owner, 2026-11-27: the sky and the scenery move smoothly; 0 at once). Options adapt_rate r (2 by default since 2026-11-21)
  * multiplies the lowering's notches by r. Between 14.5 and 15.5 ms nothing moves: the detail holds
  * where it is. Each setting goes from its value (the
  * Enhanced options) to the floor over its own part of p, the least visible for the most geometry
@@ -166,6 +167,8 @@ static void far_adapt(void)
     static float p;
     static uint32_t win[30];                    /* core 0's work (us) of the frames since the last change, a ring */
     static unsigned win_n, win_at;
+    static float ease_from[3], ease_to[3];      /* course, scenery, cars: a change's way from and to */
+    static unsigned ease_n = 8, ease_gap = 4, ease_k = 8, ease_t;
     static float step = 0.05f;
     static uint64_t last;
     if (on < 0) {
@@ -177,6 +180,14 @@ static void far_adapt(void)
         step = 0.05f * (float)r;
         lod_init();
         far_k_max();
+        /* adapt_ease (owner, 2026-11-27: « smooth, the sky and the scenery »): a change made in 8
+         * steps over that many frames (32: ~0.5 s), not at once; 0 at once. Steps, not every frame:
+         * each change of the distance costs the scene list's deferred verdicts one frame (cull.c
+         * vd_same_view) */
+        const int e = hal_option("adapt_ease", 32);
+        ease_n = e <= 0 ? 1u : e < 8 ? (unsigned)e : 8u;
+        ease_gap = e <= 0 ? 0u : (unsigned)e / ease_n;
+        ease_k = ease_n;
         on = hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
         if (on)
             fprintf(stderr, "[d3d] the adaptive detail: course %g, scenery %g, cars %g down to %g of the game's\n",
@@ -223,8 +234,8 @@ static void far_adapt(void)
          * had left the pressure at 1, every setting at its floor before the first race, and
          * Riviera's frames, rarely under 13.5 ms, never brought it back up) */
         win_n = win_at = 0;
-        if (p != 0.0f) {
-            p = 0.0f;
+        if (p != 0.0f || ease_k < ease_n) {
+            p = 0.0f, ease_k = ease_n;
             course_cur = course_max, far_cur = far_max, car_cur = car_max;
             fprintf(stderr, "[d3d] the adaptive detail: a load, back to full detail\n");
         }
@@ -247,6 +258,13 @@ static void far_adapt(void)
                 }
         w = v[rank];
     }
+    if (ease_k < ease_n && ++ease_t >= ease_gap) {   /* the change on its way: its next step */
+        ease_t = 0, ease_k++;
+        const float f = (float)ease_k / (float)ease_n;
+        course_cur = ease_from[0] + (ease_to[0] - ease_from[0]) * f;
+        far_cur = ease_from[1] + (ease_to[1] - ease_from[1]) * f;
+        car_cur = ease_from[2] + (ease_to[2] - ease_from[2]) * f;
+    }
     float q = p;
     if (win_n >= 10u && w > 15500u)     /* down fast: a notch, one more a ms past 15.5, at most 4 */
         q += step * (float)(1u + ((w - 15500u) / 1000u > 3u ? 3u : (w - 15500u) / 1000u));
@@ -256,14 +274,18 @@ static void far_adapt(void)
     if (q != p) {
         p = q;
         win_n = win_at = 0;
-        course_cur = adapt_part(p, 0.0f, 0.5f, course_max);
-        far_cur = adapt_part(p, 0.25f, 0.85f, far_max);
-        car_cur = adapt_part(p, 0.6f, 1.0f, car_max);
+        ease_from[0] = course_cur, ease_from[1] = far_cur, ease_from[2] = car_cur;   /* from where it is now */
+        ease_to[0] = adapt_part(p, 0.0f, 0.5f, course_max);
+        ease_to[1] = adapt_part(p, 0.25f, 0.85f, far_max);
+        ease_to[2] = adapt_part(p, 0.6f, 1.0f, car_max);
+        ease_k = 0, ease_t = 0;
+        if (!ease_gap)                          /* adapt_ease=0: at once */
+            ease_k = ease_n, course_cur = ease_to[0], far_cur = ease_to[1], car_cur = ease_to[2];
         static unsigned changes;
         changes++;
         if (!(changes & (changes - 1)))
-            fprintf(stderr, "[d3d] the adaptive detail: %u changes, now pressure %.2f (course %g, scenery %g, cars %g)\n",
-                    changes, (double)p, (double)course_cur, (double)far_cur, (double)car_cur);
+            fprintf(stderr, "[d3d] the adaptive detail: %u changes, now pressure %.2f (towards course %g, scenery %g, cars %g)\n",
+                    changes, (double)p, (double)ease_to[0], (double)ease_to[1], (double)ease_to[2]);
     }
 }
 
