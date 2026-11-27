@@ -56,6 +56,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   screen's defaults; the PC's enhanced build keeps 500). Sweep (traces/sw_sp_*): on the special course
   400-500 % within ~25 px a shot of 2000 %; arcade and champ10_1's first courses (shots before the RNG
   parts, traces/sx_*): 400 % within the noise, 300 % close (course.md « The smallest draw_far »).
+  **The distances on screen** (owner, 2026-11-27): `log=1` in options.txt (the release: also sr2.log)
+  shows top left course_lod, draw_far, lod_far (as the adaptive detail moves them) and view_far, each
+  « now % / as set », and the pressure (d3d_detail_now, hal_vita.c detail_overlay, ui.cpp sr2_ui_overlay:
+  ImGui on the render thread before the swap). Built (release sr2.vpk b04734ec), not yet run on the console.
   On the card: sr2.vpk 17de9666 and sr2_diag_enh.vpk a0b8d8f2 (be89011: a late frame acts at once, the overload remembered; the bench: the special course). Before them 1efadcf2 / 6f7ec1aa (8a4a44f, run6). Before them 69bc53da / 4dec2eea (822a418, run5). Before them cd96f682 / 902f8e43 (962cb8b). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
   Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,
   1.5 % over 16.67 ms (19 of the 82 the loads), traces equal; the adaptive detail holds the scenery at

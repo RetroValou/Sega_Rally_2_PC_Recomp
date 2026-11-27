@@ -135,11 +135,15 @@ static void sky_world(float *w)
 int d3d_adapt_on;                       /* read by gate.c and harness.c before they time anything */
 uint32_t d3d_idle_us;
 static float course_max = -1.0f, course_cur, car_max, car_cur, adapt_lo;
+static float adapt_p;                   /* the pressure now (d3d_detail_now) */
+static int view_pct;                    /* view_far as set: not adapted (src/hle/exe/cardraw.c cd_view_far) */
 static void lod_init(void)
 {
     if (course_max >= 0.0f)
         return;
     int c = hal_option("course_lod", SR2_ENH(100, SR2_ENH_DIST)), l = hal_option("lod_far", SR2_ENH(100, SR2_ENH_DIST));
+    const int v = hal_option("view_far", SR2_ENH(100, SR2_ENH_DIST));
+    view_pct = v <= 0 ? 100 : v;
     course_max = course_cur = (float)(c < 1 ? 1 : c) / 100.0f;
     car_max = car_cur = (float)(l < 1 ? 100 : l) / 100.0f;
     const int m = hal_option("draw_min", 80);
@@ -156,6 +160,21 @@ float d3d_car_lod_k(void)
 {
     lod_init();
     return car_cur;
+}
+/* The four distances now and as set, in % of the game's: course_lod, draw_far, lod_far, view_far
+ * (the last never adapted), and the pressure; 0 before the first present (lod_init not run yet).
+ * Read by the Vita's overlay (options.txt log=1, platform/vita/system/hal_vita.c) on the render
+ * thread: single floats written by the game's thread, a frame's value at worst stale. */
+int d3d_detail_now(float now[4], float set[4], float *pressure)
+{
+    if (course_max < 0.0f || far_max < 0.0f)
+        return 0;
+    now[0] = course_cur * 100.0f, set[0] = course_max * 100.0f;
+    now[1] = far_cur * 100.0f, set[1] = far_max * 100.0f;
+    now[2] = car_cur * 100.0f, set[2] = car_max * 100.0f;
+    now[3] = set[3] = (float)view_pct;
+    *pressure = d3d_adapt_on ? adapt_p : 0.0f;
+    return 1;
 }
 static float adapt_part(float p, float a, float b, float max)
 {
@@ -239,7 +258,7 @@ static void far_adapt(void)
          * Riviera's frames, rarely under 13.5 ms, never brought it back up) */
         win_n = win_at = 0, p_over = -1.0f, fc = 0;
         if (p != 0.0f || ease_to[1] >= 0.0f) {
-            p = 0.0f, ease_to[0] = ease_to[1] = ease_to[2] = -1.0f;
+            p = adapt_p = 0.0f, ease_to[0] = ease_to[1] = ease_to[2] = -1.0f;
             course_cur = course_max, far_cur = far_max, car_cur = car_max;
             fprintf(stderr, "[d3d] the adaptive detail: a load, back to full detail\n");
         }
@@ -296,7 +315,7 @@ static void far_adapt(void)
         q -= 0.05f;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
     if (q != p) {
-        p = q;
+        p = adapt_p = q;
         win_n = win_at = 0, fc = 0;
         ease_to[0] = adapt_part(p, 0.0f, 0.5f, course_max);
         ease_to[1] = adapt_part(p, 0.25f, 0.85f, far_max);

@@ -98,7 +98,7 @@ static void options_template(void)
           "# mip_bias=" ENH_S("-10", "-15") "       their bias in tenths: lower is sharper (the blur further away)\n"
           "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n"
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
-          "# log=0              the release only: 1 writes sr2.log (off by default: the card spared)\n"
+          "# log=0              1: sr2.log written (the release; the diagnostics always), and the four distances now (course_lod, draw_far, lod_far, view_far, in %) shown top left\n"
           "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n"
           "# autosave=1         0: the save (championship, records) written only when the game is quit from its menu\n"
           "# draw_far=" ENH_S("100", "500") "       the scenery drawn up to this percent of the game's distances (picture only)\n"

@@ -24,6 +24,7 @@ uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-
 #include "gfx_gl.h"
 #include "prof.h"
 #include "vita.h"
+int d3d_detail_now(float now[4], float set[4], float *pressure);   /* src/dx6/d3d/detail.c */
 
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
 static unsigned pad_hidden;             /* buttons kept from the game (the screenshot's START+SELECT) */
@@ -498,8 +499,29 @@ static void mem_report(void)
             f[2] / 1048576.0, vglMemTotal(VGL_MEM_PHYCONT) / 1048576.0, low[0] / 1048576.0, low[1] / 1048576.0, low[2] / 1048576.0);
 }
 
+/* options.txt log=1 (owner, 2026-11-27): the four distances the game draws with now, in % of the
+ * game's, over the picture (the adaptive detail moves course_lod, draw_far and lod_far; view_far is
+ * as set), with the pressure. Each line: the value now / as set. */
+static void detail_overlay(void)
+{
+    static int on = -1;
+    if (on < 0)
+        on = sr2_vita_option("log", 0) != 0;
+    float now[4], set[4], p;
+    if (!on || !d3d_detail_now(now, set, &p))
+        return;
+    char text[192];
+    snprintf(text, sizeof text,
+             "pressure   %.2f\ncourse_lod %3.0f %% / %.0f\ndraw_far   %3.0f %% / %.0f\nlod_far    %3.0f %% / %.0f\nview_far   %3.0f %% / %.0f",
+             (double)p, (double)now[0], (double)set[0], (double)now[1], (double)set[1], (double)now[2], (double)set[2],
+             (double)now[3], (double)set[3]);
+    void sr2_ui_overlay(const char *text);      /* screens/ui.cpp */
+    sr2_ui_overlay(text);
+}
+
 void gl_host_swap(void)
 {
+    detail_overlay();
     vglSwapBuffers(sr2_ime_tick(pad.buttons) ? GL_TRUE : GL_FALSE);   /* GL_TRUE: the keyboard's dialog drawn */
     mem_report();
 }

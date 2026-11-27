@@ -192,6 +192,11 @@ in it. The `*.bak` can be left out; `music/` (394 MB) must be there, or the
 `music` patch falls back to the CD (MCI: answered "no device", PCR-22, a path
 no test has run). The application writes `ux0:data/sr2/port/sr2.log` from its first
 instruction on (it creates both folders if they are missing): a missing exe is said there.
+The release writes it only with `log=1` in `options.txt`; that line also shows, top left over
+the picture, the four distances the game draws with now, in % of the game's (owner,
+2026-11-27): `course_lod`, `draw_far`, `lod_far` as the adaptive detail moves them, `view_far`
+as set, each « now / as set », and the pressure (hal_vita.c `detail_overlay`, ui.cpp
+`sr2_ui_overlay`: ImGui on the render thread, before the swap).
 
 **The save.** The game writes `SR2_SAVE.DAT` (settings, records, the
 championship's progress) only when it is quit from its own menu; an

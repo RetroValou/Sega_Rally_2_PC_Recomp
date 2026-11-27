@@ -86,13 +86,21 @@ bool init()
     return true;
 }
 
-void draw(const ImDrawData *data)
+/* over: drawn over the game's picture (sr2_ui_overlay): no clear, no swap, the game's buffers
+ * unbound (its arrays are client memory) */
+void draw(const ImDrawData *data, bool over = false)
 {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, int(W), int(H));
     glDisable(GL_SCISSOR_TEST);
-    glClearColor(0, 0, 0, 1);
-    glClear(GL_COLOR_BUFFER_BIT);
+    if (over) {
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        glActiveTexture(GL_TEXTURE0);
+    } else {
+        glClearColor(0, 0, 0, 1);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);
@@ -126,9 +134,38 @@ void draw(const ImDrawData *data)
         glDisableVertexAttribArray(GLuint(a));
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
-    vglSwapBuffers(GL_FALSE);
+    if (!over)
+        vglSwapBuffers(GL_FALSE);
 }
+bool over_mode;                         /* the context is the overlay's (made after sr2_ui_done) */
 } // namespace
+
+/* A few lines of text over the game's picture, top left on a dark band (options.txt log=1:
+ * hal_vita.c's swap, on the render thread, before vglSwapBuffers). Its own ImGui context, made
+ * at the first call once the start screens are gone; the game's GL state is unknown after the
+ * present anyway (gfx_gl.c forget), so its next draw sets it whole. */
+extern "C" void sr2_ui_overlay(const char *text)
+{
+    if (failed || (ready && !over_mode))
+        return;
+    if (!ready) {
+        if (!init()) {
+            failed = true;
+            return;
+        }
+        ready = over_mode = true;
+    }
+    ImGuiIO &io = ImGui::GetIO();
+    io.DeltaTime = 1.0f / 60.0f;
+    ImGui::NewFrame();
+    ImDrawList *dl = ImGui::GetForegroundDrawList();
+    const float size = 18.0f;
+    const ImVec2 at(8, 6), ext = ImGui::GetFont()->CalcTextSizeA(size, 1e9f, 0.0f, text);
+    dl->AddRectFilled(ImVec2(at.x - 4, at.y - 2), ImVec2(at.x + ext.x + 4, at.y + ext.y + 2), IM_COL32(0, 0, 0, 160), 4.0f);
+    dl->AddText(ImGui::GetFont(), size, at, IM_COL32(255, 230, 120, 255), text);
+    ImGui::Render();
+    draw(ImGui::GetDrawData(), true);
+}
 
 /* « Loading shaders... », a bar and done / total, shown at once */
 extern "C" void sr2_ui_progress(int done, int total)
