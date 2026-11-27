@@ -56,7 +56,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   screen's defaults; the PC's enhanced build keeps 500). Sweep (traces/sw_sp_*): on the special course
   400-500 % within ~25 px a shot of 2000 %; arcade and champ10_1's first courses (shots before the RNG
   parts, traces/sx_*): 400 % within the noise, 300 % close (course.md « The smallest draw_far »).
-  On the card: sr2.vpk 6fb4da77 and sr2_diag_enh.vpk d149ec8a (d0baa76, sky_far=2, 350 %; the bench: the special course).
+  On the card: sr2.vpk cd96f682 and sr2_diag_enh.vpk 902f8e43 (962cb8b: sky_far=2, 350 %, the adaptive detail on core 0 and a window; the bench: the special course). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
   Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,
   1.5 % over 16.67 ms (19 of the 82 the loads), traces equal; the adaptive detail holds the scenery at
   125-170 % for most of the race (pressure 0.65-0.8). The sky's own cost not separated (no sky_far=0 run).
