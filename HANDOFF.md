@@ -56,7 +56,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   screen's defaults; the PC's enhanced build keeps 500). Sweep (traces/sw_sp_*): on the special course
   400-500 % within ~25 px a shot of 2000 %; arcade and champ10_1's first courses (shots before the RNG
   parts, traces/sx_*): 400 % within the noise, 300 % close (course.md « The smallest draw_far »).
-  On the card: sr2.vpk 6fb4da77 (d0baa76, sky_far=2, 350 %).
+  On the card: sr2.vpk 6fb4da77 and sr2_diag_enh.vpk d149ec8a (d0baa76, sky_far=2, 350 %; the bench: the special course).
 - **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
   mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
   depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping
