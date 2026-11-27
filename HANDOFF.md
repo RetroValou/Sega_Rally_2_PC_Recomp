@@ -60,6 +60,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,
   1.5 % over 16.67 ms (19 of the 82 the loads), traces equal; the adaptive detail holds the scenery at
   125-170 % for most of the race (pressure 0.65-0.8). The sky's own cost not separated (no sky_far=0 run).
+  **The adaptive detail's yoyo** (owner): judged on core 0 alone and on the 90th percentile of the frames
+  since the last change (30 at most), not frame by frame with core 1 (222 of 348 triggers there were core
+  1's absorbed spikes); replayed on run3: 483 → 89 changes, scenery mean 141 → 330 % 🔶 (to measure).
 - **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
   mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
   depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping

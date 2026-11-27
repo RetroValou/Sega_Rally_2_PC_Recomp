@@ -111,13 +111,17 @@ static void sky_world(float *w)
  * the game's own). A frame's work is the time from one present to the next less what is not work:
  * the frame gate's wait for the 60 Hz line (gate.c) and the bench harness's own (harness.c), both
  * added to d3d_idle_us; it includes a wait for the render thread, so a core 1 at its limit counts.
- * One pressure p in [0, 1]: up fast when a frame's work passed 15.5 ms (0.05, one more 0.05 a ms
- * past it, at most 0.2; 3 frames apart at least: owner, « avoid a big spike »), down (0.05 after
- * 8 frames under 14.5 ms, 5 frames apart at least: from the floor to full detail in ~160 frames, 2.7 s;
- * owner, 2026-11-26, twice « a faster way back up »: 60 frames under 13.5 ms and 15 apart, then 20
- * and 10); options adapt_rate r (2 by default since
- * 2026-11-21) multiplies the lowering's notches by r and divides its wait by r; the way back up
- * stays slow (owner). Between 14.5 and 15.5 ms nothing moves: the detail holds where it is. Each setting goes from its value (the
+ * One pressure p in [0, 1], judged on core 0's work alone and on a window, not a frame (owner,
+ * 2026-11-27: « monitor only core 0 », core 1 is well below it; the special course's bench had the
+ * pressure swing 0 <-> 0.6 in 5 s, 222 of its 348 triggers core 1's spikes the pipeline absorbed,
+ * performance-facts.md §4z3): the frames since the last change, the last 30 at most, and their 90th
+ * percentile w (the largest of 8 or 9, the 2nd of 10 to 19, the 3rd of 20 to 29, the 4th of 30). Up
+ * when, with 10 frames or more, w passed 15.5 ms (0.05, one more 0.05 a ms past it, at most 0.2): one
+ * slow frame in ten moves nothing; down (0.05) when, with 8 frames or more, w is under 14.5 ms: from
+ * the floor to full detail in ~160 frames, 2.7 s, as before (owner, 2026-11-26, twice « a faster way
+ * back up »). Each change starts a new window. Options adapt_rate r (2 by default since 2026-11-21)
+ * multiplies the lowering's notches by r. Between 14.5 and 15.5 ms nothing moves: the detail holds
+ * where it is. Each setting goes from its value (the
  * Enhanced options) to the floor over its own part of p, the least visible for the most geometry
  * first (owner: weighted, not linear):
  *   course_lod  p 0    - 0.5   the course's sections take their simpler models nearer
@@ -160,16 +164,17 @@ static void far_adapt(void)
 {
     static int on = -1;
     static float p;
-    static unsigned since, calm, gap_up = 3, gap_down = 5, calm_n = 8;
+    static uint32_t win[30];                    /* core 0's work (us) of the frames since the last change, a ring */
+    static unsigned win_n, win_at;
     static float step = 0.05f;
     static uint64_t last;
     if (on < 0) {
         /* adapt_rate (owner, 2026-11-21: « faster changes », the way back up left as it was; 2 by
          * default, 1 the first tuning of 2026-11-20): the detail's lowering only, its notches that
-         * much larger and the frames between them that much fewer (at least one) */
+         * much larger */
         int r = hal_option("adapt_rate", 2);
         r = r < 1 ? 1 : r > 6 ? 6 : r;
-        step = 0.05f * (float)r, gap_up = 3u / (unsigned)r ? 3u / (unsigned)r : 1u;
+        step = 0.05f * (float)r;
         lod_init();
         far_k_max();
         on = hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
@@ -180,16 +185,11 @@ static void far_adapt(void)
     }
     if (!on)
         return;
-    /* What a frame costs (2026-11-23, owner: the cores nearly idle, the detail at its floor): until
-     * then the time from one present to the next less the gate's and the harness's waits, which
-     * held the game's thread's wait for the render thread and, through it, the render thread's wait
-     * in the swap (the GPU's and the display's): a frame that missed a vblank by its picture alone
-     * counted as 33 ms of work. Now the work is the larger of core 0's (that time less its wait for
-     * the render thread) and core 1's (its lists less the present), against the same thresholds;
-     * the GPU apart: a frame period over 17.5 ms (a vblank missed) while both cores stayed under
-     * 15.5 ms counts as one notch only when it happens in 3 of the last 8 frames (a lone miss is the
-     * display's phase, not the picture's weight). The floor (draw_min) and the way back up are as
-     * they were (owner). */
+    /* What a frame costs (2026-11-23, owner: the cores nearly idle, the detail at its floor): the
+     * time from one present to the next less the gate's and the harness's waits and less the game's
+     * thread's wait for the render thread: core 0's own work. Core 1's (its lists less the present)
+     * and the frames that missed a vblank with core 0 under 15.5 ms counted too until 2026-11-27;
+     * they are logged only (owner: core 0 alone). */
     const uint64_t now = hal_now_us();
     uint64_t w_tot, b_tot, p_tot;
     hal_gfx_times(&w_tot, &b_tot, &p_tot);
@@ -204,10 +204,8 @@ static void far_adapt(void)
     uint64_t core0 = period > dw ? period - dw : 0;                 /* the game's thread's own work */
     if (!b_tot && core0 > dp)                                       /* no render thread: its present apart */
         core0 -= dp;
-    const uint64_t us = core0 > db ? core0 : db;                    /* the busier core */
-    static uint8_t missed_hist;                                     /* the last 8 frames: a vblank missed by the GPU */
-    const int gpu_miss = period > 17500u && us <= 15500u;
-    missed_hist = (uint8_t)(missed_hist << 1 | (gpu_miss ? 1 : 0));
+    const uint64_t us = core0;
+    const int gpu_miss = period > 17500u && us <= 15500u;           /* logged only */
     {                                                               /* the log: every 300 frames (~5 s) */
         static unsigned n, misses;
         static uint64_t s0, s1, sp;
@@ -219,31 +217,45 @@ static void far_adapt(void)
             n = misses = 0, s0 = s1 = sp = 0;
         }
     }
-    since++;
-    calm = us < 14500u && !gpu_miss ? calm + 1 : 0;
     if (period > 200000u) {             /* a loading frame says nothing of the view */
         /* and the frames before it (the menus, the loads) neither: the next race starts at full
          * detail, lowered again only if its own frames need it (2026-11-26: the start-up's loads
          * had left the pressure at 1, every setting at its floor before the first race, and
          * Riviera's frames, rarely under 13.5 ms, never brought it back up) */
+        win_n = win_at = 0;
         if (p != 0.0f) {
-            p = 0.0f, since = 0, calm = 0;
+            p = 0.0f;
             course_cur = course_max, far_cur = far_max, car_cur = car_max;
             fprintf(stderr, "[d3d] the adaptive detail: a load, back to full detail\n");
         }
         return;
     }
+    win[win_at] = us > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)us;
+    win_at = (win_at + 1) % 30u;
+    win_n += win_n < 30u;
+    uint32_t w = 0;                                                 /* the window's 90th percentile */
+    if (win_n >= 8u) {
+        uint32_t v[30];
+        for (unsigned i = 0; i < win_n; i++)
+            v[i] = win[(win_at + 30u - win_n + i) % 30u];
+        const unsigned rank = (win_n * 9u + 9u) / 10u - 1u;        /* ceil(0.9 n) - 1, from the smallest */
+        for (unsigned i = 0; i <= rank; i++)                       /* a partial selection: the rank's smallest */
+            for (unsigned j = i + 1; j < win_n; j++)
+                if (v[j] < v[i]) {
+                    const uint32_t t = v[i];
+                    v[i] = v[j], v[j] = t;
+                }
+        w = v[rank];
+    }
     float q = p;
-    if (us > 15500u && since >= gap_up) /* down fast: a notch, one more a ms past 15.5, at most 4 */
-        q += step * (float)(1u + ((us - 15500u) / 1000u > 3u ? 3u : (us - 15500u) / 1000u));
-    else if (gpu_miss && __builtin_popcount(missed_hist) >= 3 && since >= gap_up)   /* the GPU: one notch */
-        q += step;
-    else if (calm >= calm_n && since >= gap_down) /* up slowly */
-        q -= 0.05f, calm = 0;
+    if (win_n >= 10u && w > 15500u)     /* down fast: a notch, one more a ms past 15.5, at most 4 */
+        q += step * (float)(1u + ((w - 15500u) / 1000u > 3u ? 3u : (w - 15500u) / 1000u));
+    else if (win_n >= 8u && w < 14500u) /* up as before */
+        q -= 0.05f;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
     if (q != p) {
         p = q;
-        since = 0;
+        win_n = win_at = 0;
         course_cur = adapt_part(p, 0.0f, 0.5f, course_max);
         far_cur = adapt_part(p, 0.25f, 0.85f, far_max);
         car_cur = adapt_part(p, 0.6f, 1.0f, car_max);

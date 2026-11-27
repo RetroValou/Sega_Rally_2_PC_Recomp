@@ -1361,3 +1361,13 @@ bound (draw 14-15.5 ms, the render wait 0, core 1 8-21 ms), the most at steps 52
 end of the race and the finish). The adaptive detail works hard on this course: its pressure 0.65-0.8
 for most of the race (scenery 1.25-1.7, course_lod at its floor 0.8, cars 2.5-3.2 of the game's), so
 350 % is reached only at the start; the sky follows it (`sky_far=2`).
+
+**The yoyo** (owner, 2026-11-27: « too much yoyo? »): its 5 s lines swing 0.60 → 0.00 → 0.60 → 0.00
+→ 0.95, the scenery held at 80-100 % at the race's end while core 0 averaged 10-11 ms. Of the race's
+4 328 frames, 348 (8 %) passed 15.5 ms of work, in bursts (a median 4 frames apart), **222 of them by
+core 1** whose spikes the pipeline absorbed (the render wait 0 in the slow frames; 1.5 % of frames
+over 16.67 ms). Changed (owner: core 0 only, judged on a window; d3d/detail.c far_adapt): replayed on
+run3's core 0 times, 483 → 89 changes, 5 s windows swinging over 0.3 13 → 2, the scenery's mean 141 →
+330 %, at 125 % or less 63 → 6 % of frames 🔶 (those times were measured at the lowered detail: at
+330 % core 0 works more, so the real pressure will be higher; a console run to measure).
+

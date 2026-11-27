@@ -77,13 +77,14 @@ again once (vitaGL's context is made with it). The measuring builds (--diagnosti
 not ask: they keep their build's defaults. The fog is the game's in every mode (owner, 2026-11-20: a fade tied to draw_far was tried and
 removed, it made the fog thicker than the game's).
 **The adaptive detail** (owner, 2026-11-20; `draw_adapt`, on in Enhanced, and `draw_min`, 80 % by
-default, the floor of all three, both in « Enhanced options »): one pressure, moved by each frame's
-work (present to present, the gate's 60 Hz wait and the bench harness's own taken off: up fast,
-+0.05 when a frame's work passed 15.5 ms and 0.05 more a ms past it, at most 0.2, 3 frames apart;
-down slowly, -0.05 after 60 frames under 13.5 ms, 15 frames apart; options.txt `adapt_rate` r, 2 by
-default since 2026-11-21 (owner: faster changes), multiplies the lowering's notches by r and divides
-its wait by r: +0.1 as often as every frame; the way back up unchanged (owner); between 13.5 and
-15.5 ms the detail holds),
+default, the floor of all three, both in « Enhanced options »): one pressure, moved by core 0's work
+alone (owner, 2026-11-27; present to present, the gate's 60 Hz wait, the bench harness's own and the
+wait for the render thread taken off) judged on a window: the 90th percentile of the frames since the
+last change (30 at most): up, +0.05 and 0.05 more a ms past 15.5 ms, at most 0.2, when it passed
+15.5 ms over 10 frames or more (one slow frame in ten moves nothing); down, -0.05, when it is under
+14.5 ms over 8 frames; options.txt `adapt_rate` r, 2 by default since 2026-11-21 (owner: faster
+changes), multiplies the lowering's notches by r; between 14.5 and 15.5 ms the detail holds (before
+2026-11-27 frame by frame, core 1 too: a yoyo, performance-facts.md §4z3),
 (defaults, owner 2026-11-27: all four at 350 % (SR2_ENH_DIST, the Makefile; the PC's enhanced build keeps 500; the special course's sweep: 400-500 % within ~25 px of 2000 %); 2026-11-26: all four at 500 % (Riviera on the PC: 500 % draws what 1000 % draws); 2026-11-25: 200 %, set by tens; 2026-11-20 to 11-25: draw_far and view_far 130 %, course_lod and lod_far 150 %) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
 0-0.5, draw_far over 0.25-0.85, lod_far over 0.6-1, each from its value down to draw_min (it may go
 below the game's own). Picture only: champ10_1's trace equal with all three moving (PC, enhanced,
