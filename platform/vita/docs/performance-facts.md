@@ -1483,4 +1483,12 @@ cost is the game's own work (the cars, the logic), not the draws (50-130 µs a d
 (3-5 ms at a race's start): the blocked waits were not most of it here. So the pressure sits at
 0.85-1.0 because single frames past 16.67 ms (lowered at once) and a window's 90th percentile over
 15.0 ms come from the game's own spikes, which a lower detail does not remove: picture lost for nothing.
+Changed (owner: « do the correction »): a slow frame (over 16.67 ms) or window (90th percentile over
+15.5 ms) lowers the detail only when its draws (the slow frames' mean, for a window) pass by
+`adapt_geo` 10 % the draws of the calm frames (under 13.5 ms, averaged over ~64, reset at a load:
+unknown, as before, until the first calm frame); else it is the game's own spike (act 8, counted in the
+5 s line). The way up is judged on the window's mean (under 90 %, and 13.5 ms near a remembered
+overload), no longer its 90th percentile; the way up's brake on 8 frames. 🔶 to run on the console.
+And (owner: « make going under 100 % harder »): a lowering takes a setting under the game's own distance
+only when the window holds `adapt_below` 5 frames over 16.67 ms of core 0; else it stops at 100 %.
 

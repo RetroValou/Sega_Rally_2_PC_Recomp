@@ -32,7 +32,7 @@ import sys
 from pathlib import Path
 
 ACT = {0: "nothing", 1: "late frame lowered", 2: "window lowered", 3: "up near the overload", 4: "up",
-       5: "load (full detail)", 6: "draws' brake", 7: "late frame left (new frozen meshes)"}
+       5: "load (full detail)", 6: "draws' brake", 7: "late frame left (new frozen meshes)", 8: "slow left as the game's own (adapt_geo)"}
 SLOW, VSLOW, LOAD = 16670, 20000, 200000
 
 

@@ -228,7 +228,15 @@ static void far_adapt(void)
     static float room = 0.95f;                  /* adapt_room / 100 */
     static uint32_t up_us = 15000u;             /* adapt_up_pct (90 %) of 16.67 ms: the way up's limit */
     static int use_cpu = 1;                     /* adapt_cpu */
-    static float load_ema;                      /* core 0's work, over 4 frames (the brake, the overlay) */
+    static float load_ema;                      /* core 0's work, over 4 frames (the overlay) */
+    static float load8;                         /* over 8 frames (the way up's brake) */
+    static uint32_t wdr[30];                    /* the window's draws, beside win[] */
+    /* the draws of the calm frames (under 13.5 ms), averaged over ~64: what core 0 is known to hold
+     * (owner, 2026-11-27: the race's core 0 11-14 ms at any detail, its spikes the game's own) */
+    static float draws_ok;
+    static float geo_m = 0.10f;                 /* adapt_geo / 100: the margin past draws_ok */
+    static unsigned spikes;                     /* slow frames or windows left: not the draws (the log) */
+    static unsigned below_n = 5;                /* adapt_below: frames over 100 % that open the way under 100 % */
     static float upd = 0.0f, draws_ema = 0.0f;  /* core 0's us a draw, the draws a frame: averages */
     static unsigned brakes, fz_lates;           /* for the 5 s line */
     if (on < 0) {
@@ -263,6 +271,16 @@ static void far_adapt(void)
         const int um = hal_option("adapt_up_pct", 90);
         up_us = (uint32_t)((um < 50 ? 50 : um > 95 ? 95 : um) * 16667 / 100);
         use_cpu = hal_option("adapt_cpu", 1) != 0;
+        /* adapt_geo (owner, 2026-11-27): a slow frame or window lowers the detail only when its draws
+         * pass those core 0 is known to hold (draws_ok) by this percent; the game's own spikes, at the
+         * same draws, leave it. 0: every slow frame lowers, as before */
+        /* adapt_below (owner, 2026-11-27: « make going under 100 % harder: several frames over 100 % of
+         * the CPU »): a lowering takes a setting under the game's own distance only when the window
+         * holds this many frames over 16.67 ms of core 0; else it stops at 100 %. 0: no such step */
+        const int bn = hal_option("adapt_below", 5);
+        below_n = bn < 0 ? 0u : bn > 30 ? 30u : (unsigned)bn;
+        const int gm = hal_option("adapt_geo", 10);
+        geo_m = gm <= 0 ? -1.0f : (float)(gm > 100 ? 100 : gm) / 100.0f;
         const int rm = hal_option("adapt_room", 95);
         room = (float)(rm < 50 ? 50 : rm > 150 ? 150 : rm) / 100.0f;
         /* adapt_fz_late (owner 2026-11-27, « M4 »): a late frame that froze new meshes does not lower
@@ -271,7 +289,9 @@ static void far_adapt(void)
         fz_late = hal_option("adapt_fz_late", 1) != 0;
         const int fm = hal_option("fz_new_max", 0);
         ad_fz_max = fm > 0 ? (uint32_t)fm : 0u;
-        on = hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
+        /* off by default (owner, 2026-11-27 evening: « leave the way up for now, off by default »;
+         * on in the enhanced defaults from 2026-11-20) */
+        on = hal_option("draw_adapt", 0) != 0;
         if (on)
             fprintf(stderr, "[d3d] the adaptive detail: course %g, scenery %g, cars %g down to %g of the game's; draws' brake %s "
                     "(room %d %%), a late frame with new frozen meshes %s, frozen a frame %s%d\n",
@@ -321,6 +341,7 @@ static void far_adapt(void)
     const uint64_t ccpu = dcpu > idle ? dcpu - idle : 0;            /* its CPU less the gate's busy wait */
     const uint64_t us = cpu && cpu_bad < 30 && dcpu ? ccpu : core0;
     load_ema = load_ema + ((float)us - load_ema) / 4.0f;
+    load8 = load8 + ((float)us - load8) / 8.0f;
     adapt_load = load_ema / 16667.0f;
     const int gpu_miss = period > 17500u && us <= 15500u;           /* logged only */
     {                                                               /* the log: every 300 frames (~5 s) */
@@ -334,10 +355,10 @@ static void far_adapt(void)
             sc = 0;
             fprintf(stderr, "[d3d] adaptive: pressure %.2f (course %g, scenery %g, cars %g); a frame: core 0 %.2f ms, core 1 %.2f ms, "
                     "period %.2f ms, GPU misses %u of 300; draws %.0f, budget %.0f (%.1f us a draw), brakes %u, late frames "
-                    "with new frozen meshes left %u, freezes held %u, catch-up steps %u (not counted as work)\n", (double)p, (double)course_cur, (double)far_cur,
+                    "with new frozen meshes left %u, freezes held %u, catch-up steps %u (not counted as work), slow frames left as the game's own %u, calm draws %.0f\n", (double)p, (double)course_cur, (double)far_cur,
                     (double)car_cur, (double)s0 / n / 1000.0, (double)s1 / n / 1000.0, (double)sp / n / 1000.0, misses,
-                    (double)sd / n, upd > 0.0f ? (double)up_us / (double)upd : 0.0, (double)upd, brakes, fz_lates, ad_fz_held, d3d_catchup_n);
-            n = misses = 0, s0 = s1 = sp = sd = 0, brakes = fz_lates = ad_fz_held = d3d_catchup_n = 0;
+                    (double)sd / n, upd > 0.0f ? (double)up_us / (double)upd : 0.0, (double)upd, brakes, fz_lates, ad_fz_held, d3d_catchup_n, spikes, (double)draws_ok);
+            n = misses = 0, s0 = s1 = sp = sd = 0, brakes = fz_lates = ad_fz_held = d3d_catchup_n = spikes = 0;
         }
     }
     if (period > 200000u) {             /* a loading frame says nothing of the view */
@@ -345,7 +366,7 @@ static void far_adapt(void)
          * detail, lowered again only if its own frames need it (2026-11-26: the start-up's loads
          * had left the pressure at 1, every setting at its floor before the first race, and
          * Riviera's frames, rarely under 13.5 ms, never brought it back up) */
-        win_n = win_at = 0, p_over = -1.0f, fc = 0;
+        win_n = win_at = 0, p_over = -1.0f, fc = 0, draws_ok = 0.0f;
         if (p != 0.0f || ease_to[1] >= 0.0f) {
             p = adapt_p = 0.0f, ease_to[0] = ease_to[1] = ease_to[2] = -1.0f;
             course_cur = course_max, far_cur = far_max, car_cur = car_max;
@@ -361,10 +382,25 @@ static void far_adapt(void)
     draws_ema = draws_ema > 0.0f ? draws_ema + ((float)draws - draws_ema) / 4.0f : (float)draws;
     const float budget = upd > 0.0f ? (float)up_us / upd : 0.0f;
     const int braking = brake_on && budget > 0.0f;
+    if (us < 13500u && draws >= 30u)
+        draws_ok = draws_ok > 0.0f ? draws_ok + ((float)draws - draws_ok) / 64.0f : (float)draws;
     win[win_at] = us > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)us;
+    wdr[win_at] = draws;
     win_at = (win_at + 1) % 30u;
     win_n += win_n < 30u;
     uint32_t w = 0;                                                 /* the window's 90th percentile */
+    uint64_t m_sum = 0, sd_sum = 0;                                 /* its mean; the slow frames' draws */
+    unsigned sd_n = 0, over100 = 0;                                 /* and its frames over 16.67 ms */
+    for (unsigned i = 0; i < win_n; i++) {
+        const unsigned k = (win_at + 30u - win_n + i) % 30u;
+        m_sum += win[k];
+        over100 += win[k] > 16667u;
+        if (win[k] > 15500u)
+            sd_sum += wdr[k], sd_n++;
+    }
+    const uint32_t m = win_n ? (uint32_t)(m_sum / win_n) : 0;
+    /* more draws than core 0 is known to hold: the detail can help */
+#define AD_GEO(d) (geo_m < 0.0f || draws_ok <= 0.0f || (float)(d) > draws_ok * (1.0f + geo_m))
     if (win_n >= 8u) {
         uint32_t v[30];
         for (unsigned i = 0; i < win_n; i++)
@@ -384,7 +420,7 @@ static void far_adapt(void)
         for (int i = 0; i < 3; i++)
             if (ease_to[i] - *cur[i] >= 0.002f)
                 ease_dir |= 1;
-        if ((ease_dir & 1) && ((braking && draws_ema > budget * room) || load_ema > (float)up_us)) {
+        if ((ease_dir & 1) && ((braking && draws_ema > budget * room) || load8 > (float)up_us)) {
             /* the brake: what comes back stops where it is, the step undone, an overload remembered */
             for (int i = 0; i < 3; i++)
                 if (ease_to[i] > *cur[i])
@@ -416,20 +452,31 @@ static void far_adapt(void)
     if (late && fz_late && fz_new) {            /* new meshes frozen in it: left to the window */
         late = 0, act = 7, fz_lates++;
     }
+    if (late && !AD_GEO(draws))                 /* the game's own spike: the detail would not help */
+        late = 0, act = 8, spikes++;
+    int win_over = win_n >= 10u && w > 15500u;
+    if (win_over && !AD_GEO(sd_n ? sd_sum / sd_n : 0)) {
+        win_over = 0;
+        if (!act)
+            act = 8;
+        if (fc % 30u == 0u)
+            spikes++;
+    }
     /* up only while the draws leave room (adapt_draws) */
     const int up_ok = !braking || draws_ema < budget * room * 0.9f;
-    if (late || (win_n >= 10u && w > 15500u)) {   /* down fast: a notch, one more a ms past 15.5, at most 4 */
+    if (late || win_over) {                     /* down fast: a notch, one more a ms past 15.5, at most 4 */
         act = late ? 1 : 2;
         const uint32_t x = late && us > w ? (uint32_t)us : w;
         q += step * (float)(1u + ((x - 15500u) / 1000u > 3u ? 3u : (x - 15500u) / 1000u));
         q = q > 1.0f ? 1.0f : q;
         p_over = q, since_over = 0;
     } else if (p_over >= 0.0f && p - 0.05f < p_over) {   /* near the level that overloaded: slowly */
-        if (fc >= 120u && win_n >= 30u && w < 13500u && up_ok)
+        if (fc >= 120u && win_n >= 30u && m < 13500u && up_ok)
             q -= 0.05f, act = 3;
-    } else if (win_n >= 8u && w < up_us && up_ok) /* up while under adapt_up_pct */
+    } else if (win_n >= 8u && m < up_us && up_ok) /* up while the window's mean is under adapt_up_pct */
         q -= 0.05f, act = 4;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
+    const unsigned over100_at = over100;        /* the window's count, before the change resets it */
     if (q != p) {
         const int down = q > p;
         p = adapt_p = q;
@@ -447,7 +494,10 @@ static void far_adapt(void)
         for (int i = 0; i < 3; i++) {
             const float from = ease_to[i] >= 0.0f ? ease_to[i] : *cur[i];
             if (down) {
-                const float t = adapt_part(p, dn[i][0], dn[i][1], mx[i]);
+                float t = adapt_part(p, dn[i][0], dn[i][1], mx[i]);
+                const float hold = mx[i] < 1.0f ? mx[i] : 1.0f;      /* the game's own distance */
+                if (t < hold && below_n && over100_at < below_n)
+                    t = hold;                                        /* adapt_below: not under 100 % yet */
                 ease_to[i] = t < from ? t : from;
             } else {
                 const float t = adapt_up(p, upr[i], mx[i]);

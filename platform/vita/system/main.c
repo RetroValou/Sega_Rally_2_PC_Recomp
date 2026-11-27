@@ -100,6 +100,8 @@ static void options_template(void)
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
           "# log=0              1: sr2.log written (the release; the diagnostics always), and the four distances now (course_lod, draw_far, lod_far, view_far, in %) shown top right\n"
           "# adapt_up_pct=90    the detail comes back only while core 0 stays under this percent of a frame\n"
+          "# adapt_below=5      frames over 100 % of core 0 in the window before a distance goes under the game's (0: no such step)\n"
+          "# adapt_geo=10       a slow frame lowers the detail only if its draws pass by this percent those core 0 held (0: always)\n"
           "# adapt_cpu=1        0: core 0's load judged on the wall clock (its blocked waits counted as work)\n"
           "# adapt_draws=1      0: the adaptive detail's way back up not braked by the draws a frame can hold\n"
           "# adapt_room=95      the brake acts past this percent of that budget of draws\n"
@@ -107,11 +109,11 @@ static void options_template(void)
           "# fz_new_max=0       the most meshes frozen in one frame (0: no limit), the others the next frames\n"
           "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n"
           "# autosave=1         0: the save (championship, records) written only when the game is quit from its menu\n"
-          "# draw_far=" ENH_S("100", "500") "       the scenery drawn up to this percent of the game's distances (picture only)\n"
-          "# lod_far=" ENH_S("100", "500") "        the cars' detailed models up to this percent of the game's distances\n"
-          "# view_far=" ENH_S("100", "500") "       the cars the game hides far away drawn up to this percent of its threshold\n"
+          "# draw_far=" ENH_S("100", "150") "       the scenery drawn up to this percent of the game's distances (picture only)\n"
+          "# lod_far=" ENH_S("100", "150") "        the cars' detailed models up to this percent of the game's distances\n"
+          "# view_far=" ENH_S("100", "150") "       the cars the game hides far away drawn up to this percent of its threshold\n"
           "# lod_bias=0         added to the level (0-3) of the cars' model the game picks\n"
-          "# course_lod=" ENH_S("100", "500") "     the course's detailed sections up to this percent of the game's distance (10000: always)\n", f);
+          "# course_lod=" ENH_S("100", "150") "     the course's detailed sections up to this percent of the game's distance (10000: always)\n", f);
     fclose(f);
 }
 

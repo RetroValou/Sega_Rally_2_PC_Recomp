@@ -79,7 +79,8 @@ enum {
     WK_AD_CAR,          /* lod_far now, % x10 */
     WK_AD_ACT,          /* what it did: 0 nothing, 1 a late frame lowered, 2 the window lowered, 3 up near the
                            overload, 4 up, 5 a load (full detail), 6 the draws' brake (adapt_draws),
-                           7 a late frame left alone (new meshes frozen in it, adapt_fz_late) */
+                           7 a late frame left alone (new meshes frozen in it, adapt_fz_late),
+                           8 a slow frame or window left as the game's own (its draws not past draws_ok, adapt_geo) */
     WK_AD_EASE,         /* 1 a setting moving up, 2 down, 3 both */
     WK_AD_BUDGET,       /* the draws' budget the brake judges with (adapt_draws; 0 off or not yet) */
     /* the draws by the scene's flow that made them (src/hle/exe/scene.c's tags, as SCENETAG's) */
