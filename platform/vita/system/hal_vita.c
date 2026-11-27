@@ -24,7 +24,7 @@ uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-
 #include "gfx_gl.h"
 #include "prof.h"
 #include "vita.h"
-int d3d_detail_now(float now[4], float set[4], float *pressure);   /* src/dx6/d3d/detail.c */
+int d3d_detail_now(float now[4], float set[4], float *pressure, float *load);   /* src/dx6/d3d/detail.c */
 
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
 static unsigned pad_hidden;             /* buttons kept from the game (the screenshot's START+SELECT) */
@@ -507,13 +507,13 @@ static void detail_overlay(void)
     static int on = -1;
     if (on < 0)
         on = sr2_vita_option("log", 0) != 0;
-    float now[4], set[4], p;
-    if (!on || !d3d_detail_now(now, set, &p))
+    float now[4], set[4], p, load;
+    if (!on || !d3d_detail_now(now, set, &p, &load))
         return;
-    char text[192];
+    char text[224];
     snprintf(text, sizeof text,
-             "pressure   %.2f\ncourse_lod %3.0f %% / %.0f\ndraw_far   %3.0f %% / %.0f\nlod_far    %3.0f %% / %.0f\nview_far   %3.0f %% / %.0f",
-             (double)p, (double)now[0], (double)set[0], (double)now[1], (double)set[1], (double)now[2], (double)set[2],
+             "core 0     %3.0f %%\npressure   %.2f\ncourse_lod %3.0f %% / %.0f\ndraw_far   %3.0f %% / %.0f\nlod_far    %3.0f %% / %.0f\nview_far   %3.0f %% / %.0f",
+             (double)load, (double)p, (double)now[0], (double)set[0], (double)now[1], (double)set[1], (double)now[2], (double)set[2],
              (double)now[3], (double)set[3]);
     void sr2_ui_overlay(const char *text);      /* screens/ui.cpp */
     sr2_ui_overlay(text);
@@ -673,6 +673,18 @@ void gl_host_tex_aniso(int on)
 uint64_t hal_now_us(void)
 {
     return sceKernelGetSystemTimeWide();
+}
+
+/* the thread's run time (SceKernelThreadInfo.runClocks, µs of the system clock 🔶: the adaptive
+ * detail checks it against the wall clock and falls back when it runs faster) */
+uint64_t hal_thread_cpu_us(void)
+{
+    SceKernelThreadInfo info;
+    memset(&info, 0, sizeof info);
+    info.size = sizeof info;
+    if (sceKernelGetThreadInfo(sceKernelGetThreadId(), &info) < 0)
+        return 0;
+    return (uint64_t)info.runClocks;
 }
 
 int hal_option(const char *name, int def)

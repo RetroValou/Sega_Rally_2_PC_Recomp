@@ -74,7 +74,16 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   « core 0 » 11.6-16.3 ms a frame for a period of 16.4-16.6 ms (the gate almost never waited), 64-120 µs a
   draw against ~25 on the lockstep bench, the pressure at 1.0: what the catch-up steps would give 🔶; the
   period under 16.67 ms on average is not explained yet (❓ more presents than gate frames?).
-  On the card: sr2.vpk de377b77 and sr2_diag_enh.vpk 508dab44 (9f96e19). Before them sr2.vpk 63773cbe (--release --fast-inaccuracy) and sr2_diag_enh.vpk 61bed29d (4d93f34), options.txt log=1. Before them sr2.vpk 17de9666 and sr2_diag_enh.vpk a0b8d8f2 (be89011: a late frame acts at once, the overload remembered; the bench: the special course). Before them 1efadcf2 / 6f7ec1aa (8a4a44f, run6). Before them 69bc53da / 4dec2eea (822a418, run5). Before them cd96f682 / 902f8e43 (962cb8b). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
+  **Pressure held at 1 in the race** (owner: core 0 rarely over 80 % on the console's meter; their log
+  traces/vita_card_2026-11-27/sr2_release_p1.log: catch-up 0, « core 0 » 16.35 ms for a period of 16.37):
+  the wall clock less the known waits counted the game thread's other blocked waits as work. Now core 0's
+  CPU time (hal_thread_cpu_us: runClocks on the Vita 🔶 units checked against the clock at run time,
+  CLOCK_THREAD_CPUTIME_ID on Linux) less the gate's busy wait (`adapt_cpu`); the way up only under 90 % of
+  a frame (`adapt_up_pct`, 15.0 ms) and stopped when the last 4 frames reach it; the course first on the
+  way up (course_lod p 1-0.5, draw_far 0.85-0.15, lod_far 0.4-0); the overlay shows core 0's load.
+  PC: traces equal (traces/ad_sp350_cpu against ad_sp350_off); CPU ≈ wall when nothing blocks.
+  On the card: sr2.vpk 991e9ed9 and sr2_diag_enh.vpk ab6e7e0d (this commit). Before them de377b77 / 508dab44
+  (9f96e19), sr2.vpk 63773cbe (--release --fast-inaccuracy) and sr2_diag_enh.vpk 61bed29d (4d93f34), options.txt log=1. Before them sr2.vpk 17de9666 and sr2_diag_enh.vpk a0b8d8f2 (be89011: a late frame acts at once, the overload remembered; the bench: the special course). Before them 1efadcf2 / 6f7ec1aa (8a4a44f, run6). Before them 69bc53da / 4dec2eea (822a418, run5). Before them cd96f682 / 902f8e43 (962cb8b). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
   Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,
   1.5 % over 16.67 ms (19 of the 82 the loads), traces equal; the adaptive detail holds the scenery at
   125-170 % for most of the race (pressure 0.65-0.8). The sky's own cost not separated (no sky_far=0 run).

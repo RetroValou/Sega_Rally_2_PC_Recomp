@@ -117,7 +117,8 @@ static void sky_world(float *w)
  * performance-facts.md §4z3): the frames since the last change, the last 30 at most, and their 90th
  * percentile w (the largest of 8 or 9, the 2nd of 10 to 19, the 3rd of 20 to 29, the 4th of 30). Up
  * when, with 10 frames or more, w passed 15.5 ms (0.05, one more 0.05 a ms past it, at most 0.2): one
- * slow frame in ten moves nothing; down (0.05) when, with 8 frames or more, w is under 14.5 ms: from
+ * slow frame in ten moves nothing; down (0.05) when, with 8 frames or more, w is under 15.0 ms (90 % of
+ * the frame, adapt_up_pct; 14.5 ms until 2026-11-27; since then core 0's CPU time, not the wall clock): from
  * the floor to full detail in ~160 frames, 2.7 s, as before (owner, 2026-11-26, twice « a faster way
  * back up »). Each change starts a new window; the settings then move to their new values a little
  * every frame (owner, 2026-11-27: the sky and the scenery smooth, a movement every frame): 1/32 of
@@ -139,6 +140,7 @@ uint32_t d3d_idle_us;
 uint32_t d3d_catchup_n;
 static float course_max = -1.0f, course_cur, car_max, car_cur, adapt_lo;
 static float adapt_p;                   /* the pressure now (d3d_detail_now) */
+static float adapt_load;                /* core 0's load over its last frames, 1 = 16.67 ms (d3d_detail_now) */
 static int view_pct;                    /* view_far as set: not adapted (src/hle/exe/cardraw.c cd_view_far) */
 /* this frame's draws (d3d_draw, d3d_draw_gen, skip.c's replays) and meshes newly frozen (freeze.c),
  * counted on the game's thread, read and cleared at the present (far_adapt); fz_new_max, the most
@@ -175,8 +177,9 @@ float d3d_car_lod_k(void)
  * (the last never adapted), and the pressure; 0 before the first present (lod_init not run yet).
  * Read by the Vita's overlay (options.txt log=1, platform/vita/system/hal_vita.c) on the render
  * thread: single floats written by the game's thread, a frame's value at worst stale. */
-int d3d_detail_now(float now[4], float set[4], float *pressure)
+int d3d_detail_now(float now[4], float set[4], float *pressure, float *load)
 {
+    *load = d3d_adapt_on ? adapt_load * 100.0f : 0.0f;
     if (course_max < 0.0f || far_max < 0.0f)
         return 0;
     now[0] = course_cur * 100.0f, set[0] = course_max * 100.0f;
@@ -205,6 +208,9 @@ static void far_adapt(void)
     static uint64_t last;
     static int brake_on = 1, fz_late = 1;       /* adapt_draws, adapt_fz_late (below) */
     static float room = 0.95f;                  /* adapt_room / 100 */
+    static uint32_t up_us = 15000u;             /* adapt_up_pct (90 %) of 16.67 ms: the way up's limit */
+    static int use_cpu = 1;                     /* adapt_cpu */
+    static float load_ema;                      /* core 0's work, over 4 frames (the brake, the overlay) */
     static float upd = 0.0f, draws_ema = 0.0f;  /* core 0's us a draw, the draws a frame: averages */
     static unsigned brakes, fz_lates;           /* for the 5 s line */
     if (on < 0) {
@@ -233,6 +239,12 @@ static void far_adapt(void)
          * (adapt_room, 95 %) of that budget, the step undone in the pressure and remembered as an
          * overload; no new step up while the draws are over 90 % of room. 0: the controller alone. */
         brake_on = hal_option("adapt_draws", 1) != 0;
+        /* adapt_up_pct (owner, 2026-11-27: « the way back up stops at 90 % of the CPU »): a step up only
+         * with the window under that share of 16.67 ms, and a setting coming back stops once core 0's
+         * last frames (over 4) reach it */
+        const int um = hal_option("adapt_up_pct", 90);
+        up_us = (uint32_t)((um < 50 ? 50 : um > 95 ? 95 : um) * 16667 / 100);
+        use_cpu = hal_option("adapt_cpu", 1) != 0;
         const int rm = hal_option("adapt_room", 95);
         room = (float)(rm < 50 ? 50 : rm > 150 ? 150 : rm) / 100.0f;
         /* adapt_fz_late (owner 2026-11-27, « M4 »): a late frame that froze new meshes does not lower
@@ -268,25 +280,45 @@ static void far_adapt(void)
     const uint64_t dw = w_tot - w_last, db = b_tot - b_last, dp = p_tot - p_last;
     w_last = w_tot, b_last = b_tot, p_last = p_tot;
     last = now, d3d_idle_us = 0;
+    /* core 0's CPU time (owner, 2026-11-27: « the pressure stays at 1 in the race though core 0
+     * rarely passes 80 % »; the release's log: 16.35 ms of « work » for a period of 16.37 ms, no
+     * catch-up step): the wall clock less the known waits counted every blocked wait the game's
+     * thread makes elsewhere (its Sleep calls, a lock, a file) as work the detail could cut. The
+     * thread's own run time less the gate's busy wait is what the console's meter shows.
+     * `adapt_cpu=0`: the wall clock as before. If that time runs faster than the wall clock (30
+     * frames), the platform's figure is taken as wrong and the wall clock used, said once. */
+    static uint64_t cpu_last;
+    static int cpu_bad;
+    const uint64_t cpu = use_cpu && cpu_bad < 30 ? hal_thread_cpu_us() : 0;
+    const uint64_t dcpu = cpu && cpu_last && cpu >= cpu_last ? cpu - cpu_last : 0;
+    cpu_last = cpu;
     if (!span)
         return;
+    if (dcpu > span + span / 10 + 500u && ++cpu_bad == 30)
+        fprintf(stderr, "[d3d] the adaptive detail: the thread's CPU time runs faster than the clock; the wall clock used\n");
     const uint64_t period = span > idle ? span - idle : 0;          /* as before: the frame's time */
     uint64_t core0 = period > dw ? period - dw : 0;                 /* the game's thread's own work */
     if (!b_tot && core0 > dp)                                       /* no render thread: its present apart */
         core0 -= dp;
-    const uint64_t us = core0;
+    const uint64_t ccpu = dcpu > idle ? dcpu - idle : 0;            /* its CPU less the gate's busy wait */
+    const uint64_t us = cpu && cpu_bad < 30 && dcpu ? ccpu : core0;
+    load_ema = load_ema + ((float)us - load_ema) / 4.0f;
+    adapt_load = load_ema / 16667.0f;
     const int gpu_miss = period > 17500u && us <= 15500u;           /* logged only */
     {                                                               /* the log: every 300 frames (~5 s) */
         static unsigned n, misses;
         static uint64_t s0, s1, sp;
-        static uint64_t sd;
-        n++, s0 += core0, s1 += db, sp += period, misses += gpu_miss, sd += draws;
+        static uint64_t sd, sc;
+        n++, s0 += core0, s1 += db, sp += period, misses += gpu_miss, sd += draws, sc += ccpu;
         if (n == 300) {
+            fprintf(stderr, "[d3d] adaptive: core 0's CPU %.2f ms a frame (%s)\n", (double)sc / n / 1000.0,
+                    cpu && cpu_bad < 30 ? "judged on" : "not used: the wall clock judged");
+            sc = 0;
             fprintf(stderr, "[d3d] adaptive: pressure %.2f (course %g, scenery %g, cars %g); a frame: core 0 %.2f ms, core 1 %.2f ms, "
                     "period %.2f ms, GPU misses %u of 300; draws %.0f, budget %.0f (%.1f us a draw), brakes %u, late frames "
                     "with new frozen meshes left %u, freezes held %u, catch-up steps %u (not counted as work)\n", (double)p, (double)course_cur, (double)far_cur,
                     (double)car_cur, (double)s0 / n / 1000.0, (double)s1 / n / 1000.0, (double)sp / n / 1000.0, misses,
-                    (double)sd / n, upd > 0.0f ? 14500.0 / (double)upd : 0.0, (double)upd, brakes, fz_lates, ad_fz_held, d3d_catchup_n);
+                    (double)sd / n, upd > 0.0f ? (double)up_us / (double)upd : 0.0, (double)upd, brakes, fz_lates, ad_fz_held, d3d_catchup_n);
             n = misses = 0, s0 = s1 = sp = sd = 0, brakes = fz_lates = ad_fz_held = d3d_catchup_n = 0;
         }
     }
@@ -309,7 +341,7 @@ static void far_adapt(void)
         upd = upd > 0.0f ? upd + (k - upd) / 32.0f : k;
     }
     draws_ema = draws_ema > 0.0f ? draws_ema + ((float)draws - draws_ema) / 4.0f : (float)draws;
-    const float budget = upd > 0.0f ? 14500.0f / upd : 0.0f;
+    const float budget = upd > 0.0f ? (float)up_us / upd : 0.0f;
     const int braking = brake_on && budget > 0.0f;
     win[win_at] = us > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)us;
     win_at = (win_at + 1) % 30u;
@@ -334,7 +366,7 @@ static void far_adapt(void)
         for (int i = 0; i < 3; i++)
             if (ease_to[i] - *cur[i] >= 0.002f)
                 ease_dir |= 1;
-        if ((ease_dir & 1) && braking && draws_ema > budget * room) {
+        if ((ease_dir & 1) && ((braking && draws_ema > budget * room) || load_ema > (float)up_us)) {
             /* the brake: what comes back stops where it is, the step undone, an overload remembered */
             for (int i = 0; i < 3; i++)
                 if (ease_to[i] > *cur[i])
@@ -377,15 +409,33 @@ static void far_adapt(void)
     } else if (p_over >= 0.0f && p - 0.05f < p_over) {   /* near the level that overloaded: slowly */
         if (fc >= 120u && win_n >= 30u && w < 13500u && up_ok)
             q -= 0.05f, act = 3;
-    } else if (win_n >= 8u && w < 14500u && up_ok) /* up as before */
+    } else if (win_n >= 8u && w < up_us && up_ok) /* up while under adapt_up_pct */
         q -= 0.05f, act = 4;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
     if (q != p) {
+        const int down = q > p;
         p = adapt_p = q;
         win_n = win_at = 0, fc = 0;
-        ease_to[0] = adapt_part(p, 0.0f, 0.5f, course_max);
-        ease_to[1] = adapt_part(p, 0.25f, 0.85f, far_max);
-        ease_to[2] = adapt_part(p, 0.6f, 1.0f, car_max);
+        /* Two orders (owner, 2026-11-27: « the course first on the way back up, the way up stopping
+         * at 90 % of the CPU »). Down, the least visible first: course_lod over p 0-0.5, draw_far 0.25-0.85,
+         * lod_far 0.6-1. Up, the course first: course_lod back over p 1-0.5, draw_far 0.85-0.15,
+         * lod_far 0.4-0 (« 90 % » was the CPU: adapt_up_pct above). Each setting only goes the change's way from where it
+         * is going (a lowering never raises one, a rise never lowers one), so the two orders
+         * never make a setting jump back. */
+        float *cur[3] = {&course_cur, &far_cur, &car_cur};
+        const float mx[3] = {course_max, far_max, car_max};
+        static const float dn[3][2] = {{0.0f, 0.5f}, {0.25f, 0.85f}, {0.6f, 1.0f}};
+        static const float upr[3][2] = {{0.5f, 1.0f}, {0.15f, 0.85f}, {0.0f, 0.4f}};
+        for (int i = 0; i < 3; i++) {
+            const float from = ease_to[i] >= 0.0f ? ease_to[i] : *cur[i];
+            if (down) {
+                const float t = adapt_part(p, dn[i][0], dn[i][1], mx[i]);
+                ease_to[i] = t < from ? t : from;
+            } else {
+                const float t = adapt_part(p, upr[i][0], upr[i][1], mx[i]);
+                ease_to[i] = t > from ? t : from;
+            }
+        }
         static unsigned changes;
         changes++;
         if (!(changes & (changes - 1)))

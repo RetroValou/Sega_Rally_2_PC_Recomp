@@ -1457,3 +1457,12 @@ the 5 s line counts them (« catch-up steps N »). The work the detail can chang
 draw: when it holds, the smooth pacing runs no catch-up step. To confirm on the console (the release's
 sr2.log: the pressure and the catch-up count).
 
+**The pressure held at 1 after the catch-up fix** (the owner's release log, traces/vita_card_2026-11-27/
+sr2_release_p1.log) ✅ read / 🔶 cause: in the race no catch-up step, yet « core 0 » 14.3-16.4 ms a
+frame for periods of 16.4-16.7 ms and 65-200 µs a draw, while the console's meter showed core 0 rarely
+over 80 %. The wall clock less the known waits (the gate's, the render thread's) counted every other
+blocked wait of the game's thread as work. far_adapt now judges core 0's CPU time (hal_thread_cpu_us)
+less the gate's busy wait, the way up only under 90 % (15.0 ms, `adapt_up_pct`), the course first on
+the way up. The 5 s line gives that CPU time beside the wall figure, so the gap (the blocked waits) is
+measured on the next run. Not yet run on the console.
+

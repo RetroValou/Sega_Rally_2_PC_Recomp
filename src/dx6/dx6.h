@@ -79,7 +79,7 @@ float d3d_far_factor(void);
 float d3d_far_factor_max(void);       /* draw_far as set, not adapted: the section walk's depth */
 float d3d_course_lod_k(void);           /* src/dx6/d3d.c: the adaptive detail's factors now */
 float d3d_car_lod_k(void);
-int d3d_detail_now(float now[4], float set[4], float *pressure);   /* the four distances in %: the overlay */
+int d3d_detail_now(float now[4], float set[4], float *pressure, float *load);   /* the four distances in %: the overlay */
 extern int d3d_adapt_on;               /* the adaptive draw distance (d3d.c): what is not work is */
 extern uint32_t d3d_idle_us;            /* added to d3d_idle_us */
 extern uint32_t d3d_catchup_n;          /* the gate's catch-up steps (their time in d3d_idle_us) */
