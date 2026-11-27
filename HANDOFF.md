@@ -63,7 +63,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   **The adaptive detail's yoyo** (owner): judged on core 0 alone and on the 90th percentile of the frames
   since the last change (30 at most), not frame by frame with core 1 (222 of 348 triggers there were core
   1's absorbed spikes); replayed on run3: 483 → 89 changes, scenery mean 141 → 330 % 🔶 (to measure).
-  Each change now eased in 8 steps over 32 frames (`adapt_ease`; steps, not every frame: a change of the
+  On the console that was worse (runs 4-5: 1.5 → 5.0 / 6.6 % over 16.67 ms, performance-facts §4z3);
+  now a movement every frame (1/32 up, 1/8 down) with the scene list's verdicts a frame late (within 2 %
+  of the distance, owner: « one frame late is fine as long as the speed stays »). Before that: each change eased in 8 steps over 32 frames (`adapt_ease`; steps, not every frame: a change of the
   distance costs vis_defer one frame), the sky and the scenery together. PC: traces equal, no pressure
   there (traces/se_sp350): the easing seen only on the console. TODO « owner requests (2026-11-27) » 3:
   how many pops the sky hides (noted, not done).

@@ -112,8 +112,8 @@ traces/sm1_*, sm2_*); the scenery past k × the dome's radius hidden behind it a
 at 100 %. On the special course nothing lies past 3 × 180 units, so the two modes look the same
 there. It hides only what appears past the dome: objects whose own distance is shorter still appear
 in front of it, and scenery seen more than ~5° below the horizon (under the dome's lower ring) has no
-sky behind it. Its distance follows the adaptive detail's changes, made in 8 steps over ~0.5 s
-(`adapt_ease`, d3d/detail.c), the scenery's with it. **The default since 2026-11-27** (owner: « met par défaut =2 »); 1 the far depth, 0 the game's.
+sky behind it. Its distance follows the adaptive detail's changes a little every frame
+(`adapt_ease`, `adapt_ease_down`, d3d/detail.c), the scenery's with it. **The default since 2026-11-27** (owner: « met par défaut =2 »); 1 the far depth, 0 the game's.
 
 ## Check ✅ (2026-11-27)
 

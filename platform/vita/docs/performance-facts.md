@@ -1371,3 +1371,20 @@ run3's core 0 times, 483 → 89 changes, 5 s windows swinging over 0.3 13 → 2,
 330 %, at 125 % or less 63 → 6 % of frames 🔶 (those times were measured at the lowered detail: at
 330 % core 0 works more, so the real pressure will be higher; a console run to measure).
 
+**The window on the console** (runs 4 and 5, the special course, traces equal to run3; run4 962cb8b
+core 0 and the window, run5 822a418 with the changes in 8 steps over 32 frames):
+
+| | run3 (before) | run4 | run5 |
+|---|---:|---:|---:|
+| ms a frame | 10.35 | 11.04 | 10.91 |
+| over 16.67 ms | 1.5 % | 5.0 % | 6.6 % |
+| over 20 ms | 0.35 % | 0.81 % | 2.04 % |
+
+Worse, and the yoyo stays (run5's 5 s lines 0.00 → 0.65 → 0.20 → 0.80 → 0.00 → 0.50 → ... → 1.00):
+at 350 % the special course's core 0 is over budget; the old controller stayed low only through core
+1's spikes; the window waits for two slow frames in ten and the eased lowering then spread over 0.5 s.
+Next (owner, 2026-11-27): a movement every frame, the lowering 4 times faster than the way back up
+(adapt_ease 32, adapt_ease_down 8), the scene list's verdicts a frame late within 2 % of the
+distance (so no frame lost to vis_defer). Proposed, not done: a real slow frame (over 16.67 ms) acting
+at once; the level that overloaded remembered, the way back up slower near it.
+

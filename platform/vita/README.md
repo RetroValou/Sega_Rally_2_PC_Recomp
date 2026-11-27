@@ -83,8 +83,10 @@ wait for the render thread taken off) judged on a window: the 90th percentile of
 last change (30 at most): up, +0.05 and 0.05 more a ms past 15.5 ms, at most 0.2, when it passed
 15.5 ms over 10 frames or more (one slow frame in ten moves nothing); down, -0.05, when it is under
 14.5 ms over 8 frames; options.txt `adapt_rate` r, 2 by default since 2026-11-21 (owner: faster
-changes), multiplies the lowering's notches by r; each change made in 8 steps over `adapt_ease` frames
-(32, ~0.5 s; 0 at once: owner, the sky and the scenery move smoothly); between 14.5 and 15.5 ms the detail holds (before
+changes), multiplies the lowering's notches by r; the settings then move to their new values a little
+every frame (owner: the sky and the scenery smooth, a movement every frame): 1/32 of what is left a
+frame coming back (`adapt_ease`), 1/8 going down (`adapt_ease_down`); the scene list's deferred
+verdicts keep the previous frame's distance (one frame late, within 2 %); between 14.5 and 15.5 ms the detail holds (before
 2026-11-27 frame by frame, core 1 too: a yoyo, performance-facts.md §4z3),
 (defaults, owner 2026-11-27: all four at 350 % (SR2_ENH_DIST, the Makefile; the PC's enhanced build keeps 500; the special course's sweep: 400-500 % within ~25 px of 2000 %); 2026-11-26: all four at 500 % (Riviera on the PC: 500 % draws what 1000 % draws); 2026-11-25: 200 %, set by tens; 2026-11-20 to 11-25: draw_far and view_far 130 %, course_lod and lod_far 150 %) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
 0-0.5, draw_far over 0.25-0.85, lod_far over 0.6-1, each from its value down to draw_min (it may go
