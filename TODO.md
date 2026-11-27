@@ -160,8 +160,31 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    not settled ❓: the .SKY/.SEA meshes (145 and 100 vertices, kind 1) were marked, but the draws
    arrive from MGameGL 0x10005170 / 0x1000db40 through a staging buffer (0x118a0600), so the
    « 3D without fog » filter (29 kinds of draws, play2.log, play3.log) may be what removed it.
-   Wanted: the scenery no longer cut, the sky looking the same. Plan proposed to the owner,
-   not started (picture work: owner's go first).
+   Wanted: the scenery no longer cut, the sky looking the same. Not started (picture work: owner's
+   go first). The plan (owner, 2026-11-27):
+   1. **Measure** (study build, nothing visible changed): find the sky's draws for sure, apart from
+      the sea (.SEA) and the other draws without fog (look first: exe 0x4580a0, 0x4811e0, 0x462f50,
+      MGameGL 0x10005170 / 0x1000db40, rules « Look before you measure »); the sky's eye depth against
+      the scenery's (the `fogd` histogram, build/fog/d3d.c.study) at 100, 500 and 1000 %: the cause
+      confirmed, and at 100 % the scenery ending before the sky.
+   2. **HLE rewrite of the functions touching the sky** (rules.md « Game HLE », counted in the 500):
+      the exe and MGameGL routines that build, colour and draw the sky and the sea that are not native
+      yet (MGLBackground 0x10002f80 / 0x10003360 and exe 0x480460 / 0x480790 / 0x480c60 already are):
+      spec in docs/game/hle/, registry, `GAMEHLE=check` 0 differ over arcade, SALU, champ10_1, traces
+      and gate 1, measured. They also give the sky's draws a mark the render side can trust (a hint as
+      d3d_fade_hint, not a vertex address: the draws go through MGameGL's staging buffer).
+   3. **The change** (src/dx6, picture only, fast builds, only when draw_far is not 100 %): the sky's
+      draws at the far depth (z = w), no depth write, test « less or equal » (its layers keep their
+      order); vertices, texture, colours and order unchanged, so its visible pixels are the same.
+      Not the sea (pushed back, it would show the ground under the water). Decided once in src/dx6,
+      platform/gl (PC and Vita) only applies a draw flag.
+   4. **Check**: at 100 % traces and shots = cn_*, gate 1; at 500 and 1000 % champ10_1 with shots:
+      traces equal, the sky's pixels visible before unchanged (exactly), the changed pixels only
+      scenery that was hidden (counted per shot, against the build without the sky); the Vita's cost
+      measured.
+   5. **Record**: docs/issues.md, docs/game/hle/exe/course.md, HANDOFF.md.
+   Known limit: scenery past the fog's end stays the fog's colour, flat on the sky (the fog stays the
+   game's).
 
 ## NEXT — owner requests (2026-11-26)
 
