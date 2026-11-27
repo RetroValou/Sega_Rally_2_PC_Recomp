@@ -165,6 +165,18 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    (objects whose own distance, 75-200 units × the %, is shorter than the dome's; scenery seen below
    the dome's lower ring). Then decide whether the dome's ring should go lower, or the short-distance
    objects be scaled further.
+4. **The adaptive detail on the special course** (owner, 2026-11-27: noted, stopped there). Runs
+   (traces/vita_card_2026-11-27/sp_run3..7, performance-facts §4z3): the old controller (core 0 and 1,
+   frame by frame) 1.5 % over 16.67 ms with a yoyo; core 0 + a window 5.0 %; + eased in 8 steps 6.6 %;
+   + a movement every frame, the verdicts a frame late 7.2 % (vis_defer kept); + a late frame acting at
+   once and the overload remembered 10 s (be89011, on the card) 2.1 %, 9.71 ms a frame, but the scenery
+   at its 80 % floor most of the race. run7's slow frames are the detail coming back: 360 draws against
+   184, and only 19 of 81 are new frozen meshes; without any, 350-399 draws a frame are 64 % over
+   16.67 ms (~25 µs of core 0 a draw; the console holds ~300 draws a frame there). Proposed, not done:
+   (a) the overloaded level remembered to the race's end (reset at a load), coming back past it in
+   steps of 0.025 after 4 s calm; (b) a slow frame that freezes new meshes not lowering on its own (at
+   most part of the 19); (c) the floor `draw_min` 80 → 100 (owner's choice); (d) the real lever: the
+   cost a draw on core 0 (Game HLE, d3d_draw), to hold 350 % there.
 
 ## NEXT — owner requests (2026-11-26)
 

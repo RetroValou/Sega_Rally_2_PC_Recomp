@@ -67,7 +67,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   now a movement every frame (1/32 up, 1/8 down) with the scene list's verdicts a frame late (within 2 %
   of the distance, owner: « one frame late is fine as long as the speed stays »). run6: 7.2 % over 16.67 (the swing stays,
   vis_defer kept); now a late frame (core 0 over 16.67) lowers at once and the level that overloaded is
-  remembered 10 s (coming back past it after 120 frames under 13.5 ms). Before that: each change eased in 8 steps over 32 frames (`adapt_ease`; steps, not every frame: a change of the
+  remembered 10 s (coming back past it after 120 frames under 13.5 ms). run7 (be89011, on the card): 2.1 % over
+  16.67, 9.71 ms, the scenery at its 80 % floor most of the race; its slow frames are the detail coming
+  back (360 draws against 184; the freeze in 19 of 81). Stopped there (owner): next steps in TODO
+  « owner requests (2026-11-27) » 4. Before that: each change eased in 8 steps over 32 frames (`adapt_ease`; steps, not every frame: a change of the
   distance costs vis_defer one frame), the sky and the scenery together. PC: traces equal, no pressure
   there (traces/se_sp350): the easing seen only on the console. TODO « owner requests (2026-11-27) » 3:
   how many pops the sky hides (noted, not done).

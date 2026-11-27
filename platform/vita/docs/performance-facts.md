@@ -1395,3 +1395,12 @@ Next (2026-11-27): a frame of core 0 over 16.67 ms lowers at once (4 frames apar
 pressure an overload left remembered 10 s, coming back past it only after 120 frames with the window
 under 13.5 ms.
 
+**run7** (be89011: a late frame acting at once, the overload remembered 10 s; traces equal to run3):
+9.71 ms a frame, 2.1 % over 16.67 ms, 0.73 % over 20; vis_defer 3 953 of 4 096 frames deferred; the
+pressure 0.8-1.0 most of the race (the scenery at its 80 % floor). Its 81 slow race frames: 360 draws
+a frame against 184 for the others, 17 450 vertices against 10 187, new frozen meshes in 19 of them;
+the 5 frames after such a frame 19.4 ms (90 of 95 over). Without new meshes, by draws a frame: 150-199
+9.8 ms (0.2 % over), 200-249 11.2 (2.0 %), 300-349 13.7 (3.7 %), 350-399 18.0 (64 %): ~25 µs of core 0
+a draw, the console holding ~300 draws a frame on this course. The slow frames are the detail coming
+back, not the freeze alone (TODO « owner requests (2026-11-27) » 4).
+
