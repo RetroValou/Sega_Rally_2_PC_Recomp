@@ -57,6 +57,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   400-500 % within ~25 px a shot of 2000 %; arcade and champ10_1's first courses (shots before the RNG
   parts, traces/sx_*): 400 % within the noise, 300 % close (course.md « The smallest draw_far »).
   On the card: sr2.vpk 6fb4da77 and sr2_diag_enh.vpk d149ec8a (d0baa76, sky_far=2, 350 %; the bench: the special course).
+  Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,
+  1.5 % over 16.67 ms (19 of the 82 the loads), traces equal; the adaptive detail holds the scenery at
+  125-170 % for most of the race (pressure 0.65-0.8). The sky's own cost not separated (no sky_far=0 run).
 - **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
   mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
   depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping

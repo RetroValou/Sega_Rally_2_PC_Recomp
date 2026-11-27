@@ -1338,3 +1338,26 @@ in 38 of 79. 690 frames over 15.5 ms of work (2.8 %), 142 of them alone within �
 for each, back down after 20 calm frames: a simulation on the run's frame totals (the work's proxy)
 gives a mean pressure 0.44 and the scenery at 100 % or less in 13 % of the frames; with the way back
 up after 8 calm frames, 5 apart (owner: faster), 0.16 and 5.4 % 🔶 (to measure: frames over 16.67 ms).
+
+## 4z3. The special course's enhanced bench at 350 %, the sky at the draw distance (2026-11-27) ✅ / 🔶
+
+sr2_diag_enh d149ec8a (d0baa76: the sky's Game HLE, `sky_far=2` by default, the distances' default
+350 %), the bench the special course (study/special.txt, 16 cars, night), graphics.txt all four at
+350 %, the adaptive detail on. Two runs, traces/vita_card_2026-11-27/sp_run2, sp_run3,
+sr2_sp_run3.log; their traces equal over every step. No earlier run of this bench to compare with
+(the card's run1 of 2026-11-26 is empty), nor one with `sky_far=0`: the sky's own cost is not
+separated 🔶 (by construction it adds nothing to the GPU: the same 3 draws, fewer depth writes).
+
+| | run2 | run3 |
+|---|---:|---:|
+| ms a frame (pre + gate + draw) | 10.36 | 10.35 |
+| draw (p95) | 7.49 (12.35) | 7.55 (13.27) |
+| core 1 busy, mean (p95) | 6.88 (13.43) | 6.88 (13.69) |
+| frames over 16.67 ms | 1.5 % (82) | 1.5 % (81) |
+| over 20 ms | 0.34 % | 0.35 % |
+
+Of the 82 slow frames, 19 are the loads (steps 0-1000, the gate 70-540 ms); the race's ~60 are core 0
+bound (draw 14-15.5 ms, the render wait 0, core 1 8-21 ms), the most at steps 5250-5750 (32: the
+end of the race and the finish). The adaptive detail works hard on this course: its pressure 0.65-0.8
+for most of the race (scenery 1.25-1.7, course_lod at its floor 0.8, cars 2.5-3.2 of the game's), so
+350 % is reached only at the start; the sky follows it (`sky_far=2`).
