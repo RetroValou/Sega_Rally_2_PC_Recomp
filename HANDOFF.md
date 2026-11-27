@@ -41,6 +41,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-27, far scenery cut by the sky in Enhanced** (owner, TODO « owner requests
+  (2026-11-27) »): a study build without the sky (build/linux_fast_nosky, build/nosky/*.diff, not
+  committed) played by the owner at 500 % and 1000 %: the cut polygons are whole without the sky.
+  The sky's own data: MGLBackground's 140-vertex band is not the visible sky (hidden, the sky
+  stayed); the .SKY/.SEA meshes (145, 100 vertices) are drawn through MGameGL's staging buffer, so
+  which filter removed it is open. Plan proposed, not started.
 - **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
   mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
   depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping

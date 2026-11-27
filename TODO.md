@@ -148,6 +148,21 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 6. The rest of « Ideas »: the clocks per load, the frozen copies' raw bytes freed (the keyboard and
    the classic / enhanced choice: done, below).
 
+## NEXT — owner requests (2026-11-27)
+
+1. **Far scenery cut by the sky in Enhanced** (owner, 2026-11-27, played on the PC at 500 % and
+   1000 % with the complete save): with the sky not drawn (study build build/linux_fast_nosky,
+   build/nosky/nosky2.diff, `SR2_OPT_NO_SKY=7`; not committed) the far polygons that looked cut are
+   whole: the cut comes from the sky's distance 🔶 (seen by the owner, not measured). The sky is
+   drawn after the scenery (exe 0x4580a0 after 0x470ff0, docs/game/hle/exe/raceframe.md) and passes
+   the depth test where nothing nearer is written: scenery pushed past the sky by draw_far is
+   covered by it. At 100 % the scenery ends before it (to measure). What hid it in the study run is
+   not settled ❓: the .SKY/.SEA meshes (145 and 100 vertices, kind 1) were marked, but the draws
+   arrive from MGameGL 0x10005170 / 0x1000db40 through a staging buffer (0x118a0600), so the
+   « 3D without fog » filter (29 kinds of draws, play2.log, play3.log) may be what removed it.
+   Wanted: the scenery no longer cut, the sky looking the same. Plan proposed to the owner,
+   not started (picture work: owner's go first).
+
 ## NEXT — owner requests (2026-11-26)
 
 1. **Night special course over-lit in Enhanced** (found 2026-11-26, the owner's recording
