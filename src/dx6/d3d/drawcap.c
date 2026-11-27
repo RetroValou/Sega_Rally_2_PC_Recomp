@@ -630,6 +630,9 @@ static void dcap_draw_gen(int v, uint32_t prim, uint32_t fvf, uint32_t nv, uint3
  *   laps=1        the work laps inside d3d_draw (work.h, WORK builds: d3d_draw's split by step)
  *   thrash_every=N  the thrash before one draw in N only: those draws (« cold ») timed apart, the
  *                 pass N times quicker (the thrash is the slow part: 256 KB from memory a draw)
+ *   icode=1       ~100 KB of straight code run before the draws thrash_every picks (with or without
+ *                 thrash_kb): the instruction caches and the L2 emptied of d3d_draw's code, its data
+ *                 hardly touched; against thrash_kb: whether a cold draw waits on its code or its data
  *   variant=MASK  d3d.c's variants of the drawing (DB_VAR: 1 the prefetch, 2 the state's memo)
  *   warm=MASK     after the thrash, what the coming draw will read touched again, outside the clock:
  *                 1 src/dx6's state (render states, world, the last record's blocks, the viewport's
@@ -645,6 +648,7 @@ typedef struct {
     int thrash_every;                           /* the thrash before one draw in N (those draws' times apart) */
     int warm;                                   /* after the thrash, what the next draw reads made warm again (db_warm) */
     int variant;                                /* d3d.c's DB_VAR bits: the drawing's variants tried */
+    int icode;                                  /* ~100 KB of code run before the sampled draws (db_icode) */
 } db_pass;
 
 static struct {
@@ -816,6 +820,18 @@ static void db_thrash(int kb)                   /* kb KB of the scratch read and
     for (uint32_t i = 0; i < n / 4; i += 8)
         p[i] += 1;                              /* a line in 32 bytes: read and dirtied */
     db.thrash_at += n;
+}
+
+/* db_icode: 8 000 distinct read-add-writes of a 64-byte array, ~100 KB of Thumb code with no loop */
+#define DBI_R(n) p[(n) & 15] += (uint32_t)(n) * 2654435761u;
+#define DBI_D(x) DBI_R(x##0) DBI_R(x##1) DBI_R(x##2) DBI_R(x##3) DBI_R(x##4) DBI_R(x##5) DBI_R(x##6) DBI_R(x##7) DBI_R(x##8) DBI_R(x##9)
+#define DBI_C(x) DBI_D(x##0) DBI_D(x##1) DBI_D(x##2) DBI_D(x##3) DBI_D(x##4) DBI_D(x##5) DBI_D(x##6) DBI_D(x##7) DBI_D(x##8) DBI_D(x##9)
+#define DBI_M(x) DBI_C(x##0) DBI_C(x##1) DBI_C(x##2) DBI_C(x##3) DBI_C(x##4) DBI_C(x##5) DBI_C(x##6) DBI_C(x##7) DBI_C(x##8) DBI_C(x##9)
+static volatile uint32_t db_ibuf[16];
+static __attribute__((noinline)) void db_icode(void)
+{
+    volatile uint32_t *p = db_ibuf;
+    DBI_M(1) DBI_M(2) DBI_M(3) DBI_M(4) DBI_M(5) DBI_M(6) DBI_M(7) DBI_M(8)
 }
 
 static volatile uint32_t db_sink;
@@ -1007,8 +1023,10 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
         int cold = 0;
         if (is_draw) {
             static uint32_t nth;
-            if (ps->thrash_kb && (ps->thrash_every <= 1 || ++nth % (uint32_t)ps->thrash_every == 0)) {
+            if ((ps->thrash_kb || ps->icode) && (ps->thrash_every <= 1 || ++nth % (uint32_t)ps->thrash_every == 0)) {
                 db_thrash(ps->thrash_kb);
+                if (ps->icode)
+                    db_icode();
                 cold = ps->thrash_every > 1;
                 if (ps->warm && op == DC_DRAW)
                     db_warm(ps->warm, a);
@@ -1054,8 +1072,9 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         return;
     qsort(S->frame_us, S->frames, sizeof *S->frame_us, db_cmp_u32);
     const double mean = S->frame_ns_sum / 1e3 / S->frames;
-    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB every %d draws, warm %d, variant %d, gap %d us, laps %d)\n", ps->name, loop,
-            ps->hash, ps->thrash_kb, ps->thrash_every > 1 ? ps->thrash_every : 1, ps->warm, ps->variant, ps->gap_us, ps->laps);
+    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB every %d draws, icode %d, warm %d, variant %d, gap %d us, laps %d)\n", ps->name,
+            loop, ps->hash, ps->thrash_kb, ps->thrash_every > 1 ? ps->thrash_every : 1, ps->icode, ps->warm, ps->variant, ps->gap_us,
+            ps->laps);
     fprintf(o, "frames %u, draws %u (%.1f a frame); core 0 in src/dx6 a frame (present's waits apart): mean %.0f us, p50 %u, p90 %u, p99 %u, max %u\n",
             S->frames, S->draws, (double)S->draws / S->frames, mean, S->frame_us[S->frames / 2], S->frame_us[S->frames * 9 / 10],
             S->frame_us[S->frames * 99 / 100], S->frame_us[S->frames - 1]);
@@ -1075,7 +1094,7 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         if (S->kn[k])
             fprintf(o, "%-30s %9llu %10.1f %9.2f %10.1f\n", DK_NAME[k], (unsigned long long)S->kn[k], S->kns[k] / 1e3 / S->frames,
                     S->kns[k] / 1e3 / S->kn[k], (double)S->kverts[k] / S->kn[k]);
-    if (ps->thrash_every > 1) {
+    if (ps->thrash_every > 1 && (ps->thrash_kb || ps->icode)) {
         fprintf(o, "%-30s %9s %9s   (the draws right after a thrash; the others are in the table above)\n", "cold draw, by what it became",
                 "draws", "us/draw");
         for (int k = 0; k < DK_N; k++)
@@ -1119,6 +1138,7 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
             else if (sscanf(tok, "thrash_every=%d", &v) == 1) p->thrash_every = v;
             else if (sscanf(tok, "warm=%d", &v) == 1) p->warm = v;
             else if (sscanf(tok, "variant=%d", &v) == 1) p->variant = v;
+            else if (sscanf(tok, "icode=%d", &v) == 1) p->icode = v;
         }
         n++;
     }
@@ -1126,7 +1146,7 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
         fclose(f);
     if (!n) {                                   /* the default plan */
         static const db_pass def[] = {
-            { "check", 1, 1, 0, 0, 0, 0, 0, 0 }, { "base", 2, 0, 0, 0, 0, 0, 0, 0 }, { "cold", 1, 0, 256, 0, 0, 8, 0, 0 },
+            { "check", 1, 1, 0, 0, 0, 0, 0, 0, 0 }, { "base", 2, 0, 0, 0, 0, 0, 0, 0, 0 }, { "cold", 1, 0, 256, 0, 0, 8, 0, 0, 0 },
         };
         n = (int)(sizeof def / sizeof def[0]);
         memcpy(ps, def, sizeof def);
