@@ -194,6 +194,24 @@ static float adapt_part(float p, float a, float b, float max)
     const float t = p <= a ? 0.0f : p >= b ? 1.0f : (p - a) / (b - a);
     return max <= adapt_lo ? max : max - (max - adapt_lo) * t;
 }
+/* the way up's target at pressure p (owner, 2026-11-27: « everything back to 100 % first; a priority
+ * is some coming back faster than others, but all come back »): from the floor up to the game's own
+ * distance (100 %) all together over p 1 - 0.85, then each from 100 % to its value over p 0.85 - a,
+ * a its own (the course 0.45, the scenery 0.2, the cars 0): all move, the course the fastest */
+static float adapt_up(float p, float a, float max)
+{
+    const float q = 0.85f;
+    if (max <= adapt_lo)
+        return max;
+    if (p >= q) {
+        const float top = max < 1.0f ? max : 1.0f, t = (1.0f - p) / (1.0f - q);
+        return top <= adapt_lo ? top : adapt_lo + (top - adapt_lo) * t;
+    }
+    if (max <= 1.0f)
+        return max;
+    const float t = p <= a ? 1.0f : (q - p) / (q - a);
+    return 1.0f + (max - 1.0f) * t;
+}
 static void far_adapt(void)
 {
     static int on = -1;
@@ -417,22 +435,22 @@ static void far_adapt(void)
         p = adapt_p = q;
         win_n = win_at = 0, fc = 0;
         /* Two orders (owner, 2026-11-27: « the course first on the way back up, the way up stopping
-         * at 90 % of the CPU »). Down, the least visible first: course_lod over p 0-0.5, draw_far 0.25-0.85,
-         * lod_far 0.6-1. Up, the course first: course_lod back over p 1-0.5, draw_far 0.85-0.15,
-         * lod_far 0.4-0 (« 90 % » was the CPU: adapt_up_pct above). Each setting only goes the change's way from where it
+         * at 90 % of the CPU »; then « all come back, some faster »). Down, the least visible first: course_lod over p 0-0.5, draw_far 0.25-0.85,
+         * lod_far 0.6-1. Up (adapt_up): all three back to 100 % together, then all on to their values, the
+         * course the fastest (« 90 % » was the CPU: adapt_up_pct above). Each setting only goes the change's way from where it
          * is going (a lowering never raises one, a rise never lowers one), so the two orders
          * never make a setting jump back. */
         float *cur[3] = {&course_cur, &far_cur, &car_cur};
         const float mx[3] = {course_max, far_max, car_max};
         static const float dn[3][2] = {{0.0f, 0.5f}, {0.25f, 0.85f}, {0.6f, 1.0f}};
-        static const float upr[3][2] = {{0.5f, 1.0f}, {0.15f, 0.85f}, {0.0f, 0.4f}};
+        static const float upr[3] = {0.45f, 0.2f, 0.0f};   /* adapt_up: where each reaches its value */
         for (int i = 0; i < 3; i++) {
             const float from = ease_to[i] >= 0.0f ? ease_to[i] : *cur[i];
             if (down) {
                 const float t = adapt_part(p, dn[i][0], dn[i][1], mx[i]);
                 ease_to[i] = t < from ? t : from;
             } else {
-                const float t = adapt_part(p, upr[i][0], upr[i][1], mx[i]);
+                const float t = adapt_up(p, upr[i], mx[i]);
                 ease_to[i] = t > from ? t : from;
             }
         }
