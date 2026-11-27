@@ -1545,3 +1545,33 @@ Reading: **d3d_draw's cost in the game is its cache misses**, not its arithmetic
 of d3d_draw's time: the lever is what a frozen draw touches (the freeze's tables, fz_tab 65 536
 entries, its entry, the record's compares and blocks, the state's build), not the copies. 🔶 Not yet
 split by step: next in the bench (its own loops, no game change).
+
+## 4z7. The draw bench, run 2: what a cold draw misses (2026-11-27) ✅ / 🔶
+
+sr2_drawbench dfd6829f on the 500-frame capture traces/dcap_mid (steps 3300-3800, 206 draws a frame);
+results traces/vita_card_2026-11-27/drawbench_run2. Jobs equal to the capture's on 500 of 500 frames.
+The clock's cost now measured (389 ns a read) and taken off each call. « Cold »: the draw right after
+256 KB touched (one draw in 8); warm=X: after the thrash, X touched again outside the clock.
+
+| µs a draw | warm caches | cold | cold, state warmed | cold, freeze slots warmed | cold, vertices warmed | cold, all three | thrash 64 KB | thrash 1 MB |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| frozen (header alone; 88 % of draws) | 5.5 | 13.3 | 11.6 | 11.7 | 13.3 | 10.5 | 10.5 | 19.6 |
+| copied (44 vertices) | 10.8 | 23.4 | 21.6 | 22.1 | 17.9 | 15.7 | 18.8 | 31.1 |
+| lit, copied (90 vertices) | 22.8 | 45.5 | 43.8 | 46.1 | 43.0 | 41.5 | 34.9 | 59.8 |
+
+Per frame warm: core 0 in src/dx6 1.98 ms (d3d_draw 1.31, the deferred lighting's 80 calls 0.32,
+transforms 0.13, render states 0.07, static hints 0.07).
+Reading:
+1. A frozen draw sends a 32-byte record, yet a mere 64 KB touched before it (the L1 data cache twice
+   over, the L2 left mostly as it was) takes it from 5.5 to 10.5 µs: it touches on the order of a
+   hundred data lines from all over (its job's static, the state's build and compares, the render
+   states, the record's last blocks, the guest's viewport and texture structures, the freeze's
+   entry, pages, fade slot, dirty mark, prefetch sequence, each option's own static).
+2. Warming the parts named gives back 2.8 of the 7.8 µs a cold frozen draw loses (state 1.7, freeze
+   slots 1.6: each alone, overlapping). The rest is what was not named: 🔶 the job's static and the
+   command list's lines, the stack's state build, the option statics, and the code (L2 evicted).
+3. The game sits between 256 KB and 1 MB (the hot probe's ~15 µs a draw). 🔶 Lever: a frozen draw
+   whose data fits in a few lines (one compact block for its hot state, its freeze entry holding what
+   it needs, no state built when it equals the last), checked in the bench by the jobs' fingerprints
+   (exact by construction or refused). At ~230 frozen draws in a heavy frame, every µs saved a cold
+   frozen draw is ~0.23 ms.
