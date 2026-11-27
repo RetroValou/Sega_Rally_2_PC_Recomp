@@ -177,6 +177,12 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
    steps of 0.025 after 4 s calm; (b) a slow frame that freezes new meshes not lowering on its own (at
    most part of the 19); (c) the floor `draw_min` 80 → 100 (owner's choice); (d) the real lever: the
    cost a draw on core 0 (Game HLE, d3d_draw), to hold 350 % there.
+   **2026-11-27 afternoon (owner: P1, P2, P5, M1, M4; not M3, a memory per course):** done in code,
+   to measure on the console (performance-facts §4z4): bench.csv's ad_*/dr_* columns and
+   study/tools/adapt_report.py; (b) as `adapt_fz_late`; the draws' brake on the way up
+   (`adapt_draws`, `adapt_room`); `fz_new_max`. Next: the console runs §4z4 lists (defaults twice,
+   then adapt_draws=0 adapt_fz_late=0, then fz_new_max=4), `adapt_report.py cost` for the µs a draw
+   of each kind (P2), then decide the defaults. P4 (a slow frame's functions) after.
 
 ## NEXT — owner requests (2026-11-26)
 

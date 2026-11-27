@@ -137,6 +137,13 @@ uint32_t d3d_idle_us;
 static float course_max = -1.0f, course_cur, car_max, car_cur, adapt_lo;
 static float adapt_p;                   /* the pressure now (d3d_detail_now) */
 static int view_pct;                    /* view_far as set: not adapted (src/hle/exe/cardraw.c cd_view_far) */
+/* this frame's draws (d3d_draw, d3d_draw_gen, skip.c's replays) and meshes newly frozen (freeze.c),
+ * counted on the game's thread, read and cleared at the present (far_adapt); fz_new_max, the most
+ * meshes frozen in one frame (0: no quota), freeze.c holds the rest to the next frames */
+static uint32_t ad_draws, ad_fz_new, ad_fz_max, ad_fz_held;   /* ad_fz_held: held, a count for the log */
+#if defined(SR2_WORK) && !defined(SR2_SCENETAG)
+uint32_t sr2_scene_tag, sr2_scene_vt;   /* the scene's tags (src/hle/exe/scene.c) for work.h WK_DR_*; scenetag.c's otherwise */
+#endif
 static void lod_init(void)
 {
     if (course_max >= 0.0f)
@@ -193,6 +200,10 @@ static void far_adapt(void)
     static unsigned fc, since_over;             /* frames since the last change, since that overload */
     static float step = 0.05f;
     static uint64_t last;
+    static int brake_on = 1, fz_late = 1;       /* adapt_draws, adapt_fz_late (below) */
+    static float room = 0.95f;                  /* adapt_room / 100 */
+    static float upd = 0.0f, draws_ema = 0.0f;  /* core 0's us a draw, the draws a frame: averages */
+    static unsigned brakes, fz_lates;           /* for the 5 s line */
     if (on < 0) {
         /* adapt_rate (owner, 2026-11-21: « faster changes », the way back up left as it was; 2 by
          * default, 1 the first tuning of 2026-11-20): the detail's lowering only, its notches that
@@ -211,14 +222,36 @@ static void far_adapt(void)
         const int eu = hal_option("adapt_ease", 32), ed = hal_option("adapt_ease_down", 8);
         ease_up = eu > 1 ? 1.0f / (float)eu : 1.0f;
         ease_down = ed > 1 ? 1.0f / (float)ed : 1.0f;
+        /* The draws' brake (adapt_draws, owner 2026-11-27, « M1 »: run7's slow frames were the detail
+         * coming back, 360 draws against 184). Core 0's time a frame follows its draws (~25 us each on
+         * the special course); upd, its average us a draw (all of the frame's work over its draws, so
+         * the budget 14.5 ms / upd is low far from it and exact at it: base + c d = 14.5 ms when
+         * d = 14.5 ms d / (base + c d)). A way back up stops where it is once the draws pass room
+         * (adapt_room, 95 %) of that budget, the step undone in the pressure and remembered as an
+         * overload; no new step up while the draws are over 90 % of room. 0: the controller alone. */
+        brake_on = hal_option("adapt_draws", 1) != 0;
+        const int rm = hal_option("adapt_room", 95);
+        room = (float)(rm < 50 ? 50 : rm > 150 ? 150 : rm) / 100.0f;
+        /* adapt_fz_late (owner 2026-11-27, « M4 »): a late frame that froze new meshes does not lower
+         * the detail by itself (new geometry costs its first frames, then is drawn frozen); the window
+         * still counts it. fz_new_max: the most meshes frozen a frame (0, the default: no quota) */
+        fz_late = hal_option("adapt_fz_late", 1) != 0;
+        const int fm = hal_option("fz_new_max", 0);
+        ad_fz_max = fm > 0 ? (uint32_t)fm : 0u;
         on = hal_option("draw_adapt", SR2_ENH(0, 1)) != 0;
         if (on)
-            fprintf(stderr, "[d3d] the adaptive detail: course %g, scenery %g, cars %g down to %g of the game's\n",
-                    (double)course_max, (double)far_max, (double)car_max, (double)adapt_lo);
+            fprintf(stderr, "[d3d] the adaptive detail: course %g, scenery %g, cars %g down to %g of the game's; draws' brake %s "
+                    "(room %d %%), a late frame with new frozen meshes %s, frozen a frame %s%d\n",
+                    (double)course_max, (double)far_max, (double)car_max, (double)adapt_lo, brake_on ? "on" : "off",
+                    (int)(room * 100.0f + 0.5f), fz_late ? "left alone" : "lowers", ad_fz_max ? "at most " : "no limit ",
+                    (int)ad_fz_max);
         d3d_adapt_on = on;
     }
+    const uint32_t draws = ad_draws, fz_new = ad_fz_new;
+    ad_draws = ad_fz_new = 0;
     if (!on)
         return;
+    int act = 0, ease_dir = 0;
     /* What a frame costs (2026-11-23, owner: the cores nearly idle, the detail at its floor): the
      * time from one present to the next less the gate's and the harness's waits and less the game's
      * thread's wait for the render thread: core 0's own work. Core 1's (its lists less the present)
@@ -243,12 +276,15 @@ static void far_adapt(void)
     {                                                               /* the log: every 300 frames (~5 s) */
         static unsigned n, misses;
         static uint64_t s0, s1, sp;
-        n++, s0 += core0, s1 += db, sp += period, misses += gpu_miss;
+        static uint64_t sd;
+        n++, s0 += core0, s1 += db, sp += period, misses += gpu_miss, sd += draws;
         if (n == 300) {
             fprintf(stderr, "[d3d] adaptive: pressure %.2f (course %g, scenery %g, cars %g); a frame: core 0 %.2f ms, core 1 %.2f ms, "
-                    "period %.2f ms, GPU misses %u of 300\n", (double)p, (double)course_cur, (double)far_cur, (double)car_cur,
-                    (double)s0 / n / 1000.0, (double)s1 / n / 1000.0, (double)sp / n / 1000.0, misses);
-            n = misses = 0, s0 = s1 = sp = 0;
+                    "period %.2f ms, GPU misses %u of 300; draws %.0f, budget %.0f (%.1f us a draw), brakes %u, late frames "
+                    "with new frozen meshes left %u, freezes held %u\n", (double)p, (double)course_cur, (double)far_cur,
+                    (double)car_cur, (double)s0 / n / 1000.0, (double)s1 / n / 1000.0, (double)sp / n / 1000.0, misses,
+                    (double)sd / n, upd > 0.0f ? 14500.0 / (double)upd : 0.0, (double)upd, brakes, fz_lates, ad_fz_held);
+            n = misses = 0, s0 = s1 = sp = sd = 0, brakes = fz_lates = ad_fz_held = 0;
         }
     }
     if (period > 200000u) {             /* a loading frame says nothing of the view */
@@ -262,8 +298,16 @@ static void far_adapt(void)
             course_cur = course_max, far_cur = far_max, car_cur = car_max;
             fprintf(stderr, "[d3d] the adaptive detail: a load, back to full detail\n");
         }
+        WORK_SET(WK_AD_ACT, 5);
         return;
     }
+    if (draws >= 50u) {                         /* the draws' averages (adapt_draws): race frames */
+        const float k = (float)us / (float)draws;
+        upd = upd > 0.0f ? upd + (k - upd) / 32.0f : k;
+    }
+    draws_ema = draws_ema > 0.0f ? draws_ema + ((float)draws - draws_ema) / 4.0f : (float)draws;
+    const float budget = upd > 0.0f ? 14500.0f / upd : 0.0f;
+    const int braking = brake_on && budget > 0.0f;
     win[win_at] = us > 0xFFFFFFFFu ? 0xFFFFFFFFu : (uint32_t)us;
     win_at = (win_at + 1) % 30u;
     win_n += win_n < 30u;
@@ -284,12 +328,25 @@ static void far_adapt(void)
     if (ease_to[1] >= 0.0f) {                  /* on the way: a step a frame, smaller as it nears */
         float *cur[3] = {&course_cur, &far_cur, &car_cur};
         int left = 0;
+        for (int i = 0; i < 3; i++)
+            if (ease_to[i] - *cur[i] >= 0.002f)
+                ease_dir |= 1;
+        if ((ease_dir & 1) && braking && draws_ema > budget * room) {
+            /* the brake: what comes back stops where it is, the step undone, an overload remembered */
+            for (int i = 0; i < 3; i++)
+                if (ease_to[i] > *cur[i])
+                    ease_to[i] = *cur[i];
+            p = adapt_p = p + 0.05f > 1.0f ? 1.0f : p + 0.05f;
+            p_over = p, since_over = 0;
+            win_n = win_at = 0, fc = 0;
+            act = 6, brakes++;
+        }
         for (int i = 0; i < 3; i++) {
             const float d = ease_to[i] - *cur[i];
             if (d > -0.002f && d < 0.002f)
                 *cur[i] = ease_to[i];
             else
-                *cur[i] += d * (d < 0.0f ? ease_down : ease_up), left = 1;
+                *cur[i] += d * (d < 0.0f ? ease_down : ease_up), left = 1, ease_dir |= d < 0.0f ? 2 : 0;
         }
         if (!left)
             ease_to[0] = ease_to[1] = ease_to[2] = -1.0f;
@@ -302,17 +359,23 @@ static void far_adapt(void)
     if (p_over >= 0.0f && ++since_over >= 600u)
         p_over = -1.0f;
     float q = p;
-    const int late = us > 16670u && fc >= 4u;
+    int late = us > 16670u && fc >= 4u;
+    if (late && fz_late && fz_new) {            /* new meshes frozen in it: left to the window */
+        late = 0, act = 7, fz_lates++;
+    }
+    /* up only while the draws leave room (adapt_draws) */
+    const int up_ok = !braking || draws_ema < budget * room * 0.9f;
     if (late || (win_n >= 10u && w > 15500u)) {   /* down fast: a notch, one more a ms past 15.5, at most 4 */
+        act = late ? 1 : 2;
         const uint32_t x = late && us > w ? (uint32_t)us : w;
         q += step * (float)(1u + ((x - 15500u) / 1000u > 3u ? 3u : (x - 15500u) / 1000u));
         q = q > 1.0f ? 1.0f : q;
         p_over = q, since_over = 0;
     } else if (p_over >= 0.0f && p - 0.05f < p_over) {   /* near the level that overloaded: slowly */
-        if (fc >= 120u && win_n >= 30u && w < 13500u)
-            q -= 0.05f;
-    } else if (win_n >= 8u && w < 14500u) /* up as before */
-        q -= 0.05f;
+        if (fc >= 120u && win_n >= 30u && w < 13500u && up_ok)
+            q -= 0.05f, act = 3;
+    } else if (win_n >= 8u && w < 14500u && up_ok) /* up as before */
+        q -= 0.05f, act = 4;
     q = q < 0.0f ? 0.0f : q > 1.0f ? 1.0f : q;
     if (q != p) {
         p = adapt_p = q;
@@ -325,7 +388,17 @@ static void far_adapt(void)
         if (!(changes & (changes - 1)))
             fprintf(stderr, "[d3d] the adaptive detail: %u changes, now pressure %.2f (towards course %g, scenery %g, cars %g)\n",
                     changes, (double)p, (double)ease_to[0], (double)ease_to[1], (double)ease_to[2]);
-    }
+    } else if (act >= 1 && act <= 4)
+        act = 0;                                /* at the bounds: nothing moved */
+    WORK_SET(WK_AD_CORE0_US, us > 0xFFFFFFFFu ? 0xFFFFFFFFu : us);
+    WORK_SET(WK_AD_WIN_US, w);
+    WORK_SET(WK_AD_P, p * 1000.0f + 0.5f);
+    WORK_SET(WK_AD_COURSE, course_cur * 1000.0f + 0.5f);
+    WORK_SET(WK_AD_FAR, far_cur * 1000.0f + 0.5f);
+    WORK_SET(WK_AD_CAR, car_cur * 1000.0f + 0.5f);
+    WORK_SET(WK_AD_ACT, act);
+    WORK_SET(WK_AD_EASE, ease_dir);
+    WORK_SET(WK_AD_BUDGET, braking ? budget + 0.5f : 0.0f);
 }
 
 /* The fog is the game's everywhere (owner, 2026-11-20): neither scaled with draw_far nor held

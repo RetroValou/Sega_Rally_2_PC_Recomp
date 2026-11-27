@@ -1115,7 +1115,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     const int ps = ++prof_n % PROF_SAMPLE == 0;
 #endif
     PROF_SBEGIN(t_rec, ps);
-    WORK_ADD(WK_DRAWS, 1);
+    WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;   /* ad_draws: the adaptive detail's (detail.c) */
     WORK_ADD(WK_DRAW_VERTS, nv);
     uint32_t pos = fvf & 0xe, stride = fvf_size(fvf);
     if (pos != 0x2 && pos != 0x4) {
@@ -1334,7 +1334,7 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
     const uint32_t pos = fvf & 0xe;
     if (!nv || nv > 65536 || ni > 3 * 65536 || !gen || hal_gfx_ready() || (pos != 0x4 && pos != 0x2) || (fvf & 0x10))
         return;
-    WORK_ADD(WK_DRAWS, 1);
+    WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;   /* ad_draws: the adaptive detail's (detail.c) */
     WORK_ADD(WK_DRAW_VERTS, nv);
     draw_job *j = &hdr;
     j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = ni, j->stride = fvf_size(fvf), j->pos = pos;

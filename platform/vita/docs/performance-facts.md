@@ -1404,3 +1404,45 @@ the 5 frames after such a frame 19.4 ms (90 of 95 over). Without new meshes, by 
 a draw, the console holding ~300 draws a frame on this course. The slow frames are the detail coming
 back, not the freeze alone (TODO « owner requests (2026-11-27) » 4).
 
+## 4z4. The adaptive detail's probes, the draws' brake, the freezes (2026-11-27) ✅ / 🔶
+
+Owner, 2026-11-27 (« P1, P2, P5, M1, M4; not M3 », the per-course memory: it would need every
+course measured). **P1**: bench.csv gets the controller's frame (src/hal/work.h `ad_*`: core 0's
+work as it measures it, the window's 90th percentile, the pressure, the three settings, its action,
+the easing's direction, the draws' budget), the draws by the scene's flow (`dr_course` exe
+0x46cfc0's items, `dr_scene` the sorted items and buckets, `dr_other`; scene.c's tags, now set in
+every bench build) and `fz_held`. Read by study/tools/adapt_report.py (summary, slow, cost, noise).
+
+**P5, the noise**, on run2 and run3 (the same build d0baa76, the same bench) ✅: 72 and 70 slow race
+frames (1.44 / 1.40 %), **46 in both, 50 in one only**; a frame's |A - B| median 0.34 ms, p95 4.20 ms;
+21.7 % of the frames drew a different number of draws (the controller took other paths). The share
+of slow frames repeats within ~0.05 point; which frames are slow is half noise: a comparison of two
+builds judges the share, never single frames.
+
+**run7 through the tool** ✅ (old columns: no ad_*): 104 slow race frames of 5 017 (frames of 30
+draws or more, loads apart): 59 with 40 draws or more above the 30 before, 38 without, 6 waiting for
+the render thread, 1 freezing new meshes with no more draws. The cost fit on draws alone (frame less
+the render wait): 2.95 ms + 16.0 µs a draw + 411 µs a thousand vertices, R² 0.38 (the game's own work
+varies; on the console with ad_core0_us and dr_* the fit is to redo).
+
+**M1, the draws' brake** (detail.c far_adapt, `adapt_draws=1`, `adapt_room=95`): the average µs of
+core 0 a draw (its whole work over its draws, 1/32 a frame) gives a budget 14.5 ms / that; it is low
+far from the limit and exact at it. While a setting comes back, the draws (averaged over 4 frames)
+past 95 % of the budget stop it where it is, the step undone in the pressure and kept as an overload
+(the 120 calm frames before trying again); no step up while the draws are over 85.5 % of it. Aimed at
+run7's slow frames (the detail coming back, 360 draws against 184) 🔶 not yet measured on the console.
+
+**M4, the freezes**: `adapt_fz_late=1`, a late frame that froze new meshes does not lower the detail
+by itself (the window still counts it); `fz_new_max` (0 by default: no quota) holds the meshes ready
+to freeze past N a frame to the next frames (they stay copied meanwhile: more core 0 work, less core
+1). 🔶 on core 0 a held mesh costs a copy more; the run decides.
+
+PC check (build/linux_fast_adapt, FAST GAMEHLE ENHANCED WORK, the special course at 350 %): traces
+equal between draw_adapt=0 and draw_adapt=1 with fz_new_max=2 and the bench (traces/ad_sp350_off,
+ad_sp350_fz2, 5 672 lines). There the controller moved (software GL), the brake never acted (budget
+~711 against ~205 draws), fz_held 1.7 a frame, 3 late frames left to the window.
+
+Console runs to make (sr2_diag_enh, the special course's bench): the defaults twice (the noise of the
+new build), then `adapt_draws=0` and `adapt_fz_late=0` (run7's controller), then `fz_new_max=4`;
+`adapt_report.py summary|slow|cost` on each.
+

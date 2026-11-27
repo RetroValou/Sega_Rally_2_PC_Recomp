@@ -60,6 +60,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   shows top left course_lod, draw_far, lod_far (as the adaptive detail moves them) and view_far, each
   « now % / as set », and the pressure (d3d_detail_now, hal_vita.c detail_overlay, ui.cpp sr2_ui_overlay:
   ImGui on the render thread before the swap). Built (release sr2.vpk b04734ec), not yet run on the console.
+  **The adaptive detail's probes, brake and freezes** (owner, 2026-11-27: P1 P2 P5 M1 M4, not M3):
+  bench.csv's ad_*/dr_*/fz_held columns and study/tools/adapt_report.py (summary, slow, cost, noise);
+  the way back up braked by a budget of draws (`adapt_draws`, `adapt_room`); a late frame that froze
+  new meshes left to the window (`adapt_fz_late`); `fz_new_max` (0: off). P5 on run2/run3: the share of
+  slow frames repeats (1.44 / 1.40 %), the frames themselves half noise (46 of 72 common). PC: traces
+  equal (traces/ad_sp350_off, ad_sp350_fz2). Not yet on the console: sr2_diag_enh.vpk 61bed29d, sr2.vpk e7b30512;
+  the runs to make: performance-facts §4z4.
   On the card: sr2.vpk 17de9666 and sr2_diag_enh.vpk a0b8d8f2 (be89011: a late frame acts at once, the overload remembered; the bench: the special course). Before them 1efadcf2 / 6f7ec1aa (8a4a44f, run6). Before them 69bc53da / 4dec2eea (822a418, run5). Before them cd96f682 / 902f8e43 (962cb8b). Before: 6fb4da77 / d149ec8a (d0baa76, runs sp_run2/3).
   Their bench (performance-facts §4z3, traces/vita_card_2026-11-27/sp_run2, sp_run3): 10.35 ms a frame,
   1.5 % over 16.67 ms (19 of the 82 the loads), traces equal; the adaptive detail holds the scenery at

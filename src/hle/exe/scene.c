@@ -13,13 +13,15 @@ uint32_t sr2_scene_sort_max = 1024;
 static uint32_t (*bed0_ent)[5], *bed0_key, bed0_max;
 static unsigned long bed0_over;
 
-#ifdef SR2_SCENETAG
+#if defined(SR2_SCENETAG) || defined(SR2_WORK)
 /* A study build (SCENETAG=1, with FAST=1 GAMEHLE=1): each draw tagged by the scene's flow that
  * makes it (src/dx6/d3d/scenetag.c counts the freeze's verdict per tag): 1 exe 0x46cfc0's items
  * (the course's nodes), 2 0x47b610's sorted items (bucket 0), 3..14 buckets 1..12, 15 the rest of
  * 0x47bed0, 16 the batch flush 0x47b7a0; sr2_scene_vt the piece's vtable in 0x47b610 */
-extern uint32_t sr2_scene_tag, sr2_scene_vt;
+extern uint32_t sr2_scene_tag, sr2_scene_vt;   /* also the bench's draws by tag (src/hal/work.h WK_DR_*) */
+#ifdef SR2_SCENETAG
 extern void sr2_st_bucket_frame(uint32_t b, uint32_t hash, uint32_t pieces, uint32_t drawn);
+#endif
 #define ST_TAG(t) (sr2_scene_tag = (t))
 #define ST_VT(v) (sr2_scene_vt = (v))
 #else

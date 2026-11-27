@@ -845,7 +845,12 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     ++e->seen;
     if (e->seen == thr && fz_next >= FZ_IDS)
         fz_over.ids++, ST_WHY(STW_IDSOVER);     /* a mesh ready to freeze, no id left */
+    if (e->seen >= thr && fz_next < FZ_IDS && ad_fz_max && ad_fz_new >= ad_fz_max) {
+        WORK_ADD(WK_FZ_HELD, 1), ad_fz_held++;  /* fz_new_max: this frame's quota used, a later frame's (detail.c) */
+        return;
+    }
     if (e->seen >= thr && fz_next < FZ_IDS) {
+        ad_fz_new++;
         e->id = (uint16_t)fz_next++;
         e->cgen = fg ? *fg : 0;
         j->fz_mode = 1, j->fz_id = e->id;

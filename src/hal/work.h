@@ -69,6 +69,24 @@ enum {
     WK_MEM_SMALL,       /* memcpy / memmove calls of 64 bytes or less, every thread (the Vita's fastmem.c) */
     WK_MEM_BIG,         /* the larger ones */
     WK_MEMCMP,          /* memcmp calls */
+    /* the adaptive detail's frame (src/dx6/d3d/detail.c far_adapt, 2026-11-27 owner: « the slow
+     * frames and the way up and down »), set at the present; 0 when it is off */
+    WK_AD_CORE0_US,     /* core 0's work as the adaptive detail measures it (us) */
+    WK_AD_WIN_US,       /* its window's 90th percentile (us; 0 under 8 frames) */
+    WK_AD_P,            /* the pressure, x1000 */
+    WK_AD_COURSE,       /* course_lod now, % x10 */
+    WK_AD_FAR,          /* draw_far now, % x10 */
+    WK_AD_CAR,          /* lod_far now, % x10 */
+    WK_AD_ACT,          /* what it did: 0 nothing, 1 a late frame lowered, 2 the window lowered, 3 up near the
+                           overload, 4 up, 5 a load (full detail), 6 the draws' brake (adapt_draws),
+                           7 a late frame left alone (new meshes frozen in it, adapt_fz_late) */
+    WK_AD_EASE,         /* 1 a setting moving up, 2 down, 3 both */
+    WK_AD_BUDGET,       /* the draws' budget the brake judges with (adapt_draws; 0 off or not yet) */
+    /* the draws by the scene's flow that made them (src/hle/exe/scene.c's tags, as SCENETAG's) */
+    WK_DR_COURSE,       /* exe 0x46cfc0's items: the course's nodes */
+    WK_DR_SCENE,        /* the sorted items and the buckets (0x47b610, 0x47b7a0): the scenery, the cars */
+    WK_DR_OTHER,        /* outside the scene's pass, or the rest of 0x47bed0 */
+    WK_FZ_HELD,         /* meshes ready to freeze held to a later frame (fz_new_max) */
     /* the game thread's phase, sampled from core 2 (sampler.c, ~4 000 times a second): the
      * samples of each phase in this frame. No clock on the game's thread: it only stores its
      * phase (PHASE below) as it goes; a sample may fall in the neighbouring frame's line */
@@ -91,6 +109,7 @@ enum {
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
                  "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns,fz_hash_ns,divs,mem_small,mem_big,memcmps," \
+                 "ad_core0_us,ad_win_us,ad_p,ad_course,ad_far,ad_car,ad_act,ad_ease,ad_budget,dr_course,dr_scene,dr_other,fz_held," \
                  "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 
 /* The render thread's own counters (core 1 on the PS Vita; 2026-11-13, owner: « when 3D
@@ -141,6 +160,9 @@ static inline uint32_t sr2_work_net(uint64_t d)  /* a timing less the clock read
 }
 uint64_t sr2_work_ns(void);             /* a monotonic clock in nanoseconds */
 #define WORK_ADD(k, n) (sr2_work[(k)] += (uint32_t)(n))
+#define WORK_SET(k, n) (sr2_work[(k)] = (uint32_t)(n))
+extern uint32_t sr2_scene_tag;          /* src/hle/exe/scene.c's tag of the draw being made */
+#define WORK_DRAW_TAG() (sr2_work[sr2_scene_tag == 1u ? WK_DR_COURSE : sr2_scene_tag >= 2u && sr2_scene_tag != 15u ? WK_DR_SCENE : WK_DR_OTHER]++)
 extern volatile uint8_t sr2_phase;      /* the game thread's phase (WK_PH_*), read by sampler.c */
 #define PHASE(p) (sr2_phase = (uint8_t)((p) - WK_PH_GAME))
 #define WORK_T0(t) const uint64_t t = sr2_work_ns()
@@ -166,6 +188,8 @@ extern uint32_t sr2_work_lap_n, sr2_work_lap_on, sr2_work_laps;
     } while (0)
 #else
 #define WORK_ADD(k, n) ((void)0)
+#define WORK_SET(k, n) ((void)0)
+#define WORK_DRAW_TAG() ((void)0)
 #define PHASE(p) ((void)0)
 #define WORK_T0(t) ((void)0)
 #define WORK_NS(k, t) ((void)0)

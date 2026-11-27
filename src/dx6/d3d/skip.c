@@ -236,7 +236,7 @@ int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint3
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     for (uint32_t k = 0; k < r->n; k++) {
         const sk_draw *d = &r->d[k];
-        WORK_ADD(WK_DRAWS, 1);
+        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;   /* ad_draws: the adaptive detail's (detail.c) */
         WORK_ADD(WK_DRAW_VERTS, d->nv);
         const uint32_t pos = d->fvf & 0xe;
         j->prim = d->prim, j->fvf = d->fvf, j->nv = d->nv, j->ni = d->ni, j->stride = d->stride, j->pos = pos;
