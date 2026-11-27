@@ -12,7 +12,7 @@ static float far_cur = -1.0f;           /* the adaptive distance's factor now (f
 static float far_k_max(void)
 {
     if (far_max < 0.0f) {
-        const int pct = hal_option("draw_far", SR2_ENH(100, 500));
+        const int pct = hal_option("draw_far", SR2_ENH(100, SR2_ENH_DIST));
         far_max = pct > 100 ? (float)pct / 100.0f : 1.0f;
         far_cur = far_max;
         if (far_max != 1.0f)
@@ -47,24 +47,63 @@ int d3d_far_on(void)
 }
 int d3d_sections_test;                  /* a section walk's sphere test is running (MGameGL dev_3da0) */
 
-/* The sky at the far depth (owner, 2026-11-27; docs/game/hle/exe/sky.md « draw_far »): the course's
+/* The sky with draw_far (owner, 2026-11-27; docs/game/hle/exe/sky.md « draw_far »): the course's
  * sky is three domes about the eye (exe 0x4811e0's layers), as far as the game's far plane (160 to
  * 240 units), drawn after the scenery with the depth test and write on. With draw_far above 100 %
- * the scenery goes past that and the dome covered it. Its draws (marked by the exe's 0x4811e0
- * shim, d3d_sky_layer) then go to the depth range's far end, tested « less or equal », not written:
- * every pixel where nothing was drawn takes them as before, in their order, and the scenery past
- * the dome stays. Option sky_far (1; 0 the game's depth); nothing changes at 100 %. */
+ * the scenery goes past that and the dome covered it. Its draws are marked by the exe's 0x4811e0
+ * shim (d3d_sky_layer). Option sky_far, only when draw_far is not 100 %:
+ *   1 (the default) at the far depth: the depth range's far end, tested « less or equal », not
+ *     written; every pixel where nothing was drawn takes the layers as before, in their order, and
+ *     all the scenery past the dome stays;
+ *   2 at the draw distance: the domes scaled about the eye by draw_far's factor now (the adaptive
+ *     detail's, so it follows it), their own depth states kept: the same pixels (a uniform scale
+ *     about the eye projects to the same place), the scenery hidden past the dome's new distance as
+ *     the game hides it past its own at 100 % (what appears there comes out from behind the sky);
+ *   0 the game's. */
 static int sky_layer;
 void d3d_sky_layer(int layer)
 {
     sky_layer = layer;
 }
+static int sky_mode(void)
+{
+    static int mode = -1;
+    if (mode < 0) {
+        mode = hal_option("sky_far", 1);
+        mode = mode < 0 || mode > 2 ? 1 : mode;
+    }
+    return sky_layer && far_k_max() != 1.0f ? mode : 0;
+}
 static int sky_far(void)
 {
-    static int on = -1;
-    if (on < 0)
-        on = hal_option("sky_far", 1) != 0;
-    return sky_layer && on && far_k_max() != 1.0f;
+    return sky_mode() == 1;
+}
+/* sky_far=2: the draw's world w (row vectors, as Direct3D) followed by the scale k about the eye
+ * e (the view's inverse applied to the origin): p (w) -> (p w - e) k + e */
+static void sky_world(float *w)
+{
+    if (sky_mode() != 2)
+        return;
+    const float k = far_k();
+    const float *v = view;                      /* p_view = p M + t, M the upper 3 x 3, t row 3 */
+    const double a = v[0], b = v[1], c = v[2], d = v[4], e_ = v[5], f = v[6], g = v[8], h = v[9], i = v[10];
+    const double det = a * (e_ * i - f * h) - b * (d * i - f * g) + c * (d * h - e_ * g);
+    if (det == 0.0)
+        return;
+    /* e M = -t: e = -t M^-1 */
+    const double inv[9] = {(e_ * i - f * h) / det, (c * h - b * i) / det, (b * f - c * e_) / det,
+                           (f * g - d * i) / det, (a * i - c * g) / det, (c * d - a * f) / det,
+                           (d * h - e_ * g) / det, (b * g - a * h) / det, (a * e_ - b * d) / det};
+    double eye[3];
+    for (int col = 0; col < 3; col++)
+        eye[col] = -(v[12] * inv[0 * 3 + col] + v[13] * inv[1 * 3 + col] + v[14] * inv[2 * 3 + col]);
+    float s[16] = {0};
+    s[0] = s[5] = s[10] = k, s[15] = 1.0f;
+    for (int col = 0; col < 3; col++)
+        s[12 + col] = (float)(eye[col] * (1.0 - (double)k));
+    float r[16];
+    mul(w, s, r);
+    memcpy(w, r, sizeof r);
 }
 
 /* The adaptive detail (owner, 2026-11-20; options draw_adapt, on in the enhanced defaults, and
@@ -94,7 +133,7 @@ static void lod_init(void)
 {
     if (course_max >= 0.0f)
         return;
-    int c = hal_option("course_lod", SR2_ENH(100, 500)), l = hal_option("lod_far", SR2_ENH(100, 500));
+    int c = hal_option("course_lod", SR2_ENH(100, SR2_ENH_DIST)), l = hal_option("lod_far", SR2_ENH(100, SR2_ENH_DIST));
     course_max = course_cur = (float)(c < 1 ? 1 : c) / 100.0f;
     car_max = car_cur = (float)(l < 1 ? 100 : l) / 100.0f;
     const int m = hal_option("draw_min", 80);

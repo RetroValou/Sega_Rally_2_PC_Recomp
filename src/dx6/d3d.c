@@ -1137,6 +1137,9 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     float minz, maxz;
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     memcpy(j->world, world, sizeof world);
+#ifdef SR2_FAST_INACCURACY
+    sky_world(j->world);                        /* sky_far=2: the sky at the draw distance (d3d/detail.c) */
+#endif
     if ((fvf & 0x10) && !(fvf & 0x40))
         lights_now(&j->lights);
     else

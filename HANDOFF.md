@@ -50,7 +50,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   0x4811e0's shim marks the layers (d3d_sky_layer); src/dx6 puts them at the far depth, « less or
   equal », no write, when draw_far is not 100 (option `sky_far`, 1). Special course at 1000 %: every
   changed pixel = the run without the sky (37 317 px / 14 shots). Spec docs/game/hle/exe/sky.md.
-  Not measured on the Vita. Next: the smallest draw_far showing the whole course (sweep traces/sw_*).
+  Not measured on the Vita. `sky_far=2` (owner's idea): the sky scaled about the eye by draw_far's factor
+  now, so the scenery appears from behind it as at 100 % (sky.md); not the default. **Vita default
+  distances 350 %** (owner, 2026-11-27: all four; SR2_ENH_DIST in platform/vita/Makefile, the start
+  screen's defaults; the PC's enhanced build keeps 500). Sweep (traces/sw_sp_*): on the special course
+  400-500 % within ~25 px a shot of 2000 %; arcade and champ10_1 again with the RNG kept equal
+  (build/linux_fast_sky4, COURSE_DETAIL_FAR 0xE8E, traces/sx_*).
 - **2026-11-26, draw_far's section walk by the longest path** (owner, 2026-11-25: at 1000 %
   mountains and trees appear by pieces): 0x47bb00 marks a section visited even when reached with
   depth 0 (drawn nothing); with the depth × draw_far the walks ahead and behind meet on a looping

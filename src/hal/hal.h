@@ -47,6 +47,11 @@ void hal_text_wanted(void);
 /* an option's default in a normal build, and in an enhanced one (SR2_ENHANCED:
  * build_vita.py --enhanced, Linux ENHANCED=1; with the fast builds only): the
  * picture's enhancements on by default there, each still set by its option */
+/* the four distances' value in an enhanced build (draw_far, course_lod, lod_far, view_far, in % of
+ * the game's): 500, the PS Vita's 350 (owner, 2026-11-27: platform/vita/Makefile) */
+#ifndef SR2_ENH_DIST
+#define SR2_ENH_DIST 500
+#endif
 #ifdef SR2_ENHANCED
 #define SR2_ENH(normal, enhanced) (enhanced)
 #else

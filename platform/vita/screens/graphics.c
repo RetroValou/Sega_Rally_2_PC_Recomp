@@ -10,14 +10,15 @@
 #include <string.h>
 #include "vita.h"
 #include "graphics.h"
+#include "hal.h"                                /* SR2_ENH_DIST: the distances' default */
 
 /* the enhancements the screen sets, their default (the --enhanced build's: platform/vita/README.md
  * « Enhancements »), range and step */
 const sr2_gfx_opt sr2_gfx_opts[SR2_GFX_N] = {
-    {"draw_far", "Scenery draw distance", 500, 100, 1000, 10, "%"},
-    {"course_lod", "Course detail distance", 500, 100, 1000, 10, "%"},
-    {"lod_far", "Car detail distance", 500, 100, 1000, 10, "%"},
-    {"view_far", "Far cars shown up to", 500, 100, 1000, 10, "%"},
+    {"draw_far", "Scenery draw distance", SR2_ENH_DIST, 100, 1000, 10, "%"},
+    {"course_lod", "Course detail distance", SR2_ENH_DIST, 100, 1000, 10, "%"},
+    {"lod_far", "Car detail distance", SR2_ENH_DIST, 100, 1000, 10, "%"},
+    {"view_far", "Far cars shown up to", SR2_ENH_DIST, 100, 1000, 10, "%"},
     {"obj_view", "Increase object view", 1, 0, 1, 1, ""},
     {"msaa", "Antialiasing", 4, 0, 4, 2, "x"},
     {"mipmaps", "Mipmaps", 2, 0, 2, 1, ""},

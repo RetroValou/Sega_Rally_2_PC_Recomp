@@ -102,6 +102,17 @@ given). Scenery past the fog's end stays the fog's colour, flat on the sky (the 
 **Seen by the owner** (2026-11-27, PC at 1000 %, the special course): the far scenery no longer cut,
 the sky (its clouds) as before: « the problem was the sky ».
 
+**`sky_far=2`, the sky at the draw distance** (owner, 2026-11-27: « the sky follows the dynamic %,
+it hides the map's popping and adapts softly »): the domes scaled about the eye by draw_far's
+factor now (the adaptive detail's), their own depth states kept (d3d/detail.c sky_world: the draw's
+world followed by the scale about the eye, taken from the view's inverse). The same pixels as the
+game's sky (a uniform scale about the eye projects to the same place: on the special course
+against `sky_far=1`, 182-184 pixels over 14 shots, each off by one level, at 300 and 1000 %;
+traces/sm1_*, sm2_*); the scenery past k × the dome's radius hidden behind it as the game hides it
+at 100 %. On the special course nothing lies past 3 × 180 units, so the two modes look the same
+there. It hides only what appears past the dome: objects whose own distance is shorter still appear
+in front of it. Not the default (the owner chooses after a look).
+
 ## Check ✅ (2026-11-27)
 
 - `GAMEHLE=check` (build/linux_check_sky): arcade_v2 16 249, SALU 10 775, champ10_1 21 132, the
