@@ -630,6 +630,7 @@ static void dcap_draw_gen(int v, uint32_t prim, uint32_t fvf, uint32_t nv, uint3
  *   laps=1        the work laps inside d3d_draw (work.h, WORK builds: d3d_draw's split by step)
  *   thrash_every=N  the thrash before one draw in N only: those draws (« cold ») timed apart, the
  *                 pass N times quicker (the thrash is the slow part: 256 KB from memory a draw)
+ *   variant=MASK  d3d.c's variants of the drawing (DB_VAR: 1 the prefetch, 2 the state's memo)
  *   warm=MASK     after the thrash, what the coming draw will read touched again, outside the clock:
  *                 1 src/dx6's state (render states, world, the last record's blocks, the viewport's
  *                 and the texture's guest structures, the lit array's), 2 the freeze's slots for
@@ -643,6 +644,7 @@ typedef struct {
     int loops, hash, thrash_kb, gap_us, laps;
     int thrash_every;                           /* the thrash before one draw in N (those draws' times apart) */
     int warm;                                   /* after the thrash, what the next draw reads made warm again (db_warm) */
+    int variant;                                /* d3d.c's DB_VAR bits: the drawing's variants tried */
 } db_pass;
 
 static struct {
@@ -912,6 +914,8 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
     S->frame_us = NULL, S->frame_cap = 0;
     dcap_game = 1, dcap_game_set = 1;
     dcap_hashing = ps->hash;
+    db_variant = (uint32_t)ps->variant;
+    dsm.valid = 0;
 #ifdef SR2_WORK
     sr2_work_laps = (uint32_t)ps->laps;
 #endif
@@ -1038,7 +1042,9 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
         S->laps[k] = sr2_work[WK_D_LITOF_NS + k], sr2_work[WK_D_LITOF_NS + k] = 0;
     sr2_work_laps = 0;
 #endif
-    fprintf(stderr, "[drawbench] %s loop %d: %u frames in %.1f s\n", ps->name, loop, S->frames, (db_now() - t_start) / 1e9);
+    fprintf(stderr, "[drawbench] %s loop %d: %u frames in %.1f s; the state's memo: %u of %u draws\n", ps->name, loop, S->frames,
+            (db_now() - t_start) / 1e9, dsm_hits, dsm_tries);
+    dsm_hits = dsm_tries = 0;
     return ok;
 }
 
@@ -1048,8 +1054,8 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         return;
     qsort(S->frame_us, S->frames, sizeof *S->frame_us, db_cmp_u32);
     const double mean = S->frame_ns_sum / 1e3 / S->frames;
-    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB every %d draws, warm %d, gap %d us, laps %d)\n", ps->name, loop,
-            ps->hash, ps->thrash_kb, ps->thrash_every > 1 ? ps->thrash_every : 1, ps->warm, ps->gap_us, ps->laps);
+    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB every %d draws, warm %d, variant %d, gap %d us, laps %d)\n", ps->name, loop,
+            ps->hash, ps->thrash_kb, ps->thrash_every > 1 ? ps->thrash_every : 1, ps->warm, ps->variant, ps->gap_us, ps->laps);
     fprintf(o, "frames %u, draws %u (%.1f a frame); core 0 in src/dx6 a frame (present's waits apart): mean %.0f us, p50 %u, p90 %u, p99 %u, max %u\n",
             S->frames, S->draws, (double)S->draws / S->frames, mean, S->frame_us[S->frames / 2], S->frame_us[S->frames * 9 / 10],
             S->frame_us[S->frames * 99 / 100], S->frame_us[S->frames - 1]);
@@ -1112,6 +1118,7 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
             else if (sscanf(tok, "laps=%d", &v) == 1) p->laps = v;
             else if (sscanf(tok, "thrash_every=%d", &v) == 1) p->thrash_every = v;
             else if (sscanf(tok, "warm=%d", &v) == 1) p->warm = v;
+            else if (sscanf(tok, "variant=%d", &v) == 1) p->variant = v;
         }
         n++;
     }
@@ -1119,7 +1126,7 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
         fclose(f);
     if (!n) {                                   /* the default plan */
         static const db_pass def[] = {
-            { "check", 1, 1, 0, 0, 0, 0, 0 }, { "base", 2, 0, 0, 0, 0, 0, 0 }, { "cold", 1, 0, 256, 0, 0, 8, 0 },
+            { "check", 1, 1, 0, 0, 0, 0, 0, 0 }, { "base", 2, 0, 0, 0, 0, 0, 0, 0 }, { "cold", 1, 0, 256, 0, 0, 8, 0, 0 },
         };
         n = (int)(sizeof def / sizeof def[0]);
         memcpy(ps, def, sizeof def);

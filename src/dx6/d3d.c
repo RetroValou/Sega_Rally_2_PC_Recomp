@@ -35,6 +35,21 @@
 #if defined(SR2_DRAWCAP) || defined(SR2_DRAWBENCH)
 #include "d3d/drawcap.h"                        /* the draw capture and its replay (study builds) */
 #endif
+/* the draw bench's variants of the drawing (study/vita_drawbench): tried in its build only, each a
+ * bit of its pass's `variant=` (drawcap.c), checked by the jobs' fingerprints; else compiled out */
+#ifdef SR2_DRAWBENCH
+static uint32_t db_variant;
+#define DB_VAR(b) (db_variant & (b))
+#else
+#define DB_VAR(b) 0
+#endif
+enum { DBV_PREFETCH = 1, DBV_STATE_MEMO = 2 };
+#ifdef SR2_DRAWBENCH
+static uint32_t ds_gen = 1;                     /* raised when the render states, the texture or the viewport change */
+#define DS_GEN_BUMP(c) (ds_gen += (c) != 0)
+#else
+#define DS_GEN_BUMP(c) ((void)0)
+#endif
 #ifndef SR2_DRAWCAP
 #define DCAP_HOLD() ((void)0)
 #define DCAP_NOW(...) ((void)0)
@@ -95,6 +110,7 @@ static inline uint64_t dig_mix(uint64_t x)
 #define SK_CHANGE(c) do { if (sk_capturing && (c)) sk_changes++; } while (0)
 static inline void set_tex(uint32_t t)
 {
+    DS_GEN_BUMP(t != cur_tex);
     SK_CHANGE(t != cur_tex);
     st_dig ^= DIG(256, cur_tex) ^ DIG(256, t);
     cur_tex = t;
@@ -197,6 +213,7 @@ void d3d_render_state(uint32_t state, uint32_t value)
     if (state >= 256)
         return;
     SK_CHANGE(rs[state] != value);
+    DS_GEN_BUMP(rs[state] != value);
 #ifdef SR2_FAST_INACCURACY
     st_dig ^= DIG(state, rs[state]) ^ DIG(state, value);
 #endif
@@ -266,6 +283,7 @@ void d3d_get_transform(uint32_t type, float *m)
 void d3d_viewport(uint32_t vp)
 {
     DCAP(DC_VIEWPORT, NULL, 0, 1, vp);
+    DS_GEN_BUMP(vp != cur_vp);
     SK_CHANGE(vp != cur_vp);
 #ifdef SR2_FAST_INACCURACY
     st_dig ^= DIG(257, cur_vp) ^ DIG(257, vp);
@@ -1118,6 +1136,84 @@ drawn:
 
 #include "d3d/vstat.c"
 
+#ifdef SR2_DRAWBENCH
+/* The draw bench's variants (DB_VAR above; study/vita_drawbench). DBV_STATE_MEMO: draw_state and
+ * viewport_of are functions of the render states, the texture's and the viewport's guest words,
+ * the sky layer and the target's size: when none changed since draw_body last made them (ds_gen
+ * and the guest words compared), its job (a static) still holds what they made: nothing to do. */
+static struct {
+    int valid, pre;
+    uint32_t gen, tex, vp, w, h;
+    uint32_t vpw[10], texw[3];
+    int sky;
+} dsm;
+static inline void ds_memo_words(uint32_t *vpw, uint32_t *texw)
+{
+    if (cur_vp)
+        memcpy(vpw, hle_ptr(cur_vp + V_X), 10 * 4);
+    if (cur_tex)
+        texw[0] = MEM32(cur_tex + S_HAL), texw[1] = MEM32(cur_tex + S_CK), texw[2] = MEM32(cur_tex + S_DIRTY);
+}
+static uint32_t dsm_hits, dsm_tries;
+static int ds_memo_hit(int pre)
+{
+    dsm_tries++;
+    if (!dsm.valid || dsm.gen != ds_gen || dsm.tex != cur_tex || dsm.vp != cur_vp || dsm.pre != pre || dsm.sky != sky_layer ||
+        dsm.w != HAL_GFX_W || dsm.h != HAL_GFX_H)
+        return 0;
+    uint32_t vpw[10] = { 0 }, texw[3] = { 0 };
+    ds_memo_words(vpw, texw);
+    if (cur_tex && (texw[2] || !texw[0]))       /* to upload: draw_state does it */
+        return 0;
+    const int hit = !memcmp(vpw, dsm.vpw, sizeof vpw) && !memcmp(texw, dsm.texw, sizeof texw);
+    dsm_hits += (uint32_t)hit;
+    return hit;
+}
+static void ds_memo_keep(int pre)                /* after draw_state: what it was made from */
+{
+    dsm.valid = 1, dsm.pre = pre, dsm.gen = ds_gen, dsm.tex = cur_tex, dsm.vp = cur_vp, dsm.sky = sky_layer;
+    dsm.w = HAL_GFX_W, dsm.h = HAL_GFX_H;
+    memset(dsm.vpw, 0, sizeof dsm.vpw), memset(dsm.texw, 0, sizeof dsm.texw);
+    ds_memo_words(dsm.vpw, dsm.texw);
+}
+
+#ifdef SR2_FAST_INACCURACY
+/* DBV_PREFETCH: the lines a draw reads asked for at once, so that their misses overlap (a
+ * prefetch changes no result) */
+static void draw_prefetch(const draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib, uint32_t stride)
+{
+    for (size_t o = 0; o < offsetof(draw_job, lights) + 64; o += 32)
+        __builtin_prefetch((const uint8_t *)j + o, 1);
+    for (size_t o = 0; o < sizeof rec_sent; o += 32)
+        __builtin_prefetch((const uint8_t *)&rec_sent + o);
+    for (int o = 0; o < 48; o += 8)
+        __builtin_prefetch(&rs[o]);
+    __builtin_prefetch(world), __builtin_prefetch(world + 8), __builtin_prefetch(&dl), __builtin_prefetch(&shint);
+    if (cur_vp)
+        __builtin_prefetch(hle_ptr(cur_vp + V_X)), __builtin_prefetch(hle_ptr(cur_vp + V_X + 32));
+    if (cur_tex)
+        __builtin_prefetch(hle_ptr(cur_tex + S_HAL));
+    if (!fz_tab)
+        return;
+    uint32_t v = verts;
+    if (dl.on && stride == 32 && verts >= dl.lo && verts + vb <= dl.hi)
+        v = dl.src + (verts - dl.lo);
+    __builtin_prefetch(&fz_tab[(v * 2654435761u ^ idx * 40503u ^ vb) & (FZ_TAB - 1)]);
+    __builtin_prefetch(&fz_pg[fz_pg_slot(v >> 12)]), __builtin_prefetch(&fz_mobile[(v >> 12) >> 5]);
+    if (ib)
+        __builtin_prefetch(&fz_pg[fz_pg_slot(idx >> 12)]);
+    __builtin_prefetch(&fz_fade[(v * 2654435761u >> 11) & (FZ_FADE - 1)]);
+    const uint32_t cur = fz_frame & 1, d = fz_seq_frame == fz_frame ? fz_seq_n : 0;
+    if (d + 1 < FZ_SEQ)
+        __builtin_prefetch(&fz_seq[cur][d], 1), __builtin_prefetch(&fz_seq[cur ^ 1][d + 1]);
+}
+#endif
+#else
+#define ds_memo_hit(pre) 0
+#define ds_memo_keep(pre) ((void)0)
+#define draw_prefetch(j, v, vb, i, ib, s) ((void)0)
+#endif
+
 static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t idx, uint32_t ni)
 {
     static draw_job hdr;                        /* filled first: draw_state may make a job of its own */
@@ -1143,6 +1239,10 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         once("vertices with a normal and a colour: the colour used, not lit");
     size_t vbytes = (size_t)nv * stride, ibytes = idx ? (size_t)ni * 2 : 0;
     draw_job *j = &hdr;
+#ifdef SR2_FAST_INACCURACY
+    if (DB_VAR(DBV_PREFETCH))
+        draw_prefetch(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes, stride);
+#endif
     j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = idx ? ni : 0, j->stride = stride, j->pos = pos;
     j->has_idx = idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
     j->gen = NULL;
@@ -1151,7 +1251,9 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     WORK_LAP(WK_D_LITOF_NS, tw);
     PHASE(WK_PH_D_REC);
     float minz, maxz;
-    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
+    const int memo = DB_VAR(DBV_STATE_MEMO) && ds_memo_hit(pos == 0x4);
+    if (!memo)
+        viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     memcpy(j->world, world, sizeof world);
 #ifdef SR2_FAST_INACCURACY
     sky_world(j->world);                        /* sky_far=2: the sky at the draw distance (d3d/detail.c) */
@@ -1170,10 +1272,12 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             WORK_ADD(WK_TEX_CHANGES, 1), last_tex = cur_tex;
     }
 #endif
-    {
+    if (!memo) {
         hal_draw_state ds_;
         draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);   /* uploads the texture if it changed */
         memcpy(j->s_core, &ds_, DS_CORE);
+        if (DB_VAR(DBV_STATE_MEMO))
+            ds_memo_keep(pos == 0x4);
     }
     WORK_LAP(WK_D_STATE_NS, tw);
     PHASE(WK_PH_D_FZ);
