@@ -190,3 +190,47 @@ Picture and timing only, nothing of the game's state (rules « Enhancements »):
 4. B after A, if the walk still shows in the hot probe.
 5. TODO.md « NEXT — the draw bench » points 1-2 (naming the misses, the frozen draw's short path)
    stay useful for the draws A does not take (cars, lit, faded), whose count A does not change.
+
+## 7. What the plan gave (2026-11-28, same day; owner: « exécute ton plan », A then B, A and B in fast builds only)
+
+**Step 1, the batches a baked course would draw** ✅ (study build SCENETAG=1, src/dx6/d3d/scenetag.c « [stag]
+batches »: each item of 0x46cfc0 carries the tree root 0x47c050 collected it from, scene.c / objects.c;
+per frame the frozen unlit draws, their sections, section × state pairs and states; traces/sb_*):
+
+| a frame (the heaviest tenth) | items frozen unlit | sections | section × state | states | bucket 0 frozen unlit (states) | lit or not frozen | other draws |
+|---|--:|--:|--:|--:|--:|--:|--:|
+| the special course 150 % | 174.8 | 36.3 | 48.5 | 15.5 | 0 | 102.2 | 39.4 |
+| the special course 100 % | 95.1 | 23.9 | 33.3 | 13.0 | 0 | 60.3 | 47.3 |
+| champ10_1 | 62.8 | 15.1 | 25.1 | 14.8 | 0 | 47.1 | 111.3 |
+| arcade_v2 | 54.9 | 13.0 | 21.2 | 12.7 | 33.6 (1.2) | 9.0 | 137.8 |
+
+So the frozen unlit scenery of a heavy frame is ~15 draw states whatever its count: in Enhanced it is
+most of the draws, in Classic a third (the cars, the crowd, the town's objects are the rest).
+(The `scene_skip` measure of §3.4 was not made: owner.)
+
+**C1, the textures at the race's start** ✅ (SR2_TEX_LOG, src/dx6/d3d/surfaces.c; arcade, traces/tx_arcade):
+the race's first two presents send 75 textures, all **new** (25 written and drawn in the same frame, 50
+sent at the present after their first write); none was written in the 100 frames before. The game makes
+them at the race's start: they cannot be sent during the loading screen. What is left is their cost on
+core 1 (the 16-bit to RGBA conversion, the upload): to time on the console before moving the conversion.
+**C2** was already done: `fz_keep_on_swap` (2026-11-25) keeps the freeze when a texture comes or goes
+in the same course.
+
+**A, built** (option `course_bake`, 0 by default, fast builds only): two parts, both exact by construction.
+1. `scene_skip` (2026-11-23, exact on the PC): an unlit or lit frozen item's mesh_draw and d3d_draw not
+   run, its kept draws sent from its record.
+2. `run_vbo` (new, platform/gl/gfx_gl/static.c `run_cached`): on the render thread, a merged run of
+   small frozen meshes (under static_min, drawn as client arrays until now) whose list of (id, version)
+   came 3 frames in a row is kept in two GPU buffers and drawn from them: no index rebasing, no
+   vitaGL copy of the client arrays (~3.5 µs a KB on core 1). Given up after 120 frames unused; 16 MB at
+   most. The same triangles in the same order with the same state.
+The per-section version proposed in §3 was not built: the skip's checks touch ~5 lines a draw against
+d3d_draw's ~100, and the render thread's sort by texture already merges the sections' draws by state
+(the ~15 states above), which is what one command a section would have given.
+Checked ✅: `course_bake=1` probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots = cn_*,
+gate 1 24/24, the special course at 150 % = the build without it (traces/cb_*, cbb_sp150); `run_vbo=1`
+alone arcade, arcade_v2, champ10_1 = cn_* (traces/rv_*). Runs drawn from buffers (PC): arcade_v2 86 982
+of 117 873 merged runs (74 %), 5 907 made, 2.5 MB at most alive; the special course at 150 % 24 576
+drawn, 3 388 made, 8 581 given up, 4.6 MB (more churn: the camera crosses more sections).
+**Not measured on the console**: the bench to run is the special course's enhanced bench with
+options.txt `course_bake=1` against `course_bake=0` (traces equal expected), then the hot probe.

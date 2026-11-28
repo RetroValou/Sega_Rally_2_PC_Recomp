@@ -268,7 +268,9 @@ static inline uint64_t hal_now_us_ns(void)   /* the study's clock (ns) */
 static int sk_on(void)
 {
     if (sk.mode < 0) {
-        sk.mode = hal_option("scene_skip", 0) != 0;
+        /* `course_bake` (2026-11-28, study/draw-chain-review.md « A »): the skip and the render thread's
+         * merged runs in GPU buffers (run_vbo) together; each can still be set apart */
+        sk.mode = hal_option("scene_skip", hal_option("course_bake", 0)) != 0;
         sk.stat = hal_option("scene_lit_stat", 0) != 0;
         sr2_lit_study = sk.stat;
         sr2_skip_lit = hal_option("scene_skip_lit", 1) != 0;
@@ -451,6 +453,12 @@ static int hle_46cfc0(void)
     for (;;) {
         /* the registers as the callees left them (ebx, esi, edi, ebp: kept by them) */
         const uint32_t edi = g_edi, esi = MEM32(g_ebx), item_c = MEM32(esi + 0xC), ebp = g_ebx + 4;
+#ifdef SR2_SCENETAG
+        {                                       /* the item's section (scene.c's study table) */
+            const uint32_t ix = (g_ebx - 0x54E2C0u) / 0x14u;
+            sr2_scene_sec = g_ebx >= 0x54E2C0u && ix < 4096u ? sr2_st_entry_root[ix] : 0;
+        }
+#endif
         g_ebx += 0x14;
         g_esi = esi, g_ebp = ebp, g_eax = item_c;
         int special = 0;

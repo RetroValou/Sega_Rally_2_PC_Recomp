@@ -87,8 +87,20 @@ static void tex_job(const void *data)
     hal_gfx_texture(j->id, (int)w, (int)h, rgba);
 }
 
+/* SR2_TEX_LOG (a study, 2026-11-28: which textures the race's first frames send, study/draw-chain-review.md
+ * §5): each upload's present count, how it was sent (at the present after its first write, or at a
+ * draw), whether the surface had been sent before, its size. Nothing else changes. */
+static int tex_log = -1, tex_via_present;
+static uint32_t tex_presents;
+
 static int upload(uint32_t s)
 {
+    if (tex_log < 0)
+        tex_log = getenv("SR2_TEX_LOG") != NULL;
+    if (tex_log)
+        fprintf(stderr, "[tex] present %u %s %s %ux%u bpp %u surf 0x%x\n", tex_presents,
+                tex_via_present ? "at-present" : "at-draw", MEM32(s + S_HAL) ? "again" : "new",
+                MEM32(s + S_W), MEM32(s + S_H), MEM32(s + S_BPP), s);
     uint32_t w = MEM32(s + S_W), h = MEM32(s + S_H), bpp = MEM32(s + S_BPP), pitch = MEM32(s + S_PITCH);
     const uint8_t *mem = (const uint8_t *)hle_ptr(MEM32(s + S_MEM));
     if (!w || !h || w > 2048 || h > 2048 || !mem || (bpp != 2 && bpp != 4))
@@ -153,11 +165,14 @@ static void pending_drop(uint32_t s)
 
 static void pending_send(void)
 {
+    tex_presents++;
+    tex_via_present = 1;
     for (int i = 0; i < npending; i++) {
         uint32_t s = pending[i];
         if (!MEM32(s + S_HAL) && MEM32(s + S_DIRTY))
             upload(s);
     }
+    tex_via_present = 0;
     npending = 0;
 }
 

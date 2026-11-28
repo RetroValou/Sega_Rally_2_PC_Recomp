@@ -151,16 +151,14 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 ## NEXT — the draw chain seen from a distance (owner, 2026-11-28; study/draw-chain-review.md)
 
 A study, no code yet; the rendering parts wait for the owner's yes. In order:
-1. Two cheap measurements: `scene_skip=0` against `scene_skip=1` (unlit) in the same diagnostics
-   package (never done: run107 is another package); in traces/dcap_mid, the frozen draws counted by
-   section, draws and textures a section (how many batches a baked course would draw).
-2. The loading spikes, exact: the race's textures uploaded at their Unlock during the loading frames
-   (start + 2); a texture released mid-race clearing only the frozen copies drawn with it.
-3. Proposal A, a native retained course (sections baked once in GPU buffers, one command a visible
-   section, the items' write set left as the last item leaves it, the lamps' choice kept per item):
-   first in the draw bench as a DB_VAR variant (picture checked by shots, not `hash=1`), then in the game.
-4. Proposal B, a visible set by section made once (the walk's search replaced for the picture only;
-   buckets 4-6 keep the game's walk): after A.
+1. ~~The batches counted~~ done 2026-11-28 (study/draw-chain-review.md §7: ~15 draw states for the
+   frozen unlit scenery of a heavy frame; the scene_skip measure not made, owner).
+2. ~~The loading spikes~~ C1 measured: the race's 75 first textures are new at the start (the game makes
+   them then): left, their core-1 cost to time on the console; C2 was already fz_keep_on_swap.
+3. **A built** (`course_bake`, 0 by default: scene_skip + run_vbo; exact, PC = cn_*). **Next: the
+   console** (the special course's enhanced bench, course_bake=1 against 0, then the hot probe), then
+   the owner's default.
+4. Proposal B, a visible set by section made once: next (owner, 2026-11-28: after A).
 
 ## NEXT — the draw bench (owner, 2026-11-27 night: d3d_draw reopened, « de très nombreux tests avant de faire quoi que ce soit »)
 

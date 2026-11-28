@@ -9,6 +9,129 @@
 #define ST_TAGS 17
 uint32_t sr2_scene_tag, sr2_scene_vt;
 
+/* The batches a baked course would draw (2026-11-28, study/draw-chain-review.md §3.1): per frame,
+ * the frozen unlit draws of 0x46cfc0's items (tag 1) and of bucket 0 (tag 2), the items' sections
+ * (the tree root 0x47c050 collected them from: one section at one level of detail), the pairs
+ * section x draw state, and the draw states (the hal_draw_state core: texture, blending, depth,
+ * fog...). Written at the exit: « [stag] batches ». */
+uint32_t sr2_st_entry_root[4096], sr2_scene_sec;
+enum { SB_SET = 1024, SB_FRAMES = 1u << 17 };
+typedef struct { uint16_t d1, d2, sec1, pair1, st1, st2, st12, lit12, other; } sb_frame;
+static sb_frame *sb_fr;
+static uint32_t sb_n, sb_cur = 0xFFFFFFFFu;
+static uint32_t sb_sec[SB_SET], sb_pair[SB_SET], sb_st1[SB_SET], sb_st2[SB_SET], sb_st12[SB_SET];
+static sb_frame sb_now;
+static void sb_print(void);
+
+static int sb_put(uint32_t *set, uint32_t key)  /* 1 when the key is new this frame (keys are never 0) */
+{
+    key |= 1u;
+    uint32_t k = (key * 2654435761u) & (SB_SET - 1);
+    for (uint32_t p = 0; p < SB_SET; p++, k = (k + 1) & (SB_SET - 1)) {
+        if (set[k] == key)
+            return 0;
+        if (!set[k])
+            return set[k] = key, 1;
+    }
+    return 0;
+}
+
+static uint32_t sb_hash(const void *v, size_t n)
+{
+    const uint8_t *b = v;
+    uint32_t h = 2166136261u;
+    for (size_t i = 0; i < n; i++)
+        h = (h ^ b[i]) * 16777619u;
+    return h;
+}
+
+static void sb_flush(void)
+{
+    if (sb_cur != 0xFFFFFFFFu && (sb_now.d1 || sb_now.d2)) {
+        if (!sb_fr)
+            sb_fr = calloc(SB_FRAMES, sizeof *sb_fr);
+        if (sb_fr && sb_n < (uint32_t)SB_FRAMES) {
+            sb_fr[sb_n++] = sb_now;
+            if (!(sb_n & 1023))                 /* a run may end by a quit: no exit report */
+                sb_print();
+        }
+    }
+    memset(&sb_now, 0, sizeof sb_now);
+    memset(sb_sec, 0, sizeof sb_sec), memset(sb_pair, 0, sizeof sb_pair);
+    memset(sb_st1, 0, sizeof sb_st1), memset(sb_st2, 0, sizeof sb_st2), memset(sb_st12, 0, sizeof sb_st12);
+}
+
+static void sb_count(const draw_job *j, uint32_t t, int lit, int why, uint32_t frame)
+{
+    if (frame != sb_cur)
+        sb_flush(), sb_cur = frame;
+    if (t != 1 && t != 2) {
+        sb_now.other++;
+        return;
+    }
+    if (lit || why != STW_FROZEN) {
+        sb_now.lit12++;
+        return;
+    }
+    const uint32_t st = sb_hash(j->s_core, sizeof j->s_core);
+    if (t == 1) {
+        sb_now.d1++;
+        sb_now.sec1 += sb_put(sb_sec, sr2_scene_sec);
+        sb_now.pair1 += sb_put(sb_pair, sr2_scene_sec * 0x9E3779B1u ^ st);
+        sb_now.st1 += sb_put(sb_st1, st);
+    } else {
+        sb_now.d2++;
+        sb_now.st2 += sb_put(sb_st2, st);
+    }
+    sb_now.st12 += sb_put(sb_st12, st);
+}
+
+static int sb_cmp(const void *a, const void *b)
+{
+    const uint32_t x = *(const uint32_t *)a, y = *(const uint32_t *)b;
+    return x < y ? -1 : x > y;
+}
+
+static void sb_report(void)
+{
+    sb_flush();
+    sb_print();
+}
+
+static void sb_print(void)
+{
+    if (!sb_n)
+        return;
+    /* the heavy frames: the top tenth by all draws counted here */
+    uint32_t *tot = malloc(sb_n * sizeof *tot);
+    if (!tot)
+        return;
+    for (uint32_t i = 0; i < sb_n; i++)
+        tot[i] = sb_fr[i].d1 + sb_fr[i].d2 + sb_fr[i].lit12 + sb_fr[i].other;
+    qsort(tot, sb_n, sizeof *tot, sb_cmp);
+    const uint32_t cut = tot[sb_n * 9 / 10];
+    free(tot);
+    for (int heavy = 0; heavy < 2; heavy++) {
+        double s[9] = {0};
+        uint32_t n = 0;
+        for (uint32_t i = 0; i < sb_n; i++) {
+            const sb_frame *f = &sb_fr[i];
+            if (heavy && (uint32_t)(f->d1 + f->d2 + f->lit12 + f->other) < cut)
+                continue;
+            n++;
+            s[0] += f->d1, s[1] += f->d2, s[2] += f->sec1, s[3] += f->pair1, s[4] += f->st1;
+            s[5] += f->st2, s[6] += f->st12, s[7] += f->lit12, s[8] += f->other;
+        }
+        if (!n)
+            continue;
+        fprintf(stderr, "[stag] batches %s: %u frames; a frame: items frozen unlit %.1f in %.1f sections, "
+                "%.1f section x state pairs, %.1f states; bucket 0 frozen unlit %.1f, %.1f states; "
+                "both %.1f states; items and bucket 0 lit or not frozen %.1f; other draws %.1f\n",
+                heavy ? "heavy (top tenth)" : "all", n, s[0] / n, s[2] / n, s[3] / n, s[4] / n, s[1] / n,
+                s[5] / n, s[6] / n, s[7] / n, s[8] / n);
+    }
+}
+
 static const char *const st_why_name[STW_N] = {
     "off", "nostatic", "banned", "noslot", "mobile", "full", "dirty", "frozen", "litchg", "prob", "new", "idsover",
 };
@@ -49,6 +172,7 @@ static void st_atexit(void)
 {
     st_tally_meshes();
     st_report(1);
+    sb_report();
 }
 
 static void st_count(const draw_job *j, int why, fz_ent *e, uint32_t vb)
@@ -58,6 +182,7 @@ static void st_count(const draw_job *j, int why, fz_ent *e, uint32_t vb)
         reg = 1, atexit(st_atexit);
     const uint32_t t = sr2_scene_tag < ST_TAGS ? sr2_scene_tag : 0;
     const int lit = j->light != 0;
+    sb_count(j, t, lit, why, fz_frame);
     for (int w = 0; w < 2; w++)
         st_draws[w][t][lit][why]++, st_bytes[w][t][lit][why] += vb;
     if (e) {

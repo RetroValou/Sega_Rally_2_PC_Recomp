@@ -17,7 +17,12 @@ typedef struct {
     int prim, nv, ni, order;
     size_t v, i;                        /* the vertices in held_v, the indices in held_i */
     GLuint vb, ib;                      /* a static draw's GPU buffers instead (static.c), never merged */
+    int fid;                            /* a small frozen mesh drawn as client arrays: its id and version (static.c), else 0 */
+    uint32_t fver;
 } held_draw;
+static int pend_fid;                    /* gfxgl_draw_static's small mesh, for the gfxgl_draw that follows it */
+static uint32_t pend_fver;
+static int run_cached(int k, int e, int nv, int ni);   /* static.c: a merged run from its GPU buffers */
 static held_draw held[HELD_MAX];
 static int n_held;
 static hal_vertex *held_v;
@@ -143,6 +148,10 @@ static void flush_held(void)
                 nv += held[e].nv, ni += held[e].ni ? held[e].ni : held[e].nv;
                 e++;
             }
+        if (e - k >= 2 && run_cached(k, e, nv, ni)) {
+            k = e;
+            continue;
+        }
         if (e - k >= 2 && draw_joined(k, e, nv, ni)) {
             k = e;
             continue;
@@ -170,6 +179,9 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     draw_guard("in", s, prim, v, nv, idx, ni);
+    const int fid = pend_fid;               /* a small frozen mesh's identity, from the call just before */
+    const uint32_t fver = pend_fver;
+    pend_fid = 0;
     const int own = v && v == own_space;    /* written by d3d.c straight into held_v (held_space) */
     own_space = NULL;
     /* an opaque draw lit by the GPU (cars, crowd: its lighting is d3d.c's one static
@@ -197,6 +209,7 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
     h->vb = h->ib = 0;
+    h->fid = fid, h->fver = fver;
     h->i = used_i;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);

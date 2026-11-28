@@ -21,6 +21,8 @@ static unsigned long bed0_over;
 extern uint32_t sr2_scene_tag, sr2_scene_vt;   /* also the bench's draws by tag (src/hal/work.h WK_DR_*) */
 #ifdef SR2_SCENETAG
 extern void sr2_st_bucket_frame(uint32_t b, uint32_t hash, uint32_t pieces, uint32_t drawn);
+extern uint32_t sr2_st_entry_root[4096], sr2_scene_sec;
+static uint32_t st_root_now;
 #endif
 #define ST_TAG(t) (sr2_scene_tag = (t))
 #define ST_VT(v) (sr2_scene_vt = (v))
@@ -417,6 +419,10 @@ static void hle_47c050_at(uint32_t E)
                     hle_touch(0x54E2C0u + 4u * g_edx, 4);
                     hle_touch(0x5530F8u, 4);
                     MEM32(0x54E2C0u + 4u * g_edx) = edi;
+#ifdef SR2_SCENETAG
+                    if (g_eax < 4096u)          /* the section's tree each entry came from (study) */
+                        sr2_st_entry_root[g_eax] = st_root_now;
+#endif
                     g_eax += 1;
                     MEM32(0x5530F8u) = g_eax;
                 }
@@ -444,6 +450,9 @@ static int hle_47c050(void)
 {
     if (MEM32(g_esp) != RECOMP_RETADDR)
         return 0;
+#ifdef SR2_SCENETAG
+    st_root_now = MEM32(g_esp + 4);             /* the tree's root: one section at one level of detail */
+#endif
     hle_47c050_at(g_esp);
     return 1;
 }
