@@ -158,7 +158,13 @@ A study, no code yet; the rendering parts wait for the owner's yes. In order:
 3. **A built** (`course_bake`, 0 by default: scene_skip + run_vbo; exact, PC = cn_*). **Next: the
    console** (the special course's enhanced bench, course_bake=1 against 0, then the hot probe), then
    the owner's default.
-4. Proposal B, a visible set by section made once: next (owner, 2026-11-28: after A).
+4. **B built** (`draw_far_scan`, 1 by default in fast builds, draw_far not 100 % only): the game's walk at
+   its depth and zones, then a scan of the sections it left (secwalk.md « B »). PC: 100 % = cn_*, 1000 %
+   the same shots as the wide walk until the RNG parts (accepted). Next: the console (its cost against
+   `draw_far_scan=0`, Enhanced at 150 %+ on arcade's path).
+5. **Owner's question (2026-11-28): « geler la carte par défaut »** — the whole item loop skipped for
+   the frozen unlit scenery (one command a frame), then the walk itself: proposed after the console's
+   course_bake bench (study/draw-chain-review.md §7).
 
 ## NEXT — the draw bench (owner, 2026-11-27 night: d3d_draw reopened, « de très nombreux tests avant de faire quoi que ce soit »)
 

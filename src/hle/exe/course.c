@@ -533,6 +533,31 @@ static void sw_wide_begin(int on, uint32_t scene)
 #endif
 }
 
+/* B (2026-11-28, owner; study/draw-chain-review.md « B »; fast builds, never in check builds; option
+ * `draw_far_scan`, 1 by default, 0 the wide walk of 2026-11-25): with draw_far not 100 %, 0x47bb00 walks
+ * the section graph with the game's depth and the game's zones, and then every section it did not
+ * reach, in the wider zones and within draw_far's distance of the camera, goes through the walk's
+ * own body once (its sphere test, its level of detail, its models and buckets, buckets 4-6 among
+ * them: the RNG may part, owner: « ne te prends pas trop la tête sur la RNG »), its children not
+ * walked: secwalk.c sw_scan. What is drawn no longer depends on the walk's path or depth. */
+static int scan_now;
+static uint32_t scan_mask, scan_point;
+static void sw_scan(uint32_t scene, uint32_t mask, uint32_t point);
+static int scan_on(void)
+{
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    static int on = -1;
+    if (on < 0) {
+        on = hal_option("draw_far_scan", 1) != 0;
+        fprintf(stderr, "[hle] draw_far: the sections past the game's walk %s\n",
+                on ? "added by a scan of the course (draw_far_scan)" : "reached by the wide walk (draw_far_scan=0)");
+    }
+    return on && d3d_far_on();
+#else
+    return 0;
+#endif
+}
+
 static int hle_47bdb0(void)
 {
     const uint32_t E = g_esp;
@@ -645,7 +670,11 @@ static int hle_47bdb0(void)
     {
         const uint32_t zk = MEM32(g_esp), zp = MEM32(g_esp + 4);   /* k and the point, as pushed */
         call_atn(g_esp, 0x00485210u, sub_00485210);
+        const uint32_t game_mask = g_eax;
         g_eax = course_zone_mask_wide(zk, zp, g_eax);                /* draw_far: the zones nearby too */
+        scan_mask = g_eax, scan_point = zp;
+        if (scan_on())                          /* B: the walk keeps the game's zones, the scan takes the rest */
+            g_eax = game_mask;
     }
     g_ecx = MEM32(g_esi + 0x20);
     rf_push(g_eax);
@@ -660,9 +689,10 @@ static int hle_47bdb0(void)
 #else
         const float k = 1.0f;
 #endif
-        if (k != 1.0f)
+        scan_now = k != 1.0f && scan_on();
+        if (k != 1.0f && !scan_now)
             g_eax = (uint32_t)ceilf((float)g_eax * k);
-        sw_wide_begin(k != 1.0f, g_esi);        /* the walk by the longest path (secwalk.c) */
+        sw_wide_begin(k != 1.0f && !scan_now, g_esi);   /* the walk by the longest path (secwalk.c) */
     }
     flags_add(g_ecx, g_edi);
     g_ecx += g_edi;
@@ -672,6 +702,10 @@ static int hle_47bdb0(void)
     RECOMP_CALL_SITE(0x0047BEBFu);
     call_atn(g_esp, 0x0047BB00u, sub_0047BB00);
     sw_wide = 0;
+    if (scan_now) {                             /* B: the sections the game's walk left, within draw_far */
+        scan_now = 0;
+        sw_scan(g_esi, scan_mask, scan_point);
+    }
     g_edi = rf_pop();
     g_ebp = rf_pop();
     g_ebx = rf_pop();

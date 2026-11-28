@@ -41,6 +41,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, B: `draw_far_scan`** (1 by default, fast builds, draw_far not 100 %): 0x47bb00 at the game's
+  depth and zones, then secwalk.c sw_scan sends every section it left (wider zones, within draw_far)
+  through the walk's body once, buckets 4-6 included (secwalk.md « B »). PC: 100 % = cn_*; 1000 % shots
+  equal to the wide walk until the RNG parts (arcade 1829, champ10_1 12552; owner accepts). Not on the
+  card (sr2_diag_enh 4ae52e78 was built before it). **On the card (2026-11-28)**: sr2_diag_enh.vpk
+  4ae52e78 (09b53a2: 0x485210, course_bake), options.txt `course_bake=1` appended (the old one in
+  traces/vita_card_2026-11-28/options_before.txt): bench it, then course_bake=0.
 - **2026-11-28, A: `course_bake`** (owner: « exécute ton plan », fast builds only; study/draw-chain-review.md
   §7): scene_skip plus `run_vbo`, the render thread's merged runs of small frozen meshes kept in GPU
   buffers once the same list of (id, version) came 3 frames in a row (platform/gl/gfx_gl/static.c

@@ -74,3 +74,24 @@ children again, work and no picture). Over champ10_1 at 1000 % the shots every 5
 equal with draw_far_walk 1 and 0 until the states part (step 13500; traces/fog_f1000,
 fog_f1000g), and the build with that fix gives the same trace and shots as the first
 (traces/fog_f17_1000). At 100 % the wide walk is off: fast traces and shots = cn_* (traces/f17_* on probe, menus, arcade, arcade_v2, SALU, champ10_1; gate 1 24/24).
+
+## B: the scan past the game's walk (2026-11-28, owner; option `draw_far_scan`, 1 by default)
+
+Fast builds, never in check builds, only when draw_far is not 100 % (study/draw-chain-review.md « B »).
+0x47bdb0's shim (course.c) gives 0x47bb00 the game's depth and the game's zones (not the depth times
+draw_far, not the wider mask, no wide walk); then secwalk.c `sw_scan` takes every section of the
+scene the walk left unmarked, in the wider zones, whose sphere may come within MGameGL's far times
+draw_far's factor (1.5 times that on the eye's distance, the device's test being on the view depth),
+through the walk's own body with depth 1 and no children (`sw_nochild`): its sphere test, its level
+of detail, its models (0x47c050) and its buckets, 4-6 among them. What is drawn no longer depends on
+the walk's path or depth. The registers, flags and x87 window are put back as the walk left them.
+`draw_far_scan=0` is the wide walk above.
+
+Measured ✅ (PC, fast build linux_fast_scan; traces/bs_*, bs0_*): at 100 % arcade and champ10_1 traces
+and shots = cn_*. At 1000 % against the wide walk: the RNG parts (arcade step 1829, champ10_1 step
+12552: the buckets' pieces queued in another order; accepted, owner: « ne te prends pas trop la tête
+sur la RNG »); every shot before that is identical (champ10_1 3 of 3), so the scan draws what the wide
+walk drew. The special course takes 0x47b8b0 (a linear pass already): the scan does not run there
+(its shots equal). At 1000 % no section in the zones is past the distance test (arcade 776 838 of
+776 838 sections tested over 12 288 frames: ~63 a frame). Its speed against the wide walk: not
+measured (the console).

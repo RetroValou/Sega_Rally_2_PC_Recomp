@@ -56,6 +56,7 @@ static inline int32_t sw_index(uint32_t S)
 }
 
 static void sw_walk(wf_regs *r);
+static int sw_nochild;                          /* sw_scan: a section's body only, its children not walked */
 
 /* exe:0x47bb00 (ecx the scene; section, depth, mask) ret 0xc */
 static int hle_47bb00(void)
@@ -306,6 +307,10 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
         r->ebp = MEM32(r->esp + 0x18);
     }
 children:
+    if (sw_nochild) {
+        hle_flags_test(0);
+        goto out;
+    }
     /* its children (+0x10, +0xc of them) marked 1 (low two bits of +0x14) walked one level down */
     r->eax = MEM32(S + 0xC);
     r->esi = 0;
@@ -339,4 +344,47 @@ children:
 out:
     r->edi = MEM32(r->esp), r->esi = MEM32(r->esp + 4), r->ebp = MEM32(r->esp + 8), r->ebx = MEM32(r->esp + 0xC);
     r->esp += 0x10 + 4 + 0xC;
+}
+
+/* B (course.c scan_on): after the game's walk, each section of the scene (+0x18 of them, 0x60 bytes
+ * from +0x20) not marked seen (+0x14 bit 1), in the zones of `mask`, whose sphere (centre +0x18,
+ * radius +0x24) may come within MGameGL's far times draw_far's factor of the camera point (1.5 times
+ * that on the eye's distance: the device's test is on the view depth, which is shorter to the side),
+ * goes through the walk's body with depth 1 and no children. The registers, the flags and the x87
+ * window are put back as the game's walk left them; the stack below esp is the walk's scratch. */
+static void sw_scan(uint32_t T, uint32_t mask, uint32_t point)
+{
+    const uint32_t n = MEM32(T + 0x18), base = MEM32(T + 0x20);
+    if (!n || n > (1u << 20) || !point)
+        return;
+    const uint32_t eax0 = g_eax, ecx0 = g_ecx, edx0 = g_edx;
+    const uint32_t fk = g_flag_k, fa = g_flag_a, fb = g_flag_b, fc = g_flag_cf;
+    const double px = hle_f(point), py = hle_f(point + 4), pz = hle_f(point + 8);
+    const uint32_t glb = sp_gl_base();          /* MGameGL's far (sprites.c); another device: no distance cut */
+    const double far = glb ? (double)hle_f32(glb + 0x128E4u) * (double)d3d_far_factor() * 1.5 : 1e30;
+    const uint32_t sp = g_esp;
+    static unsigned long scanned, added;
+    sw_nochild = 1;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t S = base + 0x60u * i, f = MEM32(S + 0x14);
+        if ((f & 2) || !(f & mask))
+            continue;
+        const double dx = hle_f(S + 0x18) - px, dy = hle_f(S + 0x1C) - py, dz = hle_f(S + 0x20) - pz;
+        const double lim = far + hle_f(S + 0x24);
+        scanned++;
+        if (dx * dx + dy * dy + dz * dz > lim * lim)
+            continue;
+        added++;
+        MEM32(sp - 4) = mask, MEM32(sp - 8) = 1, MEM32(sp - 0xC) = S, MEM32(sp - 0x10) = RECOMP_RETADDR;
+        g_esp = sp - 0x10;
+        g_ecx = T;
+        hle_47bb00();                           /* ret 0xc: esp back to sp */
+        g_esp = sp;
+    }
+    sw_nochild = 0;
+    g_eax = eax0, g_ecx = ecx0, g_edx = edx0;
+    g_flag_k = fk, g_flag_a = fa, g_flag_b = fb, g_flag_cf = fc;
+    static unsigned long frames;
+    if (!(++frames & 4095))
+        fprintf(stderr, "[hle] draw_far_scan: %lu frames, sections past the walk %lu in the zones, %lu tested\n", frames, scanned, added);
 }
