@@ -252,3 +252,31 @@ as a group, not per draw:
 - an item failing three times not captured for 64 frames.
 Console (the special course at 150 %, traces equal): **11.22 against 11.47 ms a frame, the frames over
 16.67 ms 3.8 against 6.2 %, the finish 18.6 against 44.8 %** (§4z10). `course_bake` is now this cache alone.
+
+## 9. The data the draw path touches, and what could be smaller (2026-11-28, owner: « peut-on diminuer des parties ou des tailles de données pour que le cache profite »)
+
+Sizes from the PC build's debug information (gdb ptype/o, nm -S; the Vita's pointers are 4 bytes, so a
+few structures are 4-8 bytes smaller there). What costs, from §4z7-§4z9 and §4z10: a draw touches ~100
+distinct cache lines; an L1 miss that hits the L2 ~50 ns, one that goes to memory ~140 ns (64 KB against
+1 MB thrash in run 2). **A table's size matters little; the number of distinct lines a draw touches
+does**: a draw reads one line of fz_tab whether the table is 1 or 3 MB, and a frame's ~200 draws touch
+~200 lines of it either way.
+
+| what | size | touched | what could change | gain 🔶 |
+|---|---|---|---|---|
+| render thread `held` (batch.c), one held draw | 216 B (hal_draw_state 168 inside), 2 048 of them, 442 KB | every opaque draw copied in, then **qsort moves the whole structs** by texture | sort an array of 8-byte keys (texture, order) and draw through it: the same order, exact | core 1 ~0.1-0.3 ms; less L2 traffic for core 0 |
+| scene_cache's record (objects.c sc_rec) | ~316 B: the study's `w[23]` (92 B) and 4 inline draws of 40 B | ~105 items a frame | the study words out of the record; the draws' check-only fields (vb, ib, entry) apart; one draw inline: ~64-80 B | ~3 lines an item, ~0.03-0.05 ms |
+| fz_decide per frozen draw not cached | fz_tab 48 B entry, fz_seq, fz_mobile bitmap, fz_pg (2-4 lines), fz_fade, fz_dirty | ~95 draws a frame (lit, cars, pieces) | a stamp in the entry: when fz_gen and the render thread's marks have not moved since its last decision, skip the mobile, pages and fade lookups (the cache's own idea, inside fz_decide) | ~5 lines a draw, ~0.04-0.08 ms |
+| fz_tab entry | 48 B (`h` 8 B is the lit probation hash, `last`, `seen`, `pg`) | 1 line a draw | 32 B (h and seen apart): two entries a line | little (one line a draw either way) |
+| draw_job (the job's static header) | 1 832 B, of it the lightset 1 592 | the same static every draw: warm | nothing to gain: it stays in L1 | — |
+| converted vertex (hal_vertex) | 32 B (x y z w, diffuse, specular, u v) | core 1 copies each frozen mesh's into `held_v`, vitaGL copies it again | a 24-byte form without w and specular for the 3D unlit draws (a second attribute layout) | core 1's copies −25 % (~67 KB a frame) |
+
+**The larger levers are still whole chains skipped, not smaller records**: the compact cache's −0.25
+ms a frame (−0.5 in the dense parts) came from not running mesh_draw and d3d_draw at all. What is left
+on the special course (run13's own times, a frame): d3d_draw 2.86 ms for ~200 draws (~95 of them not in
+the cache: lit items, cars, the buckets' pieces), MGameGL's sphere tests 0x10003e30 0.57, the scene list
+0x452570 0.45 (1.13 with its calls), mesh_draw 0.9, 0x47bed0 0.25, 0x47b8b0 0.15 (0.56 with its calls).
+In order of size: (1) **the lit items in the compact cache** (102 draws a heavy frame at night are lit
+or not frozen; the lit replay of 2026-11-24 was exact on the PC: lit_prep and the snapshot made again);
+(2) **the sections' exact pre-test** in 0x47b8b0 and B's scan; (3) the held sort by keys; (4) the
+records and fz_decide's stamp.
