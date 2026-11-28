@@ -41,6 +41,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28 night, 4a on the console** (performance-facts §4z12): 12.51 → 12.14 ms a frame but slow frames 7.9 → 8.2 % (the fades' frames: the cache's bookkeeping for nothing); since, the cache turns itself off when futile (PC exact, traces/cne_*). To measure again.
 - **2026-11-28 night, 4a: `course_native`** (with `scene_cache=1`; fast builds, 0 by default; TODO « 4, the design »):
   a course node with a valid unlit opaque compact record is not appended by 0x47c050 but queued (its lamps
   chosen there; lamps in reach: the game's way); sent after 0x46cfc0's loop with its kept state, the pass's

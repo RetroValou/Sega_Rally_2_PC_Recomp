@@ -329,7 +329,6 @@ typedef struct {
     uint8_t st_ok;                              /* course_native: st is its draws' common opaque state */
     uint8_t st[D3D_KEPT_STATE];
     d3d_kept d[SC_DRAWS];
-    uint32_t w[SK_WORDS];                       /* study: the words before, to name what differs */
 } sc_rec;
 static struct { uint32_t key, rec; } *sc_slot;
 static sc_rec *sc_tab;
@@ -338,7 +337,7 @@ static int sc_broken;
 static unsigned long sc_sent, sc_checked, sc_items;
 static unsigned long sc_why[8];                 /* why an item was not sent: 0 no record, 1 not ok, 2 material, 3 texture,
                                                    4 words before, 5 digest, 6 a check failed, 7 send refused */
-static uint32_t sc_wdiff[SK_WORDS];             /* words before found different from the record's (the words' test) */
+
 
 static sc_rec *sc_find(uint32_t item, int make)
 {
@@ -393,16 +392,35 @@ static uint32_t sc_pre_hash(void)
 static uint32_t sc_frame;                       /* 0x46cfc0's calls: the scene's frames (the backoff) */
 
 /* scene_cache's sk_before: 1 sent from its record, else 0 (the capture on when it can be kept) */
+/* The cache's bookkeeping when it serves nothing (2026-11-28, champ10_1 on the console: in the light
+ * changes' frames the scenery fades every frame, nothing can be kept, and the lookups, hashes and
+ * captures of ~170 items cost ~0.5 ms of frames already heavy): a frame whose items were sent from a
+ * record or drawn natively less than one in 8 turns the cache off for the next 16 frames, then it tries
+ * again; an item failing three times is left at once, before any hash. */
+static uint32_t sc_f_tried, sc_f_sent, sc_off_until, cn_taken_frame;
+static unsigned long sc_off_frames;
+static void sc_frame_end(void)                  /* 0x46cfc0's end: this frame judged */
+{
+    const uint32_t native = cn_taken_frame;
+    if (sc_f_tried + native > 32 && (sc_f_sent + native) * 8 < sc_f_tried + native)
+        sc_off_until = sc_frame + 16, sc_off_frames += 16;
+    sc_f_tried = sc_f_sent = cn_taken_frame = 0;
+}
+
 static int sc_before(uint32_t self, uint32_t item, uint32_t e)
 {
     sc_items++;
+    if (sc_frame < sc_off_until)
+        return 0;                               /* futile lately: the game's way, no capture */
+    sc_f_tried++;
+    sc_rec *r = sc_find(item, 0);
+    if (r && !r->ok && r->fails >= 3 && sc_frame < r->retry) {
+        sc_why[1]++;
+        return 0;                               /* failed three times: no hash, no capture */
+    }
     const uint32_t mat = MEM32(self + 0x214), tex = MEM32(self + 0x9A80), pre = sc_pre_hash();
     const uint64_t dig = d3d_state_digest();
-    sc_rec *r = sc_find(item, 0);
     sc_why[!r ? 0 : !r->ok ? 1 : r->mat != mat ? 2 : r->tex != tex ? 3 : r->pre != pre ? 4 : r->dig != dig ? 5 : 7]++;
-    if (r && r->ok && r->pre != pre)
-        for (int i = 0; i < SK_WORDS; i++)
-            sc_wdiff[i] += MEM32(sk_addr(i)) != r->w[i];
     if (r && r->ok && r->mat == mat && r->tex == tex && r->pre == pre && r->dig == dig && sc_verify) {
         sc_why[7]--;
         /* what the replay would do: the freeze's checks when the generation moved, the send's own */
@@ -444,15 +462,13 @@ static int sc_before(uint32_t self, uint32_t item, uint32_t e)
                 for (unsigned i = 0; i < sizeof sc_dlt; i++)
                     MEM32(sk_addr(sc_dlt[i])) += r->dlt[i];
                 sk.item = 0;
+                sc_f_sent++;
                 if (pow2_hit(&sc_sent)) {
                     fprintf(stderr, "[skip] scene_cache: %lu of %lu items sent from their record, %lu checks, %u records; not sent: "
-                            "no record %lu, not kept %lu, material %lu, texture %lu, words %lu, digest %lu, check %lu, send %lu; words:",
+                            "no record %lu, not kept %lu, material %lu, texture %lu, words %lu, digest %lu, check %lu, send %lu; "
+                            "frames off (futile) %lu\n",
                             sc_sent, sc_items, sc_checked, sc_used, sc_why[0], sc_why[1], sc_why[2], sc_why[3], sc_why[4],
-                            sc_why[5], sc_why[6], sc_why[7]);
-                    for (int i = 0; i < SK_WORDS; i++)
-                        if (sc_wdiff[i])
-                            fprintf(stderr, " %d:%u", i, sc_wdiff[i]);
-                    fprintf(stderr, "\n");
+                            sc_why[5], sc_why[6], sc_why[7], sc_off_frames);
                 }
                 return 1;
             }
@@ -523,7 +539,6 @@ static void sc_after(void)
         }
     }
     r->mat = sk.mat, r->tex = sk.tex, r->dig = sk.dig, r->pre = sk.pre, r->n = (uint8_t)n, r->gen = d3d_kept_gen();
-    memcpy(r->w, sk.before, sizeof r->w);
     for (unsigned k = 0; k < sizeof sc_fin; k++)
         r->fin[k] = after[sc_fin[k]];
     for (unsigned k = 0; k < sizeof sc_dlt; k++)
@@ -601,7 +616,7 @@ static int cn_take(uint32_t node, uint32_t sph)
             return 0;
     }
     cn_q[cn_n++] = r;
-    cn_taken++;
+    cn_taken++, cn_taken_frame++;
     return 1;
 }
 
@@ -787,6 +802,7 @@ static int hle_46cfc0(void)
     if (!cnt) {                                 /* je: pop edi; ret 0xc */
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
         cn_flush(self, sp, 0);                  /* every node drawn natively: the last pass's fog */
+        sc_frame_end();
 #endif
         g_esp = sp + 0x10;
         return 1;
@@ -911,6 +927,7 @@ static int hle_46cfc0(void)
 #endif
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
     cn_flush(g_edi, g_esp, 1);                  /* the course's natively drawn nodes (4a), after the items */
+    sc_frame_end();
 #endif
     g_ecx = g_edi;                              /* mov ecx, edi; call 0x46cec0 */
     RECOMP_CALL_SITE(0x0046D03Du);

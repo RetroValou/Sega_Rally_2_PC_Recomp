@@ -1728,3 +1728,14 @@ sr2_diag_enh 7d33e7fb (58188ec), champ10_1's bench; run122 the defaults (the fre
 
 −0.20 ms a frame, the slow frames −8 %, every race better (the snow −0.44 ms a frame). Not separated
 between the four (owner: fewer console runs).
+
+## 4z12. 4a (`course_native`) on champ10_1: the mean down, the slow frames up (2026-11-28, night) ✅
+
+sr2_diag_enh 39dc6f0b (62829f2), run124 `scene_cache=1 course_native=1`, run125 both 0; traces/vita_card_2026-11-28/
+cn4a_on, cn4a_off. Traces equal; 1 525 356 nodes drawn natively, none lost. **12.14 against 12.51 ms a frame**
+(every race −0.3 to −0.6 ms), but over 16.67 ms 8.2 against 7.9 % (race 1 10.0 / 8.0, race 2 4.6 / 3.6, Riviera
+10.8 / 10.6; the podium 22.1 / 26.3). The 266 frames slow with it and not without: 168 items tried a frame, 0.5
+sent (the light changes' fades: nothing can be kept), core 1 at 18 ms (render wait 0.26 against 0.02 ms):
+the cache's bookkeeping (~0.5 ms) where it serves nothing. Since: a frame sending less than one item in 8
+turns the cache off for 16 frames; a failing item is left before any hash (PC: champ10_1 2 928 frames off,
+the same traces and shots, traces/cne_*). To measure again.
