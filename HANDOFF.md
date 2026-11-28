@@ -41,6 +41,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28 night, 4a: `course_native`** (with `scene_cache=1`; fast builds, 0 by default; TODO « 4, the design »):
+  a course node with a valid unlit opaque compact record is not appended by 0x47c050 but queued (its lamps
+  chosen there; lamps in reach: the game's way); sent after 0x46cfc0's loop with its kept state, the pass's
+  fog and the world matrix once. PC: traces equal on four scenarios, 31 of 32 shots equal (traces/cnc_*).
+  Wrong turns: sending at the loop's start (the fog's range is set by the items' draws: darker walls), the
+  lamps skipped (the tunnel's lit walls went dark). Not yet on the console.
 - **2026-11-28 night, the plan's 0-2 on the console** (performance-facts §4z11): champ10_1 12.66 → 12.47 ms a frame, slow frames 8.27 → 7.58 %, every race better, traces equal. The card's options back to the defaults (all on).
 - **2026-11-28 night, the plan's 1 and 2** (TODO « the plan of 2026-11-28 evening »): `grid_fast` (1): the grid pass
   0x454500's items but the last through the same arithmetic without the lifted protocol (frames, xmm, flags, the

@@ -142,6 +142,15 @@ typedef struct {
 } d3d_kept;
 typedef struct { uint32_t lo, hi, src, direct; } d3d_kept_light;   /* a lit item's one lighting (lo 0: unlit) */
 int d3d_capture_take(d3d_kept *out, int max, d3d_kept_light *L);
+/* the course drawn natively (4a, course_native): the captured draws' common draw state (the
+ * hal_draw_state's part the game's thread decides), D3D_KEPT_STATE bytes; 1 when every draw had the
+ * same and it is opaque (drawn sorted by texture on the render thread) */
+#define D3D_KEPT_STATE 64
+int d3d_capture_state(uint8_t *state);
+/* sent with that state, the world matrix of now, the pass's viewport and depth range of now, and its
+ * fog: now's when use_now (an item of the pass was drawn just before: the fog's range is set by the
+ * items' own draws), else the last pass's */
+int d3d_kept_send_state(const d3d_kept *d, int n, const uint8_t *state, int use_now);
 void d3d_capture_why(char *buf, size_t n);
 uint32_t d3d_kept_gen(void);
 int d3d_kept_check(const d3d_kept *d, int n);

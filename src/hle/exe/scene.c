@@ -377,6 +377,10 @@ static void gl_method(uint32_t sp, uint32_t va)
     method_at(sp + 4, va);
 }
 
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+static int cn_take(uint32_t node, uint32_t sph);   /* objects.c: course_native (4a) */
+#endif
+
 /* exe:0x47c050 (ecx kept, node), thiscall ret 4: the scene's tree of nodes collected
  * into the list at 0x54e2c0 ([0x5530f8] entries of 0x14 bytes). For the node and its
  * siblings (+0x64): when its level (+0x6c) is not above [[0x50afdc]+0x4c], its centre
@@ -412,8 +416,12 @@ static void hle_47c050_at(uint32_t E)
                 g_eax = dev, g_ecx = MEM32(dev);
                 MEM32(S - 4) = esi, MEM32(S - 8) = dev;
                 gl_method(S - 0xc, MEM32(g_ecx + 0xF8));
-                const uint32_t seen = g_eax;
+                uint32_t seen = g_eax;
                 g_eax = MEM32(0x5530F8u);
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+                if (seen && cn_take(edi, esi))       /* course_native (objects.c): drawn without the item chain */
+                    seen = 0;
+#endif
                 if (seen) {
                     g_edx = g_eax * 5u;
                     hle_touch(0x54E2C0u + 4u * g_edx, 4);

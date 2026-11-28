@@ -110,6 +110,8 @@ static int upload(uint32_t s)
         fz_reset_why = 1, fz_reset();           /* a texture made: a stage load, the frozen scenery forgotten */
 #endif
     int id = hal_gfx_texture_id((int)MEM32(s + S_HAL));
+    if ((uint32_t)id != MEM32(s + S_HAL))
+        tex_gen++;                              /* a new id: kept states may name it (course_native) */
     MEM32(s + S_HAL) = (uint32_t)id;
     if (id > 0) {
         PROF_BEGIN(t_up);

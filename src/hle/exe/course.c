@@ -383,6 +383,9 @@ static int hle_47b470(void)
 {
     if (MEM32(g_esp) != RECOMP_RETADDR)
         return 0;
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    cn_n = 0;                                   /* course_native's queue: this frame's only (objects.c) */
+#endif
     g_eax = MEM32(g_ecx + 0x20);
     g_edx = MEM32(g_ecx + 0x18);
     rf_push(g_ebx);

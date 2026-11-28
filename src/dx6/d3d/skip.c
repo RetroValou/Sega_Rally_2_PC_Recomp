@@ -26,6 +26,7 @@
 typedef struct {
     uint32_t prim, fvf, verts, nv, idx, ni, vb, ib, stride;
     uint32_t out;                               /* where the draw read its vertices: verts, or for a lit draw the lit path's output */
+    uint8_t st[DS_CORE];                        /* its draw state (course_native) */
     fz_ent *e;
     uint16_t id;
     uint8_t lit;                                /* lit where it runs (d3d_defer_light): verts its source, the freeze's key */
@@ -101,6 +102,7 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     d->prim = j->prim, d->fvf = j->fvf, d->verts = j->fz_v, d->nv = j->nv, d->idx = j->has_idx ? idx : 0, d->ni = j->ni;
     d->vb = vb, d->ib = ib, d->stride = j->stride, d->e = e, d->id = (uint16_t)j->fz_id;
     d->out = verts, d->lit = j->light != 0;
+    memcpy(d->st, j->s_core, DS_CORE);
 }
 
 /* the capture so far (scene_lit_stat): the calls, the draws kept (frozen unlit), the lit ones sent
@@ -284,6 +286,75 @@ int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint3
  * freeze's checks of each kept draw are made once a generation (fz_gen: d3d/freeze.c), not at every
  * replay: course_bake's replay was slower on the console (performance-facts §4z10), its two large
  * tables and its checks a draw cold lines as d3d_draw's were. */
+_Static_assert(DS_CORE <= D3D_KEPT_STATE, "the kept state's room");
+
+/* the last capture's common draw state: 1 when every kept draw had the same, opaque */
+int d3d_capture_state(uint8_t *state)
+{
+    if (!skc.n)
+        return 0;
+    for (uint32_t k = 1; k < skc.n; k++)
+        if (memcmp(skc.d[k].st, skc.d[0].st, DS_CORE))
+            return 0;
+    hal_draw_state ds;
+    memset(&ds, 0, sizeof ds);
+    memcpy(&ds, skc.d[0].st, DS_CORE);
+    if (ds.blend || !ds.z_test || !ds.z_write || (ds.z_func != 2 && ds.z_func != 4))
+        return 0;                               /* only what the render thread sorts by texture anyway */
+    memcpy(state, skc.d[0].st, DS_CORE);
+    return 1;
+}
+
+/* the kept draws with their kept state (course_native): the game did not run the item's chain, so the
+ * device's states are not the item's; the kept state with this frame's fog, viewport and depth range */
+int d3d_kept_send_state(const d3d_kept *d, int n, const uint8_t *state, int use_now)
+{
+    static hal_draw_state fog_last;
+    static int fog_have;
+    if (!d3d_kept_sendable(d, n))
+        return 0;
+    defaults();
+    if (hal_gfx_ready())
+        return 1;
+    static draw_job hdr;
+    draw_job *j = &hdr;
+    float minz, maxz;
+    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
+    hal_draw_state now, ds;
+    draw_state(&now, 0, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+    if (use_now)
+        fog_last = now, fog_have = 1;
+    else if (fog_have)
+        now.fog = fog_last.fog, now.fog_color = fog_last.fog_color, now.fog_start = fog_last.fog_start, now.fog_end = fog_last.fog_end;
+    memset(&ds, 0, sizeof ds);
+    memcpy(&ds, state, DS_CORE);
+    ds.fog = now.fog, ds.fog_color = now.fog_color, ds.fog_start = now.fog_start, ds.fog_end = now.fog_end;
+    ds.vp_x = now.vp_x, ds.vp_y = now.vp_y, ds.vp_w = now.vp_w, ds.vp_h = now.vp_h, ds.z_min = now.z_min, ds.z_max = now.z_max;
+    for (int k = 0; k < n; k++) {
+        const d3d_kept *c = &d[k];
+        if (c->lit || (c->fvf & 0xe) == 0x4)
+            return 0;                           /* unlit 3D only (checked at the take) */
+        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;
+        WORK_ADD(WK_DRAW_VERTS, c->nv);
+        j->prim = c->prim, j->fvf = c->fvf, j->nv = c->nv, j->ni = c->ni, j->stride = c->stride, j->pos = c->fvf & 0xe;
+        j->has_idx = c->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+        j->gen = NULL, j->light = 0, j->lights.n = 0;
+        memcpy(j->world, world, sizeof world);
+        memcpy(j->s_core, &ds, DS_CORE);
+        j->fz_mode = 2, j->fz_id = c->id, j->fz_v = c->verts, j->fz_i = c->idx, j->fz_epoch = fz_epoch;
+        j->fz_fade = c->fade;
+        j->fd_apply = 0;
+        draw_rec *rec;
+        rec_put(j, 0, &rec);
+        hal_gfx_job_done();
+        WORK_ADD(WK_DRAW_FROZEN, 1);
+        fz_stat.frozen_b += c->vb + c->ib;
+        target_drawn();
+    }
+    WORK_ADD(WK_SK_SENT, 1);
+    return 1;
+}
+
 /* why the last capture was not kept (scene_cache_verify) */
 void d3d_capture_why(char *buf, size_t n)
 {
@@ -319,7 +390,7 @@ int d3d_capture_take(d3d_kept *out, int max, d3d_kept_light *L)
 
 uint32_t d3d_kept_gen(void)
 {
-    return fz_gen + fz_dirty_gen + fz_epoch;
+    return fz_gen + fz_dirty_gen + fz_epoch + tex_gen;
 }
 
 int d3d_kept_check(const d3d_kept *d, int n)

@@ -326,6 +326,8 @@ typedef struct {
     uint8_t n, ok, fails, verify;
     uint32_t retry;                             /* no capture before this frame (failed three times) */
     d3d_kept_light L;                           /* a lit item's lighting range (L.lo 0: unlit) */
+    uint8_t st_ok;                              /* course_native: st is its draws' common opaque state */
+    uint8_t st[D3D_KEPT_STATE];
     d3d_kept d[SC_DRAWS];
     uint32_t w[SK_WORDS];                       /* study: the words before, to name what differs */
 } sc_rec;
@@ -528,7 +530,112 @@ static void sc_after(void)
         r->dlt[k] = after[sc_dlt[k]] - sk.before[sc_dlt[k]];
     memcpy(r->d, d, (size_t)n * sizeof d[0]);
     r->L = L;
+    r->st_ok = !L.lo && d3d_capture_state(r->st);   /* of a node, only the fog's range changes frame to frame (2026-11-28) */
     r->ok = 1;
+}
+
+/* The course drawn natively, step 4a (2026-11-28, TODO « the plan of 2026-11-28 evening » 4; fast
+ * builds; option `course_native`, 0 by default, with the compact cache's records): a node of the
+ * course whose record is valid, unlit and of one opaque state is not appended by 0x47c050 (scene.c,
+ * after the game's own sphere test) but queued here; 0x46cfc0's first call sends the queue (cn_flush):
+ * the world matrix of the pass once (the device's +0x148), each node's kept draws with its kept state
+ * and the pass's fog, viewport and depth range. The game runs its item chain for the others only: its
+ * current material and texture stay those of what it drew. The node's lamps are chosen at the take (their
+ * off bits are read by the lit draws after the pass: without them the tunnel's lit walls went dark; lamps
+ * in reach send the node the game's way, to be drawn lit). Not run for a queued node: 0x46cdd0, 0x4810b0 when it would
+ * change nothing (the fade off, or the item's +0x70 the object's +0xd4 and +0x74 zero; the object's
+ * +0xe4 cleared once, as each call clears it), mesh_draw, d3d_draw. The game's state may part (fewer
+ * items: the MGameD3D counters; owner, 2026-11-28: the RNG may change in fast builds). */
+#define CN_MAX 4096u
+static sc_rec *cn_q[CN_MAX];
+static uint32_t cn_n;
+static int cn_mode = -1;
+static unsigned long cn_sent, cn_lost, cn_taken;
+
+static int cn_on(void)
+{
+    if (cn_mode < 0) {
+        cn_mode = hal_option("course_native", 0) != 0;
+        if (cn_mode)
+            fprintf(stderr, "[skip] course_native=1: the course's cached nodes drawn without the item chain\n");
+    }
+    return cn_mode;
+}
+
+/* 0x47c050's append of a visible node (sph: the entry's +4, its view-space sphere): 1 queued here
+ * (not appended), 0 the game's way */
+static int cn_take(uint32_t node, uint32_t sph)
+{
+    if (!cn_on() || !sk.cache || sc_broken || cn_n >= CN_MAX)
+        return 0;
+    sc_rec *r = sc_find(node, 0);
+    if (!r || !r->ok || !r->st_ok || r->L.lo)
+        return 0;
+    if (MEM32(G_COLOUR_FADE_ON)) {              /* 0x4810b0 must have nothing to do for it */
+        const uint32_t obj = MEM32(0x50AFD8u);
+        const float df = (float)((double)hle_f32(obj + 0xD4) - (double)hle_f32(node + 0x70));
+        if (!(fabs((double)df) == (double)hle_f32(0x4952F4u)) || MEM32(node + 0x74))
+            return 0;
+    }
+    const uint32_t g = d3d_kept_gen();
+    if (r->gen != g) {
+        if (!d3d_kept_check(r->d, r->n)) {
+            r->ok = 0;
+            return 0;
+        }
+        r->gen = g;
+    }
+    /* its lamps chosen now, as 0x46cfc0's [renderer+8]+0x20 (the light manager, the entry's sphere) would
+     * before its draw: the off bits later lit draws read; lamps in reach would light it (mesh_draw's lit
+     * path, MGameGL +0x12958): then the game's way (the item's chain chooses them again, the same) */
+    if (!sk.glb)
+        return 0;
+    {
+        const uint32_t lm = MEM32(MEM32(0x50B110u) + 8), lvt = MEM32(lm), ls = g_esp - 0x80, e0 = g_esp;
+        const uint32_t eax0 = g_eax, ecx0 = g_ecx, edx0 = g_edx;
+        MEM32(ls - 4) = sph, MEM32(ls - 8) = lm;
+        g_eax = lm, g_edx = lvt;
+        call_va(ls - 8, MEM32(lvt + 0x20), 0x0046D018u);
+        g_esp = e0, g_eax = eax0, g_ecx = ecx0, g_edx = edx0;
+        if (MEM32(sk.glb + 0x12958u))
+            return 0;
+    }
+    cn_q[cn_n++] = r;
+    cn_taken++;
+    return 1;
+}
+
+/* 0x46cfc0's end, before 0x46cec0 (self the renderer, sp a free stack slot): the queue sent, with
+ * the fog's range the pass's items were drawn with (drawn: an item ran its chain in this pass) */
+static void cn_flush(uint32_t self, uint32_t sp, int drawn)
+{
+    if (!cn_n)
+        return;
+    const uint32_t o2 = MEM32(self), vt2 = MEM32(o2), glb = MEM32(vt2 + 0x64) - 0xDB40u;
+    if (sk.glb && glb == sk.glb) {              /* mesh_draw's first call, once: the world matrix */
+        const uint32_t dev = MEM32(glb + 0x1274Cu), s = sp - 0x40, esp0 = g_esp;
+        MEM32(s) = dev, MEM32(s + 4) = MEM32(glb + 0x12C68u);
+        call_va(s, MEM32(MEM32(dev) + 0x148u), 0x1000DB6Bu);
+        g_esp = esp0;
+        if (MEM32(G_COLOUR_FADE_ON)) {
+            const uint32_t obj = MEM32(0x50AFD8u);
+            hle_touch(obj + 0xE4, 4);
+            MEM32(obj + 0xE4) = 0;              /* what each 0x4810b0 call does first */
+        }
+        for (uint32_t i = 0; i < cn_n; i++) {
+            if (i + 4 < cn_n)
+                __builtin_prefetch(cn_q[i + 4]);
+            if (d3d_kept_send_state(cn_q[i]->d, cn_q[i]->n, cn_q[i]->st, drawn))
+                cn_sent++;
+            else
+                cn_lost++;                      /* not drawn this frame (a fade handed over it, the lit output) */
+        }
+    } else
+        cn_lost += cn_n;
+    cn_n = 0;
+    static unsigned long said;
+    if (pow2_hit(&said))
+        fprintf(stderr, "[skip] course_native: %lu nodes taken, %lu sent, %lu lost\n", cn_taken, cn_sent, cn_lost);
 }
 
 /* before the item's draw (self the renderer, the draw's two arguments pushed below e, vt its
@@ -671,13 +778,16 @@ static int hle_46cfc0(void)
     }
 #endif
     const uint32_t cnt = MEM32(sp + 8), edi0 = g_edi, self = g_ecx;
-#ifdef SR2_FAST_INACCURACY
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
     sc_frame++;
 #endif
     MEM32(sp - 4) = edi0;                       /* mov eax, [esp+8]; test eax, eax; push edi; mov edi, ecx */
     g_eax = cnt;
     hle_flags_test(cnt);
     if (!cnt) {                                 /* je: pop edi; ret 0xc */
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+        cn_flush(self, sp, 0);                  /* every node drawn natively: the last pass's fog */
+#endif
         g_esp = sp + 0x10;
         return 1;
     }
@@ -798,6 +908,9 @@ static int hle_46cfc0(void)
             sr2_wset_report(names);
         }
     }
+#endif
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    cn_flush(g_edi, g_esp, 1);                  /* the course's natively drawn nodes (4a), after the items */
 #endif
     g_ecx = g_edi;                              /* mov ecx, edi; call 0x46cec0 */
     RECOMP_CALL_SITE(0x0046D03Du);

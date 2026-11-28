@@ -169,7 +169,12 @@ pieces 0x47b610 1.44, the walk 0x47b8b0 0.56 + the nodes 0x47c050 0.34 + 0x47bed
 sphere tests are native already: the lever is the items. A node of the course is an item of 0x46cfc0
 (0x47c050 appends the node itself), static in a stage. Steps, each an option (`course_native`, fast
 builds, 0 until measured), checked on the PC (shots; the RNG may part) then on champ10_1:
-- 4a. **Nodes taken out of the item loop**: a node whose draws are a valid compact-cache record (unlit,
+- 4a. ✅ **built 2026-11-28** (`course_native`, with `scene_cache=1`; PC: traces equal on arcade, arcade_v2,
+  champ10_1, the special course; shots 31 of 32 equal, the last 726 px of ground under the car: coplanar
+  opaque draws in another order; traces/cnc_*). Two traps met: the fog's range (only it changes frame to
+  frame, set by the items' own draws: the queue is sent after the loop) and the lamps' choice (its off bits
+  light the tunnel's walls: made at the take; lamps in reach send the node the game's way). Console: not yet.
+  **Nodes taken out of the item loop**: a node whose draws are a valid compact-cache record (unlit,
   frozen, no fade) is not appended by 0x47c050 (its sphere test still made, the game's): marked visible
   in its section's bake instead. The game sees fewer items (its current material and texture stay those
   of what it drew: consistent); the lamps' choice for those nodes skipped (picture only). The record keeps

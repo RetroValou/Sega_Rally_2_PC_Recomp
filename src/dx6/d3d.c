@@ -428,6 +428,9 @@ uint32_t fvf_size(uint32_t fvf)
     return n + 8 * ((fvf >> 8) & 0xf);
 }
 
+/* textures released or made (course_native's kept states name a texture id): the kept records'
+ * generation (d3d/skip.c d3d_kept_gen) moves with it */
+static uint32_t tex_gen;
 #include "d3d/surfaces.c"
 
 #include "d3d/native_bg.c"
@@ -503,7 +506,7 @@ void d3d_surface_gone(uint32_t s)
         fz_reset_why = 2, fz_reset();           /* a texture released: the same */
 #endif
     if (MEM32(s + S_HAL))
-        hal_gfx_texture_free((int)MEM32(s + S_HAL));
+        hal_gfx_texture_free((int)MEM32(s + S_HAL)), tex_gen++;
     MEM32(s + S_HAL) = 0;
     if (cur_tex == s)
         set_tex(0);
