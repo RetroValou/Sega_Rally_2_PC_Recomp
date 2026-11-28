@@ -135,16 +135,19 @@ uint64_t d3d_state_digest(void);
  * draw is still the freeze's (fz_decide's view); d3d_kept_send sends them as d3d_draw would (1), or
  * nothing (0: a fade handed over them, or in the lit path's output) */
 typedef struct {
-    uint8_t prim, stride, fade, pad;
+    uint8_t prim, stride, fade, lit;            /* lit: lit where it runs (its vertices the lighting's output at out) */
     uint16_t nv, ni, id, pad2;
-    uint32_t fvf, verts, idx, vb, ib;
+    uint32_t fvf, verts, idx, vb, ib, out;
     void *e;
 } d3d_kept;
-int d3d_capture_take(d3d_kept *out, int max);
+typedef struct { uint32_t lo, hi, src, direct; } d3d_kept_light;   /* a lit item's one lighting (lo 0: unlit) */
+int d3d_capture_take(d3d_kept *out, int max, d3d_kept_light *L);
 void d3d_capture_why(char *buf, size_t n);
 uint32_t d3d_kept_gen(void);
 int d3d_kept_check(const d3d_kept *d, int n);
-int d3d_kept_send(const d3d_kept *d, int n);
+/* a lit item (L->lo set): prep(a, b) first (MGameGL's lit_prep: mesh_draw's writes to its draw and the
+ * lighting with the lights of now), which must leave the record's lighting range, every draw in it */
+int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)(uint32_t, uint32_t), uint32_t a, uint32_t b);
 int d3d_kept_sendable(const d3d_kept *d, int n);
 /* src/dx6/d3d/freeze.c: the n 32-byte vertices at verts are to take src/game/color.c's
  * mesh_color_fade(from, to, t), made where they are drawn; 1 taken (their colours are left

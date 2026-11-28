@@ -1024,6 +1024,46 @@ static double course_lod_scale(void)
 /* exe:0x47b8b0 (ecx the scene; k, the camera point), thiscall ret 8: the course collected,
  * section by section (the pass 0x47bed0 takes unless the scene's +0x22e4 is set). Spec:
  * docs/game/hle/exe/course.md. The x87 pushes and pops as the lifted code makes them. */
+/* The sections' exact pre-test (2026-11-28, study/draw-chain-review.md §9 lever 2; fast builds, never
+ * in check builds; option `sec_pretest`, 1 by default): before the device's +0xe8 (the centre through
+ * MGameGL's current matrix) and +0xf8 (the sphere test, MGameGL 0x10003da0), the view depth z of the
+ * centre is made as 0x1000fa80 makes its third lane (each product and sum rounded to float, in its
+ * order), and the test's first two comparisons as 0x10003da0 makes them: z + r not above the near
+ * plane, or z − r not below the far one (draw_far's as the walk sets it): the test would answer 0, so
+ * neither call is made. Only when the device's methods are MGameGL's (sprites.c sp_gl_base). What the
+ * calls would have left and nothing reads is not written: the centre's view point in the walk's local,
+ * xmm0-2, ecx and edx (the loop reloads what it reads). */
+static unsigned long pre_tested, pre_culled;
+static int sec_pre_culled(uint32_t glb, uint32_t centre, uint32_t rad_bits)
+{
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("sec_pretest", 1) != 0;
+    if (!on || !glb)
+        return 0;
+    const float *row = (const float *)ADDR(MEM32(glb + 0x12C68u));
+    const float X = hle_f32(centre), Y = hle_f32(centre + 4), Z = hle_f32(centre + 8);
+    const float xk = (float)(X * row[2]), yk = (float)(Y * row[6]), zk = (float)(Z * row[10]);
+    const float x3 = (float)(xk + row[14]), yz = (float)(yk + zk), z = (float)(x3 + yz);
+    float r;
+    memcpy(&r, &rad_bits, 4);
+    const float x0 = (float)(z + r), x1 = (float)(z - r);
+    float far = hle_f32(glb + 0x128E4u);
+    if (d3d_far_on())
+        far = (float)(far * d3d_far_factor());
+    pre_tested++;
+    const int cull = !(x0 > hle_f32(glb + 0x128E0u)) || !(x1 < far);
+    pre_culled += (unsigned long)cull;
+    if (!(pre_tested & 0xFFFFF))
+        fprintf(stderr, "[hle] sec_pretest: %lu sections tested, %lu culled before the device's calls\n", pre_tested, pre_culled);
+    return cull;
+#else
+    (void)glb, (void)centre, (void)rad_bits;
+    return 0;
+#endif
+}
+
 static int hle_47b8b0(void)
 {
     const uint32_t E = g_esp;
@@ -1057,11 +1097,21 @@ static int hle_47b8b0(void)
     MEM32(S + 0x10) = g_esi;
     hle_touch(E + 8, 4);                        /* the distance lives in the point's slot */
     const double lod_scale = course_lod_scale();
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    const uint32_t pre_glb = sp_gl_base();
+#else
+    const uint32_t pre_glb = 0;
+#endif
     do {
         g_eax = MEM32(S + 0x18);
         hle_flags_test(MEM32(g_esi - 4) & g_eax);
         if (!(MEM32(g_esi - 4) & g_eax))
             goto next;
+        if (sec_pre_culled(pre_glb, g_esi, MEM32(g_esi + 0xC))) {
+            g_eax = 0;                          /* as the sphere test answers */
+            hle_flags_test(0);
+            goto next;
+        }
         /* the section's centre (+0x18) through the device +0xe8 into S+0x1c, its radius
          * (+0x24) after it, the sphere test +0xf8 */
         g_eax = MEM32(0x50B114u);

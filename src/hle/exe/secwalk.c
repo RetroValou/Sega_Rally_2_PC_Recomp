@@ -375,6 +375,11 @@ static void sw_scan(uint32_t T, uint32_t mask, uint32_t point)
         if (dx * dx + dy * dy + dz * dz > lim * lim)
             continue;
         added++;
+        if (sec_pre_culled(glb, S + 0x18, MEM32(S + 0x24))) {   /* course.c: its sphere test would fail */
+            hle_touch(S + 0x14, 4);
+            MEM32(S + 0x14) = f | 2;            /* seen, as the walk's body marks it */
+            continue;
+        }
         MEM32(sp - 4) = mask, MEM32(sp - 8) = 1, MEM32(sp - 0xC) = S, MEM32(sp - 0x10) = RECOMP_RETADDR;
         g_esp = sp - 0x10;
         g_ecx = T;

@@ -25,6 +25,12 @@ static uint32_t pend_fver;
 static int run_cached(int k, int e, int nv, int ni);   /* static.c: a merged run from its GPU buffers */
 static held_draw held[HELD_MAX];
 static int n_held;
+/* the held draws in their drawing order (flush_held): sorted as 8-byte keys, the texture then the order
+ * they came in, not as the 216-byte structs (2026-11-28, study/draw-chain-review.md §9: qsort moved the
+ * whole structs, ~350 KB a frame on the render thread); the same order as by_texture's */
+static held_draw *hp[HELD_MAX];
+static uint64_t hkey[HELD_MAX];
+#define HS(i) (*hp[(i)])
 static hal_vertex *held_v;
 static uint16_t *held_i;
 static size_t cap_v, cap_i, used_v, used_i;
@@ -39,12 +45,10 @@ static int sortable(const hal_draw_state *s)
     return !s->blend && s->z_test && s->z_write && (s->z_func == 2 || s->z_func == 4);
 }
 
-static int by_texture(const void *a, const void *b)
+static int by_key(const void *a, const void *b)
 {
-    const held_draw *x = a, *y = b;
-    if (x->s.texture != y->s.texture)
-        return x->s.texture < y->s.texture ? -1 : 1;
-    return x->order - y->order;
+    const uint64_t x = *(const uint64_t *)a, y = *(const uint64_t *)b;
+    return x < y ? -1 : x > y;
 }
 
 /* `merge_draws` (hal_option, 1 by default): after the sort, consecutive held triangle lists
@@ -99,15 +103,15 @@ static int draw_joined(int k, int e, int nv, int ni)
     static size_t cap_ov, cap_oi;
     int in_place = 1;
     for (int q = k + 1; q < e && in_place; q++)
-        in_place = held[q].v == held[q - 1].v + (size_t)held[q - 1].nv;
+        in_place = HS(q).v == HS(q - 1).v + (size_t)HS(q - 1).nv;
     if ((!in_place && !grow((void **)&own_v, &cap_ov, (size_t)nv, sizeof *own_v)) ||
         !grow((void **)&own_i, &cap_oi, (size_t)ni, sizeof *own_i))
         return 0;
-    hal_vertex *mv = in_place ? held_v + held[k].v : own_v;
+    hal_vertex *mv = in_place ? held_v + HS(k).v : own_v;
     uint16_t *mi = own_i;
     int at = 0, ai = 0;
     for (int q = k; q < e; q++) {
-        const held_draw *h = &held[q];
+        const held_draw *h = &HS(q);
         const uint16_t *ix = h->ni ? held_i + h->i : NULL;
         if (!in_place)
             memcpy(mv + at, held_v + h->v, (size_t)h->nv * sizeof *mv);
@@ -120,8 +124,8 @@ static int draw_joined(int k, int e, int nv, int ni)
         ai += ix ? h->ni : h->nv;
         at += h->nv;
     }
-    draw_guard("merged", &held[k].s, HAL_TRIANGLES, mv, nv, mi, ni);
-    draw_now(&held[k].s, HAL_TRIANGLES, mv, nv, mi, ni);
+    draw_guard("merged", &HS(k).s, HAL_TRIANGLES, mv, nv, mi, ni);
+    draw_now(&HS(k).s, HAL_TRIANGLES, mv, nv, mi, ni);
     merged_in += (unsigned long)(e - k), merged_out++, merged_in_place += (unsigned long)in_place;
     if (!(++merged_runs & 4095))
         fprintf(stderr, "[gfx] draws merged: %lu draws into %lu (merge_draws), %lu of them drawn in place\n", merged_in, merged_out,
@@ -139,13 +143,17 @@ static void flush_held(void)
 {
     if (!n_held)
         return;
-    qsort(held, (size_t)n_held, sizeof *held, by_texture);
+    for (int i = 0; i < n_held; i++)              /* by_texture's order: the texture (signed), then the order */
+        hkey[i] = (uint64_t)((uint32_t)held[i].s.texture ^ 0x80000000u) << 32 | (uint32_t)held[i].order;
+    qsort(hkey, (size_t)n_held, sizeof *hkey, by_key);
+    for (int i = 0; i < n_held; i++)
+        hp[i] = &held[(uint32_t)hkey[i]];
     for (int k = 0; k < n_held;) {
-        const held_draw *h = &held[k];
+        const held_draw *h = &HS(k);
         int e = k + 1, nv = h->nv, ni = h->ni ? h->ni : h->nv;
         if (merge_on() && h->prim == HAL_TRIANGLES)
-            while (e < n_held && joins(h, &held[e], nv)) {
-                nv += held[e].nv, ni += held[e].ni ? held[e].ni : held[e].nv;
+            while (e < n_held && joins(h, &HS(e), nv)) {
+                nv += HS(e).nv, ni += HS(e).ni ? HS(e).ni : HS(e).nv;
                 e++;
             }
         if (e - k >= 2 && run_cached(k, e, nv, ni)) {

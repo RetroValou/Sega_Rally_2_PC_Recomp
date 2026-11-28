@@ -138,7 +138,7 @@ static uint32_t run_key(int k, int e)
 {
     uint32_t h = 2166136261u ^ (uint32_t)(e - k);
     for (int q = k; q < e; q++) {
-        const held_draw *d = &held[q];
+        const held_draw *d = &HS(q);
         if (!d->fid)
             return 0;
         h = (h ^ (uint32_t)d->fid) * 16777619u;
@@ -203,7 +203,7 @@ static int run_cached(int k, int e, int nv, int ni)
             return 0;
         int at = 0, ai = 0;
         for (int q = k; q < e; q++) {
-            const held_draw *h = &held[q];
+            const held_draw *h = &HS(q);
             const uint16_t *ix = h->ni ? held_i + h->i : NULL;
             memcpy(rv + at, held_v + h->v, (size_t)h->nv * sizeof *rv);
             if (ix)
@@ -231,7 +231,7 @@ static int run_cached(int k, int e, int nv, int ni)
     r->last = st_frame;
     WORK_R_ADD(WR_RUN_HITS, 1);
     draw_vb = r->vb, draw_ib = r->ib;
-    draw_now(&held[k].s, HAL_TRIANGLES, NULL, nv, NULL, ni);
+    draw_now(&HS(k).s, HAL_TRIANGLES, NULL, nv, NULL, ni);
     draw_vb = draw_ib = 0;
     merged_in += n, merged_out++;
     if (!(++rst.hits & 8191))

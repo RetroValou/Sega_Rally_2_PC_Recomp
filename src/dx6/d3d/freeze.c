@@ -93,8 +93,9 @@ static void *fz_cur_e;                          /* the entry of the draw just de
  * mobile, a writer's notice, a colour generation, a stage load); the render thread's own marks
  * (fz_dirty) count apart. While both stay, a kept draw needs no check. */
 static uint32_t fz_gen = 1;
-static unsigned long fz_gen_src[8];             /* what raised it: 0 a free on a mesh page, 1 a fade, 2 an entry made new,
-                                                   3 made mobile, 4 a spare with an id, 5 pages made mobile, 6 a stage load */
+static unsigned long fz_gen_src[8], fz_fade_ticks;   /* fz_fade_ticks: a faded mesh faded again (not a generation) */             /* what raised it: 0 a free on a mesh page, 1 a fade, 2 an entry made new,
+                                                   3 made mobile, 4 a spare with an id, 5 pages made mobile, 6 a stage load,
+                                                   7 a lit source banned */
 #define FZ_GEN(k) (fz_gen++, fz_gen_src[(k)]++)
 static volatile uint32_t fz_dirty_gen;
 static uint32_t fz_meshpg[1u << 15];            /* 4 KB pages holding a frozen mesh's vertices or indices */
@@ -168,7 +169,7 @@ static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
     for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_FADE - 1)) {
         if (fz_fade[k].v == v) {
             if (add)
-                fz_fade[k].n = n, fz_fade[k].gen++, FZ_GEN(1);
+                fz_fade[k].n = n, fz_fade[k].gen++, fz_fade_ticks++;   /* only this mesh's draws: checked at the send */
             return vb <= fz_fade[k].n * 32u ? &fz_fade[k].gen : NULL;
         }
         if (!fz_fade[k].v) {
@@ -431,7 +432,7 @@ static int fz_src_banned(uint32_t a, uint32_t vb)
         }
         if (fz_src[k].a == a) {
             if (fz_src[k].vb != vb && !fz_src[k].banned)
-                fz_src[k].banned = 1, fz_stat.banned++;
+                fz_src[k].banned = 1, fz_stat.banned++, FZ_GEN(7);
             return fz_src[k].banned;
         }
     }
@@ -452,7 +453,7 @@ static void fz_src_ban(uint32_t a)
                 fz_stat.banned++;
             if (!fz_src[k].used)
                 fz_src[k].vb = 0;
-            fz_src[k].used = 1, fz_src[k].a = a, fz_src[k].banned = 1;
+            fz_src[k].used = 1, fz_src[k].a = a, fz_src[k].banned = 1, FZ_GEN(7);
             return;
         }
     }

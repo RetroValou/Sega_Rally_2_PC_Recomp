@@ -41,6 +41,15 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, the cache's lit items, the fades' fix, the sections' pre-test, the held sort by keys** (PC, all exact:
+  traces and shots = cn_* on six scenarios, gate 1, 150 % and 1000 % = without; scene_cache_verify 0 differ over
+  ~2.6 M matches on arcade_v2, champ10_1, the special course; traces/pt_*, lt_*, ltv_*, ky_*). champ10_1 on the
+  console gained nothing with the first cache (12.66 vs 12.64 ms: fades raised the generation 876 k times, every
+  send checked again; performance-facts §4z10): a faded mesh faded again now checks only its own draws (PC
+  champ10_1: checks 980 k → 34 k). The special course on the PC: 86 % of items sent (73 % unlit only).
+  `sec_pretest` (1): the sphere test's depth made as MGameGL makes it, a section out of the near-far range skips
+  both device calls (champ10_1 at 1000 %: 41 % of sections). Next: the console (champ10_1 and the special course,
+  scene_cache 1 then 0).
 - **2026-11-28, docs/graphics-flow.html** (owner): each graphic element's path from the game's code to the screen and the optimisations on it, one page (also published as a private artifact).
 - **2026-11-28, the compact cache: faster on the console** (`scene_cache`, what `course_bake` now means;
   performance-facts §4z10, study/draw-chain-review.md §8): special course 150 %, traces equal, 11.22 against

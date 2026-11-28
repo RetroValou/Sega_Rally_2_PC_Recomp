@@ -325,6 +325,7 @@ typedef struct {
     uint32_t fin[sizeof sc_fin], dlt[sizeof sc_dlt];
     uint8_t n, ok, fails, verify;
     uint32_t retry;                             /* no capture before this frame (failed three times) */
+    d3d_kept_light L;                           /* a lit item's lighting range (L.lo 0: unlit) */
     d3d_kept d[SC_DRAWS];
     uint32_t w[SK_WORDS];                       /* study: the words before, to name what differs */
 } sc_rec;
@@ -430,7 +431,12 @@ static int sc_before(uint32_t self, uint32_t item, uint32_t e)
             MEM32(s) = dev, MEM32(s + 4) = MEM32(sk.glb + 0x12C68u);
             call_va(s, MEM32(MEM32(dev) + 0x148u), 0x1000DB6Bu);
             g_esp = e;
-            if (d3d_kept_send(r->d, r->n)) {
+#ifdef SR2_HLE_DIRECT
+            int (*prep)(uint32_t, uint32_t) = sr2_hle_lit_prep;   /* a lit item's lighting (MGameGL/mesh.c lit_prep) */
+#else
+            int (*prep)(uint32_t, uint32_t) = NULL;
+#endif
+            if (d3d_kept_send(r->d, r->n, &r->L, prep, MEM32(e + 4), s)) {
                 for (unsigned i = 0; i < sizeof sc_fin; i++)
                     MEM32(sk_addr(sc_fin[i])) = r->fin[i];
                 for (unsigned i = 0; i < sizeof sc_dlt; i++)
@@ -463,7 +469,8 @@ static int sc_before(uint32_t self, uint32_t item, uint32_t e)
 static void sc_after(void)
 {
     d3d_kept d[SC_DRAWS];
-    const int n = d3d_capture_take(d, SC_DRAWS);
+    d3d_kept_light L;
+    const int n = d3d_capture_take(d, SC_DRAWS, &L);
     sc_rec *r = sc_find(sk.item, 1);            /* a record for the failures too: their backoff */
     sk.item = 0;
     if (!r)
@@ -502,14 +509,17 @@ static void sc_after(void)
         int known = i == 18 || i == 19;
         for (unsigned k = 0; k < sizeof sc_fin; k++)
             known |= i == sc_fin[k];
-        if (!known && after[i] != sk.before[i] && !sc_broken) {
-            sc_broken = 1;
-            fprintf(stderr, "[skip] scene_cache: word %d (%s+0x%x) changed by an item's draw: the cache off\n", i,
-                    sk_word[i].gl ? "MGameGL" : "MGameD3D", sk_word[i].off);
+        if (!known && after[i] != sk.before[i]) {   /* a word its draw changed without a rule: not kept */
+            static unsigned long unk[SK_WORDS];
+            if (pow2_hit(&unk[i]))
+                fprintf(stderr, "[skip] scene_cache: word %d (%s+0x%x) changed by an item's draw (%s): not kept, %lu times\n", i,
+                        sk_word[i].gl ? "MGameGL" : "MGameD3D", sk_word[i].off, L.lo ? "lit" : "unlit", unk[i]);
+            if (r->fails < 255)
+                r->fails++;
+            r->retry = sc_frame + 64u;
+            return;
         }
     }
-    if (sc_broken)
-        return;
     r->mat = sk.mat, r->tex = sk.tex, r->dig = sk.dig, r->pre = sk.pre, r->n = (uint8_t)n, r->gen = d3d_kept_gen();
     memcpy(r->w, sk.before, sizeof r->w);
     for (unsigned k = 0; k < sizeof sc_fin; k++)
@@ -517,6 +527,7 @@ static void sc_after(void)
     for (unsigned k = 0; k < sizeof sc_dlt; k++)
         r->dlt[k] = after[sc_dlt[k]] - sk.before[sc_dlt[k]];
     memcpy(r->d, d, (size_t)n * sizeof d[0]);
+    r->L = L;
     r->ok = 1;
 }
 

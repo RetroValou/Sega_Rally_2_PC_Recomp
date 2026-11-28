@@ -1693,3 +1693,13 @@ PC (build/linux_fast_cache2; traces/cl_*, clv*_*): `course_bake=1` probe, menus,
 champ10_1 traces and shots = cn_*, gate 1 24/24, the special course at 150 % = without; `scene_cache_verify=1`
 0 differ over arcade (524 288 matches), arcade_v2, the special course, champ10_1 (the first champ10_1 run's
 518 « differ » were the verify's own: it compared before the generation's check, on fades in progress).
+
+**champ10_1 (the same package cc03270d, the bench switched to champ10_1; run118 scene_cache=1, run119 0;
+traces/vita_card_2026-11-28/ch_cache1, ch_cache0). Traces equal. No gain:** 12.66 against 12.64 ms a frame,
+over 16.67 ms 8.6 against 8.2 % (race 1 12.40 / 12.38, Riviera 14.35 / 14.20, the podium 13.45 / 13.48).
+Why (sr2.log): 110 items tried a frame, 62 sent (56 %), and **978 944 checks for 1 048 576 sends**: the
+freeze's generation moved 876 349 times, all but ~150 of them by fades (a faded mesh faded again raised
+fz_gen, which every record shares), so nearly every send paid the per-draw checks again; 41 % of items not
+kept (lit, or a fade handed over: fz_mode 5). Since: a faded mesh faded again no longer raises fz_gen (only a
+mesh newly faded does); a kept draw of a faded mesh compares its own colour generation at the send. To
+measure, with the lit items in the cache.

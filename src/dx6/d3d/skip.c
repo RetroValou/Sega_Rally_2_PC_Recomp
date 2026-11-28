@@ -291,21 +291,26 @@ void d3d_capture_why(char *buf, size_t n)
              skc.calls, skc.n, skc.bad, skc.bad_mode, skc.bad_light, skc.bad_gen, skc.bad_fd, sk_changes, sk_xforms, sk_dl_n);
 }
 
-int d3d_capture_take(d3d_kept *out, int max)
+int d3d_capture_take(d3d_kept *out, int max, d3d_kept_light *L)
 {
     sk_capturing = 0;
-    const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1 && !sk_dl_n &&
-                   skc.n <= (uint32_t)max;
+    uint32_t nl = 0;
+    for (uint32_t k = 0; k < skc.n; k++)
+        nl += skc.d[k].lit;
+    /* unlit: no lighting call; lit: every draw lit by its one lighting call (as d3d_capture_end) */
+    const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1 && skc.n <= (uint32_t)max &&
+                   (nl ? nl == skc.n && sk_dl_n == 1 && sr2_skip_lit : !sk_dl_n);
     if (!ok)
         return -1;
+    L->lo = nl ? sk_dl_lo : 0, L->hi = sk_dl_hi, L->src = sk_dl_src, L->direct = sk_dl_direct;
     for (uint32_t k = 0; k < skc.n; k++) {
         const sk_draw *d = &skc.d[k];
-        if (d->lit || d->nv > 0xFFFF || d->ni > 0xFFFF)
+        if (d->nv > 0xFFFF || d->ni > 0xFFFF)
             return -1;
         d3d_kept *o = &out[k];
-        o->prim = (uint8_t)d->prim, o->stride = (uint8_t)d->stride, o->fade = 0, o->pad = 0;
+        o->prim = (uint8_t)d->prim, o->stride = (uint8_t)d->stride, o->fade = 0, o->lit = d->lit;
         o->nv = (uint16_t)d->nv, o->ni = (uint16_t)d->ni, o->id = d->id, o->pad2 = 0;
-        o->fvf = d->fvf, o->verts = d->verts, o->idx = d->idx, o->vb = d->vb, o->ib = d->ib, o->e = d->e;
+        o->fvf = d->fvf, o->verts = d->verts, o->idx = d->idx, o->vb = d->vb, o->ib = d->ib, o->e = d->e, o->out = d->out;
         o->fade = d->stride == 32 && fade_gen(d->verts, d->vb, 0, 0) != NULL;
     }
     WORK_ADD(WK_SK_KEPT, 1);
@@ -323,16 +328,17 @@ int d3d_kept_check(const d3d_kept *d, int n)
     ++calls;
     if (!(calls & (calls - 1)))
         fprintf(stderr, "[freeze] generation %u (+ the render thread's marks %u): raised by frees on mesh pages %lu, fades %lu, "
-                "entries made new %lu, made mobile %lu, spares %lu, pages made mobile %lu, stage loads %lu (%lu checks)\n",
+                "entries made new %lu, made mobile %lu, spares %lu, pages made mobile %lu, stage loads %lu, lit sources banned %lu "
+                "(%lu checks; faded meshes faded again %lu, not counted)\n",
                 fz_gen, fz_dirty_gen, fz_gen_src[0], fz_gen_src[1], fz_gen_src[2], fz_gen_src[3], fz_gen_src[4], fz_gen_src[5],
-                fz_gen_src[6], calls);
+                fz_gen_src[6], fz_gen_src[7], calls, fz_fade_ticks);
     if (!freeze_on())
         return 0;
     for (int k = 0; k < n; k++) {
         sk_draw t;
         t.prim = d[k].prim, t.fvf = d[k].fvf, t.verts = d[k].verts, t.nv = d[k].nv, t.idx = d[k].idx, t.ni = d[k].ni;
-        t.vb = d[k].vb, t.ib = d[k].ib, t.stride = d[k].stride, t.out = d[k].verts, t.e = (fz_ent *)d[k].e;
-        t.id = d[k].id, t.lit = 0;
+        t.vb = d[k].vb, t.ib = d[k].ib, t.stride = d[k].stride, t.out = d[k].out, t.e = (fz_ent *)d[k].e;
+        t.id = d[k].id, t.lit = d[k].lit;
         if (sk_check(&t, 1) || (d[k].stride == 32 && (fade_gen(d[k].verts, d[k].vb, 0, 0) != NULL) != d[k].fade)) {
             WORK_ADD(WK_SK_REFUSED, 1);
             return 0;
@@ -347,18 +353,31 @@ int d3d_kept_sendable(const d3d_kept *d, int n)
     if (!freeze_on())
         return 0;
     for (int k = 0; k < n; k++) {
-        if (fd_n && sk_fade_pending(d[k].verts, d[k].vb))
+        if (fd_n && (d[k].lit ? sk_lit_fade(d[k].verts, d[k].vb) : sk_fade_pending(d[k].verts, d[k].vb)))
             return 0;
-        if (dl.on && d[k].verts < dl.hi && d[k].verts + d[k].vb > dl.lo)
+        if (!d[k].lit && dl.on && d[k].verts < dl.hi && d[k].verts + d[k].vb > dl.lo)
             return 0;
+        if (d[k].fade) {                        /* a faded mesh: its colour generation is its own, not fz_gen's */
+            const uint32_t *fg = fade_gen(d[k].verts, d[k].vb, 0, 0);
+            if (!fg || ((const fz_ent *)d[k].e)->cgen != *fg)
+                return 0;                       /* new colours: d3d_draw sends them (fz_mode 4) */
+        }
     }
     return 1;
 }
 
-int d3d_kept_send(const d3d_kept *d, int n)
+int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)(uint32_t, uint32_t), uint32_t a, uint32_t b)
 {
     if (!d3d_kept_sendable(d, n))
         return 0;
+    if (L && L->lo) {                           /* the item's lighting made again, with the lights of now */
+        int ok = prep && prep(a, b) && dl.on && dl.lo == L->lo && dl.hi == L->hi && dl.src == L->src &&
+                 (uint32_t)dl.direct == L->direct;
+        for (int k = 0; ok && k < n; k++)
+            ok = light_of(d[k].out, d[k].vb, 32) == dl.gen && dl.src + (d[k].out - dl.lo) == d[k].verts;
+        if (!ok)
+            return 0;                           /* the caller's mesh_draw makes the same writes and lighting again */
+    }
     defaults();
     if (hal_gfx_ready())
         return 1;                               /* d3d_draw would send nothing either */
@@ -376,6 +395,10 @@ int d3d_kept_send(const d3d_kept *d, int n)
         j->prim = c->prim, j->fvf = c->fvf, j->nv = c->nv, j->ni = c->ni, j->stride = c->stride, j->pos = pos;
         j->has_idx = c->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
         j->gen = NULL, j->light = 0, j->lights.n = 0;
+        if (c->lit) {                           /* lit where it runs with this item's lighting, as d3d_draw sends it */
+            (void)lit_read_from(c->out, c->vb, dl.gen);
+            j->light = dl.gen;
+        }
         memcpy(j->world, world, sizeof world);
         if (pos != ds_pos) {                    /* the same state for every draw of the item: made once */
             draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
