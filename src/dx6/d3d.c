@@ -662,6 +662,7 @@ static struct {                         /* the game's thread: the blocks last pu
 } rec_sent;
 static draw_job r_job;                  /* the render thread: the draw rebuilt, the blocks held */
 static void draw_run(const void *data);
+static void draw_exec(const draw_job *j, const uint8_t *const payload);
 
 static inline uint8_t *rec_block(uint8_t *p, const void *src, size_t n)
 {
@@ -909,9 +910,15 @@ static int copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv
 
 static void draw_run(const void *data)
 {
-    static hal_vertex vbuf[65536 * 4 / 3 + 1];  /* 65 536 vertices, or as many lit ones (48 bytes each) */
     const draw_job *j;
     const uint8_t *const payload = rec_get(data, &j);   /* the record's draw rebuilt, its vertices */
+    draw_exec(j, payload);
+}
+
+/* a draw carried out on the render thread (draw_run's, and the course's job: d3d/skip.c course_run) */
+static void draw_exec(const draw_job *j, const uint8_t *const payload)
+{
+    static hal_vertex vbuf[65536 * 4 / 3 + 1];  /* 65 536 vertices, or as many lit ones (48 bytes each) */
     const uint8_t *raw = payload;
 #ifdef SR2_PROF
     static unsigned sample;                     /* this draw's laps timed (prof.h PROF_SBEGIN) */

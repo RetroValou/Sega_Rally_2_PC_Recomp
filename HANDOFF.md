@@ -41,6 +41,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28 night, 4b and 4c** (fast builds; TODO « 4, the design »). 4b: a pass's native nodes as one
+  render-thread job (src/dx6/d3d/skip.c « the course's job », course_run → draw_exec; d3d_kept_send_state
+  gone). 4c: `course_vbo` (1), the course's arena (platform/gl/gfx_gl/static.c): the nodes' converted
+  vertices appended once into buffers of 65 535 vertices through glMapBufferRange (vitaGL maps in place),
+  merged runs of one buffer drawn with rebased indices only. One arena, not a buffer a section: per-section
+  buffers would split the merged runs (run_vbo's lesson, performance-facts §4z10). PC: 4b and 4c each
+  pixel-identical to the step before on four scenarios (traces/cnf_*, cng_*). Not yet on the console.
 - **2026-11-28 night, `scene_cache` and `course_native` on by default** (fast builds; owner, after run126: 12.09 against 12.51 ms on champ10_1). PC: probe, menus, replay_salu, arcade traces and shots equal, gate 1 MET (traces/df_*).
 - **2026-11-28 night, 4a on the console** (performance-facts §4z12): 12.51 → 12.14 ms a frame but slow frames 7.9 → 8.2 % (the fades' frames: the cache's bookkeeping for nothing); since, the cache turns itself off when futile (PC exact, traces/cne_*). To measure again.
 - **2026-11-28 night, 4a: `course_native`** (with `scene_cache=1`; fast builds, 0 by default; TODO « 4, the design »):

@@ -179,10 +179,14 @@ builds, 0 until measured), checked on the PC (shots; the RNG may part) then on c
   in its section's bake instead. The game sees fewer items (its current material and texture stay those
   of what it drew: consistent); the lamps' choice for those nodes skipped (picture only). The record keeps
   each draw's whole state (s_core), the pass's fog, viewport and transform taken at the send.
-- 4b. **One command a section**: at 0x46cfc0's start, each section with visible baked nodes sent as one
-  job (its nodes' frozen ids and state indices), drawn on core 1 through the frozen path.
-- 4c. **The section's GPU buffers**: core 1 concatenates its frozen copies by state into one buffer;
-  the command draws ranges (no per-draw copy).
+- 4b. ✅ built 2026-11-28 (src/dx6/d3d/skip.c « the course's job »): **one command a pass**, not a
+  section: the pass's native nodes as one render-thread job (viewport, world, the distinct states, then
+  small entries: frozen id, vertices, indices, state index), drawn on core 1 through draw_exec. PC:
+  pixel-identical to 4a on four scenarios (traces/cnf_*).
+- 4c. built 2026-11-28 (platform/gl/gfx_gl/static.c « the course's arena », `course_vbo`): **one arena,
+  not a buffer a section** (a buffer a section splits the merged runs, more draw calls: §4z10's lesson):
+  the nodes' converted vertices appended once into buffers of 65 535 vertices (glMapBufferRange in the
+  unwritten room, vitaGL maps in place), a merged run of one buffer drawn with rebased indices alone.
 - 4d. The lit nodes (the snapshot per section).
 Invalidation: the freeze's generation (fz_gen, plus texture releases and makes), as the cache.
 | 5 | the visual effects' own RNG (particles, rain, snow, wheels, trails), then on core 2 | yes | 0.3-0.6 |

@@ -128,6 +128,10 @@ static int32_t tex_param[MAX_TEX][4];                       /* mag, min, wrap, a
 #endif
 typedef void (*genmip_fn)(GLenum);
 static genmip_fn p_genmip;                                  /* glGenerateMipmap, when the context has it */
+typedef void *(*mapr_fn)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
+typedef GLboolean (*unmap_fn)(GLenum);
+static mapr_fn p_mapr;                                      /* glMapBufferRange, glUnmapBuffer: the course's arena (static.c) */
+static unmap_fn p_unmap;
 static int mip_mode(void)
 {
     static int m = -1;
@@ -368,6 +372,7 @@ static int current(void)
         *(void **)&p_genmip = gl_host_proc("glGenerateMipmap");     /* optional: no mipmaps without it */
         if (!p_genmip)
             fprintf(stderr, "[gfx] no glGenerateMipmap: no mipmaps\n");
+        *(void **)&p_mapr = gl_host_proc("glMapBufferRange"), *(void **)&p_unmap = gl_host_proc("glUnmapBuffer");
 #endif
         prog = program(VS, FS);
         blit_prog = program(BLIT_VS, BLIT_FS);
@@ -837,7 +842,9 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, draw_ib);
             glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        } else
+        } else if (idx)                         /* the course's arena: its vertices in the buffer, the indices ours */
+            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
+        else
             glDrawArrays(MODE[prim], 0, nv);
         if (L)
             p_glDisableVertexAttribArray(A_NRM);
@@ -868,6 +875,7 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
  * not a number or infinite, beyond 1e6 (1e5 pixels for pretransformed ones), a negative rhw, an
  * index past the vertices; at most 300 lines in the log */
 uint32_t sr2_draw_src;
+int sr2_gfx_course;                             /* hal.h: the draws now are the course's (static.c's arena) */
 static int guard_on(void)
 {
     static int on = -1;

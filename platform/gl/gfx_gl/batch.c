@@ -19,10 +19,13 @@ typedef struct {
     GLuint vb, ib;                      /* a static draw's GPU buffers instead (static.c), never merged */
     int fid;                            /* a small frozen mesh drawn as client arrays: its id and version (static.c), else 0 */
     uint32_t fver;
+    uint32_t base;                      /* arena: its vertices at base in the course's buffer vb, its indices in held_i */
+    int arena;
 } held_draw;
 static int pend_fid;                    /* gfxgl_draw_static's small mesh, for the gfxgl_draw that follows it */
 static uint32_t pend_fver;
 static int run_cached(int k, int e, int nv, int ni);   /* static.c: a merged run from its GPU buffers */
+static void draw_arena(int k, int e, int ni);          /* static.c: a run of the course's arena */
 static held_draw held[HELD_MAX];
 static int n_held;
 /* the held draws in their drawing order (flush_held): sorted as 8-byte keys, the texture then the order
@@ -136,7 +139,8 @@ static int draw_joined(int k, int e, int nv, int ni)
 /* can held[e] join the run that starts at h */
 static int joins(const held_draw *h, const held_draw *n, int nv)
 {
-    return n->prim == HAL_TRIANGLES && !h->vb && !n->vb && nv + n->nv <= 65535 && same_state(&n->s, &h->s);
+    return n->prim == HAL_TRIANGLES &&
+           (h->arena ? n->arena && n->vb == h->vb : !h->vb && !n->vb && nv + n->nv <= 65535) && same_state(&n->s, &h->s);
 }
 
 static void flush_held(void)
@@ -156,6 +160,11 @@ static void flush_held(void)
                 nv += HS(e).nv, ni += HS(e).ni ? HS(e).ni : HS(e).nv;
                 e++;
             }
+        if (h->arena) {                         /* the course's arena: one buffer, the indices alone */
+            draw_arena(k, e, ni);
+            k = e;
+            continue;
+        }
         if (e - k >= 2 && run_cached(k, e, nv, ni)) {
             k = e;
             continue;
@@ -216,7 +225,7 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
     }
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
-    h->vb = h->ib = 0;
+    h->vb = h->ib = 0, h->arena = 0;
     h->fid = fid, h->fver = fver;
     h->i = used_i;
     if (nidx)

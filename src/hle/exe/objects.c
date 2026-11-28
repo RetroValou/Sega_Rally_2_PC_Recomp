@@ -637,14 +637,18 @@ static void cn_flush(uint32_t self, uint32_t sp, int drawn)
             hle_touch(obj + 0xE4, 4);
             MEM32(obj + 0xE4) = 0;              /* what each 0x4810b0 call does first */
         }
-        for (uint32_t i = 0; i < cn_n; i++) {
-            if (i + 4 < cn_n)
-                __builtin_prefetch(cn_q[i + 4]);
-            if (d3d_kept_send_state(cn_q[i]->d, cn_q[i]->n, cn_q[i]->st, drawn))
-                cn_sent++;
-            else
-                cn_lost++;                      /* not drawn this frame (a fade handed over it, the lit output) */
-        }
+        if (d3d_course_begin(drawn)) {          /* 4b: one render-thread job for the pass's nodes */
+            for (uint32_t i = 0; i < cn_n; i++) {
+                if (i + 4 < cn_n)
+                    __builtin_prefetch(cn_q[i + 4]);
+                if (d3d_course_add(cn_q[i]->d, cn_q[i]->n, cn_q[i]->st))
+                    cn_sent++;
+                else
+                    cn_lost++;                  /* not drawn this frame (a fade handed over it, the lit output) */
+            }
+            d3d_course_end();
+        } else
+            cn_lost += cn_n;
     } else
         cn_lost += cn_n;
     cn_n = 0;

@@ -140,6 +140,10 @@ typedef struct {
  * 1 a frozen mesh's kept conversion, 2 made on the render thread (d3d_draw_gen), 4 a frozen
  * mesh (any mode), 8 lit by deferred lighting, 16 lit by the GPU, 32 a fade made in the copy */
 extern uint32_t sr2_draw_src;
+/* fast builds: set by src/dx6 while it carries out the course's job (4c, 2026-11-28): the frozen meshes
+ * hal_gfx_draw_static gets then are the course's nodes, kept by the platform in one arena of GPU
+ * buffers (gl: static.c « the course's arena ») */
+extern int sr2_gfx_course;
 
 /* MGameGL's vertex lighting made by the GPU (fast-inaccuracy builds, the
  * `light_shader` option; src/hle/MGameGL/lighting.c's routines 0x1000c5f0 and

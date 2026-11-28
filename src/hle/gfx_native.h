@@ -147,10 +147,12 @@ int d3d_capture_take(d3d_kept *out, int max, d3d_kept_light *L);
  * same and it is opaque (drawn sorted by texture on the render thread) */
 #define D3D_KEPT_STATE 64
 int d3d_capture_state(uint8_t *state);
-/* sent with that state, the world matrix of now, the pass's viewport and depth range of now, and its
- * fog: now's when use_now (an item of the pass was drawn just before: the fog's range is set by the
- * items' own draws), else the last pass's */
-int d3d_kept_send_state(const d3d_kept *d, int n, const uint8_t *state, int use_now);
+/* 4b: a pass's natively drawn nodes as one render-thread job, with that state, the world matrix, the
+ * pass's viewport and depth range of now, and its fog: now's when use_now (an item of the pass was
+ * drawn just before: the fog's range is set by the items' own draws), else the last pass's. Begin, add each node (1 queued, 0 not drawn this frame), end (sent) */
+int d3d_course_begin(int use_now);
+int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state);
+void d3d_course_end(void);
 void d3d_capture_why(char *buf, size_t n);
 uint32_t d3d_kept_gen(void);
 int d3d_kept_check(const d3d_kept *d, int n);

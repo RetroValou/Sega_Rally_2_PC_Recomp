@@ -305,54 +305,137 @@ int d3d_capture_state(uint8_t *state)
     return 1;
 }
 
-/* the kept draws with their kept state (course_native): the game did not run the item's chain, so the
- * device's states are not the item's; the kept state with this frame's fog, viewport and depth range */
-int d3d_kept_send_state(const d3d_kept *d, int n, const uint8_t *state, int use_now)
+/* 4b, the course's job (2026-11-28): the natively drawn nodes of a pass as one render-thread job
+ * instead of one record a draw. The game's thread checks and counts each node as a draw record would
+ * be, and writes its draws as small entries (freeze id, vertices, indices, counts, its state's index)
+ * after the pass's common blocks (viewport, world, the distinct states); course_run on the render
+ * thread makes each draw_job from them and carries it out as draw_run does (draw_exec). It leaves
+ * r_job and rec_sent alone: the records after it are rebuilt as before. */
+typedef struct {
+    uint32_t fz_v, fz_i, fvf, vb_ib;            /* vb_ib: the frozen bytes (the counters' only) */
+    uint16_t nv, ni, fz_id, st;
+    uint8_t prim, stride, fade, pad;
+} cr_draw;
+typedef struct {
+    uint32_t n, ns, tw, th, fz_epoch;
+    float vp[8];
+    float world[16];
+} cr_head;
+#define CR_DRAWS 8192
+#define CR_STATES 64
+static struct {
+    int open, use_now;
+    cr_head h;
+    hal_draw_state now;                         /* the pass's fog, viewport and depth range */
+    uint8_t st[CR_STATES][DS_CORE];
+    cr_draw d[CR_DRAWS];
+} cr;
+
+static void course_run(const void *data)
+{
+    const cr_head *h = (const cr_head *)data;
+    const uint8_t *st = (const uint8_t *)(h + 1);
+    const cr_draw *d = (const cr_draw *)(const void *)(st + (size_t)h->ns * DS_CORE);
+    static draw_job j;
+    j.vx = h->vp[0], j.vy = h->vp[1], j.vw = h->vp[2], j.vh = h->vp[3];
+    memcpy(j.clip, h->vp + 4, sizeof j.clip);
+    j.tw = h->tw, j.th = h->th;
+    memcpy(j.world, h->world, sizeof j.world);
+    j.gen = NULL, j.light = 0, j.lights.n = 0, j.fd_apply = 0;
+    j.fz_mode = 2, j.fz_epoch = h->fz_epoch;
+    uint32_t cur = 0xFFFFFFFFu;
+    for (uint32_t k = 0; k < h->n; k++) {
+        const cr_draw *c = &d[k];
+        if (c->st != cur)
+            memcpy(j.s_core, st + (size_t)c->st * DS_CORE, DS_CORE), cur = c->st;
+        j.prim = c->prim, j.fvf = c->fvf, j.nv = c->nv, j.ni = c->ni, j.stride = c->stride, j.pos = c->fvf & 0xe;
+        j.has_idx = c->fz_i != 0;
+        j.fz_id = c->fz_id, j.fz_v = c->fz_v, j.fz_i = c->fz_i, j.fz_fade = c->fade;
+        sr2_gfx_course = 1;
+        draw_exec(&j, NULL);
+        sr2_gfx_course = 0;
+    }
+}
+
+/* the pass opened: its viewport, world matrix and fog (now's when use_now, else the last pass's) */
+int d3d_course_begin(int use_now)
 {
     static hal_draw_state fog_last;
     static int fog_have;
-    if (!d3d_kept_sendable(d, n))
+    if (!freeze_on())
         return 0;
     defaults();
-    if (hal_gfx_ready())
-        return 1;
-    static draw_job hdr;
-    draw_job *j = &hdr;
+    cr.open = 1, cr.h.n = cr.h.ns = 0;
     float minz, maxz;
-    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
-    hal_draw_state now, ds;
-    draw_state(&now, 0, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+    viewport_of(&cr.h.vp[0], &cr.h.vp[1], &cr.h.vp[2], &cr.h.vp[3], cr.h.vp + 4, &minz, &maxz);
+    draw_state(&cr.now, 0, cr.h.vp[0], cr.h.vp[1], cr.h.vp[2], cr.h.vp[3], minz, maxz);
     if (use_now)
-        fog_last = now, fog_have = 1;
+        fog_last = cr.now, fog_have = 1;
     else if (fog_have)
-        now.fog = fog_last.fog, now.fog_color = fog_last.fog_color, now.fog_start = fog_last.fog_start, now.fog_end = fog_last.fog_end;
+        cr.now.fog = fog_last.fog, cr.now.fog_color = fog_last.fog_color, cr.now.fog_start = fog_last.fog_start,
+        cr.now.fog_end = fog_last.fog_end;
+    cr.h.tw = HAL_GFX_W, cr.h.th = HAL_GFX_H, cr.h.fz_epoch = fz_epoch;
+    memcpy(cr.h.world, world, sizeof world);
+    return 1;
+}
+
+/* a node's kept draws with its kept state: 1 queued in the pass's job, 0 not drawn this frame */
+int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
+{
+    if (!cr.open || !d3d_kept_sendable(d, n) || cr.h.n + (uint32_t)n > CR_DRAWS)
+        return 0;
+    hal_draw_state ds;
     memset(&ds, 0, sizeof ds);
     memcpy(&ds, state, DS_CORE);
-    ds.fog = now.fog, ds.fog_color = now.fog_color, ds.fog_start = now.fog_start, ds.fog_end = now.fog_end;
-    ds.vp_x = now.vp_x, ds.vp_y = now.vp_y, ds.vp_w = now.vp_w, ds.vp_h = now.vp_h, ds.z_min = now.z_min, ds.z_max = now.z_max;
+    const hal_draw_state *w = &cr.now;
+    ds.fog = w->fog, ds.fog_color = w->fog_color, ds.fog_start = w->fog_start, ds.fog_end = w->fog_end;
+    ds.vp_x = w->vp_x, ds.vp_y = w->vp_y, ds.vp_w = w->vp_w, ds.vp_h = w->vp_h, ds.z_min = w->z_min, ds.z_max = w->z_max;
+    uint32_t si = cr.h.ns;
+    for (uint32_t i = cr.h.ns; i-- > 0;)        /* the nodes come sorted by material: the last state first */
+        if (!memcmp(cr.st[i], &ds, DS_CORE)) {
+            si = i;
+            break;
+        }
+    if (si == cr.h.ns) {
+        if (si == CR_STATES)
+            return 0;
+        memcpy(cr.st[si], &ds, DS_CORE), cr.h.ns++;
+    }
     for (int k = 0; k < n; k++) {
         const d3d_kept *c = &d[k];
         if (c->lit || (c->fvf & 0xe) == 0x4)
             return 0;                           /* unlit 3D only (checked at the take) */
+    }
+    for (int k = 0; k < n; k++) {
+        const d3d_kept *c = &d[k];
+        cr_draw *o = &cr.d[cr.h.n++];
+        o->fz_v = c->verts, o->fz_i = c->idx, o->fvf = c->fvf, o->vb_ib = c->vb + c->ib;
+        o->nv = c->nv, o->ni = c->ni, o->fz_id = c->id, o->st = (uint16_t)si;
+        o->prim = c->prim, o->stride = c->stride, o->fade = c->fade, o->pad = 0;
         WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;
         WORK_ADD(WK_DRAW_VERTS, c->nv);
-        j->prim = c->prim, j->fvf = c->fvf, j->nv = c->nv, j->ni = c->ni, j->stride = c->stride, j->pos = c->fvf & 0xe;
-        j->has_idx = c->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
-        j->gen = NULL, j->light = 0, j->lights.n = 0;
-        memcpy(j->world, world, sizeof world);
-        memcpy(j->s_core, &ds, DS_CORE);
-        j->fz_mode = 2, j->fz_id = c->id, j->fz_v = c->verts, j->fz_i = c->idx, j->fz_epoch = fz_epoch;
-        j->fz_fade = c->fade;
-        j->fd_apply = 0;
-        draw_rec *rec;
-        rec_put(j, 0, &rec);
-        hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         fz_stat.frozen_b += c->vb + c->ib;
         target_drawn();
     }
     WORK_ADD(WK_SK_SENT, 1);
     return 1;
+}
+
+/* the pass's job sent (nothing when no draw) */
+void d3d_course_end(void)
+{
+    if (!cr.open)
+        return;
+    cr.open = 0;
+    if (!cr.h.n || hal_gfx_ready())
+        return;
+    const size_t sb = (size_t)cr.h.ns * DS_CORE, sz = sizeof cr.h + ((sb + 3) & ~(size_t)3) + (size_t)cr.h.n * sizeof cr.d[0];
+    uint8_t *b = (uint8_t *)hal_gfx_job_space(course_run, sz);
+    memcpy(b, &cr.h, sizeof cr.h);
+    memcpy(b + sizeof cr.h, cr.st, sb);
+    memcpy(b + sizeof cr.h + ((sb + 3) & ~(size_t)3), cr.d, (size_t)cr.h.n * sizeof cr.d[0]);
+    hal_gfx_job_done();
 }
 
 /* why the last capture was not kept (scene_cache_verify) */

@@ -240,8 +240,140 @@ static int run_cached(int k, int e, int nv, int ni)
     return 1;
 }
 
+/* The course's arena (4c, `course_vbo`, 2026-11-28; TODO « 4, the design »). The course's nodes drawn
+ * natively (src/dx6 course_run, hal.h sr2_gfx_course) are frozen meshes fixed for the stage, small (the
+ * per-mesh buffers above take 64 vertices or more, unmerged) and drawn sorted and merged: their
+ * converted vertices go once into a few large buffers of 65 535 vertices, appended where nothing was
+ * written yet (glMapBufferRange, unsynchronized: the GPU reads no byte being written; vitaGL maps in
+ * place), and a run of one buffer with one state is one glDrawElements with our indices rebased. The
+ * same triangles in the same order with the same state as the client arrays' merge: the same picture;
+ * vitaGL's copy of the vertices (~3.5 µs a KB on the console's core 1) is not made. A mesh enters after
+ * `course_age` draws of one version (2); a new version takes new room (the old wasted until the stage
+ * ends, gfxgl_static_reset: glFinish, then the buffers deleted); `course_kb` (8192) bounds the room. */
+#define AR_V 65535u
+#define AR_MAX 64
+static struct { GLuint vb; uint32_t used; } ar[AR_MAX];
+static int ar_n;
+static struct ar_slot { uint32_t ver, seen_ver, base; uint16_t chunk, seen; } *ar_slot;
+static int ar_on = -1, ar_age, ar_chunks;
+static struct { unsigned long draws, uploads, kb, full, young; } ast;
+
+static int arena_on(void)
+{
+    if (ar_on < 0) {
+        ar_on = hal_option("course_vbo", 1) != 0 && p_mapr && p_unmap;
+        ar_age = hal_option("course_age", 2);
+        ar_chunks = (int)(((size_t)hal_option("course_kb", 8192) * 1024u) / ((size_t)AR_V * sizeof(hal_vertex)));
+        ar_chunks = ar_chunks < 1 ? 1 : ar_chunks > AR_MAX ? AR_MAX : ar_chunks;
+        if (ar_on)
+            fprintf(stderr, "[gfx] the course's nodes from one arena of GPU buffers (course_vbo): %d buffers of %u vertices at "
+                            "most, after %d draws\n", ar_chunks, AR_V, ar_age);
+    }
+    return ar_on;
+}
+
+/* id's mesh (version ver) held from the arena: 1, else 0 (drawn as usual) */
+static int arena_draw(const hal_draw_state *s, int id, uint32_t ver, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+{
+    if (!arena_on() || s->light || !sortable(s) || (uint32_t)nv > AR_V)
+        return 0;
+    if (!ar_slot && !(ar_slot = calloc(stat_max, sizeof *ar_slot)))
+        return 0;
+    struct ar_slot *a = &ar_slot[id];
+    if (a->ver != ver) {
+        if (a->seen_ver != ver)
+            a->seen_ver = ver, a->seen = 0;
+        if (++a->seen < ar_age) {
+            ast.young++;
+            return 0;
+        }
+        if (!ar_n || ar[ar_n - 1].used + (uint32_t)nv > AR_V) {
+            if (ar_n == ar_chunks) {
+                ast.full++;
+                return 0;
+            }
+            GLuint b = 0;
+            p_glGenBuffers(1, &b);
+            p_glBindBuffer(GL_ARRAY_BUFFER, b);
+            p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)AR_V * sizeof(hal_vertex)), NULL, GL_STATIC_DRAW);
+            p_glBindBuffer(GL_ARRAY_BUFFER, 0);
+            ar[ar_n].vb = b, ar[ar_n].used = 0, ar_n++;
+        }
+        const int c = ar_n - 1;
+        const size_t at = (size_t)ar[c].used * sizeof(hal_vertex), bytes = (size_t)nv * sizeof(hal_vertex);
+        WORK_R_T0(t_up);
+        p_glBindBuffer(GL_ARRAY_BUFFER, ar[c].vb);
+        void *p = p_mapr(GL_ARRAY_BUFFER, (GLintptr)at, (GLsizeiptr)bytes,
+                         GL_MAP_WRITE_BIT | GL_MAP_UNSYNCHRONIZED_BIT | GL_MAP_INVALIDATE_RANGE_BIT);
+        if (p) {
+            memcpy(p, v, bytes);
+            p_unmap(GL_ARRAY_BUFFER);
+        }
+        p_glBindBuffer(GL_ARRAY_BUFFER, 0);
+        if (!p) {
+            fprintf(stderr, "[gfx] the course's arena: no mapping, turned off\n");
+            ar_on = 0;
+            return 0;
+        }
+        a->ver = ver, a->chunk = (uint16_t)c, a->base = ar[c].used;
+        ar[c].used += (uint32_t)nv;
+        ast.uploads++, ast.kb += bytes / 1024;
+        WORK_R_NS(WR_GPU_UP_NS, t_up);
+        WORK_R_ADD(WR_GPU_UP, 1);
+        WORK_R_ADD(WR_GPU_UP_BYTES, bytes);
+    }
+    if (n_held == HELD_MAX)
+        flush_held();
+    const size_t nidx = idx ? (size_t)ni : 0;
+    if (!grow((void **)&held_i, &cap_i, used_i + nidx, sizeof *held_i))
+        return 0;
+    held_draw *h = &held[n_held];
+    h->s = *s, h->prim = HAL_TRIANGLES, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
+    h->v = 0, h->i = used_i, h->vb = ar[a->chunk].vb, h->ib = 0, h->arena = 1, h->base = a->base;
+    h->fid = 0, h->fver = 0;
+    if (nidx)
+        memcpy(held_i + used_i, idx, nidx * sizeof *idx);
+    used_i += nidx;
+    n_held++;
+    ast.draws++;
+    return 1;
+}
+
+static void draw_arena(int k, int e, int ni)
+{
+    static uint16_t *ai;
+    static size_t cap_ai;
+    if (!grow((void **)&ai, &cap_ai, (size_t)ni, sizeof *ai))
+        return;
+    int at = 0;
+    for (int q = k; q < e; q++) {
+        const held_draw *h = &HS(q);
+        const uint16_t b = (uint16_t)h->base;
+        if (h->ni) {
+            const uint16_t *ix = held_i + h->i;
+            for (int t = 0; t < h->ni; t++)
+                ai[at + t] = (uint16_t)(ix[t] + b);
+            at += h->ni;
+        } else {
+            for (int t = 0; t < h->nv; t++)
+                ai[at + t] = (uint16_t)(b + t);
+            at += h->nv;
+        }
+    }
+    draw_vb = HS(k).vb;
+    draw_now(&HS(k).s, HAL_TRIANGLES, NULL, 0, ai, at);
+    draw_vb = 0;
+    if (e - k >= 2)
+        merged_in += (unsigned long)(e - k), merged_out++;
+    if (!(ast.draws & 0xFFFFF) && ast.draws)
+        fprintf(stderr, "[gfx] the course's arena: %lu draws, %lu meshes put (%lu KB), %d buffers, %lu not put (full)\n", ast.draws,
+                ast.uploads, ast.kb, ar_n, ast.full);
+}
+
 void gfxgl_static_free(int id)
 {
+    if (ar_slot && id > 0 && (uint32_t)id < stat_max)
+        ar_slot[id].ver = 0;                    /* its room in the arena wasted until the stage ends */
     if (!stat_buf || id <= 0 || (uint32_t)id >= stat_max || !stat_buf[id].vb)
         return;
     struct stat_buf_t *b = &stat_buf[id];
@@ -268,6 +400,14 @@ void gfxgl_static_reset(void)
     }
     memset(stat_buf, 0, (size_t)stat_max * sizeof *stat_buf);
     runs_reset();
+    for (int c = 0; c < ar_n; c++)
+        p_glDeleteBuffers(1, &ar[c].vb);
+    if (ar_n || ast.draws)
+        fprintf(stderr, "[gfx] the course's arena: a stage ended; %lu draws, %lu meshes put (%lu KB), %d buffers, %lu not put "
+                        "(full)\n", ast.draws, ast.uploads, ast.kb, ar_n, ast.full);
+    ar_n = 0;
+    if (ar_slot)
+        memset(ar_slot, 0, (size_t)stat_max * sizeof *ar_slot);
     if (ngrave)
         p_glDeleteBuffers(ngrave, grave);
     fprintf(stderr, "[gfx] frozen meshes' buffers: a stage ended; %lu draws from buffers, %lu uploads (%lu KB), %lu given up, %lu "
@@ -291,7 +431,7 @@ static void static_draw(const hal_draw_state *s, int prim, GLuint vb, GLuint ib,
         flush_held();
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = ni, h->order = n_held;
-    h->v = h->i = 0, h->vb = vb, h->ib = ib;
+    h->v = h->i = 0, h->vb = vb, h->ib = ib, h->arena = 0;
     h->fid = 0, h->fver = 0;
     n_held++;
 }
@@ -314,6 +454,8 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
         sst.over++;
         return 0;
     }
+    if (sr2_gfx_course && prim == HAL_TRIANGLES && arena_draw(s, id, ver, v, nv, idx, ni))
+        return 1;
     if (nv < st_min) {
         sst.small++;
         pend_fid = id, pend_fver = ver;         /* drawn as client arrays next: its identity for run_cached */
