@@ -701,6 +701,201 @@ static void course_chain_append(uint32_t bucket, uint32_t node)
     MEM32(g_ecx + 8) = node;
 }
 
+/* exe:0x485210 (k, point), ret 8: the mask of the course's zone the point is in (2026-11-28, owner;
+ * spec docs/game/hle/exe/course.md « exe:0x485210 »). The table at 0x4d0150 (12 bytes a course: a
+ * function, a list of circles, their count) names the course's test; none → 1. The tests:
+ *   0x484d30 (point, list, n): the first circle (x, z, r², mask; 16 bytes) whose r² the squared
+ *            distance on x/z is below gives its mask, else 1;
+ *   0x484d80: in the race modes 1 and 2 ([[0x50b108]+0x38]) the list at 0x4a29a0 (6 circles), else
+ *            the table's;
+ *   0x484dd0: [0x54e2b8] = 100.0, then the table's list;
+ *   0x484e00 (courses whose race block +0x54 is 14 or 15 have their own zones): [0x54e2b8] = 50.0
+ *            (120.0 when the point is in the circle at 0x4d0028 and the device's +0xec of the point
+ *            at 0x4d00b8 gives a first lane above the float at 0x4952f4); then a circle and three boxes
+ *            on x/z (course 14) or a circle and, for 15, three boxes, each with its mask, else the
+ *            table's list.
+ * Every « below » is the x87's C0 after fcomp: below or unordered. The x87 code goes four deep and
+ * comes back balanced. The registers, the stack slots and the flags as the lifted code leaves them;
+ * declines a return slot that is not the lift one, a function not among these four, an empty list. */
+static inline int zn_below(double a, double b)
+{
+    return !(a >= b);
+}
+
+static inline int zn_circle(uint32_t c, double px, double pz)
+{
+    const double dx = px - hle_f(c), dz = pz - hle_f(c + 4);
+    return zn_below(dz * dz + dx * dx, hle_f(c + 8));
+}
+
+static inline int zn_box(uint32_t b, double px, double pz)   /* A < x < B and C < z < D */
+{
+    return zn_below(hle_f(b), px) && zn_below(px, hle_f(b + 4)) && zn_below(hle_f(b + 8), pz) &&
+           zn_below(pz, hle_f(b + 0xc));
+}
+
+/* 0x484d30's walk: the mask, and ecx (the circle reached) and edx (the count left) as it ends */
+static uint32_t zn_list(uint32_t L, uint32_t n, double px, double pz, uint32_t *ecx, uint32_t *edx)
+{
+    uint32_t c = L, k = n;
+    for (;;) {
+        if (zn_circle(c, px, pz)) {
+            *ecx = c, *edx = k;
+            return MEM32(c + 0xc);
+        }
+        c += 16;
+        if (--k == 0) {
+            *ecx = c, *edx = 0;
+            return 1;
+        }
+    }
+}
+
+/* 0x484e00's tests after its first circle: the mask, the registers it sets (`reg` 0 none, else the
+ * last box entered: 1 edx, 2 eax, 3 ecx, each holding z's bits), and whether it ended in 0x484d30 */
+typedef struct { uint32_t mask; int boxes, fallback; } zn_e00_out;
+
+static zn_e00_out zn_e00_tail(uint32_t race_k, uint32_t la, uint32_t lb, double px, double pz,
+                              uint32_t *ecx, uint32_t *edx)
+{
+    static const uint32_t b14[3] = {0x4D0088u, 0x4D0098u, 0x4D00A8u}, m14[3] = {0x80u, 0x100u, 0x40000u};
+    static const uint32_t b15[3] = {0x4D0058u, 0x4D0068u, 0x4D0078u}, m15[3] = {8u, 8u, 0x10u};
+    zn_e00_out o = {0, 0, 0};
+    const uint32_t *bx, *mk;
+    if (race_k == 0xE) {
+        if (zn_circle(0x4D0038u, px, pz))
+            return o.mask = MEM32(0x4D0044u), o;
+        bx = b14, mk = m14;
+    } else {
+        if (zn_circle(0x4D0048u, px, pz))
+            return o.mask = MEM32(0x4D0054u), o;
+        if (race_k != 0xF)
+            goto list;
+        bx = b15, mk = m15;
+    }
+    for (int i = 0; i < 3; i++) {
+        o.boxes = i + 1;
+        if (zn_box(bx[i], px, pz))
+            return o.mask = mk[i], o;
+    }
+list:
+    o.fallback = 1;
+    o.mask = zn_list(la, lb, px, pz, ecx, edx);
+    return o;
+}
+
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+/* the mask alone, nothing written (draw_far's wider mask asks it around the camera): 0x484e00's
+ * device test changes only [0x54e2b8], never the mask */
+static int zn_mask_pure(uint32_t k, double px, double pz, uint32_t *mask)
+{
+    const uint32_t t = 0x4D0150u + 12u * k, fn = MEM32(t), la = MEM32(t + 4), lb = MEM32(t + 8);
+    uint32_t c, d;
+    if (fn == 0)
+        return *mask = 1, 1;
+    if (fn == 0x484D80u) {
+        const uint32_t mode = MEM32(MEM32(0x50B108u) + 0x38);
+        if (mode == 1 || mode == 2)
+            return *mask = zn_list(0x4A29A0u, 6, px, pz, &c, &d), 1;
+    }
+    if (fn == 0x484D30u || fn == 0x484D80u || fn == 0x484DD0u)
+        return lb ? (*mask = zn_list(la, lb, px, pz, &c, &d), 1) : 0;
+    if (fn == 0x484E00u && lb) {
+        *mask = zn_e00_tail(MEM32(MEM32(0x50B108u) + 0x54), la, lb, px, pz, &c, &d).mask;
+        return 1;
+    }
+    return 0;
+}
+#endif
+
+static int hle_485210(void)
+{
+    const uint32_t E = g_esp;
+    if (MEM32(E) != RECOMP_RETADDR)
+        return 0;
+    const uint32_t k = MEM32(E + 4), p = MEM32(E + 8);
+    const uint32_t t = 0x4D0150u + 12u * k, fn = MEM32(t), la = MEM32(t + 4), lb = MEM32(t + 8);
+    if (fn == 0) {
+        g_eax = 1, g_ecx = la, g_edx = lb;
+        hle_flags_test(0);
+        g_esp = E + 12;                         /* ret 8 */
+        return 1;
+    }
+    const uint32_t race = MEM32(0x50B108u);
+    const int m12 = fn == 0x484D80u && (MEM32(race + 0x38) == 1 || MEM32(race + 0x38) == 2);
+    if ((fn != 0x484D30u && fn != 0x484D80u && fn != 0x484DD0u && fn != 0x484E00u) || (!m12 && lb == 0))
+        return 0;
+    {
+        static unsigned said;                   /* which course tests a run reached (coverage) */
+        const unsigned bit = fn == 0x484D30u ? 1u : fn == 0x484D80u ? 2u : fn == 0x484DD0u ? 4u : 8u;
+        if (!(said & bit))
+            said |= bit, fprintf(stderr, "[hle] exe 0x485210: course %u's zone test 0x%x\n", k, fn);
+    }
+    MEM32(E - 4) = lb, MEM32(E - 8) = la, MEM32(E - 12) = p, MEM32(E - 16) = RECOMP_RETADDR;
+    uint32_t c, d;
+    if (fn == 0x484E00u) {
+        const uint32_t S = E - 24, esi0 = g_esi, edi0 = g_edi, rk = MEM32(race + 0x54);
+        MEM32(E - 20) = esi0, MEM32(E - 24) = edi0;
+        hle_touch(0x54E2B8u, 4);
+        MEM32(0x54E2B8u) = 0x42480000u;         /* 50.0 */
+        uint32_t ecx = p, edx = lb;             /* as 0x485210 called it */
+        if (zn_circle(0x4D0028u, hle_f(p), hle_f(p + 8))) {
+            /* the device's +0xec (this, out 0x553530, in 0x4d00b8), stdcall */
+            hle_x87_clear_from(4);
+            g_esi = p, g_edi = rk;
+            g_eax = MEM32(0x50B114u);
+            g_ecx = MEM32(g_eax);
+            g_esp = S;
+            rf_push(0x4D00B8u);
+            rf_push(0x553530u);
+            rf_push(g_eax);
+            rf_method(MEM32(g_ecx + 0xEC));
+            if (zn_below(hle_f(0x4952F4u), hle_f(0x553530u))) {
+                hle_touch(0x54E2B8u, 4);
+                MEM32(0x54E2B8u) = 0x42F00000u; /* 120.0 */
+            }
+            ecx = g_ecx, edx = g_edx;
+            g_esi = esi0, g_edi = edi0;
+        }
+        const double px = hle_f(p), pz = hle_f(p + 8);
+        const uint32_t zb = MEM32(p + 8);
+        zn_e00_out o = zn_e00_tail(rk, la, lb, px, pz, &c, &d);
+        if (o.boxes) {
+            MEM32(S + 0xc) = zb;                /* each box keeps z in the point's slot */
+            edx = zb;
+            if (o.boxes >= 3)
+                ecx = zb;
+        }
+        if (o.fallback) {
+            /* push [esp+0x14], [esp+0x10], esi; call 0x484d30; its push esi */
+            MEM32(S - 4) = lb, MEM32(S - 8) = la, MEM32(S - 12) = p, MEM32(S - 16) = RECOMP_RETADDR;
+            MEM32(S - 20) = p;
+            ecx = c, edx = d;
+        }
+        g_eax = o.mask, g_ecx = ecx, g_edx = edx;
+    } else {
+        uint32_t L = la, n = lb, top = E - 20;  /* 0x484d30's push esi */
+        if (fn == 0x484D80u) {
+            if (m12)
+                L = 0x4A29A0u, n = 6;
+            MEM32(E - 20) = n, MEM32(E - 24) = L, MEM32(E - 28) = p, MEM32(E - 32) = RECOMP_RETADDR;
+            top = E - 36;
+        } else if (fn == 0x484DD0u) {
+            MEM32(E - 20) = lb, MEM32(E - 24) = la, MEM32(E - 28) = p, MEM32(E - 32) = RECOMP_RETADDR;
+            hle_touch(0x54E2B8u, 4);
+            MEM32(0x54E2B8u) = 0x42C80000u;     /* 100.0 */
+            top = E - 36;
+        }
+        MEM32(top) = g_esi;
+        g_eax = zn_list(L, n, hle_f(p), hle_f(p + 8), &c, &d);
+        g_ecx = c, g_edx = d;
+    }
+    hle_x87_clear_from(4);
+    g_flag_k = FK_ADD, g_flag_a = E - 12, g_flag_b = 0xC, g_flag_cf = (uint32_t)(E < E - 12);  /* add esp, 0xc */
+    g_esp = E + 12;                             /* ret 8 */
+    return 1;
+}
+
 /* The course's visibility zones (2026-11-23, owner: « the map loads by pieces »): exe 0x485210 (k,
  * point) gives the sections' mask for the camera's place: per course a function of the table at
  * 0x4d0150 (0x484d30 and its variants: the first of the course's circles on x/z holding the point
@@ -752,29 +947,19 @@ static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask)
     }
     if (fn != 0x484E00u)
         return mask;
-    /* 0x484e00 (courses 13-15, its own chain of tests and a device call): asked at points around
-     * the camera, 8 rings of 32; what it writes (the float at 0x54e2b8, the device's output at
-     * 0x553530) put back as the game's own call left it */
-    const uint32_t ecx0 = g_ecx, edx0 = g_edx, sp = g_esp, P = sp - 0x40, keep_b8 = MEM32(0x54E2B8u);
-    uint32_t keep_out[4];
-    for (int i = 0; i < 4; i++)
-        keep_out[i] = MEM32(0x553530u + 4u * i);
-    const float x = hle_f32(point), y = hle_f32(point + 4), z = hle_f32(point + 8);
+    /* 0x484e00 (its own circles and boxes): asked at points around the camera, 8 rings of 32, by
+     * 0x485210's native test, which writes nothing (2026-11-28: it was the lifted 0x485210, a device
+     * call each, 256 a frame; its device test changes only [0x54e2b8], never the mask) */
+    const float x = hle_f32(point), z = hle_f32(point + 8);
     for (int ring = 1; ring <= 8; ring++) {
         const double r = extra * ring / 8.0;
         for (int i = 0; i < 32; i++) {
             const double a = 6.283185307179586 * i / 32;
-            hle_put_f32(P, (float)(x + r * cos(a))), hle_put_f32(P + 4, y), hle_put_f32(P + 8, (float)(z + r * sin(a)));
-            MEM32(sp - 4) = P, MEM32(sp - 8) = k;
-            call_atn(sp - 8, 0x00485210u, sub_00485210);   /* ret 8: esp back to sp */
-            g_esp = sp;
-            mask |= g_eax;
+            uint32_t m;
+            if (zn_mask_pure(k, (double)(float)(x + r * cos(a)), (double)(float)(z + r * sin(a)), &m))
+                mask |= m;
         }
     }
-    MEM32(0x54E2B8u) = keep_b8;
-    for (int i = 0; i < 4; i++)
-        MEM32(0x553530u + 4u * i) = keep_out[i];
-    g_ecx = ecx0, g_edx = edx0;
 #else
     (void)k, (void)point;
 #endif

@@ -263,6 +263,40 @@ back to 0, each race starting at full detail; the way back up one notch after 20
 80 % if necessary »; a version keeping the scenery and course_lod above the game's own was
 measured, ra_new, and not kept). On the console: not measured yet 🔶.
 
+## `exe:0x485210` — the zone's mask
+
+**Computes** ✅ (read on the patched exe's lifted code, 2026-11-28) — `(k, point)`, stdcall,
+`ret 8`. The table at 0x4d0150, 12 bytes a course k: a function, a list of circles, their count.
+No function: eax = 1, ecx and edx the list and the count, the flags of `test` on 0. Else the
+function is called with (point, list, count) pushed (cdecl, `add esp, 0xc` after: the flags are
+that add's). Four functions are met:
+- **0x484d30** (point, list, n): circles of 16 bytes (x, z, r², mask). For each, from the first,
+  dx = point.x − x and dz = point.z − z (x87, from floats), dz² + dx² compared with r²: below (C0,
+  so unordered too) gives that circle's mask; after the n-th, 1. A do-while: n = 0 is not handled
+  (the shim declines it). ecx ends on the circle reached (or one past the last), edx on the count
+  left (0 past the last), esi pushed and popped.
+- **0x484d80**: in the race modes 1 and 2 (`[[0x50b108]+0x38]`) 0x484d30 on the list at 0x4a29a0
+  (6 circles), else on the table's; its arguments pushed again.
+- **0x484dd0**: `[0x54e2b8]` = 100.0, then 0x484d30 on the table's list.
+- **0x484e00**: edi = the race block's +0x54 (the course); `[0x54e2b8]` = 50.0; when the point is
+  in the circle at 0x4d0028 (x, z, r² at +0, +4, +8), the 3D device `[0x50b114]`'s +0xec (this,
+  out 0x553530, in 0x4d00b8; stdcall), and when the float at 0x4952f4 is below the output's first
+  float, `[0x54e2b8]` = 120.0. The mask does not depend on this test. Then, course 14: the circle
+  at 0x4d0038 (inside: the word at 0x4d0044), then three boxes on x/z at 0x4d0088, 0x4d0098,
+  0x4d00a8 (A < x < B and C < z < D, the four floats in that order; masks 0x80, 0x100, 0x40000);
+  other courses: the circle at 0x4d0048 (inside: the word at 0x4d0054), then for course 15 the
+  boxes at 0x4d0058 and 0x4d0068 (mask 8) and 0x4d0078 (0x10); else 0x484d30 on the table's
+  list. Each box entered stores z's bits in the point's argument slot and in a register (edx,
+  then eax, then ecx for the first, second and third box).
+The x87 code goes four deep and comes back balanced.
+
+**The shim** (src/hle/exe/course.c `hle_485210`; 2026-11-28, owner): the four functions natively,
+the stack slots and registers as the lifted code leaves them, the device call of 0x484e00 made
+through the game's method. Declines a return slot that is not the lift one, another function, an
+empty list. draw_far's wider mask (`course_zone_mask_wide`) asked the lifted 0x485210 at 256 points
+a frame on 0x484e00's courses, a device call each; it now asks the native test, which writes
+nothing (the device test changes only `[0x54e2b8]`).
+
 ## `exe:0x47b8b0` — `scene_collect_course`, the course's level of detail
 
 **Computes** ✅ — `(ecx the scene; k, the camera point)`, thiscall, `ret 8`, the pass 0x47bed0

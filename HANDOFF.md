@@ -41,6 +41,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, exe 0x485210 (the zone's mask) as Game HLE** (owner; 170 of 500; course.md « exe:0x485210 »):
+  the four course tests natively (0x484d30 circles, 0x484d80, 0x484dd0, 0x484e00 circles, boxes and its
+  device test), the device call through the game's method. draw_far's wider mask no longer calls the
+  lifted 0x485210 256 times a frame on 0x484e00's courses (14, 15): the native test, which writes nothing.
+  Check 0 differ (arcade_v2, SALU, champ10_1, the special course; traces/znc_*), fast traces and shots
+  = cn_*, gate 1; at 1000 % = the build before (traces/zn_ch1000, zn_sp1000 against znb_*).
 - **2026-11-28, the draw chain and the « loading by parts » reviewed** (owner; study/draw-chain-review.md,
   no code): nothing is read from the disk in a race; what goes by parts is the walk's visibility, and
   the slow frames are the parts where it lets many draws through (~51 µs of core 0 and ~59 of core 1

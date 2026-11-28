@@ -427,6 +427,24 @@ weight   = "run23: 0.59 % incl, 0.18 % own"
 gain     = "none expected for speed; course_lod is a picture option (owner, 2026-11-13)"
 
 [[routine]]
+key      = "exe_485210"
+va       = 0x485210
+module   = "exe"
+origin   = "game"
+file     = "exe/course.c"
+spec     = "exe/course.md"
+name     = ""
+what     = "the mask of the course's zone a point is in: the course's test from the table at 0x4d0150 (0x484d30 its circles, 0x484d80 the race modes' list, 0x484dd0, 0x484e00 its circles and boxes and the device test that sets [0x54e2b8]), 1 without one"
+inlines  = ["0x484d30", "0x484d80", "0x484dd0", "0x484e00"]
+kernel   = ""
+core     = 0
+core_why = "its mask read at once by the section passes 0x47b8b0 / 0x47bdb0"
+declines = "a return slot that is not the lift one, a course test not among the four, an empty circle list"
+check    = "arcade_v2 20 567, SALU 10 775, champ10_1 21 132 (0x484e00 on course 14 among them), the special course 4 444 calls: 0 differ, the other routines' totals unchanged (2026-11-28, traces/znc_*); GAMEHLE=1 probe, menus, arcade, arcade_v2, SALU, champ10_1 traces and shots identical to cn_*, gate 1 24/24; champ10_1 and the special course at 1000 % identical to the build before (traces/zn_*, znb_*)"
+weight   = "once or twice a frame in a race; 256 a frame more on courses 13-15 under draw_far's wider mask before 2026-11-28 (now native there)"
+gain     = ""
+
+[[routine]]
 key      = "exe_47c050"
 va       = 0x47c050
 module   = "exe"
