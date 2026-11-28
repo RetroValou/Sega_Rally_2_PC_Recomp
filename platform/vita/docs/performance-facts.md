@@ -1739,3 +1739,11 @@ sent (the light changes' fades: nothing can be kept), core 1 at 18 ms (render wa
 the cache's bookkeeping (~0.5 ms) where it serves nothing. Since: a frame sending less than one item in 8
 turns the cache off for 16 frames; a failing item is left before any hash (PC: champ10_1 2 928 frames off,
 the same traces and shots, traces/cne_*). To measure again.
+
+**With the cache's futility gate (sr2_diag_enh bed699a0, 587e5dc; run126 `scene_cache=1 course_native=1`;
+traces/vita_card_2026-11-28/cn4a2_on; the owner made no B run: compared with run125, the same code when the
+options are 0, another placement).** Trace equal. **12.09 ms a frame (−0.42), over 16.67 ms 1 815 (7.53 %)
+against 1 908 (7.91 %)**, over 20 ms 273 / 270, p90 16.04 / 16.11; race 1 11.84 ms 8.5 % / 12.28 8.0 %, race 2
+10.61 3.9 % / 11.29 3.6 %, snow 11.36 0.4 % / 11.78 0.5 %, Riviera 13.92 10.2 % / 14.18 10.6 %, the podium
+13.28 21.8 % / 13.37 26.3 %. The cache off 2 768 frames (the fades). The slow frames' −5 % is of the order
+of the placement's noise; the mean's −0.42 ms is not.
