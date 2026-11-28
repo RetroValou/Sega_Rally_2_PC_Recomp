@@ -41,6 +41,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, course_bake on the console: slower** (performance-facts §4z10; traces/vita_card_2026-11-28):
+  the special course's enhanced bench, traces equal, 11.82 ms a frame with it against 11.48 without, over
+  16.67 ms 10.1 against 6.7 %. Keep it off. Next on the card: `run_vbo=1` alone (set in options.txt, with
+  course_bake=0) to tell which part costs.
 - **2026-11-28, B: `draw_far_scan`** (1 by default, fast builds, draw_far not 100 %): 0x47bb00 at the game's
   depth and zones, then secwalk.c sw_scan sends every section it left (wider zones, within draw_far)
   through the walk's body once, buckets 4-6 included (secwalk.md « B »). PC: 100 % = cn_*; 1000 % shots

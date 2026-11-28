@@ -1620,3 +1620,24 @@ alone; together +11.8: they add). Of the data, the parts named so far (state, fr
 command list's lines, gfx_thread's statics, the option statics, the stack's hal_draw_state). The
 code's share is the length of the path (draw_body, fz_decide, rec_put, the hal job calls): a
 frozen draw runs all of it to send 32 bytes. Next: TODO.md « NEXT — the draw bench ».
+
+## 4z10. course_bake on the console: slower (2026-11-28) ✅ / ❓
+
+sr2_diag_enh 4ae52e78 (09b53a2: 0x485210 native, course_bake), the special course's enhanced bench
+(150 %), options.txt `course_bake=1` (run9) then `course_bake=0` (run10); traces/vita_card_2026-11-28/
+sp_bake1, sp_bake0. **Traces equal.** Steps over 100:
+
+| | course_bake=1 | course_bake=0 |
+|---|--:|--:|
+| ms a frame (pre + gate + draw) | 11.82 | 11.48 |
+| frames over 16.67 ms | 559 (10.07 %) | 372 (6.70 %) |
+| p90 / p99 | 16.68 / 20.61 | 16.18 / 19.81 |
+| draw / gate | 8.88 / 2.37 | 8.64 / 2.27 |
+| core 1 busy | 9.13 | 9.03 |
+
+The work counters are the same in both (216.6 draws a frame, 170.4 frozen, the list's bytes 111 624): the
+skip's replay sends the same records. +0.34 ms a frame (+3 %), as the replay of 2026-11-16 (+2 %, run64).
+Which part costs ❓: run9's sr2.log was overwritten by run10's; the next run is `run_vbo=1` alone.
+🔶 The lead: scene_skip's record table (16 384 items of ~0.4 KB: ~6.5 MB) and its per-draw checks are
+cold lines on the console too, as d3d_draw's were (§4z7): skipping mesh_draw and d3d_draw does not pay
+when what replaces them touches as many lines.
