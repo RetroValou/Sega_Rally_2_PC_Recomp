@@ -148,6 +148,20 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 6. The rest of « Ideas »: the clocks per load, the frozen copies' raw bytes freed (the keyboard and
    the classic / enhanced choice: done, below).
 
+## NEXT — the draw chain seen from a distance (owner, 2026-11-28; study/draw-chain-review.md)
+
+A study, no code yet; the rendering parts wait for the owner's yes. In order:
+1. Two cheap measurements: `scene_skip=0` against `scene_skip=1` (unlit) in the same diagnostics
+   package (never done: run107 is another package); in traces/dcap_mid, the frozen draws counted by
+   section, draws and textures a section (how many batches a baked course would draw).
+2. The loading spikes, exact: the race's textures uploaded at their Unlock during the loading frames
+   (start + 2); a texture released mid-race clearing only the frozen copies drawn with it.
+3. Proposal A, a native retained course (sections baked once in GPU buffers, one command a visible
+   section, the items' write set left as the last item leaves it, the lamps' choice kept per item):
+   first in the draw bench as a DB_VAR variant (picture checked by shots, not `hash=1`), then in the game.
+4. Proposal B, a visible set by section made once (the walk's search replaced for the picture only;
+   buckets 4-6 keep the game's walk): after A.
+
 ## NEXT — the draw bench (owner, 2026-11-27 night: d3d_draw reopened, « de très nombreux tests avant de faire quoi que ce soit »)
 
 The bench: study/vita_drawbench/README.md (a PC capture of src/dx6's drawing replayed on the console

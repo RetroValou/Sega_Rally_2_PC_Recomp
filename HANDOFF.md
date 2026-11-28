@@ -41,6 +41,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, the draw chain and the « loading by parts » reviewed** (owner; study/draw-chain-review.md,
+  no code): nothing is read from the disk in a race; what goes by parts is the walk's visibility, and
+  the slow frames are the parts where it lets many draws through (~51 µs of core 0 and ~59 of core 1
+  an object), not the moments a part appears. Every per-item saving so far gave tenths at most: the
+  unit of work is wrong. Proposed: a native retained course (sections baked once, a command a
+  section; 🔶 ~2-2.5 ms on today's slow frames), a visible set by section, the start and mid-race
+  spikes; the order in TODO.md « NEXT — the draw chain seen from a distance ».
 - **2026-11-27, far scenery cut by the sky in Enhanced: done** (owner on the PC at 1000 %: « c'est
   parfait »). The sky is exe 0x462f50's task: three domes about the eye (0x4811e0: 0x4804c0 the dome,
   0x4807b0 the clouds, 0x480d00 the band at the horizon) as far as the game's far distance (160-240
