@@ -41,6 +41,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28 night, the plan's 0-2 on the console** (performance-facts §4z11): champ10_1 12.66 → 12.47 ms a frame, slow frames 8.27 → 7.58 %, every race better, traces equal. The card's options back to the defaults (all on).
 - **2026-11-28 night, the plan's 1 and 2** (TODO « the plan of 2026-11-28 evening »): `grid_fast` (1): the grid pass
   0x454500's items but the last through the same arithmetic without the lifted protocol (frames, xmm, flags, the
   dropped length, the sphere test's call); exact: six scenarios = cn_*, gate 1 (traces/gf_*). `defer_texgen` (1):

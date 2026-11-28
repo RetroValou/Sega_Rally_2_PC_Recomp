@@ -1710,3 +1710,21 @@ moved 3 708 times in the championship, 3 535 of them a mesh newly faded). 12.45 
 over 16.67 ms **8.2 against 7.6 %**: race 1 (the jungle, its light change) 9.1 against 7.2 %, race 2 4.1 / 3.6,
 snow 0.5 / 0.6, Riviera 10.5 / 10.3, the podium 25.0 / 25.7. A slight loss on the slow frames, mostly where
 the fades are: scene_cache stays off by default (the owner judges by the slow frames).
+
+## 4z11. The plan's 0-2 on the console: faster (2026-11-28, night) ✅
+
+sr2_diag_enh 7d33e7fb (58188ec), champ10_1's bench; run122 the defaults (the freeze's shortcut `fz_short`,
+`vis_trust`, `grid_fast`, `defer_texgen` on), run123 the four off; traces/vita_card_2026-11-28/p012_on, p012_off.
+**Traces equal.**
+
+| | on | off |
+|---|--:|--:|
+| ms a frame | **12.47** | 12.66 |
+| frames over 16.67 ms | **1 828 (7.58 %)** | 1 995 (8.27 %) |
+| over 20 ms | 261 | 282 |
+| p90 / p99 | 16.00 / 20.39 | 16.23 / 20.57 |
+| core 1 busy | 10.88 | 11.09 |
+| race 1 / 2 / snow / Riviera / podium, over 16.67 ms | 7.2 / 3.6 / 0.5 / 10.2 / 26.1 % | 8.5 / 3.7 / 0.8 / 11.1 / 26.8 % |
+
+−0.20 ms a frame, the slow frames −8 %, every race better (the snow −0.44 ms a frame). Not separated
+between the four (owner: fewer console runs).
