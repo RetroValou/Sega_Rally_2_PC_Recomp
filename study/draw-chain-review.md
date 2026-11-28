@@ -280,3 +280,27 @@ In order of size: (1) **the lit items in the compact cache** (102 draws a heavy 
 or not frozen; the lit replay of 2026-11-24 was exact on the PC: lit_prep and the snapshot made again);
 (2) **the sections' exact pre-test** in 0x47b8b0 and B's scan; (3) the held sort by keys; (4) the
 records and fz_decide's stamp.
+
+## 10. The checks of the fast builds, and what removing each would risk (2026-11-28, owner: « des éléments de vérification du même style que la sphère, pour potentiellement les retirer »)
+
+The study checks (`*_verify`, `fz_check`, `draw_guard`, `scene_lit_stat`, `crowd_verify`, `grid_verify`,
+`quads_verify`, `sprites_verify`, `vis_defer_verify`, `scene_cache_verify`) are off by default: they cost
+nothing. What runs in a fast release, a draw or a frame:
+
+| check | where | what it guards | cost 🔶 unless said | if removed |
+|---|---|---|---|---|
+| a mesh's pages generation (fz_pages: 2-4 lines a draw) | freeze.c fz_decide | memory freed and reused by another mesh at the same address: the old copy drawn | ~0.02-0.05 ms a frame | wrong geometry for a frame after a free; better: skipped while fz_gen has not moved (exact) |
+| the mobile pages (fz_is_mobile), the fade generation, the dirty mark | fz_decide | a mesh the game rewrites every step, a recoloured mesh, one core 1 found changed | ~0.02-0.04 ms | the same: skippable exactly under fz_gen |
+| `light_still`: a lit draw's job copy against its source | d3d.c (lit draws not frozen) | another writer refilling the lighting's output array | +0.04 ms in a heavy frame (run76) | a lit object drawn with another's vertices for a frame; small gain |
+| the lit probation hash (fz_hash, 30 draws) | fz_decide | a lit source the game refills (crowd, flickering models when it was off, 2026-11-05) | transient (until frozen) | the flicker seen in 2026-11-05: keep |
+| the freeze's probation (3 draws) | fz_decide | a mesh written in its first frames | transient | keep |
+| scene_cache's material, texture, digest, word hash a item | objects.c sc_before | the item's draw state not the record's (sorted by material: the item before varies) | a few hot words an item | stale states (blend, depth) on the scenery: visible; keep |
+| scene_cache's send checks (fades handed this frame, the lit output, a faded mesh's own generation) | skip.c d3d_kept_sendable | colours of a fade in progress | ~2 hot lines a draw | wrong colours during light changes; keep |
+| vis_defer's motion bound and same view | MGameGL cull.c | the camera moved more than the grown radius | per frame, tiny | objects missing a frame at a camera cut: keep |
+| the NaN / infinite position test (copy_fields) | d3d.c | a screen-wide triangle the Vita's GPU draws differently | branchless, ~0 | visible garbage: keep |
+| PCR-45's range tests (fistp, rcpss/rsqrtss edges) | the lifted code | the same result on the PC and the console for out-of-range values | ~1 % of the game thread? not separated (TODO: +1.4 % with two other things) | none reached in our scenarios; a host-dependent result on an extreme value (state); a candidate behind --fast-inaccuracy, to measure first |
+| RECOMP_RETADDR at every return, the indirect calls' lookup | the lift's protocol | returns into the patcher's code, calls through pointers | part of every call | not removable: the lift's own contract |
+| MGameGL's sphere tests of the other callers (~125 a frame) | 0x10003e30 | what is drawn (objects, sprites, trails) | ~0.3 ms with their calls | a looser or a frame-old verdict (as vis_trust): picture only for those callers |
+
+What is not a check but looks like one: the render thread's same-state compares (they make the merges), the
+light uniforms' compares (they spare GL calls), the record's delta (it shrinks the list).
