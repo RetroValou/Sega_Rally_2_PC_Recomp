@@ -51,10 +51,11 @@ static void fz_alloc(void);
 typedef struct {
     uint32_t v, vb, i, ib, last;
     uint16_t id, seen;
-    uint8_t used, mobile, lit;
+    uint8_t used, mobile, lit, chk_nofade;      /* chk_nofade: no fade over it at chk's decision */
     uint32_t cgen;                              /* the fade generation its frozen copy's colours are of */
     uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
     uint32_t pg;                                /* its pages' generations when it was last taken (fz_pages) */
+    uint32_t chk;                               /* the generation (fz_kgen) of its last frozen unlit decision, 0 none */
 #ifdef SR2_SCENETAG
     uint32_t st_tags;                           /* the study build: the scene's flows that drew it (bits) */
     uint8_t st_was_frozen, st_unfrozen;
@@ -93,7 +94,11 @@ static void *fz_cur_e;                          /* the entry of the draw just de
  * mobile, a writer's notice, a colour generation, a stage load); the render thread's own marks
  * (fz_dirty) count apart. While both stay, a kept draw needs no check. */
 static uint32_t fz_gen = 1;
-static unsigned long fz_gen_src[8], fz_fade_ticks;   /* fz_fade_ticks: a faded mesh faded again (not a generation) */             /* what raised it: 0 a free on a mesh page, 1 a fade, 2 an entry made new,
+static unsigned long fz_gen_src[8], fz_fade_ticks;
+static unsigned long fz_fast;                   /* frozen unlit draws decided by the generation's shortcut */
+static int fz_sc_verify = -1;                   /* fz_short_verify (a study): the shortcut's draws decided whole and compared */
+static uint32_t fz_sc_expect;
+static unsigned long fz_sc_n, fz_sc_bad;   /* fz_fade_ticks: a faded mesh faded again (not a generation) */             /* what raised it: 0 a free on a mesh page, 1 a fade, 2 an entry made new,
                                                    3 made mobile, 4 a spare with an id, 5 pages made mobile, 6 a stage load,
                                                    7 a lit source banned */
 #define FZ_GEN(k) (fz_gen++, fz_gen_src[(k)]++)
@@ -169,7 +174,11 @@ static uint32_t *fade_gen(uint32_t v, uint32_t vb, int add, uint32_t n)
     for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_FADE - 1)) {
         if (fz_fade[k].v == v) {
             if (add)
+            {
+                if (n != fz_fade[k].n)          /* another size: what it covers changes (a shortcut's verdict) */
+                    FZ_GEN(1);
                 fz_fade[k].n = n, fz_fade[k].gen++, fz_fade_ticks++;   /* only this mesh's draws: checked at the send */
+            }
             return vb <= fz_fade[k].n * 32u ? &fz_fade[k].gen : NULL;
         }
         if (!fz_fade[k].v) {
@@ -785,6 +794,23 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
             spare = t;
     }
     WORK_LAP(WK_FZ_PROBE_NS, fz_tz);
+    /* The shortcut (2026-11-28, study/draw-chain-review.md §10 item 1): an unlit mesh frozen, not faded,
+     * decided frozen under the same generation (fz_gen, raised by a free on a frozen mesh's page, new
+     * mobile pages, an entry made mobile or new, a mesh newly faded, a stage load; the render thread's
+     * marks; the epoch): the mobile pages, the pages' generations, the fade's table and the dirty mark
+     * would all answer as then, so the same decision without reading them. */
+    if (e && !j->light && e->id && !e->mobile && e->chk_nofade && e->chk == fz_gen + fz_dirty_gen + fz_epoch && fz_sc_verify)
+        fz_sc_expect = e->id;                   /* fz_short_verify: the whole decision made, compared in fz_decide */
+    else if (e && !j->light && e->id && !e->mobile && e->chk_nofade && e->chk == fz_gen + fz_dirty_gen + fz_epoch) {
+        ST_ENT(e);
+        e->last = fz_frame;
+        ST_WHY(STW_FROZEN);
+        j->fz_mode = 2, j->fz_id = e->id;
+        fz_cur_e = e;
+        fz_fast++;
+        WORK_LAP(WK_FZ_REST_NS, fz_tz);
+        return;
+    }
     if (fz_is_mobile(verts, vb))
         lit_banned = 1;                         /* rewritten every step by the game (d3d_vertices_mobile) */
     const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
@@ -863,6 +889,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         fz_cur_e = e;
         if (fg && e->cgen != *fg)
             j->fz_mode = 4, e->cgen = *fg;
+        e->chk = j->light ? 0 : fz_gen + fz_dirty_gen + fz_epoch, e->chk_nofade = fg == NULL;
         WORK_LAP(WK_FZ_REST_NS, fz_tz);
         return;
     }
@@ -906,7 +933,18 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
 static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, uint32_t ib)
 {
     fz_tz = 0;
+    if (fz_sc_verify < 0)
+        fz_sc_verify = hal_option("fz_short_verify", 0) != 0;
+    fz_sc_expect = 0;
     fz_decide_in(j, verts, vb, idx, ib);
+    if (fz_sc_expect) {
+        const int same = j->fz_mode == 2 && j->fz_id == fz_sc_expect && !j->fz_fade;
+        fz_sc_n++, fz_sc_bad += !same;
+        if (!same && fz_sc_bad <= 16)
+            fprintf(stderr, "[freeze] shortcut verify: id %u decided mode %u id %u fade %u\n", fz_sc_expect, j->fz_mode, j->fz_id, j->fz_fade);
+        if (!(fz_sc_n & (fz_sc_n - 1)))
+            fprintf(stderr, "[freeze] shortcut verify: %lu draws, %lu differ\n", fz_sc_n, fz_sc_bad);
+    }
 #ifdef SR2_SCENETAG
     st_count(j, st_why, st_e, vb);
 #endif

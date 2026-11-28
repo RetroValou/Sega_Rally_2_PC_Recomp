@@ -329,9 +329,9 @@ int d3d_kept_check(const d3d_kept *d, int n)
     if (!(calls & (calls - 1)))
         fprintf(stderr, "[freeze] generation %u (+ the render thread's marks %u): raised by frees on mesh pages %lu, fades %lu, "
                 "entries made new %lu, made mobile %lu, spares %lu, pages made mobile %lu, stage loads %lu, lit sources banned %lu "
-                "(%lu checks; faded meshes faded again %lu, not counted)\n",
+                "(%lu checks; faded meshes faded again %lu, not counted; frozen draws by the shortcut %lu)\n",
                 fz_gen, fz_dirty_gen, fz_gen_src[0], fz_gen_src[1], fz_gen_src[2], fz_gen_src[3], fz_gen_src[4], fz_gen_src[5],
-                fz_gen_src[6], fz_gen_src[7], calls, fz_fade_ticks);
+                fz_gen_src[6], fz_gen_src[7], calls, fz_fade_ticks, fz_fast);
     if (!freeze_on())
         return 0;
     for (int k = 0; k < n; k++) {

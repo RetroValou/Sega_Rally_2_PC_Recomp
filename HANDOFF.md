@@ -41,6 +41,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28 evening**: the freeze's shortcut (fz_decide: an unlit frozen unfaded mesh decided frozen under the
+  same generation skips the mobile, pages, fade and dirty reads; `fz_short_verify` 0 differ over ~1.3 M draws)
+  and `vis_trust` (the scene list's deferred verdicts kept for the same model and x; trusting the model alone
+  moved the car's ground marks a frame, ~1 % of 4 shots; with x every shot equal) — PC: probe, menus, SALU =
+  cn_*, gate 1, arcade, arcade_v2, champ10_1, the special course = vis_trust 0 (traces/sh_*, shv_*, vt_*).
+  champ10_1 on the console with the cache's lit items: 12.45 / 12.51 ms but slow frames 8.2 / 7.6 % (the jungle's
+  fades): scene_cache stays off. The plan's order: TODO.md « NEXT — the plan of 2026-11-28 evening ».
 - **2026-11-28, the cache's lit items, the fades' fix, the sections' pre-test, the held sort by keys** (PC, all exact:
   traces and shots = cn_* on six scenarios, gate 1, 150 % and 1000 % = without; scene_cache_verify 0 differ over
   ~2.6 M matches on arcade_v2, champ10_1, the special course; traces/pt_*, lt_*, ltv_*, ky_*). champ10_1 on the

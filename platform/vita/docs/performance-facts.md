@@ -1703,3 +1703,10 @@ fz_gen, which every record shares), so nearly every send paid the per-draw check
 kept (lit, or a fade handed over: fz_mode 5). Since: a faded mesh faded again no longer raises fz_gen (only a
 mesh newly faded does); a kept draw of a faded mesh compares its own colour generation at the send. To
 measure, with the lit items in the cache.
+
+**champ10_1 with the cache's lit items and the fades' fix (sr2_diag_enh 57816c60; run120 scene_cache=1, run121 0;
+traces/vita_card_2026-11-28/ch2_cache1, ch2_cache0). Traces equal.** Checks 978 944 → 61 102 (the generation
+moved 3 708 times in the championship, 3 535 of them a mesh newly faded). 12.45 against 12.51 ms a frame, but
+over 16.67 ms **8.2 against 7.6 %**: race 1 (the jungle, its light change) 9.1 against 7.2 %, race 2 4.1 / 3.6,
+snow 0.5 / 0.6, Riviera 10.5 / 10.3, the podium 25.0 / 25.7. A slight loss on the slow frames, mostly where
+the fades are: scene_cache stays off by default (the owner judges by the slow frames).

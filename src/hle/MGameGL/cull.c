@@ -447,6 +447,8 @@ static struct {
     uint32_t n, ents;                           /* the snapshot: entries [0, n) of the list at ents */
     vd_ent *e;
     uint8_t *vis;                               /* out: verdict nonzero */
+    uint32_t *vis_model;                        /* each entry's model and its x's bits at the snapshot (vis_trust: the same
+                                                   object, not moved; two words an entry) */
     int reached;                                /* out */
     int done;                                   /* 1: vis is the snapshot's (release by core 2) */
 } vd;
@@ -463,6 +465,23 @@ static int vd_on(void)
         v = hal_option("vis_defer", 1) != 0;
         if (v)
             fprintf(stderr, "[hle] MGameGL: the scene list's verdicts made a frame early on the auxiliary worker (vis_defer)\n");
+    }
+    return v;
+}
+
+/* vis_trust (2026-11-28, owner: « pourquoi pas faire confiance ? c'est juste un test de visible »; fast
+ * builds, 1 by default): the deferred verdict taken as it is for an entry still holding the same model,
+ * and the same x (two words an entry kept apart: the entries that move with a car, its ground marks,
+ * are tested again; trusting them changed ~1 % of a shot's pixels, 4 shots of 32, 2026-11-28), its
+ * sphere not compared whole with the snapshot. One pass: the entry read, the verdict written, the
+ * snapshot copied for the next job. */
+static int vd_trust(void)
+{
+    static int v = -1;
+    if (v < 0) {
+        v = hal_option("vis_trust", 1) != 0;
+        if (v)
+            fprintf(stderr, "[hle] MGameGL: the scene list's deferred verdicts trusted for the same model (vis_trust)\n");
     }
     return v;
 }
@@ -631,20 +650,53 @@ static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
         const uint32_t cap = last + last / 2 + 64;
         vd_ent *e = realloc(vd.e, cap * sizeof *e);
         uint8_t *v = realloc(vd.vis, cap);
-        if (!e || !v) {
-            if (e)
-                vd.e = e;
-            if (v)
-                vd.vis = v;
+        uint32_t *vm = realloc(vd.vis_model, 2 * cap * sizeof *vm);
+        if (e)
+            vd.e = e;
+        if (v)
+            vd.vis = v;
+        if (vm)
+            vd.vis_model = vm;
+        if (!e || !v || !vm) {
             vd_have = 0;
             return -1;
         }
-        vd.e = e, vd.vis = v, vd_cap = cap;    /* realloc kept the snapshot's [0, vd.n) */
+        vd_cap = cap;                           /* realloc kept the snapshot's [0, vd.n) */
     }
     const uint32_t snap_n = vd_have ? vd.n : 0;
     const int verify = vd_verify();
     uint32_t n = 0;
     int got = use ? vd.reached : 0;
+    if (use && !verify && vd_trust()) {
+        for (uint32_t i = 0; i < last; i++) {
+            const uint32_t p = ents + 0x18u * i;
+            if (i + 16 < last) {
+                __builtin_prefetch((const void *)ADDR(p + 0x18u * 16));
+                __builtin_prefetch((const void *)ADDR(p + 0x18u * 16 + 20));
+                __builtin_prefetch((const void *)ADDR(t0 + 4u * (i + 16)), 1);
+            }
+            const uint32_t model = MEM32(p + 0x10);
+            const uint32_t has = MEM32(p + 0x14) != 0;
+            vd_ent *e = &vd.e[i];
+            const uint32_t x = MEM32(p);
+            const int same = i < snap_n && e->has == has && vd.vis_model[2 * i] == model && vd.vis_model[2 * i + 1] == x;
+            memcpy(e->w, (const void *)ADDR(p), 16), e->has = has;
+            vd.vis_model[2 * i] = model, vd.vis_model[2 * i + 1] = x;
+            if (!has)
+                continue;
+            n++;
+            int v;
+            if (same)
+                v = vd.vis[i];
+            else {
+                int r;
+                v = e30_one(&K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r) != 0;
+                vd_changed++, got |= r;
+            }
+            MEM32(t0 + 4u * i) = v ? model : 0;
+        }
+        goto posted;
+    }
     for (uint32_t i = 0; i < last; i++) {
         const uint32_t p = ents + 0x18u * i;
         if (i + 16 < last) {                    /* the three walks fetched ahead (2026-11-20, run78: they wait on memory) */
@@ -659,6 +711,7 @@ static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
         const int same = i < snap_n && e->has == has && e->w[0] == w[0] && e->w[1] == w[1] && e->w[2] == w[2] && e->w[3] == w[3];
         if (!same)
             memcpy(e->w, w, 16), e->has = has;
+        vd.vis_model[2 * i] = MEM32(p + 0x10), vd.vis_model[2 * i + 1] = MEM32(p);
         if (!use || !has)
             continue;
         n++;
@@ -680,6 +733,7 @@ static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
         }
         MEM32(t0 + 4u * i) = v ? MEM32(p + 0x10) : 0;
     }
+posted:
     /* the next job: this frame's view, grown by twice this frame's motion */
     const float bmin = 1e-4f, amin = 1e-3f * (far > 0 ? far : 1.0f);
     vd.K = K, vd.n = last, vd.ents = ents;

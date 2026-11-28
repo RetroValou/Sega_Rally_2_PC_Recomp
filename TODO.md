@@ -148,6 +148,25 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 6. The rest of « Ideas »: the clocks per load, the frozen copies' raw bytes freed (the keyboard and
    the classic / enhanced choice: done, below).
 
+## NEXT — the plan of 2026-11-28 evening (owner: this order; fast builds only, Classic unchanged)
+
+Gains 🔶 (ms a frame of core 0, dense parts). Each step: an option, the PC (traces equal or the RNG's
+divergence noted and accepted on the « RNG » lines; pixels measured), then two champ10_1 runs on the
+console (owner: champ10_1 only on the Vita). Not done (owner): fades by steps, AI, physics, inputs, the
+far objects' animation every other frame, the records' and code's small savings.
+
+| # | what | RNG | gain 🔶 |
+|---|---|:-:|--:|
+| 0 | ~~the freeze's shortcut (checks skipped while fz_gen stays), vis_trust with x~~ done, PC exact | no | 0.1-0.2 |
+| 1 | the grid pass 0x454500 natively in float, four at a time (NEON), without the x87's emulation | no | 0.2-0.3 |
+| 2 | the cars' bodies' lighting (MGameGL 0x1000cd30) by the GPU | no | 0.2 |
+| 3 | the scene list's quads 0x46d240 transformed and clipped by the GPU | no | 0.15 |
+| 4 | the course drawn natively (sections prepared, one command each; walk, nodes, item loop replaced) | yes | 0.5-1 |
+| 5 | the visual effects' own RNG (particles, rain, snow, wheels, trails), then on core 2 | yes | 0.3-0.6 |
+| 6 | the screen sprites 0x454cf0 projected in NEON | no | 0.1 |
+| 7 | billboards and the crowd's people (0x45a4e0, 0x456f90) in NEON batches | no | 0.1 |
+| 8 | the trails 0x425170: the nodes' test in NEON | yes | 0.1-0.2 |
+
 ## NEXT — the draw chain seen from a distance (owner, 2026-11-28; study/draw-chain-review.md)
 
 A study, no code yet; the rendering parts wait for the owner's yes. In order:
