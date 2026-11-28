@@ -96,6 +96,7 @@ static void *fz_cur_e;                          /* the entry of the draw just de
 static uint32_t fz_gen = 1;
 static unsigned long fz_gen_src[8], fz_fade_ticks;
 static unsigned long fz_fast;                   /* frozen unlit draws decided by the generation's shortcut */
+static int fz_short_on = -1;                   /* fz_short (1): the shortcut below */
 static int fz_sc_verify = -1;                   /* fz_short_verify (a study): the shortcut's draws decided whole and compared */
 static uint32_t fz_sc_expect;
 static unsigned long fz_sc_n, fz_sc_bad;   /* fz_fade_ticks: a faded mesh faded again (not a generation) */             /* what raised it: 0 a free on a mesh page, 1 a fade, 2 an entry made new,
@@ -799,9 +800,10 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
      * mobile pages, an entry made mobile or new, a mesh newly faded, a stage load; the render thread's
      * marks; the epoch): the mobile pages, the pages' generations, the fade's table and the dirty mark
      * would all answer as then, so the same decision without reading them. */
-    if (e && !j->light && e->id && !e->mobile && e->chk_nofade && e->chk == fz_gen + fz_dirty_gen + fz_epoch && fz_sc_verify)
+    if (fz_short_on && e && !j->light && e->id && !e->mobile && e->chk_nofade && e->chk == fz_gen + fz_dirty_gen + fz_epoch &&
+        fz_sc_verify)
         fz_sc_expect = e->id;                   /* fz_short_verify: the whole decision made, compared in fz_decide */
-    else if (e && !j->light && e->id && !e->mobile && e->chk_nofade && e->chk == fz_gen + fz_dirty_gen + fz_epoch) {
+    else if (fz_short_on && e && !j->light && e->id && !e->mobile && e->chk_nofade && e->chk == fz_gen + fz_dirty_gen + fz_epoch) {
         ST_ENT(e);
         e->last = fz_frame;
         ST_WHY(STW_FROZEN);
@@ -936,6 +938,8 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
     if (fz_sc_verify < 0)
         fz_sc_verify = hal_option("fz_short_verify", 0) != 0;
     fz_sc_expect = 0;
+    if (fz_short_on < 0)
+        fz_short_on = hal_option("fz_short", 1) != 0;   /* the generation's shortcut (0: every check made) */
     fz_decide_in(j, verts, vb, idx, ib);
     if (fz_sc_expect) {
         const int same = j->fz_mode == 2 && j->fz_id == fz_sc_expect && !j->fz_fade;

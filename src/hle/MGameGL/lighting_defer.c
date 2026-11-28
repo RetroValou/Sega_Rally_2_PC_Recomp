@@ -24,6 +24,8 @@ typedef struct {
                                                    kinds 6, 7 (0x1000c680): [BASE + 0x12880], BASE + 0x113b0 */
     uint32_t mask2;                             /* its mask, BASE + 0x113c0 */
     uint8_t smin[16];                           /* its floor, BASE + 0x129d0; kinds 6, 7: BASE + 0x129b0 */
+    uint32_t tg;                                /* 0x1000cd30's loop (the cars' bodies): u, v made as 0x1000cbe0 makes them */
+    float tgT[8], tgP[4];                       /* the current matrix's columns 0 and 1 (rows 0-3), [B+0x1290c]'s four */
     uint8_t lights[];                           /* nl x 64 */
 } lsnap;
 
@@ -265,11 +267,27 @@ static void c2d0_pure(const lsnap *S, const uint8_t *vin, uint8_t *out)
 }
 
 /* one vertex of a draw's copy, as the vertex loop would have left it */
+/* 0x1000cbe0's texture coordinates from the source's position (hle_cbe0's operations, in its order) */
+static void cbe0_pure(const lsnap *S, const uint8_t *src, uint8_t *v)
+{
+    const float x = sf(src, 0), y = sf(src, 4), z = sf(src, 8);
+    float a0 = (float)(x * S->tgT[0]), a1 = (float)(y * S->tgT[1]), a2 = (float)(z * S->tgT[2]);
+    float b0 = (float)(x * S->tgT[4]), b1 = (float)(y * S->tgT[5]), b2 = (float)(z * S->tgT[6]);
+    a0 = (float)(a0 + S->tgT[3]), a1 = (float)(a1 + a2);
+    b0 = (float)(b0 + S->tgT[7]), b1 = (float)(b1 + b2);
+    a0 = (float)(a0 + a1), b0 = (float)(b0 + b1);
+    a0 = (float)(a0 * S->tgP[0]), b0 = (float)(b0 * S->tgP[2]);
+    const float u = (float)(a0 + S->tgP[1]), w = (float)(S->tgP[3] - b0);
+    memcpy(v + 0x18, &u, 4), memcpy(v + 0x1c, &w, 4);
+}
+
 static void light_vertex(const void *snap, uint8_t *v)
 {
     const lsnap *S = (const lsnap *)snap;
     uint8_t src[32];
     memcpy(src, v, 32);
+    if (S->tg)
+        cbe0_pure(S, src, v);
     if (S->kind == 6 || S->kind == 7) {         /* 0x1000c890 / c8b0: c680's colour, then +0x30 | 0xffffff */
         const uint32_t col = c680_pure(S, src), w = su(S->q, 0x30) | 0x00FFFFFFu;
         memcpy(v + 0x10, &col, 4);
@@ -296,6 +314,8 @@ D3D_CAP_NAME(light_vertex)                     /* the draw capture: named (src/d
 static int light_to_gpu(const void *snap, hal_light *L)
 {
     const lsnap *S = (const lsnap *)snap;
+    if (S->tg)
+        return 0;                               /* the coordinates made on the render thread's CPU (light_vertex) */
     const uint32_t q30 = su(S->q, 0x30);
     /* kinds 1, 2 (0x1000c850 / c870): c5f0's colour; 4, 5 (c830 / c840): c700's two colours;
      * 3 (c810): the source's colours; then the point lights for 2, 3 and 5 (kind_lights); 6, 7
@@ -356,9 +376,11 @@ D3D_CAP_NAME(light_to_gpu)                     /* the draw capture: named (src/d
 
 /* the bytes of the snapshot of what the lighting reads now (light_snapshot_into), 0 when it
  * cannot be taken (more point lights than sr2_light_snap_max) */
+#define LS_TEXGEN 0x100                         /* the kind's flag: 0x1000cd30's loop, its coordinates too */
 static uint32_t light_snapshot_size(int kind)
 {
     const uint32_t B = BASE_MGameGL;
+    kind &= 0xFF;
     const uint32_t nl = kind_lights(kind) && MEM32(B + 0x12958u) ? MEM32(B + 0x1295Cu) : 0;
     if (nl > sr2_light_snap_max)
         return 0;
@@ -371,6 +393,16 @@ static void light_snapshot_into(void *dst, int kind)
 {
     const uint32_t B = BASE_MGameGL;
     lsnap *S = (lsnap *)dst;
+    S->tg = (kind & LS_TEXGEN) != 0;
+    kind &= 0xFF;
+    if (S->tg) {                                /* 0x1000cbe0's inputs: T = [B+0x12c68], P = [B+0x1290c] */
+        const uint32_t T = MEM32(B + 0x12C68u), P = MEM32(B + 0x1290Cu);
+        static const uint16_t off[8] = {0, 0x10, 0x20, 0x30, 4, 0x14, 0x24, 0x34};
+        for (int k = 0; k < 8; k++)
+            S->tgT[k] = hle_f32(T + off[k]);
+        for (int k = 0; k < 4; k++)
+            S->tgP[k] = hle_f32(P + 4u * (uint32_t)k);
+    }
     S->kind = (uint32_t)kind, S->mxcsr = g_mxcsr;
     S->f58 = MEM32(B + 0x12958u), S->f54 = MEM32(B + 0x12954u);
     S->nl = kind_lights(kind) && S->f58 ? MEM32(B + 0x1295Cu) : 0;

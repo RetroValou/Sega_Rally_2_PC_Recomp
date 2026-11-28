@@ -162,6 +162,24 @@ far objects' animation every other frame, the records' and code's small savings.
 | 2 | the cars' bodies' lighting (MGameGL 0x1000cd30) by the GPU | no | 0.2 |
 | 3 | the scene list's quads 0x46d240 transformed and clipped by the GPU | no | 0.15 |
 | 4 | the course drawn natively (sections prepared, one command each; walk, nodes, item loop replaced) | yes | 0.5-1 |
+
+**4, the design (2026-11-28, started)** — measured first (the special course at 150 %, run13, own/incl a
+frame): the scene pass 0x47bed0 5.37 ms incl = the items 0x46cfc0 2.86 (draws included), the buckets'
+pieces 0x47b610 1.44, the walk 0x47b8b0 0.56 + the nodes 0x47c050 0.34 + 0x47bed0's own 0.25. The walk's
+sphere tests are native already: the lever is the items. A node of the course is an item of 0x46cfc0
+(0x47c050 appends the node itself), static in a stage. Steps, each an option (`course_native`, fast
+builds, 0 until measured), checked on the PC (shots; the RNG may part) then on champ10_1:
+- 4a. **Nodes taken out of the item loop**: a node whose draws are a valid compact-cache record (unlit,
+  frozen, no fade) is not appended by 0x47c050 (its sphere test still made, the game's): marked visible
+  in its section's bake instead. The game sees fewer items (its current material and texture stay those
+  of what it drew: consistent); the lamps' choice for those nodes skipped (picture only). The record keeps
+  each draw's whole state (s_core), the pass's fog, viewport and transform taken at the send.
+- 4b. **One command a section**: at 0x46cfc0's start, each section with visible baked nodes sent as one
+  job (its nodes' frozen ids and state indices), drawn on core 1 through the frozen path.
+- 4c. **The section's GPU buffers**: core 1 concatenates its frozen copies by state into one buffer;
+  the command draws ranges (no per-draw copy).
+- 4d. The lit nodes (the snapshot per section).
+Invalidation: the freeze's generation (fz_gen, plus texture releases and makes), as the cache.
 | 5 | the visual effects' own RNG (particles, rain, snow, wheels, trails), then on core 2 | yes | 0.3-0.6 |
 | 6 | the screen sprites 0x454cf0 projected in NEON | no | 0.1 |
 | 7 | billboards and the crowd's people (0x45a4e0, 0x456f90) in NEON batches | no | 0.1 |

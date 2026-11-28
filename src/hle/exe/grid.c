@@ -451,7 +451,42 @@ static int hle_454500(void)
     gq.n = 0;
 #endif
     uint32_t ebx = count, edi = 0;
+#if defined(SR2_NATIVE_GRID) && defined(SR2_HLE_DIRECT) && !defined(SR2_GAME_HLE_CHECK)
+    /* `grid_fast` (2026-11-28, TODO « the plan of 2026-11-28 evening » 1; 1 by default): every item but
+     * the last through the same arithmetic without the lifted code's protocol (the frames, xmm0-2 and
+     * flags each item writes and the next overwrites, the length 0x46b7a0 whose result is dropped, the
+     * sphere test's call): its point (place_r), plus the origin (float lanes, as 0x46b6f0), the sphere
+     * (x, y, z, 0.03) written where the pass keeps it, MGameGL's verdict (e30_verdict, far 10000) and,
+     * visible, its quad (gq_item). The last item runs whole, as before, and leaves what the pass leaves;
+     * an item any step declines runs whole too. The x87: a visible item's 0x46b7a0 goes three deep. */
+    static int grid_fast = -1;
+    if (grid_fast < 0)
+        grid_fast = hal_option("grid_fast", 1) != 0;
+    int fast_seen = 0;
+#endif
     for (;;) {
+#if defined(SR2_NATIVE_GRID) && defined(SR2_HLE_DIRECT) && !defined(SR2_GAME_HLE_CHECK)
+        if (grid_fast && gq_mode == 1 && e30_native_ok && sr2_hle_e30_verdict && ebx > 1) {
+            float pr[3];
+            if (place_r(items + edi, S + 0xc, pr)) {
+                float sp[3];
+                for (int k = 0; k < 3; k++)
+                    sp[k] = (float)(pr[k] + hle_f32(S + 0xc + 4u * (uint32_t)k));
+                hle_put_f32(S + 0x4c, sp[0]), hle_put_f32(S + 0x50, sp[1]), hle_put_f32(S + 0x54, sp[2]);
+                MEM32(S + 0x58) = 0x3CF5C28Fu;
+                int reached;
+                const int v = sr2_hle_e30_verdict(S + 0x4c, 10000.0f, &reached);
+                int done = v == 0;
+                if (v > 0 && gq_item(model, S + 0x4c) >= 0)
+                    done = 1, fast_seen = 1;
+                if (done) {
+                    edi += 0x20;
+                    --ebx;
+                    continue;
+                }
+            }
+        }
+#endif
         /* 0x454360 (out S+0x6c, the item, the origin S+0xc) */
         MEM32(S - 4) = S + 0xc, MEM32(S - 8) = items + edi, MEM32(S - 0xc) = S + 0x6c, MEM32(S - 0x10) = RECOMP_RETADDR;
         g_eax = items + edi, g_ecx = obj, g_edx = items, g_ebx = ebx, g_edi = edi, g_esp = S - 0x10;
@@ -554,6 +589,10 @@ gq_next:
             break;
     }
     g_ebx = 0, g_edi = edi;
+#if defined(SR2_NATIVE_GRID) && defined(SR2_HLE_DIRECT) && !defined(SR2_GAME_HLE_CHECK)
+    if (fast_seen)
+        hle_x87_clear_from(5);                  /* a visible item's length went three deep: st(5)-st(7) zero */
+#endif
     g_eax = d3, g_ecx = v3;
     MEM32(S - 4) = d3;
 #ifdef SR2_NATIVE_GRID

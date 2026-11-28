@@ -41,6 +41,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28 night, the plan's 1 and 2** (TODO « the plan of 2026-11-28 evening »): `grid_fast` (1): the grid pass
+  0x454500's items but the last through the same arithmetic without the lifted protocol (frames, xmm, flags, the
+  dropped length, the sphere test's call); exact: six scenarios = cn_*, gate 1 (traces/gf_*). `defer_texgen` (1):
+  0x1000cd30's loop (the cars' bodies) handed to the render thread with 0x1000cbe0's coordinates (cbe0_pure: the
+  same operations from a snapshot of the matrix's two columns and [B+0x1290c]); exact: arcade, arcade_v2, champ10_1,
+  SALU, the special course = before (traces/tg_*). `fz_short` (1): the freeze's shortcut can be turned off. Items 3,
+  6, 7 skipped (owner: already native, little left). On the card: sr2_diag_enh.vpk 7d33e7fb (A: defaults; B: fz_short=0
+  grid_fast=0 defer_texgen=0 vis_trust=0), champ10_1. Next: 4 (TODO's design, 4a-4d).
 - **2026-11-28 evening**: the freeze's shortcut (fz_decide: an unlit frozen unfaded mesh decided frozen under the
   same generation skips the mobile, pages, fade and dirty reads; `fz_short_verify` 0 differ over ~1.3 M draws)
   and `vis_trust` (the scene list's deferred verdicts kept for the same model and x; trusting the model alone

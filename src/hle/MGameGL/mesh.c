@@ -151,6 +151,22 @@ static int hle_cd30(void)
         return 0;
     WORK_ADD(WK_LIT_VERTS, n);
     const uint32_t ebp0 = g_ebp, ebx0 = g_ebx, esi0 = g_esi, edi0 = g_edi;
+#ifdef SR2_DEFER_LIGHT
+    /* `defer_texgen` (2026-11-28, TODO « the plan of 2026-11-28 evening » 2; 1 by default): the
+     * lighting and 0x1000cbe0's coordinates handed to the draw (cce0_defer, the snapshot with the
+     * matrix's two columns and [B+0x1290c]): made on the render thread by the same operations
+     * (light_vertex, cbe0_pure). What the loop leaves besides (edx, ecx, xmm0-6) is not read after
+     * it (traces equal), as 0x1000cce0's deferral */
+    if (GFX_NATIVE_ON("defer_texgen") && cce0_defer(list, kind | LS_TEXGEN, n)) {
+        static unsigned long said;
+        if (pow2_hit(&said))
+            fprintf(stderr, "[hle] MGameGL 0x1000cd30: %lu loops lit with their coordinates where the draw runs (defer_texgen)\n", said);
+        MEM32(sp - 4) = ebp0;
+        MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
+        g_esp = sp + 4;
+        return 1;
+    }
+#endif
     MEM32(sp - 4) = ebp0;                       /* push ebp; mov ebp, esp; sub esp, 0xc; the saves */
     MEM32(sp - 8) = edi0, MEM32(sp - 0xc) = esi0, MEM32(sp - 0x10) = ebx0;
     const uint32_t call_sp = sp - 0x14;
