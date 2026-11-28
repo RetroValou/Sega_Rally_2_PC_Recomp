@@ -105,7 +105,7 @@ static void runs_opts(void)
 {
     if (run_on >= 0)
         return;
-    run_on = hal_option("run_vbo", hal_option("course_bake", 0)) != 0;   /* course_bake: with scene_skip (objects.c) */
+    run_on = hal_option("run_vbo", 0) != 0;   /* no gain on the console (performance-facts §4z10): apart, off */
     run_age = hal_option("run_age", 3), run_keep = hal_option("run_keep", 120), run_kb = hal_option("run_kb", 16384);
     if (run_on)
         fprintf(stderr, "[gfx] merged runs of small frozen meshes drawn from GPU buffers (run_vbo): after %d frames the "

@@ -234,3 +234,21 @@ of 117 873 merged runs (74 %), 5 907 made, 2.5 MB at most alive; the special cou
 drawn, 3 388 made, 8 581 given up, 4.6 MB (more churn: the camera crosses more sections).
 **Not measured on the console**: the bench to run is the special course's enhanced bench with
 options.txt `course_bake=1` against `course_bake=0` (traces equal expected), then the hot probe.
+
+## 8. The compact cache (2026-11-28, evening)
+
+The console said `course_bake` (scene_skip + run_vbo) was +3 % a frame (performance-facts §4z10); the
+analysis package named why: the skip spares d3d_draw and mesh_draw (−1.26 ms a frame) but its bookkeeping
+in 0x46cfc0 (two hashed tables of ~5 and ~6 MB, 51 items captured again every frame, the freeze's checks at
+every draw) costs +1.06 ms, and its tables slow the rest (+0.6). The owner's idea, « a small table per
+section, read directly », met one fact: 0x47bed0 sorts the items by material before 0x46cfc0 draws them,
+so a section's items are not drawn together. What was kept of it: small records read directly, checked
+as a group, not per draw:
+- one ~100-byte record an item (src/hle/exe/objects.c sc_*), found through a table of 8-byte slots;
+- the freeze's checks once a generation (src/dx6/d3d/freeze.c fz_gen: raised only by what can make a kept
+  draw wrong; first it moved every frame, a refilled buffer marked mobile again at each draw);
+- the words tested without the draw's own outputs and the item before's (the sort makes it vary):
+  `scene_cache_verify=1` redraws every match and compares, 0 differ on four scenarios;
+- an item failing three times not captured for 64 frames.
+Console (the special course at 150 %, traces equal): **11.22 against 11.47 ms a frame, the frames over
+16.67 ms 3.8 against 6.2 %, the finish 18.6 against 44.8 %** (§4z10). `course_bake` is now this cache alone.

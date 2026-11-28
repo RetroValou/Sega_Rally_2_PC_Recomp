@@ -246,7 +246,8 @@ typedef struct {
     uint32_t pre[SK_WORDS], fin[SK_WORDS], dlt[SK_WORDS];
 } sk_rec;
 static struct {
-    int mode, stat;                             /* scene_skip; scene_lit_stat (a study: classes and times, no skip) */
+    int mode, stat, cache;                      /* scene_skip; scene_lit_stat (a study: classes and times, no skip); scene_cache */
+    uint32_t pre;                               /* scene_cache: the item's words before, hashed (the counters out) */
     uint64_t t0;
     uint64_t cls_n[3], cls_ns[3], cls_draws[3], cls_dns[3], cls_sns[3];
     unsigned long reports;
@@ -268,9 +269,13 @@ static inline uint64_t hal_now_us_ns(void)   /* the study's clock (ns) */
 static int sk_on(void)
 {
     if (sk.mode < 0) {
-        /* `course_bake` (2026-11-28, study/draw-chain-review.md « A »): the skip and the render thread's
-         * merged runs in GPU buffers (run_vbo) together; each can still be set apart */
-        sk.mode = hal_option("scene_skip", hal_option("course_bake", 0)) != 0;
+        sk.mode = hal_option("scene_skip", 0) != 0;
+        /* course_bake (2026-11-28, study/draw-chain-review.md « A »): the compact cache below; the replay of
+         * 2026-11-23 (`scene_skip`) was slower on the console, the cache faster (performance-facts §4z10) */
+        sk.cache = hal_option("scene_cache", hal_option("course_bake", 0)) != 0;
+        if (sk.cache)
+            fprintf(stderr, "[skip] scene_cache=1: the scenery's frozen unlit items sent from a compact record, checked once a "
+                            "freeze generation\n");
         sk.stat = hal_option("scene_lit_stat", 0) != 0;
         sr2_lit_study = sk.stat;
         sr2_skip_lit = hal_option("scene_skip_lit", 1) != 0;
@@ -280,7 +285,7 @@ static int sk_on(void)
             fprintf(stderr, "[skip] scene_skip=1: the scenery's frozen items sent from their record, without mesh_draw and d3d_draw "
                     "(lit ones too: scene_skip_lit=%d)\n", sr2_skip_lit);
     }
-    return sk.mode || sk.stat;
+    return sk.mode || sk.stat || sk.cache;
 }
 
 static sk_rec *sk_rec_find(uint32_t item, int make)
@@ -301,6 +306,220 @@ static inline uint32_t sk_addr(int i)
     return (sk_word[i].gl ? sk.glb : sk.d3b) + sk_word[i].off;
 }
 
+/* The compact cache (`scene_cache`, 2026-11-28; study/draw-chain-review.md §8). course_bake's replay
+ * (sk_rec here, sk_item in d3d/skip.c: two hashed tables of 16 384 records of ~300 and ~400 bytes,
+ * and the freeze's checks at every draw) cost the console more than mesh_draw and d3d_draw it
+ * spared (+3 % a frame, performance-facts §4z10). Here an unlit item's record is ~2-4 cache lines
+ * found through a table of 8-byte slots: its renderer material and texture, its state digest, a
+ * hash of the words it starts from (the counters 18, 19 out), the final values of the words its
+ * mesh_draw sets (2, 3, 11, 17) and the counters' change (18, 19), its kept draws (4 at most). The
+ * draws are checked against the freeze when they are kept and again only when the freeze's
+ * generation has moved (d3d_kept_gen); a word changed without a known rule turns the cache off. */
+#define SC_SLOTS 32768u
+#define SC_RECS 16384u
+#define SC_DRAWS 4
+static const uint8_t sc_fin[] = {2, 3, 11, 17}, sc_dlt[] = {18, 19};
+typedef struct {
+    uint32_t item, mat, tex, pre, gen;
+    uint64_t dig;
+    uint32_t fin[sizeof sc_fin], dlt[sizeof sc_dlt];
+    uint8_t n, ok, fails, verify;
+    uint32_t retry;                             /* no capture before this frame (failed three times) */
+    d3d_kept d[SC_DRAWS];
+    uint32_t w[SK_WORDS];                       /* study: the words before, to name what differs */
+} sc_rec;
+static struct { uint32_t key, rec; } *sc_slot;
+static sc_rec *sc_tab;
+static uint32_t sc_used;
+static int sc_broken;
+static unsigned long sc_sent, sc_checked, sc_items;
+static unsigned long sc_why[8];                 /* why an item was not sent: 0 no record, 1 not ok, 2 material, 3 texture,
+                                                   4 words before, 5 digest, 6 a check failed, 7 send refused */
+static uint32_t sc_wdiff[SK_WORDS];             /* words before found different from the record's (the words' test) */
+
+static sc_rec *sc_find(uint32_t item, int make)
+{
+    if (!sc_slot && (!(sc_slot = calloc(SC_SLOTS, sizeof *sc_slot)) || !(sc_tab = calloc(SC_RECS, sizeof *sc_tab))))
+        return NULL;
+    for (uint32_t k = (item * 2654435761u) >> 17, n = 0; n < 16; k = (k + 1) & (SC_SLOTS - 1), n++) {
+        if (sc_slot[k].key == item)
+            return &sc_tab[sc_slot[k].rec];
+        if (!sc_slot[k].key) {
+            if (!make)
+                return NULL;
+            if (sc_used >= SC_RECS) {           /* full (stages add their items): all forgotten, made again */
+                memset(sc_slot, 0, SC_SLOTS * sizeof *sc_slot), sc_used = 0;
+                k = (item * 2654435761u) >> 17;
+            }
+            sc_slot[k].key = item, sc_slot[k].rec = sc_used;
+            sc_rec *r = &sc_tab[sc_used++];
+            memset(r, 0, sizeof *r);
+            r->item = item;
+            return r;
+        }
+    }
+    return NULL;
+}
+
+/* the words an item's record is matched on: not the counters (18, 19), not the words its draw sets
+ * whatever they were (2, 3, 11), and with `scene_cache_loose` (1 by default) not 9, 10, 20, 21 either,
+ * which an unlit item's draw never changes and which only reflect the item drawn before (the
+ * renderer's items come sorted by material, 0x47bed0, so the one before varies); whether they change
+ * what the draw sends: `scene_cache_verify=1` compares the draw with the record each time */
+static int sc_loose = -1, sc_verify;
+static unsigned long sc_ver_n, sc_ver_bad;
+static int sc_word_tested(int i)
+{
+    if (i == 18 || i == 19 || i == 2 || i == 3 || i == 11)
+        return 0;
+    return !(sc_loose && (i == 9 || i == 10 || i == 20 || i == 21));
+}
+static uint32_t sc_pre_hash(void)
+{
+    if (sc_loose < 0) {
+        sc_loose = hal_option("scene_cache_loose", 1) != 0, sc_verify = hal_option("scene_cache_verify", 0) != 0;
+        fprintf(stderr, "[skip] scene_cache: words matched %s%s\n", sc_loose ? "loosely" : "all but the draw's own",
+                sc_verify ? "; verify: every match drawn and compared, nothing skipped" : "");
+    }
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < SK_WORDS; i++)
+        if (sc_word_tested(i))
+            h = (h ^ MEM32(sk_addr(i))) * 16777619u;
+    return h;
+}
+static uint32_t sc_frame;                       /* 0x46cfc0's calls: the scene's frames (the backoff) */
+
+/* scene_cache's sk_before: 1 sent from its record, else 0 (the capture on when it can be kept) */
+static int sc_before(uint32_t self, uint32_t item, uint32_t e)
+{
+    sc_items++;
+    const uint32_t mat = MEM32(self + 0x214), tex = MEM32(self + 0x9A80), pre = sc_pre_hash();
+    const uint64_t dig = d3d_state_digest();
+    sc_rec *r = sc_find(item, 0);
+    sc_why[!r ? 0 : !r->ok ? 1 : r->mat != mat ? 2 : r->tex != tex ? 3 : r->pre != pre ? 4 : r->dig != dig ? 5 : 7]++;
+    if (r && r->ok && r->pre != pre)
+        for (int i = 0; i < SK_WORDS; i++)
+            sc_wdiff[i] += MEM32(sk_addr(i)) != r->w[i];
+    if (r && r->ok && r->mat == mat && r->tex == tex && r->pre == pre && r->dig == dig && sc_verify) {
+        sc_why[7]--;
+        /* what the replay would do: the freeze's checks when the generation moved, the send's own */
+        const uint32_t g = d3d_kept_gen();
+        if (r->gen != g && d3d_kept_check(r->d, r->n))
+            r->gen = g;
+        r->verify = r->gen == g && d3d_kept_sendable(r->d, r->n);   /* then drawn and compared at sc_after */
+        sk.item = item, sk.mat = mat, sk.tex = tex, sk.dig = dig, sk.pre = pre;
+        for (int i = 0; i < SK_WORDS; i++)
+            sk.before[i] = MEM32(sk_addr(i));
+        d3d_capture_begin();
+        return 0;
+    }
+    if (r && r->ok && r->mat == mat && r->tex == tex && r->pre == pre && r->dig == dig) {
+        sc_why[7]--;
+        const uint32_t g = d3d_kept_gen();
+        int ok = 1;
+        if (r->gen != g) {
+            sc_checked++;
+            ok = d3d_kept_check(r->d, r->n);
+            if (ok)
+                r->gen = g;
+            else
+                r->ok = 0, sc_why[6]++;
+        }
+        if (ok) {
+            const uint32_t dev = MEM32(sk.glb + 0x1274Cu), s = e - 0x10;   /* mesh_draw's first call: the world matrix */
+            MEM32(s) = dev, MEM32(s + 4) = MEM32(sk.glb + 0x12C68u);
+            call_va(s, MEM32(MEM32(dev) + 0x148u), 0x1000DB6Bu);
+            g_esp = e;
+            if (d3d_kept_send(r->d, r->n)) {
+                for (unsigned i = 0; i < sizeof sc_fin; i++)
+                    MEM32(sk_addr(sc_fin[i])) = r->fin[i];
+                for (unsigned i = 0; i < sizeof sc_dlt; i++)
+                    MEM32(sk_addr(sc_dlt[i])) += r->dlt[i];
+                sk.item = 0;
+                if (pow2_hit(&sc_sent)) {
+                    fprintf(stderr, "[skip] scene_cache: %lu of %lu items sent from their record, %lu checks, %u records; not sent: "
+                            "no record %lu, not kept %lu, material %lu, texture %lu, words %lu, digest %lu, check %lu, send %lu; words:",
+                            sc_sent, sc_items, sc_checked, sc_used, sc_why[0], sc_why[1], sc_why[2], sc_why[3], sc_why[4],
+                            sc_why[5], sc_why[6], sc_why[7]);
+                    for (int i = 0; i < SK_WORDS; i++)
+                        if (sc_wdiff[i])
+                            fprintf(stderr, " %d:%u", i, sc_wdiff[i]);
+                    fprintf(stderr, "\n");
+                }
+                return 1;
+            }
+            sc_why[7]++;
+        }
+    }
+    if (r && !r->ok && r->fails >= 3 && sc_frame < r->retry)
+        return 0;                               /* failed three times: drawn as before, no capture, for a while */
+    sk.item = item, sk.mat = mat, sk.tex = tex, sk.dig = dig, sk.pre = pre;
+    for (int i = 0; i < SK_WORDS; i++)
+        sk.before[i] = MEM32(sk_addr(i));
+    d3d_capture_begin();
+    return 0;
+}
+
+static void sc_after(void)
+{
+    d3d_kept d[SC_DRAWS];
+    const int n = d3d_capture_take(d, SC_DRAWS);
+    sc_rec *r = sc_find(sk.item, 1);            /* a record for the failures too: their backoff */
+    sk.item = 0;
+    if (!r)
+        return;
+    if (r->verify) {                            /* scene_cache_verify: what the replay would have sent and set */
+        r->verify = 0;
+        int same = n == r->n;
+        for (int k = 0; same && k < n; k++)
+            same = d[k].id == r->d[k].id && d[k].verts == r->d[k].verts && d[k].idx == r->d[k].idx && d[k].nv == r->d[k].nv &&
+                   d[k].ni == r->d[k].ni && d[k].prim == r->d[k].prim && d[k].fvf == r->d[k].fvf && d[k].stride == r->d[k].stride;
+        for (unsigned k = 0; same && k < sizeof sc_fin; k++)
+            same = MEM32(sk_addr(sc_fin[k])) == r->fin[k];
+        for (unsigned k = 0; same && k < sizeof sc_dlt; k++)
+            same = MEM32(sk_addr(sc_dlt[k])) - sk.before[sc_dlt[k]] == r->dlt[k];
+        sc_ver_n++, sc_ver_bad += !same;
+        if (!same && sc_ver_bad <= 64) {
+            char why[200];
+            d3d_capture_why(why, sizeof why);
+            fprintf(stderr, "[skip] scene_cache verify: item 0x%08x drawn otherwise than its record (n %d / %u): %s; fz gen %u rec %u\n",
+                    r->item, n, r->n, why, d3d_kept_gen(), r->gen);
+        }
+        if (pow2_hit(&sc_ver_n))
+            fprintf(stderr, "[skip] scene_cache verify: %lu matches drawn, %lu differ\n", sc_ver_n, sc_ver_bad);
+    }
+    r->ok = 0;
+    if (n <= 0) {
+        if (r->fails < 255)
+            r->fails++;
+        r->retry = sc_frame + 64u;
+        return;
+    }
+    r->fails = 0;
+    uint32_t after[SK_WORDS];
+    for (int i = 0; i < SK_WORDS; i++) {
+        after[i] = MEM32(sk_addr(i));
+        int known = i == 18 || i == 19;
+        for (unsigned k = 0; k < sizeof sc_fin; k++)
+            known |= i == sc_fin[k];
+        if (!known && after[i] != sk.before[i] && !sc_broken) {
+            sc_broken = 1;
+            fprintf(stderr, "[skip] scene_cache: word %d (%s+0x%x) changed by an item's draw: the cache off\n", i,
+                    sk_word[i].gl ? "MGameGL" : "MGameD3D", sk_word[i].off);
+        }
+    }
+    if (sc_broken)
+        return;
+    r->mat = sk.mat, r->tex = sk.tex, r->dig = sk.dig, r->pre = sk.pre, r->n = (uint8_t)n, r->gen = d3d_kept_gen();
+    memcpy(r->w, sk.before, sizeof r->w);
+    for (unsigned k = 0; k < sizeof sc_fin; k++)
+        r->fin[k] = after[sc_fin[k]];
+    for (unsigned k = 0; k < sizeof sc_dlt; k++)
+        r->dlt[k] = after[sc_dlt[k]] - sk.before[sc_dlt[k]];
+    memcpy(r->d, d, (size_t)n * sizeof d[0]);
+    r->ok = 1;
+}
+
 /* before the item's draw (self the renderer, the draw's two arguments pushed below e, vt its
  * object's vtable): 1 when it was sent here (the caller skips the call), else 0 with the capture on */
 static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
@@ -319,6 +538,8 @@ static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
     }
     if (!sk.d3b || MEM32(vt + 0x64) != sk.glb + 0xDB40u)
         return 0;
+    if (sk.cache)
+        return sc_broken ? 0 : sc_before(self, item, e);
     sk.items++;
     sk.item = item, sk.mat = MEM32(self + 0x214), sk.tex = MEM32(self + 0x9A80), sk.dig = d3d_state_digest();
     for (int i = 0; i < SK_WORDS; i++)
@@ -362,6 +583,10 @@ static void sk_after(void)
 {
     if (!sk.item)
         return;
+    if (sk.cache) {
+        sc_after();
+        return;
+    }
     if (sk.stat) {                              /* the class of this item's draw, and its time */
         const uint64_t ns = hal_now_us_ns() - sk.t0;
         uint32_t calls, kept, litf, lito, ch;
@@ -435,6 +660,9 @@ static int hle_46cfc0(void)
     }
 #endif
     const uint32_t cnt = MEM32(sp + 8), edi0 = g_edi, self = g_ecx;
+#ifdef SR2_FAST_INACCURACY
+    sc_frame++;
+#endif
     MEM32(sp - 4) = edi0;                       /* mov eax, [esp+8]; test eax, eax; push edi; mov edi, ecx */
     g_eax = cnt;
     hle_flags_test(cnt);

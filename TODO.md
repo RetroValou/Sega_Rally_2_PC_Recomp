@@ -155,9 +155,10 @@ A study, no code yet; the rendering parts wait for the owner's yes. In order:
    frozen unlit scenery of a heavy frame; the scene_skip measure not made, owner).
 2. ~~The loading spikes~~ C1 measured: the race's 75 first textures are new at the start (the game makes
    them then): left, their core-1 cost to time on the console; C2 was already fz_keep_on_swap.
-3. **A built** (`course_bake`, 0 by default: scene_skip + run_vbo; exact, PC = cn_*). **Next: the
-   console** (the special course's enhanced bench, course_bake=1 against 0, then the hot probe), then
-   the owner's default.
+3. **A: `course_bake` = the compact cache** (scene_cache; study/draw-chain-review.md §8): the console's
+   special course 11.47 → 11.22 ms, slow frames 6.2 → 3.8 %. The first form (scene_skip + run_vbo) was
+   +3 %: scene_skip stays apart, run_vbo apart and off. **Next: champ10_1's bench** (on the card, run 1
+   scene_cache=1, run 2 0), then the owner's default.
 4. **B built** (`draw_far_scan`, 1 by default in fast builds, draw_far not 100 % only): the game's walk at
    its depth and zones, then a scan of the sections it left (secwalk.md « B »). PC: 100 % = cn_*, 1000 %
    the same shots as the wide walk until the RNG parts (accepted). Next: the console (its cost against

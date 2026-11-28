@@ -41,6 +41,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, the compact cache: faster on the console** (`scene_cache`, what `course_bake` now means;
+  performance-facts §4z10, study/draw-chain-review.md §8): special course 150 %, traces equal, 11.22 against
+  11.47 ms a frame, over 16.67 ms 3.8 against 6.2 %, the finish 18.6 against 44.8 %. Why the first form was
+  slower (hot probe): scene_skip's own bookkeeping +1.06 ms for −1.26 spared, its tables slowing the rest.
+  PC: course_bake=1 six scenarios = cn_*, gate 1, special = without; scene_cache_verify 0 differ (arcade,
+  arcade_v2, special, champ10_1). **On the card**: sr2_diag_enh.vpk cc03270d; the bench switched to
+  champ10_1 (the special course's bench.txt and files in traces/vita_card_2026-11-28/bench_special_backup),
+  options.txt scene_cache=1 for its run 1, then 0.
 - **2026-11-28, the analysis package on the card**: sr2_diag_enh.vpk 5e63e115 (--hotprobe --enhanced --bench,
   B and new bench.csv columns: sk_tried, sk_sent, sk_refused, sk_kept; r_run_hits, r_run_made, r_run_made_ns,
   r_run_miss). The runs to make on the special course: run_vbo=1 alone (set), course_bake=1, then neither.

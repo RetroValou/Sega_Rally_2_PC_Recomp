@@ -1641,3 +1641,55 @@ Which part costs ❓: run9's sr2.log was overwritten by run10's; the next run is
 🔶 The lead: scene_skip's record table (16 384 items of ~0.4 KB: ~6.5 MB) and its per-draw checks are
 cold lines on the console too, as d3d_draw's were (§4z7): skipping mesh_draw and d3d_draw does not pay
 when what replaces them touches as many lines.
+
+**Why it is slower ✅ (the same day, the analysis package sr2_diag_enh 5e63e115: --hotprobe --enhanced
+--bench, B, the new columns; three runs of the special course, traces equal; traces/vita_card_2026-11-28/
+hp_runvbo (run11), hp_bake1 (run12), hp_base (run13); each run's part of hotprobe.txt split out,
+prof_run12.txt, prof_run13.txt; probe_cost.py bench for the real times):**
+
+| | run13: neither | run11: run_vbo | run12: scene_skip + run_vbo |
+|---|--:|--:|--:|
+| ms a frame (the frames without the probe) | 11.95 | 12.06 | 12.37 |
+| frames over 16.67 ms | 16.2 % | 17.2 % | 21.1 % |
+| core 1 busy | 9.08 | 9.17 | 9.14 |
+
+- **run_vbo**: 6 merged runs a frame from buffers, 6.2 not (50 %; the PC's arcade_v2 74 %): the special
+  course at 150 % changes its runs often (4 579 made, 13 820 given up); making them 0.04 ms a frame of core
+  1. +0.10 ms, within the placement noise: no gain here; kept apart, not in course_bake.
+- **scene_skip** (128 items tried a frame, 77 sent, **51 captured again every frame**), own time a frame,
+  run12 less run13: d3d_draw (n:MGameD3D 0x10005170) **−0.87**, mesh_draw (0x1000db40, 0x1000d440) **−0.39**;
+  0x46cfc0's own (the skip's code: the two hashed tables of ~5 and ~6 MB, the capture, the checks a draw)
+  **+1.06**, i.e. 8.3 µs an item; the calls kept an item, now colder: 0x4810b0 +0.08, 0x1000b520 +0.10,
+  0x10005dd0 +0.06; the lifted code under the gate +0.36 (the tables evicting the game's lines). The skip
+  works; its bookkeeping costs more than it spares.
+
+**The compact cache** (`scene_cache`, course_bake's part since then; src/hle/exe/objects.c sc_*, src/dx6/
+d3d/skip.c d3d_kept_*): one ~100-byte record an item through a table of 8-byte slots; the freeze's checks
+once a generation (freeze.c fz_gen, raised by the events that can make a kept draw wrong; the render
+thread's marks apart); the words tested without the draw's own outputs (2, 3, 11) and, loosely, without 9,
+10, 20, 21 (the item before's, varying with 0x47bed0's sort by material); an item failing three times not
+captured for 64 frames. PC (traces/cw2_*): the special course at 150 % 73 % of items sent (52 % before the
+loose test); `scene_cache_verify=1` (every match drawn and compared with its record) arcade_v2 524 288
+matches, 0 differ. The generation first moved every frame (a refilled buffer marked mobile again at each
+draw): now only on a change. The console: next.
+
+**The compact cache on the console ✅ (sr2_diag_enh cc03270d, --diagnostics --enhanced --bench, the special
+course at 150 %; options.txt scene_cache=1 (run14) then 0 (run15), run_vbo 0; traces/vita_card_2026-11-28/
+sc_cache1, sc_cache0). Traces equal.** 128.4 items tried a frame, 105.3 sent from their record (82 %), 0.3
+captured again, 559 checks in the whole run (the generation hardly moves).
+
+| | scene_cache=1 | scene_cache=0 |
+|---|--:|--:|
+| ms a frame | **11.22** | 11.47 |
+| frames over 16.67 ms | **213 (3.84 %)** | 343 (6.18 %) |
+| p50 / p90 / p99 | 11.60 / 15.59 / 19.41 | 11.96 / 16.10 / 19.79 |
+| steps 2000-3500 | 11.42 ms, 1.5 % slow | 11.72, 2.7 % |
+| steps 3500-5500 | 12.62, 7.0 % | 13.04, 10.4 % |
+| the finish (5500+) | **16.70, 18.6 %** | 17.20, 44.8 % |
+
+−0.25 ms a frame, −0.4 to −0.5 in the dense parts, the slow frames −38 % (the finish's 44.8 → 18.6 %); the
+light part (steps 100-2000) the same. course_bake now means scene_cache alone; run_vbo apart, off.
+PC (build/linux_fast_cache2; traces/cl_*, clv*_*): `course_bake=1` probe, menus, arcade, arcade_v2, SALU,
+champ10_1 traces and shots = cn_*, gate 1 24/24, the special course at 150 % = without; `scene_cache_verify=1`
+0 differ over arcade (524 288 matches), arcade_v2, the special course, champ10_1 (the first champ10_1 run's
+518 « differ » were the verify's own: it compared before the generation's check, on fades in progress).

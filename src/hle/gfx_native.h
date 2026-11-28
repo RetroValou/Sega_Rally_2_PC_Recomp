@@ -128,6 +128,24 @@ void d3d_study_add(int k, uint64_t ns);
 void d3d_capture_parts(uint64_t *draw_ns, uint64_t *snap_ns);
 void d3d_capture_stats(uint32_t *calls, uint32_t *kept, uint32_t *lit_frozen, uint32_t *lit_other, uint32_t *changes);
 uint64_t d3d_state_digest(void);
+/* scene_cache (2026-11-28, src/dx6/d3d/skip.c « the compact cache »): an unlit item's kept draws in the
+ * caller's own record. d3d_capture_take ends the capture: the draws kept (all frozen headers alone,
+ * unlit, nothing changed), at most max, or -1; d3d_kept_gen the freeze's generation (a kept draw
+ * checked under one generation needs no check while it stays); d3d_kept_check 1 when every kept
+ * draw is still the freeze's (fz_decide's view); d3d_kept_send sends them as d3d_draw would (1), or
+ * nothing (0: a fade handed over them, or in the lit path's output) */
+typedef struct {
+    uint8_t prim, stride, fade, pad;
+    uint16_t nv, ni, id, pad2;
+    uint32_t fvf, verts, idx, vb, ib;
+    void *e;
+} d3d_kept;
+int d3d_capture_take(d3d_kept *out, int max);
+void d3d_capture_why(char *buf, size_t n);
+uint32_t d3d_kept_gen(void);
+int d3d_kept_check(const d3d_kept *d, int n);
+int d3d_kept_send(const d3d_kept *d, int n);
+int d3d_kept_sendable(const d3d_kept *d, int n);
 /* src/dx6/d3d/freeze.c: the n 32-byte vertices at verts are to take src/game/color.c's
  * mesh_color_fade(from, to, t), made where they are drawn; 1 taken (their colours are left
  * unwritten until a reader on the game's thread makes them, d3d_fade_flush), 0 not */

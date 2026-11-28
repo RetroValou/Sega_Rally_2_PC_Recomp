@@ -20,6 +20,7 @@
  * mesh_draw; its replay has MGameGL make that lighting again first (lit_prep: the words mesh_draw
  * writes before its draw, the snapshot of the lights of now), then sends the headers lit with it. */
 #ifdef SR2_FAST_INACCURACY
+#include "../../hle/gfx_native.h"                /* d3d_kept, the compact cache's API */
 #define SK_DRAWS 8
 #define SK_SLOTS 16384u
 typedef struct {
@@ -37,6 +38,7 @@ typedef struct {
 static sk_item *sk_tab;
 static struct {
     uint32_t calls, n, bad, lit_frozen, lit_other;
+    uint32_t bad_mode, bad_light, bad_gen, bad_fd;  /* the last refused draw (scene_cache_verify's report) */
     uint64_t ns[2];                             /* the study: the item's time in d3d_draw, in the light's snapshot */
     sk_draw d[SK_DRAWS];
 } skc;
@@ -65,6 +67,7 @@ void d3d_capture_begin(void)
 {
     sk_capturing = 1, sk_changes = sk_xforms = 0, sk_dl_n = 0;
     skc.calls = skc.n = skc.bad = skc.lit_frozen = skc.lit_other = 0;
+    skc.bad_mode = skc.bad_light = skc.bad_gen = skc.bad_fd = 0;
     skc.ns[0] = skc.ns[1] = 0;
 }
 
@@ -91,6 +94,7 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     const int lit_ok = j->light && j->light == dl.gen && sk_dl_n == 1 && j->stride == 32 && !((j->fvf & 0x10) && !(j->fvf & 0x40));
     if (j->fz_mode != 2 || (j->light && !lit_ok) || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
         skc.bad++;
+        skc.bad_mode = j->fz_mode, skc.bad_light = j->light != 0, skc.bad_gen = j->gen != NULL, skc.bad_fd = j->fd_apply != 0;
         return;
     }
     sk_draw *d = &skc.d[skc.n++];
@@ -273,6 +277,122 @@ int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint3
                 "pages %lu, colours %lu, fade %lu, in the lit output %lu, lit source %lu, lighting %lu), %lu records kept\n",
                 sk_stat.replayed, sk_stat.lit, sk_stat.draws, sk_stat.refused, sk_stat.why[1], sk_stat.why[2], sk_stat.why[3],
                 sk_stat.why[4], sk_stat.why[5], sk_stat.why[6], sk_stat.why[7], sk_stat.why[8], sk_stat.why[9], sk_stat.kept);
+    return 1;
+}
+/* The compact cache (`scene_cache`, 2026-11-28; study/draw-chain-review.md §8): the item's record is
+ * the caller's (src/hle/exe/objects.c, one small record an item found by a direct table), and the
+ * freeze's checks of each kept draw are made once a generation (fz_gen: d3d/freeze.c), not at every
+ * replay: course_bake's replay was slower on the console (performance-facts §4z10), its two large
+ * tables and its checks a draw cold lines as d3d_draw's were. */
+/* why the last capture was not kept (scene_cache_verify) */
+void d3d_capture_why(char *buf, size_t n)
+{
+    snprintf(buf, n, "calls %u kept %u bad %u (last: fz_mode %u light %u gen %u fade %u) changes %u xforms %u lightings %u",
+             skc.calls, skc.n, skc.bad, skc.bad_mode, skc.bad_light, skc.bad_gen, skc.bad_fd, sk_changes, sk_xforms, sk_dl_n);
+}
+
+int d3d_capture_take(d3d_kept *out, int max)
+{
+    sk_capturing = 0;
+    const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1 && !sk_dl_n &&
+                   skc.n <= (uint32_t)max;
+    if (!ok)
+        return -1;
+    for (uint32_t k = 0; k < skc.n; k++) {
+        const sk_draw *d = &skc.d[k];
+        if (d->lit || d->nv > 0xFFFF || d->ni > 0xFFFF)
+            return -1;
+        d3d_kept *o = &out[k];
+        o->prim = (uint8_t)d->prim, o->stride = (uint8_t)d->stride, o->fade = 0, o->pad = 0;
+        o->nv = (uint16_t)d->nv, o->ni = (uint16_t)d->ni, o->id = d->id, o->pad2 = 0;
+        o->fvf = d->fvf, o->verts = d->verts, o->idx = d->idx, o->vb = d->vb, o->ib = d->ib, o->e = d->e;
+        o->fade = d->stride == 32 && fade_gen(d->verts, d->vb, 0, 0) != NULL;
+    }
+    WORK_ADD(WK_SK_KEPT, 1);
+    return (int)skc.n;
+}
+
+uint32_t d3d_kept_gen(void)
+{
+    return fz_gen + fz_dirty_gen + fz_epoch;
+}
+
+int d3d_kept_check(const d3d_kept *d, int n)
+{
+    static unsigned long calls;
+    ++calls;
+    if (!(calls & (calls - 1)))
+        fprintf(stderr, "[freeze] generation %u (+ the render thread's marks %u): raised by frees on mesh pages %lu, fades %lu, "
+                "entries made new %lu, made mobile %lu, spares %lu, pages made mobile %lu, stage loads %lu (%lu checks)\n",
+                fz_gen, fz_dirty_gen, fz_gen_src[0], fz_gen_src[1], fz_gen_src[2], fz_gen_src[3], fz_gen_src[4], fz_gen_src[5],
+                fz_gen_src[6], calls);
+    if (!freeze_on())
+        return 0;
+    for (int k = 0; k < n; k++) {
+        sk_draw t;
+        t.prim = d[k].prim, t.fvf = d[k].fvf, t.verts = d[k].verts, t.nv = d[k].nv, t.idx = d[k].idx, t.ni = d[k].ni;
+        t.vb = d[k].vb, t.ib = d[k].ib, t.stride = d[k].stride, t.out = d[k].verts, t.e = (fz_ent *)d[k].e;
+        t.id = d[k].id, t.lit = 0;
+        if (sk_check(&t, 1) || (d[k].stride == 32 && (fade_gen(d[k].verts, d[k].vb, 0, 0) != NULL) != d[k].fade)) {
+            WORK_ADD(WK_SK_REFUSED, 1);
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* what a generation does not cover: this frame's handed fades, the lit output (1: may be sent) */
+int d3d_kept_sendable(const d3d_kept *d, int n)
+{
+    if (!freeze_on())
+        return 0;
+    for (int k = 0; k < n; k++) {
+        if (fd_n && sk_fade_pending(d[k].verts, d[k].vb))
+            return 0;
+        if (dl.on && d[k].verts < dl.hi && d[k].verts + d[k].vb > dl.lo)
+            return 0;
+    }
+    return 1;
+}
+
+int d3d_kept_send(const d3d_kept *d, int n)
+{
+    if (!d3d_kept_sendable(d, n))
+        return 0;
+    defaults();
+    if (hal_gfx_ready())
+        return 1;                               /* d3d_draw would send nothing either */
+    static draw_job hdr;
+    draw_job *j = &hdr;
+    float minz, maxz;
+    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
+    hal_draw_state ds_;
+    uint32_t ds_pos = 0xFFFFFFFFu;
+    for (int k = 0; k < n; k++) {
+        const d3d_kept *c = &d[k];
+        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;
+        WORK_ADD(WK_DRAW_VERTS, c->nv);
+        const uint32_t pos = c->fvf & 0xe;
+        j->prim = c->prim, j->fvf = c->fvf, j->nv = c->nv, j->ni = c->ni, j->stride = c->stride, j->pos = pos;
+        j->has_idx = c->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
+        j->gen = NULL, j->light = 0, j->lights.n = 0;
+        memcpy(j->world, world, sizeof world);
+        if (pos != ds_pos) {                    /* the same state for every draw of the item: made once */
+            draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+            ds_pos = pos;
+        }
+        memcpy(j->s_core, &ds_, DS_CORE);
+        j->fz_mode = 2, j->fz_id = c->id, j->fz_v = c->verts, j->fz_i = c->idx, j->fz_epoch = fz_epoch;
+        j->fz_fade = c->fade;
+        j->fd_apply = 0;
+        draw_rec *rec;
+        rec_put(j, 0, &rec);
+        hal_gfx_job_done();
+        WORK_ADD(WK_DRAW_FROZEN, 1);
+        fz_stat.frozen_b += c->vb + c->ib;
+        target_drawn();
+    }
+    WORK_ADD(WK_SK_SENT, 1);
     return 1;
 }
 #else
