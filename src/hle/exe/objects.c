@@ -272,7 +272,7 @@ static int sk_on(void)
         sk.mode = hal_option("scene_skip", 0) != 0;
         /* course_bake (2026-11-28, study/draw-chain-review.md « A »): the compact cache below; the replay of
          * 2026-11-23 (`scene_skip`) was slower on the console, the cache faster (performance-facts §4z10) */
-        sk.cache = hal_option("scene_cache", hal_option("course_bake", 0)) != 0;
+        sk.cache = hal_option("scene_cache", hal_option("course_bake", 1)) != 0;   /* on by default since 2026-11-28 (owner) */
         if (sk.cache)
             fprintf(stderr, "[skip] scene_cache=1: the scenery's frozen unlit items sent from a compact record, checked once a "
                             "freeze generation\n");
@@ -570,7 +570,7 @@ static unsigned long cn_sent, cn_lost, cn_taken;
 static int cn_on(void)
 {
     if (cn_mode < 0) {
-        cn_mode = hal_option("course_native", 0) != 0;
+        cn_mode = hal_option("course_native", 1) != 0;   /* on by default since 2026-11-28 (owner) */
         if (cn_mode)
             fprintf(stderr, "[skip] course_native=1: the course's cached nodes drawn without the item chain\n");
     }
