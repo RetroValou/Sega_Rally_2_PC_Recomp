@@ -41,6 +41,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, docs/graphics-flow.html** (owner): each graphic element's path from the game's code to the screen and the optimisations on it, one page (also published as a private artifact).
 - **2026-11-28, the compact cache: faster on the console** (`scene_cache`, what `course_bake` now means;
   performance-facts §4z10, study/draw-chain-review.md §8): special course 150 %, traces equal, 11.22 against
   11.47 ms a frame, over 16.67 ms 3.8 against 6.2 %, the finish 18.6 against 44.8 %. Why the first form was
