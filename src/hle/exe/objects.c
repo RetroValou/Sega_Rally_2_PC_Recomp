@@ -308,6 +308,7 @@ static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
     sk.item = 0;
     if (!sk_on())
         return 0;
+    WORK_ADD(WK_SK_TRIED, 1);
     if (!sk.glb) {
         sk.glb = MEM32(vt + 0x64) - 0xDB40u;    /* mesh_draw's entry */
         const uint32_t dev = MEM32(sk.glb + 0x1274Cu);

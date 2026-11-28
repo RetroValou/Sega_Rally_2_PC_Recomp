@@ -142,6 +142,7 @@ int d3d_capture_end(uint32_t item)
     r->lit = nl != 0, r->dl_lo = sk_dl_lo, r->dl_hi = sk_dl_hi, r->dl_src = sk_dl_src, r->dl_direct = sk_dl_direct;
     memcpy(r->d, skc.d, skc.n * sizeof r->d[0]);
     sk_stat.kept++;
+    WORK_ADD(WK_SK_KEPT, 1);
     return 1;
 }
 
@@ -213,6 +214,7 @@ int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint3
         const int why = sk_check(&r->d[k], pages);
         if (why) {
             sk_stat.refused++, sk_stat.why[why]++;
+            WORK_ADD(WK_SK_REFUSED, 1);
             return 0;
         }
     }
@@ -265,6 +267,7 @@ int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint3
         target_drawn();
     }
     sk_stat.replayed++, sk_stat.lit += r->lit, sk_stat.draws += r->n;
+    WORK_ADD(WK_SK_SENT, 1);
     if (!(sk_stat.replayed & (sk_stat.replayed - 1)))
         fprintf(stderr, "[skip] %lu items sent from their record (%lu lit, %lu draws), %lu refused (entry %lu, mark %lu, mobile %lu, "
                 "pages %lu, colours %lu, fade %lu, in the lit output %lu, lit source %lu, lighting %lu), %lu records kept\n",

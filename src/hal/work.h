@@ -88,6 +88,11 @@ enum {
     WK_DR_SCENE,        /* the sorted items and the buckets (0x47b610, 0x47b7a0): the scenery, the cars */
     WK_DR_OTHER,        /* outside the scene's pass, or the rest of 0x47bed0 */
     WK_FZ_HELD,         /* meshes ready to freeze held to a later frame (fz_new_max) */
+    /* course_bake (2026-11-28, performance-facts §4z10: why it is slower) */
+    WK_SK_TRIED,        /* scenery items scene_skip looked at (sk_before) */
+    WK_SK_SENT,         /* of those, sent from their record (d3d_replay done) */
+    WK_SK_REFUSED,      /* refused by a kept draw's check (d3d_replay: drawn as before) */
+    WK_SK_KEPT,         /* records made or made again (d3d_capture_end kept the item) */
     /* the game thread's phase, sampled from core 2 (sampler.c, ~4 000 times a second): the
      * samples of each phase in this frame. No clock on the game's thread: it only stores its
      * phase (PHASE below) as it goes; a sample may fall in the neighbouring frame's line */
@@ -111,6 +116,7 @@ enum {
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
                  "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns,fz_hash_ns,divs,mem_small,mem_big,memcmps," \
                  "ad_core0_us,ad_win_us,ad_p,ad_course,ad_far,ad_car,ad_act,ad_ease,ad_budget,dr_course,dr_scene,dr_other,fz_held," \
+                 "sk_tried,sk_sent,sk_refused,sk_kept," \
                  "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 
 /* The render thread's own counters (core 1 on the PS Vita; 2026-11-13, owner: « when 3D
@@ -136,10 +142,14 @@ enum {
     WR_GPU_UP_BYTES,    /* their bytes (vertices and indices) */
     WR_GPU_UP_NS,       /* their time (glGenBuffers and glBufferData) */
     WR_GPU_FREE,        /* GPU copies given up (a recoloured or replaced mesh) */
+    WR_RUN_HITS,        /* merged runs drawn from their GPU buffers (run_vbo, static.c) */
+    WR_RUN_MADE,        /* runs put in GPU buffers */
+    WR_RUN_MADE_NS,     /* their time (the arrays made, glGenBuffers, glBufferData) */
+    WR_RUN_MISS,        /* merged runs of small frozen meshes not drawn from buffers (new or changed) */
     WR_COUNT
 };
 #define WR_NAMES "r_busy_ns,r_fz_ns,r_fz_cmp_bytes,r_fz_keep,r_fz_keep_ns,r_conv_verts,r_conv_kept_verts," \
-                 "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free"
+                 "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free,r_run_hits,r_run_made,r_run_made_ns,r_run_miss"
 
 #ifdef SR2_WORK
 extern volatile uint32_t sr2_work_r[WR_COUNT];  /* platform/common/harness.c; the render thread's */

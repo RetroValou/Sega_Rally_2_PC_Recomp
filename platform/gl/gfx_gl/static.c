@@ -170,6 +170,8 @@ static int run_cached(int k, int e, int nv, int ni)
         if (!spare && (!c->key || st_frame - c->last > (uint32_t)run_keep))
             spare = c;
     }
+    if (!r || !r->vb)
+        WORK_R_ADD(WR_RUN_MISS, 1);
     if (!r) {                                   /* first seen: counted from now */
         if (!spare)
             return 0;
@@ -192,6 +194,7 @@ static int run_cached(int k, int e, int nv, int ni)
             rst.over++;
             return 0;
         }
+        WORK_R_T0(t_run);                       /* bench.csv's r_run_made* (work.h) */
         /* the run's arrays as draw_joined makes them */
         static hal_vertex *rv;
         static uint16_t *ri;
@@ -222,8 +225,11 @@ static int run_cached(int k, int e, int nv, int ni)
         p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         r->bytes = bytes, runs_bytes += bytes;
         rst.made++;
+        WORK_R_NS(WR_RUN_MADE_NS, t_run);
+        WORK_R_ADD(WR_RUN_MADE, 1);
     }
     r->last = st_frame;
+    WORK_R_ADD(WR_RUN_HITS, 1);
     draw_vb = r->vb, draw_ib = r->ib;
     draw_now(&held[k].s, HAL_TRIANGLES, NULL, nv, NULL, ni);
     draw_vb = draw_ib = 0;

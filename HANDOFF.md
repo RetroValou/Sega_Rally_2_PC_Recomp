@@ -41,6 +41,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-28, the analysis package on the card**: sr2_diag_enh.vpk 5e63e115 (--hotprobe --enhanced --bench,
+  B and new bench.csv columns: sk_tried, sk_sent, sk_refused, sk_kept; r_run_hits, r_run_made, r_run_made_ns,
+  r_run_miss). The runs to make on the special course: run_vbo=1 alone (set), course_bake=1, then neither.
+  The bench before it: build/vita_pkg_keep/sr2_diag_enh_bake_4ae52e78.vpk.
 - **2026-11-28, course_bake on the console: slower** (performance-facts §4z10; traces/vita_card_2026-11-28):
   the special course's enhanced bench, traces equal, 11.82 ms a frame with it against 11.48 without, over
   16.67 ms 10.1 against 6.7 %. Keep it off. Next on the card: `run_vbo=1` alone (set in options.txt, with
