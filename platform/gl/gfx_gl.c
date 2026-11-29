@@ -598,6 +598,7 @@ hal_vertex *gfxgl_vertex_space(int nv)
 }
 
 #include "gfx_gl/programs.c"
+#include "gfx_gl/occstat.c"
 
 #ifdef SR2_FAST_INACCURACY
 static GLuint draw_vb, draw_ib;                 /* draw_now's source when set: a static draw's GPU buffers (static.c) */
@@ -848,12 +849,12 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         p_glBindBuffer(GL_ARRAY_BUFFER, 0);     /* every draw sets its attributes again before it draws */
         if (draw_ib) {
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, draw_ib);
-            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, NULL);
+            GL_DRAW_ELEMS(NULL);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         } else if (idx)                         /* the course's arena: its vertices in the buffer, the indices ours */
-            glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
+            GL_DRAW_ELEMS(idx);
         else
-            glDrawArrays(MODE[prim], 0, nv);
+            GL_DRAW_ARRAYS();
         if (L)
             p_glDisableVertexAttribArray(A_NRM);
         return;
@@ -870,9 +871,9 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     if (L)
         p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, lv->n);
     if (idx)
-        glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, idx);
+        GL_DRAW_ELEMS(idx);
     else
-        glDrawArrays(MODE[prim], 0, nv);
+        GL_DRAW_ARRAYS();
     if (L)
         p_glDisableVertexAttribArray(A_NRM);
 }
@@ -1015,6 +1016,7 @@ void gfxgl_present(void)
     static const float QUAD[] = { -1, -1, 0, 1, 0, 0,  1, -1, 0, 1, 1, 0,  -1, 1, 0, 1, 0, 1,  1, 1, 0, 1, 1, 1 };
     if (!current())
         return;
+    OCC_FRAME_END();                            /* occstat.c: the frame's occlusion counts (SR2_OCCSTAT builds) */
     forget();
 #ifdef SR2_PROF
     static int sync = -1;

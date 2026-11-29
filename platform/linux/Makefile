@@ -55,6 +55,12 @@ HS_DEF := $(if $(filter 1,$(HLESTAT)),-DSR2_HLE_STAT)
 SCENETAG ?= 0
 ST_DEF := $(if $(filter 1,$(SCENETAG)),-DSR2_SCENETAG)
 override GUEST += $(ST_DEF)
+# OCCSTAT=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1; the PC only): the draws that go through the whole
+# chain and are not seen, hidden by other geometry, measured with GL occlusion queries at run time (option
+# occstat=1, SR2_OPT_OCCSTAT=1; occstat_tri=N the triangles one by one on one frame in N): « [occstat] »,
+# « [occpoly] », « [occframe] » lines (platform/gl/gfx_gl/occstat.c; cullstat.c counts the ones outside the view)
+OCCSTAT ?= 0
+OCC_DEF := $(if $(filter 1,$(OCCSTAT)),-DSR2_OCCSTAT)
 LIGHTPROOF ?= 0
 LP_DEF := $(if $(filter 1,$(LIGHTPROOF)),-DSR2_LIGHTPROOF)
 override GUEST += $(LP_DEF)
@@ -229,7 +235,7 @@ $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/
 
 $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(wildcard $(ROOT)/platform/gl/gfx_gl/*) $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h
 	@mkdir -p $(dir $@)
-	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(WORK_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(WORK_DEF) $(OCC_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 $(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@

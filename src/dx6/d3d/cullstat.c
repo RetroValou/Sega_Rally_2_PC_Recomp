@@ -21,7 +21,9 @@
  *   [cullframe] one line per heavy frame (options cullstat_min, default 150 draws; cullstat_max,
  *               default 300 lines): its draws, the outside ones by plane, the estimate, and
  *               each flow's outside / draws.
- * Costs a pass over every vertex drawn: use it on the PC. */
+ * Costs a pass over every vertex drawn: use it on the PC.
+ * What this leaves — the draws inside the view that other geometry hides — is measured on the GPU's
+ * verdict by platform/gl/gfx_gl/occstat.c (OCCSTAT=1 build, option occstat=1). */
 #define CS_TAGS 17
 #define CS_HB 5
 typedef struct { uint64_t draws, out, near_, far_, side, most, verts, out_verts; } cs_cnt;

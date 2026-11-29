@@ -61,6 +61,8 @@ static int by_key(const void *a, const void *b)
  * Up to 65 535 vertices a draw (u16 indices), drawn as client arrays (draw_joined). */
 static int merge_on(void)
 {
+    if (occ_active())                           /* occstat.c counts the game's draws: none joined */
+        return 0;
     static int on = -1;
     if (on < 0)
         on = hal_option("merge_draws", 1) != 0;
