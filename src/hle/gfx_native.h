@@ -152,6 +152,7 @@ int d3d_capture_state(uint8_t *state);
  * drawn just before: the fog's range is set by the items' own draws), else the last pass's. Begin, add each node (1 queued, 0 not drawn this frame), end (sent) */
 int d3d_course_begin(int use_now);
 int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state);
+int d3d_course_ok(const d3d_kept *d, int n);       /* F2: 1 when add would take them now (faded ones too) */
 void d3d_course_end(void);
 void d3d_capture_why(char *buf, size_t n);
 uint32_t d3d_kept_gen(void);

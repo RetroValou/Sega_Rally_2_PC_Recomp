@@ -586,12 +586,6 @@ static int cn_take(uint32_t node, uint32_t sph)
     sc_rec *r = sc_find(node, 0);
     if (!r || !r->ok || !r->st_ok || r->L.lo)
         return 0;
-    if (MEM32(G_COLOUR_FADE_ON)) {              /* 0x4810b0 must have nothing to do for it */
-        const uint32_t obj = MEM32(0x50AFD8u);
-        const float df = (float)((double)hle_f32(obj + 0xD4) - (double)hle_f32(node + 0x70));
-        if (!(fabs((double)df) == (double)hle_f32(0x4952F4u)) || MEM32(node + 0x74))
-            return 0;
-    }
     const uint32_t g = d3d_kept_gen();
     if (r->gen != g) {
         if (!d3d_kept_check(r->d, r->n)) {
@@ -615,6 +609,20 @@ static int cn_take(uint32_t node, uint32_t sph)
         if (MEM32(sk.glb + 0x12958u))
             return 0;
     }
+    /* F2 (2026-11-29): a fade on, 0x4810b0 for it now, as its chain would after the lamps (the object
+     * [0x50afd8], the item): it hands the mesh's fade over (d3d_fade_defer) and writes the item's +0x70,
+     * +0x74 and the object's counters; the course's job then sends the fade's parameters (fz_mode 5). Its
+     * draws not sendable so (colours in guest memory): the game's way (the chain's second call finds the
+     * item faded) */
+    if (MEM32(G_COLOUR_FADE_ON)) {
+        const uint32_t e0 = g_esp, s = g_esp - 0x80, eax0 = g_eax, ecx0 = g_ecx, edx0 = g_edx;
+        g_ecx = MEM32(0x50AFD8u);
+        MEM32(s - 4) = node;
+        call_atn(s - 4, 0x004810B0u, sub_004810B0);
+        g_esp = e0, g_eax = eax0, g_ecx = ecx0, g_edx = edx0;
+    }
+    if (!d3d_course_ok(r->d, r->n))
+        return 0;
     cn_q[cn_n++] = r;
     cn_taken++, cn_taken_frame++;
     return 1;

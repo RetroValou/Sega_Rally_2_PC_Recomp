@@ -176,7 +176,12 @@ Steps:
   Frozen unlit draws faded by the GPU (the conversion keyed without t, the state's t); after the
   fade the mesh drawn with its last t (its copy no longer holds the blended colours: freeze.c). Lit
   faded meshes (MGameGL's lit path reads the colours) stay as now.
-- F2. The course's faded nodes kept in the compact cache and the native path (the state's t).
+- F2. ✅ built 2026-11-29: a fade on, cn_take runs 0x4810b0 for the node itself (after its lamps) and the
+  course's job sends a faded draw as d3d_draw would (fz_mode 5, the fade's parameters: then F1's GPU
+  blend); faded draws are captured too. PC: traces and shots equal to fl_* on champ10_1, arcade,
+  arcade_v2, probe, menus, SALU (gate 1 met); champ10_1 469 925 nodes native (434 535), the cache off 656
+  frames (2 928), 0 lost (traces/ff2_*). Console: to measure.
+  The course's faded nodes kept in the compact cache and the native path (the state's t).
 Proof each step: PC traces equal, shots within 1 level (compare's fuzz), then champ10_1 on the console.
 Gain 🔶: race 1 ~11.6 → ~10.5 ms, slow frames ~8 → 2-3 %.
 

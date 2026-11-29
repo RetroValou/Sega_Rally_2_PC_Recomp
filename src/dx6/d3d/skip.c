@@ -93,7 +93,9 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     /* a lit draw kept: lit by this item's own d3d_defer_light (its generation), colours in the
      * vertices (no device lights to snapshot), sent frozen as a header alone */
     const int lit_ok = j->light && j->light == dl.gen && sk_dl_n == 1 && j->stride == 32 && !((j->fvf & 0x10) && !(j->fvf & 0x40));
-    if (j->fz_mode != 2 || (j->light && !lit_ok) || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
+    /* a faded unlit mesh's draw (fz_mode 5: its fade's parameters alone) is kept too (F2, 2026-11-29): the
+     * course's job sends it the same way (d3d_course_add) */
+    if ((j->fz_mode != 2 && !(j->fz_mode == 5 && !j->light)) || (j->light && !lit_ok) || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
         skc.bad++;
         skc.bad_mode = j->fz_mode, skc.bad_light = j->light != 0, skc.bad_gen = j->gen != NULL, skc.bad_fd = j->fd_apply != 0;
         return;
@@ -314,7 +316,9 @@ int d3d_capture_state(uint8_t *state)
 typedef struct {
     uint32_t fz_v, fz_i, fvf, vb_ib;            /* vb_ib: the frozen bytes (the counters' only) */
     uint16_t nv, ni, fz_id, st;
-    uint8_t prim, stride, fade, pad;
+    uint8_t prim, stride, fade, mode;           /* mode: fz_mode, 2, or 5 with the fade's parameters below (F2) */
+    uint32_t fd_from, fd_to;
+    float fd_t;
 } cr_draw;
 typedef struct {
     uint32_t n, ns, tw, th, fz_epoch;
@@ -351,6 +355,7 @@ static void course_run(const void *data)
         j.prim = c->prim, j.fvf = c->fvf, j.nv = c->nv, j.ni = c->ni, j.stride = c->stride, j.pos = c->fvf & 0xe;
         j.has_idx = c->fz_i != 0;
         j.fz_id = c->fz_id, j.fz_v = c->fz_v, j.fz_i = c->fz_i, j.fz_fade = c->fade;
+        j.fz_mode = c->mode, j.fd_from = c->fd_from, j.fd_to = c->fd_to, j.fd_t = c->fd_t;
         sr2_gfx_course = 1;
         draw_exec(&j, NULL);
         sr2_gfx_course = 0;
@@ -379,10 +384,46 @@ int d3d_course_begin(int use_now)
     return 1;
 }
 
+/* F2 (2026-11-29): a node's kept draws as the course's job can send them now: 1, else 0. As
+ * d3d_kept_sendable, but a faded mesh whose colours are new (its copy's colour generation behind) is sent
+ * as d3d_draw would send it, its fade's parameters alone (fz_mode 5), when one handed-over fade holds it
+ * whole; m5 (n bytes, or NULL): which */
+static int cr_ok(const d3d_kept *d, int n, uint8_t *m5)
+{
+    if (!freeze_on())
+        return 0;
+    for (int k = 0; k < n; k++) {
+        const d3d_kept *c = &d[k];
+        if (c->lit || (fd_n && sk_fade_pending(c->verts, c->vb)) || (dl.on && c->verts < dl.hi && c->verts + c->vb > dl.lo))
+            return 0;
+        int m = 0;
+        if (c->fade) {
+            const uint32_t *fg = fade_gen(c->verts, c->vb, 0, 0);
+            if (!fg)
+                return 0;
+            if (((const fz_ent *)c->e)->cgen != *fg) {
+                const fd_ent *fd = fd_find(c->verts);
+                if (!fd || c->vb > fd->n * 32u)
+                    return 0;                   /* its colours in guest memory: d3d_draw sends them (fz_mode 4) */
+                m = 1;
+            }
+        }
+        if (m5)
+            m5[k] = (uint8_t)m;
+    }
+    return 1;
+}
+
+int d3d_course_ok(const d3d_kept *d, int n)
+{
+    return cr_ok(d, n, NULL);
+}
+
 /* a node's kept draws with its kept state: 1 queued in the pass's job, 0 not drawn this frame */
 int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
 {
-    if (!cr.open || !d3d_kept_sendable(d, n) || cr.h.n + (uint32_t)n > CR_DRAWS)
+    uint8_t m5[64];
+    if (!cr.open || n > 64 || !cr_ok(d, n, m5) || cr.h.n + (uint32_t)n > CR_DRAWS)
         return 0;
     hal_draw_state ds;
     memset(&ds, 0, sizeof ds);
@@ -411,7 +452,15 @@ int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
         cr_draw *o = &cr.d[cr.h.n++];
         o->fz_v = c->verts, o->fz_i = c->idx, o->fvf = c->fvf, o->vb_ib = c->vb + c->ib;
         o->nv = c->nv, o->ni = c->ni, o->fz_id = c->id, o->st = (uint16_t)si;
-        o->prim = c->prim, o->stride = c->stride, o->fade = c->fade, o->pad = 0;
+        o->prim = c->prim, o->stride = c->stride, o->fade = c->fade, o->mode = 2;
+        o->fd_from = o->fd_to = 0, o->fd_t = 0.0f;
+        if (m5[k]) {                            /* as d3d_draw: fz_mode 4 made 5, the copy's colour generation taken */
+            const fd_ent *fd = fd_find(c->verts);
+            fz_ent *e = (fz_ent *)c->e;
+            o->mode = 5, o->fd_from = fd->from, o->fd_to = fd->to, o->fd_t = fd->t;
+            e->cgen = *fade_gen(c->verts, c->vb, 0, 0);
+            fd_stat.sent++;
+        }
         WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;
         WORK_ADD(WK_DRAW_VERTS, c->nv);
         WORK_ADD(WK_DRAW_FROZEN, 1);
