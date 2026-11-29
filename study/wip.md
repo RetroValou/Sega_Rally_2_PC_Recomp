@@ -10,12 +10,11 @@ finished, its section is removed and the results live in docs/.
 ## PS Vita build (owner's request, 2026-10-31; M6)
 
 **For:** the game on the owner's Vita at full speed (platform/vita/README.md).
-**Where it stands (2026-11-15):** boots, plays every screen; race on the console
-(bench, lockstep): champ10_1 run60 12.18 ms a frame (run23 15.04), 5.1 % of frames over
-16.67 ms, core 0 binds in the busy parts (Riviera's end, 17-19 ms). Two apps: release
-and diagnostics (`scripts/build_vita.py`; vitaGL by `scripts/setup_vita.py`). **Next, in
-order:** TODO.md « NEXT — on the console », then « The PS Vita's speed » and M6's Vita
-list (picture, menus cut, Device Settings with the pad). The measurements:
+**Where it stands (2026-11-29):** boots, plays every screen; the champ10_1 bench (enhanced
+diagnostics, lockstep) 11.69 ms a frame, 4.47 % of frames over 16.67 ms (run130; run23 15.04 ms).
+Apps: release, diagnostics, enhanced, bench, hot probe (`scripts/build_vita.py`; vitaGL by
+`scripts/setup_vita.py`). **Next, in order:** TODO.md « NEXT — the PS Vita's speed », then M6's
+Vita list. The measurements:
 study/vita-optimisation.md; the history: the logs of 2026-10-31 on and study/findings.md.
 
 ## The frozen copies' check made unnecessary: find the model vertices' writers (owner, 2026-11-14)
@@ -121,76 +120,6 @@ PC only with the render thread (SR2_GFX_THREAD=1, as the console): the fades han
 once; the render thread, a frame late, checks a draw made before the fade against guest memory
 already changed. Harmless (the next draw carries the fade); the audit now counts the fades as
 notices (« known colour change »). Steps 4122 of the console's earlier runs are likely the same (commit 6ffc3ee).
-
-## The scenery's chain short-circuited (owner, 2026-11-15: « pas de réécriture du décor »)
-
-**Goal:** a frozen course item (the scene pass 0x46cfc0) no longer run through the game's chain
-on core 0 each frame: when all its draws are frozen and its material, texture and level of detail
-are unchanged, its frozen headers sent with the new matrix; 0x46cdd0's device state calls, the
-object's +0x20, 0x4810b0 and [this]'s +0x64 (mesh_draw, d3d_draw) skipped. Fast builds only; what
-is skipped must be proven to write nothing the game reads (write sets over arcade_v2, champ10_1,
-SALU; no RNG draw; traces equal), rules.md « Readable layer » 7.
-**What it can give (study/arcade-v2-town.md, runs 2 and 51):** the scene's part of Riviera's extra
-is ~1.1 ms (0x47c280: 0x46d050 0.35, 0x46cfc0 0.30, 0x47bed0 0.29); the cars ~1.7 and the town's
-objects ~1.4 (lit, not frozen) are larger. Heavy frames: lit meshes 108 against 41.
-**Next:** a console bench and a hot probe of Riviera with the check off (the new packages), then
-the static look at the chain's callees (course.md has 0x46cdd0, 0x46cef0, 0x46cec0, 0x46d050),
-then the write-set measurement.
-**The PC call-graph profile of the town (2026-11-15) 🔶:** build/linux_perf2 at d80f007 (-O2,
-registers as locals, fast + Game HLE, render thread on), arcade_v2 to step 21200, perf from step
-17544 for 15 s (build/perf_wrap_step.sh starts it at a step read from the trace; `-c 400000`,
-dwarf 8 KB: 4.5 GB; 16 KB / 20 000 made 20 GB), the game thread only (`--tid`), inclusive
-instructions as a share of the game thread's (generated/study/town_cg): the scene 0x47c280 23 %,
-0x47bed0 15 %, MGameGL 0x1000d440 (mesh_draw) 10 %, **0x46cfc0 7.5 %** (of it 0x46cdd0 1.3 %,
-0x4810b0 0.3 %, 0x46cec0 0.3 %), 0x46d050 1.9 %. The stacks are cut at 8 KB, so the outer frames
-are undercounted; the inner shares hold. The short-circuit is worth at most ~7 % of the game
-thread's instructions in the town (console hot probe +0.30 ms, study/arcade-v2-town.md), less what
-stays (the headers sent, the matrix). Next: the write sets of 0x46cdd0, [this+8]+0x20 and
-[this]+0x64 over arcade_v2, champ10_1, SALU (what core 0 reads after them).
-**The owner's direction (2026-11-15):** understand the course's loading so that the static scenery
-is frozen and skipped by construction, not checked map by map. The entries 0x46cfc0 draws are
-rebuilt each frame by the course walk (0x47b470, then 0x47bdb0 / 0x47b8b0: visibility), each
-pointing to an item and a matrix made at the course's load; for a static, unlit, unfaded item the
-chain's work is the same every frame (the camera is applied on the render thread).
-**The chain's write set, measured ✅** (2026-11-15, platform/linux/wset.c, a WSET=1 study build:
-the guest's writable memory read-only during each item's four calls, the pages written copied and
-compared, the writer named by the faulting instruction; arcade_v2's town, 300 frames from the
-16 000th call of 0x46cfc0, traces/ws_town; 2 956 items whose draws were all frozen unchanged and
-unlit, 13 176 others): only ~42 words, all « the last item drawn » state or counters:
-- the renderer (exe 0x4d6e18)'s current material +0x214 and texture +0x9a80 (0x46cdd0);
-- MGameGL's draw state, by 0x1000d870: +0x113f4, +0x12910-1291c, +0x12958, +0x129e8-129f4,
-  +0x12c0c-12c18;
-- one word at +0x34 of each 64-byte entry of a heap array (0x1042a7f4 + 0x40 k, up to 9), by
-  MGameGL 0x1000b520 ❓ what it is (a matrix stack's entries?);
-- MGameD3D's draw path, by 0x10005360: +0x1224, +0x1238, +0x1258, +0x2764 (the index total),
-  +0x2d64-2d70 (the draw counter and two words).
-(The 64 bytes at 0x103ffd74 were 0x46cfc0's own argument slots below esp: dead; the tool now
-excludes from the calls' esp down.) Nothing else, no RNG.
-**0x1000b520 ✅ (2026-11-16): the light manager's choice of lamps for a sphere** (its method +0x20;
-the note of 2026-11-15 took `this` for the mesh: wrong, it is the manager). The manager's methods
-are Game HLE since 2026-11-16 (src/hle/MGameGL/lights.c, docs/game/hle/MGameGL/lights.md).
-**Step (1) answered ✅ (LIGHTPROOF build, traces/lp_*):** the lit count is never read across
-items; the lights' off bits are, by draws outside the scenery pass lit after 0x1000b6b0(1)
-(champ10_1 30 883 of 158 877 lit mesh draws), never inside another item. So the skip keeps each
-item's 0x1000b520 call (its chain's second call, `[this+8]`+0x20 with the entry's sphere at +4
-🔶) and does not cache its choice.
-**Step (2) measured ✅ (2026-11-16, docs/game/hle/exe/scene_rec.md, option `scene_verify`):** the
-part to replace is mesh_draw (the chain sets no matrix per item; 0x46cdd0 does nothing when the
-material and texture are the current ones). With a record and the same material and texture,
-96 % of items are replayable again; the new draw equals the record but for the camera's fields
-(world = the current transform, the epoch, the fog's distances in the draw state, the lit draws'
-deferred-lighting generation, a stale fade field); three MGameGL words (+0x12914, +0x12918,
-+0x12c14) take the recorded value, the 18 others are never changed. Wrong skips to catch: 0.06 %
-(arcade_v2) and 0.28 % (champ10_1) of compared items: a draw no longer frozen, or a state change.
-**Removed 2026-11-16 (owner):** the console bench of the skip was +2 % (run64); the code is gone,
-the findings stay in scene_rec.md and HANDOFF « What not to re-propose ». This section is kept until
-the bench without the code is read, then removed. **Step (3), unlit items, done ✅ (2026-11-16, `scene_skip`, off by default):** the replay calls
-d3d_draw again with the recorded arguments after mesh_draw's own first call (+0x148, the world
-matrix); conditions and results in scene_rec.md « The replay ». **Left:** the console bench, the
-lit items, the default.
-**Plan:** (1), (2), (3) unlit done; (4) traces, shots, a console bench
-against the baseline probe bench of champ10_1.
-
 
 ## The mid-race slow frames (owner, 2026-11-25)
 

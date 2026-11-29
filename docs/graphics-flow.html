@@ -170,8 +170,9 @@ ol.path li.k2::before { background: var(--c2); } ol.path li.kg::before { backgro
       <div class="opt">
         <div><span class="s-on">on</span><span><b>The freeze</b>: a mesh the game no longer changes is copied once and then sent by reference; 82-88 % of a race's draws. Every writer of model vertices is known and tells the freeze.</span></div>
         <div><span class="s-on">on</span><span><b>Game HLE</b> for every step above (walk, nodes, items, mesh_draw, the hook, the lamps, the fade).</span></div>
-        <div><span class="s-off">option</span><span><b><code>course_bake</code> = the compact cache</b> (<code>scene_cache</code>): an object seen before, with the same state, skips <code>mesh_draw</code>, the hook and <code>d3d_draw</code>; its ~100-byte record is sent as is, checked again only when the freeze's generation moves. Special course 150 %: <b>11.47 → 11.22 ms a frame, slow frames 6.2 → 3.8 %, the finish 44.8 → 18.6 %</b>, traces equal. Lit objects added the same day (PC check running).</span></div>
-        <div><span class="s-on">on</span><span><b>The sections' exact pre-test</b> (<code>sec_pretest</code>, 2026-11-28): the sphere test's depth computed exactly as MGameGL does; a section certainly out of the near-far range skips both device calls. PC check running.</span></div>
+        <div><span class="s-on">on</span><span><b>The compact cache</b> (<code>scene_cache</code>): an object seen before, with the same state, skips <code>mesh_draw</code>, the hook and <code>d3d_draw</code>; its ~100-byte record is sent as is, checked again only when the freeze's generation moves; it turns itself off for 16 frames when it serves nothing.</span></div>
+        <div><span class="s-on">on</span><span><b>The course drawn natively</b> (<code>course_native</code>, 4a): a cached node is not even added to the item list; its lamps are chosen and, a fade on, its fade run where it is found; the pass's nodes go to core 1 as <b>one job</b> (4b), their vertices kept once in <b>one GPU arena</b> (<code>course_vbo</code>, 4c). champ10_1: 12.51 → 11.72 ms a frame.</span></div>
+        <div><span class="s-on">on</span><span><b>The sections' exact pre-test</b> (<code>sec_pretest</code>): the sphere test's depth computed exactly as MGameGL does; a section certainly out of the near-far range skips both device calls.</span></div>
         <div><span class="s-on">on</span><span><b>B, <code>draw_far_scan</code></b> (Enhanced, draw_far above 100 %): the walk at the game's depth, then a scan of the sections it left; the same picture as the earlier wide walk, independent of the walk's path.</span></div>
         <div><span class="s-on">Enhanced</span><span><code>draw_far</code>, <code>course_lod</code>: sections and details drawn farther (Vita default 150 %); the walk's depth and zones widened; the fog stays the game's.</span></div>
         <div><span class="s-drop">dropped</span><span><code>scene_skip</code> (the first replay): it spared 1.26 ms but its two ~5-6 MB tables and per-draw checks cost 1.06 ms more and slowed the rest: +3 % (kept as an option, off).</span></div>
@@ -264,9 +265,12 @@ ol.path li.k2::before { background: var(--c2); } ol.path li.kg::before { backgro
         <li class="k0"><span>The lamps in reach of an object chosen by the light manager (<code>0x1000b520</code>).</span></li>
         <li class="k0"><span>Instead of lighting the vertices, a snapshot of the lights is recorded (<code>d3d_defer_light</code>, ~80 a frame).</span></li>
         <li class="k1"><span>The lighting made on core 1, or on the GPU (<code>light_shader</code>).</span></li>
-        <li class="k0"><span>Colour fades (the jungle's light change, <code>0x4810b0</code>): handed to core 1 (<code>fade_defer</code>) and made in the frozen copy.</span></li>
+        <li class="k0"><span>Colour fades (the jungle's light change, <code>0x4810b0</code>): handed to core 1 (<code>fade_defer</code>).</span></li>
+        <li class="k1"><span>An unlit faded mesh: <b>blended by the GPU</b> (<code>fade_gpu</code>: both colour sets in the vertex, t in the draw's state; at most one level of 255 from the game's rounding); a lit one (the fade writes its normal): faded again in its copy every 1/16 of t (<code>fade_lit_step</code>).</span></li>
       </ol>
       <div class="opt">
+        <div><span class="s-on">on</span><span><b>The fades off the critical path</b> (F1, F2): no conversion again during a fade, and the faded course nodes stay native. Race 1's fading frames: <b>21.0 → 2.8 % slow</b>; the whole bench 6.56 → 4.47 % (run130).</span></div>
+        <div><span class="s-drop">dropped</span><span>Baking the static lit meshes' colours: their inputs are the same at the next draw for 22 % of the lit vertices only (the light's direction follows the camera).</span></div>
         <div><span class="s-on">on</span><span>Snapshot of up to 256 lights in place (town frames: mesh_draw 0.92 → 0.56 ms).</span></div>
         <div><span class="s-drop">dropped</span><span>Caching the lamps' choice: its bits are read by later lit draws.</span></div>
       </div>
@@ -369,7 +373,10 @@ ol.path li.k2::before { background: var(--c2); } ol.path li.kg::before { backgro
     <div class="tbl panel"><table>
       <thead><tr><th>Option</th><th>Default</th><th>What it does</th></tr></thead>
       <tbody>
-        <tr><td><code>course_bake</code> / <code>scene_cache</code></td><td>0</td><td>the compact cache of the scenery's objects (the console's gain above)</td></tr>
+        <tr><td><code>scene_cache</code> (<code>course_bake</code>)</td><td>1</td><td>the compact cache of the scenery's objects</td></tr>
+        <tr><td><code>course_native</code>, <code>course_vbo</code>, <code>course_kb</code></td><td>1, 1, 16384</td><td>the course's nodes outside the item loop, one job a pass, one GPU arena (KB)</td></tr>
+        <tr><td><code>fade_gpu</code>, <code>fade_lit_step</code></td><td>1</td><td>the colour fades blended by the GPU; lit faded meshes faded again by 1/16 steps</td></tr>
+        <tr><td><code>fz_short</code>, <code>vis_trust</code>, <code>grid_fast</code></td><td>1</td><td>the freeze's shortcut; visibility verdicts kept for an unmoved model; the grid pass natively</td></tr>
         <tr><td><code>scene_cache_verify</code></td><td>0</td><td>a study: every cache match drawn and compared, nothing skipped</td></tr>
         <tr><td><code>sec_pretest</code></td><td>1</td><td>the sections' exact pre-test before the device's calls</td></tr>
         <tr><td><code>draw_far_scan</code></td><td>1</td><td>B: the sections past the game's walk scanned (draw_far above 100 %)</td></tr>

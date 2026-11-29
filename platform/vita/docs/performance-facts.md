@@ -19,6 +19,23 @@ a memory release (a GPU buffer freed some frames later changes no picture's timi
 core 0 within the same frame, and what is computed a frame early from the previous frame's data
 without delaying the picture (vis_defer's verdicts, D14).
 
+## Where it stands (2026-11-29) ✅
+
+The champ10_1 bench (enhanced diagnostics app, lockstep, traces equal run to run), whole run:
+
+| | ms a frame | over 16.67 ms | over 20 ms | where |
+|---|--:|--:|--:|---|
+| before the course's work (run125) | 12.51 | 7.91 % | 270 | §4z12 |
+| 4a, the course native (run126) | 12.09 | 7.53 % | 273 | §4z12 |
+| 4b + 4c, one job, the GPU arena (run127) | 11.72 | 6.56 % | 257 | §4z13 |
+| F1, the fades blended by the GPU (run129) | 11.87 | 6.10 % | 219 | §4z15 |
+| **F2, the faded nodes native (run130)** | **11.69** | **4.47 %** | **188** | §4z16 |
+
+Left heavy: Riviera's fading frames (17.4 % over), the podium (Champagn: 50 % over in its fades);
+race 1's fades went from 21.0 to 2.8 %. Measured and dropped on the way: the first scene replay
+(§4z10), `run_vbo` (§4z10), the lighting's bake (§4z14). The sections below are in the order they were
+written; the newest are the §4z ones at the end.
+
 ## 0. The memory hierarchy, from public sources (2026-11-18) 🔶
 
 Second-hand (rule 12: leads until measured here); what our own measures say is in §1-2.

@@ -59,6 +59,23 @@ copies it again. Made on core 0 now: 15 688 (draws not frozen 11 809, loads 2 63
 1 114, other 132), the [freeze] line's counts by reader. Proof: traces/khf_* (fast: traces and
 shots identical, gate 1), khc_* (check clean, champ10_1 trace identical). Console: to measure.
 
+## By the GPU, and the course's faded nodes (2026-11-29, fast builds) ✅ on Linux, measured on the console
+
+- `fade_gpu` (1): a frozen unlit draw whose fade was handed over (fz_mode 5) keeps its copy as it was
+  and is converted once with the fade's two colour sets (A in the diffuse, B in the specular's rgb, its
+  alpha the vertex fog kept); the draw's state carries t and the shader blends mix(A, B, t), alpha 1. The
+  copy's later draws carry the last t (src/dx6/d3d.c draw_exec, freeze.c `gf_*`). The game rounds each
+  channel to an integer after the blend, the GPU does not: at most one level of 255 apart (champ10_1
+  s3000, in race 1's fade: 851 pixels at 1 level).
+- `fade_lit_step` (1): for a lit mesh these words are the normal's y and z that MGameGL's lit path reads
+  (not a colour: no GPU blend), so its copy is faded again only when t moved by 1/16 or reached 0 or 1;
+  its lighting follows t smoothly (s3000: within 2 levels).
+- F2: a fade on, the course's native path (exe objects.c cn_take) runs 0x4810b0 for the node itself
+  after its lamps, and the course's job sends its faded draws as d3d_draw would (fz_mode 5).
+- Proof: fast traces equal on probe, menus, arcade, arcade_v2, SALU (gate 1 met), champ10_1
+  (traces/fg_*, fl_*, ff2_*). Console (performance-facts §4z15-16): race 1's fading frames 21.0 → 2.8 %
+  over 16.67 ms, the champ10_1 bench 6.56 → 4.47 %.
+
 ## Notes and earlier checks
 
 **exe 0x4810b0, the vertex-colour fade, and core 1** (from src/hle/README.md « Which core », 2026-11-06). Its caller (0x46cfc0) reloads eax,

@@ -3,7 +3,7 @@
 Put your own images here before `scripts/build_vita.py`: every file below that is present goes
 into the VPK (all three apps: sr2, sr2_diag, sr2_diag_enh); a missing one keeps the Vita's default
 (no file at all: the default icon and LiveArea). Packaged by `platform/vita/Makefile` through
-`tools/logo.sh`; the build's log says which were used (`[vita] VPK images: ...`).
+`platform/vita/tools/logo.sh`; the build's log says which were used (`[vita] VPK images: ...`).
 
 | File name (exact) | Size (pixels) | Shown as | In the VPK |
 | --- | --- | --- | --- |
