@@ -249,7 +249,7 @@ static int run_cached(int k, int e, int nv, int ni)
  * same triangles in the same order with the same state as the client arrays' merge: the same picture;
  * vitaGL's copy of the vertices (~3.5 µs a KB on the console's core 1) is not made. A mesh enters after
  * `course_age` draws of one version (2); a new version takes new room (the old wasted until the stage
- * ends, gfxgl_static_reset: glFinish, then the buffers deleted); `course_kb` (8192) bounds the room. */
+ * ends, gfxgl_static_reset: glFinish, then the buffers deleted); `course_kb` (16384, owner 2026-11-29) bounds the room. */
 #define AR_V 65535u
 #define AR_MAX 64
 static struct { GLuint vb; uint32_t used; } ar[AR_MAX];
@@ -263,7 +263,7 @@ static int arena_on(void)
     if (ar_on < 0) {
         ar_on = hal_option("course_vbo", 1) != 0 && p_mapr && p_unmap;
         ar_age = hal_option("course_age", 2);
-        ar_chunks = (int)(((size_t)hal_option("course_kb", 8192) * 1024u) / ((size_t)AR_V * sizeof(hal_vertex)));
+        ar_chunks = (int)(((size_t)hal_option("course_kb", 16384) * 1024u) / ((size_t)AR_V * sizeof(hal_vertex)));
         ar_chunks = ar_chunks < 1 ? 1 : ar_chunks > AR_MAX ? AR_MAX : ar_chunks;
         if (ar_on)
             fprintf(stderr, "[gfx] the course's nodes from one arena of GPU buffers (course_vbo): %d buffers of %u vertices at "

@@ -1757,3 +1757,7 @@ over 20 ms 257 (273, 270), p90 15.72; draw 7.86 ms (8.16), core 1 busy 10.47 ms 
 −0.50 ms against 4a; Riviera's slow frames 8.1 % (10.2), the podium 18.5 % (21.8). The arena: 9 264 meshes
 put (13.4 MB over the stages), **119 518 draws not put: a stage filled its 2 buffers** (`course_kb` 8192);
 a larger arena is the next thing to try.
+
+**`course_kb=16384`** (run128, the same package; traces/vita_card_2026-11-28/cn4bc_kb16): no stage full, 11.73
+ms a frame, slow 6.82 % (8192: 11.72, 6.56 %): the same within the noise. The default made 16384 all the same
+(owner, 2026-11-29: no stage left out).
