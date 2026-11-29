@@ -1783,3 +1783,23 @@ inputs (the snapshot, the lights but their weights) equal at its next draw:
 The light's direction in the mesh's space changes from draw to draw (the camera's matrix), so a baked copy
 would serve ~900 vertices a champ10_1 frame, under 0.1 ms of core 0 and core 1 together: not built.
 B (the lights once a frame on the GPU) and C (the lamps kept between frames) stay ≤ 0.1 ms each 🔶.
+
+## 4z15. F1 (`fade_gpu`) + `fade_lit_step` on champ10_1 (2026-11-29) ✅
+
+sr2_diag_enh acaefcc1 (51ef509), run129, defaults; traces/vita_card_2026-11-28/fade_f1; no B run: against
+run127 (cn4bc_on). Trace equal. Whole run **11.87 ms a frame (11.72), over 16.67 ms 6.10 % (6.56), over 20 ms
+219 (257), core 1 9.68 ms busy (10.47)**. Split by run127's fading frames (fades > 0):
+
+| | F1 fading | before | F1 other | before |
+|---|--:|--:|--:|--:|
+| race 1 ms / slow / core 1 / vertices converted | 14.63 / 10.5 % / 12.0 / 2 056 | 14.60 / 21.0 % / 15.7 / 9 839 | 9.73 / 0.7 % / 6.9 | 9.85 / 0.7 % / 7.3 |
+| race 2 | 11.82 / 4.6 % / 9.6 / 1 473 | 12.39 / 13.4 % / 13.0 / 6 964 | 9.62 / 0.2 % | 9.47 / 0.2 % |
+| snow | 13.17 / 0.3 % / 12.1 | 13.06 / 0.3 % / 13.3 | 11.03 / 0.4 % | 10.74 / 0.3 % |
+| Riviera | 14.99 / 22.7 % / 11.8 | 14.82 / 19.0 % / 12.6 | 13.44 / 7.2 % | 13.10 / 5.6 % |
+| podium | 17.91 / 56.0 % | 17.43 / 49.2 % | 11.95 / 11.2 % | 11.49 / 6.7 % |
+
+What it says: in the fades core 1's reconversions are gone (race 1 9 839 → 2 056 vertices a frame, core 1
+15.7 → 12.0 ms) and race 1's slow frames halve (21.0 → 10.5 %); their mean stays at 14.6 ms: **core 0 now
+bounds them** (the faded items out of the cache and the native path: F2). The frames without a fade are
++0.1 to +0.5 ms on snow, Riviera and the podium, which F1 does not touch on core 0: placement 🔶 (§4r, the
+layout not regenerated since 4a).
