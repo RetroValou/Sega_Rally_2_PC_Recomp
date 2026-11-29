@@ -47,6 +47,9 @@ static const char *VS_V =
     "attribute vec4 a_pos; attribute vec4 a_diff; attribute vec4 a_spec; attribute vec2 a_uv;" VS_FOG_ATTR "\n"
     "varying vec4 v_diff; varying vec4 v_spec; varying vec2 v_uv; varying float v_fog;\n"
     "uniform vec4 u_xr0, u_xr1, u_xr2, u_xr3, u_xfog, u_xtl;\n"
+    "#if FADE\n"
+    "uniform float u_fade;\n"
+    "#endif\n"
     "#if LIGHT\n"
     "attribute vec3 a_nrm;\n"
     "uniform vec4 u_ldir, u_lq, u_lbase, u_lmin, u_lm0, u_lm1, u_lm2, u_lm3, u_lnfix;\n"
@@ -82,6 +85,8 @@ static const char *VS_V =
     "#else\n"
     "    v_diff = vec4(dc, la); v_spec = vec4(sc, sa); v_lp = p; v_ln = nb;\n"
     "#endif\n"
+    "#elif FADE\n"
+    "    v_diff = vec4(mix(a_diff.bgr, a_spec.bgr, u_fade), 1.0); v_spec = vec4(0.0, 0.0, 0.0, a_spec.a);\n"
     "#else\n"
     "    v_diff = a_diff.bgra; v_spec = a_spec.bgra;\n"
     "#endif\n"
@@ -139,7 +144,7 @@ static const char *FS_V =
     "  gl_FragColor = c;\n"
     "}\n";
 
-static scene_prog *variants[1 << 14];
+static scene_prog *variants[1 << 15];
 
 /* a draw's case: its bits, the same decisions as the main program's tests */
 static int case_of(const hal_draw_state *s, int t)
@@ -150,7 +155,8 @@ static int case_of(const hal_draw_state *s, int t)
     const int fog = PROF_ABL(PROF_ABL_NOFOG) ? 0 : s->fog > 2 ? 2 : s->fog;
     const int xmode = s->xform > 2 ? 2 : s->xform;
     return (t ? 1 : 0) | ckey << 1 | (t && tex_alpha[t] ? 1 : 0) << 3 | (t ? bclass : 0) << 4 |
-           (s->specular ? 1 : 0) << 7 | fog << 8 | xmode << 10 | (s->light && xmode == 1 ? s->light->mode & 3 : 0) << 12;
+           (s->specular ? 1 : 0) << 7 | fog << 8 | xmode << 10 | (s->light && xmode == 1 ? s->light->mode & 3 : 0) << 12 |
+           (s->fade && !s->light ? 1 : 0) << 14;
 }
 
 static GLuint compile_checked(GLenum kind, const char *defs, const char *body)
@@ -166,7 +172,7 @@ static GLuint compile_checked(GLenum kind, const char *defs, const char *body)
 
 /* the cases made so far, kept from one start to the next in the platform's
  * file (gl_host_program_path): read once, a new one appended */
-static uint8_t listed[1 << 14];
+static uint8_t listed[1 << 15];
 static int list_read;
 static int cache_expected;                      /* the marker matched: programs should come from the cache */
 
@@ -179,7 +185,7 @@ static int program_list(int *keys, int max)
     list_read = 1;
     if (!f)
         return 0;
-    static uint8_t seen[1 << 14];
+    static uint8_t seen[1 << 15];
     memset(seen, 0, sizeof seen);
     while (n < max && fscanf(f, "%x", &k) == 1)
         if (k < sizeof listed && !seen[k]) {
@@ -223,10 +229,11 @@ static scene_prog *build_case(int key)
         return NULL;
     struct timespec t0, t1;
     clock_gettime(CLOCK_MONOTONIC, &t0);
-    char defs[256];
+    char defs[288];
     snprintf(defs, sizeof defs, "#define HAS_TEX %d\n#define CKEY %d\n#define TALPHA %d\n#define BCLASS %d\n"
-             "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n#define LIGHT %d\n#define MIPBIAS %.1f\n", key & 1, key >> 1 & 3,
-             key >> 3 & 1, key >> 4 & 7, key >> 7 & 1, key >> 8 & 3, key >> 10 & 3, key >> 12 & 3, mip_bias());
+             "#define SPEC %d\n#define FOG %d\n#define XMODE %d\n#define LIGHT %d\n#define FADE %d\n#define MIPBIAS %.1f\n", key & 1,
+             key >> 1 & 3, key >> 3 & 1, key >> 4 & 7, key >> 7 & 1, key >> 8 & 3, key >> 10 & 3, key >> 12 & 3, key >> 14 & 1,
+             mip_bias());
     GLuint vs = compile_checked(GL_VERTEX_SHADER, defs, VS_V), fs = vs ? compile_checked(GL_FRAGMENT_SHADER, defs, FS_V) : 0;
     GLint ok = 0;
     GLuint pr = 0;

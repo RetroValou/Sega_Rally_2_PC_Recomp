@@ -940,9 +940,51 @@ static void draw_exec(const draw_job *j, const uint8_t *const payload)
                         j->fd_t);
         PROF_SEND(PROF_B_FADE, t_fade, sampled);
     }
+    /* `fade_gpu` (1 by default; TODO « the colour fades on the GPU », 2026-11-29): a frozen unlit 3D draw
+     * whose fade was handed over (fz_mode 5) keeps its copy as it is and is converted with the fade's two
+     * colour sets, A in the diffuse, B in the specular's rgb (its alpha, the vertex fog, kept): the shader
+     * blends them by t (hal_draw_state fade). The conversion no longer changes while the fade goes on, so
+     * it stays kept (and in the GPU's buffers); t alone changes. The game rounds each channel after the
+     * blend, the GPU does not: at most one level of 255 apart. The copy's later draws (fz_mode 2) carry the
+     * last t; a draw that cannot (lit, specular added) makes the colours in the copy first, as before. */
+    uint32_t fzm = j->fz_mode;
+    int gfade = 0;
+    float gft = 0.0f;
+    if ((fzm == 5 || fzm == 2) && fade_gpu_on()) {
+        fz_store_t *fs = &fz_store[j->fz_id];
+        const int ok = !j->light && !j->gen && !j->fd_apply && j->pos == 0x2 && j->stride == 32 && (j->fvf & 0xD0) == 0xC0 &&
+                       !j->s_core[offsetof(hal_draw_state, specular)] && fs->raw && fs->vb == j->nv * 32u &&
+                       fs->ib == j->ni * 2u;
+        if (fzm == 5 && ok) {
+            if (fs->gf_on && (fs->gf_from != j->fd_from || fs->gf_to != j->fd_to))
+                fz_conv_stale(j->fz_id);        /* other colour sets: converted again */
+            fs->gf_on = 1, fs->gf_from = j->fd_from, fs->gf_to = j->fd_to, fs->gf_t = j->fd_t;
+            gfade = 1, fzm = 2;
+        } else if (fzm == 2 && fs->gf_on) {
+            if (ok)
+                gfade = 1;
+            else if (fs->raw) {                 /* drawn otherwise now: the fade made in the copy, as fz_mode 5 does */
+                mesh_color_fade((mesh_vertex *)(void *)fs->raw, GUEST(mesh_vertex, fs->gf_from), GUEST(mesh_vertex, fs->gf_to),
+                                j->nv, fs->gf_t);
+                fz_conv_stale(j->fz_id);
+                fs->gf_on = 0;
+            }
+        }
+        gft = fs->gf_t;
+        static unsigned long n5, g5, g2, why[4];
+        if (j->fz_mode == 5) {
+            n5++, g5 += gfade;
+            if (!gfade)
+                why[j->light ? 0 : (j->fvf & 0xD0) != 0xC0 ? 1 : j->s_core[offsetof(hal_draw_state, specular)] ? 2 : 3]++;
+        } else
+            g2 += gfade;
+        if (j->fz_mode == 5 && !(n5 & (n5 - 1)))
+            fprintf(stderr, "[freeze] fade_gpu: %lu faded frozen draws, %lu by the GPU (and %lu after their fade); not: lit %lu, "
+                            "layout %lu, specular %lu, other %lu\n", n5, g5, g2, why[0], why[1], why[2], why[3]);
+    }
     if (j->fz_mode) {
         PROF_SBEGIN(t_fz, sampled);
-        raw = fz_raw(j, raw);
+        raw = fz_raw(j, raw, fzm);
         PROF_SEND(PROF_B_FZ, t_fz, sampled);
         if (!raw)
             return;
@@ -1020,11 +1062,11 @@ static void draw_exec(const draw_job *j, const uint8_t *const payload)
      * kept (2026-11-13, core 1 at the models' appearance): its job's vertices are the bytes
      * fz_raw just copied (no fade made in them: fd_apply, nor made by gen), so the conversion is
      * the one fz_mode 2 would make from that copy at the next draw, made once instead of twice. */
-    const int kept1 = j->fz_mode == 1 && fz_store[j->fz_id].raw && fz_store[j->fz_id].vb == j->nv * j->stride &&
+    const int kept1 = fzm == 1 && fz_store[j->fz_id].raw && fz_store[j->fz_id].vb == j->nv * j->stride &&
                       fz_store[j->fz_id].ib == j->ni * 2;
-    const int cacheable = (j->fz_mode == 2 || kept1) && !j->gen && !j->fd_apply && (!j->light || on_gpu) &&
+    const int cacheable = (fzm == 2 || kept1) && !j->gen && !j->fd_apply && (!j->light || on_gpu) &&
                           (!(fvf & 0x10) || (fvf & 0x40));
-    const uint32_t ckey = fvf | (uint32_t)j->stride << 16 | (uint32_t)pos << 24 | (uint32_t)on_gpu << 31;
+    const uint32_t ckey = fvf | (uint32_t)j->stride << 16 | (uint32_t)pos << 24 | (uint32_t)gfade << 29 | (uint32_t)on_gpu << 31;
     const uint32_t cbytes = j->nv * (uint32_t)ostride;
     int uv_in = -1;
     const hal_vertex *cv = cacheable ? fz_conv_get(j->fz_id, ckey, cbytes, &uv_in) : NULL;
@@ -1034,6 +1076,7 @@ static void draw_exec(const draw_job *j, const uint8_t *const payload)
     hal_draw_state st;
     draw_state_of(j, &st);
     shader_xform(j, wv, wvp, &st);
+    st.fade = (uint8_t)gfade, st.fade_t = gft;
     /* a wrapped texture whose coordinates all lie within [0, 1]: clamped (uv_clamp_on). The verdict
      * is the kept one (cv), else made in copy_all's pass below (« piste 3 »), else read apart */
     const int uv_ask = st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on();
@@ -1079,6 +1122,15 @@ static void draw_exec(const draw_job *j, const uint8_t *const payload)
         }
         if (uv_ask && uv_copy)
             st.tex_wrap = 0;
+        if (gfade) {                            /* the fade's two colour sets (fade_gpu, above) */
+            const fz_store_t *fs = &fz_store[j->fz_id];
+            const uint8_t *A = (const uint8_t *)hle_ptr(fs->gf_from), *B = (const uint8_t *)hle_ptr(fs->gf_to);
+            for (uint32_t i = 0; i < j->nv; i++) {
+                uint32_t a, b;
+                memcpy(&a, A + (size_t)i * 32 + 16, 4), memcpy(&b, B + (size_t)i * 32 + 16, 4);
+                v[i].diffuse = a, v[i].specular = (b & 0x00FFFFFFu) | (v[i].specular & 0xFF000000u);
+            }
+        }
         if (cacheable)                          /* the verdict kept too (texture coordinates only) */
             fz_conv_put(j->fz_id, ckey, v, cbytes, uv_copy);
         goto drawn;

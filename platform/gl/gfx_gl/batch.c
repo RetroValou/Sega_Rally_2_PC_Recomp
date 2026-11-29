@@ -77,7 +77,8 @@ static int same_state(const hal_draw_state *a, const hal_draw_state *b)
            a->fog_end == b->fog_end && a->vp_x == b->vp_x && a->vp_y == b->vp_y && a->vp_w == b->vp_w &&
            a->vp_h == b->vp_h && a->z_min == b->z_min && a->z_max == b->z_max && a->xform == b->xform &&
            !memcmp(a->xr, b->xr, sizeof a->xr) && !memcmp(a->xfog, b->xfog, sizeof a->xfog) &&
-           !memcmp(a->xtl, b->xtl, sizeof a->xtl) && !a->light && !b->light;
+           !memcmp(a->xtl, b->xtl, sizeof a->xtl) && !a->light && !b->light && a->fade == b->fade &&
+           (!a->fade || a->fade_t == b->fade_t);
 }
 
 static unsigned long merged_in, merged_out, merged_runs, merged_in_place;

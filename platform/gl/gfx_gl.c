@@ -87,7 +87,7 @@ static uint8_t tex_keyonly[MAX_TEX], tex_mip[MAX_TEX], tex_uploads[MAX_TEX];
 enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE,
        U_XMODE, U_XR0, U_XR1, U_XR2, U_XR3, U_XFOG, U_XTL,
        U_LDIR, U_LQ, U_LBASE, U_LMIN, U_LLO, U_LHI, U_LM0, U_LM1, U_LM2, U_LM3, U_LNFIX, U_LK,
-       U_LDIR2, U_LBASE2, U_LMIN2, U_N };
+       U_LDIR2, U_LBASE2, U_LMIN2, U_FADE, U_N };
 enum { L_P, L_D, L_C, L_R, L_F, L_N };                     /* the point lights' uniform arrays */
 static struct {
     int valid;
@@ -100,7 +100,7 @@ static const char *const U_NAME[U_N] = { "u_has_tex", "u_tex_alpha", "u_blend", 
                                          "u_fog_color", "u_fog_range", "u_xmode", "u_xr0", "u_xr1", "u_xr2",
                                          "u_xr3", "u_xfog", "u_xtl", "u_ldir", "u_lq", "u_lbase", "u_lmin",
                                          "u_llo", "u_lhi", "u_lm0", "u_lm1", "u_lm2", "u_lm3", "u_lnfix", "u_lk",
-                                         "u_ldir2", "u_lbase2", "u_lmin2" };
+                                         "u_ldir2", "u_lbase2", "u_lmin2", "u_fade" };
 static const char *const L_NAME[L_N] = { "u_lp", "u_ld", "u_lc", "u_lr", "u_lf" };
 /* a program of the scene and its uniforms: their places (-1: not in it) and
  * the values each was last given (a program keeps its own) */
@@ -722,6 +722,8 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
           (float)(s->fog_color & 255) / 255.0f, 1.0f);
     set_u(U_FOG_RANGE, 2, s->fog_start, s->fog_end, 0, 0);
     set_u(U_XMODE, 1, (float)s->xform, 0, 0, 0);
+    if (s->fade)
+        set_u(U_FADE, 1, s->fade_t, 0, 0, 0);
     if (s->xform == 1) {
         for (int r = 0; r < 4; r++)
             set_u(U_XR0 + r, 4, s->xr[r][0], s->xr[r][1], s->xr[r][2], s->xr[r][3]);
@@ -731,6 +733,12 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     /* MGameGL's lighting by the GPU (hal.h hal_light): only a program of its
      * own case has it; the normals follow the vertices (a sixth attribute) */
     const hal_light *L = s->light && s->xform == 1 ? s->light : NULL;
+    if (s->fade && P == &mainp) {
+        static int said;
+        if (!said++)
+            fprintf(stderr, "[gfx] a draw faded by the GPU without its program (shader_variants=0, or it did not build): colours "
+                            "wrong\n");
+    }
     if (L && P == &mainp) {
         static int said;
         if (!said++)

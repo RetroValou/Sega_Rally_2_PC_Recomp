@@ -134,6 +134,11 @@ typedef struct {
     uint8_t xform;
     float xr[4][4], xfog[4], xtl[4];
     const struct hal_light *light;      /* the colours made by the GPU (below), or NULL */
+    /* a colour fade made by the GPU (fast builds, `fade_gpu`; exe 0x4810b0, src/dx6 d3d/freeze.c): fade 1,
+     * the diffuse is mix(diffuse, specular's rgb, fade_t) with alpha 1, the specular's rgb not added (its
+     * alpha stays the vertex fog) */
+    uint8_t fade;
+    float fade_t;
 } hal_draw_state;
 /* `draw_guard=1` (fast builds, a diagnostic; owner 2026-11-15: screen-wide stretched polygons
  * for a frame on the console): where src/dx6 made the next hal_gfx_draw's vertices, as bits:

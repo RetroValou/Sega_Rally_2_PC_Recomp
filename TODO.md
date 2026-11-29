@@ -163,7 +163,12 @@ t, the shader makes mix(A, B, t). The mesh no longer changes while it fades: con
 arena or its buffer; t alone changes. Picture: the game rounds each channel to an integer after the
 blend, the GPU in float: at most 1 level of 255 a channel, during a fade only.
 Steps:
-- F1. Frozen unlit draws faded by the GPU (the conversion keyed without t, the state's t); after the
+- F1. ✅ built 2026-11-29 (`fade_gpu`, 1 by default; d3d.c draw_exec, freeze.c gf_*, the shader's FADE case).
+  PC: traces equal on probe, menus, SALU (gate 1 met), arcade, arcade_v2, champ10_1; shots equal but
+  champ10_1 s3000 (in race 1's fade): 851 pixels, each 1 level (traces/fg_*). champ10_1: 2/3 of the
+  faded frozen draws by the GPU, the rest lit (MGameGL's lit path reads those words as the normal's y
+  and z: not a colour blend, kept on core 1). Console: to measure.
+  Frozen unlit draws faded by the GPU (the conversion keyed without t, the state's t); after the
   fade the mesh drawn with its last t (its copy no longer holds the blended colours: freeze.c). Lit
   faded meshes (MGameGL's lit path reads the colours) stay as now.
 - F2. The course's faded nodes kept in the compact cache and the native path (the state's t).

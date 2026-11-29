@@ -234,6 +234,17 @@ static uint32_t fd_lower(uint32_t v)            /* the first index whose v >= th
     return lo;
 }
 
+static int fade_gpu_on(void)                    /* d3d.c draw_exec: the fades made by the GPU */
+{
+    static int on = -1;
+    if (on < 0) {
+        on = hal_option("fade_gpu", 1) != 0;
+        if (on)
+            fprintf(stderr, "[freeze] fade_gpu=1: the frozen meshes' colour fades blended by the GPU\n");
+    }
+    return on;
+}
+
 static int fade_defer_on(void)
 {
     static int on = -1;
@@ -418,6 +429,13 @@ typedef struct {                                /* the render thread */
     uint32_t ccap;                              /* cv's allocation in bytes (kept when its colours go stale) */
     uint32_t cver;                              /* cv's version, for the platform's GPU copy (hal_gfx_draw_static) */
     uint8_t cuv;                                /* uv_inside's verdict on the copy */
+    /* `fade_gpu` (2026-11-29, TODO « the colour fades on the GPU »): the copy faded by the GPU, its
+     * colours left as they were; the conversion holds the fade's two sets (diffuse A, specular's rgb
+     * B) and every draw of the copy carries the last fade's t. Off when the copy is replaced or
+     * recoloured (fz_mode 1, 4, a fade made in it) */
+    uint8_t gf_on;
+    uint32_t gf_from, gf_to;
+    float gf_t;
 #ifdef SR2_FREEZE_AUDIT
     uint32_t kept_frame, kept_epoch;            /* the audit: when the copy was taken */
 #endif
@@ -957,13 +975,14 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
 
 /* the render thread: a draw's vertices and indices, from its job or its copy;
  * NULL when the frozen copy is missing (dropped: drawn by its next copy) */
-static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
+static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw, uint32_t mode)
 {
     static int budget = -1;
     if (budget < 0)
         budget = hal_option("freeze_kb", 8192);
     const size_t vb = (size_t)j->nv * j->stride, ib = (size_t)j->ni * 2;
-    if (j->fz_mode == 1) {                      /* keep a copy (within the budget) */
+    if (mode == 1) {                            /* keep a copy (within the budget) */
+        fz_store[j->fz_id].gf_on = 0;
         WORK_R_T0(t_keep);                      /* bench.csv's r_fz_keep* (work.h) */
         WORK_R_ADD(WR_FZ_KEEP, 1);
         uint8_t *c = fz_bytes + vb + ib <= (size_t)budget * 1024 ? (uint8_t *)malloc(vb + ib) : NULL;
@@ -998,18 +1017,19 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw)
     uint8_t *c = fz_store[j->fz_id].raw;
     if (!c || fz_store[j->fz_id].vb != vb || fz_store[j->fz_id].ib != ib)
         return NULL;
-    if (j->fz_mode == 4 || j->fz_mode == 5) {   /* the copy's colours rewritten: its conversion stale */
+    if (mode == 4 || mode == 5) {               /* the copy's colours rewritten: its conversion stale */
         fz_conv_stale(j->fz_id);
+        fz_store[j->fz_id].gf_on = 0;
         WORK_R_ADD(WR_FADE_COPY, 1);
     }
 #ifdef SR2_WORK
     static uint32_t chk_n;                      /* the check below timed on one draw in eight */
     const uint64_t t_chk = !(++chk_n & 7) ? sr2_work_ns() : 0;
 #endif
-    if (j->fz_mode == 4)                        /* a faded mesh's new colours into its copy */
+    if (mode == 4)                              /* a faded mesh's new colours into its copy */
         for (uint32_t k = 0; k < j->nv; k++)
             memcpy(c + (size_t)k * 32 + 16, raw + (size_t)k * 8, 8);
-    else if (j->fz_mode == 5)                   /* a fade handed over: its colours made here, in the copy */
+    else if (mode == 5)                         /* a fade handed over: its colours made here, in the copy */
         mesh_color_fade((mesh_vertex *)(void *)c, GUEST(mesh_vertex, j->fd_from), GUEST(mesh_vertex, j->fd_to), j->nv, j->fd_t);
     /* still the game's bytes? (read while the game's thread may write them:
      * a difference seen by mistake only makes it copied again); a faded
