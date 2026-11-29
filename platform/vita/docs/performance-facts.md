@@ -1747,3 +1747,13 @@ against 1 908 (7.91 %)**, over 20 ms 273 / 270, p90 16.04 / 16.11; race 1 11.84 
 10.61 3.9 % / 11.29 3.6 %, snow 11.36 0.4 % / 11.78 0.5 %, Riviera 13.92 10.2 % / 14.18 10.6 %, the podium
 13.28 21.8 % / 13.37 26.3 %. The cache off 2 768 frames (the fades). The slow frames' −5 % is of the order
 of the placement's noise; the mean's −0.42 ms is not.
+
+## 4z13. 4b + 4c (the course's job, the course's arena) on champ10_1 (2026-11-29) ✅
+
+sr2_diag_enh fae37980 (6a9652e), run127, defaults (`scene_cache=1 course_native=1 course_vbo=1`);
+traces/vita_card_2026-11-28/cn4bc_on; no B run (owner): compared with run126 (4a) and run125 (all off).
+Trace equal. **11.72 ms a frame (4a 12.09, off 12.51), over 16.67 ms 1 581 = 6.56 % (4a 7.53, off 7.91)**,
+over 20 ms 257 (273, 270), p90 15.72; draw 7.86 ms (8.16), core 1 busy 10.47 ms (10.92). Each race −0.25 to
+−0.50 ms against 4a; Riviera's slow frames 8.1 % (10.2), the podium 18.5 % (21.8). The arena: 9 264 meshes
+put (13.4 MB over the stages), **119 518 draws not put: a stage filled its 2 buffers** (`course_kb` 8192);
+a larger arena is the next thing to try.

@@ -41,6 +41,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn); PCR-45 (fistp and
   rcpss/rsqrtss edges as x86) the last.
 - On the card: sr2_diag.vpk 4c16524c (6d4d2a3, probe + bench); its run111 read (performance-facts §4w).
+- **2026-11-29, 4b + 4c on the console** (performance-facts §4z13): champ10_1 11.72 ms a frame (4a 12.09, all off 12.51), slow frames 6.56 % (7.53, 7.91). One stage filled the arena (119 518 draws not put): try `course_kb` larger.
 - **2026-11-28 night, 4b and 4c** (fast builds; TODO « 4, the design »). 4b: a pass's native nodes as one
   render-thread job (src/dx6/d3d/skip.c « the course's job », course_run → draw_exec; d3d_kept_send_state
   gone). 4c: `course_vbo` (1), the course's arena (platform/gl/gfx_gl/static.c): the nodes' converted
