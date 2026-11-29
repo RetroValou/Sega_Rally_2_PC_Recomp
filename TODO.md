@@ -148,6 +148,28 @@ with buffers=3 is not an option); work moved off core 0 must end within its fram
 6. The rest of « Ideas »: the clocks per load, the frozen copies' raw bytes freed (the keyboard and
    the classic / enhanced choice: done, below).
 
+## NEXT — the colour fades on the GPU (owner, 2026-11-29; first)
+
+Why (run127, champ10_1, performance-facts §4z13's run): race 1's fading frames (2 157 of 5 878, 37 %)
+14.60 ms a frame, 21.0 % over 16.67 ms, core 1 15.7 ms busy, 9 839 vertices converted again a frame;
+its other frames 9.85 ms, 0.7 %, core 1 7.3 ms. Race 2 12.4 against 9.5, Riviera 14.8 against 13.1.
+A fade (exe 0x4810b0, docs/game/hle/exe/fade.md) moves every visible mesh's colours from a set A to a
+set B by one t a frame: each faded frozen mesh is coloured again in its copy on core 1 (fz_mode 5), its
+conversion made again, nothing stays in GPU buffers, and on core 0 its item leaves the compact cache and
+the native path.
+The way (fast builds, an option `fade_gpu`): each vertex carries both colours (A where the diffuse is, B
+in the specular's place when the draw does not use it, else another attribute), the draw's state carries
+t, the shader makes mix(A, B, t). The mesh no longer changes while it fades: converted once, kept in the
+arena or its buffer; t alone changes. Picture: the game rounds each channel to an integer after the
+blend, the GPU in float: at most 1 level of 255 a channel, during a fade only.
+Steps:
+- F1. Frozen unlit draws faded by the GPU (the conversion keyed without t, the state's t); after the
+  fade the mesh drawn with its last t (its copy no longer holds the blended colours: freeze.c). Lit
+  faded meshes (MGameGL's lit path reads the colours) stay as now.
+- F2. The course's faded nodes kept in the compact cache and the native path (the state's t).
+Proof each step: PC traces equal, shots within 1 level (compare's fuzz), then champ10_1 on the console.
+Gain 🔶: race 1 ~11.6 → ~10.5 ms, slow frames ~8 → 2-3 %.
+
 ## NEXT — the plan of 2026-11-28 evening (owner: this order; fast builds only, Classic unchanged)
 
 Gains 🔶 (ms a frame of core 0, dense parts). Each step: an option, the PC (traces equal or the RNG's
