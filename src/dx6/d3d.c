@@ -1214,6 +1214,7 @@ drawn:
 }
 
 #include "d3d/vstat.c"
+#include "d3d/cullstat.c"
 
 #ifdef SR2_DRAWBENCH
 /* The draw bench's variants (DB_VAR above; study/vita_drawbench). DBV_STATE_MEMO: draw_state and
@@ -1422,6 +1423,8 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             sr2_wset_frozen++;
     }
 #endif
+    if (cullstat_on())
+        cullstat_draw(j, vfrom);
     sk_note(j, verts, idx, (uint32_t)vbytes, (uint32_t)ibytes);
     draw_rec *rec;
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
@@ -1631,6 +1634,7 @@ void d3d_present(void)
     }
     if (vst.on)
         vstat_frame();
+    cullstat_frame();
 #ifdef SR2_FAST_INACCURACY
     if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
         PROF_WROTE();

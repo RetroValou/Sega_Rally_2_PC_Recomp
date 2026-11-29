@@ -300,3 +300,4 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   makes the game slower (rules.md « Game HLE »).
 - **The render thread or TerminateThread as the release's crash cause** (2026-11-04):
   it was the guest window running out (thread stacks, a whole music track in one buffer).
+
