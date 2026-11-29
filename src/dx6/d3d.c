@@ -982,9 +982,26 @@ static void draw_exec(const draw_job *j, const uint8_t *const payload)
             fprintf(stderr, "[freeze] fade_gpu: %lu faded frozen draws, %lu by the GPU (and %lu after their fade); not: lit %lu, "
                             "layout %lu, specular %lu, other %lu\n", n5, g5, g2, why[0], why[1], why[2], why[3]);
     }
+    /* `fade_lit_step` (1 by default, an approximation; 2026-11-29): a lit faded copy (MGameGL's lit path
+     * reads those words as its normal's y and z, its lighting saturated by them) faded again in its copy
+     * only when t moved by 1/16 since, or reached 0 or 1: its kept conversion drawn meanwhile */
+    int lstep = 0;
+    if (fzm == 5 && j->light && fade_lit_step_on()) {
+        fz_store_t *fs = &fz_store[j->fz_id];
+        const float t = j->fd_t;
+        if (fs->gl_on && fs->gl_from == j->fd_from && fs->gl_to == j->fd_to && fs->raw && fs->vb == j->nv * 32u &&
+            fs->ib == j->ni * 2u && fabsf(t - fs->gl_t) < 1.0f / 16.0f && !((t <= 0.0f || t >= 1.0f) && t != fs->gl_t))
+            fzm = 2;                            /* the copy as faded at gl_t */
+        else
+            lstep = 1;
+    }
     if (j->fz_mode) {
         PROF_SBEGIN(t_fz, sampled);
         raw = fz_raw(j, raw, fzm);
+        if (lstep && raw) {
+            fz_store_t *fs = &fz_store[j->fz_id];
+            fs->gl_on = 1, fs->gl_from = j->fd_from, fs->gl_to = j->fd_to, fs->gl_t = j->fd_t;
+        }
         PROF_SEND(PROF_B_FZ, t_fz, sampled);
         if (!raw)
             return;

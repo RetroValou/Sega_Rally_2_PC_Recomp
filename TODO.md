@@ -168,6 +168,11 @@ Steps:
   champ10_1 s3000 (in race 1's fade): 851 pixels, each 1 level (traces/fg_*). champ10_1: 2/3 of the
   faded frozen draws by the GPU, the rest lit (MGameGL's lit path reads those words as the normal's y
   and z: not a colour blend, kept on core 1). Console: to measure.
+  Lit faded copies (the third left): `fade_lit_step` (1), their fade made again in the copy only when t
+  moved by 1/16 or reached 0 or 1, their kept conversion drawn meanwhile. PC: traces equal; s3000 134 469
+  pixels apart from F1, 128 581 by 1 level and 5 888 by 2 (the road, the buildings: their lighting
+  follows t smoothly, not saturated as first guessed) (traces/fl_*). A GPU version (both normals in the
+  vertex) left aside: little more to gain.
   Frozen unlit draws faded by the GPU (the conversion keyed without t, the state's t); after the
   fade the mesh drawn with its last t (its copy no longer holds the blended colours: freeze.c). Lit
   faded meshes (MGameGL's lit path reads the colours) stay as now.

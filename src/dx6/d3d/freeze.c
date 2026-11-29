@@ -245,6 +245,17 @@ static int fade_gpu_on(void)                    /* d3d.c draw_exec: the fades ma
     return on;
 }
 
+static int fade_lit_step_on(void)              /* d3d.c draw_exec: a lit faded copy coloured again by steps */
+{
+    static int on = -1;
+    if (on < 0) {
+        on = hal_option("fade_lit_step", 1) != 0;
+        if (on)
+            fprintf(stderr, "[freeze] fade_lit_step=1: a lit faded mesh's copy faded again when t moved by 1/16\n");
+    }
+    return on;
+}
+
 static int fade_defer_on(void)
 {
     static int on = -1;
@@ -436,6 +447,11 @@ typedef struct {                                /* the render thread */
     uint8_t gf_on;
     uint32_t gf_from, gf_to;
     float gf_t;
+    /* `fade_lit_step` (2026-11-29): a lit copy's fade made again only when t moved by 1/16 (or reached
+     * an end): gl_t the t its copy holds (gl_on), its sets gl_from, gl_to */
+    uint8_t gl_on;
+    uint32_t gl_from, gl_to;
+    float gl_t;
 #ifdef SR2_FREEZE_AUDIT
     uint32_t kept_frame, kept_epoch;            /* the audit: when the copy was taken */
 #endif
@@ -982,7 +998,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw, uint32_t mod
         budget = hal_option("freeze_kb", 8192);
     const size_t vb = (size_t)j->nv * j->stride, ib = (size_t)j->ni * 2;
     if (mode == 1) {                            /* keep a copy (within the budget) */
-        fz_store[j->fz_id].gf_on = 0;
+        fz_store[j->fz_id].gf_on = fz_store[j->fz_id].gl_on = 0;
         WORK_R_T0(t_keep);                      /* bench.csv's r_fz_keep* (work.h) */
         WORK_R_ADD(WR_FZ_KEEP, 1);
         uint8_t *c = fz_bytes + vb + ib <= (size_t)budget * 1024 ? (uint8_t *)malloc(vb + ib) : NULL;
@@ -1019,7 +1035,7 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw, uint32_t mod
         return NULL;
     if (mode == 4 || mode == 5) {               /* the copy's colours rewritten: its conversion stale */
         fz_conv_stale(j->fz_id);
-        fz_store[j->fz_id].gf_on = 0;
+        fz_store[j->fz_id].gf_on = fz_store[j->fz_id].gl_on = 0;   /* (a lit step: set again by draw_exec) */
         WORK_R_ADD(WR_FADE_COPY, 1);
     }
 #ifdef SR2_WORK
