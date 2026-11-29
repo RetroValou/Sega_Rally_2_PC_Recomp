@@ -1803,3 +1803,13 @@ What it says: in the fades core 1's reconversions are gone (race 1 9 839 → 2 0
 bounds them** (the faded items out of the cache and the native path: F2). The frames without a fade are
 +0.1 to +0.5 ms on snow, Riviera and the podium, which F1 does not touch on core 0: placement 🔶 (§4r, the
 layout not regenerated since 4a).
+
+## 4z16. F2 (faded course nodes native) on champ10_1 (2026-11-29) ✅
+
+sr2_diag_enh e272d745 (c8fb320), run130, defaults; traces/vita_card_2026-11-28/fade_f2; against run129 (F1)
+and run127 (before the fades' work). Trace equal; 1 737 755 nodes native (1 526 427), none lost. **11.69 ms a
+frame (F1 11.87, before 11.72), over 16.67 ms 4.47 % (6.10, 6.56), over 20 ms 188 (219, 257)**. The fading
+frames (run127's): race 1 13.01 ms 2.8 % (F1 14.63 10.5 %, before 14.60 21.0 %), 126 items native or cached
+a frame (23); race 2 11.22 0.4 % (11.82 4.6 %, 12.39 13.4 %); snow 12.75 (13.17); Riviera 14.74 17.4 %
+(14.99 22.7 %, 14.82 19.0 %); the podium 17.25 50.0 % (17.91 56.0 %). Frames without a fade as F1's.
+Kept on by default.
