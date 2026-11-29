@@ -1761,3 +1761,25 @@ a larger arena is the next thing to try.
 **`course_kb=16384`** (run128, the same package; traces/vita_card_2026-11-28/cn4bc_kb16): no stage full, 11.73
 ms a frame, slow 6.82 % (8192: 11.72, 6.56 %): the same within the noise. The default made 16384 all the same
 (owner, 2026-11-29: no stage left out).
+
+## 4z14. Idea A, the static lit meshes' colours baked: measured, not worth it (2026-11-29) ✅
+
+The owner asked for another way to program the lighting (lighting.md, lights.md). Where it stands: the
+lights re-added every frame (0x1000b330, ~75 a Riviera frame), chosen per item (0x1000b520), each lit loop
+(0x1000cce0 / cd30) copies its vertices unlit and snapshots the inputs, the GPU lights them (≤ 32 point lights)
+or core 1's CPU (kinds 6, 7): core 0 ~2 % of Riviera's time (run111: b330 0.34, cce0 0.44, cd30 0.57, d870
+0.56 %), core 1's « light » ~0.1 ms. ~50 lit loops a frame, ~2 800 vertices (champ10_1).
+A study counter in cce0_defer (`lit_stat`, removed; PC fast, whole runs, traces/ls_*, ls3_*): a mesh's
+inputs (the snapshot, the lights but their weights) equal at its next draw:
+
+| | champ10_1 | arcade_v2 |
+|---|--:|--:|
+| lit loops (vertices) | 1 196 032 (68.3 M) | 622 592 (48.2 M) |
+| with point lights | 343 890 | 279 073 |
+| the same inputs, bit for bit | 434 001 (15.1 M vertices, 22 %) | 26 246 (1.9 M, 4 %) |
+| no point light, the direction rounded to 1/4096 | 578 592 (22.1 M, 32 %) | 72 840 (8.2 M, 17 %) |
+| cars' bodies (cd30), the same | 355 of 38 469 | 189 of 64 921 |
+
+The light's direction in the mesh's space changes from draw to draw (the camera's matrix), so a baked copy
+would serve ~900 vertices a champ10_1 frame, under 0.1 ms of core 0 and core 1 together: not built.
+B (the lights once a frame on the GPU) and C (the lamps kept between frames) stay ≤ 0.1 ms each 🔶.
