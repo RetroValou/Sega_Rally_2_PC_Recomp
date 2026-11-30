@@ -45,7 +45,7 @@ fog stays the game's; the podium is left aside unless asked.
      or rotation jumping past a threshold, the list replaced, a replay restart), and only then the game's
      exact test. Fast-inaccuracy builds only, picture only (rules « Graphics that give up authenticity »).
    - **The three sites, in this order** (run138, draws a frame, mean / slow frames over 16.67 ms):
-     1. **The scene list** (exe 0x452570 -> MGameGL e30_defer, far 75): 44 / 44. **1a done (2026-12-01,
+     1. **The scene list** (exe 0x452570 -> MGameGL e30_defer, far 75): 44 / 44. **1a done (2026-11-30,
         `vis_direct`, PC only)**: the list is the cars' wheel marks, rewritten in place by exe 0x4527c0 alone;
         core 2 reads it and hands back the table, core 0 copies it and tests only the entries appended or
         rewritten (0x4527c0's notice); 0 missed, traces and shots equal (MGameGL/cull.md,

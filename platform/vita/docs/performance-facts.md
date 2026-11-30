@@ -1888,7 +1888,7 @@ another's verdicts (a whole tree missing in 2 shots): the place check; the far p
 kept almost nothing out (1.4 %): in linear w. One run diverged at step 21 022 (the RNG): question #30's
 known flake, not the culling (its other runs equal).
 
-## 4z18. The game's sphere tests replaced by core 2's verdicts, site 1: the scene list (2026-12-01) ✅ PC / ❓ console
+## 4z18. The game's sphere tests replaced by core 2's verdicts, site 1: the scene list (2026-11-30) ✅ PC / ❓ console
 
 Owner after run141-142 (TODO item 0): the verdicts applied where the game tests its spheres, core 2
 trusted, no per-object check on core 0. **Run142 A3 against E3** first: with core 0's path unchanged its

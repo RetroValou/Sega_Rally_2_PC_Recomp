@@ -609,7 +609,7 @@ static void vd_report(void)
     fprintf(stderr, "\n");
 }
 
-/* vis_direct (2026-12-01, TODO item 0; fast builds, 1 by default; owner 2026-11-30: « faire confiance au
+/* vis_direct (2026-11-30, TODO item 0; fast builds, 1 by default; owner 2026-11-30: « faire confiance au
  * verdict du core 2 sans faire de vérif hormis en changement brutal de caméra »). The list is the cars' wheel
  * marks (2 000 entries on champ10_1, each a quad with its own vertices); measured on the PC over champ10_1
  * (traces/vd_champ, 16 384 frames): replaced 3 times (its address, or shorter), grown at its end in 2 028

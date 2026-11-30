@@ -38,7 +38,7 @@ those core 2 kept are noted at the draw (a bit a mesh). vis_box / vis_occ at d3d
 **Proofs needed:** traces equal to all off (the state must not read these verdicts:
 analysis/exe/visibility_logic.md for the scene list ✅; 0x414840, 0x458cd0, 0x459720 ❓), shots close
 (champ_occ_shots), then the console against A3.
-**Where it stands (2026-12-01):** site 1a done on the PC (`vis_direct`: the list is the cars' wheel
+**Where it stands (2026-11-30):** site 1a done on the PC (`vis_direct`: the list is the cars' wheel
 marks, rewritten in place by exe 0x4527c0 alone; core 2 reads it, core 0 copies the verdicts and tests
 only the entries appended or rewritten, 0x4527c0's notice; 0 missed, traces and shots equal;
 MGameGL/cull.md). Next 1b: hidden and the limit in core 2's verdict for the scene list, then sites 2, 3.

@@ -109,7 +109,7 @@ and traces identical to the fast baselines (traces/vdf_*), gate 1 24/24. The ext
 quads outside the view that 0x46d240 adds to its batch and the GPU clips: the shots show no
 pixel of them.
 
-### Core 2 reads the list, core 0 copies its verdicts (`vis_direct`, 2026-12-01) ✅ PC
+### Core 2 reads the list, core 0 copies its verdicts (`vis_direct`, 2026-11-30) ✅ PC
 
 Owner (2026-11-30): core 2's verdicts trusted, no per-entry check on core 0. Option `vis_direct`
 (1 by default in fast builds; 0: the comparison above, with `vis_trust`).

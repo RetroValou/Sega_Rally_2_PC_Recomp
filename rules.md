@@ -231,7 +231,7 @@ what is known about the game, with its proof, is in `docs/game/`.
   the tests and traces. Equal replays alone do not prove it: they show the
   tested paths, so moved or dropped game code and lower precision go behind the
   flag. When in doubt, it goes behind the flag.
-  **A fast-inaccuracy build may change the random generator's draws (owner, 2026-12-01).** An
+  **A fast-inaccuracy build may change the random generator's draws (owner, 2026-11-30).** An
   optimisation behind the flag may make the shared generator (`0x4cdc20`) draw differently from the
   target (effects' own generator, an object culled before its draws, another order): the traces may
   part where it does. It is then checked otherwise: gate 1 (SALU's 24 times) met, the runs end at the

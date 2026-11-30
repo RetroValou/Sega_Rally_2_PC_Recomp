@@ -19,7 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-12-01)
+## State (2026-11-30)
 
 | Milestone | State |
 |---|---|
@@ -35,10 +35,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   menus, arcade, arcade_v2, SALU (traces, shots, gate 1) and champ10_1 against the fast baselines
   `traces/cn_*` (or the step before, named in its commit), the special course
   (tests/oracle/scenarios/study/special_shots.txt) for the scenery; Game HLE routines by `GAMEHLE=check`.
-  Last: 2026-12-01, traces/vdx_* (fast, build/linux_vd, `vis_direct`: all six traces and shots equal to
+  Last: 2026-11-30, traces/vdx_* (fast, build/linux_vd, `vis_direct`: all six traces and shots equal to
   bx_* with wx_c2=0, gate 1 met by SALU's trace; vis_defer_verify 0 missed, traces/vdx_ver_*). Before:
   2026-11-30, traces/bx_* (vis_box; with wx_c2=1 the RNG parts where it snows or rains).
-- **Build flags**: `--fast-inaccuracy` (speed paths, D14; may change the RNG's draws, rules.md, owner 2026-12-01), `--corrected` (the original's bug fixes, on by
+- **Build flags**: `--fast-inaccuracy` (speed paths, D14; may change the RNG's draws, rules.md, owner 2026-11-30), `--corrected` (the original's bug fixes, on by
   default), `GAMEHLE=1` / `check`; on the Vita `scripts/build_vita.py --release|--diagnostics
   [--enhanced] [--bench] [--fast-inaccuracy]`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn), PCR-45 the last.
@@ -59,7 +59,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     on the console: performance-facts §4z17), the draw limit
     `draw_limit` / `draw_max` (Enhanced, 250: the farthest frozen meshes left out past it; it replaced
     the adaptive detail, removed), the snow and rain's update on core 2 `wx_c2` (its own RNG);
-  - the scene list (the cars' wheel marks) read by core 2 itself `vis_direct` (2026-12-01): core 0 copies
+  - the scene list (the cars' wheel marks) read by core 2 itself `vis_direct` (2026-11-30): core 0 copies
     its verdicts and tests only the entries the list gained or exe 0x4527c0 rewrote (its [[outside]]
     notice), no per-entry compare (MGameGL/cull.md, performance-facts §4z18; console not measured);
   - before them (still on): the freeze and its shortcut `fz_short`, `vis_defer` + `vis_trust`,
@@ -77,6 +77,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   core 0, the trails in NEON, the code-simplification pass.
 
 ## On the card (2026-11-30)
+
+- **To install now** (2026-11-30 night): `build/vita_pkg/sr2_diag_enh.vpk` d261a08d (sr2.elf « linked
+  2026-11-30 20:05:16, commit 11cda78 »: vis_direct, site 1a), enhanced diagnostics bench, the same
+  champ10_1 bench files as before (already on the card). Runs against A3 (run142, 11.49 ms): **A4**
+  `vis_box=0 vis_occ=0 draw_limit=0 wx_c2=0 vis_direct=0` (the reference again, same package), **V4** the
+  same lines with `vis_direct=1`. Then `study/tools/vita_bench.py diff` A4/V4 (the gate and draw phases).
+  The package a1086e0e it replaces: build/vita_pkg_keep/sr2_diag_enh_a1086e0e_9e04c39.vpk.
 
 - `ux0:sr2.vpk` c2fba053: the release, fast-inaccuracy (F1 + F2; the options.txt template lists the draw chain's switches).
 - Run on the card 2026-11-30: `sr2_diag_enh.vpk` 1df00b53 (c83f214), runs 133-137 (A, E, B, C, D:
@@ -110,7 +117,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   - Raising the freeze's generation at every re-fade of a faded mesh: the cache checked everything
     again every frame (876 k times); only a mesh newly faded raises it now.
   - `vis_trust` keyed by the model alone: the car's ground marks moved a frame (keyed by model and x).
-  - (2026-12-01) core 2 finding the scene list's changes itself (an entry whose x it saw change kept
+  - (2026-11-30) core 2 finding the scene list's changes itself (an entry whose x it saw change kept
     visible a while): the marks are rewritten in place by exe 0x4527c0, seen a job late, 10 404 verdicts
     missed on champ10_1. The writer's notice catches each one the frame it happens.
   - The native course queue sent at the item loop's start (the fog's range is set by the items' own

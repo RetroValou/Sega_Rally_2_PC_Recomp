@@ -16,7 +16,7 @@ The scene list's entries and objects tested against the view by the 3D device, t
 
 ## `exe:0x4527c0` — a wheel mark's entry rewritten ([[outside]] notice, fast builds)
 
-**What it is** ✅ (gdb watch, champ10_1, 2026-12-01; MGameGL/cull.md « vis_direct »): thiscall, ecx an
+**What it is** ✅ (gdb watch, champ10_1, 2026-11-30; MGameGL/cull.md « vis_direct »): thiscall, ecx an
 entry of the scene list; called by 0x4524f0 (from 0x44a8f0, under the wheels' effects 0x449db0) when a
 car lays a mark: the entry's sphere, its +0x14 (1) and its quad's four vertices (at its +0x10) written;
 a path returns 0 and writes nothing. The only writer of the entries during a race. The notice notes ecx
