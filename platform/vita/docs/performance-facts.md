@@ -1931,3 +1931,12 @@ same frame; the bounding cube, 2 texels and 6 % of w of margin). build/linux_vd,
 and the camera is in or next to half of them, and the coarse depth hides what is small and far: a hidden
 test at the section level gains nothing. At the draw level vis_occ finds 2 (100 %) to 6.6 (150 %) hidden
 meshes a frame on the PC, 1.6 on the console (run141).
+
+**The « under one pixel » test, measured and dropped (2026-11-30 night, PC)** ✅. Owner: fewer draws on core 0,
+no division. Of the spheres the game's tests keep (px_study, traces/pxs_*: r 320 < T z b, b the right plane's
+slope, 640-wide picture): the single objects (0x10003e30) 10-11 % under 1 px (champ10_1 100 % and 150 %, arcade
+150 %), the course's sections and nodes 0.03 %. Applied to the objects (px_min=10, traces/px1_*): traces
+identical on the six scenarios, 6.3 % of champ10_1's object tests left out, but 7 shots of 39 differ, two of
+them by ~1 000 px: a photographer on the road near the camera (arcade s11000) and the lamp posts
+(arcade_v2 s18000) gone. Their callers pass a radius far smaller than the object (a point-like test, the
+model drawn around it), so the sphere's size on the screen says nothing of the object's. Not kept.

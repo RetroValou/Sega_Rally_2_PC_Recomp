@@ -116,6 +116,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   - Raising the freeze's generation at every re-fade of a faded mesh: the cache checked everything
     again every frame (876 k times); only a mesh newly faded raises it now.
   - `vis_trust` keyed by the model alone: the car's ground marks moved a frame (keyed by model and x).
+  - (2026-11-30) leaving out objects whose sphere covers under 1 px: the callers of 0x10003e30 pass radii far
+    smaller than their models (posts, people vanished: traces/px1_*); the course's spheres are never that small.
   - (2026-11-30) a hidden test at the course's sections (vis_occ's 80 x 60 depth): 0.02-0.13 sections a
     frame hidden (traces/so_*); not worth core 2's work.
   - (2026-11-30) core 2 finding the scene list's changes itself (an entry whose x it saw change kept
