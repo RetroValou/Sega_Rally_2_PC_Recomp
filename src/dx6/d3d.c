@@ -1369,6 +1369,8 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     PROF_SBEGIN(t_vcopy, ps);
 #ifdef SR2_FAST_INACCURACY
     fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
+    if (j->fz_mode >= 2)
+        cl_prefetch(j->fz_id);                  /* d3d/cull.c's two lines, read below */
     WORK_LAP(WK_D_FZ_NS, tw);
     PHASE(WK_PH_D_FADE);
     j->fz_i = idx, j->fz_epoch = fz_epoch;

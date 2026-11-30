@@ -30,7 +30,11 @@ static struct {
     int asked, box, far_, limit;
     uint32_t max;
     float (*b)[6];                              /* each freeze id's box: lo x y z, hi x y z */
-    uint16_t *b_ep;                             /* the epoch it was made in (fz_epoch), 0 none */
+    uint16_t *b_ep;                             /* the epoch it was made in (fz_epoch), 0 none (core 2 reads it) */
+    /* core 0's per mesh, in one 8-byte line (2026-11-30, run140: five tables read a draw cost core 0
+     * ~1.6 us a frozen draw on the console, their misses): the box's epoch, the frame of its last draw
+     * and its draws in that frame (occ.c oc_slot) */
+    struct cl_idn { uint32_t kf; uint16_t ep; uint8_t kn, pad; } *idn;
     uint32_t b_n;
     int mdirty;                                 /* the view or the projection changed */
     float vp[16];                               /* view x projection (draw_far's far plane) */
@@ -80,7 +84,8 @@ static void cl_note(uint32_t id, uint32_t verts, uint32_t nv, uint32_t stride, u
         cl.b_n = FZ_IDS;
         cl.b = calloc(cl.b_n, sizeof *cl.b);
         cl.b_ep = calloc(cl.b_n, sizeof *cl.b_ep);
-        if (!cl.b || !cl.b_ep) {
+        cl.idn = calloc(cl.b_n, sizeof *cl.idn);
+        if (!cl.b || !cl.b_ep || !cl.idn) {
             fprintf(stderr, "[cull] no memory for the boxes: off\n");
             cl.box = cl.limit = 0;
             return;
@@ -104,7 +109,7 @@ static void cl_note(uint32_t id, uint32_t verts, uint32_t nv, uint32_t stride, u
         if (!(lo[i] <= hi[i]) || hi[i] - lo[i] > 1e30f)
             return;                             /* a NaN or an infinity: no box, always drawn */
     memcpy(cl.b[id], lo, 12), memcpy(cl.b[id] + 3, hi, 12);
-    cl.b_ep[id] = (uint16_t)fz_epoch;
+    cl.b_ep[id] = (uint16_t)fz_epoch, cl.idn[id].ep = (uint16_t)fz_epoch;
 }
 
 /* view x projection as the render thread has it (draw_far's far plane), made again when the view or the projection changed */
@@ -169,7 +174,7 @@ static int cl_skip(uint32_t id, const float *w, const float *c, const cl_mesh *m
 {
     if (!cl_any())
         return 0;
-    if (!cl.b || id >= cl.b_n || cl.b_ep[id] != (uint16_t)fz_epoch || !(c[2] > 0.0f) || !(c[3] > 0.0f) || !oc_init())
+    if (!cl.b || id >= cl.b_n || cl.idn[id].ep != (uint16_t)fz_epoch || !(c[2] > 0.0f) || !(c[3] > 0.0f) || !oc_init())
         return 0;
     cl_vp();
     cl.s_tested++;
@@ -190,6 +195,16 @@ static int cl_skip(uint32_t id, const float *w, const float *c, const cl_mesh *m
     }
     oc_note(id, slot, w, m, c, 0);              /* tested again at the next job */
     return 1;
+}
+
+/* the lines cl_skip will read for freeze id `id`, asked of the cache ahead (the Vita's misses: ~0.3 us
+ * each) */
+static inline void cl_prefetch(uint32_t id)
+{
+    if (cl.idn && id < cl.b_n && oc.sl) {
+        __builtin_prefetch(&cl.idn[id], 1);
+        __builtin_prefetch(&oc.sl[id * OC_K]);
+    }
 }
 
 /* every draw, at its start (as the bench's draws): counted for the limit */

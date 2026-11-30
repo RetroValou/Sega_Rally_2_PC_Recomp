@@ -34,9 +34,9 @@
  * only for a draw at that place (within 5 % of its distance and a unit), as the ranks may change order.
  * PC, champ10_1 with 211 shots: 100 %, vis_box alone, every shot equal; Enhanced 150 %, all on, 4 shots
  * of 211 differ by 7-141 pixels (a palm's leaf tip, a fence: barely visible through foliage).
- * Core 2's work is bounded (vis_occ_tris, 60 000 triangles a job; the rest are not drawn as
+ * Core 2's work is bounded (vis_occ_tris, 1 500 triangles a job, the largest occluders first; the rest are not drawn as
  * occluders: fewer hidden, never more); an occluder whose box covers fewer than vis_occ_area texels
- * (16) on the screen is left out (far meshes: many triangles, little hidden). Guest memory is only read there: frozen meshes' vertices,
+ * (64; 16 until the console's run139: core 2's job took 9 ms) on the screen is left out (far meshes: many triangles, little hidden). Guest memory is only read there: frozen meshes' vertices,
  * which the game does not change (d3d/freeze.c), and the boxes (cl.b) of ids it has seen. */
 #define OC_W 80                                 /* 8 x 8 pixels of 640 x 480 a texel */
 #define OC_H 60
@@ -59,7 +59,9 @@ typedef struct {
     oc_rec r[OC_RECS];
     float w[OC_WORLDS][16];                     /* the worlds noted; core 2 makes each one world x vp, the clip folded */
     float clip[OC_WORLDS][4];
-    float vp[OC_WORLDS][16];                    /* the view x projection each was drawn with */
+    uint8_t vpi[OC_WORLDS];                     /* the view x projection each was drawn with: vp[vpi] */
+    float vp[16][16];
+    uint32_t nvp;
     uint32_t n, nw, frame, epoch;
     uint32_t all, cand;                         /* the frame's draws as the limit counts them, and its candidates */
 } oc_snap;
@@ -68,22 +70,22 @@ static struct {
     oc_snap *s;                                 /* two: core 0 fills s[fill], core 2 reads the other */
     int fill, busy;
     uint32_t vpgen;                             /* core 0: cl.vpgen when the last world was noted */
+    int vpnew;                                  /* core 0: a view x projection noted since the last world */
     uint32_t frame;                             /* core 0: the frame being noted */
     uint32_t ready;                             /* the frame whose verdicts are published (release by core 2) */
-    uint32_t *verd;                             /* per slot: the verdict's frame << 2 | 1 outside, 2 hidden, 3 past the cut */
-    float (*vt)[3];                             /* per slot: its world's translation when judged (the instance's place) */
+    struct oc_sl { uint32_t verd; float t[3]; } *sl;   /* per slot, one 16-byte line: the verdict's frame << 2 | 1 outside,
+                                                   2 hidden, 3 past the cut; its world's translation when judged */
     uint64_t s_moved;                           /* core 0: verdicts refused, the instance elsewhere */
     float cut;                                  /* core 2: the draw limit's depth (inf: none) */
     float *cd;                                  /* core 2: the candidates' depths, and a copy to select in */
-    uint32_t *cid;
+    uint32_t *cid, *ord;
+    float *oarea;
     float (*ct)[3];
     /* core 2's own */
     float m[OC_WORLDS][16];                     /* the job's matrices */
     float zb[OC_H][OC_W], ze[OC_H][OC_W];      /* 1/w; ze the first erosion pass, then zb the eroded buffer */
     float (*sv)[3];                             /* the occluder's vertices: x, y in texels, 1/w (or w < 0: behind) */
     struct oc_hist { float x0, y0, x1, y1, w; uint32_t frame; } *hist;   /* by slot */
-    uint32_t *kf;                               /* core 0, by id: the frame of its last draw, and its draws in it */
-    uint8_t *kn;
     /* counts */
     uint64_t s_outv, s_stale, s_cpu, s_jobs, s_late, s_tested, s_hidden, s_used, s_tris, s_ns, s_verts, s_small, s_ns_v, s_ns_r, s_ns_t;
 } oc;
@@ -96,20 +98,19 @@ static int oc_init(void)
     if (!(cl.box || cl.occ || cl.limit) || !cl.b)
         return 0;
     oc.px = hal_option("vis_occ_px", 1);
-    oc.tris = hal_option("vis_occ_tris", 60000);
-    oc.area = hal_option("vis_occ_area", 16);
+    oc.tris = hal_option("vis_occ_tris", 1500);
+    oc.area = hal_option("vis_occ_area", 64);
     oc.s = calloc(2, sizeof *oc.s);
-    oc.verd = calloc((size_t)cl.b_n * OC_K, sizeof *oc.verd);
-    oc.vt = calloc((size_t)cl.b_n * OC_K, sizeof *oc.vt);
+    oc.sl = calloc((size_t)cl.b_n * OC_K, sizeof *oc.sl);
     oc.cd = malloc(2 * OC_RECS * sizeof *oc.cd);
     oc.cid = malloc(OC_RECS * sizeof *oc.cid);
+    oc.ord = malloc(OC_RECS * sizeof *oc.ord);
+    oc.oarea = malloc(OC_RECS * sizeof *oc.oarea);
     oc.ct = malloc(OC_RECS * sizeof *oc.ct);
     oc.cut = __builtin_inff();
     oc.hist = calloc((size_t)cl.b_n * OC_K, sizeof *oc.hist);
-    oc.kf = calloc(cl.b_n, sizeof *oc.kf);
-    oc.kn = calloc(cl.b_n, sizeof *oc.kn);
     oc.sv = malloc(OC_VERTS * sizeof *oc.sv);
-    if (!oc.s || !oc.verd || !oc.vt || !oc.hist || !oc.kf || !oc.kn || !oc.sv || !oc.cd || !oc.cid || !oc.ct) {
+    if (!oc.s || !oc.sl || !oc.hist || !oc.sv || !oc.cd || !oc.cid || !oc.ct || !oc.ord || !oc.oarea) {
         fprintf(stderr, "[cull] vis_occ: no memory, off\n");
         free(oc.s), oc.s = NULL, cl.occ = 0;
         return 0;
@@ -127,10 +128,11 @@ static int oc_init(void)
  * that changed shows as a jump of its rectangle, and gets no verdict: occ.c's oc_run) */
 static inline uint32_t oc_slot(uint32_t id)
 {
-    if (oc.kf[id] != oc.frame)
-        oc.kf[id] = oc.frame, oc.kn[id] = 0;
-    const uint32_t k = oc.kn[id];
-    oc.kn[id] = (uint8_t)(k < 255 ? k + 1 : k);
+    struct cl_idn *n = &cl.idn[id];
+    if (n->kf != oc.frame)
+        n->kf = oc.frame, n->kn = 0;
+    const uint32_t k = n->kn;
+    n->kn = (uint8_t)(k < 255 ? k + 1 : k);
     return k < OC_K ? id * OC_K + k : UINT32_MAX;
 }
 
@@ -143,13 +145,14 @@ static inline uint32_t oc_verdict(uint32_t slot, const float *w)
         oc.s_stale++;
         return 0;
     }
-    const uint32_t v = oc.verd[slot];
+    const struct oc_sl *q = &oc.sl[slot];
+    const uint32_t v = q->verd;
     if (v >> 2 != r)
         return 0;
     /* the same instance: its place (the world's translation, in the view) within 5 % of its distance and
      * a unit of where it was judged (2026-11-30: a tree's instances drawn in another order took one
      * another's verdict, a whole tree missing in two shots of 211) */
-    const float *t = oc.vt[slot];
+    const float *t = q->t;
     const float dx = w[12] - t[0], dy = w[13] - t[1], dz = w[14] - t[2];
     const float d2 = dx * dx + dy * dy + dz * dz, far2 = t[0] * t[0] + t[1] * t[1] + t[2] * t[2];
     if (d2 > 0.0025f * far2 + 1.0f) {
@@ -168,11 +171,35 @@ static void oc_note(uint32_t id, uint32_t slot, const float *w, const cl_mesh *m
     oc_snap *s = &oc.s[oc.fill];
     if (s->n >= OC_RECS || slot == UINT32_MAX)
         return;
-    if (!s->nw || memcmp(s->w[s->nw - 1], w, 64) || memcmp(s->clip[s->nw - 1], c, 16) || oc.vpgen != cl.vpgen) {
+    /* no memcpy / memcmp here (2026-11-30: on the Vita each small one is a call of fastmem.c's): words */
+    if (oc.vpgen != cl.vpgen || !s->nvp) {
+        if (s->nvp >= 16)
+            return;
+        float *o = s->vp[s->nvp++];
+        for (int k = 0; k < 16; k++)
+            o[k] = cl.vp[k];
+        oc.vpgen = cl.vpgen;                    /* a new world entry below */
+        oc.vpnew = 1;
+    }
+    int same = s->nw && !oc.vpnew;
+    if (same) {
+        const uint32_t *a = (const uint32_t *)(const void *)s->w[s->nw - 1], *b = (const uint32_t *)(const void *)w;
+        const uint32_t *ca = (const uint32_t *)(const void *)s->clip[s->nw - 1], *cb = (const uint32_t *)(const void *)c;
+        uint32_t d = (ca[0] ^ cb[0]) | (ca[1] ^ cb[1]) | (ca[2] ^ cb[2]) | (ca[3] ^ cb[3]);
+        for (int k = 0; k < 16; k++)
+            d |= a[k] ^ b[k];
+        same = !d;
+    }
+    if (!same) {
         if (s->nw >= OC_WORLDS)
             return;
-        memcpy(s->w[s->nw], w, 64), memcpy(s->clip[s->nw], c, 16), memcpy(s->vp[s->nw], cl.vp, 64);
-        s->nw++, oc.vpgen = cl.vpgen;
+        float *o = s->w[s->nw];
+        for (int k = 0; k < 16; k++)
+            o[k] = w[k];
+        for (int k = 0; k < 4; k++)
+            s->clip[s->nw][k] = c[k];
+        s->vpi[s->nw++] = (uint8_t)(s->nvp - 1);
+        oc.vpnew = 0;
     }
     oc_rec *r = &s->r[s->n++];
     r->slot = slot, r->id = (uint16_t)id, r->world = (uint16_t)(s->nw - 1), r->zs = m ? m->zs : 0;
@@ -292,7 +319,7 @@ static void oc_run(void *arg)
     memset(oc.zb, 0, sizeof oc.zb);             /* 1/w 0: nothing */
     for (uint32_t i = 0; i < s->nw; i++) {      /* each world x vp, the clip volume folded: x, y over [-1, 1] */
         float M[16];
-        mul(s->w[i], s->vp[i], M);
+        mul(s->w[i], s->vp[s->vpi[i]], M);
         const float *c = s->clip[i];
         const float hx = 0.5f * c[2], hy = 0.5f * c[3], cx = c[0] + hx, cy = c[1] - hy;
         float *o = oc.m[i];
@@ -302,43 +329,53 @@ static void oc_run(void *arg)
             o[4 * k + 2] = r[2], o[4 * k + 3] = r[3];
         }
     }
-    /* the occluders */
-    int64_t budget = cl.occ ? oc.tris : 0;      /* vis_occ off: no depth buffer drawn */
-    for (uint32_t i = 0; i < s->n && budget > 0; i++) {
+    /* the occluders, the largest on the screen first (their box's rectangle; a corner behind the eye: the
+     * largest), small ones left out, the triangles bounded (vis_occ_tris): what hides most is drawn first
+     * (2026-11-30, run139: all of them took core 2 9 ms a frame on the console) */
+    uint32_t no = 0;
+    for (uint32_t i = 0; cl.occ && i < s->n; i++) {
         const oc_rec *r = &s->r[i];
-        if (!r->occ)                            /* nv < OC_VERTS: a u16 */
+        if (!r->occ || cl.b_ep[r->id] != (uint16_t)s->epoch)
             continue;
-        const float *M = oc.m[r->world];
-        if (cl.b_ep[r->id] == (uint16_t)s->epoch) {   /* its box small on the screen: hides little, not drawn */
-            const float *b = cl.b[r->id];
-            float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f;
-            int ok = 1;
-            for (int k = 0; k < 8 && ok; k++) {
-                const float c[3] = {b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], b[k & 4 ? 5 : 2]};
-                float o[3];
-                if (!(ok = oc_proj(M, c, o)))
-                    break;                      /* a corner behind the eye: near, kept */
-                x0 = o[0] < x0 ? o[0] : x0, x1 = o[0] > x1 ? o[0] : x1;
-                y0 = o[1] < y0 ? o[1] : y0, y1 = o[1] > y1 ? o[1] : y1;
-            }
-            if (ok && (x1 - x0) * (y1 - y0) < (float)oc.area) {
-                oc.s_small++;
-                continue;
-            }
+        const float *M = oc.m[r->world], *b = cl.b[r->id];
+        float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f, area = 1e30f;
+        int ok = 1;
+        for (int k = 0; k < 8; k++) {
+            const float c[3] = {b[k & 1 ? 3 : 0], b[k & 2 ? 4 : 1], b[k & 4 ? 5 : 2]};
+            float o[3];
+            if (!(ok = oc_proj(M, c, o)))
+                break;
+            x0 = o[0] < x0 ? o[0] : x0, x1 = o[0] > x1 ? o[0] : x1;
+            y0 = o[1] < y0 ? o[1] : y0, y1 = o[1] > y1 ? o[1] : y1;
         }
+        if (ok) {
+            x0 = x0 < 0.0f ? 0.0f : x0, y0 = y0 < 0.0f ? 0.0f : y0;
+            x1 = x1 > (float)OC_W ? (float)OC_W : x1, y1 = y1 > (float)OC_H ? (float)OC_H : y1;
+            area = x1 > x0 && y1 > y0 ? (x1 - x0) * (y1 - y0) : 0.0f;
+        }
+        if (area < (float)oc.area) {
+            oc.s_small++;
+            continue;
+        }
+        uint32_t j = no++;                      /* insertion by area, the largest first (a few hundred) */
+        while (j && oc.oarea[j - 1] < area)
+            oc.oarea[j] = oc.oarea[j - 1], oc.ord[j] = oc.ord[j - 1], j--;
+        oc.oarea[j] = area, oc.ord[j] = i;
+    }
+    int64_t budget = oc.tris;
+    for (uint32_t q = 0; q < no && budget > 0; q++) {
+        const oc_rec *r = &s->r[oc.ord[q]];
+        const float *M = oc.m[r->world];
         const uint8_t *p = (const uint8_t *)hle_ptr(r->verts);
-        const uint64_t tv = hal_bench_ns();
         oc.s_verts += r->nv;
         for (uint32_t k = 0; k < r->nv; k++) {
-            float v[3], o[3];
-            memcpy(v, p + (size_t)k * r->stride, 12);
+            const float *v = (const float *)(const void *)(p + (size_t)k * r->stride);   /* 4-aligned; no memcpy call */
+            float o[3];
             if (oc_proj(M, v, o))
                 oc.sv[k][0] = o[0], oc.sv[k][1] = o[1], oc.sv[k][2] = 1.0f / o[2];   /* 1/w */
             else
                 oc.sv[k][2] = -1.0f;
         }
-        const uint64_t tr = hal_bench_ns();
-        oc.s_ns_v += tr - tv;
         const uint16_t *ix = r->idx ? (const uint16_t *)hle_ptr(r->idx) : NULL;
         const uint32_t n = ix ? r->ni : r->nv;
         uint32_t tris = r->prim == 4 ? n / 3 : n >= 3 ? n - 2 : 0;
@@ -359,9 +396,9 @@ static void oc_run(void *arg)
             oc_tri(oc.sv[k0], oc.sv[k1], oc.sv[k2]);
             oc.s_tris++;
         }
-        oc.s_ns_r += hal_bench_ns() - tr;
     }
     const uint64_t tt = hal_bench_ns();
+    oc.s_ns_r += tt - t0;                       /* the vertices and the raster, one clock read (388 ns on the Vita) */
     /* each texel the farthest of its 3 x 3, the least 1/w (the screen's border: nothing), in two passes */
     for (int y = 0; y < OC_H; y++)
         for (int x = 0; x < OC_W; x++) {
@@ -466,11 +503,14 @@ static void oc_run(void *arg)
             }
         }
         if (kind) {
-            memcpy(oc.vt[r->slot], s->w[r->world] + 12, 12);
-            oc.verd[r->slot] = s->frame << 2 | kind;
+            struct oc_sl *q = &oc.sl[r->slot];
+            q->t[0] = s->w[r->world][12], q->t[1] = s->w[r->world][13], q->t[2] = s->w[r->world][14];
+            q->verd = s->frame << 2 | kind;
         }
-        else if (cl.limit && wc == wc)
-            memcpy(oc.ct[nd], s->w[r->world] + 12, 12), oc.cd[nd] = wc, oc.cid[nd++] = r->slot;
+        else if (cl.limit && wc == wc) {
+            oc.ct[nd][0] = s->w[r->world][12], oc.ct[nd][1] = s->w[r->world][13], oc.ct[nd][2] = s->w[r->world][14];
+            oc.cd[nd] = wc, oc.cid[nd++] = r->slot;
+        }
     }
     /* the draw limit: past draw_max, the farthest candidates left out the next frame (the cut comes down at
      * once, back up 4 % a frame: an object at the edge does not blink) */
@@ -495,8 +535,9 @@ static void oc_run(void *arg)
         }
         for (uint32_t k = 0; k < nd; k++)
             if (oc.cd[k] > oc.cut) {
-                memcpy(oc.vt[oc.cid[k]], oc.ct[k], 12);
-                oc.verd[oc.cid[k]] = s->frame << 2 | 3u;
+                struct oc_sl *q = &oc.sl[oc.cid[k]];
+                q->t[0] = oc.ct[k][0], q->t[1] = oc.ct[k][1], q->t[2] = oc.ct[k][2];
+                q->verd = s->frame << 2 | 3u;
             }
     }
     const uint64_t te = hal_bench_ns();
@@ -522,7 +563,7 @@ static void oc_frame(void)
             __atomic_store_n(&oc.busy, 0, __ATOMIC_RELAXED), oc.s_late++;
     } else if (s->n)
         oc.s_late++;
-    oc.s[oc.fill].n = oc.s[oc.fill].nw = 0;
+    oc.s[oc.fill].n = oc.s[oc.fill].nw = oc.s[oc.fill].nvp = 0;
     oc.vpgen = 0;
     oc.frame++;
     if (oc.frame % 600 == 0)
@@ -533,7 +574,7 @@ static void oc_frame(void)
                 (unsigned long long)oc.s_outv, (unsigned long long)oc.s_hidden, (unsigned long long)oc.s_used,
                 (unsigned long long)oc.s_stale, (unsigned long long)oc.s_moved);
     if (oc.frame % 600 == 0 && oc.s_jobs)
-        fprintf(stderr, "[cull] vis_occ a job: %.3f ms of the thread's own time (0: unknown); vertices %llu in %.3f ms, small occluders left %llu, raster %.3f ms, erosion + tests %.3f ms\n",
-                (double)oc.s_cpu / 1e6 / (double)oc.s_jobs, (unsigned long long)(oc.s_verts / oc.s_jobs), (double)oc.s_ns_v / 1e6 / (double)oc.s_jobs,
+        fprintf(stderr, "[cull] vis_occ a job: %.3f ms of the thread's own time (0: unknown); vertices %llu%.0s, small occluders left %llu, vertices + raster %.3f ms, erosion + tests %.3f ms\n",
+                (double)oc.s_cpu / 1e6 / (double)oc.s_jobs, (unsigned long long)(oc.s_verts / oc.s_jobs), "",
                 (unsigned long long)(oc.s_small / oc.s_jobs), (double)oc.s_ns_r / 1e6 / (double)oc.s_jobs, (double)oc.s_ns_t / 1e6 / (double)oc.s_jobs);
 }

@@ -449,6 +449,8 @@ int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
     }
     for (int k = 0; k < n; k++) {
         const d3d_kept *c = &d[k];
+        if (k + 1 < n)
+            cl_prefetch(d[k + 1].id);
         cl_count();
         if (cl_skip(c->id, cr.h.world, cr.h.vp + 4, &(cl_mesh){c->verts, c->idx, c->nv, c->ni, c->stride, c->prim,
                                                               (uint8_t)cl_opaque(cr.st[si]), 0}))
@@ -597,6 +599,8 @@ int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)
     uint32_t ds_pos = 0xFFFFFFFFu;
     for (int k = 0; k < n; k++) {
         const d3d_kept *c = &d[k];
+        if (k + 1 < n)
+            cl_prefetch(d[k + 1].id);
         WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), cl_count();
         WORK_ADD(WK_DRAW_VERTS, c->nv);
         const uint32_t pos = c->fvf & 0xe;

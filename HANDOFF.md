@@ -76,8 +76,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 - `ux0:sr2.vpk` c2fba053: the release, fast-inaccuracy (F1 + F2; the options.txt template lists the draw chain's switches).
 - Run on the card 2026-11-30: `sr2_diag_enh.vpk` 1df00b53 (c83f214), runs 133-137 (A, E, B, C, D:
-  traces/vita_card_2026-11-30). On the card since: `sr2_diag_enh.vpk` efc3abd7 (002c786, the verdicts on
-  core 2), options.txt set to A2 (all off); then E2 (the defaults).
+  traces/vita_card_2026-11-30). Then `sr2_diag_enh.vpk` efc3abd7 (002c786, the verdicts on core 2): runs
+  138 A2, 139 E2 (core 2's job 9.1 ms, nothing culled, slower), 140 B2 (vis_box on core 2: core 0 still
+  +0.3 ms). On the card now: efc3abd7, options.txt with run B2's lines. **The next package is not built**:
+  TODO.md item 0 (build, copy, runs A3, E3, B3).
 - Before: `build/vita_pkg/sr2_diag_enh.vpk` 1df00b53 (2026-11-30, c83f214: vis_box / draw_limit / wx_c2), the enhanced diagnostics bench, champ10_1 by itself;
   the A/B runs' options.txt lines: study/log/2026-11-30.md « The console's runs ».
 - Before it, `ux0:sr2_diag_enh.vpk` e272d745: the enhanced diagnostics bench (c8fb320), champ10_1 in

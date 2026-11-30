@@ -15,10 +15,35 @@ The rules of the work: the owner's goal is no frame over 16.67 ms; the console's
 only (memory); batch several changes before a console run; nothing that adds a frame of latency; the
 fog stays the game's; the podium is left aside unless asked.
 
-0. **The console's verdict on the culling on core 2** (2026-11-30, performance-facts §4z17): the new
-   package, A (vis_box=0 vis_occ=0 draw_limit=0 wx_c2=0) against E (the defaults), then each switch; then
-   draw_max's default (250 today) and vis_occ's margins from them. Left: the course nodes' boxes at the
-   take (exe 0x47c050, before their lamps' choice) to spare the game's own chain, not only d3d's.
+0. **NEXT SESSION, first: the Vita package of the culling, then its console runs** (owner, 2026-11-30
+   evening; state at commit time below, performance-facts §4z17, study/log/2026-11-30.md).
+   - **To do first**: `extern/venv/bin/python scripts/build_vita.py --diagnostics --fast-inaccuracy --enhanced
+     --bench --no-setup -j 6` (under `systemd-run --user --scope -p MemoryMax=9G`), check sr2.elf carries the
+     commit, copy build/vita_pkg/sr2_diag_enh.vpk to ux0:sr2_diag_enh.vpk (the owner installs it in
+     VitaShell: a copied vpk not installed ran the old build once, run131), options.txt's lines for the run
+     (the card has run B2's lines: replace them). Order (owner): A3 all off (`vis_box=0 vis_occ=0
+     draw_limit=0 wx_c2=0`), E3 the defaults written out (`vis_box=1 vis_occ=1 draw_limit=1 draw_max=250
+     wx_c2=1`), then B3 `vis_box=1` alone; then each other switch. After each run: sr2.log's « linked …
+     commit » line, save to traces/vita_card_2026-11-30/runNNN_<name>, `study/tools/vita_bench.py diff`
+     against A3 (whole run, and --from 300 --to 11500 where wx_c2 parts the RNG at 11 552), the columns
+     cl_out, cl_occ, cl_drop, cl_draws, r_busy_ns, and the [cull] lines of sr2.log (core 2's job ms, verdicts
+     looked up with none of the frame before).
+   - **What the console said so far** (runs 133-140): the box tested exactly on core 0 (c83f214) and the
+     verdicts read on core 0 (002c786) both cost core 0 ~+0.3 ms a frame (~1.6 us a frozen draw: memory
+     misses 🔶) for core 1 -0.5 to -1.05 ms: slower overall (core 0 bounds the frame). vis_occ as in 002c786
+     took core 2 9.1 ms a frame (run139): its verdicts came too late, nothing culled. wx_c2 neutral.
+   - **Done since, PC only, not yet on the console** (this commit): core 0's per-draw state in two compact
+     lines (cl.idn per mesh, oc.sl per instance), prefetched (after fz_decide; a draw ahead in the course job
+     and the scenery cache); the occluders sorted by screen area, 1 500 triangles at most (vis_occ_tris),
+     occluders under 64 texels left out, no memcpy / clock read in core 2's loops: core 2's job 0.21 ms on
+     the PC (0.51 before; the console ran ~18 times the PC's). PC checks (build/linux_cull, the study
+     scenario champ_occ_shots, 211 shots, traces/oq7_*): vis_box alone at 100 % traces and every shot equal
+     to all off (oq5_ref100), 4.4 % of frozen draws out; Enhanced 150 % all on traces equal to oq2_off,
+     131 487 hidden draws not sent, 4 shots of 211 differ by 7-141 px; with draw_limit 250 one more by 14 px.
+   - **Decide from the console**: if core 0 is still slower than A3 with vis_box / vis_occ, they go off by
+     default and the verdict is applied earlier, in the game's chain (the course node's take, exe 0x47c050,
+     and the scene items: ~50 us of core 0 an object, performance-facts §4n), where it can pay; draw_max's
+     default (250) and vis_occ's margins from the runs.
 1. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6
