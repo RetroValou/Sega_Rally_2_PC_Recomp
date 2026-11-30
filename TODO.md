@@ -20,12 +20,14 @@ fog stays the game's; the podium is left aside unless asked.
    verdicts »). Owner's words: « en gros le but est de remplacer le test de sphère par un test plus
    efficace »; « faire confiance au verdict du core 2 sans faire de vérif hormis en changement brutal de
    caméra (pas du mouvement de la cam, vraiment changement de position violent) ».
-   - **First: the console's A3 run** (all off on package a1086e0e, 9e04c39; options.txt on the card
-     already `vis_box=0 vis_occ=0 draw_limit=0 wx_c2=0`, draw_max=250 left in). The owner gives the
-     result: check sr2.log's « linked 2026-11-30 18:09:55, commit 9e04c39 », save bench/out_champ10_1/runNNN
-     (expected run142) with sr2.log and options.txt to traces/vita_card_2026-11-30/run142_A3_off, then
-     `study/tools/vita_bench.py diff` A2 (run138) / A3 (noise between two builds) and A3 / E3 (run141; whole
-     run, and --from 300 --to 11500: wx_c2 parts the RNG at 11 552). B3 (vis_box alone) dropped by the owner.
+   - **A3 done** (run142, traces/vita_card_2026-11-30/run142_A3_off): all off 11.49 ms, 3.9 % (A2 11.51:
+     the builds agree). E3 / A3: +0.44 ms whole run; steps 300-11 500 (traces equal) +0.65 ms, **gate +0.33
+     ms** although the game's step is the same code and state, draw +0.30. Core 2's aux time 1.15 -> 4.71 ms
+     a frame: **core 2's job slows core 0 through the shared L2 / memory 🔶** (as core 1's check, run55).
+     So the new test's core-2 job must be light in memory traffic too (measure its aux ms and A/B the gate).
+     vis_defer (both runs): verdicts taken 16 205 of 16 384 frames; 2 031 frames with another list (12 %),
+     19 143 entries changed (~1.2 a frame): the list does change mid-course, so the « no per-entry check »
+     needs the list's change caught once a frame (its address and count, or a generation) 🔶, not per entry.
    - **Why (runs 133-141)**: at d3d_draw the culling is slower whatever its form. run141 E3 (all on,
      9e04c39) 11.93 ms, 4.7 % over 16.67 against A2 (run138, all off) 11.51 ms, 3.9 %. Core 2's job is now
      3.8 ms (9.1 in run139; the PC's 0.21 x ~18), but 67 % of the frozen draws looked up found no verdict of

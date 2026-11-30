@@ -80,7 +80,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   138 A2, 139 E2 (core 2's job 9.1 ms, nothing culled, slower), 140 B2 (vis_box on core 2: core 0 still
   +0.3 ms). On the card now: efc3abd7, options.txt with run B2's lines. Then `sr2_diag_enh.vpk` a1086e0e
   (9e04c39): run141 E3 all on 11.93 ms, 4.7 % (core 2's job 3.8 ms, 67 % of lookups without a verdict, core 0
-  still +0.3 ms). On the card now: a1086e0e, options.txt with A3's lines (all off); B3 dropped (owner: the verdicts move to the sphere tests; the whole plan and the gain estimate in TODO.md item 0).
+  still +0.3 ms). Run142 A3 all off 11.49 ms, 3.9 % (E3 +0.44 ms; gate +0.33 ms with core 2 busy 4.7 ms: shared L2 🔶). On the card now: a1086e0e, options.txt with A3's lines. B3 dropped (owner: the verdicts move to the sphere tests; plan and gain estimate in TODO.md item 0).
 - Before: `build/vita_pkg/sr2_diag_enh.vpk` 1df00b53 (2026-11-30, c83f214: vis_box / draw_limit / wx_c2), the enhanced diagnostics bench, champ10_1 by itself;
   the A/B runs' options.txt lines: study/log/2026-11-30.md « The console's runs ».
 - Before it, `ux0:sr2_diag_enh.vpk` e272d745: the enhanced diagnostics bench (c8fb320), champ10_1 in
