@@ -86,7 +86,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   same lines with `vis_direct=1`. Then `study/tools/vita_bench.py diff` A4/V4 (the gate and draw phases).
   The package a1086e0e it replaces: build/vita_pkg_keep/sr2_diag_enh_a1086e0e_9e04c39.vpk.
 
-- `ux0:sr2.vpk` c2fba053: the release, fast-inaccuracy (F1 + F2; the options.txt template lists the draw chain's switches).
+- `ux0:sr2.vpk` ca0b59dc (2026-11-30 night, commit a7c2ae1): the release, fast-inaccuracy, with vis_direct (the one before, c2fba053: build/vita_pkg_keep/sr2_c2fba053.vpk).
 - Run on the card 2026-11-30: `sr2_diag_enh.vpk` 1df00b53 (c83f214), runs 133-137 (A, E, B, C, D:
   traces/vita_card_2026-11-30). Then `sr2_diag_enh.vpk` efc3abd7 (002c786, the verdicts on core 2): runs
   138 A2, 139 E2 (core 2's job 9.1 ms, nothing culled, slower), 140 B2 (vis_box on core 2: core 0 still
