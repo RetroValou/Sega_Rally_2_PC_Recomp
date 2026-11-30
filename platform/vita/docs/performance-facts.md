@@ -1861,3 +1861,12 @@ decides the default (TODO.md item 0).
 cars equal there); every scenario ends at the same frame; 8 192 updates, 4 waited for at a read, 0 run
 on core 0. arcade and arcade_v2 part likewise (their weather). Gain on core 0 🔶: exe 0x453d20's two
 kernels, ~0.08 ms own a frame in run41's probe where it snows or rains.
+
+**The hidden draws at Enhanced 150 %** (2026-11-30, PC, build/linux_fast_occ, champ10_1 with draw_far,
+course_lod, lod_far, view_far 150 and obj_view 1; traces/oc150_champ10_1, against the owner's 100 %
+run traces/occstat1; occstat's draws are unmerged and count the 2D): draws wholly hidden behind other
+geometry (rasterised, no fragment kept) — race frames of 200 draws or more **66.2 a frame, 27.4 %**
+(100 %: 28.7, 13.1 %); 250-300 draws 83.8 a frame, 30.4 %; every race frame 43.0, 23.9 % (12.7 %);
+the podium 4 %. At cullstat's ~19 us a draw, ~1.0 ms (200-250) to ~1.6 ms (250-300) of d3d_draw a
+heavy frame on the console 🔶, the render thread's share on top. What a test made a frame early with a
+margin would keep of it: not measured.

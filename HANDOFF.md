@@ -65,7 +65,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   4a: placement 🔶 (the layout not regenerated: memory « Vita code layout »).
 - **Next** (TODO.md, in order): the console's verdict on vis_box, draw_limit and wx_c2 (item 0: the bench
   package below, one switch at a time), draw_max's default from it, then the hidden draws (a coarse depth
-  buffer on core 2); the code layout regenerated, 4d (the lit course nodes), the other effects' RNG off
+  buffer on core 2: at Enhanced 150 % 27 % of a heavy race frame's draws are wholly hidden, 66 a frame,
+  performance-facts §4z17); the code layout regenerated, 4d (the lit course nodes), the other effects' RNG off
   core 0, the trails in NEON; the owner's code-simplification pass.
 
 ## On the card (2026-11-30)
