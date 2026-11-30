@@ -1888,7 +1888,7 @@ another's verdicts (a whole tree missing in 2 shots): the place check; the far p
 kept almost nothing out (1.4 %): in linear w. One run diverged at step 21 022 (the RNG): question #30's
 known flake, not the culling (its other runs equal).
 
-## 4z18. The game's sphere tests replaced by core 2's verdicts, site 1: the scene list (2026-11-30) ✅ PC / ❓ console
+## 4z18. The game's sphere tests replaced by core 2's verdicts, site 1: the scene list (2026-11-30) ✅
 
 Owner after run141-142 (TODO item 0): the verdicts applied where the game tests its spheres, core 2
 trusted, no per-object check on core 0. **Run142 A3 against E3** first: with core 0's path unchanged its
@@ -1904,5 +1904,14 @@ itself and hands back the table's words; core 0 makes one check a frame, copies 
 tests exactly the entries the list gained and those exe 0x4527c0 rewrote (its notice: 0.8 a frame on
 champ10_1, 0.3 on arcade). Core 2's job reads the list (48 KB) where it read the snapshot (40 KB): about
 the same traffic. PC checks: 0 verdicts missed over four scenarios, traces and shots equal (cull.md).
-Console: to measure (the package with `vis_direct` switchable; expected: most of e30_defer's 0.2-0.4 ms of
-core 0 gone 🔶).
+**Console** ✅ (sr2_diag_enh d261a08d, commit 11cda78, champ10_1, enhanced, everything else off as A3;
+traces/vita_card_2026-11-30/run143_A4_vdx0, run144_V4_vdx1; traces equal over every step):
+
+| run | vis_direct | pre | gate | draw | total ms | over 16.67 ms | over 20 ms | p99 |
+|---|--:|--:|--:|--:|--:|--:|--:|--:|
+| run143 A4 | 0 | 0.54 | 3.23 | 7.71 | 11.48 | 3.8 % | 0.71 % | 18.90 |
+| run144 V4 | 1 | 0.53 | 3.23 | 7.29 | 11.04 | **2.1 %** | 0.70 % | 18.20 |
+
+−0.43 ms a frame, all in the draw phase (where 0x452570 runs); the gate unchanged, so core 2's job
+reading the list costs core 0 nothing measurable through the shared memory (it read a snapshot of the
+same size before). More than the 0.2-0.4 ms expected. A4 equals A3 (11.49): the build is the same.

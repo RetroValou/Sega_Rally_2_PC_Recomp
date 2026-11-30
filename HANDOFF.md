@@ -61,13 +61,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     the adaptive detail, removed), the snow and rain's update on core 2 `wx_c2` (its own RNG);
   - the scene list (the cars' wheel marks) read by core 2 itself `vis_direct` (2026-11-30): core 0 copies
     its verdicts and tests only the entries the list gained or exe 0x4527c0 rewrote (its [[outside]]
-    notice), no per-entry compare (MGameGL/cull.md, performance-facts §4z18; console not measured);
+    notice), no per-entry compare (MGameGL/cull.md, performance-facts §4z18; console run144: −0.43 ms a
+    frame, over 16.67 ms 3.8 → 2.1 %);
   - before them (still on): the freeze and its shortcut `fz_short`, `vis_defer` + `vis_trust`,
     `grid_fast`, `defer_texgen`, `sec_pretest`, `draw_far_scan`, the held sort by 8-byte keys,
     `static_vbo`, the lighting deferred and made by the GPU (`defer_light`, `light_shader=1`).
-- **The console now** (champ10_1 bench, enhanced diagnostics, performance-facts §4z16, run130):
-  **11.69 ms a frame, 4.47 % of frames over 16.67 ms**, 188 over 20 ms (before the course work, run125:
-  12.51 ms, 7.91 %). Left heavy: Riviera's fading frames (17.4 % slow), the podium (Champagn, 50 % in
+- **The console now** (champ10_1 bench, enhanced diagnostics, performance-facts §4z18, run144, vis_box /
+  vis_occ / draw_limit / wx_c2 off): **11.04 ms a frame, 2.1 % of frames over 16.67 ms**, 0.70 % over 20 ms
+  (run130: 11.69 ms, 4.47 %; before the course work, run125: 12.51 ms, 7.91 %). Left heavy: Riviera's fading frames (17.4 % slow), the podium (Champagn, 50 % in
   its fades, 8 % else). Frames without a fade in snow, Riviera and the podium were +0.1 to +0.5 ms since
   4a: placement 🔶 (the layout not regenerated: memory « Vita code layout »).
 - **Next** (TODO.md item 0, owner 2026-11-30): the game's sphere tests replaced by core 2's verdicts,
@@ -78,7 +79,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card (2026-11-30)
 
-- **To install now** (2026-11-30 night): `build/vita_pkg/sr2_diag_enh.vpk` d261a08d (sr2.elf « linked
+- **Installed and run** (2026-11-30 night; on the card now with `vis_direct=1`): `build/vita_pkg/sr2_diag_enh.vpk` d261a08d (sr2.elf « linked
   2026-11-30 20:05:16, commit 11cda78 »: vis_direct, site 1a), enhanced diagnostics bench, the same
   champ10_1 bench files as before (already on the card). Runs against A3 (run142, 11.49 ms): **A4**
   `vis_box=0 vis_occ=0 draw_limit=0 wx_c2=0 vis_direct=0` (the reference again, same package), **V4** the

@@ -46,7 +46,7 @@ fog stays the game's; the podium is left aside unless asked.
      exact test. Fast-inaccuracy builds only, picture only (rules « Graphics that give up authenticity »).
    - **The three sites, in this order** (run138, draws a frame, mean / slow frames over 16.67 ms):
      1. **The scene list** (exe 0x452570 -> MGameGL e30_defer, far 75): 44 / 44. **1a done (2026-11-30,
-        `vis_direct`, PC only)**: the list is the cars' wheel marks, rewritten in place by exe 0x4527c0 alone;
+        `vis_direct`; console run144 against run143: 11.48 → 11.04 ms, over 16.67 ms 3.8 → 2.1 %)**: the list is the cars' wheel marks, rewritten in place by exe 0x4527c0 alone;
         core 2 reads it and hands back the table, core 0 copies it and tests only the entries appended or
         rewritten (0x4527c0's notice); 0 missed, traces and shots equal (MGameGL/cull.md,
         performance-facts §4z18). **1b next**: hidden and the limit in core 2's verdict (the depth of
