@@ -109,10 +109,11 @@ and traces identical to the fast baselines (traces/vdf_*), gate 1 24/24. The ext
 quads outside the view that 0x46d240 adds to its batch and the GPU clips: the shots show no
 pixel of them.
 
-### Core 2 reads the list, core 0 copies its verdicts (`vis_direct`, 2026-11-30) ✅ PC
+### Core 2 reads the list, core 0 copies its verdicts (`vis_direct`, 2026-11-30) ✅
 
-Owner (2026-11-30): core 2's verdicts trusted, no per-entry check on core 0. Option `vis_direct`
-(1 by default in fast builds; 0: the comparison above, with `vis_trust`).
+Owner (2026-11-30): core 2's verdicts trusted, no per-entry check on core 0. Console: −0.43 ms a frame
+(performance-facts §4z18), after which the comparison above (each entry against a snapshot, `vis_trust`)
+was removed with its option; `vis_direct` is no longer an option either.
 - **What the list is** ✅: the cars' wheel marks, each entry a quad with its own four vertices
   (+0x10) and its sphere. Measured on champ10_1 (Linux fast build, traces/vd_champ, 16 384 frames):
   the list replaced 3 times (another address, or shorter), grown at its end in 2 028 frames, never

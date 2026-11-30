@@ -69,13 +69,6 @@ enum {
     WK_MEM_SMALL,       /* memcpy / memmove calls of 64 bytes or less, every thread (the Vita's fastmem.c) */
     WK_MEM_BIG,         /* the larger ones */
     WK_MEMCMP,          /* memcmp calls */
-    /* the frozen meshes' boxes and the draw limit (src/dx6/d3d/cull.c, 2026-11-30; the adaptive
-     * detail's nine columns until then) */
-    WK_CL_OUT,          /* frozen draws not drawn: their box outside the view (vis_box) */
-    WK_CL_DROP,         /* frozen draws not drawn: past the draw limit's cut (draw_limit) */
-    WK_CL_OCC,          /* frozen draws not drawn: found hidden by core 2 a frame before (vis_occ) */
-    WK_CL_DRAWS,        /* the frame's draws as the limit counts them (set at the present) */
-    WK_CL_CUT,          /* the cut's depth x10 for the next frame (0: none) */
     /* the draws by the scene's flow that made them (src/hle/exe/scene.c's tags, as SCENETAG's) */
     WK_DR_COURSE,       /* exe 0x46cfc0's items: the course's nodes */
     WK_DR_SCENE,        /* the sorted items and the buckets (0x47b610, 0x47b7a0): the scenery, the cars */
@@ -108,7 +101,7 @@ enum {
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
                  "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns,fz_hash_ns,divs,mem_small,mem_big,memcmps," \
-                 "cl_out,cl_drop,cl_occ,cl_draws,cl_cut,dr_course,dr_scene,dr_other,fz_held," \
+                 "dr_course,dr_scene,dr_other,fz_held," \
                  "sk_tried,sk_sent,sk_refused,sk_kept," \
                  "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 

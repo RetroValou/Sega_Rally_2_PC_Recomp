@@ -76,8 +76,9 @@ Classic keeps the plain ones. A choice that changes the antialiasing starts the 
 again once (vitaGL's context is made with it). The measuring builds (--diagnostics, --bench) do
 not ask: they keep their build's defaults. The fog is the game's in every mode (owner, 2026-11-20: a fade tied to draw_far was tried and
 removed, it made the fog thicker than the game's).
-**The draw limit** (owner, 2026-11-30; `draw_limit` « Limit the objects drawn », on in Enhanced, and
-`draw_max` « Objects drawn at most », 250 by default, both in « Enhanced options »; src/dx6/d3d/cull.c):
+**The draw limit, removed 2026-11-30 night** (owner: slower on the console, performance-facts §4z17; it was
+`draw_limit` « Limit the objects drawn », on in Enhanced, and `draw_max` « Objects drawn at most », 250 by
+default, in « Enhanced options »; src/dx6/d3d/cull.c until then):
 when a frame draws more than draw_max, the next frames leave out the farthest frozen meshes (the
 course's nodes and the scenery), the cut coming down at once and back up 4 % a frame. It replaced the
 adaptive detail (2026-11-20 to 11-30: the distances moved with core 0's load; history in
@@ -155,7 +156,7 @@ the render thread, the fix of the crowd's broken polygons; docs/game/hle/exe/gri
 platform/gl/gfx_gl/static.c, performance-facts.md §4s (e)), `static_age` (8 draws unchanged before
 a mesh is uploaded) and `static_ban` (60: a mesh given up twice within that many frames keeps its client arrays for the stage). Added 2026-11-28/29 (the scenery's draw chain, each 1 by default in fast builds, the
 template lists them): `scene_cache`, `course_native`, `course_vbo` and `course_kb` (16384), `fade_gpu`,
-`fade_lit_step`, `fz_short`, `vis_trust`, `grid_fast`, `sec_pretest`; 2026-11-30 `vis_direct` (HANDOFF.md « The fast build's draw
+`fade_lit_step`, `fz_short`, `grid_fast`, `sec_pretest` (`vis_trust` replaced on 2026-11-30 night by core 2 reading the scene list, no option; HANDOFF.md « The fast build's draw
 chain today », docs/graphics-flow.html). The build flag `--corrected` / `--no-corrected`
 (scripts/build_vita.py, on by default) holds the original's bug fixes (docs/issues.md
 « Corrections »).

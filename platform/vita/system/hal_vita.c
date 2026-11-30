@@ -25,7 +25,6 @@ uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-
 #include "gfx_gl.h"
 #include "prof.h"
 #include "vita.h"
-int d3d_cull_now(uint32_t *max, float *cut, int *limit);   /* src/dx6/d3d/cull.c */
 
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
 static unsigned pad_hidden;             /* buttons kept from the game (the screenshot's START+SELECT) */
@@ -500,33 +499,8 @@ static void mem_report(void)
             f[2] / 1048576.0, vglMemTotal(VGL_MEM_PHYCONT) / 1048576.0, low[0] / 1048576.0, low[1] / 1048576.0, low[2] / 1048576.0);
 }
 
-/* options.txt log=1 (owner, 2026-11-27; the adaptive detail's distances until 2026-11-30): the draw
- * limit now over the picture (src/dx6/d3d/cull.c): on or off, draw_max, and the depth past which the
- * farthest frozen meshes are left out (none: the frame held under draw_max) */
-static void detail_overlay(void)
-{
-    static int on = -1;
-    if (on < 0)
-        on = sr2_vita_option("log", 0) != 0;
-    uint32_t max;
-    float cut;
-    int limit;
-    if (!on || !d3d_cull_now(&max, &cut, &limit))
-        return;
-    char text[160];
-    if (!limit)
-        snprintf(text, sizeof text, "draw limit off");
-    else if (cut < 1e9f)
-        snprintf(text, sizeof text, "draw limit %u\ncut at depth %.0f", (unsigned)max, (double)cut);
-    else
-        snprintf(text, sizeof text, "draw limit %u\nno cut", (unsigned)max);
-    void sr2_ui_overlay(const char *text);      /* screens/ui.cpp */
-    sr2_ui_overlay(text);
-}
-
 void gl_host_swap(void)
 {
-    detail_overlay();
     vglSwapBuffers(sr2_ime_tick(pad.buttons) ? GL_TRUE : GL_FALSE);   /* GL_TRUE: the keyboard's dialog drawn */
     mem_report();
 }

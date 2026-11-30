@@ -35,7 +35,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   menus, arcade, arcade_v2, SALU (traces, shots, gate 1) and champ10_1 against the fast baselines
   `traces/cn_*` (or the step before, named in its commit), the special course
   (tests/oracle/scenarios/study/special_shots.txt) for the scenery; Game HLE routines by `GAMEHLE=check`.
-  Last: 2026-11-30, traces/vdx_* (fast, build/linux_vd, `vis_direct`: all six traces and shots equal to
+  Last: 2026-11-30 night, traces/rmx_* (fast, vis_box / vis_occ / draw_limit and the comparison path removed:
+  all six traces and shots equal to vdx_*). Before: traces/vdx_* (fast, build/linux_vd, `vis_direct`: all six traces and shots equal to
   bx_* with wx_c2=0, gate 1 met by SALU's trace; vis_defer_verify 0 missed, traces/vdx_ver_*). Before:
   2026-11-30, traces/bx_* (vis_box; with wx_c2=1 the RNG parts where it snows or rains).
 - **Build flags**: `--fast-inaccuracy` (speed paths, D14; may change the RNG's draws, rules.md, owner 2026-11-30), `--corrected` (the original's bug fixes, on by
@@ -52,13 +53,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     16384 (4c, platform/gl/gfx_gl/static.c);
   - the colour fades blended by the GPU `fade_gpu` (F1: both colour sets in the vertex, t in the state),
     the lit faded copies refaded every 1/16 of t `fade_lit_step`, the faded course nodes native (F2);
-  - the frozen meshes' boxes `vis_box` and the hidden ones `vis_occ` (2026-11-30, src/dx6/d3d/cull.c,
-    occ.c: each frozen mesh's box made at its freeze; core 2 judges each noted draw a frame early, with a
-    margin for its motion: outside the view, behind an 80 x 60 depth of the opaque frozen draws, past the
-    draw limit; core 0 reads the verdict; the first version, exact on core 0, cost more than it saved
-    on the console: performance-facts §4z17), the draw limit
-    `draw_limit` / `draw_max` (Enhanced, 250: the farthest frozen meshes left out past it; it replaced
-    the adaptive detail, removed), the snow and rain's update on core 2 `wx_c2` (its own RNG);
+  - the snow and rain's update on core 2 `wx_c2` (its own RNG; neutral on the console). `vis_box`,
+    `vis_occ` and the draw limit (`draw_limit`, `draw_max`) were removed on 2026-11-30 night (owner: the
+    console measured them slower, run141-142; their code: git history before this change, the files
+    src/dx6/d3d/cull.c and occ.c; performance-facts §4z17-§4z18);
   - the scene list (the cars' wheel marks) read by core 2 itself `vis_direct` (2026-11-30): core 0 copies
     its verdicts and tests only the entries the list gained or exe 0x4527c0 rewrote (its [[outside]]
     notice), no per-entry compare (MGameGL/cull.md, performance-facts §4z18; console run144: −0.43 ms a

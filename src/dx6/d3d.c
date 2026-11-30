@@ -66,7 +66,6 @@ static void mul(const float *a, const float *b, float *r);
 static uint32_t presents;
 #ifdef SR2_FAST_INACCURACY
 static void fz_reset(void);              /* the frozen scenery forgotten (below) */
-static void cl_matrices_changed(void);   /* d3d/cull.c: the boxes' planes made again */
 static int fz_reset_why;                 /* its cause, for SR2_FZ_LOG */
 #endif
 
@@ -249,7 +248,7 @@ void d3d_transform(uint32_t type, const float *m)
 #endif
     memcpy(t, m, 16 * sizeof *t);
     if (t != world)
-        mat_send(type, t), cl_matrices_changed();
+        mat_send(type, t);
     WORK_ADD(WK_STATE_CALLS, 1);
 }
 
@@ -268,7 +267,7 @@ void d3d_multiply_transform(uint32_t type, const float *m)
     SK_CHANGE(1);
     memcpy(t, r, sizeof r);
     if (t != world)
-        mat_send(type, t), cl_matrices_changed();
+        mat_send(type, t);
 }
 
 void d3d_get_transform(uint32_t type, float *m)
@@ -907,7 +906,6 @@ static int copy_all(hal_vertex *o, size_t ostride, const uint8_t *p, uint32_t nv
 #endif
 
 #include "d3d/freeze.c"
-#include "d3d/cull.c"
 #include "d3d/skip.c"
 
 static void draw_run(const void *data)
@@ -1309,7 +1307,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     const int ps = ++prof_n % PROF_SAMPLE == 0;
 #endif
     PROF_SBEGIN(t_rec, ps);
-    WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), cl_count();   /* cl_count: the draw limit's (d3d/cull.c) */
+    WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG();
     WORK_ADD(WK_DRAW_VERTS, nv);
     uint32_t pos = fvf & 0xe, stride = fvf_size(fvf);
     if (pos != 0x2 && pos != 0x4) {
@@ -1369,8 +1367,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     PROF_SBEGIN(t_vcopy, ps);
 #ifdef SR2_FAST_INACCURACY
     fz_decide(j, verts, (uint32_t)vbytes, idx, (uint32_t)ibytes);   /* sets fz_v: the key's vertices */
-    if (j->fz_mode >= 2)
-        cl_prefetch(j->fz_id);                  /* d3d/cull.c's two lines, read below */
     WORK_LAP(WK_D_FZ_NS, tw);
     PHASE(WK_PH_D_FADE);
     j->fz_i = idx, j->fz_epoch = fz_epoch;
@@ -1427,19 +1423,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             sr2_wset_frozen++;
     }
 #endif
-    if (j->fz_mode == 1)                        /* newly frozen: its box (d3d/cull.c) */
-        cl_note(j->fz_id, j->fz_v, nv, stride, pos);
-    else if ((j->fz_mode == 2 || j->fz_mode == 4 || j->fz_mode == 5) && pos == 0x2 && !sk_capturing &&
-             cl_skip(j->fz_id, j->world, j->clip, &(cl_mesh){j->fz_v, j->has_idx ? idx : 0, (uint16_t)nv, (uint16_t)j->ni,
-                     (uint8_t)stride, (uint8_t)prim, (uint8_t)cl_opaque(j->s_core), 0})) {
-        /* not drawn (outside the view, or past the draw limit): a copy whose colours were due (4, 5: its
-         * colour generation taken by fz_decide) gets them at its next draw */
-        if ((j->fz_mode == 4 || j->fz_mode == 5) && fz_cur_e)
-            ((fz_ent *)fz_cur_e)->cgen = 0;
-        PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
-        target_drawn();
-        return;
-    }
     if (cullstat_on())
         cullstat_draw(j, vfrom);
     sk_note(j, verts, idx, (uint32_t)vbytes, (uint32_t)ibytes);
@@ -1554,7 +1537,7 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
     const uint32_t pos = fvf & 0xe;
     if (!nv || nv > 65536 || ni > 3 * 65536 || !gen || hal_gfx_ready() || (pos != 0x4 && pos != 0x2) || (fvf & 0x10))
         return;
-    WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), cl_count();
+    WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG();
     WORK_ADD(WK_DRAW_VERTS, nv);
     draw_job *j = &hdr;
     j->prim = prim, j->fvf = fvf, j->nv = nv, j->ni = ni, j->stride = fvf_size(fvf), j->pos = pos;
@@ -1673,7 +1656,6 @@ void d3d_present(void)
     pending_send();
     WORK_NS(WK_DX6_PRESENT_NS, t_present);
     hal_gfx_present();
-    cl_frame();                                 /* the draw limit's next cut (d3d/cull.c) */
     detail_frame();
 #ifdef SR2_DRAWCAP
     dcap_present_end();                         /* the frame's fingerprints; the capture's start and end */

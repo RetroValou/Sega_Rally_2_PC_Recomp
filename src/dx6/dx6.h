@@ -79,7 +79,6 @@ float d3d_far_factor(void);
 float d3d_far_factor_max(void);       /* draw_far as set: the section walk's depth */
 float d3d_course_lod_k(void);           /* src/dx6/d3d.c: course_lod and lod_far as set */
 float d3d_car_lod_k(void);
-int d3d_cull_now(uint32_t *max, float *cut, int *limit);   /* the draw limit now (d3d/cull.c): the overlay */
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, struct hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct);

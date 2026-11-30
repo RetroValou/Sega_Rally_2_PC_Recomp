@@ -1833,7 +1833,7 @@ Kept on by default.
 
 ## 4z17. The frozen meshes' boxes, the draw limit, the snow on core 2 (2026-11-30) ✅ PC / ❓ console
 
-Owner's three points of 2026-11-30 (src/dx6/d3d/cull.c, src/hle/exe/weather.c; the adaptive detail
+Owner's three points of 2026-11-30 (src/dx6/d3d/cull.c and occ.c, removed that night as slower, src/hle/exe/weather.c; the adaptive detail
 of §4z3-§4z4 removed the same day).
 
 **What was there.** The owner's PC measurements of 2026-11-29 (traces/cullstat4, occstat1): in the

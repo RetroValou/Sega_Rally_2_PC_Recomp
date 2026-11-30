@@ -101,7 +101,7 @@ static void sky_world(float *w)
 
 /* The distances as set (the Enhanced options; 100 % in Classic). The adaptive detail that moved them
  * with core 0's load (2026-11-20 to 2026-11-27) was removed on 2026-11-30 (owner: a fixed number of
- * draws instead, d3d/cull.c « The draw limit »; its history: platform/vita/docs/performance-facts.md
+ * draws instead: the draw limit, itself removed the same night as slower; its history: platform/vita/docs/performance-facts.md
  * §4z3-§4z4). fz_new_max, the most meshes frozen in one frame (0, the default: no quota), stays:
  * freeze.c holds the rest to the next frames. */
 static float course_max = -1.0f, car_max;
