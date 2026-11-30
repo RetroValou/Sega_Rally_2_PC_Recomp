@@ -231,11 +231,17 @@ what is known about the game, with its proof, is in `docs/game/`.
   the tests and traces. Equal replays alone do not prove it: they show the
   tested paths, so moved or dropped game code and lower precision go behind the
   flag. When in doubt, it goes behind the flag.
+  **A fast-inaccuracy build may change the random generator's draws (owner, 2026-12-01).** An
+  optimisation behind the flag may make the shared generator (`0x4cdc20`) draw differently from the
+  target (effects' own generator, an object culled before its draws, another order): the traces may
+  part where it does. It is then checked otherwise: gate 1 (SALU's 24 times) met, the runs end at the
+  same frame, the shots close (said how close), and the step where the traces part written down. The
+  exact build and every parity check keep the target's draws.
 - **Graphics that give up authenticity (owner, 2026-11-04).** An optimisation
   may change how the game looks, and may skip the target's own drawing code
   (the game's or the patcher's) to draw the same thing natively, when all of
   these hold: it touches only the picture (never game state: traces stay
-  equal), the picture stays very close to the target's (said how close, and
+  equal, but for the random generator's draws, allowed above), the picture stays very close to the target's (said how close, and
   how it was checked), it brings a real, measured gain, and it is compiled
   only into `--fast-inaccuracy` builds. Exact builds and every parity check
   keep the target's code. Such a path is not a « Game HLE » routine (it does
@@ -344,6 +350,7 @@ what is known about the game, with its proof, is in `docs/game/`.
   generator, state at `0x4cdc20`, never reseeded, shared by game logic and
   per-frame effects (particles). Every state trace includes it. Nothing in
   the port calls a host RNG on a game-logic path.
+  (Fast-inaccuracy builds may change its draws: « --fast-inaccuracy » above.)
 - **Fixed-step simulation, and pacing is state.** The logic runs at the
   game's own 60 Hz step. Because the original's state depends on which steps
   are drawn (`docs/game/runtime.md`), the recompiled main loop has a

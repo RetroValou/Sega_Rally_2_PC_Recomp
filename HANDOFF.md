@@ -38,7 +38,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Last: 2026-12-01, traces/vdx_* (fast, build/linux_vd, `vis_direct`: all six traces and shots equal to
   bx_* with wx_c2=0, gate 1 met by SALU's trace; vis_defer_verify 0 missed, traces/vdx_ver_*). Before:
   2026-11-30, traces/bx_* (vis_box; with wx_c2=1 the RNG parts where it snows or rains).
-- **Build flags**: `--fast-inaccuracy` (speed paths, D14), `--corrected` (the original's bug fixes, on by
+- **Build flags**: `--fast-inaccuracy` (speed paths, D14; may change the RNG's draws, rules.md, owner 2026-12-01), `--corrected` (the original's bug fixes, on by
   default), `GAMEHLE=1` / `check`; on the Vita `scripts/build_vita.py --release|--diagnostics
   [--enhanced] [--bench] [--fast-inaccuracy]`.
 - **pcrecomp**: 44 local patches (patches/modification_pc_recomp.md; PCR-43 withdrawn), PCR-45 the last.
