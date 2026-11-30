@@ -71,8 +71,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card (2026-11-30)
 
 - `ux0:sr2.vpk` c2fba053: the release, fast-inaccuracy (F1 + F2; the options.txt template lists the draw chain's switches).
-- To install: `build/vita_pkg/sr2_diag_enh.vpk` (2026-11-30, the commit of vis_box / draw_limit / wx_c2;
-  its sha256 prefix in study/log/2026-11-30.md), the enhanced diagnostics bench, champ10_1 by itself;
+- To install: `build/vita_pkg/sr2_diag_enh.vpk` 1df00b53 (2026-11-30, c83f214: vis_box / draw_limit / wx_c2), the enhanced diagnostics bench, champ10_1 by itself;
   the A/B runs' options.txt lines: study/log/2026-11-30.md « The console's runs ».
 - Before it, `ux0:sr2_diag_enh.vpk` e272d745: the enhanced diagnostics bench (c8fb320), champ10_1 in
   `ux0:data/sr2/port/bench/`; options.txt: scene_cache, course_native, course_vbo 1, course_kb 16384
