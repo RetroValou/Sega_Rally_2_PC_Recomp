@@ -40,6 +40,9 @@ fog stays the game's; the podium is left aside unless asked.
      scenario champ_occ_shots, 211 shots, traces/oq7_*): vis_box alone at 100 % traces and every shot equal
      to all off (oq5_ref100), 4.4 % of frozen draws out; Enhanced 150 % all on traces equal to oq2_off,
      131 487 hidden draws not sent, 4 shots of 211 differ by 7-141 px; with draw_limit 250 one more by 14 px.
+   - **Owner, 2026-11-30 after run141 (E3 11.93 ms, slower)**: the verdicts go in place of the game's
+     sphere tests, core 2's verdict trusted without a per-object check (only a camera cut falls back):
+     study/wip.md « The culling at the game's sphere tests ». B3 dropped; A3 still run as the reference.
    - **Decide from the console**: if core 0 is still slower than A3 with vis_box / vis_occ, they go off by
      default and the verdict is applied earlier, in the game's chain (the course node's take, exe 0x47c050,
      and the scene items: ~50 us of core 0 an object, performance-facts §4n), where it can pay; draw_max's
