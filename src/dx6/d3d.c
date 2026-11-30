@@ -560,6 +560,12 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
     if (rs[3] == 2)
         once("TEXTUREADDRESS mirror drawn as wrap");
     s->tex_blend = (uint8_t)rs[21];
+#ifdef SR2_SCENETAG
+    {
+        extern uint32_t sr2_scene_tag;
+        s->flow = (uint8_t)(sr2_scene_tag < 255 ? sr2_scene_tag : 255);
+    }
+#endif
     s->colorkey = rs[41] && t && MEM32(t + S_CK);
     s->blend = rs[27] != 0;
     s->src_blend = (uint8_t)rs[19];

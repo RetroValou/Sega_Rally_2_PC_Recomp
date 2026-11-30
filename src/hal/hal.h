@@ -116,6 +116,9 @@ typedef struct {
     uint8_t cull;                       /* 0 none, 1 clockwise, 2 counter-clockwise, on the screen (y down) */
     uint8_t specular, flat;
     uint8_t fog;                        /* HAL_FOG_* */
+    uint8_t flow;                       /* study builds (SCENETAG=1): the scene's flow that made the draw (exe/scene.c's
+                                           tag: 1 the course, 2-14 and 16 the sorted items and buckets, else other);
+                                           0 in every other build. Read by gfx_gl/occstat.c */
     uint32_t fog_color;
     float fog_start, fog_end;
     int vp_x, vp_y, vp_w, vp_h;         /* scissor, render-target pixels, y down */

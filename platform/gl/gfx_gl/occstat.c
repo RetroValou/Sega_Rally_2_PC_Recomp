@@ -62,7 +62,7 @@ typedef struct {
     GLuint qr, qp;                      /* rasterised, kept; qr 0: the depth test is off (rasterised = kept) */
     uint32_t tris;
     uint32_t t0, nt;                    /* per-triangle records [t0, t0 + nt) when measured one by one */
-    uint8_t cls;
+    uint8_t cls, flow;                  /* flow: 0 course, 1 sorted items and buckets (scenery, cars), 2 other (SCENETAG) */
 } occ_rec;
 typedef struct { GLuint qr, qp; } occ_trec;
 
@@ -190,6 +190,7 @@ static void occ_draw(const hal_draw_state *s, int prim, int nv, int ni, GLenum m
     occ_rec *r = &occ.rec[occ.n_rec++];
     memset(r, 0, sizeof *r);
     r->cls = (uint8_t)(s->xform == 1 ? (s->blend ? 1 : 0) : 2);
+    r->flow = (uint8_t)(s->flow == 1 ? 0 : (s->flow >= 2 && s->flow != 15) ? 1 : 2);
     r->tris = tris;
     if (occ.tri_frame && prim == HAL_TRIANGLES && tris && occ.tri_used + tris <= OCC_TRI_MAX &&
         grow_arr((void **)&occ.trec, &occ.cap_trec, occ.n_trec + tris, sizeof *occ.trec)) {
@@ -272,6 +273,7 @@ static void occ_frame_end(void)
     if (!occ_active())
         return;
     memset(occ.fr, 0, sizeof occ.fr);
+    uint32_t fl[3][3] = {{0}};                 /* per flow: draws, no fragment, occluded */
     for (size_t i = 0; i < occ.n_rec; i++) {
         const occ_rec *r = &occ.rec[i];
         occ_cnt *c = &occ.fr[r->cls];
@@ -293,6 +295,7 @@ static void occ_frame_end(void)
             occ_give_back(r->qr), occ_give_back(r->qp);
         }
         c->draws++, c->tris += r->tris, c->smp_rast += rast, c->smp_kept += kept;
+        fl[r->flow][0]++, fl[r->flow][1] += !rast, fl[r->flow][2] += rast && !kept;
         if (!rast)
             c->d_norast++, c->t_norast += r->tris;
         else if (!kept)
@@ -309,12 +312,13 @@ static void occ_frame_end(void)
         occ.lines++;
         fprintf(stderr,
                 "[occframe] present %u: %llu draws | no fragment %llu | OCCLUDED %llu (%.1f%%) | partly %llu | visible %llu | triangles %llu, "
-                "in the occluded draws %llu (%.1f%%) | fragments lost to the depth test %.1f%%%s | ~%.2f ms\n",
+                "in the occluded draws %llu (%.1f%%) | fragments lost to the depth test %.1f%%%s | ~%.2f ms"
+                " | flows draws/none/occluded: course %u/%u/%u scene %u/%u/%u other %u/%u/%u\n",
                 occ.presents, (unsigned long long)all.draws, (unsigned long long)all.d_norast, (unsigned long long)all.d_occl,
                 occ_pc(all.d_occl, all.draws), (unsigned long long)all.d_part, (unsigned long long)all.d_vis,
                 (unsigned long long)all.tris, (unsigned long long)all.t_occl, occ_pc(all.t_occl, all.tris),
                 occ_pc(all.smp_rast - all.smp_kept, all.smp_rast), occ.tri_frame ? ", triangles told apart" : "",
-                all.d_occl * OCC_US_PER_DRAW);
+                all.d_occl * OCC_US_PER_DRAW, fl[0][0], fl[0][1], fl[0][2], fl[1][0], fl[1][1], fl[1][2], fl[2][0], fl[2][1], fl[2][2]);
     }
     occ.n_rec = occ.n_trec = 0, occ.tri_used = 0;
     if (all.draws)

@@ -1961,3 +1961,27 @@ the others). Core 1 is not the bound (render wait 0.03 ms in the draw-bound fram
 are now mostly **race 4's game step** (its sprites, fades and whatever else runs under 0x470fd0 there),
 then race 4's heaviest draws (~400 draws, 116 fades). Which routines: not known from these counters;
 the hot probe's bench (build_vita.py --hotprobe) on champ10_1 names them (next step).
+
+**The hot probe in race 4 (run145, sr2_diag_enh 1f284376, af8d6f4; traces/vita_card_2026-11-30/run145_hp,
+hotprobe_run145.txt = its part of hotprobe.txt; hot_report.py time --steps)** ✅: 13.2 ms a frame under the
+probe. Race 4's heavy stretch (steps 18 003-18 818) against race 2 (6 474-11 405), share of the time,
+inclusive: the frame's draw walk 0x63b9f5 33.5 → 44.1 %, the step 0x470fd0 17.9 → 16.7 %; routines that
+run in race 4 only: the cars far to near 0x44aec0 8.5 %, the objects' loop 0x47b030 5.3 %, the car draw
+0x413e30 3.5 %, 0x41bbd0 / 0x41bee0 3.3 %, 0x47e220 2.8 %, the sprites 0x454cf0 1.5 %, the grid pass 0x4547b0
+1.4 %; mesh_draw 0x1000db40 8.8 → 11.8 %, d3d_draw (MGameD3D 0x10005170) 6.6 → 9.2 %.
+
+**What the heavy frames draw for nothing (PC, Enhanced 150 %, build/linux_occf: OCCSTAT + SCENETAG, the
+draw's flow now carried to occstat; traces/oq8_champ150)** ✅, a frame:
+
+| frames | GL draws | course (none / hidden) | scene: sorted items, buckets | other (outside the scene's pass) | outside the view (cullstat): course / scene / other |
+|---|--:|--:|--:|--:|--:|
+| races 1-3, all (14 509) | 179 | 93 (21.7 / 32.3) | 41 (3.0 / 11.0) | 45 (8.5 / 6.6) | 5.1 / 12.3 / 3.1 |
+| races 1-3, 300+ draws (496) | 320 | 189 (45.2 / 74.9) | 72 (2.7 / 13.2) | 59 (16.9 / 8.0) | 12.5 / 23.3 / 7.1 |
+| race 4, all (6 717) | 191 | 73 (18.6 / 11.2) | 26 (6.3 / 2.5) | 92 (17.9 / 11.4) | 3.1 / 8.2 / 14.0 |
+| **race 4, 300+ draws (706)** | **364** | 69 (20.6 / 7.3) | 17 (5.8 / 0.1) | **278 (64.1 / 14.7)** | 2.1 / 10.5 / **66.9 of 247** |
+
+(« none »: no fragment at all: outside, clipped, under a pixel; « hidden »: every fragment lost the depth
+test.) **Race 4's heavy frames are made by the « other » flow: 278 of 364 draws, a quarter of them wholly
+outside the view and 23 % with no fragment.** The sprites 0x454cf0 draw a pass in one call, so these are
+other draws: the weather's first set and the grid pass (0x454500, 0x4547b0, race 4 only in the probe) are
+the lead 🔶, to be named per call site before anything is changed.
