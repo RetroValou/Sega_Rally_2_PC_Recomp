@@ -25,8 +25,19 @@ fog stays the game's; the podium is left aside unless asked.
    step ~6 ms in 18 000-18 600, 19 500, 20 500-21 000 (then two steps a frame), its draws ~400 at 22 000.
    Hot probe done (run145) and the PC's per-flow count (traces/oq8_champ150): race 4's heavy frames are
    278 « other » draws of 364 (outside the scene's pass), a quarter wholly outside the view, and its cars
-   (0x44aec0 8.5 %) and objects (0x47b030 5.3 %). Next: name the « other » draws' call sites (lead: the
-   weather's first set 0x454500, the grid pass 0x4547b0), then batch them or cull them where they are made.
+   (0x44aec0 8.5 %) and objects (0x47b030 5.3 %).
+   **Conclusion (2026-11-30 night, run145 over all of race 4, own time):** the lifted code left is almost
+   free (the heaviest, 0x427940, 0.7 %; MGInput 0.6 %; 0x4036e0 0.5 %): no Game HLE routine left worth
+   writing there. What costs is native: d3d_draw (MGameD3D 0x10005170) 8.6 % (~1.1 ms a frame), then
+   routines of ~1 % each (0x46cfc0 1.9, 0x45d4a0 1.5, 0x10003e30 1.3, 0x1000db40 1.3, 0x479040 1.3,
+   0x454cf0 1.2, 0x45a310 1.2, 0x4547b0 1.1, 0x10003da0 1.0): one object at a time with branches, and the
+   lifted floats to match (no exact NEON square root on the Vita), so NEON gains ≤ 0.1 ms each 🔶.
+   In order (owner, the same night):
+   a. **The « other » draws' number** (the lever): name their call sites (a counter per caller on the PC;
+      lead: the weather's first set 0x454500, the grid pass 0x4547b0), then batch them as sprites_draw
+      does, or cull the ones outside the view where they are made; measured on the PC, then the console.
+   b. d3d_draw's per-draw cost: item 6 (the draw bench first, the owner's yes before the game).
+   c. The ~1 % native routines in NEON or simplified, only where a batch of four exists.
 1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6

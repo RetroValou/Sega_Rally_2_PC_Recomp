@@ -1985,3 +1985,9 @@ test.) **Race 4's heavy frames are made by the « other » flow: 278 of 364 draw
 outside the view and 23 % with no fragment.** The sprites 0x454cf0 draw a pass in one call, so these are
 other draws: the weather's first set and the grid pass (0x454500, 0x4547b0, race 4 only in the probe) are
 the lead 🔶, to be named per call site before anything is changed.
+
+**Race 4, own time over all of it (run145, steps 16 739-22 946)** ✅: the lifted routines left are almost free
+(0x427940 0.7 %, MGInput 0x10008630 0.6 %, 0x4036e0 0.5 %; 0x4287f0's 35 % is the gate's C with the bench's
+harness); the native ones: d3d_draw 8.6 %, then ~1 % each (0x46cfc0 1.9, 0x45d4a0 1.5, 0x10003e30 1.3,
+0x1000db40 1.3, 0x479040 1.3, 0x454cf0 1.2, 0x45a310 1.2, 0x4547b0 1.1, 0x10003da0 1.0). The lever left in
+race 4 is the number of « other » draws, then d3d_draw's per-draw cost (TODO item 1).

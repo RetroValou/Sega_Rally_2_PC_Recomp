@@ -75,7 +75,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   slow frames (performance-facts §4z19): ~90 % are in race 4, mostly its game step (~6 ms instead of 3,
   then two steps a frame while it catches up), then its heaviest draws. Hot probe run145 + the PC's
   per-flow count: race 4's heavy frames are 278 « other » draws of 364 (outside the scene's pass), a
-  quarter wholly outside the view (§4z19); next: name their call sites (lead: 0x454500, 0x4547b0).
+  quarter wholly outside the view (§4z19). No lifted routine left worth a Game HLE in race 4 (the heaviest
+  0.7 %); next (TODO item 1a): name the « other » draws' call sites, then batch or cull them.
 
 
 ## On the card (2026-11-30 night)
