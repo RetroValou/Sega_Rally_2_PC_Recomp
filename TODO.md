@@ -57,7 +57,10 @@ fog stays the game's; the podium is left aside unless asked.
         performance-facts §4o). **To measure first** (PC, champ10_1): how often vd_changed and vd_list
         count, i.e. whether the list is rebuilt or reordered mid-course; an index that no longer names the
         same entry would hide the wrong object. If only at section or course changes, that is the « cut ».
-     2. **The course's sections and nodes** (+0xf8 0x10003da0 in the section walks 0x47b8b0 / 0x47bb00,
+     2. **Measured 2026-11-30 night: whole sections are hidden 0.02-0.13 a frame** (PC, traces/so_*,
+        performance-facts §4z18): a hidden test at the sections gains nothing; what is left is their cost on
+        core 0, not to be guessed (a console hot probe first). The plan as it was:
+        **The course's sections and nodes** (+0xf8 0x10003da0 in the section walks 0x47b8b0 / 0x47bb00,
         then 0x47c050's nodes; docs/game/hle/exe/course.md): 114 / 129. A hidden section skips all its
         nodes. Course draws are most of the frozen draws and most of what vis_box / vis_occ found.
      3. **The single 0x10003e30 tests** (~200 a frame: crowd 0x456f90, billboards 0x45a4e0, stands,

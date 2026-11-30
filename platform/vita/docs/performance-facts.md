@@ -1915,3 +1915,19 @@ traces/vita_card_2026-11-30/run143_A4_vdx0, run144_V4_vdx1; traces equal over ev
 −0.43 ms a frame, all in the draw phase (where 0x452570 runs); the gate unchanged, so core 2's job
 reading the list costs core 0 nothing measurable through the shared memory (it read a snapshot of the
 same size before). More than the 0.2-0.4 ms expected. A4 equals A3 (11.49): the build is the same.
+
+**Site 2 measured first (2026-11-30 night, PC): whole sections are almost never hidden** ✅. A study option
+(sec_occ_study, not kept; its patch: study/sec_occ_study.patch) tested each section the game's sphere test
+keeps (exe 0x47b8b0, 0x47bb00) against vis_occ's published depth (80 x 60, a course draw's world x vp of the
+same frame; the bounding cube, 2 texels and 6 % of w of margin). build/linux_vd, wx_c2=0, traces/so_*:
+
+| run | sections kept a frame | across the eye | wholly hidden |
+|---|--:|--:|--:|
+| champ10_1 100 % | 10.5 | 5.6 | 0.02 a frame (422 of 239 007) |
+| arcade 100 % | 8.7 | 3.2 | 0.03 (444 of 125 449) |
+| champ10_1 Enhanced 150 % | 18.6 | 7.2 | 0.13 (2 976 of 424 089) |
+
+(47, 13 and 227 landed off the screen by that matrix: the projection holds.) The sections are large
+and the camera is in or next to half of them, and the coarse depth hides what is small and far: a hidden
+test at the section level gains nothing. At the draw level vis_occ finds 2 (100 %) to 6.6 (150 %) hidden
+meshes a frame on the PC, 1.6 on the console (run141).

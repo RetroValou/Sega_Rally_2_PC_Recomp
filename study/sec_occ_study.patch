@@ -1,0 +1,199 @@
+diff --git a/src/dx6/d3d/occ.c b/src/dx6/d3d/occ.c
+index 9bb6cae..b534234 100644
+--- a/src/dx6/d3d/occ.c
++++ b/src/dx6/d3d/occ.c
+@@ -64,6 +64,8 @@ typedef struct {
+     uint32_t nvp;
+     uint32_t n, nw, frame, epoch;
+     uint32_t all, cand;                         /* the frame's draws as the limit counts them, and its candidates */
++    float cm[16];                               /* sec_occ_study: a course draw's world x vp, the clip folded */
++    int has_cm;
+ } oc_snap;
+ static struct {
+     int asked, px, tris, area;
+@@ -90,6 +92,14 @@ static struct {
+     uint64_t s_outv, s_stale, s_cpu, s_jobs, s_late, s_tested, s_hidden, s_used, s_tris, s_ns, s_verts, s_small, s_ns_v, s_ns_r, s_ns_t;
+ } oc;
+ 
++/* sec_occ_study's (below oc_run) */
++static struct {
++    int on;
++    float zp[2][OC_H][OC_W], Mp[2][16];
++    int pub;                                    /* 2 | the buffer published (release by core 2), 0 none */
++    uint64_t tested, hidden, behind, off, none, nhid_frame, frames;
++} ocs;
++
+ static int oc_init(void)
+ {
+     if (oc.asked)
+@@ -99,6 +109,7 @@ static int oc_init(void)
+         return 0;
+     oc.px = hal_option("vis_occ_px", 1);
+     oc.tris = hal_option("vis_occ_tris", 1500);
++    ocs.on = hal_option("sec_occ_study", 0) != 0;
+     oc.area = hal_option("vis_occ_area", 64);
+     oc.s = calloc(2, sizeof *oc.s);
+     oc.sl = calloc((size_t)cl.b_n * OC_K, sizeof *oc.sl);
+@@ -312,6 +323,81 @@ static uint64_t oc_cpu_ns(void)                 /* the PC: core 2's own time (ll
+ #define oc_cpu_ns() 0
+ #endif
+ 
++/* ---- sec_occ_study (2026-11-30, TODO item 0 site 2; option, 0 by default, a measure only): of the
++ * course's sections the game's sphere test keeps (exe 0x47b8b0, 0x47bb00), how many lie wholly behind the
++ * opaque scenery in the last published depth (the job of a frame or two before): their bounding cube's
++ * corners through a course draw's world x vp of that same frame, the rectangle grown by 2 texels, its
++ * nearest w brought 6 % nearer. Nothing is culled. */
++
++static void oc_fold(const float *w, const float *c, float *o)
++{
++    float M[16];
++    mul(w, cl.vp, M);
++    const float hx = 0.5f * c[2], hy = 0.5f * c[3], cx = c[0] + hx, cy = c[1] - hy;
++    for (int k = 0; k < 4; k++) {
++        const float *r = M + 4 * k;
++        o[4 * k] = (r[0] - cx * r[3]) / hx, o[4 * k + 1] = (r[1] - cy * r[3]) / hy;
++        o[4 * k + 2] = r[2], o[4 * k + 3] = r[3];
++    }
++}
++
++/* core 0: a course draw of this frame (skip.c's course job), its world and clip volume */
++static void oc_study_course(const float *w, const float *c)
++{
++    if (!ocs.on || !oc.s)
++        return;
++    oc_snap *s = &oc.s[oc.fill];
++    if (s->has_cm || !(c[2] > 0.0f) || !(c[3] > 0.0f))
++        return;
++    cl_vp();
++    oc_fold(w, c, s->cm);
++    s->has_cm = 1;
++}
++
++/* core 0: the section whose centre (x, y, z) and radius are at guest centre_va, kept by the game's test */
++int d3d_sec_occ_study(uint32_t centre_va)
++{
++    if (!ocs.on)
++        return 0;
++    const int p = __atomic_load_n(&ocs.pub, __ATOMIC_ACQUIRE);
++    if (!p) {
++        ocs.none++;
++        return 0;
++    }
++    const float (*zb)[OC_W] = ocs.zp[p & 1];
++    const float *M = ocs.Mp[p & 1];
++    float c[4];
++    memcpy(c, (const void *)hle_ptr(centre_va), 16);
++    ocs.tested++;
++    float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f, wn = 1e30f;
++    for (int k = 0; k < 8; k++) {
++        const float q[3] = {c[0] + (k & 1 ? c[3] : -c[3]), c[1] + (k & 2 ? c[3] : -c[3]), c[2] + (k & 4 ? c[3] : -c[3])};
++        float o[3];
++        if (!oc_proj(M, q, o)) {
++            ocs.behind++;
++            return 0;
++        }
++        x0 = o[0] < x0 ? o[0] : x0, x1 = o[0] > x1 ? o[0] : x1;
++        y0 = o[1] < y0 ? o[1] : y0, y1 = o[1] > y1 ? o[1] : y1;
++        wn = o[2] < wn ? o[2] : wn;
++    }
++    if (x1 < 0.0f || y1 < 0.0f || x0 > (float)OC_W || y0 > (float)OC_H) {
++        ocs.off++;                              /* off the screen by this projection (the game's test kept it) */
++        return 0;
++    }
++    const float g = 2.0f;
++    const int ix0 = (int)(x0 - g), ix1 = (int)(x1 + g), iy0 = (int)(y0 - g), iy1 = (int)(y1 + g);
++    if (x0 - g < 0.0f || y0 - g < 0.0f || ix1 >= OC_W || iy1 >= OC_H)
++        return 0;
++    const float iwl = 1.0f / (0.94f * wn);
++    for (int y = iy0; y <= iy1; y++)
++        for (int x = ix0; x <= ix1; x++)
++            if (!(zb[y][x] > iwl))
++                return 0;
++    ocs.hidden++, ocs.nhid_frame++;
++    return 1;
++}
++
+ static void oc_run(void *arg)
+ {
+     const oc_snap *s = (const oc_snap *)arg;
+@@ -544,6 +630,11 @@ static void oc_run(void *arg)
+     oc.s_ns_t += te - tt;
+     oc.s_ns += te - t0;
+     oc.s_cpu += oc_cpu_ns() - c0;
++    if (ocs.on && s->has_cm) {
++        const int k = (__atomic_load_n(&ocs.pub, __ATOMIC_ACQUIRE) & 1) ^ 1;
++        memcpy(ocs.zp[k], oc.zb, sizeof oc.zb), memcpy(ocs.Mp[k], s->cm, sizeof s->cm);
++        __atomic_store_n(&ocs.pub, 2 | k, __ATOMIC_RELEASE);
++    }
+     __atomic_store_n(&oc.ready, s->frame, __ATOMIC_RELEASE);
+     __atomic_store_n(&oc.busy, 0, __ATOMIC_RELEASE);
+ }
+@@ -564,6 +655,16 @@ static void oc_frame(void)
+     } else if (s->n)
+         oc.s_late++;
+     oc.s[oc.fill].n = oc.s[oc.fill].nw = oc.s[oc.fill].nvp = 0;
++    oc.s[oc.fill].has_cm = 0;
++    if (ocs.on) {
++        ocs.frames++;
++        if (ocs.frames % 600 == 0)
++            fprintf(stderr, "[cull] sec_occ_study: %llu frames, %llu sections kept by the game's test and tested, %llu hidden "
++                    "(%.2f a frame), %llu across the eye, %llu off the screen by the course's matrix, %llu with no depth\n",
++                    (unsigned long long)ocs.frames, (unsigned long long)ocs.tested, (unsigned long long)ocs.hidden,
++                    (double)ocs.hidden / (double)ocs.frames, (unsigned long long)ocs.behind, (unsigned long long)ocs.off,
++                    (unsigned long long)ocs.none);
++    }
+     oc.vpgen = 0;
+     oc.frame++;
+     if (oc.frame % 600 == 0)
+diff --git a/src/dx6/d3d/skip.c b/src/dx6/d3d/skip.c
+index cfc4ff2..4f7cc73 100644
+--- a/src/dx6/d3d/skip.c
++++ b/src/dx6/d3d/skip.c
+@@ -452,6 +452,7 @@ int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
+         if (k + 1 < n)
+             cl_prefetch(d[k + 1].id);
+         cl_count();
++        oc_study_course(cr.h.world, cr.h.vp + 4);
+         if (cl_skip(c->id, cr.h.world, cr.h.vp + 4, &(cl_mesh){c->verts, c->idx, c->nv, c->ni, c->stride, c->prim,
+                                                               (uint8_t)cl_opaque(cr.st[si]), 0}))
+             continue;                           /* outside the view or past the draw limit (d3d/cull.c): its fade's
+diff --git a/src/hle/exe/course.c b/src/hle/exe/course.c
+index d5bc75f..74878b7 100644
+--- a/src/hle/exe/course.c
++++ b/src/hle/exe/course.c
+@@ -1141,6 +1141,9 @@ static int hle_47b8b0(void)
+         hle_flags_test(g_eax);
+         if (!g_eax)
+             goto next;
++#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
++        d3d_sec_occ_study(g_esi);
++#endif
+         /* its distance less its radius (a floor when inside it) */
+         g_eax = S + 0x1C;
+         rf_push(g_eax);
+diff --git a/src/hle/exe/secwalk.c b/src/hle/exe/secwalk.c
+index 127ef7f..90d332f 100644
+--- a/src/hle/exe/secwalk.c
++++ b/src/hle/exe/secwalk.c
+@@ -167,6 +167,9 @@ static inline __attribute__((always_inline)) void sw_walk_body(wf_regs *r)
+ #endif
+         if (!r->eax)
+             goto children;
++#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
++        d3d_sec_occ_study(S + 0x18);
++#endif
+         /* d = its distance less the radius (0 inside), kept in the section's slot */
+         wf_push(r, 0x5530E8u);
+         wf_native(r, hle_46b7a0);
+diff --git a/src/hle/gfx_native.h b/src/hle/gfx_native.h
+index ae51369..e39c52e 100644
+--- a/src/hle/gfx_native.h
++++ b/src/hle/gfx_native.h
+@@ -106,6 +106,7 @@ float d3d_far_factor_max(void);
+  * their sphere test (exe 0x47b8b0, 0x47bb00): MGameGL's 0x10003da0 then takes its far by draw_far */
+ int d3d_far_on(void);
+ extern int d3d_sections_test;
++int d3d_sec_occ_study(uint32_t centre_va);     /* src/dx6/d3d/occ.c: a measure (option sec_occ_study) */
+ float d3d_course_lod_k(void);           /* src/dx6/d3d.c: course_lod and lod_far as set */
+ float d3d_car_lod_k(void);
+ /* src/dx6/d3d.c: the n 32-byte vertices at verts were recoloured (exe

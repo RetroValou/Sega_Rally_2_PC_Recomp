@@ -72,9 +72,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   its fades, 8 % else). Frames without a fade in snow, Riviera and the podium were +0.1 to +0.5 ms since
   4a: placement 🔶 (the layout not regenerated: memory « Vita code layout »).
 - **Next** (TODO.md item 0, owner 2026-11-30): the game's sphere tests replaced by core 2's verdicts,
-  trusted. Site 1a done (vis_direct, PC); next 1b (hidden and the limit in the scene list's verdict), then
-  site 2 (the course's sections and nodes), site 3 (the single 0x10003e30 tests), then one package with
-  each site switchable for the console against A3 (run142). Then the code layout, 4d, the effects' RNG off
+  trusted. Site 1a done and measured (vis_direct, console −0.43 ms). Site 2 measured on the PC: whole
+  sections hidden 0.02-0.13 a frame, no gain from a hidden test there (performance-facts §4z18); what
+  remains of item 0 is a question for the owner (TODO item 0). Then the code layout, 4d, the effects' RNG off
   core 0, the trails in NEON, the code-simplification pass.
 
 ## On the card (2026-11-30)
@@ -118,6 +118,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   - Raising the freeze's generation at every re-fade of a faded mesh: the cache checked everything
     again every frame (876 k times); only a mesh newly faded raises it now.
   - `vis_trust` keyed by the model alone: the car's ground marks moved a frame (keyed by model and x).
+  - (2026-11-30) a hidden test at the course's sections (vis_occ's 80 x 60 depth): 0.02-0.13 sections a
+    frame hidden (traces/so_*); not worth core 2's work.
   - (2026-11-30) core 2 finding the scene list's changes itself (an entry whose x it saw change kept
     visible a while): the marks are rewritten in place by exe 0x4527c0, seen a job late, 10 404 verdicts
     missed on champ10_1. The writer's notice catches each one the frame it happens.
