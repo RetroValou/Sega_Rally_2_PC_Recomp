@@ -21,7 +21,11 @@ fog stays the game's; the podium is left aside unless asked.
    the 1-pixel test on objects (their radii do not bound them) measured and dropped; vis_box, vis_occ and
    the draw limit removed (slower). performance-facts §4z17-§4z18.
 
-1. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
+1. **Race 4's slow frames** (performance-facts §4z19, run144: ~90 % of the frames over 16.67 ms): its game
+   step ~6 ms in 18 000-18 600, 19 500, 20 500-21 000 (then two steps a frame), its draws ~400 at 22 000.
+   First a hot-probe bench (`build_vita.py --diagnostics --fast-inaccuracy --enhanced --hotprobe --bench`,
+   champ10_1) to name the routines there; then the heaviest as Game HLE or off core 0.
+1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6
    and 7 skipped by the owner; done: 0, 1, 2, 4a-4c, and the fades F1-F2):

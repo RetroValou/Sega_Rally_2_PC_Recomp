@@ -1940,3 +1940,24 @@ identical on the six scenarios, 6.3 % of champ10_1's object tests left out, but 
 them by ~1 000 px: a photographer on the road near the camera (arcade s11000) and the lamp posts
 (arcade_v2 s18000) gone. Their callers pass a radius far smaller than the object (a point-like test, the
 model drawn around it), so the sphere's size on the screen says nothing of the object's. Not kept.
+
+## 4z19. Where the slow frames are now (run144, 2026-11-30 night) ✅
+
+run144 (champ10_1, enhanced bench, vis_direct, the culling at d3d_draw off): 23 896 race frames, 484 over
+16.67 ms (2.0 %). **Race 4 (steps 16 495-23 211) holds ~90 % of them**; races 1-3 almost none (race 1's
+start, steps 2 000-2 500: 31). By what dominates the frame (bench.csv, frames without diag):
+
+| kind | frames | mean ms | gate | draw | wait | draws | fades | where |
+|---|--:|--:|--:|--:|--:|--:|--:|---|
+| two game steps in one frame (gate > 8 ms) | 149 | 107.6 (a few 50-100 ms spikes) | 93 / 12 typical | 14.0 | 17 | 254 | 45 | race 4: 18 450-18 560, 20 500-21 000 |
+| one heavy step (gate 4-8 ms) | 115 | 18.0 | 4.4 | 13.0 | 0.0 | 301 | 51 | race 4: 18 000, 19 500 |
+| the draw (core 0) | 219 | 17.5 | 2.9 | 14.0 | 0.0 | 396 | 116 | race 4's end 22 000-22 500 (111), 19 500 (62), race 1's start 2 000 (31) |
+| core 1's wait | 1 | 17.9 | | | 2.5 | | | |
+
+The game's step costs 3.02 ms in races 1-3 (p95 3.18) and 3.45 in race 4 (p95 4.15), but ~6 ms in the
+stretches above (270 sprite items, 150 fades a frame): one late frame makes the game take two steps in
+the next, and the catch-up keeps it there for dozens of frames (86 frames of two steps in race 4, 1 in
+the others). Core 1 is not the bound (render wait 0.03 ms in the draw-bound frames). So the slow frames
+are now mostly **race 4's game step** (its sprites, fades and whatever else runs under 0x470fd0 there),
+then race 4's heaviest draws (~400 draws, 116 fades). Which routines: not known from these counters;
+the hot probe's bench (build_vita.py --hotprobe) on champ10_1 names them (next step).

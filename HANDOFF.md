@@ -72,7 +72,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **Next** (TODO.md, in order): item 0 closed (the sphere tests; what gained and what not:
   performance-facts §4z18); then the code layout regenerated (1), the plan's rest (2: 4d the lit course
   nodes, the effects' own RNG on core 2, the trails in NEON), the code simplified (3). A step back on the
-  slow frames: study/log/2026-11-30.md « Step back ».
+  slow frames (performance-facts §4z19): ~90 % are in race 4, mostly its game step (~6 ms instead of 3,
+  then two steps a frame while it catches up), then its heaviest draws: a hot-probe bench of champ10_1
+  names the routines first.
 
 
 ## On the card (2026-11-30 night)
