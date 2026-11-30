@@ -1323,6 +1323,13 @@ file     = "exe/weather.c"
 why      = "the snow and rain's draw (vtable 0x49d2a0's third method: 0x454500 and 0x454cf0 on the two sets): waits for the update exe 0x453d20 posted to core 2 (wx_c2, owner 2026-11-30), then declines; not a Game HLE routine, not in check builds"
 
 [[outside]]
+key      = "exe_4527c0"
+va       = 0x4527c0
+module   = "exe"
+file     = "exe/visibility.c"
+why      = "a scene list entry (a wheel mark's sphere and quad) about to be rewritten (ecx the entry; the only writer of the entries in a race, gdb watch on champ10_1 2026-12-01): noted for MGameGL's vis_direct, which tests it exactly instead of taking core 2's verdict, then declines; not a Game HLE routine, not in check builds"
+
+[[outside]]
 key      = "exe_453c20"
 va       = 0x453c20
 module   = "exe"

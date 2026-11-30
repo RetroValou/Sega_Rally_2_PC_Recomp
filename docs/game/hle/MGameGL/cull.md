@@ -109,6 +109,33 @@ and traces identical to the fast baselines (traces/vdf_*), gate 1 24/24. The ext
 quads outside the view that 0x46d240 adds to its batch and the GPU clips: the shots show no
 pixel of them.
 
+### Core 2 reads the list, core 0 copies its verdicts (`vis_direct`, 2026-12-01) ✅ PC
+
+Owner (2026-11-30): core 2's verdicts trusted, no per-entry check on core 0. Option `vis_direct`
+(1 by default in fast builds; 0: the comparison above, with `vis_trust`).
+- **What the list is** ✅: the cars' wheel marks, each entry a quad with its own four vertices
+  (+0x10) and its sphere. Measured on champ10_1 (Linux fast build, traces/vd_champ, 16 384 frames):
+  the list replaced 3 times (another address, or shorter), grown at its end in 2 028 frames, never
+  another model at an index; its entries rewritten in place by **exe 0x4527c0** alone (thiscall, ecx
+  the entry: its sphere, +0x14 = 1, its quad's vertices; gdb hardware watch on entry 0 from frame
+  1 000, traces/vd_gdb: every write from 0x4527c0, called by 0x4524f0 from 0x44a8f0 under the
+  wheels' effects 0x449db0) when a car lays a mark over an old one.
+- **Core 2** (`vdx_run`): reads the list where the game keeps it (no snapshot made by core 0), tests
+  each entry as `vd_run` does, and writes the table's word (the model when visible, else 0), the count
+  of entries with a model, whether all had one, and four sampled models.
+- **Core 0** (`vdx_take`, once the job is done and the camera's motion within the growth): one check a
+  frame (the same address, not shorter, every entry with a model, the four models), then the words
+  copied in one block; the entries appended since and those 0x4527c0 rewrote since the job was posted
+  (its `[[outside]]` notice, exe/visibility.c `vis_mark_4527c0`, up to 64 a frame, more: the exact
+  path) are tested exactly. An entry rewritten while core 2 reads it is among those.
+- **Checks** (PC, build/linux_vd, wx_c2=0): `vis_defer_verify` over champ10_1, arcade, arcade_v2,
+  SALU (traces/vdx_ver_*): 0 missed of 290 156, 42 078, 180 155, 297 670 kept by the exact test;
+  12 486, 5 017, 8 934, 783 entries tested as rewritten; the extra entries as before (champ10_1
+  116 322). Without verify (traces/vdx_*): probe, menus, arcade, arcade_v2, SALU, champ10_1 traces
+  and every shot identical to bx_* and to vis_direct=0 on the same build (traces/vdo_*); gate 1 by
+  SALU's trace. Before the notice (the first try: core 2 marking an entry it saw move as visible),
+  10 404 missed on champ10_1: the rewrite is seen a job too late.
+
 PC instructions of the game thread (champ10_1, the Vita's -O2 flags, render thread on,
 generated/study/opt2/vd0 → vd1): 53 470 M → 50 827 M, **−4.9 %**; e30_batch 4 431 M → 44 M,
 e30_defer 1 570 M (the comparison and the table: ~45 instructions an entry), hle_46d240 +31 M

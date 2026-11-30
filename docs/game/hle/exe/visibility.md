@@ -14,6 +14,14 @@ The scene list's entries and objects tested against the view by the 3D device, t
 
 **Gain**: check with the loop in one go (2026-11-05): arcade 12 568 calls, SALU 7 501, 0 differ; GAMEHLE=1 probe, menus, arcade, SALU traces and shots equal, gate 1
 
+## `exe:0x4527c0` — a wheel mark's entry rewritten ([[outside]] notice, fast builds)
+
+**What it is** ✅ (gdb watch, champ10_1, 2026-12-01; MGameGL/cull.md « vis_direct »): thiscall, ecx an
+entry of the scene list; called by 0x4524f0 (from 0x44a8f0, under the wheels' effects 0x449db0) when a
+car lays a mark: the entry's sphere, its +0x14 (1) and its quad's four vertices (at its +0x10) written;
+a path returns 0 and writes nothing. The only writer of the entries during a race. The notice notes ecx
+for MGameGL's `e30_defer` (`sr2_vis_marks`, emptied when core 2's job is posted) and declines.
+
 ## `exe:0x46d240` — the scene list's quads
 
 **Computes** ✅ (the check below; read on the patched exe's lifted code,

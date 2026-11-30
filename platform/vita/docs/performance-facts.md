@@ -1887,3 +1887,22 @@ of 211 differ by 7-141 px. Wrong turns: one mesh's instances (trees) told apart 
 another's verdicts (a whole tree missing in 2 shots): the place check; the far plane's margin on z / w
 kept almost nothing out (1.4 %): in linear w. One run diverged at step 21 022 (the RNG): question #30's
 known flake, not the culling (its other runs equal).
+
+## 4z18. The game's sphere tests replaced by core 2's verdicts, site 1: the scene list (2026-12-01) ✅ PC / ❓ console
+
+Owner after run141-142 (TODO item 0): the verdicts applied where the game tests its spheres, core 2
+trusted, no per-object check on core 0. **Run142 A3 against E3** first: with core 0's path unchanged its
+gate took +0.33 ms when core 2's job grew 1.15 → 4.71 ms a frame: core 2's memory traffic slows core 0
+(shared L2 / bus 🔶). So each new core-2 job is judged by its own ms and by the gate, not only by its
+verdicts.
+
+**Site 1, the scene list** (exe 0x452570 → e30_defer: 2 000 entries on champ10_1, the cars' wheel marks):
+before, core 0 walked every entry each frame (its model and x compared with the snapshot, the snapshot's
+16 bytes copied for core 2's next job, the table word written: ~2 000 entries, ~90 KB of memory a frame,
+0.54-0.96 ms with the tail walk in §4o). Now (`vis_direct`, MGameGL/cull.md): core 2 reads the list
+itself and hands back the table's words; core 0 makes one check a frame, copies 4 x n bytes (8 KB) and
+tests exactly the entries the list gained and those exe 0x4527c0 rewrote (its notice: 0.8 a frame on
+champ10_1, 0.3 on arcade). Core 2's job reads the list (48 KB) where it read the snapshot (40 KB): about
+the same traffic. PC checks: 0 verdicts missed over four scenarios, traces and shots equal (cull.md).
+Console: to measure (the package with `vis_direct` switchable; expected: most of e30_defer's 0.2-0.4 ms of
+core 0 gone 🔶).

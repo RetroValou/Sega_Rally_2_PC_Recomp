@@ -19,7 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-11-30)
+## State (2026-12-01)
 
 | Milestone | State |
 |---|---|
@@ -35,8 +35,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   menus, arcade, arcade_v2, SALU (traces, shots, gate 1) and champ10_1 against the fast baselines
   `traces/cn_*` (or the step before, named in its commit), the special course
   (tests/oracle/scenarios/study/special_shots.txt) for the scenery; Game HLE routines by `GAMEHLE=check`.
-  Last: 2026-11-30, traces/bx_* (fast, vis_box: all six traces and shots equal to ff2_* with wx_c2=0,
-  gate 1 met; with wx_c2=1 the RNG parts where it snows or rains, the runs end at the same frame).
+  Last: 2026-12-01, traces/vdx_* (fast, build/linux_vd, `vis_direct`: all six traces and shots equal to
+  bx_* with wx_c2=0, gate 1 met by SALU's trace; vis_defer_verify 0 missed, traces/vdx_ver_*). Before:
+  2026-11-30, traces/bx_* (vis_box; with wx_c2=1 the RNG parts where it snows or rains).
 - **Build flags**: `--fast-inaccuracy` (speed paths, D14), `--corrected` (the original's bug fixes, on by
   default), `GAMEHLE=1` / `check`; on the Vita `scripts/build_vita.py --release|--diagnostics
   [--enhanced] [--bench] [--fast-inaccuracy]`.
@@ -58,6 +59,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     on the console: performance-facts §4z17), the draw limit
     `draw_limit` / `draw_max` (Enhanced, 250: the farthest frozen meshes left out past it; it replaced
     the adaptive detail, removed), the snow and rain's update on core 2 `wx_c2` (its own RNG);
+  - the scene list (the cars' wheel marks) read by core 2 itself `vis_direct` (2026-12-01): core 0 copies
+    its verdicts and tests only the entries the list gained or exe 0x4527c0 rewrote (its [[outside]]
+    notice), no per-entry compare (MGameGL/cull.md, performance-facts §4z18; console not measured);
   - before them (still on): the freeze and its shortcut `fz_short`, `vis_defer` + `vis_trust`,
     `grid_fast`, `defer_texgen`, `sec_pretest`, `draw_far_scan`, the held sort by 8-byte keys,
     `static_vbo`, the lighting deferred and made by the GPU (`defer_light`, `light_shader=1`).
@@ -66,11 +70,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   12.51 ms, 7.91 %). Left heavy: Riviera's fading frames (17.4 % slow), the podium (Champagn, 50 % in
   its fades, 8 % else). Frames without a fade in snow, Riviera and the podium were +0.1 to +0.5 ms since
   4a: placement 🔶 (the layout not regenerated: memory « Vita code layout »).
-- **Next** (TODO.md, in order): the console's verdict on vis_box, draw_limit and wx_c2 (item 0: the bench
-  package below, one switch at a time), draw_max's default from it, then the hidden draws (a coarse depth
-  buffer on core 2: at Enhanced 150 % 27 % of a heavy race frame's draws are wholly hidden, 66 a frame,
-  performance-facts §4z17); the code layout regenerated, 4d (the lit course nodes), the other effects' RNG off
-  core 0, the trails in NEON; the owner's code-simplification pass.
+- **Next** (TODO.md item 0, owner 2026-11-30): the game's sphere tests replaced by core 2's verdicts,
+  trusted. Site 1a done (vis_direct, PC); next 1b (hidden and the limit in the scene list's verdict), then
+  site 2 (the course's sections and nodes), site 3 (the single 0x10003e30 tests), then one package with
+  each site switchable for the console against A3 (run142). Then the code layout, 4d, the effects' RNG off
+  core 0, the trails in NEON, the code-simplification pass.
 
 ## On the card (2026-11-30)
 
@@ -106,6 +110,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   - Raising the freeze's generation at every re-fade of a faded mesh: the cache checked everything
     again every frame (876 k times); only a mesh newly faded raises it now.
   - `vis_trust` keyed by the model alone: the car's ground marks moved a frame (keyed by model and x).
+  - (2026-12-01) core 2 finding the scene list's changes itself (an entry whose x it saw change kept
+    visible a while): the marks are rewritten in place by exe 0x4527c0, seen a job late, 10 404 verdicts
+    missed on champ10_1. The writer's notice catches each one the frame it happens.
   - The native course queue sent at the item loop's start (the fog's range is set by the items' own
     draws: darker walls), or without each node's lamp choice (the tunnel's lit walls went dark).
   - Baking the static lit meshes' colours (lighting idea A): their inputs equal at the next draw for

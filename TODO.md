@@ -45,7 +45,12 @@ fog stays the game's; the podium is left aside unless asked.
      or rotation jumping past a threshold, the list replaced, a replay restart), and only then the game's
      exact test. Fast-inaccuracy builds only, picture only (rules « Graphics that give up authenticity »).
    - **The three sites, in this order** (run138, draws a frame, mean / slow frames over 16.67 ms):
-     1. **The scene list** (exe 0x452570 -> MGameGL e30_defer, src/hle/MGameGL/cull.c:606, far 75): 44 / 44.
+     1. **The scene list** (exe 0x452570 -> MGameGL e30_defer, far 75): 44 / 44. **1a done (2026-12-01,
+        `vis_direct`, PC only)**: the list is the cars' wheel marks, rewritten in place by exe 0x4527c0 alone;
+        core 2 reads it and hands back the table, core 0 copies it and tests only the entries appended or
+        rewritten (0x4527c0's notice); 0 missed, traces and shots equal (MGameGL/cull.md,
+        performance-facts §4z18). **1b next**: hidden and the limit in core 2's verdict (the depth of
+        occ.c's job; mind core 2's memory traffic). Below, the plan as written before 1a:
         Its sphere verdicts are already core 2's (vis_defer, taken in ~99 % of frames). Add hidden and the
         limit to vd_run's verdict; remove e30_defer's per-entry `same` compare and the vd_moved bound (the
         walk that compares ~2 000 entries, ~90 KB a frame, was 0.54-0.96 ms with the tail walk:

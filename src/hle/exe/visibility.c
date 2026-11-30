@@ -11,6 +11,24 @@
  * indirect call's target looked up once and kept while the modules stay
  * as they are (sr2_modules_gen): the lookup was most of the cost. */
 
+#ifdef SR2_HLE_DIRECT
+/* the scene list's entries rewritten since core 2's last job (vis_direct, MGameGL/cull.c) */
+static sr2_vis_marks vis_marks;
+
+/* exe:0x4527c0 (ecx a scene list entry: a wheel mark's quad), [[outside]] notice, fast builds only: the
+ * entry is about to be rewritten (its sphere, its has word, its quad's four vertices); noted for
+ * e30_defer, which tests it exactly instead of taking core 2's verdict. Declines (the lifted code runs). */
+static int vis_mark_4527c0(void)
+{
+    const uint32_t k = vis_marks.n;
+    if (k < SR2_VIS_MARKS)
+        vis_marks.a[k] = g_ecx;
+    if (k <= SR2_VIS_MARKS)
+        vis_marks.n = k + 1;
+    return 0;
+}
+#endif
+
 static int hle_452af0(void)
 {
     const uint32_t sp = g_esp;
@@ -135,7 +153,7 @@ static int hle_452570(void)
             {
                 HLE_HP_BEGIN("MGameGL", 0x10003E30u);  /* probe builds: the batch's own record (performance-facts §4n) */
                 got = (sr2_hle_e30_defer &&
-                       sr2_hle_e30_defer(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0) ||
+                       sr2_hle_e30_defer(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt, &vis_marks) == 0) ||
                       sr2_hle_e30_batch(MEM32(list + 4), last, MEM32(G_SCENE_VISIBILITY_TABLE), 75.0f, &reached, &cnt) == 0;
                 HLE_HP_END();
             }

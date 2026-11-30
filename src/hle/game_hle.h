@@ -51,6 +51,14 @@
 #define SR2_HLE_WX_EXE(va) 0
 #endif
 
+/* exe 0x4527c0, a scene list entry (a wheel mark) about to be rewritten: noted for MGameGL's vis_direct
+ * (exe/visibility.c vis_mark_4527c0; it declines, not a Game HLE routine, not in check builds) */
+#ifndef SR2_GAME_HLE_CHECK
+#define SR2_HLE_VIS_EXE(va) ((va) == 0x004527C0u)
+#else
+#define SR2_HLE_VIS_EXE(va) 0
+#endif
+
 /* MGameD3D 0x10004129, the texture create's rest after sr2-patcher's scan: in check builds only, the
  * point where the scan's native result is compared with the lifted one (MGameD3D/texscan.c
  * ts_rest_check; it declines, not a Game HLE routine) */
@@ -129,7 +137,7 @@
 
 #if defined(SR2_HLE_MODULE_exe)
 int sr2_hle_exe(uint32_t va);                  /* src/hle/exe_hle.c */
-#define SR2_HLE_HAS(va) (SR2_HLE_LIST(va) || SR2_HLE_BG_EXE(va) || SR2_HLE_TEXT_EXE(va) || SR2_HLE_WX_EXE(va))
+#define SR2_HLE_HAS(va) (SR2_HLE_LIST(va) || SR2_HLE_BG_EXE(va) || SR2_HLE_TEXT_EXE(va) || SR2_HLE_WX_EXE(va) || SR2_HLE_VIS_EXE(va))
 #define SR2_HLE_RUN(va) sr2_hle_exe(va)
 #elif defined(SR2_HLE_MODULE_MGameGL)
 int sr2_hle_MGameGL(uint32_t va);              /* src/hle/MGameGL_hle.c, linked into the module */

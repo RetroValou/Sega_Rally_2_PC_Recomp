@@ -457,6 +457,8 @@ static int vd_have;                             /* a job posted for the current 
 static float vd_prevM[16];
 static int vd_prev;
 static uint64_t vd_frames, vd_used, vd_late, vd_moved, vd_other, vd_list, vd_view, vd_none, vd_changed, vd_miss, vd_extra, vd_vis;
+static uint64_t vdx_frames, vdx_cut, vdx_new, vdx_marked;   /* vis_direct's, below */
+static int vdx_on(void);
 
 static int vd_on(void)
 {
@@ -597,13 +599,187 @@ static void vd_report(void)
             (unsigned long long)vd_frames, (unsigned long long)vd_used, (unsigned long long)vd_late,
             (unsigned long long)vd_moved, (unsigned long long)vd_none, (unsigned long long)vd_view,
             (unsigned long long)vd_other, (unsigned long long)vd_list, (unsigned long long)vd_changed);
+    if (vdx_on())
+        fprintf(stderr, "; vis_direct: %llu frames, %llu cuts, %llu entries tested as new, %llu as rewritten",
+                (unsigned long long)vdx_frames, (unsigned long long)vdx_cut, (unsigned long long)vdx_new,
+                (unsigned long long)vdx_marked);
     if (vd_verify())
         fprintf(stderr, "; verify: %llu kept by the exact test, %llu missed, %llu extra",
                 (unsigned long long)vd_vis, (unsigned long long)vd_miss, (unsigned long long)vd_extra);
     fprintf(stderr, "\n");
 }
 
-static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count)
+/* vis_direct (2026-12-01, TODO item 0; fast builds, 1 by default; owner 2026-11-30: « faire confiance au
+ * verdict du core 2 sans faire de vérif hormis en changement brutal de caméra »). The list is the cars' wheel
+ * marks (2 000 entries on champ10_1, each a quad with its own vertices); measured on the PC over champ10_1
+ * (traces/vd_champ, 16 384 frames): replaced 3 times (its address, or shorter), grown at its end in 2 028
+ * frames, never another model at an index, and its entries rewritten in place by exe 0x4527c0 alone (gdb
+ * watch, traces/vd_gdb) when a car lays a new mark over an old one. So: core 2 reads the list where the game
+ * keeps it (no snapshot copied by core 0) and hands back the table's words (the model when visible, else 0);
+ * core 0 copies them in one block, tests exactly the entries appended since the job and those 0x4527c0
+ * rewrote (its notice, exe/visibility.c: the marks), and checks the list once a frame: the same address, not
+ * shorter, every entry with a model when core 2 read it, four of its models sampled. An entry rewritten
+ * while core 2 reads it is among the marks. Picture only (analysis/exe/visibility_logic.md). */
+static struct {
+    uint32_t cap;
+    uint32_t *out;                              /* out: the table's words, [0, n) */
+    uint32_t cnt;                               /* out: entries with a model in [0, n) */
+    uint32_t smp[4];                            /* out: the models at the sampled indices */
+    int all_has;                                /* out: every entry of [0, n) had a model */
+} vdx;
+
+static int vdx_on(void)
+{
+    static int v = -1;
+    if (v < 0) {
+        v = hal_option("vis_direct", 1) != 0;
+        if (v)
+            fprintf(stderr, "[hle] MGameGL: core 2 reads the scene list and its verdicts are copied as they are (vis_direct)\n");
+    }
+    return v;
+}
+
+static inline uint32_t vdx_si(uint32_t n, int k)
+{
+    return k == 0 ? 0 : k == 3 ? n - 1 : (uint32_t)((uint64_t)n * (uint32_t)k / 3u);
+}
+
+/* core 2: the list read where the game keeps it, each entry tested with its grown radius */
+static void vdx_run(void *unused)
+{
+    (void)unused;
+    const e30_consts *K = &vd.K;
+    float mabs = 0, tabs = 0, slope = 0;
+    for (int k = 0; k < 12; k++)
+        if ((k & 3) != 3 && vd_abs(K->M[k]) > mabs)
+            mabs = vd_abs(K->M[k]);
+    for (int k = 12; k < 15; k++)
+        if (vd_abs(K->M[k]) > tabs)
+            tabs = vd_abs(K->M[k]);
+    const float sl[8] = { K->ax1, K->bx1, K->ax0, K->bx0, K->ay1, K->by1, K->ay0, K->by0 };
+    for (int k = 0; k < 8; k++)
+        if (vd_abs(sl[k]) > slope)
+            slope = vd_abs(sl[k]);
+    const uint32_t n = vd.n, ents = vd.ents;
+    int got = 0, all = 1;
+    uint32_t cnt = 0;
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t p = ents + 0x18u * i;
+        if (i + 16 < n) {
+            __builtin_prefetch((const void *)ADDR(p + 0x18u * 16));
+            __builtin_prefetch((const void *)ADDR(p + 0x18u * 16 + 20));
+        }
+        uint32_t w[6];
+        memcpy(w, (const void *)ADDR(p), sizeof w);  /* torn by 0x4527c0 at worst: that entry is among the marks */
+        if (!w[5]) {
+            all = 0;
+            vdx.out[i] = 0;
+            continue;
+        }
+        cnt++;
+        float c[4];
+        memcpy(c, w, 16);
+        float v[3];
+        for (int k = 0; k < 3; k++)
+            v[k] = c[0] * K->M[k] + c[1] * K->M[4 + k] + c[2] * K->M[8 + k] + K->M[12 + k];
+        const float len = sqrtf(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+        const float eps = 1e-5f * ((vd_abs(c[0]) + vd_abs(c[1]) + vd_abs(c[2])) * mabs + tabs + (len + vd_abs(c[3])) * (1.0f + slope));
+        const float g = vd.a + vd.b * len + eps;
+        int r;
+        const int vis = e30_one(K, c[0], c[1], c[2], c[3] + g, &r) != 0 || c[3] != c[3];
+        got |= r;
+        vdx.out[i] = vis ? w[4] : 0;
+    }
+    for (int k = 0; k < 4; k++)
+        vdx.smp[k] = n ? MEM32(ents + 0x18u * vdx_si(n, k) + 0x10) : 0;
+    vdx.cnt = cnt, vdx.all_has = all;
+    vd.reached = got;
+    __atomic_store_n(&vd.done, 1, __ATOMIC_RELEASE);
+}
+
+static int vdx_grow(uint32_t last)
+{
+    if (last <= vdx.cap)
+        return 0;
+    const uint32_t cap = last + last / 2 + 64;
+    uint32_t *o = realloc(vdx.out, cap * sizeof *o);
+    if (!o)
+        return -1;
+    vdx.out = o, vdx.cap = cap;
+    return 0;
+}
+
+/* core 0, the job of the frame before done (vd.done) and the camera's motion within its growth (use) */
+static int vdx_take(const e30_consts *K, uint32_t ents, uint32_t last, uint32_t t0, int use, const sr2_vis_marks *mk,
+                    uint32_t *np, int *gotp)
+{
+    vdx_frames++;
+    if (!use)
+        return -1;
+    const uint32_t m = vd.n;
+    int cut = vd.ents != ents || last < m || !vdx.all_has || mk->n > SR2_VIS_MARKS;
+    for (int k = 0; k < 4 && !cut && m; k++)
+        cut = MEM32(ents + 0x18u * vdx_si(m, k) + 0x10) != vdx.smp[k];
+    if (cut) {
+        vdx_cut++;
+        return -1;
+    }
+    memcpy((void *)ADDR(t0), vdx.out, 4u * m);
+    uint32_t n = vdx.cnt;
+    int got = vd.reached;
+    for (uint32_t j = 0; j < mk->n; j++) {     /* rewritten by 0x4527c0 since the job: tested now */
+        const uint32_t d = mk->a[j] - ents, i = d / 0x18u;
+        if (d % 0x18u || i >= m)
+            continue;                           /* not an entry of [0, m): an appended one is tested below */
+        int dup = 0;
+        for (uint32_t k = 0; k < j && !dup; k++)
+            dup = mk->a[k] == mk->a[j];
+        if (dup)
+            continue;
+        const uint32_t p = mk->a[j];
+        n--;                                    /* core 2 counted it (all_has) */
+        vdx_marked++;
+        if (!MEM32(p + 0x14)) {
+            MEM32(t0 + 4u * i) = vdx.out[i];    /* the lifted loop leaves an entry without a model as it was */
+            continue;
+        }
+        n++;
+        int r;
+        const int v = e30_one(K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r) != 0;
+        got |= r;
+        MEM32(t0 + 4u * i) = v ? MEM32(p + 0x10) : 0;
+    }
+    if (vd_verify())                            /* the PC's proof: the exact verdict of every entry */
+        for (uint32_t i = 0; i < m; i++) {
+            const uint32_t p = ents + 0x18u * i;
+            if (!MEM32(p + 0x14))
+                continue;
+            int r;
+            const int x = e30_one(K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r) != 0;
+            const uint32_t t = MEM32(t0 + 4u * i);
+            const int v = t != 0;
+            vd_vis += x, vd_miss += x && !v, vd_extra += v && !x;
+            static int told;
+            if ((t && t != MEM32(p + 0x10)) || (x && !v))
+                if (told++ < 16)
+                    fprintf(stderr, "[hle] vis_direct: entry %u of %u %s\n", i, m, x && !v ? "missed" : "holds another model");
+        }
+    for (uint32_t i = m; i < last; i++) {      /* appended since the job: tested now */
+        const uint32_t p = ents + 0x18u * i;
+        if (!MEM32(p + 0x14))
+            continue;
+        n++, vdx_new++;
+        int r;
+        const int v = e30_one(K, hle_f32(p), hle_f32(p + 4), hle_f32(p + 8), hle_f32(p + 0xc), &r) != 0;
+        got |= r;
+        MEM32(t0 + 4u * i) = v ? MEM32(p + 0x10) : 0;
+    }
+    *np = n, *gotp = got;
+    return 0;
+}
+
+static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count,
+                     sr2_vis_marks *marks)
 {
     if (!vd_on() || e30_forced() || !last)
         return -1;
@@ -636,7 +812,28 @@ static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int 
     else
         vd_view++;
     if (vd_have && (vd.n != last || vd.ents != ents))
-        vd_list++;                              /* used all the same: each entry is compared with the snapshot */
+        vd_list++;                              /* vis_direct=0: used all the same, each entry compared with the snapshot */
+    if (vdx_on()) {
+        uint32_t n = 0;
+        int got = 0;
+        const int took = vdx_take(&K, ents, last, t0, use, marks, &n, &got) == 0;
+        if (vdx_grow(last) < 0) {
+            vd_have = 0;
+            return took ? (vd_used++, *reached = got, *count = n, 0) : -1;
+        }
+        const float bmin = 1e-4f, amin = 1e-3f * (far > 0 ? far : 1.0f);
+        vd.K = K, vd.n = last, vd.ents = ents;
+        vd.b = moved_ok ? (2.0f * bn > bmin ? 2.0f * bn : bmin) : bmin;
+        vd.a = moved_ok ? (2.0f * cn > amin ? 2.0f * cn : amin) : amin;
+        __atomic_store_n(&vd.done, 0, __ATOMIC_RELAXED);
+        marks->n = 0;                           /* what 0x4527c0 writes from now on is after core 2's read may begin */
+        vd_have = hal_aux_post(vdx_run, NULL) == 0;
+        if (!took)
+            return -1;
+        vd_used++;
+        *reached = got, *count = n;
+        return 0;
+    }
     if (last > vd_cap) {
         const uint32_t cap = last + last / 2 + 64;
         vd_ent *e = realloc(vd.e, cap * sizeof *e);

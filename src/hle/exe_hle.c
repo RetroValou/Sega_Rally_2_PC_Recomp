@@ -73,6 +73,9 @@ static const hle_entry hle_table[] = {
     {0x0047ECD0u, text_47ecd0, sub_0047ECD0},  /* [[outside]]: a text field is open (exe/textentry.c) */
     {0x00454310u, wx_join_454310, sub_00454310},   /* [[outside]]: the weather's update joined (exe/weather.c) */
     {0x00453C20u, wx_join_453c20, sub_00453C20},
+#ifdef SR2_HLE_DIRECT
+    {0x004527C0u, vis_mark_4527c0, sub_004527C0},  /* [[outside]]: a scene list entry rewritten (exe/visibility.c) */
+#endif
 #endif
     {0x0046B660u, hle_46b660, sub_0046B660},
     {0x0046B730u, hle_46b730, sub_0046B730},

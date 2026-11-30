@@ -39,8 +39,15 @@ extern int (*sr2_hle_e30_verdict)(uint32_t p, float far, int *reached);
 extern int (*sr2_hle_e30_batch)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
 /* the same, from the verdicts core 2 made a frame early (D14, fast builds only:
  * MGameGL/cull.c « The deferred verdicts », option vis_defer); -1: not usable
- * this frame (nothing written), e30_batch then */
-extern int (*sr2_hle_e30_defer)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count);
+ * this frame (nothing written), e30_batch then. marks: the entries exe 0x4527c0
+ * rewrote (its ecx) since the last job was posted, emptied when one is posted */
+#define SR2_VIS_MARKS 64
+typedef struct {
+    uint32_t n;                                 /* > SR2_VIS_MARKS: more than a[] holds */
+    uint32_t a[SR2_VIS_MARKS];
+} sr2_vis_marks;
+extern int (*sr2_hle_e30_defer)(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count,
+                                sr2_vis_marks *marks);
 /* MGameGL's device methods 0x1000fa80, 0x10003da0, 0x10003970, 0x10003990, 0x1000f1d0,
  * 0x1000f160, 0x1000f250 and 0x10003a80, run natively for exe 0x454cf0 (MGameGL/device.c):
  * va the method, sp its return slot; 1 done, 0 not one of them */

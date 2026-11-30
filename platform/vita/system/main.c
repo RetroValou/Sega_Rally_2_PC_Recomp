@@ -106,6 +106,7 @@ static void options_template(void)
           "# fade_lit_step=1    0: the lit faded meshes faded again at every frame (1: every 1/16 of the fade)\n"
           "# fz_short=1         0: the frozen scenery's checks made at every draw\n"
           "# vis_trust=1        0: the scene list's visibility verdicts not kept for an unmoved model\n"
+          "# vis_direct=1       0: the scene list copied and compared entry by entry on the game's core (vis_trust's way)\n"
           "# grid_fast=1        0: the sprites' grid pass through the game's arithmetic protocol\n"
           "# sec_pretest=1      0: no depth pre-test of the course's sections\n"
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
