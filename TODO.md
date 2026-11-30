@@ -15,14 +15,10 @@ The rules of the work: the owner's goal is no frame over 16.67 ms; the console's
 only (memory); batch several changes before a console run; nothing that adds a frame of latency; the
 fog stays the game's; the podium is left aside unless asked.
 
-0. **The console's verdict on the three points of 2026-11-30** (owner; HANDOFF « On the card »): the
-   enhanced diagnostics bench on champ10_1 with options.txt's switches one at a time (vis_box, wx_c2,
-   draw_limit/draw_max), then draw_max's default set from those runs (250 today, from run130's
-   draws before the box test: performance-facts §4z17). Next on the same line: the hidden draws
-   (occstat: 16 % of the opaque 3D draws wholly behind other geometry, ~0.2 ms of d3d_draw a frame):
-   a coarse depth buffer of the course's frozen geometry made on core 2 a frame early, each frozen
-   box tested against it with the camera's motion as margin; and the course nodes' box tested at the
-   take (exe 0x47c050, before their lamps' choice: what the lamps' off bits then become, first).
+0. **The console's verdict on the culling on core 2** (2026-11-30, performance-facts §4z17): the new
+   package, A (vis_box=0 vis_occ=0 draw_limit=0 wx_c2=0) against E (the defaults), then each switch; then
+   draw_max's default (250 today) and vis_occ's margins from them. Left: the course nodes' boxes at the
+   take (exe 0x47c050, before their lamps' choice) to spare the game's own chain, not only d3d's.
 1. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6

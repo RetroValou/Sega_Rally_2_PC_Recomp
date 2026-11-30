@@ -1870,3 +1870,20 @@ geometry (rasterised, no fragment kept) — race frames of 200 draws or more **6
 the podium 4 %. At cullstat's ~19 us a draw, ~1.0 ms (200-250) to ~1.6 ms (250-300) of d3d_draw a
 heavy frame on the console 🔶, the render thread's share on top. What a test made a frame early with a
 margin would keep of it: not measured.
+
+**The console's runs of c83f214** (2026-11-30, sr2_diag_enh 1df00b53, champ10_1, enhanced 150 %;
+traces/vita_card_2026-11-30/run133-137): A all off 11.32 ms, 3.2 % over 16.67 ms; E all on 11.57, 3.7 %;
+B vis_box 11.63, 4.0 % (traces equal to A: exact; 36 draws a frame left out, core 1 9.64 → 8.59 ms, core 0's
+draw phase 7.56 → 7.87 ms); C wx_c2 within the noise (10.50 against 10.44 before the RNG parts, 12.29
+against 12.27 after); D vis_box + draw_limit 250 11.72, 4.1 % (10 more draws out, core 1 8.31 ms). **The
+box tested on core 0 cost ~1.7 us a frozen draw, more than core 1 gained**: everything moved to core 2.
+
+**The verdicts on core 2** (PC, build/linux_cull, the study scenario champ_occ_shots: 211 shots;
+traces/oq5_*): core 0 reads a table and notes the draw; core 2's job (80 x 60 depth of the opaque frozen
+draws, the boxes, the limit) 0.06 ms a frame without vis_occ, 0.51 ms with it (PC, its own thread
+time; 3 900 triangles a job). 100 %, vis_box: 4.4 % of the frozen draws left out (the exact test on
+core 0: 8.9 %), every shot equal. Enhanced 150 %, all on: 148 590 draws hidden over the run, 4 shots
+of 211 differ by 7-141 px. Wrong turns: one mesh's instances (trees) told apart by rank only took one
+another's verdicts (a whole tree missing in 2 shots): the place check; the far plane's margin on z / w
+kept almost nothing out (1.4 %): in linear w. One run diverged at step 21 022 (the RNG): question #30's
+known flake, not the culling (its other runs equal).

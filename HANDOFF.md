@@ -51,8 +51,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     16384 (4c, platform/gl/gfx_gl/static.c);
   - the colour fades blended by the GPU `fade_gpu` (F1: both colour sets in the vertex, t in the state),
     the lit faded copies refaded every 1/16 of t `fade_lit_step`, the faded course nodes native (F2);
-  - the frozen meshes' boxes `vis_box` (2026-11-30, src/dx6/d3d/cull.c: each frozen mesh's box made at
-    its freeze, a draw wholly outside the clip volume not sent; exact: shots equal), the draw limit
+  - the frozen meshes' boxes `vis_box` and the hidden ones `vis_occ` (2026-11-30, src/dx6/d3d/cull.c,
+    occ.c: each frozen mesh's box made at its freeze; core 2 judges each noted draw a frame early, with a
+    margin for its motion: outside the view, behind an 80 x 60 depth of the opaque frozen draws, past the
+    draw limit; core 0 reads the verdict; the first version, exact on core 0, cost more than it saved
+    on the console: performance-facts §4z17), the draw limit
     `draw_limit` / `draw_max` (Enhanced, 250: the farthest frozen meshes left out past it; it replaced
     the adaptive detail, removed), the snow and rain's update on core 2 `wx_c2` (its own RNG);
   - before them (still on): the freeze and its shortcut `fz_short`, `vis_defer` + `vis_trust`,
@@ -72,7 +75,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 ## On the card (2026-11-30)
 
 - `ux0:sr2.vpk` c2fba053: the release, fast-inaccuracy (F1 + F2; the options.txt template lists the draw chain's switches).
-- To install: `build/vita_pkg/sr2_diag_enh.vpk` 1df00b53 (2026-11-30, c83f214: vis_box / draw_limit / wx_c2), the enhanced diagnostics bench, champ10_1 by itself;
+- Run on the card 2026-11-30: `sr2_diag_enh.vpk` 1df00b53 (c83f214), runs 133-137 (A, E, B, C, D:
+  traces/vita_card_2026-11-30). Next package: the verdicts on core 2 (vis_occ), A against E again.
+- Before: `build/vita_pkg/sr2_diag_enh.vpk` 1df00b53 (2026-11-30, c83f214: vis_box / draw_limit / wx_c2), the enhanced diagnostics bench, champ10_1 by itself;
   the A/B runs' options.txt lines: study/log/2026-11-30.md « The console's runs ».
 - Before it, `ux0:sr2_diag_enh.vpk` e272d745: the enhanced diagnostics bench (c8fb320), champ10_1 in
   `ux0:data/sr2/port/bench/`; options.txt: scene_cache, course_native, course_vbo 1, course_kb 16384

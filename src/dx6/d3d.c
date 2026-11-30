@@ -1428,7 +1428,8 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     if (j->fz_mode == 1)                        /* newly frozen: its box (d3d/cull.c) */
         cl_note(j->fz_id, j->fz_v, nv, stride, pos);
     else if ((j->fz_mode == 2 || j->fz_mode == 4 || j->fz_mode == 5) && pos == 0x2 && !sk_capturing &&
-             cl_skip(j->fz_id, j->world, j->clip)) {
+             cl_skip(j->fz_id, j->world, j->clip, &(cl_mesh){j->fz_v, j->has_idx ? idx : 0, (uint16_t)nv, (uint16_t)j->ni,
+                     (uint8_t)stride, (uint8_t)prim, (uint8_t)cl_opaque(j->s_core), 0})) {
         /* not drawn (outside the view, or past the draw limit): a copy whose colours were due (4, 5: its
          * colour generation taken by fz_decide) gets them at its next draw */
         if ((j->fz_mode == 4 || j->fz_mode == 5) && fz_cur_e)

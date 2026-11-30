@@ -450,7 +450,8 @@ int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
     for (int k = 0; k < n; k++) {
         const d3d_kept *c = &d[k];
         cl_count();
-        if (cl_skip(c->id, cr.h.world, cr.h.vp + 4))
+        if (cl_skip(c->id, cr.h.world, cr.h.vp + 4, &(cl_mesh){c->verts, c->idx, c->nv, c->ni, c->stride, c->prim,
+                                                              (uint8_t)cl_opaque(cr.st[si]), 0}))
             continue;                           /* outside the view or past the draw limit (d3d/cull.c): its fade's
                                                    colour generation left, sent with its next draw */
         cr_draw *o = &cr.d[cr.h.n++];
@@ -599,7 +600,12 @@ int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)
         WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), cl_count();
         WORK_ADD(WK_DRAW_VERTS, c->nv);
         const uint32_t pos = c->fvf & 0xe;
-        if (pos == 0x2 && cl_skip(c->id, world, j->clip)) {
+        if (pos != ds_pos) {                    /* the same state for every draw of the item: made once */
+            draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
+            ds_pos = pos;
+        }
+        if (pos == 0x2 && cl_skip(c->id, world, j->clip, &(cl_mesh){c->verts, c->idx, c->nv, c->ni, c->stride, c->prim,
+                                                                    (uint8_t)cl_opaque((const uint8_t *)&ds_), 0})) {
             target_drawn();
             continue;                           /* outside the view or past the draw limit (d3d/cull.c) */
         }
@@ -611,10 +617,6 @@ int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)
             j->light = dl.gen;
         }
         memcpy(j->world, world, sizeof world);
-        if (pos != ds_pos) {                    /* the same state for every draw of the item: made once */
-            draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
-            ds_pos = pos;
-        }
         memcpy(j->s_core, &ds_, DS_CORE);
         j->fz_mode = 2, j->fz_id = c->id, j->fz_v = c->verts, j->fz_i = c->idx, j->fz_epoch = fz_epoch;
         j->fz_fade = c->fade;
