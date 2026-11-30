@@ -108,10 +108,6 @@ static void step(void)                  /* ecx = [esi]; call 0x470fd0 */
 }
 
 int sr2_harness_clock_skip(uint32_t n) __attribute__((weak));   /* platform/common/harness.c: lockstep */
-extern int d3d_adapt_on;                /* src/dx6/d3d.c: the adaptive draw distance */
-extern uint32_t d3d_idle_us;
-extern uint32_t d3d_catchup_n;          /* src/dx6/d3d/detail.c: the catch-up steps, for its log */
-uint64_t hal_now_us(void);
 
 static uint32_t clock_read(void)        /* ecx = esi; call 0x4287a0 */
 {
@@ -187,11 +183,8 @@ int sr2_gate_run(void)
                     g_edi--;
                     f_test(g_eax);
                     if (g_eax) {
-                        const uint64_t c0 = d3d_adapt_on ? hal_now_us() : 0;
                         step();
                         MEM32(GATE_NETBEHIND) = 0;
-                        if (c0)
-                            d3d_idle_us += (uint32_t)(hal_now_us() - c0), d3d_catchup_n++;
                     }
                     for (;;) {
                         f_cmp(g_edi, 1);
@@ -220,15 +213,8 @@ int sr2_gate_run(void)
                         g_edi--;
                         f_inc(g_ebx);
                         g_ebx++;
-                        /* (2026-11-27, owner: « after the GO it stays at 80 % with room to spare ») the
-                         * catch-up steps are not the frame's work for the adaptive detail: in real time
-                         * one more race step pushed a frame past 16.67 ms, lowered at once, and the
-                         * window never came back under 14.5 ms; a lockstep bench never runs them */
-                        const uint64_t c0 = d3d_adapt_on ? hal_now_us() : 0;
                         icall(MEM32(g_edx + 8));    /* the input read for the extra step */
                         step();
-                        if (c0)
-                            d3d_idle_us += (uint32_t)(hal_now_us() - c0), d3d_catchup_n++;
                     }
                 }
             }
@@ -248,7 +234,6 @@ int sr2_gate_run(void)
         g_eax -= g_edi;
         f_cmp(g_eax, g_ecx);
         if (!(smooth ? (uint64_t)g_eax + debt > g_ecx : g_eax > g_ecx)) {
-            const uint64_t w0 = d3d_adapt_on ? hal_now_us() : 0;
             do {
                 g_eax = clock_read();
                 const uint32_t l = MEM32(g_esi + 0x1C);
@@ -262,8 +247,6 @@ int sr2_gate_run(void)
                 if (!smooth && g_eax < g_edx && g_edx - g_eax > 1 && MEM32(g_esi + 0x28) && sr2_harness_clock_skip)
                     (void)sr2_harness_clock_skip(g_edx - g_eax);
             } while (smooth ? (uint64_t)g_eax + debt <= g_edx : g_eax <= g_edx);
-            if (w0)                     /* the wait is not the frame's work */
-                d3d_idle_us += (uint32_t)(hal_now_us() - w0);
         }
     }
 end:

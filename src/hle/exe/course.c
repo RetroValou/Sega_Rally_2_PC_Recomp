@@ -688,7 +688,7 @@ static int hle_47bdb0(void)
          * sections at depth 10, all of them at 40; course.md « The walk's depth »). The pushed
          * argument only: the slot keeps the game's v */
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
-        const float k = d3d_far_on() ? d3d_far_factor_max() : 1.0f;   /* as set: not the adaptive one */
+        const float k = d3d_far_on() ? d3d_far_factor_max() : 1.0f;   /* as set */
 #else
         const float k = 1.0f;
 #endif
@@ -964,8 +964,8 @@ static uint32_t course_zone_mask_wide(uint32_t k, uint32_t point, uint32_t mask)
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
     if (!d3d_far_on() || k >= 64)
         return mask;
-    /* the zones by draw_far as set, not the adaptive factor (2026-11-26: under it whole zones came and
-     * went with the pressure); [0x54de3c] holds the game's limit times the adaptive factor */
+    /* the zones by draw_far as set; [0x54de3c] holds the game's limit times the sphere tests' factor
+     * (both draw_far's since the adaptive detail's removal, 2026-11-30) */
     const double fa = (double)d3d_far_factor(), f = (double)d3d_far_factor_max();
     const double game = fa > 0.0 ? (double)hle_f32(0x54DE3Cu) / fa : (double)hle_f32(0x54DE3Cu);
     const double extra = f > 1.0 ? game * (f - 1.0) : 0.0;
@@ -1018,7 +1018,7 @@ static double course_lod_scale(void)
         pct = pct < 1 ? 1 : pct;
         fprintf(stderr, "[hle] the course's detailed sections up to %d %% of the game's distance (course_lod)\n", pct);
     }
-    return (double)d3d_course_lod_k();         /* course_lod's, or the adaptive detail's (d3d.c) */
+    return (double)d3d_course_lod_k();         /* course_lod's (d3d.c) */
 #else
     return 1.0;
 #endif

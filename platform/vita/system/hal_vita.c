@@ -25,7 +25,7 @@ uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-
 #include "gfx_gl.h"
 #include "prof.h"
 #include "vita.h"
-int d3d_detail_now(float now[4], float set[4], float *pressure, float *load);   /* src/dx6/d3d/detail.c */
+int d3d_cull_now(uint32_t *max, float *cut, int *limit);   /* src/dx6/d3d/cull.c */
 
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
 static unsigned pad_hidden;             /* buttons kept from the game (the screenshot's START+SELECT) */
@@ -500,22 +500,26 @@ static void mem_report(void)
             f[2] / 1048576.0, vglMemTotal(VGL_MEM_PHYCONT) / 1048576.0, low[0] / 1048576.0, low[1] / 1048576.0, low[2] / 1048576.0);
 }
 
-/* options.txt log=1 (owner, 2026-11-27): the four distances the game draws with now, in % of the
- * game's, over the picture (the adaptive detail moves course_lod, draw_far and lod_far; view_far is
- * as set), with the pressure. Each line: the value now / as set. */
+/* options.txt log=1 (owner, 2026-11-27; the adaptive detail's distances until 2026-11-30): the draw
+ * limit now over the picture (src/dx6/d3d/cull.c): on or off, draw_max, and the depth past which the
+ * farthest frozen meshes are left out (none: the frame held under draw_max) */
 static void detail_overlay(void)
 {
     static int on = -1;
     if (on < 0)
         on = sr2_vita_option("log", 0) != 0;
-    float now[4], set[4], p, load;
-    if (!on || !d3d_detail_now(now, set, &p, &load))
+    uint32_t max;
+    float cut;
+    int limit;
+    if (!on || !d3d_cull_now(&max, &cut, &limit))
         return;
-    char text[224];
-    snprintf(text, sizeof text,
-             "core 0     %3.0f %%\npressure   %.2f\ncourse_lod %3.0f %% / %.0f\ndraw_far   %3.0f %% / %.0f\nlod_far    %3.0f %% / %.0f\nview_far   %3.0f %% / %.0f",
-             (double)load, (double)p, (double)now[0], (double)set[0], (double)now[1], (double)set[1], (double)now[2], (double)set[2],
-             (double)now[3], (double)set[3]);
+    char text[160];
+    if (!limit)
+        snprintf(text, sizeof text, "draw limit off");
+    else if (cut < 1e9f)
+        snprintf(text, sizeof text, "draw limit %u\ncut at depth %.0f", (unsigned)max, (double)cut);
+    else
+        snprintf(text, sizeof text, "draw limit %u\nno cut", (unsigned)max);
     void sr2_ui_overlay(const char *text);      /* screens/ui.cpp */
     sr2_ui_overlay(text);
 }
@@ -676,11 +680,6 @@ void gl_host_tex_aniso(int on)
         cw[0] = on ? cw[0] | 2u << 10 : cw[0] & ~(2u << 10);
 }
 
-uint64_t hal_now_us(void)
-{
-    return sceKernelGetSystemTimeWide();
-}
-
 /* the draw bench's clock (study/vita_drawbench): sceKernelGetProcessTimeLow, the cheapest read
  * (388 ns, performance-facts.md §1; µs steps), its 32 bits carried over; one thread's */
 uint64_t hal_bench_ns(void)
@@ -691,18 +690,6 @@ uint64_t hal_bench_ns(void)
         high++;
     last = t;
     return (((uint64_t)high << 32) | t) * 1000u;
-}
-
-/* the thread's run time (SceKernelThreadInfo.runClocks, µs of the system clock 🔶: the adaptive
- * detail checks it against the wall clock and falls back when it runs faster) */
-uint64_t hal_thread_cpu_us(void)
-{
-    SceKernelThreadInfo info;
-    memset(&info, 0, sizeof info);
-    info.size = sizeof info;
-    if (sceKernelGetThreadInfo(sceKernelGetThreadId(), &info) < 0)
-        return 0;
-    return (uint64_t)info.runClocks;
 }
 
 int hal_option(const char *name, int def)

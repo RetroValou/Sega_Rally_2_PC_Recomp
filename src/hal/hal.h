@@ -38,11 +38,6 @@ const char *hal_pad_name(int i);
 /* a switch of the platform's (the Vita: ux0:data/sr2/port/options.txt `name=0|1`;
  * Linux: the environment's SR2_OPT_<NAME>, upper case), or def */
 int hal_option(const char *name, int def);
-/* a monotonic clock in microseconds (the adaptive draw distance, src/dx6/d3d.c) */
-uint64_t hal_now_us(void);
-/* the calling thread's own CPU time in microseconds, its blocked waits out (the adaptive detail,
- * src/dx6/d3d/detail.c: core 0's load as the console's meter shows it); 0 where unknown */
-uint64_t hal_thread_cpu_us(void);
 /* a cheap monotonic clock in ns (the draw bench's: study/vita_drawbench; the PS Vita's in
  * microsteps of 1 us) */
 uint64_t hal_bench_ns(void);
@@ -245,11 +240,6 @@ void hal_gfx_on_list_end(void (*fn)(void));
  * draws on a thread of its own is a frame late otherwise): before a
  * screenshot */
 void hal_gfx_sync(void);
-/* the render side's times so far, in µs (2026-11-23, the adaptive detail): *wait the game's thread
- * waiting for the render thread, *busy the render thread carrying out lists less the present (the
- * swap: the GPU's and the display's wait), *present that present; without a render thread, *present
- * is the game's thread's present and the others stay 0 */
-void hal_gfx_times(uint64_t *wait, uint64_t *busy, uint64_t *present);
 /* the drawing programs a former start made, made now ahead of their first
  * draw (once; src/dx6 calls it at a loading picture, where the game waits) */
 void hal_gfx_prewarm(void);
@@ -259,10 +249,11 @@ int hal_gfx_direct(void);
 
 /* ---- the auxiliary worker (rules.md « Game HLE off core 0 »: core 2 on the
  * PS Vita, a thread of its own elsewhere): fn(arg) carried out off the game's
- * thread, one job at a time. 0: posted; -1: the worker is still on the last
- * job (or there is none), nothing posted. The caller learns that its job is
- * finished from its own data (fn's last write, with release order); the game's
- * thread never waits for it. */
+ * thread, the jobs in the order posted (a ring of 8). 0: posted; -1: the ring
+ * is full (or there is no worker), nothing posted. The caller learns that its
+ * job is finished from its own data (fn's last write, with release order); the
+ * game's thread waits for it only where it reads what the job writes (the
+ * weather's update: src/hle/exe/weather.c). */
 int hal_aux_post(void (*fn)(void *arg), void *arg);
 
 #endif

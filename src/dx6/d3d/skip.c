@@ -246,7 +246,7 @@ int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint3
     viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
     for (uint32_t k = 0; k < r->n; k++) {
         const sk_draw *d = &r->d[k];
-        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;   /* ad_draws: the adaptive detail's (detail.c) */
+        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), cl_count();
         WORK_ADD(WK_DRAW_VERTS, d->nv);
         const uint32_t pos = d->fvf & 0xe;
         j->prim = d->prim, j->fvf = d->fvf, j->nv = d->nv, j->ni = d->ni, j->stride = d->stride, j->pos = pos;
@@ -449,6 +449,10 @@ int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
     }
     for (int k = 0; k < n; k++) {
         const d3d_kept *c = &d[k];
+        cl_count();
+        if (cl_skip(c->id, cr.h.world, cr.h.vp + 4))
+            continue;                           /* outside the view or past the draw limit (d3d/cull.c): its fade's
+                                                   colour generation left, sent with its next draw */
         cr_draw *o = &cr.d[cr.h.n++];
         o->fz_v = c->verts, o->fz_i = c->idx, o->fvf = c->fvf, o->vb_ib = c->vb + c->ib;
         o->nv = c->nv, o->ni = c->ni, o->fz_id = c->id, o->st = (uint16_t)si;
@@ -461,7 +465,7 @@ int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
             e->cgen = *fade_gen(c->verts, c->vb, 0, 0);
             fd_stat.sent++;
         }
-        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;
+        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG();
         WORK_ADD(WK_DRAW_VERTS, c->nv);
         WORK_ADD(WK_DRAW_FROZEN, 1);
         fz_stat.frozen_b += c->vb + c->ib;
@@ -592,9 +596,13 @@ int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)
     uint32_t ds_pos = 0xFFFFFFFFu;
     for (int k = 0; k < n; k++) {
         const d3d_kept *c = &d[k];
-        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), ad_draws++;
+        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG(), cl_count();
         WORK_ADD(WK_DRAW_VERTS, c->nv);
         const uint32_t pos = c->fvf & 0xe;
+        if (pos == 0x2 && cl_skip(c->id, world, j->clip)) {
+            target_drawn();
+            continue;                           /* outside the view or past the draw limit (d3d/cull.c) */
+        }
         j->prim = c->prim, j->fvf = c->fvf, j->nv = c->nv, j->ni = c->ni, j->stride = c->stride, j->pos = pos;
         j->has_idx = c->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
         j->gen = NULL, j->light = 0, j->lights.n = 0;

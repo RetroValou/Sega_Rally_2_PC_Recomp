@@ -24,8 +24,8 @@ const sr2_gfx_opt sr2_gfx_opts[SR2_GFX_N] = {
     {"mipmaps", "Mipmaps", 2, 0, 2, 1, ""},
     {"mip_bias", "Mipmap sharpness", -15, -30, 0, 5, ""},
     {"aniso", "Anisotropic filtering", 1, 0, 1, 1, ""},
-    {"draw_adapt", "Adaptive detail (60 fps)", 0, 0, 1, 1, ""},   /* off by default (owner, 2026-11-27) */
-    {"draw_min", "Adaptive detail's minimum", 80, 50, 100, 5, "%"},
+    {"draw_limit", "Limit the objects drawn", 1, 0, 1, 1, ""},   /* owner, 2026-11-30 (src/dx6/d3d/cull.c) */
+    {"draw_max", "Objects drawn at most", 250, 100, 600, 10, ""},
 };
 
 int sr2_gfx_enhanced = 1;               /* the default: Enhanced (owner) */

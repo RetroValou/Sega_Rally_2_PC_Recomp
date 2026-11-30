@@ -26,8 +26,8 @@ game's distances. Measured over champ10_1 at 1280x720 (a temporary print, traces
 (+0x226c) 100, the lateral +0x22f0 30, zoom 1; the sections' sphere test (+0xf8, MGameGL
 0x10003da0) against MGameGL's far [BASE+0x128e4] 160 to 240 by course; the fog's end 120.7 in most
 races (86 to 288 by course and moment). So the detail buckets were dropped at 100, inside the fog's
-reach. With draw_far not 100: 0x47b170 multiplies `[0x54de3c]` by draw_far's factor (the adaptive
-one: 0x47b170 runs every frame) after storing it; the walks compare every detail bucket with
+reach. With draw_far not 100: 0x47b170 multiplies `[0x54de3c]` by draw_far's factor (0x47b170 runs
+every frame; the adaptive detail moved that factor until its removal, 2026-11-30) after storing it; the walks compare every detail bucket with
 `[0x54e2bc]` times that factor (course.c `course_detail_limit`, mask `COURSE_DETAIL_FAR`); the section walks 0x47b8b0 and 0x47bb00 set `d3d_sections_test` around their +0xf8, and
 0x10003da0's native code then compares with MGameGL's far times the same factor (the cars' calls of
 the same test keep the game's far).
@@ -170,7 +170,7 @@ not only fogged). draw_far scaled every distance but not this count of sections.
 champ10_1's Riviera (steps 18000-19700, draw_far 1000, a temporary count, traces/rivs1000*): of the
 59 sections of the zone, 21-32 were reached at depth 10, some within 120 units missing (behind or
 beside the camera in those frames: the shots there did not change), all 58-59 at depth 40. Since:
-with draw_far not 100 the pushed depth is `ceil(v × draw_far's factor)` (the adaptive one), the
+with draw_far not 100 the pushed depth is `ceil(v × draw_far's factor)` (the adaptive one until 2026-11-30), the
 slot keeps the game's v (course.c hle_47bdb0). The fog stays the game's (the other half of what the
 owner saw: what is drawn past its end is the fog's colour).
 

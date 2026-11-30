@@ -1830,3 +1830,34 @@ frames (run127's): race 1 13.01 ms 2.8 % (F1 14.63 10.5 %, before 14.60 21.0 %),
 a frame (23); race 2 11.22 0.4 % (11.82 4.6 %, 12.39 13.4 %); snow 12.75 (13.17); Riviera 14.74 17.4 %
 (14.99 22.7 %, 14.82 19.0 %); the podium 17.25 50.0 % (17.91 56.0 %). Frames without a fade as F1's.
 Kept on by default.
+
+## 4z17. The frozen meshes' boxes, the draw limit, the snow on core 2 (2026-11-30) ✅ PC / ❓ console
+
+Owner's three points of 2026-11-30 (src/dx6/d3d/cull.c, src/hle/exe/weather.c; the adaptive detail
+of §4z3-§4z4 removed the same day).
+
+**What was there.** The owner's PC measurements of 2026-11-29 (traces/cullstat4, occstat1): in the
+frames of 200 draws or more, 50.7 of 246.7 draws entirely outside the clip volume (47.1 by a side
+plane), most of them frozen (the frozen class: 13-24 % outside, mostly past the far plane); by flow
+over champ10_1: the course's nodes 9.2 %, the buckets 9.4 %, outside the scene pass 12.2 % (the
+podium's 42 062 of 217 728). Hidden by other geometry (GL occlusion queries): 16.1 % of the opaque 3D
+draws, 3.6 % of all draws, ~0.22 ms of d3d_draw a frame.
+
+**vis_box** (exact, every fast build): each frozen mesh's box made at its freeze, tested at every
+later draw (d3d_draw, the scenery cache, the course's job) against the six planes of the render's
+clip volume. PC, build/linux_cull (FAST=1 GAMEHLE=1), wx_c2=0: probe, menus, arcade, arcade_v2, SALU,
+champ10_1 traces **and every shot** equal to ff2_* (traces/bx_*_nowx, bx_probe2, bx_menus2, bx_arcade,
+bx_salu); gate 1 by SALU's equal trace. champ10_1: 1 956 941 frozen draws tested, **176 612 outside
+(9.0 %, 7.7 a frame)**, none drawn. Console: to measure (cl_out column).
+
+**draw_limit / draw_max** (picture only, Enhanced): the default 250 from run130 (fade_f2, champ10_1,
+the draws column counted before the box test): race frames over 250 draws 43.1 %, holding 884 of the
+1 050 slow frames (8.8 % slow against 1.2 % under 250); a cap of 300 would hold 61 %, 200 99 % but
+cut 68 % of the frames. PC at draw_max 150 (a stress, not 100 %'s distances): 122 191 draws left out
+over 22 800 frames, a cut in 19 842; s3000 differs from ff2 by 196 pixels (far scenery). The console
+decides the default (TODO.md item 0).
+
+**wx_c2** (snow and rain, RNG changed): champ10_1's trace parts at step 11 552, the RNG only (its
+cars equal there); every scenario ends at the same frame; 8 192 updates, 4 waited for at a read, 0 run
+on core 0. arcade and arcade_v2 part likewise (their weather). Gain on core 0 🔶: exe 0x453d20's two
+kernels, ~0.08 ms own a frame in run41's probe where it snows or rains.

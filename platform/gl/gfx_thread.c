@@ -106,13 +106,6 @@ static void *put(int op, size_t size)
 }
 
 /* ---- the render thread ---- */
-static uint64_t present_us, busy_us;            /* hal_gfx_times: the render thread's (or the present's) */
-static inline uint64_t mono_us(void)
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000u + (uint64_t)t.tv_nsec / 1000u;
-}
 
 static void carry_out(const cmdlist *l)
 {
@@ -176,9 +169,7 @@ static void carry_out(const cmdlist *l)
                 if (fault)
                     sleep(7);
             }
-            const uint64_t p0 = mono_us();
             gfxgl_present();
-            present_us += mono_us() - p0;
             break;
         }
         case OP_JOB: {
@@ -205,9 +196,7 @@ static void *render_thread(void *arg)
         pthread_mutex_unlock(&lock);
         PROF_BEGIN(t_busy);
         WORK_R_T0(t_rbusy);                     /* bench.csv's r_busy_ns (work.h) */
-        const uint64_t b0 = mono_us(), pr0 = present_us;
         carry_out(&lists[k]);
-        busy_us += (mono_us() - b0) - (present_us - pr0);
         if (list_end)
             list_end();                         /* before the game's thread may write the list again */
         WORK_R_NS(WR_BUSY_NS, t_rbusy);
@@ -414,17 +403,10 @@ void hal_gfx_write(const uint8_t *rgba)
         put(OP_WRITE, 0);
 }
 
-void hal_gfx_times(uint64_t *wait, uint64_t *busy, uint64_t *present)
-{
-    *wait = sr2_render_wait_us, *busy = busy_us, *present = present_us;
-}
-
 void hal_gfx_present(void)
 {
     if (!use_thread() || on_render) {
-        const uint64_t p0 = mono_us();
         gfxgl_present();
-        present_us += mono_us() - p0;
         return;
     }
     put(OP_PRESENT, 0);

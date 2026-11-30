@@ -69,20 +69,12 @@ enum {
     WK_MEM_SMALL,       /* memcpy / memmove calls of 64 bytes or less, every thread (the Vita's fastmem.c) */
     WK_MEM_BIG,         /* the larger ones */
     WK_MEMCMP,          /* memcmp calls */
-    /* the adaptive detail's frame (src/dx6/d3d/detail.c far_adapt, 2026-11-27 owner: « the slow
-     * frames and the way up and down »), set at the present; 0 when it is off */
-    WK_AD_CORE0_US,     /* core 0's work as the adaptive detail measures it (us) */
-    WK_AD_WIN_US,       /* its window's 90th percentile (us; 0 under 8 frames) */
-    WK_AD_P,            /* the pressure, x1000 */
-    WK_AD_COURSE,       /* course_lod now, % x10 */
-    WK_AD_FAR,          /* draw_far now, % x10 */
-    WK_AD_CAR,          /* lod_far now, % x10 */
-    WK_AD_ACT,          /* what it did: 0 nothing, 1 a late frame lowered, 2 the window lowered, 3 up near the
-                           overload, 4 up, 5 a load (full detail), 6 the draws' brake (adapt_draws),
-                           7 a late frame left alone (new meshes frozen in it, adapt_fz_late),
-                           8 a slow frame or window left as the game's own (its draws not past draws_ok, adapt_geo) */
-    WK_AD_EASE,         /* 1 a setting moving up, 2 down, 3 both */
-    WK_AD_BUDGET,       /* the draws' budget the brake judges with (adapt_draws; 0 off or not yet) */
+    /* the frozen meshes' boxes and the draw limit (src/dx6/d3d/cull.c, 2026-11-30; the adaptive
+     * detail's nine columns until then) */
+    WK_CL_OUT,          /* frozen draws not drawn: their box outside the view (vis_box) */
+    WK_CL_DROP,         /* frozen draws not drawn: past the draw limit's cut (draw_limit) */
+    WK_CL_DRAWS,        /* the frame's draws as the limit counts them (set at the present) */
+    WK_CL_CUT,          /* the cut's depth x10 for the next frame (0: none) */
     /* the draws by the scene's flow that made them (src/hle/exe/scene.c's tags, as SCENETAG's) */
     WK_DR_COURSE,       /* exe 0x46cfc0's items: the course's nodes */
     WK_DR_SCENE,        /* the sorted items and the buckets (0x47b610, 0x47b7a0): the scenery, the cars */
@@ -115,7 +107,7 @@ enum {
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
                  "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns,fz_hash_ns,divs,mem_small,mem_big,memcmps," \
-                 "ad_core0_us,ad_win_us,ad_p,ad_course,ad_far,ad_car,ad_act,ad_ease,ad_budget,dr_course,dr_scene,dr_other,fz_held," \
+                 "cl_out,cl_drop,cl_draws,cl_cut,dr_course,dr_scene,dr_other,fz_held," \
                  "sk_tried,sk_sent,sk_refused,sk_kept," \
                  "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 

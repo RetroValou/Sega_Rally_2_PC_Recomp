@@ -38,3 +38,20 @@ section that ran (eax/ecx/edx of the device's +0x98, or of the last item of sect
 of the last 0x46b6f0, st6/st7 (or st7) zero, the flags of the final `add esp, 0x20`.
 
 The kernels (2026-11-13, readable layer): `src/game/weather.c` `weather_drift` (section 2, on `drift_particle`) and `weather_fall` (section 3, on `falling_particle`); the shim keeps section 1 (lifted calls), the device's +0x90/+0x98 and the machine's side (the last item's frames, xmm0-2 its position after the move, before a raise).
+
+## The update on core 2 (`wx_c2`, fast builds; owner, 2026-11-30)
+
+Who reads the two sets ✅ (read on the patched exe, 2026-11-30): the object's vtable 0x49d2a0 holds
+three methods, 0x453c20 (the scalar deleting destructor: 0x453c40, then the pool's free 0x470d00 on
+[0x5098c4] when bit 0 of its argument is set), 0x453d20 (this update) and 0x454310 (the draw: for
+the views, 0x454500 on the first set and 0x454cf0, itself a Game HLE routine, on the second). So in
+fast builds (`wx_c2`, 1 by default, never in check builds) the two kernels run on the auxiliary
+worker (core 2 on the PS Vita): the shim makes section 1, calls the device's +0x90 and +0x98 back to
+back (the push and pop around the first set: the kernel touches no device state), posts the kernels
+and returns. The drifting set draws from a generator of its own (the same LCG, its own state), so
+the game's RNG at 0x4cdc20 is no longer advanced by the snow: the later draws of the logic differ
+from the target's (accepted by the owner in fast builds; `wx_c2=0` gives the target's sequence
+back). Core 0 waits for the job at the next update, at 0x454310 and at 0x453c20 ([[outside]]
+notices of analysis/hle/registry.toml: they wait, then decline). What the target leaves of the last
+item (eax/ecx/edx, xmm0-2, the stack words below esp, [0x5085dc]) is made from the item before the
+move, not after it: the callers do not read it (0x470ff0's task loop).

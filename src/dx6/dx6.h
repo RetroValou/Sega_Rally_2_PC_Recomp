@@ -76,13 +76,10 @@ struct hal_light;                       /* src/hal/hal.h */
 void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int blurred);
 void d3d_static_hint(uint32_t v0, uint32_t v1, uint32_t i0, uint32_t i1);
 float d3d_far_factor(void);
-float d3d_far_factor_max(void);       /* draw_far as set, not adapted: the section walk's depth */
-float d3d_course_lod_k(void);           /* src/dx6/d3d.c: the adaptive detail's factors now */
+float d3d_far_factor_max(void);       /* draw_far as set: the section walk's depth */
+float d3d_course_lod_k(void);           /* src/dx6/d3d.c: course_lod and lod_far as set */
 float d3d_car_lod_k(void);
-int d3d_detail_now(float now[4], float set[4], float *pressure, float *load);   /* the four distances in %: the overlay */
-extern int d3d_adapt_on;               /* the adaptive draw distance (d3d.c): what is not work is */
-extern uint32_t d3d_idle_us;            /* added to d3d_idle_us */
-extern uint32_t d3d_catchup_n;          /* the gate's catch-up steps (their time in d3d_idle_us) */
+int d3d_cull_now(uint32_t *max, float *cut, int *limit);   /* the draw limit now (d3d/cull.c): the overlay */
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
                     int (*to_gpu)(const void *snap, struct hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct);

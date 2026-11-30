@@ -76,23 +76,16 @@ Classic keeps the plain ones. A choice that changes the antialiasing starts the 
 again once (vitaGL's context is made with it). The measuring builds (--diagnostics, --bench) do
 not ask: they keep their build's defaults. The fog is the game's in every mode (owner, 2026-11-20: a fade tied to draw_far was tried and
 removed, it made the fog thicker than the game's).
-**The adaptive detail** (owner, 2026-11-20; `draw_adapt`, off by default since 2026-11-27 evening (owner: the distances at 150 %, the slow frames looked for first), on in Enhanced before, and `draw_min`, 80 % by
-default, the floor of all three, both in « Enhanced options »): one pressure, moved by core 0's work
-alone (owner, 2026-11-27; present to present, the gate's 60 Hz wait, the bench harness's own and the
-wait for the render thread taken off) judged on a window: the 90th percentile of the frames since the
-last change (30 at most): up, +0.05 and 0.05 more a ms past 15.5 ms, at most 0.2, when it passed
-15.5 ms over 10 frames or more (one slow frame in ten moves nothing); down, -0.05, when it is under
-14.5 ms over 8 frames; options.txt `adapt_rate` r, 2 by default since 2026-11-21 (owner: faster
-changes), multiplies the lowering's notches by r; the settings then move to their new values a little
-every frame (owner: the sky and the scenery smooth, a movement every frame): 1/32 of what is left a
-frame coming back (`adapt_ease`), 1/8 going down (`adapt_ease_down`); the scene list's deferred
-verdicts keep the previous frame's distance (one frame late, within 2 %); a frame of core 0 over 16.67 ms lowers at once; the pressure an
-overload left is remembered 10 s, coming back past it needs 120 frames under 13.5 ms; a distance going under the game's own (100 %) only when the window (30 frames) holds 5 frames over 16.67 ms of core 0 (`adapt_below`, owner 2026-11-27), a slow frame or window lowering the detail only when its draws pass by 10 % those of the calm frames (under 13.5 ms; `adapt_geo`; owner 2026-11-27: the race's core 0 works 11-14 ms at any detail, its spikes are the game's own), the way up judged on the window's mean, core 0 judged on its CPU time (owner, 2026-11-27: `adapt_cpu`, 1; the wall clock counted its blocked waits as work, the pressure held at 1), the detail coming back only while core 0 stays under 90 % of a frame (`adapt_up_pct`) and on the way up all three back to 100 % of the game's together (pressure 1-0.85), then all on to their values, the course the fastest (it reaches its value at 0.45, the scenery at 0.2, the cars at 0), the way back up braked by the draws a frame holds (owner, 2026-11-27: `adapt_draws`, 1; core 0's µs a draw averaged, a budget of 14.5 ms of them; past `adapt_room` 95 % of it a setting coming back stops where it is), a late frame that froze new meshes left to the window (`adapt_fz_late`, 1), `fz_new_max` the most meshes frozen a frame (0: no limit; performance-facts.md §4z4); between 14.5 and 15.5 ms the detail holds (before
-2026-11-27 frame by frame, core 1 too: a yoyo, performance-facts.md §4z3),
-(defaults, owner 2026-11-27 evening: all four at 150 %; earlier that day: all four at 350 % (SR2_ENH_DIST, the Makefile; the PC's enhanced build keeps 500; the special course's sweep: 400-500 % within ~25 px of 2000 %); 2026-11-26: all four at 500 % (Riviera on the PC: 500 % draws what 1000 % draws); 2026-11-25: 200 %, set by tens; 2026-11-20 to 11-25: draw_far and view_far 130 %, course_lod and lod_far 150 %) lowers three settings in turn, the least visible first (owner: weighted): course_lod over pressure
-0-0.5, draw_far over 0.25-0.85, lod_far over 0.6-1, each from its value down to draw_min (it may go
-below the game's own). Picture only: champ10_1's trace equal with all three moving (PC, enhanced,
-2026-11-20). Off: one test a frame. The start screen shows no help text (owner) but « Triangle: reset to defaults » under « Enhanced options »'s title, its font at 72 %.
+**The draw limit** (owner, 2026-11-30; `draw_limit` « Limit the objects drawn », on in Enhanced, and
+`draw_max` « Objects drawn at most », 250 by default, both in « Enhanced options »; src/dx6/d3d/cull.c):
+when a frame draws more than draw_max, the next frames leave out the farthest frozen meshes (the
+course's nodes and the scenery), the cut coming down at once and back up 4 % a frame. It replaced the
+adaptive detail (2026-11-20 to 11-30: the distances moved with core 0's load; history in
+performance-facts.md §4z3-§4z4). Picture only. The distances' defaults (owner 2026-11-27 evening: all
+four at 150 %; earlier that day: all four at 350 % (SR2_ENH_DIST, the Makefile; the PC's enhanced build
+keeps 500; the special course's sweep: 400-500 % within ~25 px of 2000 %); 2026-11-26: all four at 500 %
+(Riviera on the PC: 500 % draws what 1000 % draws); 2026-11-25: 200 %, set by tens; 2026-11-20 to 11-25:
+draw_far and view_far 130 %, course_lod and lod_far 150 %). The start screen shows no help text (owner) but « Triangle: reset to defaults » under « Enhanced options »'s title, its font at 72 %.
 
 All touch the picture only: the game's state is the same (arcade's trace with
 the last four on, Linux, traces/en_arcade). They cost GPU time (`msaa`,
@@ -196,10 +189,9 @@ in it. The `*.bak` can be left out; `music/` (394 MB) must be there, or the
 no test has run). The application writes `ux0:data/sr2/port/sr2.log` from its first
 instruction on (it creates both folders if they are missing): a missing exe is said there.
 The release writes it only with `log=1` in `options.txt`; that line also shows, top right over
-the picture, core 0's load, the four distances the game draws with now, in % of the game's (owner,
-2026-11-27): `course_lod`, `draw_far`, `lod_far` as the adaptive detail moves them, `view_far`
-as set, each « now / as set », and the pressure (hal_vita.c `detail_overlay`, ui.cpp
-`sr2_ui_overlay`: ImGui on the render thread, before the swap).
+the picture, the draw limit now (on or off, draw_max, the depth past which the farthest frozen
+meshes are left out; until 2026-11-30 the adaptive detail's distances) (hal_vita.c `detail_overlay`,
+ui.cpp `sr2_ui_overlay`: ImGui on the render thread, before the swap).
 
 **The save.** The game writes `SR2_SAVE.DAT` (settings, records, the
 championship's progress) only when it is quit from its own menu; an

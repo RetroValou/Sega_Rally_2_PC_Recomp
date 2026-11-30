@@ -19,7 +19,7 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
-## State (2026-11-29)
+## State (2026-11-30)
 
 | Milestone | State |
 |---|---|
@@ -35,7 +35,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   menus, arcade, arcade_v2, SALU (traces, shots, gate 1) and champ10_1 against the fast baselines
   `traces/cn_*` (or the step before, named in its commit), the special course
   (tests/oracle/scenarios/study/special_shots.txt) for the scenery; Game HLE routines by `GAMEHLE=check`.
-  Last: 2026-11-29, traces/ff2_* (fast, F2: all equal, gate 1 met).
+  Last: 2026-11-30, traces/bx_* (fast, vis_box: all six traces and shots equal to ff2_* with wx_c2=0,
+  gate 1 met; with wx_c2=1 the RNG parts where it snows or rains, the runs end at the same frame).
 - **Build flags**: `--fast-inaccuracy` (speed paths, D14), `--corrected` (the original's bug fixes, on by
   default), `GAMEHLE=1` / `check`; on the Vita `scripts/build_vita.py --release|--diagnostics
   [--enhanced] [--bench] [--fast-inaccuracy]`.
@@ -50,6 +51,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     16384 (4c, platform/gl/gfx_gl/static.c);
   - the colour fades blended by the GPU `fade_gpu` (F1: both colour sets in the vertex, t in the state),
     the lit faded copies refaded every 1/16 of t `fade_lit_step`, the faded course nodes native (F2);
+  - the frozen meshes' boxes `vis_box` (2026-11-30, src/dx6/d3d/cull.c: each frozen mesh's box made at
+    its freeze, a draw wholly outside the clip volume not sent; exact: shots equal), the draw limit
+    `draw_limit` / `draw_max` (Enhanced, 250: the farthest frozen meshes left out past it; it replaced
+    the adaptive detail, removed), the snow and rain's update on core 2 `wx_c2` (its own RNG);
   - before them (still on): the freeze and its shortcut `fz_short`, `vis_defer` + `vis_trust`,
     `grid_fast`, `defer_texgen`, `sec_pretest`, `draw_far_scan`, the held sort by 8-byte keys,
     `static_vbo`, the lighting deferred and made by the GPU (`defer_light`, `light_shader=1`).
@@ -58,13 +63,18 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   12.51 ms, 7.91 %). Left heavy: Riviera's fading frames (17.4 % slow), the podium (Champagn, 50 % in
   its fades, 8 % else). Frames without a fade in snow, Riviera and the podium were +0.1 to +0.5 ms since
   4a: placement 🔶 (the layout not regenerated: memory « Vita code layout »).
-- **Next** (TODO.md, in order): the code layout regenerated, then 4d (the lit course nodes), the effects'
-  RNG off core 0 (plan item 5), the trails in NEON (8); the owner's code-simplification pass.
+- **Next** (TODO.md, in order): the console's verdict on vis_box, draw_limit and wx_c2 (item 0: the bench
+  package below, one switch at a time), draw_max's default from it, then the hidden draws (a coarse depth
+  buffer on core 2); the code layout regenerated, 4d (the lit course nodes), the other effects' RNG off
+  core 0, the trails in NEON; the owner's code-simplification pass.
 
-## On the card (2026-11-29)
+## On the card (2026-11-30)
 
 - `ux0:sr2.vpk` c2fba053: the release, fast-inaccuracy (F1 + F2; the options.txt template lists the draw chain's switches).
-- `ux0:sr2_diag_enh.vpk` e272d745: the enhanced diagnostics bench (c8fb320), champ10_1 in
+- To install: `build/vita_pkg/sr2_diag_enh.vpk` (2026-11-30, the commit of vis_box / draw_limit / wx_c2;
+  its sha256 prefix in study/log/2026-11-30.md), the enhanced diagnostics bench, champ10_1 by itself;
+  the A/B runs' options.txt lines: study/log/2026-11-30.md « The console's runs ».
+- Before it, `ux0:sr2_diag_enh.vpk` e272d745: the enhanced diagnostics bench (c8fb320), champ10_1 in
   `ux0:data/sr2/port/bench/`; options.txt: scene_cache, course_native, course_vbo 1, course_kb 16384
   (the defaults written out), course_bake 0, run_vbo 0. Results: port/bench/out_champ10_1/runNN, copied
   to traces/vita_card_2026-11-28/ (run124-130: cn4a_*, cn4a2_on, cn4bc_*, fade_f1, fade_f2).
@@ -73,6 +83,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## What not to re-propose
 
+- **The adaptive detail** (the distances moved with core 0's load, 2026-11-20 to 11-27, performance-facts
+  §4z3-§4z4): removed 2026-11-30 by the owner's choice, replaced by a fixed draw limit (draw_limit,
+  draw_max). Its clocks (hal_now_us, hal_thread_cpu_us, hal_gfx_times) went with it.
+- **A trace folder name already used**: `rm -rf traces/<name>` before a run erased 2026-11-28's
+  traces/cl_arcade (cited by performance-facts §4z10) on 2026-11-30; redone the same day (same
+  command, build/linux_fast_cache2, equal to cn_arcade). Check `ls traces/<prefix>*` first.
 - **The draw chain, 2026-11-28/29** (performance-facts §4z10-§4z16, study/draw-chain-review.md):
   - scene_skip's first replay with two large hashed tables (~11 MB) and per-draw checks: +3 % on the
     console, its bookkeeping (+1.06 ms) above what it spared; the compact cache replaced it.

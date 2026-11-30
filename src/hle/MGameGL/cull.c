@@ -121,7 +121,7 @@ static float e30_far(float far)
             fprintf(stderr, "[hle] MGameGL: the sphere tests' far distances at %d %% at most (draw_far)\n", pct);
     }
     if (pct != 100)
-        return (float)(far * d3d_far_factor());  /* draw_far's, or the adaptive distance's (src/dx6/d3d.c) */
+        return (float)(far * d3d_far_factor());  /* draw_far's (src/dx6/d3d.c) */
 #endif
     return far;
 }
@@ -581,18 +581,9 @@ static int vd_motion(const float *M0, const float *M1, float *bn, float *cn)
     return *bn == *bn && *cn == *cn;
 }
 
-/* The far distance may differ by 2 % at most (owner, 2026-11-27: « use the previous verdicts, the
- * distance's update a frame late »): the adaptive detail moves draw_far a little every frame
- * (d3d/detail.c), and the scene list then culls with the previous frame's distance, one frame late */
-static int vd_same_far(float a, float b)
-{
-    const float d = a > b ? a - b : b - a;
-    return a == b || d <= 0.02f * (b > 0.0f ? b : -b);
-}
-
 static int vd_same_view(const e30_consts *a, const e30_consts *b)
 {
-    return a->nearz == b->nearz && a->k0 == b->k0 && vd_same_far(a->far, b->far) && a->ax1 == b->ax1 && a->bx1 == b->bx1 &&
+    return a->nearz == b->nearz && a->k0 == b->k0 && a->far == b->far && a->ax1 == b->ax1 && a->bx1 == b->bx1 &&
            a->ax0 == b->ax0 && a->bx0 == b->bx0 && a->ay1 == b->ay1 && a->by1 == b->by1 && a->ay0 == b->ay0 &&
            a->by0 == b->by0;
 }

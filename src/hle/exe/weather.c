@@ -26,6 +26,82 @@ static inline void wx_lanes(const float moved[3])
     }
 }
 
+#ifndef SR2_GAME_HLE_CHECK
+/* The update on core 2 (owner, 2026-11-30; option `wx_c2`, 1 by default, fast builds only, never in
+ * check builds; rules.md « Game HLE off core 0 »). The two sets' kernels (sections 2 and 3) run on the
+ * auxiliary worker, the drifting set with the weather's own generator (wx_rng) instead of the game's:
+ * the game's RNG (0x4cdc20) is no longer drawn by the snow, so the logic's later draws differ from the
+ * target's (the owner accepts it in fast builds; `wx_c2=0` gives the target's draws back). Core 0 keeps
+ * section 1 (lifted calls), the device's +0x90 / +0x98 and the registers; it waits for the job (wx_join)
+ * where the items are read next: the next update (here), the draw exe 0x454310 and the object's
+ * destructor exe 0x453c20 (exe/weather.c's two [[outside]] notices). What the target leaves of the
+ * last item (its registers, xmm0-2, the stack below esp, [0x5085dc]) is not made: nothing reads it
+ * (the callers' code after the call, read on the patched exe 2026-11-30: 0x470ff0's task loop takes
+ * the next task's this and calls it). */
+static struct {
+    weather_consts k;
+    uint32_t drift, nd, fall, nf, w;
+    int busy;                                   /* 1 from the post to the job's end (release) */
+} wx;
+static uint32_t wx_rng = 0x2F6B1D3u;            /* the weather's own generator's state: core 2's alone */
+static unsigned long wx_jobs, wx_waits, wx_inline;
+
+static int wx_on(void)
+{
+    static int v = -1;
+    if (v < 0) {
+        v = hal_option("wx_c2", 1) != 0;
+        if (v)
+            fprintf(stderr, "[hle] exe 0x453d20: the snow and rain updated on the auxiliary worker, their own RNG (wx_c2)\n");
+    }
+    return v;
+}
+
+static void wx_run(void *unused)
+{
+    (void)unused;
+    if (wx.nd)
+        (void)weather_drift(GUEST_W(drift_particle, wx.drift), wx.nd, &wx.k, (guest_u32 *)&wx_rng, wx.drift);
+    if (wx.nf)
+        (void)weather_fall(GUEST_W(falling_particle, wx.fall), wx.nf, &wx.k, wx.w, wx.fall);
+    __atomic_store_n(&wx.busy, 0, __ATOMIC_RELEASE);
+}
+
+/* the last update finished (core 0 waits for it: ~10-100 us of work posted a step or more before) */
+static void wx_join(void)
+{
+    if (!__atomic_load_n(&wx.busy, __ATOMIC_ACQUIRE))
+        return;
+    wx_waits++;
+    while (__atomic_load_n(&wx.busy, __ATOMIC_ACQUIRE))
+        __asm__ __volatile__("" ::: "memory");
+}
+
+static void wx_post(void)
+{
+    wx_jobs++;
+    if (!(wx_jobs & (wx_jobs - 1)))
+        fprintf(stderr, "[hle] wx_c2: %lu updates, %lu waited for at a read, %lu run on core 0 (the worker's ring full)\n",
+                wx_jobs, wx_waits, wx_inline);
+    __atomic_store_n(&wx.busy, 1, __ATOMIC_RELEASE);
+    if (hal_aux_post(wx_run, NULL) != 0)
+        wx_inline++, wx_run(NULL);
+}
+
+/* exe:0x454310 (the sets' draw) and exe:0x453c20 (the object's destructor), [[outside]] notices: the
+ * update finished, then declined (the lifted code runs) */
+static int wx_join_454310(void)
+{
+    wx_join();
+    return 0;
+}
+static int wx_join_453c20(void)
+{
+    wx_join();
+    return 0;
+}
+#endif
+
 /* exe:0x453d20 (ecx this) plain ret. Spec: docs/game/hle/exe/weather.md.
  * 1. For each view (2 when [[0x50b108] + 0x38] is 5, else 1), i from 0: the view's object
  *    (no split [0x4e67e4] 0: [[this + 0x14]]; else 0x411690 of [0x4d6e08] in mode 6, of i
@@ -49,6 +125,15 @@ static int hle_453d20(void)
     const uint32_t E = g_esp;
     if (MEM32(E) != RECOMP_RETADDR)
         return 0;
+#ifndef SR2_GAME_HLE_CHECK
+    const int c2 = wx_on();
+    if (c2) {
+        wx_join();
+        wx.nd = wx.nf = 0;
+    }
+#else
+    const int c2 = 0;
+#endif
     const uint32_t S = E - 0x30;                /* esp in the body */
     const uint32_t ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi;
     const uint32_t self = g_ecx;
@@ -148,6 +233,28 @@ static int hle_453d20(void)
             wx_push(g_eax);
             call_va(g_esp, MEM32(g_ecx + 0x90), 0x453e48u);
             const uint32_t items = MEM32(g_ebx + 0x20), n = g_ebp;
+#ifndef SR2_GAME_HLE_CHECK
+            if (c2) {                           /* the kernel on core 2 (wx_post below) */
+                wx.drift = items, wx.nd = n;
+                const uint32_t last = items + (n - 1) * 0x20u;
+                float at[3];
+                for (int i = 0; i < 3; i++)
+                    at[i] = hle_f32(last + 4u * (uint32_t)i);
+                MEM32(S - 4) = last + 0x10u, MEM32(S - 8) = last, MEM32(S - 0xC) = last;
+                MEM32(S - 0x10) = RECOMP_RETADDR;
+                wx_lanes(at);
+                g_ecx = last, g_edx = last + 0x10u;
+                g_edi = items + n * 0x20u, g_esi = g_edi + 0x10u, g_ebp = 0;
+                g_flag_k = FK_DEC, g_flag_a = 1, g_flag_b = 1;
+                hle_x87_clear_from(6);
+                depth = 2;
+                g_eax = MEM32(0x50B114u);
+                g_edx = MEM32(g_eax);
+                wx_push(g_eax);
+                call_va(g_esp, MEM32(g_edx + 0x98), 0x453eceu);
+                goto set3;
+            }
+#endif
             hle_touch(0x4CDC20u, 4), hle_touch(0x5085DCu, 4);
             hle_touch(items, n * 0x20u);
             const weather_last L = weather_drift(GUEST_W(drift_particle, items), n, &k,
@@ -170,6 +277,9 @@ static int hle_453d20(void)
         }
     }
     /* 3. the second set (the kernel weather_fall) */
+#ifndef SR2_GAME_HLE_CHECK
+set3:
+#endif
     g_esi = MEM32(g_ebx + 0x24);
     if (g_esi) {
         g_eax = MEM32(g_ebx + 0x30);
@@ -179,6 +289,22 @@ static int hle_453d20(void)
         if (g_ebx) {
             g_edi = MEM32(S + 0x2C);
             const uint32_t items = g_esi, n = g_ebx;
+#ifndef SR2_GAME_HLE_CHECK
+            if (c2) {                           /* the kernel on core 2; the registers as for an item not raised */
+                wx.fall = items, wx.nf = n, wx.w = g_edi;
+                const uint32_t last = items + (n - 1) * 0x60u;
+                float at[3];
+                for (int i = 0; i < 3; i++)
+                    at[i] = hle_f32(last + 4u * (uint32_t)i);
+                MEM32(S - 4) = last + 0x10u, MEM32(S - 8) = last, MEM32(S - 0xC) = last;
+                MEM32(S - 0x10) = RECOMP_RETADDR;
+                wx_lanes(at);
+                g_eax = last & 0xFFFF0000u, g_ecx = last, g_edx = last + 0x10u;
+                if (!depth)
+                    depth = 1;
+                goto done;
+            }
+#endif
             hle_touch(items, n * 0x60u);
             const weather_last L = weather_fall(GUEST_W(falling_particle, items), n, &k, g_edi, items);
             MEM32(S - 4) = L.item + 0x10u, MEM32(S - 8) = L.item, MEM32(S - 0xC) = L.item;
@@ -195,6 +321,13 @@ static int hle_453d20(void)
                 depth = 1;
         }
     }
+#ifndef SR2_GAME_HLE_CHECK
+done:
+    if (c2 && (wx.nd || wx.nf)) {
+        wx.k = k;
+        wx_post();
+    }
+#endif
     if (depth)
         hle_x87_clear_from(8 - depth);
     g_edi = edi0, g_esi = esi0, g_ebp = ebp0, g_ebx = ebx0;

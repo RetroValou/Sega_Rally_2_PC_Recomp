@@ -15,14 +15,23 @@ The rules of the work: the owner's goal is no frame over 16.67 ms; the console's
 only (memory); batch several changes before a console run; nothing that adds a frame of latency; the
 fog stays the game's; the podium is left aside unless asked.
 
+0. **The console's verdict on the three points of 2026-11-30** (owner; HANDOFF « On the card »): the
+   enhanced diagnostics bench on champ10_1 with options.txt's switches one at a time (vis_box, wx_c2,
+   draw_limit/draw_max), then draw_max's default set from those runs (250 today, from run130's
+   draws before the box test: performance-facts §4z17). Next on the same line: the hidden draws
+   (occstat: 16 % of the opaque 3D draws wholly behind other geometry, ~0.2 ms of d3d_draw a frame):
+   a coarse depth buffer of the course's frozen geometry made on core 2 a frame early, each frozen
+   box tested against it with the camera's motion as margin; and the course nodes' box tested at the
+   take (exe 0x47c050, before their lamps' choice: what the lamps' off bits then become, first).
 1. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6
    and 7 skipped by the owner; done: 0, 1, 2, 4a-4c, and the fades F1-F2):
    - 4d. The lit course nodes in the native path (their lighting snapshot per node or per section;
      today a node with lamps in reach or a lit record goes the game's way).
-   - 5. The visual effects' own RNG (particles, rain, snow, wheels, trails), then their work on core 2
-     (gain 🔶 0.3-0.6 ms).
+   - 5. The visual effects' own RNG (particles, wheels, trails), then their work on core 2
+     (gain 🔶 0.3-0.6 ms). Snow and rain done (2026-11-30: exe 0x453d20's kernels on core 2, their own
+     RNG, `wx_c2`; docs/game/hle/exe/weather.md).
    - 8. The trails 0x425170: the nodes' test in NEON (0.1-0.2 ms).
 3. **The code simplified** (owner, 2026-11-28: fewer lines at equal performance), after the plan: the
    study switches and their dead paths first (scene_skip's replay, course_bake's name, run_vbo, the
@@ -59,10 +68,6 @@ fog stays the game's; the podium is left aside unless asked.
 - **How many pops the sky hides** (2026-11-27, noted, not to do yet): a study build logging each
   object or section drawn for the first time against the sky's distance and angle (`sky_far=2`).
 - **draw_far's smallest whole-course value**: champ10_1's later courses (the RNG parts there).
-- **The adaptive detail** (2026-11-26/27, performance-facts §4z3-§4z4): the console runs §4z4 lists
-  (defaults twice, then adapt_draws=0 adapt_fz_late=0, then fz_new_max=4), `adapt_report.py cost`,
-  then the defaults; proposed and not done: the overloaded level remembered to the race's end, the
-  floor `draw_min` 80 → 100.
 - **Popping left at 500 %** (course.md « What was left on the first course »): course_lod's swaps at
   400-600 units; trees at ~37 s on the first course; next a recorded run replayed.
 - **The loads**: study/wip.md « Loading on the Vita » point 3 (the prefetch on core 2); ReadFile's
