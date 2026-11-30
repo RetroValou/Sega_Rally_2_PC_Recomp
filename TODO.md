@@ -15,38 +15,70 @@ The rules of the work: the owner's goal is no frame over 16.67 ms; the console's
 only (memory); batch several changes before a console run; nothing that adds a frame of latency; the
 fog stays the game's; the podium is left aside unless asked.
 
-0. **NEXT SESSION, first: the Vita package of the culling, then its console runs** (owner, 2026-11-30
-   evening; state at commit time below, performance-facts §4z17, study/log/2026-11-30.md).
-   - **To do first**: `extern/venv/bin/python scripts/build_vita.py --diagnostics --fast-inaccuracy --enhanced
-     --bench --no-setup -j 6` (under `systemd-run --user --scope -p MemoryMax=9G`), check sr2.elf carries the
-     commit, copy build/vita_pkg/sr2_diag_enh.vpk to ux0:sr2_diag_enh.vpk (the owner installs it in
-     VitaShell: a copied vpk not installed ran the old build once, run131), options.txt's lines for the run
-     (the card has run B2's lines: replace them). Order (owner): A3 all off (`vis_box=0 vis_occ=0
-     draw_limit=0 wx_c2=0`), E3 the defaults written out (`vis_box=1 vis_occ=1 draw_limit=1 draw_max=250
-     wx_c2=1`), then B3 `vis_box=1` alone; then each other switch. After each run: sr2.log's « linked …
-     commit » line, save to traces/vita_card_2026-11-30/runNNN_<name>, `study/tools/vita_bench.py diff`
-     against A3 (whole run, and --from 300 --to 11500 where wx_c2 parts the RNG at 11 552), the columns
-     cl_out, cl_occ, cl_drop, cl_draws, r_busy_ns, and the [cull] lines of sr2.log (core 2's job ms, verdicts
-     looked up with none of the frame before).
-   - **What the console said so far** (runs 133-140): the box tested exactly on core 0 (c83f214) and the
-     verdicts read on core 0 (002c786) both cost core 0 ~+0.3 ms a frame (~1.6 us a frozen draw: memory
-     misses 🔶) for core 1 -0.5 to -1.05 ms: slower overall (core 0 bounds the frame). vis_occ as in 002c786
-     took core 2 9.1 ms a frame (run139): its verdicts came too late, nothing culled. wx_c2 neutral.
-   - **Done since, PC only, not yet on the console** (this commit): core 0's per-draw state in two compact
-     lines (cl.idn per mesh, oc.sl per instance), prefetched (after fz_decide; a draw ahead in the course job
-     and the scenery cache); the occluders sorted by screen area, 1 500 triangles at most (vis_occ_tris),
-     occluders under 64 texels left out, no memcpy / clock read in core 2's loops: core 2's job 0.21 ms on
-     the PC (0.51 before; the console ran ~18 times the PC's). PC checks (build/linux_cull, the study
-     scenario champ_occ_shots, 211 shots, traces/oq7_*): vis_box alone at 100 % traces and every shot equal
-     to all off (oq5_ref100), 4.4 % of frozen draws out; Enhanced 150 % all on traces equal to oq2_off,
-     131 487 hidden draws not sent, 4 shots of 211 differ by 7-141 px; with draw_limit 250 one more by 14 px.
-   - **Owner, 2026-11-30 after run141 (E3 11.93 ms, slower)**: the verdicts go in place of the game's
-     sphere tests, core 2's verdict trusted without a per-object check (only a camera cut falls back):
-     study/wip.md « The culling at the game's sphere tests ». B3 dropped; A3 still run as the reference.
-   - **Decide from the console**: if core 0 is still slower than A3 with vis_box / vis_occ, they go off by
-     default and the verdict is applied earlier, in the game's chain (the course node's take, exe 0x47c050,
-     and the scene items: ~50 us of core 0 an object, performance-facts §4n), where it can pay; draw_max's
-     default (250) and vis_occ's margins from the runs.
+0. **NEXT SESSION: the game's sphere tests replaced by a better test, core 2's verdicts trusted** (owner,
+   2026-11-30 evening; study/wip.md « The culling at the game's sphere tests », memory « trust core 2's
+   verdicts »). Owner's words: « en gros le but est de remplacer le test de sphère par un test plus
+   efficace »; « faire confiance au verdict du core 2 sans faire de vérif hormis en changement brutal de
+   caméra (pas du mouvement de la cam, vraiment changement de position violent) ».
+   - **First: the console's A3 run** (all off on package a1086e0e, 9e04c39; options.txt on the card
+     already `vis_box=0 vis_occ=0 draw_limit=0 wx_c2=0`, draw_max=250 left in). The owner gives the
+     result: check sr2.log's « linked 2026-11-30 18:09:55, commit 9e04c39 », save bench/out_champ10_1/runNNN
+     (expected run142) with sr2.log and options.txt to traces/vita_card_2026-11-30/run142_A3_off, then
+     `study/tools/vita_bench.py diff` A2 (run138) / A3 (noise between two builds) and A3 / E3 (run141; whole
+     run, and --from 300 --to 11500: wx_c2 parts the RNG at 11 552). B3 (vis_box alone) dropped by the owner.
+   - **Why (runs 133-141)**: at d3d_draw the culling is slower whatever its form. run141 E3 (all on,
+     9e04c39) 11.93 ms, 4.7 % over 16.67 against A2 (run138, all off) 11.51 ms, 3.9 %. Core 2's job is now
+     3.8 ms (9.1 in run139; the PC's 0.21 x ~18), but 67 % of the frozen draws looked up found no verdict of
+     the frame before; only 6.7 draws a frame left out (4.6 outside, 1.6 hidden, 0.5 past the limit). Core 0
+     pays ~1.5 us a frozen draw (cl_skip: oc_slot's line, oc_verdict's line and place check, oc_note's
+     world compare and record: memory misses 🔶) = +0.3 ms a frame in B2 and E3 alike; what it saves is
+     core 1's (9.65 -> 9.43 ms), and core 1 is not the bound (core 0 waits 0.13 ms a frame on it). At the
+     draw the game has already done the object's work; at its sphere test that work is skipped.
+   - **The test to write**: in place of the game's sphere test, a verdict made on core 2 one frame early
+     that culls more (outside the view with a tighter shape where the sphere is loose, hidden behind the
+     opaque scenery: the sphere's screen rectangle and its nearest depth against occ.c's depth of the frame
+     before, past the draw limit's cut) and costs core 0 only its read. **No per-object check on core 0**:
+     no per-entry compare of sphere or model, no per-frame motion bound, no instance place check. Core 2's
+     margin covers the camera's normal motion. One test a frame for a camera cut (the view's translation
+     or rotation jumping past a threshold, the list replaced, a replay restart), and only then the game's
+     exact test. Fast-inaccuracy builds only, picture only (rules « Graphics that give up authenticity »).
+   - **The three sites, in this order** (run138, draws a frame, mean / slow frames over 16.67 ms):
+     1. **The scene list** (exe 0x452570 -> MGameGL e30_defer, src/hle/MGameGL/cull.c:606, far 75): 44 / 44.
+        Its sphere verdicts are already core 2's (vis_defer, taken in ~99 % of frames). Add hidden and the
+        limit to vd_run's verdict; remove e30_defer's per-entry `same` compare and the vd_moved bound (the
+        walk that compares ~2 000 entries, ~90 KB a frame, was 0.54-0.96 ms with the tail walk:
+        performance-facts §4o). **To measure first** (PC, champ10_1): how often vd_changed and vd_list
+        count, i.e. whether the list is rebuilt or reordered mid-course; an index that no longer names the
+        same entry would hide the wrong object. If only at section or course changes, that is the « cut ».
+     2. **The course's sections and nodes** (+0xf8 0x10003da0 in the section walks 0x47b8b0 / 0x47bb00,
+        then 0x47c050's nodes; docs/game/hle/exe/course.md): 114 / 129. A hidden section skips all its
+        nodes. Course draws are most of the frozen draws and most of what vis_box / vis_occ found.
+     3. **The single 0x10003e30 tests** (~200 a frame: crowd 0x456f90, billboards 0x45a4e0, stands,
+        lamps...; far table in docs/game/hle/MGameGL/cull.md « Far distances »): 88 / 181: the slow
+        frames have twice as many of these. Their callers that pass far in a register (0x414840,
+        0x458cd0, 0x459720) are not studied ❓: check first that the state does not read their verdict.
+   - **Occluders**: core 2 still needs the opaque scenery's triangles: note at the draw only the meshes core
+     2 kept as occluders (a bit a freeze id), not every frozen draw. vis_box / vis_occ at d3d_draw go off by
+     default once the sphere-level test is in (keep the code until the console says).
+   - **Expected gain (🔶, estimated 2026-11-30 from run138)**: a draw's core-0 cost by kind, regression of
+     the frame's pre+gate+draw+wait on the three counts over 23 051 race frames: **course ~16 us, scene
+     list ~24 us, other objects ~11 us** (the game's object work + mesh_draw + d3d_draw; run77 measured
+     51 us an extra draw on an older build). If the new test leaves out ~10-20 % of the course's draws
+     (vis_box found 20 frozen draws a frame outside in B2; at Enhanced 150 % 27 % of a heavy frame's draws
+     hidden, PC oc150, fewer at object level), ~5-10 scene entries and ~10-30 other objects: ~0.3-0.5 +
+     0.1-0.25 + 0.1-0.3 ms, plus the e30_defer compare walk removed ~0.2-0.4 ms: **~0.6-1.2 ms a mean
+     frame, more on heavy frames**. Frames over 16.67 ms in run138 (race, without diag frames) with a
+     uniform gain g: 3.99 % at 0, 2.75 % at 0.5 ms, 1.77 % at 1 ms, 1.28 % at 1.5 ms, 1.08 % at 2 ms
+     (median overshoot of a slow frame 0.79 ms). None of this measured: the console decides.
+   - **Proofs, each site**: before writing, the static look (rules « Look before you measure »,
+     docs/testing/before-you-start.md); traces equal to the all-off build (champ10_1, arcade, SALU; with
+     wx_c2=0); shots of tests/oracle/scenarios/study/champ_occ_shots.txt (211) against all off at 100 % and
+     at Enhanced 150 %, each difference looked at (an object missing for a frame is the failure to hunt);
+     one package for the console with all three sites switchable (batch the changes: one console run each
+     for all off, all on, each site alone), against A3. performance-facts.md gets the result (§4z18).
+   - **What not to redo**: the box tested on core 0 at the draw (c83f214, run135: +0.31 ms core 0), the
+     verdicts read at the draw (002c786 / 9e04c39, runs 140-141: +0.3 ms core 0), vis_occ with memcpy and
+     clock reads in core 2's loops (run139: 9.1 ms job, verdicts too late).
 1. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6
