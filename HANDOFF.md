@@ -81,11 +81,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 - `ux0:sr2.vpk` ca0b59dc: the release, fast-inaccuracy (commit a7c2ae1: vis_direct; vis_box, vis_occ and the
   draw limit still in it, set off by options.txt). The one before: build/vita_pkg_keep/sr2_ca25abef.vpk.
-- `ux0:sr2_diag_enh.vpk` d261a08d (11cda78): the enhanced diagnostics bench, champ10_1 in
+- `ux0:sr2_diag_enh.vpk` 1f284376 (af8d6f4; 2026-11-30 22:06): the analysis package, `--hotprobe --fast-inaccuracy
+  --enhanced --bench` (copy: build/vita_pkg_keep/sr2_diag_enh_hp_1f284376.vpk), to run once on champ10_1 for race
+  4's slow frames (TODO item 1; hotprobe.txt is appended to, hotframes.txt the frames over hp_dump_ms 30).
+  options.txt cleaned of the removed keys (before: build/vita_options_before_hp.txt).
+- Before it, `ux0:sr2_diag_enh.vpk` d261a08d (11cda78): the enhanced diagnostics bench, champ10_1 in
   `ux0:data/sr2/port/bench/`; its last runs run143 (A4) and run144 (V4), copied to traces/vita_card_2026-11-30
   with every run of that day (runs 133-144: performance-facts §4z17-§4z18).
-- options.txt: `wx_c2=0`, `vis_box=0 vis_occ=0 draw_limit=0 draw_max=250 vis_direct=1` (keys the code no
-  longer reads since dab5995; harmless), the rest the defaults written out.
 - Built, not on the card: build/vita_pkg/sr2_diag_enh.vpk 883850e2 (dab5995, the removal: a compile check).
 - Older packages: build/vita_pkg_keep/; the card's earlier states: study/findings.md « HANDOFF's « On the
   card », 2026-11-30 ».
