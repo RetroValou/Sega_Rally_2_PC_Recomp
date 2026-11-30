@@ -86,21 +86,13 @@ bool init()
     return true;
 }
 
-/* over: drawn over the game's picture (sr2_ui_overlay): no clear, no swap, the game's buffers
- * unbound (its arrays are client memory) */
-void draw(const ImDrawData *data, bool over = false)
+void draw(const ImDrawData *data)
 {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, int(W), int(H));
     glDisable(GL_SCISSOR_TEST);
-    if (over) {
-        glBindBuffer(GL_ARRAY_BUFFER, 0);
-        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        glActiveTexture(GL_TEXTURE0);
-    } else {
-        glClearColor(0, 0, 0, 1);
-        glClear(GL_COLOR_BUFFER_BIT);
-    }
+    glClearColor(0, 0, 0, 1);
+    glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glEnable(GL_BLEND);
@@ -134,39 +126,9 @@ void draw(const ImDrawData *data, bool over = false)
         glDisableVertexAttribArray(GLuint(a));
     glDisable(GL_SCISSOR_TEST);
     glDisable(GL_BLEND);
-    if (!over)
-        vglSwapBuffers(GL_FALSE);
+    vglSwapBuffers(GL_FALSE);
 }
-bool over_mode;                         /* the context is the overlay's (made after sr2_ui_done) */
 } // namespace
-
-/* A few lines of text over the game's picture, top right on a dark band (options.txt log=1:
- * hal_vita.c's swap, on the render thread, before vglSwapBuffers). Its own ImGui context, made
- * at the first call once the start screens are gone; the game's GL state is unknown after the
- * present anyway (gfx_gl.c forget), so its next draw sets it whole. */
-extern "C" void sr2_ui_overlay(const char *text)
-{
-    if (failed || (ready && !over_mode))
-        return;
-    if (!ready) {
-        if (!init()) {
-            failed = true;
-            return;
-        }
-        ready = over_mode = true;
-    }
-    ImGuiIO &io = ImGui::GetIO();
-    io.DeltaTime = 1.0f / 60.0f;
-    ImGui::NewFrame();
-    ImDrawList *dl = ImGui::GetForegroundDrawList();
-    const float size = 18.0f;
-    const ImVec2 ext = ImGui::GetFont()->CalcTextSizeA(size, 1e9f, 0.0f, text);
-    const ImVec2 at(W - ext.x - 10, 6);         /* top right (owner, 2026-11-27) */
-    dl->AddRectFilled(ImVec2(at.x - 4, at.y - 2), ImVec2(at.x + ext.x + 4, at.y + ext.y + 2), IM_COL32(0, 0, 0, 160), 4.0f);
-    dl->AddText(ImGui::GetFont(), size, at, IM_COL32(255, 230, 120, 255), text);
-    ImGui::Render();
-    draw(ImGui::GetDrawData(), true);
-}
 
 /* « Loading shaders... », a bar and done / total, shown at once */
 extern "C" void sr2_ui_progress(int done, int total)
@@ -252,7 +214,7 @@ void value_text(int i, char *out, size_t n)
         snprintf(out, n, v ? "%dx" : "Off", v);
     else if (!strcmp(o.key, "mipmaps"))
         snprintf(out, n, "%s", v == 2 ? "Trilinear" : v == 1 ? "Nearest level" : "Off");
-    else if (!strcmp(o.key, "aniso") || !strcmp(o.key, "draw_limit") || !strcmp(o.key, "obj_view"))
+    else if (!strcmp(o.key, "aniso") || !strcmp(o.key, "obj_view"))
         snprintf(out, n, "%s", v ? "On" : "Off");
     else if (!strcmp(o.key, "mip_bias"))
         snprintf(out, n, "%d", v);

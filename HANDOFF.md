@@ -57,11 +57,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
     `vis_occ` and the draw limit (`draw_limit`, `draw_max`) were removed on 2026-11-30 night (owner: the
     console measured them slower, run141-142; their code: git history before this change, the files
     src/dx6/d3d/cull.c and occ.c; performance-facts §4z17-§4z18);
-  - the scene list (the cars' wheel marks) read by core 2 itself `vis_direct` (2026-11-30): core 0 copies
+  - the scene list (the cars' wheel marks) read by core 2 itself (`vis_direct`, 2026-11-30, no option): core 0 copies
     its verdicts and tests only the entries the list gained or exe 0x4527c0 rewrote (its [[outside]]
     notice), no per-entry compare (MGameGL/cull.md, performance-facts §4z18; console run144: −0.43 ms a
     frame, over 16.67 ms 3.8 → 2.1 %);
-  - before them (still on): the freeze and its shortcut `fz_short`, `vis_defer` + `vis_trust`,
+  - before them (still on): the freeze and its shortcut `fz_short`, `vis_defer`,
     `grid_fast`, `defer_texgen`, `sec_pretest`, `draw_far_scan`, the held sort by 8-byte keys,
     `static_vbo`, the lighting deferred and made by the GPU (`defer_light`, `light_shader=1`).
 - **The console now** (champ10_1 bench, enhanced diagnostics, performance-facts §4z18, run144, vis_box /
@@ -69,42 +69,34 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (run130: 11.69 ms, 4.47 %; before the course work, run125: 12.51 ms, 7.91 %). Left heavy: Riviera's fading frames (17.4 % slow), the podium (Champagn, 50 % in
   its fades, 8 % else). Frames without a fade in snow, Riviera and the podium were +0.1 to +0.5 ms since
   4a: placement 🔶 (the layout not regenerated: memory « Vita code layout »).
-- **Next** (TODO.md item 0, owner 2026-11-30): the game's sphere tests replaced by core 2's verdicts,
-  trusted. Site 1a done and measured (vis_direct, console −0.43 ms). Site 2 measured on the PC: whole
-  sections hidden 0.02-0.13 a frame, no gain from a hidden test there (performance-facts §4z18); what
-  remains of item 0 is a question for the owner (TODO item 0). Then the code layout, 4d, the effects' RNG off
-  core 0, the trails in NEON, the code-simplification pass.
+- **Next** (TODO.md, in order): item 0 closed (the sphere tests; what gained and what not:
+  performance-facts §4z18); then the code layout regenerated (1), the plan's rest (2: 4d the lit course
+  nodes, the effects' own RNG on core 2, the trails in NEON), the code simplified (3). A step back on the
+  slow frames: study/log/2026-11-30.md « Step back ».
 
-## On the card (2026-11-30)
 
-- **Installed and run** (2026-11-30 night; on the card now with `vis_direct=1`): `build/vita_pkg/sr2_diag_enh.vpk` d261a08d (sr2.elf « linked
-  2026-11-30 20:05:16, commit 11cda78 »: vis_direct, site 1a), enhanced diagnostics bench, the same
-  champ10_1 bench files as before (already on the card). Runs against A3 (run142, 11.49 ms): **A4**
-  `vis_box=0 vis_occ=0 draw_limit=0 wx_c2=0 vis_direct=0` (the reference again, same package), **V4** the
-  same lines with `vis_direct=1`. Then `study/tools/vita_bench.py diff` A4/V4 (the gate and draw phases).
-  The package a1086e0e it replaces: build/vita_pkg_keep/sr2_diag_enh_a1086e0e_9e04c39.vpk.
+## On the card (2026-11-30 night)
 
-- `ux0:sr2.vpk` ca0b59dc (2026-11-30 night, commit a7c2ae1): the release, fast-inaccuracy, with vis_direct (the one before, noted c2fba053 on 2026-11-29: sha256 ca25abef, build/vita_pkg_keep/sr2_ca25abef.vpk).
-- Run on the card 2026-11-30: `sr2_diag_enh.vpk` 1df00b53 (c83f214), runs 133-137 (A, E, B, C, D:
-  traces/vita_card_2026-11-30). Then `sr2_diag_enh.vpk` efc3abd7 (002c786, the verdicts on core 2): runs
-  138 A2, 139 E2 (core 2's job 9.1 ms, nothing culled, slower), 140 B2 (vis_box on core 2: core 0 still
-  +0.3 ms). On the card now: efc3abd7, options.txt with run B2's lines. Then `sr2_diag_enh.vpk` a1086e0e
-  (9e04c39): run141 E3 all on 11.93 ms, 4.7 % (core 2's job 3.8 ms, 67 % of lookups without a verdict, core 0
-  still +0.3 ms). Run142 A3 all off 11.49 ms, 3.9 % (E3 +0.44 ms; gate +0.33 ms with core 2 busy 4.7 ms: shared L2 🔶). On the card now: a1086e0e, options.txt with A3's lines. B3 dropped (owner: the verdicts move to the sphere tests; plan and gain estimate in TODO.md item 0).
-- Before: `build/vita_pkg/sr2_diag_enh.vpk` 1df00b53 (2026-11-30, c83f214: vis_box / draw_limit / wx_c2), the enhanced diagnostics bench, champ10_1 by itself;
-  the A/B runs' options.txt lines: study/log/2026-11-30.md « The console's runs ».
-- Before it, `ux0:sr2_diag_enh.vpk` e272d745: the enhanced diagnostics bench (c8fb320), champ10_1 in
-  `ux0:data/sr2/port/bench/`; options.txt: scene_cache, course_native, course_vbo 1, course_kb 16384
-  (the defaults written out), course_bake 0, run_vbo 0. Results: port/bench/out_champ10_1/runNN, copied
-  to traces/vita_card_2026-11-28/ (run124-130: cn4a_*, cn4a2_on, cn4bc_*, fade_f1, fade_f2).
-- Older packages: build/vita_pkg_keep/. The special course's bench files: traces/vita_card_2026-11-28/
-  bench_special_backup.
+- `ux0:sr2.vpk` ca0b59dc: the release, fast-inaccuracy (commit a7c2ae1: vis_direct; vis_box, vis_occ and the
+  draw limit still in it, set off by options.txt). The one before: build/vita_pkg_keep/sr2_ca25abef.vpk.
+- `ux0:sr2_diag_enh.vpk` d261a08d (11cda78): the enhanced diagnostics bench, champ10_1 in
+  `ux0:data/sr2/port/bench/`; its last runs run143 (A4) and run144 (V4), copied to traces/vita_card_2026-11-30
+  with every run of that day (runs 133-144: performance-facts §4z17-§4z18).
+- options.txt: `wx_c2=0`, `vis_box=0 vis_occ=0 draw_limit=0 draw_max=250 vis_direct=1` (keys the code no
+  longer reads since dab5995; harmless), the rest the defaults written out.
+- Built, not on the card: build/vita_pkg/sr2_diag_enh.vpk 883850e2 (dab5995, the removal: a compile check).
+- Older packages: build/vita_pkg_keep/; the card's earlier states: study/findings.md « HANDOFF's « On the
+  card », 2026-11-30 ».
 
 ## What not to re-propose
 
 - **The adaptive detail** (the distances moved with core 0's load, 2026-11-20 to 11-27, performance-facts
   §4z3-§4z4): removed 2026-11-30 by the owner's choice, replaced by a fixed draw limit (draw_limit,
-  draw_max). Its clocks (hal_now_us, hal_thread_cpu_us, hal_gfx_times) went with it.
+  draw_max), itself removed that night as slower (§4z17). Its clocks (hal_now_us, hal_thread_cpu_us,
+  hal_gfx_times) went with it.
+- **Culling at d3d_draw** (vis_box exact on core 0, then vis_box / vis_occ / the limit judged on core 2 and
+  read per draw, 2026-11-30, runs 133-142): core 0's per-draw lookup and note cost +0.3 ms a frame for ~7
+  draws left out; removed.
 - **A trace folder name already used**: `rm -rf traces/<name>` before a run erased 2026-11-28's
   traces/cl_arcade (cited by performance-facts §4z10) on 2026-11-30; redone the same day (same
   command, build/linux_fast_cache2, equal to cn_arcade). Check `ls traces/<prefix>*` first.

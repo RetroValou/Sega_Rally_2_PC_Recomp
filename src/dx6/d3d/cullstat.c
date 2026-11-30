@@ -70,7 +70,7 @@ static void cs_sum(cs_cnt *t, const cs_cnt *s)
     t->most += s->most, t->verts += s->verts, t->out_verts += s->out_verts;
 }
 
-static void cullstat_draw(const draw_job *j, uint32_t vfrom)
+static __attribute__((unused)) void cullstat_draw(const draw_job *j, uint32_t vfrom)   /* fast builds call it */
 {
     if (j->pos != 0x2 || !j->nv || j->stride < 12)
         return;

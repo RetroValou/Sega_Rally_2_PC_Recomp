@@ -1831,7 +1831,7 @@ a frame (23); race 2 11.22 0.4 % (11.82 4.6 %, 12.39 13.4 %); snow 12.75 (13.17)
 (14.99 22.7 %, 14.82 19.0 %); the podium 17.25 50.0 % (17.91 56.0 %). Frames without a fade as F1's.
 Kept on by default.
 
-## 4z17. The frozen meshes' boxes, the draw limit, the snow on core 2 (2026-11-30) ✅ PC / ❓ console
+## 4z17. The frozen meshes' boxes, the draw limit, the snow on core 2 (2026-11-30) ✅ (boxes and limit removed that night)
 
 Owner's three points of 2026-11-30 (src/dx6/d3d/cull.c and occ.c, removed that night as slower, src/hle/exe/weather.c; the adaptive detail
 of §4z3-§4z4 removed the same day).

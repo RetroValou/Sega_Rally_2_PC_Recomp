@@ -109,7 +109,7 @@ static void options_template(void)
           "# sec_pretest=1      0: no depth pre-test of the course's sections\n"
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
           "# wx_c2=1            0: the snow and rain updated on core 0 with the game's RNG (1: on core 2, their own)\n"
-          "# log=0              1: sr2.log written (the release; the diagnostics always), and the draw limit now shown top right\n"
+          "# log=0              1: sr2.log written (the release; the diagnostics always)\n"
           "# fz_new_max=0       the most meshes frozen in one frame (0: no limit), the others the next frames\n"
           "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n"
           "# autosave=1         0: the save (championship, records) written only when the game is quit from its menu\n"

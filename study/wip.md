@@ -17,33 +17,6 @@ Apps: release, diagnostics, enhanced, bench, hot probe (`scripts/build_vita.py`;
 Vita list. The measurements:
 study/vita-optimisation.md; the history: the logs of 2026-10-31 on and study/findings.md.
 
-## The culling at the game's sphere tests, core 2's verdicts trusted (owner, 2026-11-30)
-
-**For:** the culling of 9e04c39 (vis_box / vis_occ / draw_limit at d3d_draw) is slower on the console
-(run141 E3 11.93 ms against A2 11.51): core 0 pays ~1.5 us a frozen draw for the lookup and the note
-(+0.3 ms a frame) and saves almost nothing (the game already built the draw); core 1 gains, but it is not
-the bound. **Owner:** apply the verdicts in place of the game's sphere tests, and trust core 2's verdict
-with no per-object check on core 0; only a violent camera cut (a change of place, not the camera's
-motion) falls back to the exact test.
-**The three sites** (run138, draws a frame, mean / heavy frames over 250): the scene list (exe 0x452570
-→ e30_defer, far 75: 42 / 59; its sphere verdicts are already core 2's, vis_defer); the course's sections
-(+0xf8 0x10003da0 in 0x47b8b0 / 0x47bb00, then 0x47c050's nodes: 110 / 157); the single 0x10003e30
-tests (crowd, billboards, ~200 a frame: 85 / 123).
-**Plan:** (1) the scene list: core 2's job adds « hidden » (the sphere's screen rectangle and nearest
-depth against occ.c's depth of the frame before) and the draw limit to its verdict; core 0 drops
-e30_defer's per-entry compare (`same`) and its per-frame motion bound, keeps one camera-cut test a
-frame (the view's translation or rotation jumping past a threshold, the list replaced), core 2's margin
-covering the normal motion. (2) the course's sections and nodes. (3) the single tests. Occluders: only
-those core 2 kept are noted at the draw (a bit a mesh). vis_box / vis_occ at d3d_draw off by default.
-**Proofs needed:** traces equal to all off (the state must not read these verdicts:
-analysis/exe/visibility_logic.md for the scene list ✅; 0x414840, 0x458cd0, 0x459720 ❓), shots close
-(champ_occ_shots), then the console against A3.
-**Where it stands (2026-11-30):** site 1a done on the PC (`vis_direct`: the list is the cars' wheel
-marks, rewritten in place by exe 0x4527c0 alone; core 2 reads it, core 0 copies the verdicts and tests
-only the entries appended or rewritten, 0x4527c0's notice; 0 missed, traces and shots equal;
-MGameGL/cull.md). Next 1b: hidden and the limit in core 2's verdict for the scene list, then sites 2, 3.
-Console: A3 (all off, run142) on the card; no package of vis_direct yet.
-
 ## The frozen copies' check made unnecessary: find the model vertices' writers (owner, 2026-11-14)
 
 **For:** the check (core 1 compares every frozen copy with the game's bytes each frame: 1-2 ms of

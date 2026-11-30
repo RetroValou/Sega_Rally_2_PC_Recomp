@@ -67,13 +67,13 @@ static int sky_mode(void)
     }
     return sky_layer && far_k_max() != 1.0f ? mode : 0;
 }
-static int sky_far(void)
+static __attribute__((unused)) int sky_far(void)        /* unused: the exact build (its callers are fast-only) */
 {
     return sky_mode() == 1;
 }
 /* sky_far=2: the draw's world w (row vectors, as Direct3D) followed by the scale k about the eye
  * e (the view's inverse applied to the origin): p (w) -> (p w - e) k + e */
-static void sky_world(float *w)
+static __attribute__((unused)) void sky_world(float *w)
 {
     if (sky_mode() != 2)
         return;
@@ -106,7 +106,7 @@ static void sky_world(float *w)
  * freeze.c holds the rest to the next frames. */
 static float course_max = -1.0f, car_max;
 static int view_pct;                    /* view_far as set (src/hle/exe/cardraw.c cd_view_far) */
-static uint32_t ad_fz_new, ad_fz_max, ad_fz_held;   /* this frame's newly frozen, fz_new_max, held (the log) */
+static uint32_t ad_fz_new, ad_fz_max;   /* this frame's newly frozen, fz_new_max */
 #if defined(SR2_WORK) && !defined(SR2_SCENETAG)
 uint32_t sr2_scene_tag, sr2_scene_vt;   /* the scene's tags (src/hle/exe/scene.c) for work.h WK_DR_*; scenetag.c's otherwise */
 #endif
