@@ -335,6 +335,30 @@ static struct {
     cr_draw d[CR_DRAWS];
 } cr;
 
+#if defined(SR2_DRAWCAP) || defined(SR2_DRAWBENCH)
+/* DC_KEPT_SEND's blob: each kept draw as 40 bytes whatever the pointers' size (the PC's capture, the
+ * console's replay), its freeze entry as its index in fz_tab (the capture starts with the freeze
+ * forgotten, so the replay makes the same entries) */
+#define KEPT_REC 40u
+static void kept_pack(uint8_t *o, const d3d_kept *c)
+{
+    const uint32_t e = c->e ? (uint32_t)((const fz_ent *)c->e - fz_tab) : 0xFFFFFFFFu;
+    const uint32_t w[7] = { c->fvf, c->verts, c->idx, c->vb, c->ib, c->out, e };
+    o[0] = c->prim, o[1] = c->stride, o[2] = c->fade, o[3] = c->lit;
+    memcpy(o + 4, &c->nv, 2), memcpy(o + 6, &c->ni, 2), memcpy(o + 8, &c->id, 2), memcpy(o + 10, &c->pad2, 2);
+    memcpy(o + 12, w, 28);
+}
+static __attribute__((unused)) void kept_unpack(d3d_kept *c, const uint8_t *o)
+{
+    uint32_t w[7];
+    c->prim = o[0], c->stride = o[1], c->fade = o[2], c->lit = o[3];
+    memcpy(&c->nv, o + 4, 2), memcpy(&c->ni, o + 6, 2), memcpy(&c->id, o + 8, 2), memcpy(&c->pad2, o + 10, 2);
+    memcpy(w, o + 12, 28);
+    c->fvf = w[0], c->verts = w[1], c->idx = w[2], c->vb = w[3], c->ib = w[4], c->out = w[5];
+    c->e = w[6] < FZ_TAB && fz_tab ? (void *)&fz_tab[w[6]] : NULL;
+}
+#endif
+
 static void course_run(const void *data)
 {
     const cr_head *h = (const cr_head *)data;
@@ -369,6 +393,7 @@ int d3d_course_begin(int use_now)
     static int fog_have;
     if (!freeze_on())
         return 0;
+    DCAP(DC_COURSE_BEGIN, NULL, 0, 1, (uint32_t)use_now);
     defaults();
     cr.open = 1, cr.h.n = cr.h.ns = 0;
     float minz, maxz;
@@ -423,6 +448,16 @@ int d3d_course_ok(const d3d_kept *d, int n)
 int d3d_course_add(const d3d_kept *d, int n, const uint8_t *state)
 {
     uint8_t m5[64];
+#ifdef SR2_DRAWCAP
+    DCAP_HOLD();
+    if (cr.open && n > 0 && n <= 64) {          /* the node's draws and its kept state (the replay calls this again) */
+        static uint8_t blob[64 * KEPT_REC + DS_CORE];
+        for (int k = 0; k < n; k++)
+            kept_pack(blob + (size_t)k * KEPT_REC, &d[k]);
+        memcpy(blob + (size_t)n * KEPT_REC, state, DS_CORE);
+        DCAP_NOW(DC_COURSE_ADD, blob, (uint32_t)n * KEPT_REC + DS_CORE, 1, (uint32_t)n);
+    }
+#endif
     if (!cr.open || n > 64 || !cr_ok(d, n, m5) || cr.h.n + (uint32_t)n > CR_DRAWS)
         return 0;
     hal_draw_state ds;
@@ -476,6 +511,7 @@ void d3d_course_end(void)
 {
     if (!cr.open)
         return;
+    DCAP(DC_COURSE_END, NULL, 0, 0);
     cr.open = 0;
     if (!cr.h.n || hal_gfx_ready())
         return;
@@ -569,6 +605,10 @@ int d3d_kept_sendable(const d3d_kept *d, int n)
     return 1;
 }
 
+/* the sending itself (d3d_kept_send once its checks passed; the draw bench's replay of DC_KEPT_SEND) */
+static int kept_send_body(const d3d_kept *d, int n);
+
+
 int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)(uint32_t, uint32_t), uint32_t a, uint32_t b)
 {
     if (!d3d_kept_sendable(d, n))
@@ -581,6 +621,26 @@ int d3d_kept_send(const d3d_kept *d, int n, const d3d_kept_light *L, int (*prep)
         if (!ok)
             return 0;                           /* the caller's mesh_draw makes the same writes and lighting again */
     }
+#ifdef SR2_DRAWCAP
+    {                                           /* recorded here: the prep's own calls into src/dx6 are already */
+        static uint8_t *blob;
+        static size_t cap;
+        if ((size_t)n * KEPT_REC > cap) {
+            cap = (size_t)n * KEPT_REC * 2;
+            if (!(blob = (uint8_t *)realloc(blob, cap)))
+                abort();
+        }
+        for (int k = 0; k < n; k++)
+            kept_pack(blob + (size_t)k * KEPT_REC, &d[k]);
+        DCAP(DC_KEPT_SEND, blob, (uint32_t)n * KEPT_REC, 1, (uint32_t)n);
+        return kept_send_body(d, n);
+    }
+#endif
+    return kept_send_body(d, n);
+}
+
+static int kept_send_body(const d3d_kept *d, int n)
+{
     defaults();
     if (hal_gfx_ready())
         return 1;                               /* d3d_draw would send nothing either */

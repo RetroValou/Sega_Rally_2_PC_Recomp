@@ -37,6 +37,20 @@ thread and vitaGL draw them as in the game (the race plays on the screen).
    The same replay runs on the PC (`SR2_DRAWBENCH=<dir>` with the capture build), where it must
    be equal on every frame.
 
+### Since 2026-12-03 (capture format 2)
+
+The game's course no longer reaches src/dx6 through d3d_draw alone (since 2026-11-28: `course_native`,
+`scene_cache`): the course's job (`d3d_course_begin` / `d3d_course_add` / `d3d_course_end`, one
+render-thread job a pass) and the scenery's kept draws (`d3d_kept_send`) are recorded too
+(`DC_COURSE_*`, `DC_KEPT_SEND`; each kept draw as 40 bytes, its freeze entry as its index: the freeze
+is forgotten at the capture's start, so the replay makes the same entries). Captures of format 1 are
+refused. The report gives **core 1's time** too (the render thread's lists carried out, the present's
+swap apart: platform/gl/gfx_thread.c `sr2_gfx_busy_ns`, read only while the bench runs; on the PC with
+`SR2_GFX_THREAD=1`). Known: the first ~35 frames of a capture may differ from the capture by a job
+(the same frames at every run; traces/dbp_mid4, dbp_r4): compare a variant's equal frames with the
+base pass's. Race 4's heavy views: traces/dcap_r4 (champ10_1 steps 18 400-18 600, 157 frames, ~162
+draws and 28 course nodes a frame on the PC at 150 %), its plan card_drawbench.txt beside it.
+
 ## The passes
 
 `drawbench.txt`, one pass a line: `pass NAME key=value ...`; without the file, the default plan:

@@ -82,6 +82,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   equal, gate 1). Race 4's « heavy step » stretches are in fact ~300-draw views (draw 12-13 ms on core 0,
   core 1 14-18 ms) that push the game into two steps a frame (30 Hz): §4z19. Next: those views' draw
   cost (TODO 1b: d3d_draw's per-draw cost, the owner's yes first), the sprites' cull off core 0.
+  The draw bench now captures the course's job and kept draws (format 2) and reports core 1's time;
+  race 4's capture traces/dcap_r4 and the package sr2_drawbench 2fb8c519 wait for the console run
+  (study/vita_drawbench/README.md « Since 2026-12-03 »).
 
 
 ## On the card (2026-11-30 night)

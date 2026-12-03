@@ -24,6 +24,11 @@
 #include <stdint.h>
 #include "gfx_gl.h"
 #include "gl_host.h"
+
+/* the draw bench's core-1 time (study/vita_drawbench; set on by src/dx6/d3d/drawcap.c's replay, else no
+ * clock read): the frame lists carried out, the present's swap apart, in ns */
+volatile int sr2_gfx_busy_on;
+volatile uint64_t sr2_gfx_busy_ns, sr2_gfx_swap_ns;
 #include "hal.h"
 #include "prof.h"
 #include "work.h"
@@ -169,7 +174,10 @@ static void carry_out(const cmdlist *l)
                 if (fault)
                     sleep(7);
             }
+            const uint64_t ts0 = sr2_gfx_busy_on ? hal_bench_ns() : 0;
             gfxgl_present();
+            if (sr2_gfx_busy_on)
+                sr2_gfx_swap_ns += hal_bench_ns() - ts0;
             break;
         }
         case OP_JOB: {
@@ -196,9 +204,12 @@ static void *render_thread(void *arg)
         pthread_mutex_unlock(&lock);
         PROF_BEGIN(t_busy);
         WORK_R_T0(t_rbusy);                     /* bench.csv's r_busy_ns (work.h) */
+        const uint64_t tb0 = sr2_gfx_busy_on ? hal_bench_ns() : 0;
         carry_out(&lists[k]);
         if (list_end)
             list_end();                         /* before the game's thread may write the list again */
+        if (sr2_gfx_busy_on)
+            sr2_gfx_busy_ns += hal_bench_ns() - tb0;
         WORK_R_NS(WR_BUSY_NS, t_rbusy);
         PROF_END(PROF_B_BUSY, t_busy);
         doing_op = -1;

@@ -293,7 +293,7 @@ static int dcap_state_read(const uint8_t *p, size_t n)
 
 /* the file: "SR2DCAP1", its version, the window's size, then records (op, bytes, payload) */
 #define DCAP_MAGIC "SR2DCAP1"
-#define DCAP_VERSION 1u
+#define DCAP_VERSION 2u                   /* 2: DC_KEPT_SEND (2026-12-03) */
 
 #ifdef SR2_DRAWCAP
 /* ======================================================================== the capture (PC) */
@@ -411,6 +411,17 @@ static void dcap_reads(int op, const uint32_t *a)
     case DC_RS:
         if (a[0] == 1 && a[1] && a[1] < MAX_HANDLES && handle_surf[a[1]])
             dcap_region(handle_surf[a[1]], 96), dcap_note_tex(handle_surf[a[1]]);
+        break;
+    case DC_COURSE_BEGIN:
+    case DC_KEPT_SEND:                          /* draw_state's reads (the vertices are the freeze's) */
+        if (dl.slo || dl.shi)
+            dcap_region(dl.slo, 4);
+        if (cur_vp)
+            dcap_region(cur_vp, 64);
+        if (cur_tex) {
+            dcap_region(cur_tex, 96);
+            dcap_note_tex(cur_tex);
+        }
         break;
     case DC_TEXTURE:
     case DC_SURF_LOCKED:
@@ -724,10 +735,12 @@ typedef struct {
     uint64_t ns[DB_OPS], n[DB_OPS];
     uint64_t kns[DK_N], kn[DK_N], kverts[DK_N];
     uint64_t cns[DK_N], cn[DK_N];               /* the draws after a thrash (thrash_every > 1) */
-    uint32_t frames, fp_equal, fp_frames, draws;
+    uint32_t frames, fp_equal, fp_frames, draws, kept_draws, course_draws;   /* kept_draws: the draws DC_KEPT_SEND's calls sent */
     uint64_t frame_ns_sum;
     uint32_t *frame_us;                         /* each frame's core-0 time, for the percentiles */
     uint32_t frame_cap;
+    uint32_t *c1_us;                            /* core 1's time between two frame ends (the lists carried out, swaps apart) */
+    uint64_t c1_ns_sum, swap_ns_sum;
     uint64_t laps[8];
 } db_stats;
 
@@ -740,9 +753,13 @@ static const char *const DB_OPNAME[DB_OPS] = {
     [DC_NATIVE_BG] = "native bg", [DC_STATIC_HINT] = "static hint", [DC_DEFER_LIGHT] = "deferred lighting",
     [DC_FADE_DEFER] = "fade deferred", [DC_FADE_FLUSH] = "fade flush", [DC_FADE_FLUSH_WHY] = "fade flush (why)",
     [DC_FADE_HINT] = "fade hint", [DC_VERTS_WRITTEN] = "vertices written", [DC_VERTS_MOBILE] = "vertices mobile",
-    [DC_SKY_LAYER] = "sky layer", [DC_PRESENT] = "present (its waits included)", [DC_MEM_FREED] = "memory freed",
+    [DC_SKY_LAYER] = "sky layer", [DC_PRESENT] = "present (its waits included)", [DC_MEM_FREED] = "memory freed", [DC_KEPT_SEND] = "kept draws (scenery)",
+    [DC_COURSE_BEGIN] = "course job begin", [DC_COURSE_ADD] = "course job node", [DC_COURSE_END] = "course job sent",
 };
 
+extern volatile int sr2_gfx_busy_on;             /* platform/gl/gfx_thread.c: core 1's time, counted for the bench */
+extern volatile uint64_t sr2_gfx_busy_ns, sr2_gfx_swap_ns;
+static uint32_t db_course_draws;                /* the course job's draws queued (DC_COURSE_ADD) */
 /* one call carried out, as the game made it */
 static void db_call(uint32_t op, const uint32_t *a, uint32_t na, const uint8_t *blob, uint32_t blob_n)
 {
@@ -802,6 +819,35 @@ static void db_call(uint32_t op, const uint32_t *a, uint32_t na, const uint8_t *
     case DC_SKY_LAYER: d3d_sky_layer((int)a[0]); break;
     case DC_PRESENT: d3d_present(); break;
     case DC_MEM_FREED: hle_memory_freed(a[0], a[1]); break;
+#ifdef SR2_FAST_INACCURACY
+    case DC_KEPT_SEND: {                        /* d3d_kept_send's sending, its checks passed in the game */
+        static d3d_kept *k;
+        static uint32_t kn;
+        if (a[0] > kn) {
+            kn = a[0] * 2;
+            if (!(k = (d3d_kept *)realloc(k, kn * sizeof *k)))
+                abort();
+        }
+        if (blob_n < a[0] * KEPT_REC)
+            break;
+        for (uint32_t i = 0; i < a[0]; i++)
+            kept_unpack(&k[i], blob + i * KEPT_REC);
+        (void)kept_send_body(k, (int)a[0]);
+        break;
+    }
+    case DC_COURSE_BEGIN: (void)d3d_course_begin((int)a[0]); break;
+    case DC_COURSE_ADD: {                       /* a node's kept draws and its kept state */
+        d3d_kept k[64];
+        if (a[0] > 64 || blob_n < a[0] * KEPT_REC + DS_CORE)
+            break;
+        for (uint32_t i = 0; i < a[0]; i++)
+            kept_unpack(&k[i], blob + i * KEPT_REC);
+        if (d3d_course_add(k, (int)a[0], blob + a[0] * KEPT_REC))
+            db_course_draws += a[0];
+        break;
+    }
+    case DC_COURSE_END: d3d_course_end(); break;
+#endif
     default:
         fprintf(stderr, "[drawbench] op %u unknown\n", op);
         break;
@@ -927,7 +973,9 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
         fprintf(stderr, "[drawbench] the target at the capture's %ux%u\n", hd[4], hd[5]);
     }
     memset(S, 0, offsetof(db_stats, frame_us));
-    S->frame_us = NULL, S->frame_cap = 0;
+    db_course_draws = 0;
+    sr2_gfx_busy_on = 1;
+    S->frame_us = NULL, S->c1_us = NULL, S->frame_cap = 0, S->c1_ns_sum = S->swap_ns_sum = 0;
     dcap_game = 1, dcap_game_set = 1;
     dcap_hashing = ps->hash;
     db_variant = (uint32_t)ps->variant;
@@ -991,10 +1039,21 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
             if (S->frames == S->frame_cap) {
                 S->frame_cap = S->frame_cap ? 2 * S->frame_cap : 1024;
                 S->frame_us = (uint32_t *)realloc(S->frame_us, S->frame_cap * sizeof *S->frame_us);
+                S->c1_us = (uint32_t *)realloc(S->c1_us, S->frame_cap * sizeof *S->c1_us);
             }
             const uint32_t fus = (uint32_t)(frame_ns / 1000);
             if (S->frame_us)
                 S->frame_us[S->frames] = fus;
+            {                                   /* core 1: what it carried out since the last frame's end */
+                static uint64_t busy0, swap0;
+                const uint64_t b = sr2_gfx_busy_ns, w = sr2_gfx_swap_ns;
+                if (S->frames) {
+                    if (S->c1_us)
+                        S->c1_us[S->frames - 1] = (uint32_t)((b - busy0) / 1000);
+                    S->c1_ns_sum += b - busy0, S->swap_ns_sum += w - swap0;
+                }
+                busy0 = b, swap0 = w;
+            }
             S->frames++, S->frame_ns_sum += frame_ns;
             if (S->frames % 600 == 0)
                 fprintf(stderr, "[drawbench] %s loop %d: %u frames (step %u)\n", ps->name, loop, S->frames, step);
@@ -1044,6 +1103,10 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
         else
             frame_ns += dt;
         S->ns[op] += dt, S->n[op]++;
+        if (op == DC_KEPT_SEND)
+            S->kept_draws += a[0];
+        if (op == DC_COURSE_ADD)
+            S->course_draws = db_course_draws;
         if (is_draw) {
             const uint32_t k = dcap_last.draws != before ? dcap_last.kind : DK_NONE;
             S->kns[k] += dt, S->kn[k]++, S->kverts[k] += a[op == DC_DRAW ? 3 : 2];
@@ -1078,6 +1141,18 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
     fprintf(o, "frames %u, draws %u (%.1f a frame); core 0 in src/dx6 a frame (present's waits apart): mean %.0f us, p50 %u, p90 %u, p99 %u, max %u\n",
             S->frames, S->draws, (double)S->draws / S->frames, mean, S->frame_us[S->frames / 2], S->frame_us[S->frames * 9 / 10],
             S->frame_us[S->frames * 99 / 100], S->frame_us[S->frames - 1]);
+    if (S->c1_ns_sum && S->frames > 2 && S->c1_us) {
+        const uint32_t m = S->frames - 1;       /* the last frame's core-1 work is not in yet */
+        qsort(S->c1_us, m, sizeof *S->c1_us, db_cmp_u32);
+        fprintf(o, "core 1 (the render thread's lists, swaps apart) a frame: mean %.0f us, p50 %u, p90 %u, p99 %u, max %u; swaps %.0f us\n",
+                S->c1_ns_sum / 1e3 / m, S->c1_us[m / 2], S->c1_us[m * 9 / 10], S->c1_us[m * 99 / 100], S->c1_us[m - 1],
+                S->swap_ns_sum / 1e3 / m);
+    }
+    if (S->kept_draws)
+        fprintf(o, "kept draws (the course's cached nodes, d3d_kept_send): %u (%.1f a frame)\n", S->kept_draws,
+                (double)S->kept_draws / S->frames);
+    if (S->course_draws)
+        fprintf(o, "course job's draws (course_native): %u (%.1f a frame)\n", S->course_draws, (double)S->course_draws / S->frames);
     if (S->fp_frames)
         fprintf(o, "jobs equal to the capture's: %u of %u frames\n", S->fp_equal, S->fp_frames);
     fprintf(o, "%-30s %9s %10s %9s %10s\n", "call", "calls", "us/frame", "us/call", "share");
@@ -1227,7 +1302,7 @@ int d3d_drawbench_run(const char *dir)
             ok = db_loop(cap, &ps[i], l, first, &S, csv);
             first = 0;
             db_report(o, &ps[i], l, &S);
-            free(S.frame_us);
+            free(S.frame_us), free(S.c1_us);
             if (csv)
                 fflush(csv);
         }
