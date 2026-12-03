@@ -41,7 +41,12 @@ fog stays the game's; the podium is left aside unless asked.
       stretches are draw-bound views of ~300 draws (core 0's draw 12-13 ms, core 1 14-18 ms) that start
       the 30 Hz catch-up (performance-facts §4z19 « What makes race 4's... »): their lever is item b
       (d3d_draw's per-draw cost) and core 1's, and the sprites' per-item cull (0x454cf0, ~1.4 %) off core 0.
-   b. d3d_draw's per-draw cost: item 6 (the draw bench first, the owner's yes before the game).
+   b. **Core 1's per-draw cost** (owner, 2026-12-03; performance-facts §4z20): on race 4's heavy views a
+      draw costs ~64 µs on core 1 (draw_run 10.3 ms for 162 draws, cold paced) against ~16 on core 0
+      (src/dx6 3.9 ms a frame: ~1 ms to gain there at best). Next: a third draw bench run splitting
+      draw_exec (our code: freeze, conversion, shader choice / vitaGL's state calls / its draw call),
+      with the fixed clock (package dcb4f8be built, not on the card); then fewer state changes, more
+      merged draws or a cheaper call, by what it shows. Capture traces/dcap_r4, plan card_drawbench2.txt.
    c. The ~1 % native routines in NEON or simplified, only where a batch of four exists.
 1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
@@ -61,7 +66,7 @@ fog stays the game's; the podium is left aside unless asked.
    kept between frames), the lights once a frame on the GPU (a mask a draw): each ≤ 0.1 ms
    (performance-facts §4z14); the freeze's prefetch (`fz_pf=0` against the default); a release bench
    of champ10_1 (only the diagnostics app is measured).
-6. **d3d_draw's per-draw cost** (the draw bench, study/vita_drawbench/README.md, performance-facts
+6. **d3d_draw's per-draw cost on core 0** (after 1b: ~1 ms at best on race 4, §4z20; the draw bench, study/vita_drawbench/README.md, performance-facts
    §4z6-§4z9: ~6 µs warm, ~15 in the game, ~75 % data misses): name the unnamed misses (`warm=` groups),
    then a frozen draw's short path as a `DB_VAR` variant, checked by `hash=1` and timed warm and cold;
    nothing into the game without the owner's yes. About 60 % of the draws still take the whole path

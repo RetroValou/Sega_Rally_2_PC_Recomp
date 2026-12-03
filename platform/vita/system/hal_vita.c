@@ -658,12 +658,9 @@ void gl_host_tex_aniso(int on)
  * (388 ns, performance-facts.md §1; µs steps), its 32 bits carried over; one thread's */
 uint64_t hal_bench_ns(void)
 {
-    static uint32_t last, high;
-    const uint32_t t = sceKernelGetProcessTimeLow();
-    if (t < last)
-        high++;
-    last = t;
-    return (((uint64_t)high << 32) | t) * 1000u;
+    /* the 64-bit counter: no wrap to follow (the 32-bit one widened by statics miscounted a wrap
+     * when two threads read it, 2026-12-03: the draw bench's core-1 split gained 2^32 us at times) */
+    return (uint64_t)sceKernelGetProcessTimeWide() * 1000u;
 }
 
 int hal_option(const char *name, int def)

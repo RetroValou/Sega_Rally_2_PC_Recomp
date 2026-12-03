@@ -85,8 +85,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   The draw bench now captures the course's job and kept draws (format 2) and reports core 1's time;
   race 4's capture traces/dcap_r4. Console run 1 (traces/vita_card_2026-12-03/drawbench_r4): core 0 in
   src/dx6 2.7-3.9 ms a frame (d3d_draw 10-16 us a draw): ~30 % of the draw phase, ~1 ms to gain at best;
-  core 1 the wall (its figure held the swap: fixed). Run 2 on the card (sr2_drawbench 2e7e2fab: paced
-  passes, core 1 split by op and job) waits for the owner (study/vita_drawbench/README.md).
+  core 1 the wall (its figure held the swap: fixed). Run 2 (traces/vita_card_2026-12-03/drawbench_r4b):
+  core 1 12.7 ms a frame (p90 16.1) with core 0 game-like, draw_run ~64 µs a draw (§4z20). Next session:
+  TODO 1b, a third bench run splitting draw_exec (package dcb4f8be, the bench clock fixed, not run).
 
 
 ## On the card (2026-11-30 night)

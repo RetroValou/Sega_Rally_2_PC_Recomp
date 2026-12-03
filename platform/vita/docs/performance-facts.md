@@ -1638,6 +1638,31 @@ command list's lines, gfx_thread's statics, the option statics, the stack's hal_
 code's share is the length of the path (draw_body, fz_decide, rec_put, the hal job calls): a
 frozen draw runs all of it to send 32 bytes. Next: TODO.md « NEXT — the draw bench ».
 
+## 4z20. The draw bench on race 4's heavy views: core 1 is the wall (2026-12-03) ✅ / 🔶
+
+Capture traces/dcap_r4 (champ10_1 steps 18 400-18 600 at 150 %, 157 frames, 162 d3d_draw and 28 course
+nodes a frame; format 2: the course's job and kept draws now captured, study/vita_drawbench/README.md).
+Console runs: traces/vita_card_2026-12-03/drawbench_r4 (sr2_drawbench 2fb8c519) and drawbench_r4b
+(2e7e2fab: paced passes, core 1 split). Jobs equal to the capture's on 137 of 157 frames (the others the
+capture's first ~35, the same at every run, on the PC too).
+
+**Core 0 in src/dx6, a frame**: 2.7 ms warm, 3.6 cold (256 KB before one draw in 8), 3.9 cold (1 MB); a
+d3d_draw 10.3 / 14.5 / 16.0 µs. By kind at 1 MB: lit copied 24 a frame, 0.80 ms (33 µs each, the heaviest);
+frozen 64, 0.69 ms; frozen + fade 42, 0.47 ms; copied 27, 0.48 ms; the deferred lighting 0.6 ms. The game's
+draw phase there is ~13 ms (run144): src/dx6 is ~30 % of it; a short path for the draws gains ~1 ms at best.
+
+**Core 1** (the lists less the present's swaps; run 1's figures held the swap, 5.4 ms unpaced: wrong, fixed),
+frames paced at 16 667 µs: 9.6 ms a frame mean (p50 9.8, p90 12.6) with core 0 idle; **12.7 ms (p50 13.2, p90
+16.1) with core 0 touching 1 MB before one draw in 8** (the shared L2: the game's own work slows core 1). Its
+split (that cold paced pass): draw_run 10.3 ms for 161.7 draws (**~64 µs a draw**), course_run 1.6 ms (28
+draws), light_job 0.17, clear 0.1, the swap 0.37. So a draw costs ~4 times more on core 1 than on core 0, and
+core 1 is near 16.67 ms on these views before the game's extra (fades: run144's 17.7 ms at 18 440-18 570,
+its swap included). The lever is core 1's per-draw cost (draw_exec: our code, vitaGL's state calls, its draw
+call): not split yet (TODO 1b).
+Bench clock: hal_bench_ns widened a 32-bit counter with statics two threads shared; the split's core-1 reads
+made it count false wraps (+2^32 µs: the absurd means of passes split and paced_split; their medians and the
+cold pass are clean). Now sceKernelGetProcessTimeWide (package dcb4f8be, built, not run).
+
 ## 4z10. course_bake on the console: slower (2026-11-28) ✅ / ❓
 
 sr2_diag_enh 4ae52e78 (09b53a2: 0x485210 native, course_bake), the special course's enhanced bench
