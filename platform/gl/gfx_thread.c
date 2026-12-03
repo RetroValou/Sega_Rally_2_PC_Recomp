@@ -26,9 +26,21 @@
 #include "gl_host.h"
 
 /* the draw bench's core-1 time (study/vita_drawbench; set on by src/dx6/d3d/drawcap.c's replay, else no
- * clock read): the frame lists carried out, the present's swap apart, in ns */
-volatile int sr2_gfx_busy_on;
+ * clock read): the frame lists carried out (swaps included) and the present's swaps, in ns */
+volatile int sr2_gfx_busy_on;                   /* 1 the lists timed whole, 2 also each op (the bench's c1split) */
 volatile uint64_t sr2_gfx_busy_ns, sr2_gfx_swap_ns;
+volatile uint64_t sr2_gfx_op_ns[12], sr2_gfx_op_n[12];   /* by op (gfx_thread.c's OP_*), [10] the list's end */
+#define SR2_GFX_JOBFN 16
+volatile uintptr_t sr2_gfx_job_fn[SR2_GFX_JOBFN];       /* OP_JOB's functions, their time and count */
+volatile uint64_t sr2_gfx_job_ns[SR2_GFX_JOBFN], sr2_gfx_job_n[SR2_GFX_JOBFN];
+static void gfx_job_count(uintptr_t fn, uint64_t ns)
+{
+    for (int i = 0; i < SR2_GFX_JOBFN; i++)
+        if (sr2_gfx_job_fn[i] == fn || !sr2_gfx_job_fn[i]) {
+            sr2_gfx_job_fn[i] = fn, sr2_gfx_job_ns[i] += ns, sr2_gfx_job_n[i]++;
+            return;
+        }
+}
 #include "hal.h"
 #include "prof.h"
 #include "work.h"
@@ -112,12 +124,34 @@ static void *put(int op, size_t size)
 
 /* ---- the render thread ---- */
 
+static void carry_out_op(const uint32_t *h, const uint8_t *d);
 static void carry_out(const cmdlist *l)
 {
+    const int split = sr2_gfx_busy_on == 2;
     for (size_t at = 0; at < l->n;) {
         const uint32_t *h = (const uint32_t *)(l->p + at);
         const uint8_t *d = (const uint8_t *)(h + 2);
         at += 8 + ((h[1] + 7) & ~7u);
+        if (!split) {
+            carry_out_op(h, d);
+            continue;
+        }
+        const uint64_t t0 = hal_bench_ns();
+        carry_out_op(h, d);
+        const uint64_t dt = hal_bench_ns() - t0;
+        if (h[0] < 10)
+            sr2_gfx_op_ns[h[0]] += dt, sr2_gfx_op_n[h[0]]++;
+        if (h[0] == OP_JOB) {
+            uintptr_t fn;
+            memcpy(&fn, d, sizeof fn);
+            gfx_job_count(fn, dt);
+        }
+    }
+}
+
+static void carry_out_op(const uint32_t *h, const uint8_t *d)
+{
+    {
         doing_op = (int)h[0];
         switch (h[0]) {
         case OP_READY: {
@@ -190,6 +224,11 @@ static void carry_out(const cmdlist *l)
     }
 }
 
+uintptr_t sr2_gfx_carry_out_addr(void)
+{
+    return (uintptr_t)carry_out;
+}
+
 static void *render_thread(void *arg)
 {
     (void)arg;
@@ -206,10 +245,15 @@ static void *render_thread(void *arg)
         WORK_R_T0(t_rbusy);                     /* bench.csv's r_busy_ns (work.h) */
         const uint64_t tb0 = sr2_gfx_busy_on ? hal_bench_ns() : 0;
         carry_out(&lists[k]);
+        const uint64_t te0 = sr2_gfx_busy_on == 2 ? hal_bench_ns() : 0;
         if (list_end)
             list_end();                         /* before the game's thread may write the list again */
-        if (sr2_gfx_busy_on)
-            sr2_gfx_busy_ns += hal_bench_ns() - tb0;
+        if (sr2_gfx_busy_on) {
+            const uint64_t t = hal_bench_ns();
+            sr2_gfx_busy_ns += t - tb0;
+            if (sr2_gfx_busy_on == 2)
+                sr2_gfx_op_ns[10] += t - te0, sr2_gfx_op_n[10]++;
+        }
         WORK_R_NS(WR_BUSY_NS, t_rbusy);
         PROF_END(PROF_B_BUSY, t_busy);
         doing_op = -1;

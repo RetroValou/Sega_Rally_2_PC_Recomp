@@ -638,6 +638,9 @@ static void dcap_draw_gen(int v, uint32_t prim, uint32_t fvf, uint32_t nv, uint3
  *   thrash_kb=K   K KB of a 4 MB buffer read and written before each draw (the game's own
  *                 work between two draws, which leaves the caches to d3d_draw cold)
  *   gap_us=U      U us waited before each draw (the render thread draws meanwhile, as in a game)
+ *   pace_us=U     each frame's present waits until U us after the last one (outside the clock): the
+ *                 frames at the game's pace, so core 1 is not fed faster than the display takes them
+ *   c1split=1     core 1's time split by op and by job function (gfx_thread.c; two clock reads an op)
  *   laps=1        the work laps inside d3d_draw (work.h, WORK builds: d3d_draw's split by step)
  *   thrash_every=N  the thrash before one draw in N only: those draws (« cold ») timed apart, the
  *                 pass N times quicker (the thrash is the slow part: 256 KB from memory a draw)
@@ -660,6 +663,7 @@ typedef struct {
     int warm;                                   /* after the thrash, what the next draw reads made warm again (db_warm) */
     int variant;                                /* d3d.c's DB_VAR bits: the drawing's variants tried */
     int icode;                                  /* ~100 KB of code run before the sampled draws (db_icode) */
+    int pace_us, c1split;                       /* the frames at U us each; core 1's split (see above) */
 } db_pass;
 
 static struct {
@@ -741,6 +745,7 @@ typedef struct {
     uint32_t frame_cap;
     uint32_t *c1_us;                            /* core 1's time between two frame ends (the lists carried out, swaps apart) */
     uint64_t c1_ns_sum, swap_ns_sum;
+    uint64_t op0_ns[12], op0_n[12], job0_ns[16], job0_n[16];   /* core 1's split at the loop's start (c1split) */
     uint64_t laps[8];
 } db_stats;
 
@@ -759,6 +764,26 @@ static const char *const DB_OPNAME[DB_OPS] = {
 
 extern volatile int sr2_gfx_busy_on;             /* platform/gl/gfx_thread.c: core 1's time, counted for the bench */
 extern volatile uint64_t sr2_gfx_busy_ns, sr2_gfx_swap_ns;
+uintptr_t sr2_gfx_carry_out_addr(void);          /* gfx_thread.c: a known function, to name the jobs' offsets */
+#define SR2_GFX_JOBFN 16
+extern volatile uint64_t sr2_gfx_op_ns[12], sr2_gfx_op_n[12];
+extern volatile uintptr_t sr2_gfx_job_fn[SR2_GFX_JOBFN];
+extern volatile uint64_t sr2_gfx_job_ns[SR2_GFX_JOBFN], sr2_gfx_job_n[SR2_GFX_JOBFN];
+/* a render-thread job's function by name (c1split's report) */
+static const char *db_job_name(uintptr_t fn)
+{
+    static const struct { const char *n; void (*f)(const void *); } t[] = {
+        { "draw_run", draw_run }, { "mat_run", mat_run }, { "tex_job", tex_job }, { "write_job", write_job },
+        { "nbg_tex_job", nbg_tex_job }, { "light_job", light_job },
+#ifdef SR2_FAST_INACCURACY
+        { "course_run", course_run }, { "fz_reset_job", fz_reset_job },
+#endif
+    };
+    for (size_t i = 0; i < sizeof t / sizeof t[0]; i++)
+        if ((uintptr_t)t[i].f == fn)
+            return t[i].n;
+    return NULL;
+}
 static uint32_t db_course_draws;                /* the course job's draws queued (DC_COURSE_ADD) */
 /* one call carried out, as the game made it */
 static void db_call(uint32_t op, const uint32_t *a, uint32_t na, const uint8_t *blob, uint32_t blob_n)
@@ -974,7 +999,11 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
     }
     memset(S, 0, offsetof(db_stats, frame_us));
     db_course_draws = 0;
-    sr2_gfx_busy_on = 1;
+    sr2_gfx_busy_on = ps->c1split ? 2 : 1;
+    for (int k = 0; k < 12; k++)
+        S->op0_ns[k] = sr2_gfx_op_ns[k], S->op0_n[k] = sr2_gfx_op_n[k];
+    for (int k = 0; k < SR2_GFX_JOBFN; k++)
+        S->job0_ns[k] = sr2_gfx_job_ns[k], S->job0_n[k] = sr2_gfx_job_n[k];
     S->frame_us = NULL, S->c1_us = NULL, S->frame_cap = 0, S->c1_ns_sum = S->swap_ns_sum = 0;
     dcap_game = 1, dcap_game_set = 1;
     dcap_hashing = ps->hash;
@@ -1047,10 +1076,11 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
             {                                   /* core 1: what it carried out since the last frame's end */
                 static uint64_t busy0, swap0;
                 const uint64_t b = sr2_gfx_busy_ns, w = sr2_gfx_swap_ns;
-                if (S->frames) {
+                if (S->frames) {                /* the lists less the swaps (the present's op) */
+                    const uint64_t c1 = (b - busy0) - (w - swap0);
                     if (S->c1_us)
-                        S->c1_us[S->frames - 1] = (uint32_t)((b - busy0) / 1000);
-                    S->c1_ns_sum += b - busy0, S->swap_ns_sum += w - swap0;
+                        S->c1_us[S->frames - 1] = (uint32_t)(c1 / 1000);
+                    S->c1_ns_sum += c1, S->swap_ns_sum += w - swap0;
                 }
                 busy0 = b, swap0 = w;
             }
@@ -1091,6 +1121,13 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
                     db_warm(ps->warm, a);
             }
             db_wait(ps->gap_us);
+        }
+        if (op == DC_PRESENT && ps->pace_us > 0) {   /* the game's pace: wait for the frame's slot */
+            static uint64_t last;
+            const uint64_t until = last + (uint64_t)ps->pace_us * 1000u;
+            while (last && db_now() < until)
+                ;
+            last = db_now();
         }
         const uint32_t before = dcap_last.draws;
         const uint64_t t0 = db_now();
@@ -1135,9 +1172,9 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         return;
     qsort(S->frame_us, S->frames, sizeof *S->frame_us, db_cmp_u32);
     const double mean = S->frame_ns_sum / 1e3 / S->frames;
-    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB every %d draws, icode %d, warm %d, variant %d, gap %d us, laps %d)\n", ps->name,
+    fprintf(o, "\n== pass %s, loop %d (hash %d, thrash %d KB every %d draws, icode %d, warm %d, variant %d, gap %d us, laps %d, pace %d us, c1split %d)\n", ps->name,
             loop, ps->hash, ps->thrash_kb, ps->thrash_every > 1 ? ps->thrash_every : 1, ps->icode, ps->warm, ps->variant, ps->gap_us,
-            ps->laps);
+            ps->laps, ps->pace_us, ps->c1split);
     fprintf(o, "frames %u, draws %u (%.1f a frame); core 0 in src/dx6 a frame (present's waits apart): mean %.0f us, p50 %u, p90 %u, p99 %u, max %u\n",
             S->frames, S->draws, (double)S->draws / S->frames, mean, S->frame_us[S->frames / 2], S->frame_us[S->frames * 9 / 10],
             S->frame_us[S->frames * 99 / 100], S->frame_us[S->frames - 1]);
@@ -1147,6 +1184,30 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         fprintf(o, "core 1 (the render thread's lists, swaps apart) a frame: mean %.0f us, p50 %u, p90 %u, p99 %u, max %u; swaps %.0f us\n",
                 S->c1_ns_sum / 1e3 / m, S->c1_us[m / 2], S->c1_us[m * 9 / 10], S->c1_us[m * 99 / 100], S->c1_us[m - 1],
                 S->swap_ns_sum / 1e3 / m);
+    }
+    if (ps->c1split && S->frames > 1) {
+        static const char *const opn[11] = { "ready", "target", "texture", "texture free", "clear", "draw", "read", "write",
+                                             "present (swap)", "job", "list end" };
+        const double fr = S->frames;
+        fprintf(o, "core 1 by op (a frame: us, count):");
+        for (int k = 0; k < 11; k++) {
+            const uint64_t n = sr2_gfx_op_n[k] - S->op0_n[k];
+            if (n)
+                fprintf(o, " %s %.0f us %.1f;", opn[k], (sr2_gfx_op_ns[k] - S->op0_ns[k]) / 1e3 / fr, n / fr);
+        }
+        fprintf(o, "\ncore 1's jobs by function (a frame: us, count; unnamed: the offset from gfx_thread.c's carry_out):");
+        for (int k = 0; k < SR2_GFX_JOBFN && sr2_gfx_job_fn[k]; k++) {
+            const uint64_t n = sr2_gfx_job_n[k] - S->job0_n[k];
+            if (!n)
+                continue;
+            const char *nm = db_job_name(sr2_gfx_job_fn[k]);
+            if (nm)
+                fprintf(o, " %s", nm);
+            else
+                fprintf(o, " %+lld", (long long)((intptr_t)sr2_gfx_job_fn[k] - (intptr_t)sr2_gfx_carry_out_addr()));
+            fprintf(o, " %.0f us %.1f;", (sr2_gfx_job_ns[k] - S->job0_ns[k]) / 1e3 / fr, n / fr);
+        }
+        fputc('\n', o);
     }
     if (S->kept_draws)
         fprintf(o, "kept draws (the course's cached nodes, d3d_kept_send): %u (%.1f a frame)\n", S->kept_draws,
@@ -1209,6 +1270,8 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
             else if (sscanf(tok, "hash=%d", &v) == 1) p->hash = v;
             else if (sscanf(tok, "thrash_kb=%d", &v) == 1) p->thrash_kb = v;
             else if (sscanf(tok, "gap_us=%d", &v) == 1) p->gap_us = v;
+            else if (sscanf(tok, "pace_us=%d", &v) == 1) p->pace_us = v;
+            else if (sscanf(tok, "c1split=%d", &v) == 1) p->c1split = v;
             else if (sscanf(tok, "laps=%d", &v) == 1) p->laps = v;
             else if (sscanf(tok, "thrash_every=%d", &v) == 1) p->thrash_every = v;
             else if (sscanf(tok, "warm=%d", &v) == 1) p->warm = v;
@@ -1221,7 +1284,7 @@ static int db_parse_passes(const char *path, db_pass *ps, int max)
         fclose(f);
     if (!n) {                                   /* the default plan */
         static const db_pass def[] = {
-            { "check", 1, 1, 0, 0, 0, 0, 0, 0, 0 }, { "base", 2, 0, 0, 0, 0, 0, 0, 0, 0 }, { "cold", 1, 0, 256, 0, 0, 8, 0, 0, 0 },
+            { "check", 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { "base", 2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, { "cold", 1, 0, 256, 0, 0, 8, 0, 0, 0, 0, 0 },
         };
         n = (int)(sizeof def / sizeof def[0]);
         memcpy(ps, def, sizeof def);

@@ -83,8 +83,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   core 1 14-18 ms) that push the game into two steps a frame (30 Hz): §4z19. Next: those views' draw
   cost (TODO 1b: d3d_draw's per-draw cost, the owner's yes first), the sprites' cull off core 0.
   The draw bench now captures the course's job and kept draws (format 2) and reports core 1's time;
-  race 4's capture traces/dcap_r4 and the package sr2_drawbench 2fb8c519 wait for the console run
-  (study/vita_drawbench/README.md « Since 2026-12-03 »).
+  race 4's capture traces/dcap_r4. Console run 1 (traces/vita_card_2026-12-03/drawbench_r4): core 0 in
+  src/dx6 2.7-3.9 ms a frame (d3d_draw 10-16 us a draw): ~30 % of the draw phase, ~1 ms to gain at best;
+  core 1 the wall (its figure held the swap: fixed). Run 2 on the card (sr2_drawbench 2e7e2fab: paced
+  passes, core 1 split by op and job) waits for the owner (study/vita_drawbench/README.md).
 
 
 ## On the card (2026-11-30 night)

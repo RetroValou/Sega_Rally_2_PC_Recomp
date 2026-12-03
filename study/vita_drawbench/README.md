@@ -44,8 +44,8 @@ The game's course no longer reaches src/dx6 through d3d_draw alone (since 2026-1
 render-thread job a pass) and the scenery's kept draws (`d3d_kept_send`) are recorded too
 (`DC_COURSE_*`, `DC_KEPT_SEND`; each kept draw as 40 bytes, its freeze entry as its index: the freeze
 is forgotten at the capture's start, so the replay makes the same entries). Captures of format 1 are
-refused. The report gives **core 1's time** too (the render thread's lists carried out, the present's
-swap apart: platform/gl/gfx_thread.c `sr2_gfx_busy_ns`, read only while the bench runs; on the PC with
+refused. The report gives **core 1's time** too (the render thread's lists carried out less the present's
+swaps, and the swaps: platform/gl/gfx_thread.c `sr2_gfx_busy_ns`, read only while the bench runs; on the PC with
 `SR2_GFX_THREAD=1`). Known: the first ~35 frames of a capture may differ from the capture by a job
 (the same frames at every run; traces/dbp_mid4, dbp_r4): compare a variant's equal frames with the
 base pass's. Race 4's heavy views: traces/dcap_r4 (champ10_1 steps 18 400-18 600, 157 frames, ~162
@@ -64,6 +64,8 @@ draws and 28 course nodes a frame on the PC at 150 %), its plan card_drawbench.t
 | `thrash_every=N` | the thrash before one draw in N only: those « cold » draws timed apart (a pass N times quicker) |
 | `warm=MASK` | after the thrash, what the coming draw reads touched again outside the clock: 1 src/dx6's state, 2 the freeze's slots for this draw, 8 its guest vertices; a cold draw less the same with warm=X is what X's misses cost |
 | `laps=1` | d3d_draw's work laps (WORK builds only; not the drawbench's) |
+| `pace_us=U` | each frame's present waits until U µs after the last (outside the clock): the game's pace (16667), so core 1 is not fed faster than the display takes frames |
+| `c1split=1` | core 1's time split by op (draw, job, texture, clear, the present's swap) and by job function (draw_run, course_run, light_job...): two clock reads an op |
 
 The default: `check` (hash, 1 loop), `base` (3 loops), `thrash256`, `thrash1024`, `gap20`.
 
