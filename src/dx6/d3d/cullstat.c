@@ -70,8 +70,10 @@ static void cs_sum(cs_cnt *t, const cs_cnt *s)
     t->most += s->most, t->verts += s->verts, t->out_verts += s->out_verts;
 }
 
+static int cs_last_out = -1;                    /* the last draw: 1 wholly outside, 0 not, -1 not a 3D draw */
 static __attribute__((unused)) void cullstat_draw(const draw_job *j, uint32_t vfrom)   /* fast builds call it */
 {
+    cs_last_out = -1;
     if (j->pos != 0x2 || !j->nv || j->stride < 12)
         return;
     float m1[16], m[16];
@@ -93,6 +95,7 @@ static __attribute__((unused)) void cullstat_draw(const draw_job *j, uint32_t vf
         inside += o == 0;
     }
     const int mostly = (uint64_t)inside * 4 < j->nv;
+    cs_last_out = all != 0;
     const int cl = (j->fz_mode == 2 || j->fz_mode == 4 || j->fz_mode == 5) ? 0 : 1;
     cst.c[cl].draws++, cst.c[cl].verts += j->nv;
     if (all) {

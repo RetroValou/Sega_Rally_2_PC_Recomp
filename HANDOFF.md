@@ -76,7 +76,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   then two steps a frame while it catches up), then its heaviest draws. Hot probe run145 + the PC's
   per-flow count: race 4's heavy frames are 278 « other » draws of 364 (outside the scene's pass), a
   quarter wholly outside the view (§4z19). No lifted routine left worth a Game HLE in race 4 (the heaviest
-  0.7 %); next (TODO item 1a): name the « other » draws' call sites, then batch or cull them.
+  0.7 %). **Corrected 2026-12-03**: those heavy frames were the podium (Champagn); in Riviera the « other »
+  draws are ~49 a frame, ~8 outside the view (~0.12 ms): not the lever (§4z19 « Correction », traces/hoc_r4).
+  Next (TODO 1a): what makes race 4's step heavy at 18 000-18 650 and 20 500-21 000; the weather's grid
+  work (~0.4 ms 🔶) off core 0.
 
 
 ## On the card (2026-11-30 night)

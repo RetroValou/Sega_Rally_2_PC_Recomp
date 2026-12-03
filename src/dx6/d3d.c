@@ -1429,8 +1429,16 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
             sr2_wset_frozen++;
     }
 #endif
-    if (cullstat_on())
+    if (cullstat_on()) {
         cullstat_draw(j, vfrom);
+#if defined(SR2_HOTPROBE) && defined(SR2_SCENETAG)
+        void sr2hp_other_note(int other, int out);     /* platform/common/hotprobe.c: the other draws by call chain (study) */
+        if (cs_last_out >= 0) {
+            extern uint32_t sr2_scene_tag;
+            sr2hp_other_note(sr2_scene_tag == 0 || sr2_scene_tag == 15 || sr2_scene_tag > 16, cs_last_out);
+        }
+#endif
+    }
     sk_note(j, verts, idx, (uint32_t)vbytes, (uint32_t)ibytes);
     draw_rec *rec;
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
@@ -1641,6 +1649,15 @@ void d3d_present(void)
     if (vst.on)
         vstat_frame();
     cullstat_frame();
+#if defined(SR2_HOTPROBE) && defined(SR2_SCENETAG)
+    if (cst.on) {
+        void sr2hp_other_frame(uint32_t step);
+        uint32_t st = 0, fr = 0;
+        if (dx6_now)
+            dx6_now(&st, &fr);
+        sr2hp_other_frame(st);
+    }
+#endif
 #ifdef SR2_FAST_INACCURACY
     if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
         PROF_WROTE();

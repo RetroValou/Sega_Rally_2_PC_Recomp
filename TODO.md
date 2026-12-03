@@ -33,9 +33,12 @@ fog stays the game's; the podium is left aside unless asked.
    0x454cf0 1.2, 0x45a310 1.2, 0x4547b0 1.1, 0x10003da0 1.0): one object at a time with branches, and the
    lifted floats to match (no exact NEON square root on the Vita), so NEON gains ≤ 0.1 ms each 🔶.
    In order (owner, the same night):
-   a. **The « other » draws' number** (the lever): name their call sites (a counter per caller on the PC;
-      lead: the weather's first set 0x454500, the grid pass 0x4547b0), then batch them as sprites_draw
-      does, or cull the ones outside the view where they are made; measured on the PC, then the console.
+   a. *(measured 2026-12-03, performance-facts §4z19 « Correction »)* The « other » draws named by call
+      chain: the 278 a heavy frame were the podium's (Champagn); in Riviera itself ~49 a frame, ~8 outside
+      the view (lamps 0x459ff0, fogless objects 0x4580a0 68 % outside, car parts 0x46cf70): ~0.12 ms, not
+      the lever. Left: what makes race 4's step heavy at 18 000-18 650 and 20 500-21 000 (a hot probe
+      window there against the stretches around), and the weather's grid work (0x4547b0 + 0x454cf0,
+      ~0.4 ms 🔶 over all of race 4) moved off core 0 with wx_c2's kernels (owner's question, 2026-12-03).
    b. d3d_draw's per-draw cost: item 6 (the draw bench first, the owner's yes before the game).
    c. The ~1 % native routines in NEON or simplified, only where a batch of four exists.
 1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames

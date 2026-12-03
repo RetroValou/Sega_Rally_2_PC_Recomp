@@ -1986,6 +1986,35 @@ outside the view and 23 % with no fragment.** The sprites 0x454cf0 draw a pass i
 other draws: the weather's first set and the grid pass (0x454500, 0x4547b0, race 4 only in the probe) are
 the lead 🔶, to be named per call site before anything is changed.
 
+**Correction (2026-12-03): the « heavy frames » of race 4 above were the podium** ✅. The « other »
+draws named by call chain (PC, HOTPROBE=1 SCENETAG=1 FAST=1 GAMEHLE=1 ENHANCED=1, build/linux_hoth;
+hotprobe.c `sr2hp_other_note`: the 6 innermost functions of the shadow stack at each 3D draw outside
+the scene's pass, cullstat's « wholly outside »; champ10_1 at 150 %, wx_c2=0). Over steps 16 495-23 211
+(traces/hoc_champ150) the 83 frames of 300+ 3D draws hold 27 097 draws, ~22 800 of them Champagn's
+(0x10009760 under 0x10006e10, 0x10003010, 0x10002f10, 0x10004cb0, 0x10004720; MGameGL 0x1000e760 under
+0x10003c30): the podium, from step ~22 000 (§3's phases). Over Riviera alone (steps 16 495-21 999,
+traces/hoc_r4): 5 417 frames, 87 3D draws a frame, **no frame at 200 3D draws**; the « other » ones ~49 a
+frame, of which ~8 wholly outside the view:
+
+| chain (innermost game function, its caller) | a frame | wholly outside |
+|---|--:|--:|
+| 0x459ff0 the street lamps (`gaitou`) under 0x47b030 | 12.4 | 25 % |
+| 0x47e450 → 0x46d050 (cars' parts) | 7.2 | 2 % |
+| 0x4580a0 → 0x457ee0 the fogless objects (fog off, frozen) | 5.3 | **68 %** |
+| 0x44beb0 → 0x44bba0 (car draw) | 3.9 | 1 % |
+| 0x414840 → 0x46d050 (the 3-vertex mesh) | 3.5 | 12 % |
+| 0x418b00 → 0x46c210 → MGameGL +0x6c (a batch) | 3.5 | 1 % |
+| 0x424270 → 0x424fd0 | 3.3 | 0 % |
+| 0x46cf70 (queued car parts) | 1.2 | **74 %** |
+| the rest (14 chains) | ~8 | |
+
+At the console's ~15 µs a draw (§4z6), the ~8 outside draws are ~0.12 ms a frame: **the « other » draws are
+not race 4's lever.** Race 4's slow frames are its game step (§4z19's table: 18 000-18 650 and 20 500-21 000,
+gate 4.3-4.5 ms on average against 3.2 in race 1, run144). The grid's items (0x4547b0, the weather's second
+set drawn by the sprites 0x454cf0) are 210-270 a frame over **all** of race 4 (run144 bench `grid_items`),
+the heavy stretches included and not more there: a constant ~0.4 ms 🔶 (run145: 0x4547b0 1.4 %, 0x454cf0
+1.5 % inclusive of 13.2 ms), not the cause of the stretches.
+
 **Race 4, own time over all of it (run145, steps 16 739-22 946)** ✅: the lifted routines left are almost free
 (0x427940 0.7 %, MGInput 0x10008630 0.6 %, 0x4036e0 0.5 %; 0x4287f0's 35 % is the gate's C with the bench's
 harness); the native ones: d3d_draw 8.6 %, then ~1 % each (0x46cfc0 1.9, 0x45d4a0 1.5, 0x10003e30 1.3,

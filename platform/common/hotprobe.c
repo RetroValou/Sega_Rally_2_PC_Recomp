@@ -818,6 +818,109 @@ void sr2hp_draw_note(int kind, uint32_t nv)    /* kind 0 copied, 1 frozen, 2 gen
     }
 }
 
+/* The « other » draws by call chain (2026-12-03, TODO item 1a: race 4's draws outside the scene's
+ * pass): a HOTPROBE=1 SCENETAG=1 build with cullstat=1. At each 3D draw outside the scene's pass
+ * (src/hle/exe/scene.c's tag 0 or 15), the HO_DEPTH innermost functions of the game thread's shadow
+ * stack are its key; counted with whether the draw is wholly outside the view (cullstat.c), within
+ * the steps SR2HP_OTHER=from:to (default race 4 of champ10_1, 16495:23211), over all those frames
+ * and over the heavy ones (SR2HP_OTHER_HEAVY 3D draws or more, default 300). « [hother] » lines at
+ * sr2hp_dump. Counts only: picture and state untouched. */
+#define HO_DEPTH 6
+#define HO_BITS 12
+#define HO_FRAME 4096
+typedef struct { sr2hp_rec *k[HO_DEPTH]; uint32_t n, out, hn, hout, used; } ho_ent;
+static ho_ent ho[1u << HO_BITS];
+static uint32_t ho_fr[HO_FRAME][2], ho_nfr, ho_draws, ho_full, ho_from = 16495, ho_to = 23211, ho_heavy = 300;
+static uint32_t ho_frames, ho_hframes, ho_all3d, ho_hall3d;
+static int ho_asked;
+static void ho_ask(void)
+{
+    ho_asked = 1;
+    const char *e = getenv("SR2HP_OTHER");
+    if (e && *e)
+        sscanf(e, "%u:%u", &ho_from, &ho_to);
+    e = getenv("SR2HP_OTHER_HEAVY");
+    if (e && *e)
+        ho_heavy = (uint32_t)atoi(e);
+    fprintf(stderr, "[hother] the other draws by call chain, steps %u to %u, heavy at %u draws\n", ho_from, ho_to, ho_heavy);
+}
+
+void sr2hp_other_note(int other, int out)     /* each 3D draw cullstat saw; other: outside the scene's pass */
+{
+    if (!ho_asked)
+        ho_ask();
+    ho_draws++;
+    if (!other)
+        return;
+    sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
+    if (!c || ho_nfr >= HO_FRAME)
+        return;
+    sr2hp_rec *k[HO_DEPTH] = {0};
+    const uint32_t d = c->depth < SR2HP_DEPTH ? c->depth : SR2HP_DEPTH;
+    for (uint32_t i = 0; i < HO_DEPTH && i < d; i++)
+        k[i] = c->stack[d - 1 - i];
+    uint32_t h = 2166136261u;
+    for (int i = 0; i < HO_DEPTH; i++)
+        h = (h ^ (uint32_t)((uintptr_t)k[i] >> 3)) * 16777619u;
+    const uint32_t mask = (1u << HO_BITS) - 1;
+    for (uint32_t p = 0, j = h & mask; p <= mask; p++, j = (j + 1) & mask) {
+        if (ho[j].used && !memcmp(ho[j].k, k, sizeof k)) {
+            ho_fr[ho_nfr][0] = j, ho_fr[ho_nfr++][1] = (uint32_t)out;
+            return;
+        }
+        if (!ho[j].used) {
+            ho[j].used = 1, memcpy(ho[j].k, k, sizeof k);
+            ho_fr[ho_nfr][0] = j, ho_fr[ho_nfr++][1] = (uint32_t)out;
+            return;
+        }
+    }
+    ho_full++;
+}
+
+void sr2hp_other_frame(uint32_t step)         /* each present */
+{
+    if (step >= ho_from && step <= ho_to && ho_draws) {
+        const int heavy = ho_draws >= ho_heavy;
+        ho_frames++, ho_all3d += ho_draws;
+        if (heavy)
+            ho_hframes++, ho_hall3d += ho_draws;
+        for (uint32_t i = 0; i < ho_nfr; i++) {
+            ho_ent *e = &ho[ho_fr[i][0]];
+            e->n++, e->out += ho_fr[i][1];
+            if (heavy)
+                e->hn++, e->hout += ho_fr[i][1];
+        }
+    }
+    ho_nfr = 0, ho_draws = 0;
+}
+
+static int ho_cmp(const void *a, const void *b)
+{
+    const ho_ent *x = &ho[*(const uint32_t *)a], *y = &ho[*(const uint32_t *)b];
+    return x->hn != y->hn ? (x->hn < y->hn ? 1 : -1) : x->n < y->n ? 1 : x->n > y->n ? -1 : 0;
+}
+
+static void ho_dump(void)
+{
+    static uint32_t order[1u << HO_BITS];
+    uint32_t n = 0;
+    for (uint32_t i = 0; i < (1u << HO_BITS); i++)
+        if (ho[i].used && ho[i].n)
+            order[n++] = i;
+    if (!ho_frames)
+        return;
+    qsort(order, n, sizeof order[0], ho_cmp);
+    fprintf(stderr, "[hother] frames %u (3D draws %u), heavy %u (3D draws %u), chains %u, lost %u\n", ho_frames, ho_all3d,
+            ho_hframes, ho_hall3d, n, ho_full);
+    for (uint32_t m = 0; m < n && m < 200; m++) {
+        const ho_ent *e = &ho[order[m]];
+        fprintf(stderr, "[hother] all %u out %u heavy %u out %u |", e->n, e->out, e->hn, e->hout);
+        for (int i = 0; i < HO_DEPTH && e->k[i]; i++)
+            fprintf(stderr, " %s:0x%08x", e->k[i]->mod, e->k[i]->va);
+        fputc('\n', stderr);
+    }
+}
+
 static int dn_cmp(const void *a, const void *b)
 {
     const uint32_t x = dn[*(const uint32_t *)a].draws, y = dn[*(const uint32_t *)b].draws;
@@ -868,6 +971,7 @@ void sr2hp_dump(void)
 #ifdef SR2HP_EDGES
     ed_dump();
 #endif
+    ho_dump();
     uint32_t n = 0;
     if (!dn_total)
         return;
