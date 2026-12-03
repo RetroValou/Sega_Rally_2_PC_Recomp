@@ -32,6 +32,34 @@ item place_r declines runs whole as before. Check ✅ (2026-11-25): champ10_1 5 
 (traces/c16_champ10_1); fast traces and shots = cn_* (traces/f16_*). 🔶 The console's gain: run111
 (Riviera, ~212 items a frame).
 
+### On core 2 (2026-12-03, owner: « commence par la grille météo »)
+
+Who calls it ✅ (read on the patched exe, 2026-12-03): one call, at 0x4542f6 in exe **0x4540c0**, the
+weather's per-view part that exe 0x453d20 (weather.md) calls in its section 1, under the step; so the
+items are the weather's second set ([this + 0x24], 0x60 bytes each), whose readers weather.md « The
+update on core 2 » lists: the next update, the draw 0x454310 (with 0x454cf0, the sprites) and the
+destructor 0x453c20, where `wx_c2` already waits for its job. Its loop writes only those items (+0x20
+/ +0x30 the placed point, +0x40 / +0x50 the former one by the view) and reads their +0 (the position
+the fall moves later in the same update).
+
+In fast builds with `wx_c2` (option `grid_c2`, 1 by default; never in check builds), when the
+pass takes the grid's way (no table entry), place_r's control-word conditions hold and hle_453d20's
+section 1 is running: the items but the last are handed to the weather's job (exe/weather.c
+`wx_place_defer`: the items, the slots, the count, `changed`, the frame's word esp+0x3c and the
+origin's 16 bytes, all read on core 0 at the call), which places them first, then runs the two sets'
+kernels: the target's order (the placement reads +0 before the fall moves it). The last item runs
+here whole, as before, so the registers, flags, x87 window, xmm and stack slots are left as the lifted
+code leaves them. On the worker no lifted code can run: `place_any` makes place_r's floats and, for
+the cases place_r leaves to the lifted routine (a value out of int range, a zero), what that routine
+makes (libm's floor, exact; __ftol's 64-bit chop, its indefinite value past 2^63 or for a NaN).
+The table's way (modes 8 and 9) stays on core 0.
+
+**Proof** ✅ (Linux, build/linux_gc FAST=1 GAMEHLE=1, wx_c2=1, 2026-12-03): the same binary with
+`grid_c2` 0 and 1, probe, menus, arcade, arcade_v2, SALU, champ10_1: traces and every shot identical
+(traces/gc0_*, gc1_*), each run ends at the same frame; gate 1 24/24 (gc1_replay_salu); champ10_1
+878 797 items placed by the job by its 8 192nd update (traces/gc2_champ10_1, trace = gc1's). The
+console's gain: 🔶 (run145's probe: 0x4547b0 1.1-1.3 % own of a 13.2 ms frame, the most it can give).
+
 ## `exe:0x454500` — `grid_pass`
 
 **Computes** ✅ (the checks below) — `exe:0x454500`: the

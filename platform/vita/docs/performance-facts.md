@@ -2015,6 +2015,18 @@ set drawn by the sprites 0x454cf0) are 210-270 a frame over **all** of race 4 (r
 the heavy stretches included and not more there: a constant ~0.4 ms 🔶 (run145: 0x4547b0 1.4 %, 0x454cf0
 1.5 % inclusive of 13.2 ms), not the cause of the stretches.
 
+**What makes race 4's « heavy step » stretches (2026-12-03, run144's bench.csv, frame by frame)** ✅: not
+the step. Its one-step frames cost the same everywhere (gate median 3.54-3.76 ms, 16 600-21 900); the
+stretches are runs of **two-step frames** (18 446-18 568: 44; 20 895-21 017: 35), whose gate (~13.5 ms)
+holds the two steps (~7 ms) and the wait to the two-budget deadline (the game's pacing at 30 Hz; its
+phase samples are game code, not the render's wait: ph_wait 0, render_wait 21 µs). What starts them is
+**the draw**: in those two windows the view makes ~297 draws a frame against ~206 around (dr_course
+150-158 against 96-111, mesh_lit 156 against ~100, 15 000 vertices against ~10 000; 150 fades a frame
+at 18 440-18 570, ~1 at 20 890), core 0's draw 13.2 and 11.7 ms against 8.1-8.7, **core 1 busy 17.7
+and 13.9 ms** against 11.4-12.1. So 0.6 + 3.6 + 13 ms passes 16.67 and the catch-up holds the game at
+two steps a frame until the view lightens. The lever there is the draw of a ~300-draw view (core 0's
+per-draw cost and core 1's), not the game's step: §4z19's « game step ~6 ms » was the 30 Hz wait.
+
 **Race 4, own time over all of it (run145, steps 16 739-22 946)** ✅: the lifted routines left are almost free
 (0x427940 0.7 %, MGInput 0x10008630 0.6 %, 0x4036e0 0.5 %; 0x4287f0's 35 % is the gate's C with the bench's
 harness); the native ones: d3d_draw 8.6 %, then ~1 % each (0x46cfc0 1.9, 0x45d4a0 1.5, 0x10003e30 1.3,

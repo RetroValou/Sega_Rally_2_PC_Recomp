@@ -52,6 +52,8 @@ and returns. The drifting set draws from a generator of its own (the same LCG, i
 the game's RNG at 0x4cdc20 is no longer advanced by the snow: the later draws of the logic differ
 from the target's (accepted by the owner in fast builds; `wx_c2=0` gives the target's sequence
 back). Core 0 waits for the job at the next update, at 0x454310 and at 0x453c20 ([[outside]]
-notices of analysis/hle/registry.toml: they wait, then decline). What the target leaves of the last
+notices of analysis/hle/registry.toml: they wait, then decline). Since 2026-12-03 the job also places
+the second set's items on the 8-unit grid before their fall (exe 0x4547b0's items but the last,
+`grid_c2`: grid.md « On core 2 »). What the target leaves of the last
 item (eax/ecx/edx, xmm0-2, the stack words below esp, [0x5085dc]) is made from the item before the
 move, not after it: the callers do not read it (0x470ff0's task loop).

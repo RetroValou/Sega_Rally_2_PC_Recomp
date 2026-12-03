@@ -36,9 +36,11 @@ fog stays the game's; the podium is left aside unless asked.
    a. *(measured 2026-12-03, performance-facts §4z19 « Correction »)* The « other » draws named by call
       chain: the 278 a heavy frame were the podium's (Champagn); in Riviera itself ~49 a frame, ~8 outside
       the view (lamps 0x459ff0, fogless objects 0x4580a0 68 % outside, car parts 0x46cf70): ~0.12 ms, not
-      the lever. Left: what makes race 4's step heavy at 18 000-18 650 and 20 500-21 000 (a hot probe
-      window there against the stretches around), and the weather's grid work (0x4547b0 + 0x454cf0,
-      ~0.4 ms 🔶 over all of race 4) moved off core 0 with wx_c2's kernels (owner's question, 2026-12-03).
+      the lever. The grid's placement (0x4547b0's items but the last) done in wx_c2's job on core 2
+      (`grid_c2`, 2026-12-03; traces equal; console gain 🔶, to bench). Race 4's « heavy step »
+      stretches are draw-bound views of ~300 draws (core 0's draw 12-13 ms, core 1 14-18 ms) that start
+      the 30 Hz catch-up (performance-facts §4z19 « What makes race 4's... »): their lever is item b
+      (d3d_draw's per-draw cost) and core 1's, and the sprites' per-item cull (0x454cf0, ~1.4 %) off core 0.
    b. d3d_draw's per-draw cost: item 6 (the draw bench first, the owner's yes before the game).
    c. The ~1 % native routines in NEON or simplified, only where a batch of four exists.
 1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames

@@ -38,13 +38,21 @@ static inline void wx_lanes(const float moved[3])
  * last item (its registers, xmm0-2, the stack below esp, [0x5085dc]) is not made: nothing reads it
  * (the callers' code after the call, read on the patched exe 2026-11-30: 0x470ff0's task loop takes
  * the next task's this and calls it). */
+typedef struct {                                /* exe 0x4547b0's items but the last (exe/grid.c) */
+    uint32_t items, slots, n, changed, w3c, ow;
+    float origin[3];
+} wx_place;
 static struct {
     weather_consts k;
     uint32_t drift, nd, fall, nf, w;
+    wx_place pl[2];
+    uint32_t npl;
+    float c;                                    /* the float at 0x49acd0 (grid_snap_point's) */
+    int open;                                   /* 1 in hle_453d20's section 1 with wx_c2: 0x4547b0 may defer */
     int busy;                                   /* 1 from the post to the job's end (release) */
 } wx;
 static uint32_t wx_rng = 0x2F6B1D3u;            /* the weather's own generator's state: core 2's alone */
-static unsigned long wx_jobs, wx_waits, wx_inline;
+static unsigned long wx_jobs, wx_waits, wx_inline, wx_placed;
 
 static int wx_on(void)
 {
@@ -57,9 +65,55 @@ static int wx_on(void)
     return v;
 }
 
+/* 0x4547b0's fold (grid.md « The fold ») for one view: each item's former point kept 0x20 further
+ * (100000.0 three times and the frame's word esp+0x3c when the table entry changed), its new one
+ * = the grid's point (place_any) plus the origin, the origin's fourth word */
+static void wx_place_run(const wx_place *pl)
+{
+    uint32_t q = pl->items, b = pl->slots;
+    for (uint32_t i = 0; i < pl->n; i++, q += 0x60u, b += 0x60u) {
+        const uint32_t f = b + 0x20u;
+        if (pl->changed) {
+            MEM32(f) = MEM32(f + 4) = MEM32(f + 8) = 0x47C35000u;
+            MEM32(f + 0xc) = pl->w3c;
+        } else {
+            MEM32(f) = MEM32(b), MEM32(f + 4) = MEM32(b + 4), MEM32(f + 8) = MEM32(b + 8);
+            MEM32(f + 0xc) = MEM32(b + 0xc);
+        }
+        float qf[3], r[3], v[3];
+        memcpy(qf, (const void *)ADDR(q), 12);
+        place_any(qf, pl->origin, wx.c, r);
+        for (int k = 0; k < 3; k++)
+            v[k] = (float)(r[k] + pl->origin[k]);
+        memcpy((void *)ADDR(b), v, 12);
+        MEM32(b + 0xc) = pl->ow;
+    }
+}
+
+static int wx_place_defer(uint32_t items, uint32_t slots, uint32_t n, uint32_t changed, uint32_t w3c, uint32_t origin)
+{
+    static int on = -1;
+    if (on < 0) {
+        on = hal_option("grid_c2", 1) != 0;
+        if (on)
+            fprintf(stderr, "[hle] exe 0x4547b0: the grid's items but the last placed in wx_c2's job (grid_c2)\n");
+    }
+    if (!on || !wx.open || wx.npl >= 2)
+        return 0;
+    wx_place *pl = &wx.pl[wx.npl++];
+    pl->items = items, pl->slots = slots, pl->n = n, pl->changed = changed, pl->w3c = w3c;
+    wx_placed += n;
+    memcpy(pl->origin, (const void *)ADDR(origin), 12);
+    pl->ow = MEM32(origin + 0xc);
+    wx.c = sse_f32(MEM32(0x49ACD0u));
+    return 1;
+}
+
 static void wx_run(void *unused)
 {
     (void)unused;
+    for (uint32_t i = 0; i < wx.npl; i++)
+        wx_place_run(&wx.pl[i]);
     if (wx.nd)
         (void)weather_drift(GUEST_W(drift_particle, wx.drift), wx.nd, &wx.k, (guest_u32 *)&wx_rng, wx.drift);
     if (wx.nf)
@@ -81,8 +135,8 @@ static void wx_post(void)
 {
     wx_jobs++;
     if (!(wx_jobs & (wx_jobs - 1)))
-        fprintf(stderr, "[hle] wx_c2: %lu updates, %lu waited for at a read, %lu run on core 0 (the worker's ring full)\n",
-                wx_jobs, wx_waits, wx_inline);
+        fprintf(stderr, "[hle] wx_c2: %lu updates, %lu waited for at a read, %lu run on core 0 (the worker's ring full), "
+                "%lu grid items placed there\n", wx_jobs, wx_waits, wx_inline, wx_placed);
     __atomic_store_n(&wx.busy, 1, __ATOMIC_RELEASE);
     if (hal_aux_post(wx_run, NULL) != 0)
         wx_inline++, wx_run(NULL);
@@ -129,7 +183,8 @@ static int hle_453d20(void)
     const int c2 = wx_on();
     if (c2) {
         wx_join();
-        wx.nd = wx.nf = 0;
+        wx.nd = wx.nf = wx.npl = 0;
+        wx.open = 1;
     }
 #else
     const int c2 = 0;
@@ -216,6 +271,9 @@ static int hle_453d20(void)
             break;
         g_eax = MEM32(S + 0x18);
     }
+#ifndef SR2_GAME_HLE_CHECK
+    wx.open = 0;
+#endif
     int depth = 0;                              /* the x87 window's deepest point, from 0 */
     const weather_consts k = {hle_f32(0x495314u), hle_f32(0x49580Cu), hle_f32(0x49D2B0u),
                               hle_f32(0x495810u), hle_f32(0x49D2ACu), hle_f32(0x4956F8u)};
@@ -323,7 +381,7 @@ set3:
     }
 #ifndef SR2_GAME_HLE_CHECK
 done:
-    if (c2 && (wx.nd || wx.nf)) {
+    if (c2 && (wx.nd || wx.nf || wx.npl)) {
         wx.k = k;
         wx_post();
     }

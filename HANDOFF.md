@@ -78,8 +78,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   quarter wholly outside the view (§4z19). No lifted routine left worth a Game HLE in race 4 (the heaviest
   0.7 %). **Corrected 2026-12-03**: those heavy frames were the podium (Champagn); in Riviera the « other »
   draws are ~49 a frame, ~8 outside the view (~0.12 ms): not the lever (§4z19 « Correction », traces/hoc_r4).
-  Next (TODO 1a): what makes race 4's step heavy at 18 000-18 650 and 20 500-21 000; the weather's grid
-  work (~0.4 ms 🔶) off core 0.
+  The weather grid's placement now runs in wx_c2's core-2 job (`grid_c2`, traces/gc*_: traces and shots
+  equal, gate 1). Race 4's « heavy step » stretches are in fact ~300-draw views (draw 12-13 ms on core 0,
+  core 1 14-18 ms) that push the game into two steps a frame (30 Hz): §4z19. Next: those views' draw
+  cost (TODO 1b: d3d_draw's per-draw cost, the owner's yes first), the sprites' cull off core 0.
 
 
 ## On the card (2026-11-30 night)

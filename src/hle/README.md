@@ -327,7 +327,7 @@ callers), kept in the registry's `core` and `core_why`:
 | `exe:0x452af0` | 0 (game thread) | its verdict (eax, the table) read at once by the draw; never by the logic (analysis/exe/visibility_logic.md) |
 | `exe:0x453d20` | 0 (game thread) | draws the RNG twice an item (state 0x4cdc20, shared with the game's logic) and calls lifted code: stays on the game's thread |
 | `exe:0x454360` | 0 (game thread) | its output (the grid point) read by the caller at once |
-| `exe:0x4547b0` | 0 (game thread) | calls lifted code (the devices' methods) |
+| `exe:0x4547b0` | 0 (game thread) | calls lifted code (the devices' methods); with wx_c2 its items but the last are placed in the weather's job on core 2 (grid_c2, grid.md « On core 2 ») |
 | `exe:0x4562a0` | 0 (game thread) | calls MGameGL's open (lifted): device state on core 0 |
 | `exe:0x457200` | 0 (game thread) | calls the model draws (lifted) per body part |
 | `exe:0x4579d0` | 0 (game thread) | game thread: the lifted code reads what it writes in the same step (draws, the freeze told before) |

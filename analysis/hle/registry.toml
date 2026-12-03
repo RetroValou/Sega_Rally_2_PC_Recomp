@@ -780,7 +780,7 @@ what     = "the second grid pass (0x454500's sibling): up to 0x12b items of 0x60
 inlines  = []
 kernel   = ""
 core     = 0
-core_why = "calls lifted code (the devices' methods)"
+core_why = "calls lifted code (the devices' methods); with wx_c2 its items but the last are placed in the weather's job on core 2 (grid_c2, grid.md « On core 2 »)"
 declines = ""
 check    = "champ10_1 5 941 calls: 0 differ (2026-11-06); with the fold (items but the last: their result only): champ10_1 5 944 calls, 0 differ (2026-11-25, traces/c16_champ10_1), GAMEHLE=1 traces and shots = cn_* (traces/f16_*)"
 weight   = "champ10_1 run2: 1.2 ms of 0x454360 a frame, steps 16000-22999"

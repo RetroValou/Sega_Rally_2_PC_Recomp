@@ -136,6 +136,42 @@ static int place_r(uint32_t q, uint32_t p, float r[3])
     return 1;
 }
 
+#ifndef SR2_GAME_HLE_CHECK
+/* place_r's three floats from host copies of the item q and the origin p, never declining: the cases
+ * place_r leaves to the lifted routine made as it makes them (the floor of a value out of int range
+ * or of a zero by libm's floor, exact; __ftol's 64-bit chop, its « indefinite » 0x8000000000000000
+ * past 2^63 or for a NaN, low bits 0). For the auxiliary worker (exe/weather.c wx_c2's job: the items
+ * of 0x4547b0 but its last), where no lifted code can run; core 0 checked place_r's control-word
+ * conditions before posting (they hold for the whole pass). */
+static void place_any(const float q[3], const float p[3], float c, float r[3])
+{
+    for (int k = 0; k < 3; k++) {
+        const float d = (float)(q[k] - p[k]);
+        const float v = (float)(80000.0f + d);
+        const double dv = v;
+        double fl;
+        if (dv > -2147483000.0 && dv < 2147483000.0 && dv != 0.0) {
+            fl = (double)(int32_t)dv;
+            if (fl > dv)
+                fl -= 1.0;
+        } else
+            fl = floor(dv);
+        const double f = dv - fl, t = dv + (double)c;
+        int32_t i;
+        if (t > -2147483648.0 && t < 2147483647.0)
+            i = (int32_t)t & 7;
+        else if (t > -9223372036854775808.0 && t < 9223372036854775808.0)
+            i = (int32_t)((int64_t)t & 7);
+        else
+            i = 0;
+        r[k] = (float)(((double)i - (double)c) + f);
+    }
+}
+
+/* exe/weather.c: 0x4547b0's items but the last handed to wx_c2's job (1), or not (0: run here) */
+static int wx_place_defer(uint32_t items, uint32_t slots, uint32_t n, uint32_t changed, uint32_t w3c, uint32_t origin);
+#endif
+
 #ifdef SR2_NATIVE_GRID
 /* The grid pass's native draw (fast builds, docs/design.md D14; option `native_grid`, on by
  * default): MGameGL's batch (+0x68 open, +0x70 per item, +0x6c draw) with its per-item quad
@@ -745,6 +781,15 @@ static int hle_4547b0(void)
         } else {                                /* each item on the grid */
             MEM32(L + 0x40) = MEM32(L + 0x44) = MEM32(L + 0x48) = 0;
             uint32_t ebx = esi + (idx ? 0x30u : 0x20u);
+#ifndef SR2_GAME_HLE_CHECK
+            /* fast builds, wx_c2: the items but the last made by the weather's job on the auxiliary
+             * worker, before the second set's fall (the target's order); the last runs here whole,
+             * so the machine is left as before (docs/game/hle/exe/grid.md « On core 2 ») */
+            if (n > 1 && (g_fpu_cw & 0x20) && ((MEM32(0x4D0430u) >> 10) & 3) == 1 &&
+                wx_place_defer(esi, ebx, n - 1, changed, MEM32(L + 0x3c), L + 0x10)) {
+                esi += 0x60u * (n - 1), ebx += 0x60u * (n - 1), n = 1;
+            }
+#endif
             for (;;) {
                 float r[3];
                 if (n > 1 && place_r(esi, L + 0x10, r)) {
