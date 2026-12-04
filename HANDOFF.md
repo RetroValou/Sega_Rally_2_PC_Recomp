@@ -158,7 +158,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **To install (2026-12-04, sixth)**: `build/vita_pkg/sr2_diag_enh.vpk` 5578e061: draw_exec split into its own
   parts too (generated vertices, fades, frozen check, CPU lighting, matrix products, state set-up and kept
   conversion lookup, vertex conversion), raw times with region counts (r_dn_*) so vita_c1split.py takes the
-  clock's in-place cost off. On the card with plan/options_H2.txt (G1's + c1split=4).
+  clock's in-place cost off. On the card with plan/options_H2.txt (G1's + c1split=4). Done: H2 = run155
+  (performance-facts §4z21): course 4's CPU lighting 2.2 ms; the probe's own clock reads ~1.6 ms of core 1.
+- **To install (2026-12-04, seventh)**: `build/vita_pkg/sr2_diag_enh.vpk` a70000de, `--release --bench --enhanced
+  --fast-inaccuracy` (no probe, LTO; build_vita.py now lets fast_release take --bench), with plan/options_I.txt
+  (G1's + vsync=0). Run I: core 0 and core 1 (r_busy_ns) as the player has them, against G1 / H2.
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),

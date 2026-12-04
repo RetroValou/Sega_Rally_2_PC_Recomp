@@ -2225,3 +2225,31 @@ routine is proven only by the shots.
   - **The podium hardly merges**: 364 vitaGL calls for 409 draws (course 4: 154 for 198).
   - Next package (5578e061, run H2, c1split=4): draw_exec's own parts as regions (gfx_gl.h SR2_DS_GEN..CONV,
     d3d.c DS_*), the times raw with the regions' counts; the clock's cost measured in place by the tool.
+- **Run H2 (155, 5578e061, c1split=4)** ✅ / 🔶, traces/vita_card_2026-12-04/runH2_155; core 0 10.78 ms, traces
+  equal to G1's. A read costs **1 133 ns in place** (timed lines 13.63 ms, untimed 9.49); each region's two
+  reads charged one to it, one to the region around it (vita_c1split.py PARENT). Corrected, ms a frame:
+
+  | part | all | course 4 | podium | core 1 > 16.67 ms |
+  |---|--:|--:|--:|--:|
+  | core 1 (untimed equivalent) | 9.49 | 11.83 | 10.58 | 15.04 |
+  | draw_exec, the rest | 2.08 | 1.96 | 3.07 | 2.89 |
+  | CPU lighting | 0.61 | **2.23** | 0.33 | 1.49 |
+  | vertex conversion | 0.53 | 0.65 | 0.70 | 0.86 |
+  | generated vertices | 0.27 | 0.76 | 0.28 | 0.50 |
+  | state set-up, kept conversion lookup | 0.25 | 0.23 | 0.45 | 0.36 |
+  | matrix products | 0.21 | 0.22 | 0.24 | 0.34 |
+  | frozen check | 0.08 | 0.14 | 0.35 | 0.24 |
+  | batching | 0.76 | 0.51 | 0.61 | 1.10 |
+  | vitaGL state | 1.17 | 1.24 | 1.44 | 1.71 |
+  | vitaGL draw, client arrays | 1.75 | 2.22 | 2.26 | 2.83 |
+  | vitaGL draw, GPU buffers | 0.55 | 0.39 | 0.20 | 0.64 |
+  | swap / jobs / other | 0.22 / 0.41 / 0.60 | 0.19 / 0.33 / 0.74 | 0.32 / 0.49 / −0.14 | 0.26 / 0.77 / 1.04 |
+
+  - **draw_exec's rest (2.1-3.1 ms) is mostly the diagnostics probe itself**: per draw, PROF_BEGIN/END of
+    t_xform and t_draw (or t_cdraw) and sr2_prof_draw's two reads, ~6 clock reads × 1.13 µs ≈ 6.8 µs of the
+    ~8.8 µs a draw it holds (236 draws: ~1.6 ms a frame). The release has no probe: **core 1 in the diag
+    builds is ~1.6 ms heavier than in the release** 🔶, so their « core 1 over 16.67 ms » counts overstate
+    the player's. To measure: the release with the bench (`--release --bench --enhanced`, no probe).
+  - Where it is heavy: **course 4's CPU lighting 2.23 ms** (draws the GPU does not light: not stride 32 /
+    position 0x2 / with a diffuse colour, or a light snapshot the GPU cannot take), and vitaGL's client-array
+    draws 2.2-2.8 ms. The podium: vitaGL's state and draws on 363 calls.

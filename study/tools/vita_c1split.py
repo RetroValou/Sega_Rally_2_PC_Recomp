@@ -11,7 +11,8 @@ blit, the list's walk).
 The clock is a system call (~0.8 µs in a loop, ~2 µs in place): the timed lists are slower. With the
 r_dn_* columns (region counts, 2026-12-04 second package) the cost of a read is measured in place,
 (busy of the timed lines − busy of the untimed) / reads, and each part loses two reads a region: the
-corrected parts add up to the untimed lines' busy. Run H's package had no counts: raw only.
+corrected parts add up to the untimed lines' busy (a read
+charged half to its region and half to the region around it: PARENT). Run H's package had no counts: raw only.
 
     extern/venv/bin/python study/tools/vita_c1split.py RUN_DIR [--from STEP --to STEP]
 """
@@ -24,6 +25,11 @@ PARTS = [("our", "our draw code (rest)"), ("gen", "  generated vertices"), ("fad
          ("setup", "  state, kept conversion"), ("conv", "  vertex conversion"),
          ("batch", "batching"), ("state", "vitaGL state"), ("call_cl", "vitaGL draw (client)"),
          ("call_vb", "vitaGL draw (buffers)"), ("upload", "uploads"), ("swap", "swap"), ("job", "jobs (own)")]
+# a region's two reads: about one lands in the region, one in the region around it (the nesting of
+# d3d.c draw_exec > gfx_gl.c gfxgl_draw > draw_now > the draw call; the swap and the jobs at the top)
+PARENT = {"gen": "our", "fade": "our", "fz": "our", "light": "our", "prod": "our", "setup": "our",
+          "conv": "our", "batch": "our", "state": "batch", "call_cl": "state", "call_vb": "state",
+          "upload": "batch"}
 STRETCHES = [("course 1", 1629, 5789), ("course 2", 6204, 11351), ("course 3", 11750, 16173),
              ("course 4", 16495, 22000), ("podium", 22000, 10 ** 9)]
 
@@ -45,7 +51,9 @@ def table(title, rows, read_ns, counts):
     for i, (p, n) in enumerate(PARTS):
         if "r_ds_" + p not in rows[0]:
             continue
-        v = mean(rows, "r_ds_" + p) - (2 * read_ns * mean(rows, "r_dn_" + p) if counts else 0)
+        v = mean(rows, "r_ds_" + p)
+        if counts:
+            v -= read_ns * (mean(rows, "r_dn_" + p) + sum(mean(rows, "r_dn_" + c) for c, q in PARENT.items() if q == p))
         tot += v
         if i < 8:
             ours += v

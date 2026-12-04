@@ -103,7 +103,7 @@ KINDS = {  # the output folder under build/ (each kind's objects kept apart)
     "hotprobe": "vita_hot",
     "fast_hotprobe": "vita_fast_hot",
 }
-BENCH_KINDS = ("normal", "hotprobe", "fast_hotprobe", "diagnostics", "fast_diagnostics", "release")
+BENCH_KINDS = ("normal", "hotprobe", "fast_hotprobe", "diagnostics", "fast_diagnostics", "release", "fast_release")   # fast_release: the release at the player's speed, no probe (2026-12-04)
 NAME = "SEGA Rally 2"
 # the apps on the console (owner, 2026-11-03; the third 2026-11-13): (title ID, title, package name)
 APP_RELEASE = ("SRCH00002", NAME, "sr2.vpk")
