@@ -89,19 +89,10 @@ fog stays the game's; the podium is left aside unless asked.
   0x1000b6b0(1) read the off bits the last item's 0x1000b520 left (champ10_1 30 883 of 158 877 lit mesh
   draws). Fix: 0x1000b6b0(1) / 0x1000b690 clear every light's bit 31. Before: which models read them,
   a CORRECTED=1 build's shots against CORRECTED=0, the console's cost; then docs/issues.md.
-- **How many pops the sky hides** (2026-11-27, noted, not to do yet): a study build logging each
-  object or section drawn for the first time against the sky's distance and angle (`sky_far=2`).
-- **draw_far's smallest whole-course value**: champ10_1's later courses (the RNG parts there).
-- **Popping left at 500 %** (course.md « What was left on the first course »): course_lod's swaps at
-  400-600 units; trees at ~37 s on the first course; next a recorded run replayed.
 - **The loads**: study/wip.md « Loading on the Vita » point 3 (the prefetch on core 2); ReadFile's
   bytes and LoadLibraryA left.
 - **Enhanced: Riviera's lit meshes' freeze** (why each is not frozen: the SCENETAG study build).
 - **The championship's left/right sign** that keeps appearing: the owner's description awaited.
-- **The release crash** (2026-11-20 evening): the window-mode PC search to finish
-  (study/findings.md « HANDOFF.md as it stood on 2026-11-29 »).
-- **Question #30 on the console**: the fast builds' dependence on the render thread's timing
-  (study/questions.md #30).
 - **Night courses with Enhanced**: the hidden cars' lamps left out on course 16 only
   (`hidden_lamps_off`); the other night courses not checked.
 

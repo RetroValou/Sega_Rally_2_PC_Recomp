@@ -88,6 +88,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   core 1 the wall (its figure held the swap: fixed). Run 2 (traces/vita_card_2026-12-03/drawbench_r4b):
   core 1 12.7 ms a frame (p90 16.1) with core 0 game-like, draw_run ~64 µs a draw (§4z20). Next session:
   TODO 1b, a third bench run splitting draw_exec (package dcb4f8be, the bench clock fixed, not run).
+- **Closed by the owner (2026-12-04)**: the popping at 500 %, draw_far's whole-course value and the sky's
+  pops (resolved); the release crash and question #30 (not seen again). Their text: study/findings.md
+  « Finished TODO items (2026-12-04) ».
 
 
 ## On the card (2026-11-30 night)

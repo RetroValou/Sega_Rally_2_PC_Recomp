@@ -4604,3 +4604,19 @@ Console: A3 (all off, run142) on the card; no package of vis_direct yet.
   to traces/vita_card_2026-11-28/ (run124-130: cn4a_*, cn4a2_on, cn4bc_*, fade_f1, fade_f2).
 - Older packages: build/vita_pkg_keep/. The special course's bench files: traces/vita_card_2026-11-28/
   bench_special_backup.
+
+## Finished TODO items (2026-12-04)
+
+Closed by the owner on 2026-12-04: the popping, draw_far and the sky's pops « resolved »; the
+release crash and question #30 « not seen again ». Their text as it stood in TODO.md « Owner requests
+still open »:
+
+- **How many pops the sky hides** (2026-11-27, noted, not to do yet): a study build logging each
+  object or section drawn for the first time against the sky's distance and angle (`sky_far=2`).
+- **draw_far's smallest whole-course value**: champ10_1's later courses (the RNG parts there).
+- **Popping left at 500 %** (course.md « What was left on the first course »): course_lod's swaps at
+  400-600 units; trees at ~37 s on the first course; next a recorded run replayed.
+- **The release crash** (2026-11-20 evening): the window-mode PC search to finish
+  (study/findings.md « HANDOFF.md as it stood on 2026-11-29 »).
+- **Question #30 on the console**: the fast builds' dependence on the render thread's timing
+  (study/questions.md #30).
