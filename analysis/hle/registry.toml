@@ -869,8 +869,8 @@ name     = "strip_build"
 what     = "a strip's vertices along a list of nodes (their height clamped or f_20 damped), 3 or 5 a node, then an extrapolated slice; the counts at [this+0x2c]"
 inlines  = ["0x46b880"]
 kernel   = "src/game/strip.c:strip_node_build"
-core     = 2
-core_why = "fast builds (strip_c2, 2026-12-04): the pass of 0x424fd0 posted whole to the auxiliary worker at its first call (the same candidates, kernel and device tests from a snapshot of the matrix and planes), core 0 takes each call's result in order (the vertices, the counts, eax); 0x424fd0 reads only eax; the job joined at the next 0x424e90. Check builds and strip_c2=0: core 0"
+core     = 0
+core_why = "core 0 by default: strip_c2=1 (fast builds, 2026-12-04) measured 0.32 ms slower on the console (run147, performance-facts §4z21: core 0 waits at once for the job it posts). With strip_c2=1: the pass of 0x424fd0 posted whole to the auxiliary worker at its first call (the same candidates, kernel and device tests from a snapshot of the matrix and planes), core 0 takes each call's result in order (the vertices, the counts, eax); 0x424fd0 reads only eax; the job joined at the next 0x424e90. Check builds and strip_c2=0: core 0"
 declines = ""
 check    = "arcade 23 763, SALU 5 026, champ10_1 47 651 calls: 0 differ (2026-11-10, the kernel); fast probe, menus, arcade, SALU, champ10_1 traces and shots identical, gate 1 (traces/kjc_*, kjf_*)"
 weight   = "run13: 0.11 ms a frame incl (race windows)"

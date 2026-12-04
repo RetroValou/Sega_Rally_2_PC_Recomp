@@ -55,7 +55,7 @@ two blocks and 0 for the others. The pass calls this routine through the object'
 3D device's +0x54 and +0x64, and the pass goes on to the next block. Between calls the pass reads
 only the nodes' +0x50 and +0, and eax.
 
-How it runs in fast builds (`strip_c2`, 1 by default; never in check builds):
+How it runs in fast builds (`strip_c2`, 0 by default since run B (2026-12-04, performance-facts §4z21: 0.32 ms slower on the console); never in check builds):
 - The routine's first call in a pass posts the whole sequence to the auxiliary worker: the same
   candidates in the same order, the same kernel, and the device's +0xe8 and +0xf8 computed from a
   snapshot. +0xe8 is the current matrix's transform, `sp_transform`. +0xf8 is the near, far and

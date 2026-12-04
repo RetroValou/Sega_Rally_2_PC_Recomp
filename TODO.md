@@ -54,10 +54,10 @@ fog stays the game's; the podium is left aside unless asked.
       core 0); the sprites' cull stays on core 0 for now; the folding of small functions into their
       callers (the HLE routines' calls into lifted code and the HLE → HLE calls through the lifted
       entry, performance-facts §4k) is next; the level of detail stays the game's.
-   e. **To measure on the console (2026-12-04)**: the folds (always on), `strip_c2` and `fx_rng`
-      (options.txt), in the champ10_1 bench, A/B: run A with `strip_c2=0` and `fx_rng=0`, then run B
-      with the defaults. Keep each option where it gains. The folds can only be measured against the
-      previous package (run144).
+   e. **Measured on the console (2026-12-04, performance-facts §4z21)**: the folds −0.20 ms (run A,
+      2.1 % → 1.7 % over 16.67 ms, trace equal to run144); `strip_c2` +0.32 ms (run B), now off by
+      default: the job must be posted well before the pass for it to overlap anything. Waiting: run
+      C2 (fx_rng, wx_c2, grid_c2 without strip_c2, against A).
 1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6

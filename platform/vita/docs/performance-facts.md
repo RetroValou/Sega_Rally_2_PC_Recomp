@@ -2058,7 +2058,7 @@ harness); the native ones: d3d_draw 8.6 %, then ~1 % each (0x46cfc0 1.9, 0x45d4a
 0x1000db40 1.3, 0x479040 1.3, 0x454cf0 1.2, 0x45a310 1.2, 0x4547b0 1.1, 0x10003da0 1.0). The lever left in
 race 4 is the number of « other » draws, then d3d_draw's per-draw cost (TODO item 1).
 
-## 4z21. Folding and the particles' strips on core 2 (2026-12-04) ✅ PC / ❓ console
+## 4z21. Folding and the particles' strips on core 2 (2026-12-04) ✅ PC / ✅ console (A, B)
 
 **Where the Game HLE routines still call lifted code** ✅. The edges probe
 (`scripts/build_hotprobe.py --fast --edges`, traces/ed2_champ10_1, trace identical to gc0) gives
@@ -2106,4 +2106,23 @@ routine is proven only by the shots.
 - `fx_rng` (the particles' own generator) is the prerequisite for moving the particles' state
   work later.
 
-Gain: console ❓ (plan in TODO.md 1.e).
+**Console** ✅ (package ef5fa207, champ10_1, traces/vita_card_2026-12-04/runA_146 and runB_147,
+`study/tools/vita_bench.py diff`):
+
+| run | options | total ms | draw ms | > 16.67 ms | > 20 ms | p99 |
+|---|---|--:|--:|--:|--:|--:|
+| run144 | before the folds | 11.04 | 7.29 | 2.1 % | 0.70 % | 18.20 |
+| A (146) | the folds, strip_c2=0, fx_rng=0 | 10.84 | 7.07 | 1.7 % | 0.67 % | 17.87 |
+| B (147) | A + strip_c2=1, fx_rng=1 | 11.16 | 7.40 | 2.1 % | 0.67 % | 17.88 |
+
+- **The folds win 0.20 ms a frame** (pre −0.05, draw −0.22, gate +0.06 which is placement). A's
+  trace equals run144's over every step. Race 4's worst slice (step 22250) goes from 40 % to 25 %
+  of frames over 16.67 ms.
+- **strip_c2 loses 0.32 ms** (draw +0.33). Its cost is the same away from the particle stretches
+  (steps 2000-6000: +0.46 draw). The scene is the same (draws, vertices, sprites and the culling's
+  entries equal in A and B). Steps 200-1600, before fx_rng parts the traces, are equal.
+  Cause (deduced from the code, 🔶): core 0 posts the job at the pass's first candidate and waits
+  at once for its first record. Nothing overlaps. The job can also queue behind the culling's job
+  (vdx_run) on the same worker. 9340 of 27879 calls waited. A gain needs the job posted well
+  before the pass, so `strip_c2` stays off until then.
+- fx_rng alone is measured by run C2 (strip_c2=0, fx_rng, wx_c2, grid_c2; plan/options_C2.txt).
