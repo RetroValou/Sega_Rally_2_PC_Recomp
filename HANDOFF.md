@@ -133,7 +133,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   options), B adds strip_c2 and fx_rng, C adds wx_c2 and grid_c2 (TODO 1.e).
   Done: A = run146 (the folds −0.20 ms, trace equal to run144), B = run147 (strip_c2 +0.32 ms: core 0
   waits for the job it has just posted; strip_c2 now 0 by default). On the card now: plan/options_C2.txt
-  (C without strip_c2), against A.
+  (C without strip_c2), against A. C2 = run148: 10.78 ms, 1.4 % over 16.67 (wx_c2, grid_c2 kept).
+- **To install (2026-12-04, third)**: `build/vita_pkg/sr2_diag_enh.vpk` bd041884 (strip_c2 rewritten: the
+  job posted from race_frame_draw; order.ld regenerated from traces/lay2_* and a SALU perf profile). Two
+  runs on it: D0 = plan/options_D0.txt (strip_c2=0) against C2 (the package: code and layout), then D1 =
+  options_D1.txt (strip_c2=1) against D0. On the card now: the package and options_D0.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
   and `traces/dcap_r4/card_drawbench3.txt` as `ux0:data/sr2/port/drawbench/drawbench.txt` (cap.bin and
   cap.bin.tex already there). Results: drawbench_out.txt, drawbench_frames.csv, sr2.log in the same folder.

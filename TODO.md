@@ -56,9 +56,11 @@ fog stays the game's; the podium is left aside unless asked.
       entry, performance-facts §4k) is next; the level of detail stays the game's.
    e. **Measured on the console (2026-12-04, performance-facts §4z21)**: the folds −0.20 ms (run A,
       2.1 % → 1.7 % over 16.67 ms, trace equal to run144); `strip_c2` +0.32 ms (run B), now off by
-      default: the job must be posted well before the pass for it to overlap anything. Waiting: run
-      C2 (fx_rng, wx_c2, grid_c2 without strip_c2, against A).
-1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
+      default: the job must be posted well before the pass for it to overlap anything. Run C2: wx_c2
+      and grid_c2 −0.06 ms (1.4 % over 16.67), kept. strip_c2 rewritten (posted from race_frame_draw,
+      traces equal, traces/vh_*): runs D0/D1 on package bd041884 (HANDOFF « To install »).
+1b. *(regenerated 2026-12-04: traces/lay2_*, package bd041884; measured by run D0 against C2)*
+   **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6
    and 7 skipped by the owner; done: 0, 1, 2, 4a-4c, and the fades F1-F2):
@@ -84,7 +86,8 @@ fog stays the game's; the podium is left aside unless asked.
    (the scene's other objects, cars, effects, HUD, the podium).
 7. **The podium's remaining routines as Game HLE** (paused, study/wip.md « Podium's remaining
    routines »): Champagn 0x10009760, 0x1000fb10, 0x10003c30, 0x10003010 (170 of 500 slots used).
-8. **The race's other candidates**: course 2's step +1.3 ms a frame (which function ❓); the RNG users
+8. **The race's other candidates**: (course 2's « +1.3 ms of step » is gone: run148's gate by race 2.81,
+   2.71, 2.36, 3.39 ms); the RNG users
    as Game HLE (0x404120, 0x4247a0, 0x417bd0's own part); MGameGL +0x70 (0x1000e710) for its other
    callers (0x456f90, 0x46c210); 0x1000cf30's four-vertex faces never frozen before race 1's start;
    the freeze's store recycled (copies not drawn for N frames given back); pcrecomp step 3's rest (the registers a direct call

@@ -55,24 +55,42 @@ two blocks and 0 for the others. The pass calls this routine through the object'
 3D device's +0x54 and +0x64, and the pass goes on to the next block. Between calls the pass reads
 only the nodes' +0x50 and +0, and eax.
 
-How it runs in fast builds (`strip_c2`, 0 by default since run B (2026-12-04, performance-facts §4z21: 0.32 ms slower on the console); never in check builds):
-- The routine's first call in a pass posts the whole sequence to the auxiliary worker: the same
-  candidates in the same order, the same kernel, and the device's +0xe8 and +0xf8 computed from a
-  snapshot. +0xe8 is the current matrix's transform, `sp_transform`. +0xf8 is the near, far and
-  side planes, `sp_visible`; src/game/sprites.c holds both, sprites.md has their table. The job
-  writes the clamp and the damping to the nodes, as the routine does.
-- Core 0 takes each call's result in order: the vertices into [this + 0x20], [[this + 0x24]],
-  the counts at [this + 0x2c], eax, ecx/edx, and the flags of the final `add`.
+How it runs in fast builds (`strip_c2`, 0 by default; never in check builds). Second version
+(2026-12-04, after run B: the first posted the job at the pass's first call and core 0 waited for it at
+once, 0.32 ms slower on the console, performance-facts §4z21):
+- **Where the job starts.** race_frame_draw 0x418b00 posts it right after 0x418f30 (`stc_kick`), when the
+  routine was called in the last frame on the same object (its vtable unchanged). The pass comes after
+  the tasks and 0x4580a0, so the job runs while core 0 draws the whole scene.
+- **Why its inputs hold** ✅ (`strip_probe`, below): from that point to the pass, the nodes of the 20
+  blocks, [0x4b1dd0], the device's top matrix and its planes do not change (champ10_1 and arcade, every
+  pass: traces/pb_champ10_1, pb_arcade).
+- **What the job computes.** The pass's sequence: the same candidates in the same order, the same
+  kernel, and the device's +0xe8 and +0xf8 from a snapshot. +0xe8 is the current matrix's transform,
+  `sp_transform`. +0xf8 is the near, far and side planes, `sp_visible`; src/game/sprites.c holds both,
+  sprites.md has their table. It writes nothing of the guest: the clamp and the damping of each node go
+  into its record.
+- **What core 0 does at each call.** It takes the call's result in order: the nodes' clamp and damping
+  written then, the vertices into [this + 0x20], [[this + 0x24]], the counts at [this + 0x2c], eax,
+  ecx/edx, and the flags of the final `add`. A pass that does not come leaves the nodes alone.
 - What core 0 no longer leaves is the frame's slots below esp, the x87 slots below the top,
   xmm0-2, and the scratch values of ebx-edi inside. 0x424fd0 does not read any of them.
-- At each call, core 0 compares the call's head, [0x4d6498], the matrix and the planes with the
-  job's. Any difference stops the option, and a line says so on stderr. When more calls come than
-  the job prepared (96), the rest run on core 0 after the job ends.
-- The job is joined at the next call of 0x424e90.
+- **The checks.** At each call, core 0 compares the call's head, [0x4d6498], the matrix and the
+  planes with the job's. At a difference the job is given up without waiting, and the rest of the pass
+  runs on core 0 (said on stderr, the first eight). When more calls come than the job prepared (96),
+  the rest run on core 0 too. 0x424e90 joins a job still running and gives it up, before the nodes
+  change.
 
-The arithmetic is the same as the routine's, so the bits are the same. **Check** ✅: with
-`fx_rng=0`, arcade, SALU and champ10_1 traces and shots are identical to the fast baselines gc0_*
-(traces/vb_*). No call was left to core 0, and the option never stopped.
+**`strip_probe`** (a diagnostic of the fast builds, 2026-12-04): race_frame_draw marks its points
+(the start, after 0x418eb0, after 0x418f30, before and after 0x470ff0, before 0x4580a0, before each
+task's callback); the pass's first call compares a hash of the device's matrix and planes and of the
+nodes with each mark's, and stderr gives the counts every 1024 passes.
+
+The arithmetic is the same as the routine's, so the bits are the same. **Check** ✅ (second version):
+with `fx_rng=0`, arcade, SALU and champ10_1 traces and shots are identical to the fast baselines gc0_*
+(traces/vh_*; the first version's: vb_*). From the job / waited for / on core 0, in calls:
+arcade 26 804 / 81 / 83; champ10_1 26 986 / 50 / 147 (8 passes given up at the end, the matrix:
+the podium 🔶); SALU 4 364 / 58 / 3 878: in the replay the planes change between the kick and the pass
+in about one pass of two (which plane, and why ❓), and those passes run on core 0.
 
 ## Their own generator (`fx_rng`, fast builds; 2026-12-04)
 

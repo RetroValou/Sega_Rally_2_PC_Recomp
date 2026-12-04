@@ -2125,4 +2125,14 @@ routine is proven only by the shots.
   at once for its first record. Nothing overlaps. The job can also queue behind the culling's job
   (vdx_run) on the same worker. 9340 of 27879 calls waited. A gain needs the job posted well
   before the pass, so `strip_c2` stays off until then.
-- fx_rng alone is measured by run C2 (strip_c2=0, fx_rng, wx_c2, grid_c2; plan/options_C2.txt).
+- **Run C2 (148: strip_c2=0, fx_rng, wx_c2, grid_c2) against A**: total 10.84 → 10.78 ms, gate
+  3.29 → 3.20, frames over 16.67 ms 1.7 % → 1.4 %, p99 17.87 → 17.73. In race 4 (steps 18000-21100)
+  13.50 → 13.26 ms (gate −0.22: the snow and the grid off core 0). wx_c2's job never waited for;
+  fx_rng costs nothing visible. wx_c2=1 and grid_c2=1 stay.
+- **strip_c2, second version** (2026-12-04): the job posted from race_frame_draw after 0x418f30, where
+  the nodes, the matrix and the planes are already the pass's (strip_probe, particles.md); the nodes'
+  writes made by core 0 as it takes each call. PC: traces equal; 50-81 calls waited for of ~27 000
+  (the first version: 9 340 of 27 879 on the console). Console: run D1 against D0 (package bd041884).
+- **The layout regenerated** for package bd041884 (traces/lay2_*, a SALU perf profile: our code is
+  ~2 % of the PC's samples, llvmpipe the rest, so the natives' order is the PC's; d3d_draw left the hot
+  list). Run D0 against C2 says whether it holds; if it is slower, order.ld goes back.

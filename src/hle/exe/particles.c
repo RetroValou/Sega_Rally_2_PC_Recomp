@@ -100,20 +100,23 @@ static void strip_replay(const strip_x87 *r, const strip_consts *k, const strip_
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
 /* `strip_c2` (fast builds, 1 by default; 2026-12-04, particles.md « The strips on core 2 »): the
  * draw pass of the particles (exe 0x424fd0, lifted) calls this routine for each block's candidate
- * heads in a fixed order. At the pass's first call the whole sequence is posted to the auxiliary
- * worker (core 2 on the PS Vita): the same candidates, the same nodes, the same kernel, the 3D
- * device's +0xe8 and +0xf8 (MGameGL 0x1000fa80, 0x10003da0/0x10003bf0) from a snapshot of their
- * matrix and planes, the clamp and damping written to the nodes as the routine writes them. Core 0
- * then only takes each call's result in order: the vertices copied into the pass's buffer, the
- * counts, eax. What it no longer leaves (the frame's slots below esp, the x87 slots below the
+ * heads in a fixed order. The whole sequence is posted to the auxiliary worker (core 2 on the PS
+ * Vita) early in the frame, from race_frame_draw 0x418b00 after 0x418f30 (stc_kick: the nodes and
+ * the device's matrix and planes are final from there to the pass, strip_probe, particles.md),
+ * so that it runs while core 0 draws the scene: the same candidates, the same nodes, the same
+ * kernel, the 3D device's +0xe8 and +0xf8 (MGameGL 0x1000fa80, 0x10003da0/0x10003bf0) from a
+ * snapshot of their matrix and planes. Core 0 then only takes each call's result in order: the
+ * clamp and damping written to the nodes (by core 0, as the call is taken: a pass that does not
+ * come leaves the nodes alone), the vertices copied into the pass's buffer, the counts, eax. What it no longer leaves (the frame's slots below esp, the x87 slots below the
  * top, xmm0-2, ebx-edi's scratch values inside) its caller does not read: 0x424fd0 tests eax and
  * reads its own frame. Same bits as the lifted code by construction; checked by the traces (each
- * call's head, its flag [0x4d6498] and the device state compared with the job's: a difference
- * stops the option, said on stderr). */
+ * call's head, its flag [0x4d6498] and the device state compared with the job's: at a difference
+ * the job is dropped and the rest of the pass runs on core 0). */
 #define SC_CALLS 96                             /* calls a pass the job prepares (more: core 0's own path) */
 #define SC_VERTS 210                            /* 40 nodes of five vertices, and the extra slice */
 typedef struct {
-    uint32_t head, flag, eax, nv;
+    uint32_t head, flag, eax, nv, nw;
+    struct { uint32_t node; float y; int clamped; } w[40];   /* the nodes' writes, applied by core 0 */
     uint32_t v[SC_VERTS][3];
 } stc_rec;
 static struct {
@@ -122,12 +125,14 @@ static struct {
     sprite_snap s;                              /* top, z_near, z_far, side_k, plane only */
     float top[16];
     uint32_t next;                              /* core 0: the next call to take */
-    int active;
+    int posted, used;                           /* a job posted this frame; its pass begun */
     volatile uint32_t made;                     /* core 2: calls made (release) */
     volatile int busy;
     stc_rec r[SC_CALLS];
 } stc;
-static unsigned long stc_passes, stc_taken, stc_waits, stc_own, stc_bad;
+static unsigned long stc_passes, stc_taken, stc_waits, stc_own, stc_bad, stc_drop, stc_kicks;
+static uint32_t stc_last_self, stc_last_vt;
+static unsigned long stc_seen;                 /* stc_kicks at the last call of the routine */
 
 static int stc_on(void)
 {
@@ -145,7 +150,7 @@ static void stc_build(stc_rec *o, uint32_t head, uint32_t flag)
 {
     const uint32_t cnt = stc.five;
     uint32_t esi = head, ebp = 0, nv = 0;
-    o->head = head, o->flag = flag;
+    o->head = head, o->flag = flag, o->nw = 0;
     for (uint32_t ebx = 0; ebx < 0x28u; ) {
         if (MEM32(esi + 0x50) != 1)
             break;
@@ -156,11 +161,11 @@ static void stc_build(stc_rec *o, uint32_t head, uint32_t flag)
         if (!vis && !flag)
             break;
         const strip_node_out no = strip_node_build(n, &stc.k, cnt == 5);
-        if (no.clamped) {
-            MEM32(esi + 0x20) = 0;
-            hle_put_f32(esi + 0x10, no.y);
-        } else if (no.damped)
-            hle_put_f32(esi + 0x20, no.velocity_y);
+        if (no.clamped || no.damped) {
+            o->w[o->nw].node = esi, o->w[o->nw].clamped = no.clamped;
+            o->w[o->nw].y = no.clamped ? no.y : no.velocity_y;
+            o->nw++;
+        }
         if (nv + cnt > SC_VERTS - 5)
             break;                              /* (not reached: 40 nodes of five) */
         o->v[nv][0] = MEM32(esi + 0xC);
@@ -225,7 +230,7 @@ static void stc_join(void)
 {
     while (__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))
         __asm__ __volatile__("" ::: "memory");
-    stc.active = 0;
+    stc.posted = 0;
 }
 
 /* the device state the job's snapshot holds, read from the guest */
@@ -241,50 +246,169 @@ static int stc_snap(uint32_t glb, float top[16], sprite_snap *s)
     return 1;
 }
 
-static void stc_stop(const char *why)
+/* strip_probe (diagnostic, fast builds, 2026-12-04): where in the frame the pass's inputs are final.
+ * stc_mark(tag) keeps a hash of the device's matrix and planes and of the particle object's nodes;
+ * the pass's first call compares its own with each mark of the frame (tag 0 starts a frame). The
+ * counts on stderr say from which point a job posted there would have had the pass's inputs. */
+static int sp_probe = -1;
+static uint32_t sp_self;                     /* the particle object, from the last pass */
+static struct { uint32_t tag; uint64_t dev, nodes; } sp_mark[48];
+static unsigned sp_n, sp_done;
+static struct { uint32_t tag; unsigned long seen, dev, nodes, both; } sp_stat[48];
+static unsigned sp_nstat;
+static unsigned long sp_passes;
+
+static uint64_t sp_fnv(const void *p, size_t n, uint64_t h)
 {
-    stc_bad++;
-    fprintf(stderr, "[hle] strip_c2: %s; the option is stopped\n", why);
+    const unsigned char *b = p;
+    while (n--)
+        h = (h ^ *b++) * 0x100000001B3ull;
+    return h;
+}
+
+static uint64_t sp_dev_hash(void)
+{
+    const uint32_t dev = MEM32(0x50B114u);
+    if (!dev)
+        return 0;
+    const uint32_t vt = MEM32(dev), glb = MEM32(vt + 0xE8) - 0xFA80u;
+    if (MEM32(vt + 0xF8) != glb + 0x3DA0u)
+        return 0;
+    float top[16];
+    sprite_snap s;
+    stc_snap(glb, top, &s);
+    uint64_t h = sp_fnv(top, 64, 0xCBF29CE484222325ull);
+    h = sp_fnv(&s.z_near, 4, h), h = sp_fnv(&s.z_far, 4, h), h = sp_fnv(&s.side_k, 4, h);
+    return sp_fnv(s.plane, sizeof s.plane, h);
+}
+
+static uint64_t sp_node_hash(uint32_t self)
+{
+    uint64_t h = 0xCBF29CE484222325ull;
+    if (!self)
+        return 0;
+    for (uint32_t b = 0; b < 20; b++) {
+        const uint32_t blk = MEM32(self + 0x440 + 4 * b);
+        h = sp_fnv(&blk, 4, h);
+        if (blk)
+            h = sp_fnv((const void *)ADDR(blk), 40 * 0x54, h);
+    }
+    return sp_fnv(&(uint32_t){MEM32(0x4B1DD0u)}, 4, h);
+}
+
+void stc_mark(uint32_t tag)
+{
+    if (sp_probe < 0)
+        sp_probe = hal_option("strip_probe", 0) != 0;
+    if (!sp_probe)
+        return;
+    if (tag == 0)
+        sp_n = 0, sp_done = 0;
+    if (sp_n < 48)
+        sp_mark[sp_n].tag = tag, sp_mark[sp_n].dev = sp_dev_hash(), sp_mark[sp_n].nodes = sp_node_hash(sp_self), sp_n++;
+}
+
+static void sp_pass(uint32_t self)
+{
+    if (sp_probe <= 0 || sp_done)
+        return;
+    sp_done = 1;
+    if (self != sp_self) {                     /* the object's first pass (or a new one): the nodes' marks are not its */
+        sp_self = self;
+        return;
+    }
+    const uint64_t d = sp_dev_hash(), nd = sp_node_hash(self);
+    for (unsigned i = 0; i < sp_n; i++) {
+        unsigned k = 0;
+        while (k < sp_nstat && sp_stat[k].tag != sp_mark[i].tag)
+            k++;
+        if (k == sp_nstat) {
+            if (sp_nstat == 48)
+                continue;
+            sp_stat[sp_nstat++].tag = sp_mark[i].tag;
+        }
+        const int a = sp_mark[i].dev == d, b = sp_mark[i].nodes == nd;
+        sp_stat[k].seen++, sp_stat[k].dev += a, sp_stat[k].nodes += b, sp_stat[k].both += a && b;
+    }
+    if (!(++sp_passes & 1023)) {
+        fprintf(stderr, "[probe] strip_probe: %lu passes; mark: seen, matrix+planes equal, nodes equal, both\n", sp_passes);
+        for (unsigned k = 0; k < sp_nstat; k++)
+            fprintf(stderr, "[probe]   %08x: %lu %lu %lu %lu\n", sp_stat[k].tag, sp_stat[k].seen, sp_stat[k].dev,
+                    sp_stat[k].nodes, sp_stat[k].both);
+    }
+}
+
+static void stc_report(void)
+{
+    fprintf(stderr, "[hle] strip_c2: %lu passes from the job, %lu calls taken, %lu waited for, %lu on core 0, "
+            "%lu jobs dropped, %lu differed\n", stc_passes, stc_taken, stc_waits, stc_own, stc_drop, stc_bad);
+}
+
+/* the device is MGameGL's and the sections' far test is off: the job's +0xe8 and +0xf8 hold */
+static int stc_device(uint32_t *glb)
+{
+    const uint32_t dev = MEM32(0x50B114u);
+    if (!dev)
+        return 0;
+    const uint32_t vt = MEM32(dev);
+    *glb = MEM32(vt + 0xE8) - 0xFA80u;
+    return MEM32(vt + 0xF8) == *glb + 0x3DA0u && !d3d_sections_test;
+}
+
+/* the job given up: core 0 does not wait for it (it writes nothing of the guest; its records are
+ * read again only after a join: the next kick, 0x424e90) */
+static void stc_drop_job(void)
+{
+    stc.posted = 0;
+    stc_drop++;
+}
+
+/* race_frame_draw 0x418b00, after 0x418f30 (raceframe.c): the pass's job posted when the routine
+ * was called in the last frame, on the same object */
+void stc_kick(void)
+{
+    if (!stc_on())
+        return;
+    if (stc.posted)
+        stc_drop_job();                          /* the last frame's job without its pass */
+    if (__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))
+        stc_join();                              /* a job given up still running: its records are reused */
+    const unsigned long kick = ++stc_kicks;
+    uint32_t glb;
+    if (stc_seen != kick - 1 || !stc_last_self || MEM32(stc_last_self) != stc_last_vt || !stc_device(&glb))
+        return;
+    stc.self = stc_last_self, stc.five = MEM32(0x4B1DD0u);
+    if (stc.five != 3 && stc.five != 5)
+        return;
+    stc.k = (strip_consts){hle_f32(0x49533Cu), hle_f32(0x4953B0u), hle_f32(0x4B1E70u), hle_f32(0x49ACECu),
+                          hle_f32(0x49B4F8u), 0x5BA000u};
+    stc_snap(glb, stc.top, &stc.s);
+    stc.next = 0, stc.ncalls = SC_CALLS + 1, stc.made = 0, stc.used = 0, stc.busy = 1;
+    if (hal_aux_post(stc_run, NULL) != 0) {
+        stc.busy = 0;                            /* the ring full: core 0 this frame */
+        return;
+    }
+    stc.posted = 1;
 }
 
 /* 1 done (the call's result taken), 0 the routine's own path */
 static int stc_try(uint32_t sp, uint32_t self, uint32_t head)
 {
-    static int off;
-    if (off || !stc_on())
+    if (!stc_on())
         return 0;
-    const uint32_t vt = MEM32(MEM32(0x50B114u)), glb = MEM32(vt + 0xE8) - 0xFA80u;
-    if (MEM32(vt + 0xF8) != glb + 0x3DA0u || d3d_sections_test)
-        return 0;
-    if (stc.active && !__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE) && stc.next >= stc.made)
-        stc.active = 0;                          /* the last pass's calls all taken */
-    if (!stc.active) {
-        /* a pass starts only at its first candidate */
-        uint32_t first = 0;
-        for (uint32_t b = 0; b < 20 && !first; b++) {
-            const uint32_t blk = MEM32(self + 0x440 + 4 * b);
-            if (blk)
-                for (uint32_t j = 0; j < 40; j++)
-                    if (MEM32(blk + 0x54 * j + 0x50) == 1 && !MEM32(blk + 0x54 * j)) {
-                        first = blk + 0x54 * j;
-                        break;
-                    }
-        }
-        if (first != head)
-            return stc_own++, 0;
-        stc.self = self, stc.five = MEM32(0x4B1DD0u);
-        if (stc.five != 3 && stc.five != 5)
-            return stc_own++, 0;
-        stc.k = (strip_consts){hle_f32(0x49533Cu), hle_f32(0x4953B0u), hle_f32(0x4B1E70u), hle_f32(0x49ACECu),
-                              hle_f32(0x49B4F8u), 0x5BA000u};
-        stc_snap(glb, stc.top, &stc.s);
-        stc.next = 0, stc.ncalls = SC_CALLS + 1, stc.made = 0, stc.active = 1, stc.busy = 1;
+    stc_last_self = self, stc_last_vt = MEM32(self), stc_seen = stc_kicks;
+    if (!stc.posted)
+        return stc_own++, 0;
+    uint32_t glb;
+    if (self != stc.self || !stc_device(&glb)) {
+        stc_drop_job();
+        return stc_own++, 0;
+    }
+    if (!stc.used) {
+        stc.used = 1;
         stc_passes++;
         if (!(stc_passes & (stc_passes - 1)))
-            fprintf(stderr, "[hle] strip_c2: %lu passes, %lu calls taken, %lu waited for, %lu on core 0\n",
-                    stc_passes, stc_taken, stc_waits, stc_own);
-        if (hal_aux_post(stc_run, NULL) != 0)
-            stc_run(NULL);
+            stc_report();
     }
     const uint32_t i = stc.next;
     if (__atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) <= i) {
@@ -292,29 +416,33 @@ static int stc_try(uint32_t sp, uint32_t self, uint32_t head)
         while (__atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) <= i && __atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))
             __asm__ __volatile__("" ::: "memory");
         if (__atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) <= i) {   /* past the calls prepared */
-            stc_join();
+            stc.posted = 0;
             return stc_own++, 0;
         }
     }
     const stc_rec *o = &stc.r[i];
-    if (self != stc.self || o->head != head || o->flag != MEM32(0x4D6498u)) {
-        stc_join(), off = 1;
-        stc_stop("a call differs from the job's");
-        return 0;
-    }
-    {
-        float top[16];
-        sprite_snap s;
-        stc_snap(glb, top, &s);
-        if (memcmp(top, stc.top, 64) || memcmp(&s.z_near, &stc.s.z_near, 4) || memcmp(&s.z_far, &stc.s.z_far, 4) ||
-            memcmp(&s.side_k, &stc.s.side_k, 4) || memcmp(s.plane, stc.s.plane, sizeof s.plane)) {
-            stc_join(), off = 1;
-            stc_stop("the 3D device's state changed during the pass");
-            return 0;
-        }
+    float top[16];
+    sprite_snap s;
+    stc_snap(glb, top, &s);
+    const int d_head = o->head != head, d_flag = o->flag != MEM32(0x4D6498u), d_top = memcmp(top, stc.top, 64) != 0,
+              d_pl = memcmp(&s.z_near, &stc.s.z_near, 4) || memcmp(&s.z_far, &stc.s.z_far, 4) ||
+                     memcmp(&s.side_k, &stc.s.side_k, 4) || memcmp(s.plane, stc.s.plane, sizeof s.plane);
+    if (d_head || d_flag || d_top || d_pl) {     /* the rest of the pass on core 0 */
+        if (stc_bad++ < 8)
+            fprintf(stderr, "[hle] strip_c2: call %u of a pass differs from the job's (head %d flag %d matrix %d planes %d); "
+                    "core 0 takes the pass\n", i, d_head, d_flag, d_top, d_pl);
+        stc_drop_job();
+        return stc_own++, 0;
     }
     stc.next = i + 1;
     stc_taken++;
+    for (uint32_t w = 0; w < o->nw; w++) {
+        if (o->w[w].clamped) {
+            MEM32(o->w[w].node + 0x20) = 0;
+            hle_put_f32(o->w[w].node + 0x10, o->w[w].y);
+        } else
+            hle_put_f32(o->w[w].node + 0x20, o->w[w].y);
+    }
     MEM32(MEM32(self + 0x24)) = MEM32(head + 0x48);
     uint32_t edi = MEM32(self + 0x20);
     for (uint32_t v = 0; v < o->nv; v++, edi += 0x20)
@@ -322,8 +450,6 @@ static int stc_try(uint32_t sp, uint32_t self, uint32_t head)
     const uint32_t list = MEM32(self + 0x2C);
     MEM32(list + 0x10) = o->eax;
     MEM32(list + 0xC) = o->nv;
-    if (stc.next >= __atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) && !__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))
-        stc.active = 0;                          /* the pass's last call taken */
     g_eax = o->eax, g_ecx = list, g_edx = list;
     const uint32_t E = sp - 0x58;
     g_flag_k = FK_ADD, g_flag_a = E + 0x10, g_flag_b = 0x48, g_flag_cf = (uint32_t)(E + 0x10 + 0x48u < E + 0x10);
@@ -338,6 +464,7 @@ static int hle_425170(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    sp_pass(g_ecx);
     if (stc_try(sp, g_ecx, MEM32(sp + 4)))
         return 1;
 #endif
@@ -517,8 +644,9 @@ static int hle_424e90(void)
     if (MEM32(E) != RECOMP_RETADDR)
         return 0;
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
-    if (stc.active)                              /* strip_c2: the last pass's job finished */
+    if (__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))   /* strip_c2: the job finished before the nodes change */
         stc_join();
+    stc.posted = 0;                              /* and never taken after them */
 #endif
     const uint32_t S = E - 0x18;                /* esp in the body: 8 bytes of locals, 4 registers */
     MEM32(E - 0xC) = g_ebx, MEM32(E - 0x10) = g_ebp, MEM32(E - 0x14) = g_esi, MEM32(E - 0x18) = g_edi;
