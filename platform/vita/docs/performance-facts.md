@@ -2379,6 +2379,22 @@ routine is proven only by the shots.
   5/5 (against szk0_arcade, fz_src_sizes=0); gate 1 met (traces/szk_replay_salu). The 2026-11-15 try
   (`fz_lit_sizes`, §4f) measured arcade_v2's town only, where the two-size sources are refilled buffers:
   there the gain was nil, here courses 1 and 3 hold the gain.
+- **Runs L0-L1: the three pistes on the console** ✅ (diag enhanced bench, champ10_1, package E 9afca029, the
+  same binary both; L0 run162 light_cull=0 light_spec=0 fz_src_sizes=0, L1 run161 all on; traces equal over
+  every step; traces/vita_card_2026-12-04/runL0_162, runL1_161). Core 0 / core 1 ms a frame, frames over
+  16.67 ms on core 1, on either core, core 0's copy_bytes:
+
+  | | L0 (off) | L1 (on) |
+  |---|--:|--:|
+  | course 1 | 10.57 / 9.98, 32, 38, 51 KB | 10.58 / 9.69, 34, 41, 36 KB |
+  | course 3 | 9.53 / 9.15, 8, 10, 61 KB | 9.51 / 8.83, 4, 6, 40 KB |
+  | **course 4** | 12.44 / **11.46**, **334**, **386**, 73 KB | 12.48 / **9.30**, **151**, **241**, 70 KB |
+  | podium | 12.62 / 11.72, 510, 516 | 12.64 / 11.35, 380, 387 |
+  | **whole run** | 10.72 / **9.49**, 929, **1 016 (4.2 %)** | 10.72 / **8.78**, 613, **739 (3.1 %)** |
+
+  Core 1 −0.71 ms a frame, course 4 −2.16 ms (the CPU lighting gone), its frames over 16.67 ms on core 1
+  334 → 151; heavy frames on either core −27 %. Core 0 unchanged (10.72 both) though it copies 8 KB a frame
+  less: its copies were not what slowed it. Course 4's heavy frames are now mostly core 0's (168 of 241).
 
 - **`lit_wide`, tried and dropped (2026-12-04)** ✅ PC: one layout for a frozen mesh lit by the GPU in some
   frames and unlit in others (converted as hal_lit_vertex in its unlit draws too, one kept conversion and

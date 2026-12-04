@@ -184,8 +184,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   lit by the GPU once the lights out of reach are left out, exact), `light_spec` (kinds 6-7 in the shader),
   `fz_src_sizes` (lit sources keyed by size: PC core 0's copies 69 → 55 KB, core 1's 116 → 98 KB a frame),
   the nf_* columns. **On the card now: package E, options.txt = L1 (all three on), options_L0.txt beside it
-  (all three off).** Compare core 1 (r_busy_ns) and core 0 per stretch; traces must be equal
-  (performance-facts §4z21).
+  (all three off).** Done: L1 = run161, L0 = run162, traces equal: core 1 9.49 → **8.78 ms**, course 4
+  11.46 → **9.30**, frames over 16.67 ms on either core 1 016 → **739** (4.2 → 3.1 %); core 0 unchanged
+  (performance-facts §4z21). Course 4's heavy frames are now core 0's (168 of 241), the podium's core 1's.
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
