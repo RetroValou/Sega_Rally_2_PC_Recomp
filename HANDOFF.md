@@ -193,6 +193,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   card). Against run I (run156: core 0 10.36, core 1 7.46, 2.1 % over 16.67), per stretch. Player release
   ux0:sr2.vpk = db6586d7 (a3ed5e4); the one before, 8bd14e36 (f40e0e1), kept as
   build/vita_pkg_keep/sr2_f40e0e1_8bd14e36.vpk.
+  Done: M = run163, trace equal to I's: core 1 7.46 → **6.29 ms** (course 4 9.70 → 7.04), core 0 10.36 →
+  10.27; frames over 16.67 ms on either core 391 → **296** (1.6 → 1.2 %, counted with the double-list frames
+  split: a release run's core-1 frame may hold two lists, 20 then 0 ms; performance-facts §4z21). The
+  heavy frames left are core 0's in course 4 (131 of 140): the next target is core 0, not core 1.
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),

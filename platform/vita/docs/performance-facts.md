@@ -2415,3 +2415,28 @@ routine is proven only by the shots.
   an unlit draw in the lit layout is drawn at once, not held with the opaque run, so it is not « the same
   picture by construction ». Course 4's remaining bans are not lit/unlit switches alone 🔶 (lead: GPU ↔ CPU
   lighting as the lights pass 32, or a fade).
+- **Run M: the release with the day's gains (2026-12-04)** ✅ console. Package 547c94b1 (`--release --bench
+  --enhanced --fast-inaccuracy`, a3ed5e4), run I's options (vsync=0): run163 (traces/vita_card_2026-12-04/
+  runM_163) against run I = run156 (a70000de, same options). Trace equal to run I's, 24 212 frames.
+
+  | ms a frame, core 0 / core 1 | run I | run M |
+  |---|--:|--:|
+  | course 1 | 10.17 / 7.48 | 10.02 / **6.55** |
+  | course 2 | 8.66 / 5.90 | 8.57 / **5.36** |
+  | course 3 | 9.27 / 7.39 | 9.11 / **6.11** |
+  | course 4 | 12.07 / 9.70 | 11.99 / **7.04** |
+  | podium | 11.90 / 8.20 | 11.81 / 7.83 |
+  | whole run | 10.36 / 7.46 | 10.27 / **6.29** |
+  | frames over 16.67 ms, either core (counted twice, see below) | 391 (1.6 %) | **296 (1.2 %)** |
+  | of them course 4 (core 0's) | 169 (143) | 140 (131) |
+  | of them podium | 107 | **47** |
+
+  **A frame counted as heavy on core 1 may be two lists in one.** r_busy_ns is core 1's busy time inside
+  core 0's frame; when core 1 finishes a list just after core 0's frame ends, that frame reads 2 × ~10 ms and
+  the next 0 (runM course 3 at step 14 083: 10 10 20 0 10 …). The raw count calls such a frame heavy: run M
+  reads 245 core-1 frames over 16.67 ms raw, more than run I in courses 2-3 (27 and 47 against 16 and 8)
+  while their means fell by 0.5 and 1.3 ms. Counted with a frame over 16.67 split in two when a neighbour
+  is under 1 ms (the line above): core 1 201 → **102**, run I and M alike. The raw count still served for the
+  diag runs (J to L), where each frame's core 1 is longer and the pairs fewer, but release runs need the
+  split count. What is left is core 0's: course 4, 131 of the 140.
+
