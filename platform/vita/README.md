@@ -148,7 +148,7 @@ x86, 0 the system's RunFast: denormals flushed; **0 by default in fast builds** 
 1 in exact ones; platform/vita/system/cores.c), `native_crowd` (1: the standing crowd's quads made on
 the render thread, the fix of the crowd's broken polygons; docs/game/hle/exe/grid.md) and
 `crowd_verify` (a study check). Added 2026-11-20: `static_vbo` (1: the frozen meshes of
-`static_min` vertices or more, 64, kept in GPU buffers instead of copied by vitaGL at each draw;
+`static_min` vertices or more, 32 (64 until 2026-12-04), kept in GPU buffers instead of copied by vitaGL at each draw;
 platform/gl/gfx_gl/static.c, performance-facts.md §4s (e)), `static_age` (8 draws unchanged before
 a mesh is uploaded) and `static_ban` (60: a mesh given up twice within that many frames keeps its client arrays for the stage). Added 2026-11-28/29 (the scenery's draw chain, each 1 by default in fast builds, the
 template lists them): `scene_cache`, `course_native`, `course_vbo` and `course_kb` (16384), `fade_gpu`,

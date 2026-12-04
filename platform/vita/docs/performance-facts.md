@@ -2169,3 +2169,20 @@ routine is proven only by the shots.
     neutral; the +0.10 against C2 comes with 7ab7a53's code, in both layouts. What it adds with strip_c2=0
     is a few calls a frame (stc_kick, the marks' early return), too little for 0.10 ms: placement of the
     code the order file does not list 🔶. order.ld stays b2398b4's (no reason to prefer either).
+- **Core 1, read from the same runs** (`r_busy_ns`, the diag frames left out):
+
+  | run | core 1 mean | frames > 16.67 ms | race 4 mean | race 4 p90 |
+  |---|--:|--:|--:|--:|
+  | C2 (148, ef5fa207) | 9.46 ms | 926 | 11.58 | 16.12 |
+  | E0 (152, 628121e0) | 9.70 | 1 076 | 11.85 | 16.49 |
+  | E1 (150 / 151) | 9.70 / 9.72 | 1 078 / 1 086 | 11.84 / 11.87 | 16.46 / 16.49 |
+  | G1 (153, static_min=32) | 9.62 | 1 035 | 11.77 | 16.39 |
+
+  - Core 1 is over 16.67 ms on 3.9-4.5 % of the frames, core 0 on 1.4-1.6 %: core 1 is the wider wall.
+    Core 0 rarely waits for it (render wait 0.13 ms a frame).
+  - **ef5fa207 → 628121e0 cost core 1 +0.24 ms** with no core-1 code changed (src/dx6, platform/gl
+    untouched since 07fe012) and the same work counters: placement 🔶. The order file lists little of
+    core 1's path (draw_run, draw_now, gfxgl_draw, draw_state): its other functions move with every change.
+  - **static_min 64 → 32 (run G1)**: core 1 −0.08 to −0.10 ms (the three E runs within 0.02 of each
+    other), frames over 16.67 ms on core 1 1 076-1 086 → 1 035; core 0 10.80 ms (E1 10.82-10.86); traces
+    equal. **static_min=32 by default** (static.c). Run G2 tries 16.

@@ -8,7 +8,7 @@
  * of client arrays costs core 1 ~3.5 µs a KB, gpubench run 1). It was done once (plan 2b, 2026-11-12)
  * and removed on 2026-11-15 for one-frame polygons that turned out to be the crowd's (§4g corrected);
  * vita_gpubench found vitaGL's buffers right in every pattern tried. Kept careful all the same:
- *  - only meshes of `static_min` vertices or more (64): smaller ones stay client arrays and merge
+ *  - only meshes of `static_min` vertices or more (32; 64 until run G1, 2026-12-04): smaller ones stay client arrays and merge
  *    (every frozen mesh in a buffer, never merged, made core 1 wait 3.6-4.2 ms at the swap, run28-30;
  *    the 2026-11-13 threshold, 256, held only 15-25 % of the frozen bytes: on the PC a frame draws
  *    ~95 frozen meshes, 126-183 KB, of which 64 vertices or more ~20 draws and 60-75 % of the bytes);
@@ -47,7 +47,7 @@ static void static_opts(void)
 {
     if (st_min >= 0)
         return;
-    st_min = hal_option("static_min", 64), st_age = hal_option("static_age", 8), st_ban = hal_option("static_ban", 60);
+    st_min = hal_option("static_min", 32), st_age = hal_option("static_age", 8), st_ban = hal_option("static_ban", 60);
 }
 
 static int static_on(void)

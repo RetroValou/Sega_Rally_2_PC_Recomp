@@ -146,6 +146,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Done: E0 = run152, 10.88 ms: strip_c2 −0.02 to −0.06 over the run, −0.20 in race 4's particle stretch,
   so **strip_c2=1 by default**. D0 = E0: the regenerated layout was neutral (the +0.10 against C2 is
   7ab7a53's code placement 🔶, performance-facts §4z21).
+  G1 = run153 (static_min=32): core 1 −0.08 to −0.10 ms, its frames over 16.67 ms 1 080 → 1 035; core 0
+  10.80; **static_min=32 by default**. On the card now: plan/options_G2.txt (static_min=16), against G1.
+  Still waiting: the draw bench c16f3f3c (core 1's per-draw split).
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
   and `traces/dcap_r4/card_drawbench3.txt` as `ux0:data/sr2/port/drawbench/drawbench.txt` (cap.bin and
   cap.bin.tex already there). Results: drawbench_out.txt, drawbench_frames.csv, sr2.log in the same folder.
