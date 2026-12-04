@@ -164,6 +164,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   --fast-inaccuracy` (no probe, LTO; build_vita.py now lets fast_release take --bench), with plan/options_I.txt
   (G1's + vsync=0). Run I: core 0 and core 1 (r_busy_ns) as the player has them, against G1 / H2. Done: I =
   run156: core 0 10.36 ms, core 1 7.46; frames over 16.67 ms on either core 2.1 % (G1 diag 4.7 %).
+- **To install (2026-12-04, eighth): runs J**, diag enhanced bench on cd5d361. Package A 53ef4468
+  (build/vita_pkg_keep/sr2_diag_enh_A.vpk: b2398b4's order.ld) and B 2d6878d9 (sr2_diag_enh_B.vpk: order.ld
+  with the core-1 block, the committed one). J1 = A + plan/options_J1.txt (light_tg=1), J2 = B + options_J2
+  (light_tg=1): the core-1 placement; J3 = B + options_J3 (light_tg=0): the texture coordinates in the
+  shader. On the card now: A and options_J1. If J2 is slower than J1, order.ld goes back (scratchpad
+  order_A.ld = b2398b4's).
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
