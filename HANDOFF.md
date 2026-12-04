@@ -187,6 +187,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (all three off).** Done: L1 = run161, L0 = run162, traces equal: core 1 9.49 → **8.78 ms**, course 4
   11.46 → **9.30**, frames over 16.67 ms on either core 1 016 → **739** (4.2 → 3.1 %); core 0 unchanged
   (performance-facts §4z21). Course 4's heavy frames are now core 0's (168 of 241), the podium's core 1's.
+- **To install (2026-12-04, eleventh): run M**, the release bench with today's gains: `--release --bench
+  --enhanced --fast-inaccuracy` 547c94b1 (a3ed5e4, build/vita_pkg_keep/sr2_diag_enh_M_547c94b1.vpk) over
+  ux0:sr2_diag_enh.vpk, options.txt = plan/options_M.txt (run I's, vsync=0; options_L0/K2 removed from the
+  card). Against run I (run156: core 0 10.36, core 1 7.46, 2.1 % over 16.67), per stretch. Player release
+  ux0:sr2.vpk = db6586d7 (a3ed5e4); the one before, 8bd14e36 (f40e0e1), kept as
+  build/vita_pkg_keep/sr2_f40e0e1_8bd14e36.vpk.
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
