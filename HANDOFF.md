@@ -179,11 +179,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Done: K1 = run159, K2 = run160: core 1 9.65 → **9.42 ms**, core 1 over 16.67 ms 1 017 → 911, course 3
   9.43 → 9.01, no swap wait; **static_min_lit default 4** (performance-facts §4z21). The card's options.txt
   is K2's.
-- **To install (2026-12-04, tenth): runs L** (owner: pistes 1-3). Package D 85f8259a
-  (build/vita_pkg_keep/sr2_diag_enh_D.vpk: `light_cull`, the >32-light draws lit by the GPU once the lights
-  out of reach are left out, exact; `light_spec`, kinds 6-7 in the shader; the nf_* columns). **On the card
-  now: package D, options.txt = L1 (both on), options_L0.txt beside it (both off).** Compare core 1
-  (r_busy_ns) per stretch, course 4 above all; traces must be equal. PC: no CPU lighting left
+- **To install (2026-12-04, tenth): runs L** (owner: pistes 1-3). Package E 9afca029
+  (build/vita_pkg_keep/sr2_diag_enh_E.vpk; D 85f8259a before it, never run): `light_cull` (the >32-light draws
+  lit by the GPU once the lights out of reach are left out, exact), `light_spec` (kinds 6-7 in the shader),
+  `fz_src_sizes` (lit sources keyed by size: PC core 0's copies 69 → 55 KB, core 1's 116 → 98 KB a frame),
+  the nf_* columns. **On the card now: package E, options.txt = L1 (all three on), options_L0.txt beside it
+  (all three off).** Compare core 1 (r_busy_ns) and core 0 per stretch; traces must be equal
   (performance-facts §4z21).
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.

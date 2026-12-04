@@ -2369,6 +2369,17 @@ routine is proven only by the shots.
   | probation, new, mobile, fades | 7 | 6 | 4 | 5 | 6 |
   | **copy_bytes** | 73 | 82 | 87 | 60 | 69 |
 
+  The banned lit sources (a temporary log, traces/ban_champ10_1, races 1-3): 22 of 24 bans were the same
+  source drawn at two lengths, 2 a refilled output (light_still). **`fz_src_sizes` (1, 2026-12-04)**: a lit
+  source keyed by address and size (fz_src_ban bans all its sizes). PC champ10_1 (traces/szk_champ10_1 against
+  nfw2), KB a frame, core 0's copy_bytes / core 1's client vertices: course 1 73 → **38** / 130 → **86**,
+  course 2 45 → 41 / 70 → 65, course 3 82 → **49** / 121 → **83**, course 4 87 → 83 / 156 → 151, podium 60 →
+  53 / 133 → 125, whole run **69 → 55 / 116 → 98**; frozen draws 228 → 247 a frame; none changed on
+  probation. Traces and shots identical: champ10_1 6/6 (against ls1), arcade_v2 7/7 (against pl1), arcade
+  5/5 (against szk0_arcade, fz_src_sizes=0); gate 1 met (traces/szk_replay_salu). The 2026-11-15 try
+  (`fz_lit_sizes`, §4f) measured arcade_v2's town only, where the two-size sources are refilled buffers:
+  there the gain was nil, here courses 1 and 3 hold the gain.
+
 - **`lit_wide`, tried and dropped (2026-12-04)** ✅ PC: one layout for a frozen mesh lit by the GPU in some
   frames and unlit in others (converted as hal_lit_vertex in its unlit draws too, one kept conversion and
   one buffer for both; the patch kept in study/lit_wide_study.patch). PC champ10_1, KB of client vertices a

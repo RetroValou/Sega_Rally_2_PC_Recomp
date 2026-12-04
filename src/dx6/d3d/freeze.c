@@ -473,17 +473,29 @@ static struct { uint64_t frozen_b, copied_b, kept_b; uint32_t dirty, full, ids, 
  * has one size per address. Forgotten at a stage load. */
 static struct fz_src_t { uint32_t a, vb; uint8_t used, banned; } *fz_src;
 
+/* `fz_src_sizes` (1; 2026-12-04, performance-facts §4z21 « piste 3 »): a lit source is keyed by its address
+ * and its size, so one drawn at two lengths (the same model's vertices lit in two calls of different
+ * lengths) is two entries instead of banned. champ10_1's courses 1 and 3: 22 of 24 bans were that, ~40 KB a
+ * frame of core 0's copies; none changed in probation (arcade_v2's town, 2026-11-15, gained nothing: its
+ * were refilled buffers, which probation and the refill check still catch). 0: keyed by address alone */
+static int fz_src_sizes = -1;
+
 static int fz_src_banned(uint32_t a, uint32_t vb)
 {
+    if (fz_src_sizes < 0)
+        fz_src_sizes = hal_option("fz_src_sizes", 1) != 0;
     uint32_t k = (a * 2654435761u >> 13) & (FZ_SRC - 1);
     for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_SRC - 1)) {
         if (!fz_src[k].used) {
             fz_src[k].used = 1, fz_src[k].a = a, fz_src[k].vb = vb;
             return 0;
         }
+        if (fz_src[k].a == a && fz_src_sizes && fz_src[k].vb != vb)
+            continue;                           /* fz_src_sizes: another size, another entry */
         if (fz_src[k].a == a) {
-            if (fz_src[k].vb != vb && !fz_src[k].banned)
+            if (fz_src[k].vb != vb && !fz_src[k].banned) {
                 fz_src[k].banned = 1, fz_stat.banned++, FZ_GEN(7);
+            }
             return fz_src[k].banned;
         }
     }
@@ -495,20 +507,26 @@ static int fz_src_banned(uint32_t a, uint32_t vb)
  * writer refilled the output array): never frozen from then on, as a refilled buffer. Its draw
  * must not keep its bytes under the source's key (2026-11-14: a kept copy of another mesh, drawn
  * for that key until the check caught it a frame later: arcade step 11543, a 12-vertex mesh) */
-static void fz_src_ban(uint32_t a)
+static void fz_src_ban(uint32_t a)               /* every entry of the source (fz_src_sizes: each of its sizes) */
 {
     uint32_t k = (a * 2654435761u >> 13) & (FZ_SRC - 1);
+    int hit = 0;
     for (uint32_t p = 0; p < 32; p++, k = (k + 1) & (FZ_SRC - 1)) {
-        if (!fz_src[k].used || fz_src[k].a == a) {
-            if (!fz_src[k].banned)
-                fz_stat.banned++;
-            if (!fz_src[k].used)
-                fz_src[k].vb = 0;
-            fz_src[k].used = 1, fz_src[k].a = a, fz_src[k].banned = 1, FZ_GEN(7);
+        if (fz_src[k].used && fz_src[k].a != a)
+            continue;
+        if (!fz_src[k].used && hit)
             return;
-        }
+        if (!fz_src[k].banned)
+            fz_stat.banned++;
+        if (!fz_src[k].used)
+            fz_src[k].vb = 0;
+        fz_src[k].used = 1, fz_src[k].a = a, fz_src[k].banned = 1, FZ_GEN(7);
+        if (!fz_src_sizes)
+            return;
+        hit = 1;
     }
-    fz_over.src++;
+    if (!hit)
+        fz_over.src++;
 }
 
 static int freeze_on(void)
