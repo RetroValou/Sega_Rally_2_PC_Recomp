@@ -127,6 +127,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card (2026-11-30 night)
 
+- **To install (2026-12-04, second)**: `build/vita_pkg/sr2_diag_enh.vpk` ef5fa207 (07fe012, `--diagnostics
+  --enhanced --bench --fast-inaccuracy`) over ux0:sr2_diag_enh.vpk. Three champ10_1 benches, A/B/C, each with
+  its options file from traces/vita_card_2026-12-04/plan/ (README.txt there). A is the folds alone (run144's
+  options), B adds strip_c2 and fx_rng, C adds wx_c2 and grid_c2 (TODO 1.e).
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
   and `traces/dcap_r4/card_drawbench3.txt` as `ux0:data/sr2/port/drawbench/drawbench.txt` (cap.bin and
   cap.bin.tex already there). Results: drawbench_out.txt, drawbench_frames.csv, sr2.log in the same folder.
