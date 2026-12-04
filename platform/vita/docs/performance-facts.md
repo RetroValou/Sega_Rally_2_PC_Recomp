@@ -2313,6 +2313,26 @@ routine is proven only by the shots.
   saw core 1 wait at the swap with every mesh in a buffer (those were unlit ones losing their merges).
   Left: the 48-byte lit vertex's unused w (xform 1) is a sixth of the remaining ~45 KB lit, ~0.03 ms: not
   worth the layout change.
+- **Runs K1-K2: `static_min_lit` on the console** ✅ (diag enhanced bench, champ10_1, package C 9c0d96be, the
+  same binary both; K1 run159 static_min_lit=32, K2 run160 =4; traces equal over every step;
+  traces/vita_card_2026-12-04/runK1_159, runK2_160). Core 1 (r_busy_ns), ms a frame / KB of client vertices:
+
+  | | K1 (32) | K2 (4) |
+  |---|--:|--:|
+  | course 1 | 10.03 / 113 | 9.89 / 90 |
+  | course 2 | 7.83 / 77 | 7.69 / 57 |
+  | course 3 | 9.43 / 176 | **9.01 / 98** |
+  | course 4 | 11.68 / 179 | 11.37 / 145 |
+  | podium | 12.08 / 162 | 11.88 / 141 |
+  | whole run | 9.65 / 134 | **9.42 / 100** |
+  | core 1 over 16.67 ms | 1 017 | **911** |
+  | either core over 16.67 ms | 1 107 (4.6 %) | 1 011 (4.2 %) |
+  | core 0 total | 10.87 ms | 10.82 |
+
+  No swap wait came back (core 0's render wait 0.14 ms both; c1split off, so the swap itself is not
+  split). Client draws 123 → 81 a frame. **static_min_lit default 4.** ~6.7 µs of core 1 per KB not
+  copied (0.23 ms for 34 KB). K1 is 0.18 ms of core 1 above J2 (package B) with the same work: package C's
+  copy counters or placement 🔶.
 - **`lit_wide`, tried and dropped (2026-12-04)** ✅ PC: one layout for a frozen mesh lit by the GPU in some
   frames and unlit in others (converted as hal_lit_vertex in its unlit draws too, one kept conversion and
   one buffer for both; the patch kept in study/lit_wide_study.patch). PC champ10_1, KB of client vertices a
