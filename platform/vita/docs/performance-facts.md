@@ -2194,3 +2194,32 @@ routine is proven only by the shots.
   **core 1 does not wait for the GPU, its CPU work is the wall**; « draw » (hal_gfx_draw: batching, vitaGL's
   state and draw call together) 6.7-9.3 ms of it, xform 1.4-2.4, fz 0.1-1.8, light up to 3.6. Run H splits
   « draw » into ours and vitaGL's.
+- **Run H (154, 19e09e77, G1's options + c1split=2)** ✅ / 🔶, traces/vita_card_2026-12-04/runH_154. Core 0
+  10.83 ms (G1 10.80), traces equal. Raw per timed frame (vita_c1split.py), ms:
+
+  | part | all | course 4 | podium | core 1 > 16.67 ms |
+  |---|--:|--:|--:|--:|
+  | core 1 busy (timed lines) | 12.24 | 14.33 | 15.86 | 20.63 |
+  | our draw code (draw_exec) | 4.66 | 6.75 | 6.43 | 8.38 |
+  | batching | 0.82 | 0.55 | 0.79 | 1.13 |
+  | vitaGL state | 1.28 | 1.33 | 1.70 | 1.97 |
+  | vitaGL draw, client arrays | 1.65 | 2.10 | 2.05 | 3.01 |
+  | vitaGL draw, GPU buffers | 0.49 | 0.34 | 0.18 | 0.49 |
+  | swap | 0.23 | 0.19 | 0.35 | 0.30 |
+  | jobs (own) | 0.32 | 0.23 | 0.38 | 0.83 |
+  | other | 2.79 | 2.82 | 3.97 | 4.51 |
+  | vitaGL draw calls / game draws | 178 / 236 | 154 / 198 | 364 / 409 | 245 / 321 |
+
+  - **The split costs 3.17 ms a timed frame** (timed 12.24 against untimed 9.07): a clock read costs ~1.9 µs
+    in place, not the 0.77 of the calibration loop; the calibrated part (~1.3 ms) sits in « other », the
+    rest in the parts by their region count. Corrected (🔶, ~2.3 µs a region more taken off), the whole
+    run's 9.07 ms: **our draw code ~4.1 (45 %), vitaGL ~2.6 (state ~0.9, draw calls ~1.7: 29 %)**, batching
+    ~0.3, other ~1.5 (clears, textures, the blit, the list's walk), jobs 0.3, swap 0.2.
+  - **Not GPU-bound**: the swap 0.2-0.35 ms everywhere, vsync off.
+  - **Our code is the largest share, more so where it is slow** (course 4 47 % raw). The [prof] buckets
+    of the same run (windows over 13 ms): conversion 1.23, CPU lighting 1.50, sprite/grid vertices 0.48,
+    products 0.45, frozen check 0.26: ~3.9 of it; the rest of draw_exec (states, kept conversions'
+    lookups) not split.
+  - **vitaGL's biggest item is the client-array draw** (it copies the vertices, §1b): 2-3 ms raw in the
+    slow frames.
+  - **The podium hardly merges**: 364 vitaGL calls for 409 draws (course 4: 154 for 198).
