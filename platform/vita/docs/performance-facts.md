@@ -2279,6 +2279,20 @@ routine is proven only by the shots.
   them). PC, champ10_1 (traces/ltg_champ10_1 against lq_champ10_1, same options): **trace and events identical;
   shots RMSE 0.27-7.6 of 65 535 (≤ 1.2e-4)**, the GPU rounding once where the game rounds each operation. The
   CPU lighting left: kinds 6-7 and over 32 lights. Console: runs J (HANDOFF).
+- **Runs J1-J2: core 1's order block** ✅ (console, diag enhanced bench, champ10_1, light_tg=1 both; J1 run157
+  package A 53ef4468 with b2398b4's order.ld, J2 run158 package B 2d6878d9 with the core-1 block; traces equal
+  over every step; traces/vita_card_2026-12-04/runJ1_157, runJ2_158):
+
+  | | J1 (A) | J2 (B) |
+  |---|--:|--:|
+  | core 0 total | 10.83 ms | 10.77 |
+  | core 0 over 16.67 ms | 1.6 % | 1.5 % |
+  | core 1 mean | 9.67 ms | **9.47** |
+  | core 1 over 16.67 ms | 1 089 | **943** |
+  | race 4, core 1 mean / over 16.67 | 11.82 ms / 279 | 11.59 / 244 |
+
+  The core-1 block stays in order.ld. J1 against G1 (light_tg alone, 9.62 → 9.67): no gain seen from the
+  coordinates in the shader at the console's enhanced distances (J3, light_tg=0 on B, would say it cleanly).
 - **Point 5, vitaGL's state calls (~1.2 ms)**: the backend already filters what did not change (gc for the GL
   state, set_u per uniform, tex_param per texture). Left per draw: 4-5 attribute pointers and the object's
   matrix (u_xr0-3, u_xfog), both changing; packing the matrix in one array call would save ~4 calls a draw,
@@ -2299,3 +2313,22 @@ routine is proven only by the shots.
   saw core 1 wait at the swap with every mesh in a buffer (those were unlit ones losing their merges).
   Left: the 48-byte lit vertex's unused w (xform 1) is a sixth of the remaining ~45 KB lit, ~0.03 ms: not
   worth the layout change.
+- **`lit_wide`, tried and dropped (2026-12-04)** ✅ PC: one layout for a frozen mesh lit by the GPU in some
+  frames and unlit in others (converted as hal_lit_vertex in its unlit draws too, one kept conversion and
+  one buffer for both; the patch kept in study/lit_wide_study.patch). PC champ10_1, KB of client vertices a
+  frame (traces/cpy4, cpy_ml4, lw, lwm4, lw0m4 _champ10_1; trace and events identical in all):
+
+  | | before | static_min_lit=4 | lit_wide | both |
+  |---|--:|--:|--:|--:|
+  | whole run | 168 | **117** | 175 | 118 |
+  | course 3 | 247 | 121 | 246 | 113 |
+  | course 4 | 201 | **162** | 231 | 176 |
+  | podium | 150 | 134 | 158 | 134 |
+  | shots against before | | 6/6 | 5/6 | 5/6 |
+
+  Alone it cut course 4's give-ups (3 055 → 2 788) and bans (326 → 223) and drew 38 % more from buffers,
+  but the small meshes stayed client arrays, now 48 bytes and never merged. With static_min_lit=4 it gains
+  nothing (course 4 worse: banned bytes 1.5 times larger). The podium's shot s23000 differs (RMSE 6e-4):
+  an unlit draw in the lit layout is drawn at once, not held with the opaque run, so it is not « the same
+  picture by construction ». Course 4's remaining bans are not lit/unlit switches alone 🔶 (lead: GPU ↔ CPU
+  lighting as the lights pass 32, or a fade).

@@ -170,6 +170,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (light_tg=1): the core-1 placement; J3 = B + options_J3 (light_tg=0): the texture coordinates in the
   shader. On the card now: A and options_J1. If J2 is slower than J1, order.ld goes back (scratchpad
   order_A.ld = b2398b4's).
+- **Runs J done (2026-12-04)**: J2 = run158 (package B, the core-1 order block): core 1 9.67 → **9.47 ms**,
+  core 1 over 16.67 ms 1 089 → 943, trace equal to J1's (performance-facts §4z21). order.ld kept. J3 not run.
 - **To install (2026-12-04, ninth): runs K**, after J: package C 9c0d96be (build/vita_pkg_keep/sr2_diag_enh_C.vpk,
   core-1 order + copy counters + static_min_lit). K1 = C + plan/options_K1.txt (static_min_lit=32, today's),
   K2 = C + options_K2 (static_min_lit=4: the small GPU-lit frozen meshes in buffers; PC: vitaGL's copies
@@ -192,6 +194,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## What not to re-propose
 
+- **`lit_wide`** (2026-12-04: a frozen mesh lit by the GPU kept in the 48-byte layout in its unlit draws, one
+  conversion and buffer for both): with static_min_lit=4 it gains nothing (PC champ10_1 118 against 117 KB a
+  frame, course 4 176 against 162) and changes the podium's picture (draw order). Patch in
+  study/lit_wide_study.patch; performance-facts §4z21.
 - **The adaptive detail** (the distances moved with core 0's load, 2026-11-20 to 11-27, performance-facts
   §4z3-§4z4): removed 2026-11-30 by the owner's choice, replaced by a fixed draw limit (draw_limit,
   draw_max), itself removed that night as slower (§4z17). Its clocks (hal_now_us, hal_thread_cpu_us,
