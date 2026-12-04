@@ -8,7 +8,8 @@
  * of client arrays costs core 1 ~3.5 µs a KB, gpubench run 1). It was done once (plan 2b, 2026-11-12)
  * and removed on 2026-11-15 for one-frame polygons that turned out to be the crowd's (§4g corrected);
  * vita_gpubench found vitaGL's buffers right in every pattern tried. Kept careful all the same:
- *  - only meshes of `static_min` vertices or more (32; 64 until run G1, 2026-12-04): smaller ones stay client arrays and merge
+ *  - only meshes of `static_min` vertices or more (32; 64 until run G1, 2026-12-04): smaller ones stay client arrays and merge;
+ *    lit by the GPU (never merged), `static_min_lit` (32)
  *    (every frozen mesh in a buffer, never merged, made core 1 wait 3.6-4.2 ms at the swap, run28-30;
  *    the 2026-11-13 threshold, 256, held only 15-25 % of the frozen bytes: on the PC a frame draws
  *    ~95 frozen meshes, 126-183 KB, of which 64 vertices or more ~20 draws and 60-75 % of the bytes);
@@ -40,14 +41,14 @@ static GLuint *grave;
 static int ngrave, grave_cap;
 static struct { unsigned long draws, uploads, bytes, given_up, banned, small, young, grave_full, over; } sst;
 
-static int st_min = -1, st_age, st_ban;        /* static_min, static_age, static_ban: read once */
+static int st_min = -1, st_min_lit, st_age, st_ban;   /* static_min, static_min_lit, static_age, static_ban: read once */
 static uint32_t st_frame = 1;                   /* frames presented (gfxgl_present: static_frame) */
 static void static_frame(void) { st_frame++; }
 static void static_opts(void)
 {
     if (st_min >= 0)
         return;
-    st_min = hal_option("static_min", 32), st_age = hal_option("static_age", 8), st_ban = hal_option("static_ban", 60);
+    st_min = hal_option("static_min", 32), st_min_lit = hal_option("static_min_lit", 32), st_age = hal_option("static_age", 8), st_ban = hal_option("static_ban", 60);
 }
 
 static int static_on(void)
@@ -466,14 +467,24 @@ static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uin
     }
     if (sr2_gfx_course && prim == HAL_TRIANGLES && arena_draw(s, id, ver, v, nv, idx, ni))
         return 1;
-    if (nv < st_min) {
+    const size_t st_nb = (size_t)nv * (s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex));
+    (void)st_nb;                                /* bench.csv r_st_* only (work.h) */
+    /* a mesh lit by the GPU is never merged (same_state): static_min, kept for the merges, need not
+     * apply to it (static_min_lit; the small lit meshes were ~52 KB a frame of client arrays, PC
+     * champ10_1 enhanced, 2026-12-04) */
+    if (nv < (s->light ? st_min_lit : st_min)) {
         sst.small++;
+        WORK_R_ADD(WR_ST_SMALL, st_nb);
+        if (s->light)
+            WORK_R_ADD(WR_ST_SMALL_LIT, st_nb);
         pend_fid = id, pend_fver = ver;         /* drawn as client arrays next: its identity for run_cached */
         return 0;
     }
     struct stat_buf_t *b = &stat_buf[id];
-    if (b->banned)
+    if (b->banned) {
+        WORK_R_ADD(WR_ST_BANNED, st_nb);
         return 0;
+    }
     if (b->ver != ver) {
         if (b->vb)                              /* its contents changed: the old buffers given up */
             gfxgl_static_free(id);
@@ -483,6 +494,7 @@ static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uin
             b->seen_ver = ver, b->seen = 0;
         if (++b->seen < st_age) {
             sst.young++;
+            WORK_R_ADD(WR_ST_YOUNG, st_nb);
             return 0;                           /* drawn as client arrays until it has stayed the same */
         }
         const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);

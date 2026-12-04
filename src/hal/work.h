@@ -134,6 +134,28 @@ enum {
     WR_RUN_MISS,        /* merged runs of small frozen meshes not drawn from buffers (new or changed) */
     /* core 1 split by part (platform/gl/gfx_gl.h SR2_DS_*; diagnostics bench builds, options.txt
      * `c1split=N`: one list in N timed, 2026-12-04): exclusive ns, the clock reads taken off */
+    /* the bytes handed to vitaGL as client arrays (it copies them into its own memory inside the draw
+     * call, ~3.5 us a KB on the console: performance-facts §1b), and core 1's own copies (2026-12-04) */
+    WR_CL_DRAWS,        /* draws from client arrays */
+    WR_CL_VBYTES,       /* their vertices' bytes (nv x stride) */
+    WR_CL_IBYTES,       /* their indices' bytes */
+    WR_CL_LIT_VBYTES,   /* of the vertices, lit by the GPU (48-byte vertices with the normal) */
+    WR_CL_2D_VBYTES,    /* of the vertices, pretransformed (xform 2) */
+    WR_CL_MERGED,       /* draws joined from held ones (merge_draws) */
+    WR_CL_MERGE_COPY,   /* bytes those joins copied (runs not in place) */
+    WR_CL_LITBUF,       /* bytes of frozen copies copied to be lit on the CPU (d3d.c lit_buf) */
+    WR_CL_HELD_V,       /* vertex bytes copied into the held run (not written there by d3d.c: kept conversions...) */
+    WR_CL_HELD_I,       /* index bytes copied into the held run */
+    /* the vertex bytes given to gfxgl_draw (not from a GPU buffer), by where they come from (sr2_draw_src) */
+    WR_CL_IN_KEPT,      /* a frozen mesh's kept conversion (not in a buffer: small, young or banned) */
+    WR_CL_IN_FZ,        /* frozen, converted again (newly frozen, fades, CPU lighting) */
+    WR_CL_IN_GEN,       /* made on core 1 (d3d_draw_gen: particles, strips) */
+    WR_CL_IN_OTHER,     /* the rest: the game's own vertices each frame */
+    WR_CL_IN_LITGPU,    /* of all these, lit by the GPU (48-byte vertices) */
+    WR_ST_SMALL,        /* kept conversions refused a buffer (static.c), bytes: under static_min vertices */
+    WR_ST_YOUNG,        /*   not yet drawn static_age times in this version */
+    WR_ST_BANNED,       /*   banned for the stage (given up twice) */
+    WR_ST_SMALL_LIT,    /*   of the small ones, lit by the GPU */
     WR_DS_ON,           /* lists timed by part in this line (0: the r_ds_* below are 0) */
     /* the parts' raw exclusive ns (the clock reads in them: ~2 a region), in gfx_gl.h's SR2_DS_* order */
     WR_DS_OUR,
@@ -171,6 +193,7 @@ enum {
 };
 #define WR_NAMES "r_busy_ns,r_fz_ns,r_fz_cmp_bytes,r_fz_keep,r_fz_keep_ns,r_conv_verts,r_conv_kept_verts," \
                  "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free,r_run_hits,r_run_made,r_run_made_ns,r_run_miss," \
+                 "r_cl_draws,r_cl_vbytes,r_cl_ibytes,r_cl_lit_vbytes,r_cl_2d_vbytes,r_cl_merged,r_cl_merge_copy,r_cl_litbuf,r_cl_held_v,r_cl_held_i,r_cl_in_kept,r_cl_in_fz,r_cl_in_gen,r_cl_in_other,r_cl_in_litgpu,r_st_small,r_st_young,r_st_banned,r_st_small_lit," \
                  "r_ds_on,r_ds_our,r_ds_batch,r_ds_state,r_ds_call_cl,r_ds_call_vb,r_ds_upload,r_ds_swap,r_ds_job,r_ds_gen,r_ds_fade,r_ds_fz,r_ds_light,r_ds_prod,r_ds_setup,r_ds_conv," \
                  "r_dn_our,r_dn_batch,r_dn_state,r_dn_call_cl,r_dn_call_vb,r_dn_upload,r_dn_swap,r_dn_job,r_dn_gen,r_dn_fade,r_dn_fz,r_dn_light,r_dn_prod,r_dn_setup,r_dn_conv"
 

@@ -133,6 +133,9 @@ static int draw_joined(int k, int e, int nv, int ni)
     draw_guard("merged", &HS(k).s, HAL_TRIANGLES, mv, nv, mi, ni);
     draw_now(&HS(k).s, HAL_TRIANGLES, mv, nv, mi, ni);
     merged_in += (unsigned long)(e - k), merged_out++, merged_in_place += (unsigned long)in_place;
+    WORK_R_ADD(WR_CL_MERGED, e - k);
+    if (!in_place)
+        WORK_R_ADD(WR_CL_MERGE_COPY, (size_t)nv * sizeof *mv);
     if (!(++merged_runs & 4095))
         fprintf(stderr, "[gfx] draws merged: %lu draws into %lu (merge_draws), %lu of them drawn in place\n", merged_in, merged_out,
                 merged_in_place);
@@ -211,6 +214,14 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
 static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     draw_guard("in", s, prim, v, nv, idx, ni);
+#ifdef SR2_WORK
+    {
+        const size_t nb = (size_t)(nv > 0 ? nv : 0) * (s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex));
+        WORK_R_ADD(sr2_draw_src & 1u ? WR_CL_IN_KEPT : sr2_draw_src & 4u ? WR_CL_IN_FZ : sr2_draw_src & 2u ? WR_CL_IN_GEN : WR_CL_IN_OTHER, nb);
+        if (s->light)
+            WORK_R_ADD(WR_CL_IN_LITGPU, nb);
+    }
+#endif
     const int fid = pend_fid;               /* a small frozen mesh's identity, from the call just before */
     const uint32_t fver = pend_fver;
     pend_fid = 0;
@@ -245,6 +256,9 @@ static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex 
     h->i = used_i;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);
+    WORK_R_ADD(WR_CL_HELD_I, nidx * sizeof *idx);
+    if (!own)
+        WORK_R_ADD(WR_CL_HELD_V, (size_t)nv * sizeof *v);
     used_i += nidx;
     h->v = used_v;
     /* in place when d3d.c wrote them there; moved down (no reallocation: the space was

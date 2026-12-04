@@ -2283,3 +2283,19 @@ routine is proven only by the shots.
   state, set_u per uniform, tex_param per texture). Left per draw: 4-5 attribute pointers and the object's
   matrix (u_xr0-3, u_xfog), both changing; packing the matrix in one array call would save ~4 calls a draw,
   ~0.1-0.2 ms 🔶. Not taken now.
+- **Core 1's memory moves, counted** ✅ (PC, champ10_1, the enhanced fast build with WORK=1, SR2H_BENCH=1:
+  bench.csv r_cl_* and r_st_*, src/hal/work.h; traces/cpy4_champ10_1). KB a frame, whole run (course 3):
+  vitaGL's client-array copies 168 vertices (247) + 18 indices, of which lit by the GPU (48-byte vertices)
+  96 (190), pretransformed 20; joins' copies 9.6 (podium 52); held-run copies 9 + 4; frozen copies lit on the
+  CPU 1.8. By source of the vertices handed to the backend: **a frozen mesh's kept conversion not in a GPU
+  buffer 77 (143)**, frozen converted again 16, made on core 1 25, the game's own vertices 50. Why kept ones
+  had no buffer: **under static_min (32 vertices) 57 (130), of which lit by the GPU 52 (127)**; young 6;
+  banned 14 (course 4 30, Riviera's lights coming and going).
+- **`static_min_lit` (2026-12-04)**: static_min exists for the merges, and a mesh lit by the GPU is never
+  merged (same_state): the lit ones get their own threshold. PC, `static_min_lit=4` (and 1, the same):
+  **client draws 132 → 74 a frame (course 3 157 → 50), client vertex bytes 168 → 117 KB (course 3 247 →
+  121)**; trace, events and **shots identical** (the same bytes from a buffer). At ~3.5 µs a KB (§1b) ~0.18 ms
+  a frame on core 1, course 3 ~0.45 ms 🔶. Default kept at 32 until the console's run (K, HANDOFF): run28-30
+  saw core 1 wait at the swap with every mesh in a buffer (those were unlit ones losing their merges).
+  Left: the 48-byte lit vertex's unused w (xform 1) is a sixth of the remaining ~45 KB lit, ~0.03 ms: not
+  worth the layout change.

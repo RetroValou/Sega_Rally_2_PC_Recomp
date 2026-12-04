@@ -880,6 +880,13 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
 #endif
     if (L)
         p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, lv->n);
+    WORK_R_ADD(WR_CL_DRAWS, 1);                 /* bench.csv's r_cl_* (work.h): what vitaGL copies */
+    WORK_R_ADD(WR_CL_VBYTES, (size_t)nv * (size_t)vs);
+    WORK_R_ADD(WR_CL_IBYTES, idx ? (size_t)ni * 2 : 0);
+    if (L)
+        WORK_R_ADD(WR_CL_LIT_VBYTES, (size_t)nv * (size_t)vs);
+    if (s->xform == 2)
+        WORK_R_ADD(WR_CL_2D_VBYTES, (size_t)nv * (size_t)vs);
     if (idx)
         GL_DRAW_ELEMS_T(idx);
     else

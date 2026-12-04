@@ -1099,6 +1099,7 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
                 return;
             }
             memcpy(lit_buf, raw, vb + ib);
+            WORK_R_ADD(WR_CL_LITBUF, vb + ib);
             raw = lit_buf;
             idx = j->has_idx ? (const uint16_t *)(raw + vb) : NULL;
         }
