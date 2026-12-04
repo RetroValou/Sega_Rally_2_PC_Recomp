@@ -2141,3 +2141,17 @@ routine is proven only by the shots.
   (2026-12-04). A layout drawn from the PC's profile (our code ~2 % of its samples) does not order the
   console's natives well; the next one needs the console's own profile (hotprobe, run145). Run E1
   (package 628121e0: old layout, strip_c2=1) against C2 measures strip_c2's second version.
+- **Run E1, twice (150, 151: package 628121e0, C2's options + strip_c2=1)** against C2 (148):
+
+  | run | total ms | draw ms | > 16.67 ms | p99 | race 4, steps 18000-21100 |
+  |---|--:|--:|--:|--:|--:|
+  | C2 (148) | 10.78 | 7.10 | 1.4 % | 17.73 | 13.26 |
+  | E1 (150) | 10.86 | 7.18 | 1.6 % | 17.86 | |
+  | E1 (151) | 10.82 | 7.16 | 1.5 % | 17.84 | 13.20 |
+
+  - The second version works as designed: 28 048 calls taken from the job, **0 waited for**, 105 on core 0,
+    8 passes given up (the matrix, at the podium). Traces equal to C2's over every step.
+  - The gain stays small: −0.06 ms in race 4's particle stretch, +0.04 to +0.08 over the whole run. The two
+    E1 runs differ by 0.04 ms, which is the noise.
+  - The package also differs from C2's (7ab7a53's code, in a placement the order file does not fix), so
+    run E0 (628121e0, strip_c2=0) is the clean A. Until then strip_c2 stays 0 by default.

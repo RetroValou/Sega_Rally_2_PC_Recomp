@@ -58,7 +58,8 @@ fog stays the game's; the podium is left aside unless asked.
       2.1 % → 1.7 % over 16.67 ms, trace equal to run144); `strip_c2` +0.32 ms (run B), now off by
       default: the job must be posted well before the pass for it to overlap anything. Run C2: wx_c2
       and grid_c2 −0.06 ms (1.4 % over 16.67), kept. strip_c2 rewritten (posted from race_frame_draw,
-      traces equal, traces/vh_*): run E1 on package 628121e0 against C2 (HANDOFF « To install »).
+      traces equal, traces/vh_*): E1 (run150-151) 10.82-10.86 ms against C2's 10.78, 0 waits, race 4 −0.06;
+      run E0 (same package, strip_c2=0) decides it (HANDOFF « To install »).
 1b. *(regenerated 2026-12-04 from the PC's profile: run D0 +0.10 ms against C2, so order.ld went back to
    b2398b4's. Next try: order from the console's own hotprobe (run145), not the PC's perf.)*
    **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
