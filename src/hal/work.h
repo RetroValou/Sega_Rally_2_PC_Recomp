@@ -135,20 +135,44 @@ enum {
     /* core 1 split by part (platform/gl/gfx_gl.h SR2_DS_*; diagnostics bench builds, options.txt
      * `c1split=N`: one list in N timed, 2026-12-04): exclusive ns, the clock reads taken off */
     WR_DS_ON,           /* lists timed by part in this line (0: the r_ds_* below are 0) */
-    WR_DS_OUR,          /* src/dx6's draw_exec less the backend: freeze check, conversion, lighting, products */
-    WR_DS_BATCH,        /* the backend's batching: gfxgl_draw(_static), flush_held (held copies, sort, merge) */
-    WR_DS_STATE,        /* draw_now less its draw call: vitaGL's state, uniform and attribute calls */
-    WR_DS_CALL_CL,      /* vitaGL's draw call from client arrays (it copies the vertices) */
-    WR_DS_CALL_VB,      /* vitaGL's draw call from GPU buffers */
-    WR_DS_UPLOAD,       /* a frozen mesh's GPU buffers made */
-    WR_DS_SWAP,         /* the present's swap (vitaGL ends the scene; may wait for the GPU) */
-    WR_DS_JOB,          /* render-thread jobs less their draws */
-    WR_DS_CALLS,        /* vitaGL draw calls timed (client arrays and GPU buffers) */
+    /* the parts' raw exclusive ns (the clock reads in them: ~2 a region), in gfx_gl.h's SR2_DS_* order */
+    WR_DS_OUR,
+    WR_DS_BATCH,
+    WR_DS_STATE,
+    WR_DS_CALL_CL,
+    WR_DS_CALL_VB,
+    WR_DS_UPLOAD,
+    WR_DS_SWAP,
+    WR_DS_JOB,
+    WR_DS_GEN,
+    WR_DS_FADE,
+    WR_DS_FZ,
+    WR_DS_LIGHT,
+    WR_DS_PROD,
+    WR_DS_SETUP,
+    WR_DS_CONV,
+    /* the parts' region counts, the same order (the analysis takes the clock's cost off with them) */
+    WR_DN_OUR,
+    WR_DN_BATCH,
+    WR_DN_STATE,
+    WR_DN_CALL_CL,
+    WR_DN_CALL_VB,
+    WR_DN_UPLOAD,
+    WR_DN_SWAP,
+    WR_DN_JOB,
+    WR_DN_GEN,
+    WR_DN_FADE,
+    WR_DN_FZ,
+    WR_DN_LIGHT,
+    WR_DN_PROD,
+    WR_DN_SETUP,
+    WR_DN_CONV,
     WR_COUNT
 };
 #define WR_NAMES "r_busy_ns,r_fz_ns,r_fz_cmp_bytes,r_fz_keep,r_fz_keep_ns,r_conv_verts,r_conv_kept_verts," \
                  "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free,r_run_hits,r_run_made,r_run_made_ns,r_run_miss," \
-                 "r_ds_on,r_ds_our,r_ds_batch,r_ds_state,r_ds_call_cl,r_ds_call_vb,r_ds_upload,r_ds_swap,r_ds_job,r_ds_calls"
+                 "r_ds_on,r_ds_our,r_ds_batch,r_ds_state,r_ds_call_cl,r_ds_call_vb,r_ds_upload,r_ds_swap,r_ds_job,r_ds_gen,r_ds_fade,r_ds_fz,r_ds_light,r_ds_prod,r_ds_setup,r_ds_conv," \
+                 "r_dn_our,r_dn_batch,r_dn_state,r_dn_call_cl,r_dn_call_vb,r_dn_upload,r_dn_swap,r_dn_job,r_dn_gen,r_dn_fade,r_dn_fz,r_dn_light,r_dn_prod,r_dn_setup,r_dn_conv"
 
 #ifdef SR2_WORK
 extern volatile uint32_t sr2_work_r[WR_COUNT];  /* platform/common/harness.c; the render thread's */

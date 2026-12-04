@@ -46,6 +46,14 @@ enum { SR2_DS_OUR,      /* src/dx6's draw_exec less what it hands the backend: f
        SR2_DS_UPLOAD,   /* a frozen mesh's buffers made (gfxgl_draw_static's upload) */
        SR2_DS_SWAP,     /* the present's swap (vitaGL's vglSwapBuffers: ends the scene, may wait for the GPU) */
        SR2_DS_JOB,      /* a render-thread job (OP_JOB: the course's nodes, the lighting...) less its draws */
+       /* inside src/dx6's draw_exec (d3d.c DS_GEN.., the same numbers; 2026-12-04) */
+       SR2_DS_GEN,      /* d3d_draw_gen's vertices made (sprites, grid, quads) */
+       SR2_DS_FADE,     /* a handed-over fade made in the draw's copy (fd_apply) */
+       SR2_DS_FZ,       /* fz_raw: the frozen copy checked against the game's bytes, found or stored */
+       SR2_DS_LIGHT,    /* the deferred lighting on the CPU (the draws the GPU does not light) */
+       SR2_DS_PROD,     /* r_products: the matrices' products */
+       SR2_DS_SETUP,    /* the kept conversion looked up, the draw's state and shader made */
+       SR2_DS_CONV,     /* the vertices converted for the platform (copy_all, the per-vertex loop) */
        SR2_DS_N };
 #ifdef SR2_C1SPLIT
 extern volatile uint64_t sr2_gfx_ds_ns[SR2_DS_N], sr2_gfx_ds_n[SR2_DS_N], sr2_gfx_ds_v[SR2_DS_N];

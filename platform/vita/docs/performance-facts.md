@@ -2223,3 +2223,5 @@ routine is proven only by the shots.
   - **vitaGL's biggest item is the client-array draw** (it copies the vertices, §1b): 2-3 ms raw in the
     slow frames.
   - **The podium hardly merges**: 364 vitaGL calls for 409 draws (course 4: 154 for 198).
+  - Next package (5578e061, run H2, c1split=4): draw_exec's own parts as regions (gfx_gl.h SR2_DS_GEN..CONV,
+    d3d.c DS_*), the times raw with the regions' counts; the clock's cost measured in place by the tool.

@@ -748,7 +748,7 @@ typedef struct {
     uint32_t *c1_us;                            /* core 1's time between two frame ends (the lists carried out, swaps apart) */
     uint64_t c1_ns_sum, swap_ns_sum;
     uint64_t op0_ns[12], op0_n[12], job0_ns[16], job0_n[16];   /* core 1's split at the loop's start (c1split) */
-    uint64_t ds0_ns[8], ds0_n[8], ds0_v[8];     /* core 1's draws by part at the loop's start (c1split=2) */
+    uint64_t ds0_ns[16], ds0_n[16], ds0_v[16];     /* core 1's draws by part at the loop's start (c1split=2) */
     uint64_t laps[8];
 } db_stats;
 
@@ -772,7 +772,7 @@ uintptr_t sr2_gfx_carry_out_addr(void);          /* gfx_thread.c: a known functi
 extern volatile uint64_t sr2_gfx_op_ns[12], sr2_gfx_op_n[12];
 extern volatile uintptr_t sr2_gfx_job_fn[SR2_GFX_JOBFN];
 extern volatile uint64_t sr2_gfx_job_ns[SR2_GFX_JOBFN], sr2_gfx_job_n[SR2_GFX_JOBFN];
-#define DB_DS_N 6                               /* platform/gl/gfx_gl.h SR2_DS_N: core 1's draws by part (c1split=2) */
+#define DB_DS_N 15                              /* platform/gl/gfx_gl.h SR2_DS_N: core 1's draws by part (c1split=2) */
 extern volatile uint64_t sr2_gfx_ds_ns[], sr2_gfx_ds_n[], sr2_gfx_ds_v[];   /* SR2_DS_N of them; the first DB_DS_N reported */
 /* a render-thread job's function by name (c1split's report) */
 static const char *db_job_name(uintptr_t fn)
@@ -1217,9 +1217,13 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
         fputc('\n', o);
     }
     if (ps->c1split >= 2 && S->frames > 1) {    /* core 1's draws by part, exclusive times (gfx_gl.h SR2_DS_*) */
-        static const char *const dsn[DB_DS_N] = { "our draw_exec (freeze, conversion, state)", "backend batching (held, sort, merge)",
+        static const char *const dsn[DB_DS_N] = { "our draw_exec (less the parts below)", "backend batching (held, sort, merge)",
                                                   "vitaGL state (draw_now less the call)", "draw call, client arrays",
-                                                  "draw call, GPU buffers", "frozen mesh upload" };
+                                                  "draw call, GPU buffers", "frozen mesh upload", "the swap",
+                                                  "render-thread jobs (own)", "draw_exec: generated vertices",
+                                                  "draw_exec: handed-over fade", "draw_exec: frozen check (fz_raw)",
+                                                  "draw_exec: CPU lighting", "draw_exec: matrix products",
+                                                  "draw_exec: state, kept conversion lookup", "draw_exec: vertex conversion" };
         const double fr = S->frames;
         uint64_t regions = 0, all = 0;
         for (int k = 0; k < DB_DS_N; k++)

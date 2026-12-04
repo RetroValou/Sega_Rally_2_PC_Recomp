@@ -925,7 +925,15 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload);
 #if defined(SR2_DRAWBENCH) || (defined(SR2_PROF) && defined(SR2_WORK))
 int sr2_ds_push(int part);                      /* platform/gl/gfx_thread.c: the bench's split of core 1's draws */
 void sr2_ds_pop(int pushed);
+#define DS_PUSH(part) sr2_ds_push(part)
+#define DS_POP(k) sr2_ds_pop(k)
+#else
+#define DS_PUSH(part) 0
+#define DS_POP(k) ((void)(k))
 #endif
+/* draw_exec's own parts in that split: the numbers of platform/gl/gfx_gl.h's SR2_DS_GEN.. SR2_DS_CONV
+ * (src/ does not include the platform's header; keep the two in step) */
+enum { DS_GEN = 8, DS_FADE, DS_FZ, DS_LIGHT, DS_PROD, DS_SETUP, DS_CONV };
 /* a draw carried out on the render thread (draw_run's, and the course's job: d3d/skip.c course_run) */
 static void draw_exec(const draw_job *j, const uint8_t *const payload)
 {
@@ -952,14 +960,18 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
         if ((size_t)j->nv * j->stride + (size_t)j->ni * 2 > sizeof gen_buf)
             return;
         PROF_SBEGIN(t_gen, sampled);
+        const int ds_g = DS_PUSH(DS_GEN);
         j->gen(raw, gen_buf, j->nv);
+        DS_POP(ds_g);
         PROF_SEND(PROF_B_GEN, t_gen, sampled);
         raw = gen_buf;
     }
     if (j->fd_apply) {                          /* a handed-over fade (a lit draw's source): made in this copy first */
         PROF_SBEGIN(t_fade, sampled);
+        const int ds_f = DS_PUSH(DS_FADE);
         mesh_color_fade((mesh_vertex *)(void *)(uintptr_t)raw, GUEST(mesh_vertex, j->fd_from), GUEST(mesh_vertex, j->fd_to), j->nv,
                         j->fd_t);
+        DS_POP(ds_f);
         PROF_SEND(PROF_B_FADE, t_fade, sampled);
     }
     /* `fade_gpu` (1 by default; TODO « the colour fades on the GPU », 2026-11-29): a frozen unlit 3D draw
@@ -1019,7 +1031,9 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
     }
     if (j->fz_mode) {
         PROF_SBEGIN(t_fz, sampled);
+        const int ds_z = DS_PUSH(DS_FZ);
         raw = fz_raw(j, raw, fzm);
+        DS_POP(ds_z);
         if (lstep && raw) {
             fz_store_t *fs = &fz_store[j->fz_id];
             fs->gl_on = 1, fs->gl_from = j->fd_from, fs->gl_to = j->fd_to, fs->gl_t = j->fd_t;
@@ -1061,12 +1075,15 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
     if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
 #endif
         PROF_BEGIN(t_light);
+        const int ds_l = DS_PUSH(DS_LIGHT);
 #ifdef SR2_FAST_INACCURACY
         if (raw != payload) {                   /* a frozen copy (freeze_lit): lit in a copy of it */
             static uint8_t lit_buf[65536 * 32 + 2 * 65536 * 3];
             const size_t vb = (size_t)j->nv * 32, ib = j->has_idx ? (size_t)j->ni * 2 : 0;
-            if (vb + ib > sizeof lit_buf)
+            if (vb + ib > sizeof lit_buf) {
+                DS_POP(ds_l);
                 return;
+            }
             memcpy(lit_buf, raw, vb + ib);
             raw = lit_buf;
             idx = j->has_idx ? (const uint16_t *)(raw + vb) : NULL;
@@ -1075,12 +1092,15 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
         uint8_t *w = (uint8_t *)(uintptr_t)raw;
         for (uint32_t i = 0; i < j->nv; i++)
             lcur.fn(lcur.snap, w + (size_t)i * 32);
+        DS_POP(ds_l);
         PROF_END(PROF_B_LIGHT, t_light);
     }
     const float *wv = NULL, *wvp = NULL;
     if (pos == 0x2) {
         PROF_SBEGIN(t_prod, sampled);
+        const int ds_p = DS_PUSH(DS_PROD);
         r_products(j->world, &wv, &wvp);
+        DS_POP(ds_p);
         PROF_SEND(PROF_B_PROD, t_prod, sampled);
     }
     PROF_BEGIN(t_xform);
@@ -1101,6 +1121,7 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
      * kept (2026-11-13, core 1 at the models' appearance): its job's vertices are the bytes
      * fz_raw just copied (no fade made in them: fd_apply, nor made by gen), so the conversion is
      * the one fz_mode 2 would make from that copy at the next draw, made once instead of twice. */
+    const int ds_s = DS_PUSH(DS_SETUP);         /* the kept conversion looked up, the draw's state made */
     const int kept1 = fzm == 1 && fz_store[j->fz_id].raw && fz_store[j->fz_id].vb == j->nv * j->stride &&
                       fz_store[j->fz_id].ib == j->ni * 2;
     const int cacheable = (fzm == 2 || kept1) && !j->gen && !j->fd_apply && (!j->light || on_gpu) &&
@@ -1131,6 +1152,7 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
         st.light = &glight;
         once("vertex lighting by the GPU (light_shader)");
     }
+    DS_POP(ds_s);
     if (cv) {                                   /* converted before: drawn as kept */
         WORK_R_ADD(WR_CONV_KEPT_VERTS, j->nv);
         PROF_END(PROF_B_XFORM, t_xform);
@@ -1150,12 +1172,14 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
 #endif
 #ifdef SR2_FAST_INACCURACY
     const hal_draw_state *ds = &st;
+    const int ds_c = DS_PUSH(DS_CONV);          /* the vertices converted for the platform */
     WORK_R_ADD(WR_CONV_VERTS, j->nv);
     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
         int uv_copy = 0;
         if (!copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex, on_gpu,
                       uv_ask || cacheable ? &uv_copy : NULL)) {
             once("a draw with a position not a number or infinite: not drawn");
+            DS_POP(ds_c);
             PROF_END(PROF_B_XFORM, t_xform);
             return;
         }
@@ -1224,6 +1248,7 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
     }
 #ifdef SR2_FAST_INACCURACY
 drawn:
+    DS_POP(ds_c);
 #endif
     PROF_END(PROF_B_XFORM, t_xform);
     PROF_DRAW(ds, (int)j->prim, v, (int)j->nv, idx, (int)j->ni);

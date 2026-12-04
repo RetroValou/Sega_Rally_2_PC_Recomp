@@ -155,6 +155,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   1: vitaGL or our code? » on every stretch, the podium included. The draw bench c16f3f3c stays optional.
   Done: H = run154: core 1 not GPU-bound (swap 0.2 ms); our draw code ~45 %, vitaGL ~29 % (its client-array
   draws the most), other ~17 %; the split costs 3.2 ms a timed frame (performance-facts §4z21).
+- **To install (2026-12-04, sixth)**: `build/vita_pkg/sr2_diag_enh.vpk` 5578e061: draw_exec split into its own
+  parts too (generated vertices, fades, frozen check, CPU lighting, matrix products, state set-up and kept
+  conversion lookup, vertex conversion), raw times with region counts (r_dn_*) so vita_c1split.py takes the
+  clock's in-place cost off. On the card with plan/options_H2.txt (G1's + c1split=4).
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),

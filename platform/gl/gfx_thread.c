@@ -261,8 +261,8 @@ uintptr_t sr2_gfx_carry_out_addr(void)
 
 #if defined(SR2_PROF) && defined(SR2_WORK)
 /* options.txt `c1split=N` (0 off, the default): one list in N carried out with core 1's draws timed by
- * part (gfx_gl.h SR2_DS_*), written as bench.csv's r_ds_* columns (work.h); each region's two clock
- * reads taken off its part (their cost measured once) */
+ * part (gfx_gl.h SR2_DS_*), written as bench.csv's r_ds_* (raw ns) and r_dn_* (regions) columns
+ * (work.h); study/tools/vita_c1split.py takes the clock reads' cost off */
 static int ds_every = -1;
 static unsigned ds_lists;
 static uint32_t ds_clk_ns;
@@ -290,12 +290,11 @@ static void ds_list_end(void)
         return;
     ds_list_on = 0;
     WORK_R_ADD(WR_DS_ON, 1);
-    for (int i = 0; i < SR2_DS_N; i++) {
-        const uint64_t ns = sr2_gfx_ds_ns[i] - ds_seen_ns[i], n = sr2_gfx_ds_n[i] - ds_seen_n[i], clk = 2 * n * ds_clk_ns;
+    for (int i = 0; i < SR2_DS_N; i++) {        /* raw: the clock's cost in place is taken off by the analysis */
+        const uint64_t ns = sr2_gfx_ds_ns[i] - ds_seen_ns[i], n = sr2_gfx_ds_n[i] - ds_seen_n[i];
         ds_seen_ns[i] = sr2_gfx_ds_ns[i], ds_seen_n[i] = sr2_gfx_ds_n[i];
-        WORK_R_ADD(WR_DS_OUR + i, ns > clk ? ns - clk : 0);
-        if (i == SR2_DS_CALL_CL || i == SR2_DS_CALL_VB)
-            WORK_R_ADD(WR_DS_CALLS, n);
+        WORK_R_ADD(WR_DS_OUR + i, ns);
+        WORK_R_ADD(WR_DN_OUR + i, n);
     }
 }
 #endif
