@@ -109,7 +109,7 @@ static void options_template(void)
           "# sec_pretest=1      0: no depth pre-test of the course's sections\n"
           "# vis_defer=1        0: the scene list's visibility tested on the game's core (slower)\n"
           "# wx_c2=1            0: the snow and rain updated on core 0 with the game's RNG (1: on core 2, their own)\n"
-          "# strip_c2=0         1: the particles' trails built on core 2, the same picture (slower on the console, 2026-12-04)\n"
+          "# strip_c2=1         the particles' trails built on core 2, the same picture (0: on core 0)\n"
           "# fx_rng=1           0: the particles shaken with the game's RNG (1: their own; the race's later draws differ)\n"
           "# log=0              1: sr2.log written (the release; the diagnostics always)\n"
           "# fz_new_max=0       the most meshes frozen in one frame (0: no limit), the others the next frames\n"

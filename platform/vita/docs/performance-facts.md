@@ -2154,4 +2154,18 @@ routine is proven only by the shots.
   - The gain stays small: −0.06 ms in race 4's particle stretch, +0.04 to +0.08 over the whole run. The two
     E1 runs differ by 0.04 ms, which is the noise.
   - The package also differs from C2's (7ab7a53's code, in a placement the order file does not fix), so
-    run E0 (628121e0, strip_c2=0) is the clean A. Until then strip_c2 stays 0 by default.
+    run E0 (628121e0, strip_c2=0) is the clean A.
+- **Run E0 (152: 628121e0, strip_c2=0), the A on the same package:**
+
+  | run | total ms | > 16.67 ms | p99 | race 4, steps 18000-21100 | its frames > 16.67 ms |
+  |---|--:|--:|--:|--:|--:|
+  | E0 (152), strip_c2=0 | 10.88 | 1.6 % | 17.99 | 13.40 | 6.6 % |
+  | E1 (150), strip_c2=1 | 10.86 | 1.6 % | 17.86 | | |
+  | E1 (151), strip_c2=1 | 10.82 | 1.5 % | 17.84 | 13.20 | 5.8 % |
+
+  - **strip_c2 wins: −0.02 to −0.06 ms over the run, −0.20 in race 4's particle stretch**, where the slow
+    frames are. Traces equal. **strip_c2=1 by default since then.**
+  - **Correction to D0's reading**: E0 (old layout) = D0 (regenerated layout) = 10.88 ms. The layout was
+    neutral; the +0.10 against C2 comes with 7ab7a53's code, in both layouts. What it adds with strip_c2=0
+    is a few calls a frame (stc_kick, the marks' early return), too little for 0.10 ms: placement of the
+    code the order file does not list 🔶. order.ld stays b2398b4's (no reason to prefer either).

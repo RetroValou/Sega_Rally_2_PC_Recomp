@@ -55,7 +55,7 @@ two blocks and 0 for the others. The pass calls this routine through the object'
 3D device's +0x54 and +0x64, and the pass goes on to the next block. Between calls the pass reads
 only the nodes' +0x50 and +0, and eax.
 
-How it runs in fast builds (`strip_c2`, 0 by default; never in check builds). Second version
+How it runs in fast builds (`strip_c2`, 1 by default since the console runs E0/E1 of 2026-12-04; never in check builds). Second version
 (2026-12-04, after run B: the first posted the job at the pass's first call and core 0 waited for it at
 once, 0.32 ms slower on the console, performance-facts §4z21):
 - **Where the job starts.** race_frame_draw 0x418b00 posts it right after 0x418f30 (`stc_kick`), when the

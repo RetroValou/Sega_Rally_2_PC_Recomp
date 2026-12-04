@@ -143,6 +143,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   b2398b4's order.ld) with plan/options_E1.txt (C2's options + strip_c2=1), against C2 (run148). Done: E1 =
   run150 and run151, 10.86 and 10.82 ms against 10.78 (0 waits; race 4's particle stretch −0.06). On the card
   now: plan/options_E0.txt (strip_c2=0 on the same package), the clean A for E1; it decides strip_c2.
+  Done: E0 = run152, 10.88 ms: strip_c2 −0.02 to −0.06 over the run, −0.20 in race 4's particle stretch,
+  so **strip_c2=1 by default**. D0 = E0: the regenerated layout was neutral (the +0.10 against C2 is
+  7ab7a53's code placement 🔶, performance-facts §4z21).
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
   and `traces/dcap_r4/card_drawbench3.txt` as `ux0:data/sr2/port/drawbench/drawbench.txt` (cap.bin and
   cap.bin.tex already there). Results: drawbench_out.txt, drawbench_frames.csv, sr2.log in the same folder.

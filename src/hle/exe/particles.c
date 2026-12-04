@@ -138,7 +138,7 @@ static int stc_on(void)
 {
     static int v = -1;
     if (v < 0) {
-        v = hal_option("strip_c2", 0) != 0;
+        v = hal_option("strip_c2", 1) != 0;
         if (v)
             fprintf(stderr, "[hle] exe 0x425170: the particles' strips built on the auxiliary worker (strip_c2)\n");
     }
