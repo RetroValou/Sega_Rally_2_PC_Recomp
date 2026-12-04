@@ -2135,4 +2135,9 @@ routine is proven only by the shots.
   (the first version: 9 340 of 27 879 on the console). Console: run D1 against D0 (package bd041884).
 - **The layout regenerated** for package bd041884 (traces/lay2_*, a SALU perf profile: our code is
   ~2 % of the PC's samples, llvmpipe the rest, so the natives' order is the PC's; d3d_draw left the hot
-  list). Run D0 against C2 says whether it holds; if it is slower, order.ld goes back.
+  list). **Run D0 (149, options C2) against C2: +0.10 ms** (10.78 → 10.88, draw +0.10 to +0.18 on every
+  race, gate −0.02, 1.4 % → 1.6 % over 16.67 ms, traces equal over every step). The code changed with
+  strip_c2=0 is a few early returns, so the loss is the placement 🔶: order.ld went back to b2398b4's
+  (2026-12-04). A layout drawn from the PC's profile (our code ~2 % of its samples) does not order the
+  console's natives well; the next one needs the console's own profile (hotprobe, run145). Run E1
+  (package 628121e0: old layout, strip_c2=1) against C2 measures strip_c2's second version.

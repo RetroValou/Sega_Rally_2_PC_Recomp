@@ -137,7 +137,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **To install (2026-12-04, third)**: `build/vita_pkg/sr2_diag_enh.vpk` bd041884 (strip_c2 rewritten: the
   job posted from race_frame_draw; order.ld regenerated from traces/lay2_* and a SALU perf profile). Two
   runs on it: D0 = plan/options_D0.txt (strip_c2=0) against C2 (the package: code and layout), then D1 =
-  options_D1.txt (strip_c2=1) against D0. On the card now: the package and options_D0.
+  options_D1.txt (strip_c2=1) against D0. Done: D0 = run149, +0.10 ms against C2 (placement; order.ld
+  back to b2398b4's). D1 not run.
+- **To install (2026-12-04, fourth)**: `build/vita_pkg/sr2_diag_enh.vpk` 628121e0 (strip_c2 second version,
+  b2398b4's order.ld) with plan/options_E1.txt (C2's options + strip_c2=1), against C2 (run148). Both on the
+  card now.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
   and `traces/dcap_r4/card_drawbench3.txt` as `ux0:data/sr2/port/drawbench/drawbench.txt` (cap.bin and
   cap.bin.tex already there). Results: drawbench_out.txt, drawbench_frames.csv, sr2.log in the same folder.
