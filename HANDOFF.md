@@ -176,6 +176,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   core-1 order + copy counters + static_min_lit). K1 = C + plan/options_K1.txt (static_min_lit=32, today's),
   K2 = C + options_K2 (static_min_lit=4: the small GPU-lit frozen meshes in buffers; PC: vitaGL's copies
   168 → 117 KB a frame, shots identical). If K2 wins on core 1 without a swap wait, default 4.
+  **On the card now (2026-12-04 evening): package C, options.txt = K1, options_K2.txt beside it** (K2: copy it
+  over options.txt after K1).
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
