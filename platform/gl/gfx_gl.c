@@ -87,7 +87,7 @@ static uint8_t tex_keyonly[MAX_TEX], tex_mip[MAX_TEX], tex_uploads[MAX_TEX];
 enum { U_HAS_TEX, U_TEX_ALPHA, U_BLEND, U_CKEY, U_SPEC, U_FOG, U_FOG_COLOR, U_FOG_RANGE,
        U_XMODE, U_XR0, U_XR1, U_XR2, U_XR3, U_XFOG, U_XTL,
        U_LDIR, U_LQ, U_LBASE, U_LMIN, U_LLO, U_LHI, U_LM0, U_LM1, U_LM2, U_LM3, U_LNFIX, U_LK,
-       U_LDIR2, U_LBASE2, U_LMIN2, U_FADE, U_N };
+       U_LDIR2, U_LBASE2, U_LMIN2, U_FADE, U_LTGU, U_LTGV, U_N };
 enum { L_P, L_D, L_C, L_R, L_F, L_N };                     /* the point lights' uniform arrays */
 static struct {
     int valid;
@@ -100,7 +100,7 @@ static const char *const U_NAME[U_N] = { "u_has_tex", "u_tex_alpha", "u_blend", 
                                          "u_fog_color", "u_fog_range", "u_xmode", "u_xr0", "u_xr1", "u_xr2",
                                          "u_xr3", "u_xfog", "u_xtl", "u_ldir", "u_lq", "u_lbase", "u_lmin",
                                          "u_llo", "u_lhi", "u_lm0", "u_lm1", "u_lm2", "u_lm3", "u_lnfix", "u_lk",
-                                         "u_ldir2", "u_lbase2", "u_lmin2", "u_fade" };
+                                         "u_ldir2", "u_lbase2", "u_lmin2", "u_fade", "u_ltgu", "u_ltgv" };
 static const char *const L_NAME[L_N] = { "u_lp", "u_ld", "u_lc", "u_lr", "u_lf" };
 /* a program of the scene and its uniforms: their places (-1: not in it) and
  * the values each was last given (a program keeps its own) */
@@ -756,7 +756,11 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
         p_glEnableVertexAttribArray(A_NRM);     /* the same light as this program's last: its uniforms hold */
     } else if (L) {
         ((scene_prog *)P)->lstamp = L->stamp;
-        set_u(U_LDIR, 4, L->dir[0], L->dir[1], L->dir[2], 0);
+        set_u(U_LDIR, 4, L->dir[0], L->dir[1], L->dir[2], L->tg ? 1.0f : 0.0f);   /* w: the texture coordinates made */
+        if (L->tg) {
+            set_u(U_LTGU, 4, L->tgu[0], L->tgu[1], L->tgu[2], L->tgu[3]);
+            set_u(U_LTGV, 4, L->tgv[0], L->tgv[1], L->tgv[2], L->tgv[3]);
+        }
         set_u(U_LQ, 4, L->q[0], L->q[1], L->q[2], L->q[3]);
         set_u(U_LBASE, 4, L->base[0], L->base[1], L->base[2], L->base[3]);
         set_u(U_LMIN, 4, L->minv[0], L->minv[1], L->minv[2], L->minv[3]);

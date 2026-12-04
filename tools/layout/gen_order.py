@@ -96,6 +96,47 @@ def obj_funcs(path: Path) -> list[str]:
     return [l.split()[2] for l in r.stdout.splitlines() if len(l.split()) == 3 and l.split()[1] in "tT"]
 
 
+# Core 1's render path (2026-12-04, owner: « the core 1's hot code in the order »): the render thread
+# never shows in the PC's profiles (llvmpipe holds its time), so its functions are listed by hand, in
+# call order: the list's walk, src/dx6's draw on the render thread, the deferred lighting, the GL
+# backend, and vitaGL's small draw-time objects (vitaGL is built without -ffunction-sections: whole
+# objects). Core 1 took +0.24 ms with no code of its own changed (performance-facts §4z21): placement.
+CORE1 = ["render_thread", "carry_out", "carry_out_op", "draw_run", "course_run", "draw_exec", "draw_exec_body",
+         "draw_gen_body", "fd_apply", "light_job", "hal_gfx_draw", "hal_gfx_draw_static", "hal_gfx_vertex_space",
+         "gfxgl_vertex_space", "gfxgl_draw", "gfxgl_draw_body", "gfxgl_draw_static", "gfxgl_draw_static_body",
+         "flush_held", "flush_held_body", "draw_now", "draw_now_body", "current", "set_u", "program", "uniforms_of",
+         "shader", "by_key", "by_texture"]
+CORE1_OBJ = [("mods/MGameGL.o", "light_vertex"), ("mods/MGameGL.o", "light_to_gpu")]
+CORE1_LIB = ["draw.o", "mem_utils.o", "buffers.o", "gxm.o", "blending.o", "tests.o"]
+
+
+def core1_lines(have: set) -> list[str]:
+    out = ["  /* core 1 (the render thread) */"]
+    for f in CORE1:
+        line = f"  *(.text.{f} .text.{f}.*)"
+        if line not in have:
+            out.append(line)
+    for o, f in CORE1_OBJ:
+        line = f"  *{o}(.text.{f})"
+        if line not in have:
+            out.append(line)
+    for m in CORE1_LIB:
+        out.append(f"  *libvitaGL.a:{m}(.text .text.*)")
+    return out
+
+
+def core1_into(path: Path):
+    """--core1-into: the core-1 block put in an existing order.ld, before its lifted functions, the rest kept"""
+    lines = path.read_text().splitlines()
+    if any("/* core 1 (the render thread) */" in l for l in lines):
+        sys.exit(f"{path}: already has the core-1 block")
+    at = next(i for i, l in enumerate(lines) if "/* lifted functions and routines */" in l)
+    blk = core1_lines(set(lines))
+    lines[0] = lines[0].replace("do not edit.", "do not edit. Core-1 block by --core1-into.")
+    path.write_text("\n".join(lines[:at] + blk + lines[at:]) + "\n")
+    print(f"core1: {len(blk) - 1} lines put in {path}")
+
+
 def slim(args, agg, seen_in, stats):
     """the slim order: few functions, each surely hot (owner, 2026-11-20)"""
     names = hle_names()
@@ -126,6 +167,7 @@ def slim(args, agg, seen_in, stats):
                 else f"  *mods/{dso[:-3]}.o(.text.{sym})")
         if line not in seen:
             seen.add(line), lines.append(line)
+    lines += core1_lines(seen)
     nnat = len(seen)
     keys = sorted((k for k, v in agg.items() if v[0] > 0 and seen_in[k] >= 4), key=lambda k: -agg[k][0])
     tot = sum(agg[k][0] for k in keys) or 1
@@ -152,6 +194,8 @@ def slim(args, agg, seen_in, stats):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--core1-into":   # the core-1 block alone, into an existing order
+        return core1_into(Path(sys.argv[2]))
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("runs", nargs="+", type=Path)
     ap.add_argument("--obj", type=Path, required=True, help="the Vita build's obj folder (the DLLs' hle.o names)")

@@ -162,7 +162,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (performance-facts §4z21): course 4's CPU lighting 2.2 ms; the probe's own clock reads ~1.6 ms of core 1.
 - **To install (2026-12-04, seventh)**: `build/vita_pkg/sr2_diag_enh.vpk` a70000de, `--release --bench --enhanced
   --fast-inaccuracy` (no probe, LTO; build_vita.py now lets fast_release take --bench), with plan/options_I.txt
-  (G1's + vsync=0). Run I: core 0 and core 1 (r_busy_ns) as the player has them, against G1 / H2.
+  (G1's + vsync=0). Run I: core 0 and core 1 (r_busy_ns) as the player has them, against G1 / H2. Done: I =
+  run156: core 0 10.36 ms, core 1 7.46; frames over 16.67 ms on either core 2.1 % (G1 diag 4.7 %).
 - `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
   static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),

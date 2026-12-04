@@ -1061,16 +1061,30 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
      * made again for each draw, and its arrays compared again by the GL backend); its stamp tells
      * the backend when to send the uniforms again */
     static uint32_t glight_gen;
-    static int glight_ok;
+    static int glight_ok, glight_why;           /* why_cpu below: to_gpu's refusal (-1..-5, lighting_defer.c) */
     if (gpu_light && j->light && j->light == lcur.gen && glight_gen != lcur.gen && lcur.to_gpu) {
         glight_gen = lcur.gen;
-        glight_ok = lcur.to_gpu(lcur.snap, &glight);
+        const int r = lcur.to_gpu(lcur.snap, &glight);
+        glight_ok = r > 0, glight_why = r > 0 ? 0 : -r;
         static uint32_t stamps;
         glight.stamp = ++stamps ? stamps : ++stamps;
     }
     const int on_gpu = gpu_light && j->light && j->light == lcur.gen && pos == 0x2 && j->stride == 32 &&
                        (fvf & 0x40) && lcur.to_gpu && glight_gen == lcur.gen && glight_ok;
     if (j->light && j->light == lcur.gen && !on_gpu) {
+        /* why this draw is lit on the CPU (2026-12-04, performance-facts §4z21: course 4's CPU lighting
+         * 2.2 ms a frame on core 1): 0 light_shader off, 1 the layout (position, stride, no diffuse),
+         * 2 no to_gpu, 3-7 to_gpu's refusal 1-5; draws and vertices, written at powers of two */
+        static unsigned long cpu_n, cpu_d[8], cpu_v[8];
+        const int why = !gpu_light ? 0 : (pos != 0x2 || j->stride != 32 || !(fvf & 0x40)) ? 1 : !lcur.to_gpu ? 2
+                      : glight_why >= 1 && glight_why <= 5 ? 2 + glight_why : 2;
+        cpu_d[why]++, cpu_v[why] += j->nv, cpu_n++;
+        if (!(cpu_n & (cpu_n - 1)) && cpu_n >= 1024)
+            fprintf(stderr, "[d3d] CPU lighting: %lu draws (vertices): shader off %lu (%lu), layout %lu (%lu), no to_gpu %lu (%lu), "
+                            "tex coords %lu (%lu), kind 1-2 alpha/mask %lu (%lu), kind 4-5 alpha/mask %lu (%lu), kind 6-7/other %lu (%lu), "
+                            "lights over max %lu (%lu)\n",
+                    cpu_n, cpu_d[0], cpu_v[0], cpu_d[1], cpu_v[1], cpu_d[2], cpu_v[2], cpu_d[3], cpu_v[3], cpu_d[4], cpu_v[4],
+                    cpu_d[5], cpu_v[5], cpu_d[6], cpu_v[6], cpu_d[7], cpu_v[7]);
 #else
     if (j->light && j->light == lcur.gen) {     /* the deferred lighting, in this copy (d3d_defer_light) */
 #endif
@@ -1139,7 +1153,8 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
     st.fade = (uint8_t)gfade, st.fade_t = gft;
     /* a wrapped texture whose coordinates all lie within [0, 1]: clamped (uv_clamp_on). The verdict
      * is the kept one (cv), else made in copy_all's pass below (« piste 3 »), else read apart */
-    const int uv_ask = st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on();
+    const int uv_ask = st.tex_wrap && st.texture > 0 && ((fvf >> 8) & 0xf) && uv_clamp_on() &&
+                       !(on_gpu && glight.tg);  /* coordinates made by the shader (light_tg): the vertices' say nothing */
     const int by_copy = !cv && (!(fvf & 0x10) || (fvf & 0x40));
     if (uv_ask && !by_copy) {
         if (uv_in < 0)

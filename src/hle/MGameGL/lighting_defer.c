@@ -307,26 +307,39 @@ static void light_vertex(const void *snap, uint8_t *v)
 }
 D3D_CAP_NAME(light_vertex)                     /* the draw capture: named (src/dx6/d3d/drawcap.c) */
 
-/* the snapshot as the GPU's lighting (hal.h hal_light), 0 when the GPU cannot
- * make it: 0x1000c810's colours from the source (kind 3), an alpha word with
- * other bits than the alpha, a mask other than the absolute value's, more
- * point lights on than HAL_LIGHTS_MAX */
+/* the snapshot as the GPU's lighting (hal.h hal_light): 1, or 0 or less when the GPU
+ * cannot make it, the negative value saying why (src/dx6/d3d.c counts them, 2026-12-04):
+ * -1 texture coordinates made on the CPU (tg), -2 kinds 1-2 with an alpha word with other
+ * bits than the alpha or a mask other than the absolute value's, -3 the same for kinds 4-5,
+ * -4 kinds 6-7 (the specular) or another kind, -5 more point lights on than HAL_LIGHTS_MAX */
 static int light_to_gpu(const void *snap, hal_light *L)
 {
     const lsnap *S = (const lsnap *)snap;
-    if (S->tg)
-        return 0;                               /* the coordinates made on the render thread's CPU (light_vertex) */
+    /* the texture coordinates of 0x1000cbe0 (cbe0_pure) as two planes: u = P0 (T0 x + T1 y + T2 z + T3) + P1,
+     * v = P3 - P2 (T4 x + T5 y + T6 z + T7); the GPU rounds once, the game at each operation (picture only).
+     * `light_tg` (hal_option, 1; 0: these draws lit on the CPU, as before 2026-12-04) */
+    static int tg_gpu = -1;
+    if (tg_gpu < 0)
+        tg_gpu = hal_option("light_tg", 1) != 0;
+    if (S->tg && !tg_gpu)
+        return -1;                              /* the coordinates made on the render thread's CPU (light_vertex) */
+    L->tg = (uint8_t)(S->tg != 0);
+    if (S->tg) {
+        const float *T = S->tgT, *P = S->tgP;
+        L->tgu[0] = P[0] * T[0], L->tgu[1] = P[0] * T[1], L->tgu[2] = P[0] * T[2], L->tgu[3] = P[0] * T[3] + P[1];
+        L->tgv[0] = -P[2] * T[4], L->tgv[1] = -P[2] * T[5], L->tgv[2] = -P[2] * T[6], L->tgv[3] = P[3] - P[2] * T[7];
+    }
     const uint32_t q30 = su(S->q, 0x30);
     /* kinds 1, 2 (0x1000c850 / c870): c5f0's colour; 4, 5 (c830 / c840): c700's two colours;
      * 3 (c810): the source's colours; then the point lights for 2, 3 and 5 (kind_lights); 6, 7
      * (c890 / c8b0, the specular) not: lit on the render thread's CPU (light_vertex) */
     if (S->kind == 1 || S->kind == 2) {
         if ((q30 & 0x00FFFFFFu) || S->mask != 0x7FFFFFFFu)
-            return 0;
+            return -2;
         L->kind = 0;
     } else if (S->kind == 4 || S->kind == 5) {
         if ((q30 & 0x00FFFFFFu) || S->mask2 != 0x7FFFFFFFu)
-            return 0;
+            return -3;
         L->kind = 1;
         L->dir2[0] = S->l2[0], L->dir2[1] = S->l2[1], L->dir2[2] = S->l2[2], L->dir2[3] = S->k2;
         for (int k = 0; k < 3; k++)
@@ -335,7 +348,7 @@ static int light_to_gpu(const void *snap, hal_light *L)
     } else if (S->kind == 3)
         L->kind = 2;
     else
-        return 0;
+        return -4;
     L->dir[0] = S->l[0], L->dir[1] = S->l[1], L->dir[2] = S->l[2], L->dir[3] = 0;
     L->q[0] = sf(S->q, 0x34), L->q[1] = sf(S->q, 0xc), L->q[2] = sf(S->q, 0x1c), L->q[3] = (float)(q30 >> 24) / 255.0f;
     for (int k = 0; k < 4; k++) {
@@ -358,7 +371,7 @@ static int light_to_gpu(const void *snap, hal_light *L)
                 if (pow2_hit(&over))
                     fprintf(stderr, "[hle] MGameGL: limit reached: %lu lit loops with more than HAL_LIGHTS_MAX (%d) point lights on, lit on the CPU\n",
                             over, HAL_LIGHTS_MAX);
-                return 0;
+                return -5;
             }
             for (int k = 0; k < 4; k++) {
                 L->lp[n][k] = sf(P, 4u * (uint32_t)k), L->ld[n][k] = sf(P, 0x10 + 4u * (uint32_t)k);

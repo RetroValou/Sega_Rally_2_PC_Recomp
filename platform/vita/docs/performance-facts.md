@@ -2253,3 +2253,33 @@ routine is proven only by the shots.
   - Where it is heavy: **course 4's CPU lighting 2.23 ms** (draws the GPU does not light: not stride 32 /
     position 0x2 / with a diffuse colour, or a light snapshot the GPU cannot take), and vitaGL's client-array
     draws 2.2-2.8 ms. The podium: vitaGL's state and draws on 363 calls.
+- **Run I (156, a70000de: `--release --bench --enhanced --fast-inaccuracy`, no probe, LTO; G1's options +
+  vsync=0)** ✅, traces/vita_card_2026-12-04/runI_156; traces equal to G1's. **What the player has:**
+
+  | | G1 (153, diag) | I (156, release) |
+  |---|--:|--:|
+  | core 0 total | 10.80 ms | **10.36** (draw −0.43, gate −0.06, pre +0.04) |
+  | core 0 over 16.67 ms | 349 (1.5 %) | 251 (1.0 %) |
+  | core 1 mean | 9.62 ms | **7.46** |
+  | core 1 over 16.67 ms | 1 035 (4.3 %) | **323 (1.3 %)** |
+  | either over 16.67 ms | 1 124 (4.7 %) | **502 (2.1 %)** |
+
+  By stretch (I, either core over 16.67 ms): course 1 103 (core 1 80), course 2 18, course 3 10, **course 4
+  185 (core 0 143, core 1 60)**, **podium 134 (core 1 126)**, menus 52.
+  - The diag builds' probe costs core 1 ~2.2 ms and core 0 ~0.4 ms: their slow-frame counts overstate the
+    release's by 2-3 times. A/B runs in diag builds stay valid (both sides pay it), absolute counts do not.
+  - In the release, course 4's slow frames are core 0's (143 of 185); core 1 limits the podium and, oddly,
+    course 1 (80 against 39 in G1 ❓: LTO's placement?).
+- **Why draws are lit on core 1's CPU** ✅ (PC, champ10_1, traces/lq_champ10_1, the `[d3d] CPU lighting` counter
+  of d3d.c, 32 768 draws): texture coordinates made from the position (MGameGL 0x1000cbe0, the cars' bodies;
+  to_gpu refused them) 27 273 draws, 1 038 046 vertices (84 %); kinds 6-7 (the specular, c680) 5 068 (14 %);
+  over 32 point lights 427 (2 %); none for the layout.
+- **`light_tg` (2026-12-04, fast builds, on by default)**: those coordinates made by the vertex shader, two
+  planes on the source position (hal_light tg, tgu, tgv; u_ldir.w the flag; the uv clamp verdict skipped for
+  them). PC, champ10_1 (traces/ltg_champ10_1 against lq_champ10_1, same options): **trace and events identical;
+  shots RMSE 0.27-7.6 of 65 535 (≤ 1.2e-4)**, the GPU rounding once where the game rounds each operation. The
+  CPU lighting left: kinds 6-7 and over 32 lights. Console: runs J (HANDOFF).
+- **Point 5, vitaGL's state calls (~1.2 ms)**: the backend already filters what did not change (gc for the GL
+  state, set_u per uniform, tex_param per texture). Left per draw: 4-5 attribute pointers and the object's
+  matrix (u_xr0-3, u_xfog), both changing; packing the matrix in one array call would save ~4 calls a draw,
+  ~0.1-0.2 ms 🔶. Not taken now.

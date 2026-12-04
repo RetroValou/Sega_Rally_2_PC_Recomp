@@ -187,6 +187,11 @@ typedef struct hal_light {
      * them (the second colour too), each one that got some clamped. */
     uint8_t kind;
     float dir2[4], base2[4], minv2[4];
+    /* the texture coordinates made from the position (MGameGL 0x1000cbe0, the cars' bodies; 2026-12-04:
+     * were made on the render thread's CPU, 2.2 ms a frame in race 4): tg 1 replaces the vertex's
+     * u, v by u = dot(tgu, (x, y, z, 1)), v = dot(tgv, (x, y, z, 1)) on the source's position */
+    uint8_t tg;
+    float tgu[4], tgv[4];
 } hal_light;
 
 /* 0 on success; without a display the hal_gfx_* calls do nothing */
