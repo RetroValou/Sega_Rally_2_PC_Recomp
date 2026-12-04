@@ -436,8 +436,18 @@ static void static_draw(const hal_draw_state *s, int prim, GLuint vb, GLuint ib,
     n_held++;
 }
 
+static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
+                                  const uint16_t *idx, int ni);
 int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
                       const uint16_t *idx, int ni)
+{
+    int r;
+    SR2_DS_WRAP(SR2_DS_BATCH, r = gfxgl_draw_static_body(s, prim, id, ver, v, nv, idx, ni));   /* the bench's split */
+    return r;
+}
+
+static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uint32_t ver, const hal_vertex *v, int nv,
+                                  const uint16_t *idx, int ni)
 {
     if (!static_on() || id <= 0 || !ver || nv <= 0 || !v || !current() || prim < 1 || prim > 6)
         return 0;
@@ -477,6 +487,9 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
         }
         const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
         WORK_R_T0(t_up);                        /* bench.csv's r_gpu_up* (work.h) */
+#ifdef SR2_DRAWBENCH
+        const int ds_up = sr2_ds_push(SR2_DS_UPLOAD);
+#endif
         p_glGenBuffers(1, &b->vb);
         p_glBindBuffer(GL_ARRAY_BUFFER, b->vb);
         p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * vs), v, GL_STATIC_DRAW);
@@ -488,6 +501,9 @@ int gfxgl_draw_static(const hal_draw_state *s, int prim, int id, uint32_t ver, c
             p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), idx, GL_STATIC_DRAW);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         }
+#ifdef SR2_DRAWBENCH
+        sr2_ds_pop(ds_up);
+#endif
         b->ver = ver;
         sst.uploads++, sst.bytes += (size_t)nv * vs + (idx && ni > 0 ? (size_t)ni * 2 : 0);
         WORK_R_NS(WR_GPU_UP_NS, t_up);

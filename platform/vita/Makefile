@@ -285,11 +285,11 @@ $(OBJ)/sr2trace.o: $(ROOT)/src/trace/sr2trace.c $(ROOT)/src/trace/sr2trace.h Mak
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) -I$(ROOT)/src/trace -c $< -o $@
 $(OBJ)/gfx_gl.o: $(ROOT)/platform/gl/gfx_gl.c $(wildcard $(ROOT)/platform/gl/gfx_gl/*) $(ROOT)/platform/gl/gfx_gl.h $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) $(DB_DEF) -c $< -o $@
 # the render thread on by default: every vitaGL call on core 1 (cores.c)
 $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl.h $(SRC_H)
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -DSR2_GFX_THREAD_DEFAULT=1 -c $< -o $@
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) $(DB_DEF) -DSR2_GFX_THREAD_DEFAULT=1 -c $< -o $@
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@

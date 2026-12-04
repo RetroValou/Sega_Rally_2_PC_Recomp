@@ -146,10 +146,16 @@ static int joins(const held_draw *h, const held_draw *n, int nv)
            (h->arena ? n->arena && n->vb == h->vb : !h->vb && !n->vb && nv + n->nv <= 65535) && same_state(&n->s, &h->s);
 }
 
+static void flush_held_body(void);
 static void flush_held(void)
 {
     if (!n_held)
         return;
+    SR2_DS_WRAP(SR2_DS_BATCH, flush_held_body());      /* the bench's split (gfx_gl.h) */
+}
+
+static void flush_held_body(void)
+{
     for (int i = 0; i < n_held; i++)              /* by_texture's order: the texture (signed), then the order */
         hkey[i] = (uint64_t)((uint32_t)held[i].s.texture ^ 0x80000000u) << 32 | (uint32_t)held[i].order;
     qsort(hkey, (size_t)n_held, sizeof *hkey, by_key);
@@ -196,7 +202,13 @@ static int grow(void **p, size_t *cap, size_t need, size_t size)
     return 1;
 }
 
+static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
 void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+{
+    SR2_DS_WRAP(SR2_DS_BATCH, gfxgl_draw_body(s, prim, v, nv, idx, ni));   /* the bench's split (gfx_gl.h) */
+}
+
+static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     draw_guard("in", s, prim, v, nv, idx, ni);
     const int fid = pend_fid;               /* a small frozen mesh's identity, from the call just before */

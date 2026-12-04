@@ -31,4 +31,28 @@ void gfxgl_prewarm(void);
  * removes the marker, so that the next start makes them all again. */
 int gfxgl_compile_all(void (*progress)(int done, int total));
 
+/* The draw bench's split of core 1's draws (c1split=2, study/vita_drawbench; SR2_DRAWBENCH builds
+ * only): exclusive time by part, kept by a stack of nested regions (gfx_thread.c). Each region costs
+ * two clock reads, counted in sr2_gfx_ds_n. */
+enum { SR2_DS_OUR,      /* src/dx6's draw_exec less what it hands the backend: freeze, conversion, state */
+       SR2_DS_BATCH,    /* the backend's batching: gfxgl_draw(_static), flush_held (held copies, sort, merge) */
+       SR2_DS_STATE,    /* draw_now less its draw call: vitaGL's state, uniforms and attribute calls */
+       SR2_DS_CALL_CL,  /* the draw call from client arrays (vitaGL copies the vertices inside it) */
+       SR2_DS_CALL_VB,  /* the draw call from GPU buffers (static_vbo, the course's arena) */
+       SR2_DS_UPLOAD,   /* a frozen mesh's buffers made (gfxgl_draw_static's upload) */
+       SR2_DS_N };
+#ifdef SR2_DRAWBENCH
+extern volatile uint64_t sr2_gfx_ds_ns[SR2_DS_N], sr2_gfx_ds_n[SR2_DS_N], sr2_gfx_ds_v[SR2_DS_N];
+int sr2_ds_push(int part);      /* 1 when the region is timed (pass its result to sr2_ds_pop) */
+void sr2_ds_pop(int pushed);
+#define SR2_DS_WRAP(part, call)                 \
+    do {                                        \
+        const int ds_ok_ = sr2_ds_push(part);   \
+        call;                                   \
+        sr2_ds_pop(ds_ok_);                     \
+    } while (0)
+#else
+#define SR2_DS_WRAP(part, call) call
+#endif
+
 #endif

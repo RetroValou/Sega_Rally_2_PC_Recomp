@@ -27,12 +27,40 @@
 
 /* the draw bench's core-1 time (study/vita_drawbench; set on by src/dx6/d3d/drawcap.c's replay, else no
  * clock read): the frame lists carried out (swaps included) and the present's swaps, in ns */
-volatile int sr2_gfx_busy_on;                   /* 1 the lists timed whole, 2 also each op (the bench's c1split) */
+volatile int sr2_gfx_busy_on;                   /* 1 the lists timed whole, 2 also each op (the bench's c1split), 3 also
+                                                   each draw's parts (c1split=2) */
 volatile uint64_t sr2_gfx_busy_ns, sr2_gfx_swap_ns;
 volatile uint64_t sr2_gfx_op_ns[12], sr2_gfx_op_n[12];   /* by op (gfx_thread.c's OP_*), [10] the list's end */
 #define SR2_GFX_JOBFN 16
 volatile uintptr_t sr2_gfx_job_fn[SR2_GFX_JOBFN];       /* OP_JOB's functions, their time and count */
 volatile uint64_t sr2_gfx_job_ns[SR2_GFX_JOBFN], sr2_gfx_job_n[SR2_GFX_JOBFN];
+#ifdef SR2_DRAWBENCH
+/* c1split=2 (sr2_gfx_busy_on 3): core 1's draws split by part (gfx_gl.h SR2_DS_*), each part's
+ * exclusive time: a region's clock runs until a nested one starts, and again after it ends */
+volatile uint64_t sr2_gfx_ds_ns[SR2_DS_N], sr2_gfx_ds_n[SR2_DS_N], sr2_gfx_ds_v[SR2_DS_N];
+static uint64_t ds_t[8];
+static int ds_part[8], ds_d;
+int sr2_ds_push(int part)
+{
+    if (sr2_gfx_busy_on != 3 || ds_d >= 8)
+        return 0;
+    const uint64_t now = hal_bench_ns();
+    if (ds_d)
+        sr2_gfx_ds_ns[ds_part[ds_d - 1]] += now - ds_t[ds_d - 1];
+    ds_t[ds_d] = now, ds_part[ds_d] = part, ds_d++;
+    return 1;
+}
+void sr2_ds_pop(int pushed)
+{
+    if (!pushed)
+        return;
+    const uint64_t now = hal_bench_ns();
+    ds_d--;
+    sr2_gfx_ds_ns[ds_part[ds_d]] += now - ds_t[ds_d], sr2_gfx_ds_n[ds_part[ds_d]]++;
+    if (ds_d)
+        ds_t[ds_d - 1] = now;
+}
+#endif
 static void gfx_job_count(uintptr_t fn, uint64_t ns)
 {
     for (int i = 0; i < SR2_GFX_JOBFN; i++)
@@ -127,7 +155,7 @@ static void *put(int op, size_t size)
 static void carry_out_op(const uint32_t *h, const uint8_t *d);
 static void carry_out(const cmdlist *l)
 {
-    const int split = sr2_gfx_busy_on == 2;
+    const int split = sr2_gfx_busy_on >= 2;     /* c1split=1 or 2 */
     for (size_t at = 0; at < l->n;) {
         const uint32_t *h = (const uint32_t *)(l->p + at);
         const uint8_t *d = (const uint8_t *)(h + 2);
@@ -245,13 +273,13 @@ static void *render_thread(void *arg)
         WORK_R_T0(t_rbusy);                     /* bench.csv's r_busy_ns (work.h) */
         const uint64_t tb0 = sr2_gfx_busy_on ? hal_bench_ns() : 0;
         carry_out(&lists[k]);
-        const uint64_t te0 = sr2_gfx_busy_on == 2 ? hal_bench_ns() : 0;
+        const uint64_t te0 = sr2_gfx_busy_on >= 2 ? hal_bench_ns() : 0;
         if (list_end)
             list_end();                         /* before the game's thread may write the list again */
         if (sr2_gfx_busy_on) {
             const uint64_t t = hal_bench_ns();
             sr2_gfx_busy_ns += t - tb0;
-            if (sr2_gfx_busy_on == 2)
+            if (sr2_gfx_busy_on >= 2)
                 sr2_gfx_op_ns[10] += t - te0, sr2_gfx_op_n[10]++;
         }
         WORK_R_NS(WR_BUSY_NS, t_rbusy);

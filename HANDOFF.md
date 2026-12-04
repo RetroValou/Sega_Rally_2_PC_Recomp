@@ -87,7 +87,14 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   src/dx6 2.7-3.9 ms a frame (d3d_draw 10-16 us a draw): ~30 % of the draw phase, ~1 ms to gain at best;
   core 1 the wall (its figure held the swap: fixed). Run 2 (traces/vita_card_2026-12-03/drawbench_r4b):
   core 1 12.7 ms a frame (p90 16.1) with core 0 game-like, draw_run ~64 µs a draw (§4z20). Next session:
-  TODO 1b, a third bench run splitting draw_exec (package dcb4f8be, the bench clock fixed, not run).
+  TODO 1b, a third bench run splitting draw_exec.
+  **2026-12-04**: the split is in (`c1split=2`, study/vita_drawbench/README.md: our draw_exec, the backend's
+  batching, vitaGL's state calls, the draw call by client arrays or GPU buffers, uploads; exclusive times
+  by a stack of regions, platform/gl/gfx_thread.c sr2_ds_push/pop, SR2_DRAWBENCH builds only). PC replay of
+  traces/dcap_r4 (Mesa, not the console's figures): jobs equal on 137 of 157 frames as before, the split
+  adds ~1.5 % to draw_run; there the draw call is ~70 % of core 1's draws. Package
+  build/vita_pkg/sr2_drawbench.vpk c16f3f3c (the 64-bit clock too) with the plan
+  traces/dcap_r4/card_drawbench3.txt, for the owner to run.
 - **Closed by the owner (2026-12-04)**: the popping at 500 %, draw_far's whole-course value and the sky's
   pops (resolved); the release crash and question #30 (not seen again). Their text: study/findings.md
   « Finished TODO items (2026-12-04) ».
@@ -95,6 +102,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card (2026-11-30 night)
 
+- **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
+  and `traces/dcap_r4/card_drawbench3.txt` as `ux0:data/sr2/port/drawbench/drawbench.txt` (cap.bin and
+  cap.bin.tex already there). Results: drawbench_out.txt, drawbench_frames.csv, sr2.log in the same folder.
 - `ux0:sr2.vpk` ca0b59dc: the release, fast-inaccuracy (commit a7c2ae1: vis_direct; vis_box, vis_occ and the
   draw limit still in it, set off by options.txt). The one before: build/vita_pkg_keep/sr2_ca25abef.vpk.
 - `ux0:sr2_diag_enh.vpk` 1f284376 (af8d6f4; 2026-11-30 22:06): the analysis package, `--hotprobe --fast-inaccuracy

@@ -353,3 +353,23 @@ static inline int occ_active(void)
 #define GL_DRAW_ELEMS(ptr) glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, (ptr))
 #define GL_DRAW_ARRAYS() glDrawArrays(MODE[prim], 0, nv)
 #endif
+#ifdef SR2_DRAWBENCH
+/* the bench's split (gfx_gl.h): the draw call alone, from client arrays or from GPU buffers, with its
+ * vertices (a client draw's are copied by vitaGL inside the call) */
+#define DS_CALL_PART() (draw_vb ? SR2_DS_CALL_VB : SR2_DS_CALL_CL)
+#define GL_DRAW_ELEMS_T(ptr)                                                                    \
+    do {                                                                                        \
+        const int ds_p_ = DS_CALL_PART();                                                       \
+        sr2_gfx_ds_v[ds_p_] += (uint64_t)nv;                                                    \
+        SR2_DS_WRAP(ds_p_, GL_DRAW_ELEMS(ptr));                                                 \
+    } while (0)
+#define GL_DRAW_ARRAYS_T()                                                                      \
+    do {                                                                                        \
+        const int ds_p_ = DS_CALL_PART();                                                       \
+        sr2_gfx_ds_v[ds_p_] += (uint64_t)nv;                                                    \
+        SR2_DS_WRAP(ds_p_, GL_DRAW_ARRAYS());                                                   \
+    } while (0)
+#else
+#define GL_DRAW_ELEMS_T(ptr) GL_DRAW_ELEMS(ptr)
+#define GL_DRAW_ARRAYS_T() GL_DRAW_ARRAYS()
+#endif

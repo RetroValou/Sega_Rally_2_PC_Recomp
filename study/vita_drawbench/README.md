@@ -66,6 +66,7 @@ draws and 28 course nodes a frame on the PC at 150 %), its plan card_drawbench.t
 | `laps=1` | d3d_draw's work laps (WORK builds only; not the drawbench's) |
 | `pace_us=U` | each frame's present waits until U µs after the last (outside the clock): the game's pace (16667), so core 1 is not fed faster than the display takes frames |
 | `c1split=1` | core 1's time split by op (draw, job, texture, clear, the present's swap) and by job function (draw_run, course_run, light_job...): two clock reads an op |
+| `c1split=2` | also core 1's draws by part, exclusive times (platform/gl/gfx_gl.h `SR2_DS_*`): our draw_exec (freeze, conversion, state), the backend's batching (held draws, sort, merge), vitaGL's state calls (draw_now less its call), the draw call from client arrays or from GPU buffers (with their vertices), a frozen mesh's upload; two clock reads a region (~8 a draw), their cost printed |
 
 The default: `check` (hash, 1 loop), `base` (3 loops), `thrash256`, `thrash1024`, `gap20`.
 

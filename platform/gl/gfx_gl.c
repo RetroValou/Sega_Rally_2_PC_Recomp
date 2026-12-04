@@ -608,7 +608,13 @@ static GLuint draw_vb, draw_ib;                 /* draw_now's source when set: a
 #endif
 
 
+static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni);
 static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+{
+    SR2_DS_WRAP(SR2_DS_STATE, draw_now_body(s, prim, v, nv, idx, ni));   /* the bench's split (gfx_gl.h) */
+}
+
+static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
     static const GLenum MODE[] = { GL_TRIANGLES, GL_POINTS, GL_LINES, GL_LINE_STRIP, GL_TRIANGLES, GL_TRIANGLE_STRIP, GL_TRIANGLE_FAN };
     if (!current() || prim < 1 || prim > 6 || PROF_ABL(PROF_ABL_NODRAW))
@@ -849,12 +855,12 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
         p_glBindBuffer(GL_ARRAY_BUFFER, 0);     /* every draw sets its attributes again before it draws */
         if (draw_ib) {
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, draw_ib);
-            GL_DRAW_ELEMS(NULL);
+            GL_DRAW_ELEMS_T(NULL);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         } else if (idx)                         /* the course's arena: its vertices in the buffer, the indices ours */
-            GL_DRAW_ELEMS(idx);
+            GL_DRAW_ELEMS_T(idx);
         else
-            GL_DRAW_ARRAYS();
+            GL_DRAW_ARRAYS_T();
         if (L)
             p_glDisableVertexAttribArray(A_NRM);
         return;
@@ -871,9 +877,9 @@ static void draw_now(const hal_draw_state *s, int prim, const hal_vertex *v, int
     if (L)
         p_glVertexAttribPointer(A_NRM, 3, GL_FLOAT, GL_FALSE, vs, lv->n);
     if (idx)
-        GL_DRAW_ELEMS(idx);
+        GL_DRAW_ELEMS_T(idx);
     else
-        GL_DRAW_ARRAYS();
+        GL_DRAW_ARRAYS_T();
     if (L)
         p_glDisableVertexAttribArray(A_NRM);
 }

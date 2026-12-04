@@ -641,6 +641,8 @@ static void dcap_draw_gen(int v, uint32_t prim, uint32_t fvf, uint32_t nv, uint3
  *   pace_us=U     each frame's present waits until U us after the last one (outside the clock): the
  *                 frames at the game's pace, so core 1 is not fed faster than the display takes them
  *   c1split=1     core 1's time split by op and by job function (gfx_thread.c; two clock reads an op)
+ *   c1split=2     also core 1's draws by part, exclusive times (gfx_gl.h SR2_DS_*: our draw_exec, the
+ *                 backend's batching, vitaGL's state calls, the draw call itself; two clock reads a region)
  *   laps=1        the work laps inside d3d_draw (work.h, WORK builds: d3d_draw's split by step)
  *   thrash_every=N  the thrash before one draw in N only: those draws (« cold ») timed apart, the
  *                 pass N times quicker (the thrash is the slow part: 256 KB from memory a draw)
@@ -746,6 +748,7 @@ typedef struct {
     uint32_t *c1_us;                            /* core 1's time between two frame ends (the lists carried out, swaps apart) */
     uint64_t c1_ns_sum, swap_ns_sum;
     uint64_t op0_ns[12], op0_n[12], job0_ns[16], job0_n[16];   /* core 1's split at the loop's start (c1split) */
+    uint64_t ds0_ns[8], ds0_n[8], ds0_v[8];     /* core 1's draws by part at the loop's start (c1split=2) */
     uint64_t laps[8];
 } db_stats;
 
@@ -769,6 +772,8 @@ uintptr_t sr2_gfx_carry_out_addr(void);          /* gfx_thread.c: a known functi
 extern volatile uint64_t sr2_gfx_op_ns[12], sr2_gfx_op_n[12];
 extern volatile uintptr_t sr2_gfx_job_fn[SR2_GFX_JOBFN];
 extern volatile uint64_t sr2_gfx_job_ns[SR2_GFX_JOBFN], sr2_gfx_job_n[SR2_GFX_JOBFN];
+#define DB_DS_N 6                               /* platform/gl/gfx_gl.h SR2_DS_N: core 1's draws by part (c1split=2) */
+extern volatile uint64_t sr2_gfx_ds_ns[DB_DS_N], sr2_gfx_ds_n[DB_DS_N], sr2_gfx_ds_v[DB_DS_N];
 /* a render-thread job's function by name (c1split's report) */
 static const char *db_job_name(uintptr_t fn)
 {
@@ -999,7 +1004,9 @@ static int db_loop(const char *cap, const db_pass *ps, int loop, int first, db_s
     }
     memset(S, 0, offsetof(db_stats, frame_us));
     db_course_draws = 0;
-    sr2_gfx_busy_on = ps->c1split ? 2 : 1;
+    sr2_gfx_busy_on = ps->c1split >= 2 ? 3 : ps->c1split ? 2 : 1;
+    for (int k = 0; k < DB_DS_N; k++)
+        S->ds0_ns[k] = sr2_gfx_ds_ns[k], S->ds0_n[k] = sr2_gfx_ds_n[k], S->ds0_v[k] = sr2_gfx_ds_v[k];
     for (int k = 0; k < 12; k++)
         S->op0_ns[k] = sr2_gfx_op_ns[k], S->op0_n[k] = sr2_gfx_op_n[k];
     for (int k = 0; k < SR2_GFX_JOBFN; k++)
@@ -1208,6 +1215,24 @@ static void db_report(FILE *o, const db_pass *ps, int loop, db_stats *S)
             fprintf(o, " %.0f us %.1f;", (sr2_gfx_job_ns[k] - S->job0_ns[k]) / 1e3 / fr, n / fr);
         }
         fputc('\n', o);
+    }
+    if (ps->c1split >= 2 && S->frames > 1) {    /* core 1's draws by part, exclusive times (gfx_gl.h SR2_DS_*) */
+        static const char *const dsn[DB_DS_N] = { "our draw_exec (freeze, conversion, state)", "backend batching (held, sort, merge)",
+                                                  "vitaGL state (draw_now less the call)", "draw call, client arrays",
+                                                  "draw call, GPU buffers", "frozen mesh upload" };
+        const double fr = S->frames;
+        uint64_t regions = 0, all = 0;
+        for (int k = 0; k < DB_DS_N; k++)
+            regions += sr2_gfx_ds_n[k] - S->ds0_n[k], all += sr2_gfx_ds_ns[k] - S->ds0_ns[k];
+        fprintf(o, "core 1's draws by part (exclusive; a frame: us, regions, us each, vertices): %.0f us in all, clock reads %.0f a "
+                   "frame (~%.0f us of them at %.2f us a read)\n",
+                all / 1e3 / fr, 2.0 * regions / fr, 2.0 * regions * db.clk_ns / 1e3 / fr, db.clk_ns / 1e3);
+        for (int k = 0; k < DB_DS_N; k++) {
+            const uint64_t n = sr2_gfx_ds_n[k] - S->ds0_n[k], ns = sr2_gfx_ds_ns[k] - S->ds0_ns[k];
+            if (n)
+                fprintf(o, "  %-44s %8.0f us %7.1f %7.2f us %9.0f\n", dsn[k], ns / 1e3 / fr, n / fr, ns / 1e3 / n,
+                        (sr2_gfx_ds_v[k] - S->ds0_v[k]) / fr);
+        }
     }
     if (S->kept_draws)
         fprintf(o, "kept draws (the course's cached nodes, d3d_kept_send): %u (%.1f a frame)\n", S->kept_draws,

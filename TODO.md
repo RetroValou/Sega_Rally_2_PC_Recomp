@@ -44,9 +44,10 @@ fog stays the game's; the podium is left aside unless asked.
    b. **Core 1's per-draw cost** (owner, 2026-12-03; performance-facts §4z20): on race 4's heavy views a
       draw costs ~64 µs on core 1 (draw_run 10.3 ms for 162 draws, cold paced) against ~16 on core 0
       (src/dx6 3.9 ms a frame: ~1 ms to gain there at best). Next: a third draw bench run splitting
-      draw_exec (our code: freeze, conversion, shader choice / vitaGL's state calls / its draw call),
-      with the fixed clock (package dcb4f8be built, not on the card); then fewer state changes, more
-      merged draws or a cheaper call, by what it shows. Capture traces/dcap_r4, plan card_drawbench2.txt.
+      draw_exec (our code: freeze, conversion, shader choice / vitaGL's state calls / its draw call):
+      the split written 2026-12-04 (`c1split=2`), package sr2_drawbench c16f3f3c and plan
+      traces/dcap_r4/card_drawbench3.txt to run on the console; then fewer state changes, more merged
+      draws or a cheaper call, by what it shows.
    c. The ~1 % native routines in NEON or simplified, only where a batch of four exists.
 1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
