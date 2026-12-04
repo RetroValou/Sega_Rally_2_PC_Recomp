@@ -2333,6 +2333,42 @@ routine is proven only by the shots.
   split). Client draws 123 → 81 a frame. **static_min_lit default 4.** ~6.7 µs of core 1 per KB not
   copied (0.23 ms for 34 KB). K1 is 0.18 ms of core 1 above J2 (package B) with the same work: package C's
   copy counters or placement 🔶.
+- **`light_cull` and `light_spec`: no CPU lighting left (2026-12-04, pistes 1-2)** ✅ PC. (1) A snapshot with
+  more than 32 point lights on (Riviera's draws outside the game's items: every light counted, up to 72)
+  is made again for each draw with the draw's bounding sphere (its box's), the lights whose reach that
+  sphere does not touch left out: exact, 0x1000c2d0 weighs a light only when d² < its reach squared
+  (+0x30), so a light out of reach of every vertex adds nothing, and the clamps see no light either way
+  (src/hle/MGameGL/lighting_defer.c light_to_gpu, src/dx6/d3d.c). (2) Kinds 6-7 (0x1000c890 / c8b0,
+  0x1000c680's colour) in the shader as kind 3: c700's second term as the diffuse with alpha 0, a white
+  specular of the parameters' alpha; a second colour that a point light reached gets alpha 0, as
+  0x1000c2d0 writes its word (this also fixes kind 2's specular alpha on the GPU).
+
+  | PC, CPU-lit draws (vertices) | before | light_cull | + light_spec |
+  |---|--:|--:|--:|
+  | champ10_1, over 32 lights | 8 838+ (530 k+) | **0** | 0 |
+  | champ10_1, kinds 6-7 | 7 546+ (257 k+) | 8 192+ | **0** |
+  | arcade_v2, over 32 lights / kinds 6-7 | 11 357+ (690 k+) / 5 027+ | 0 / 0 | |
+
+  (« + »: the counter prints at powers of two.) All 8 192 culled draws of champ10_1 fit in 32 lights.
+  Traces identical (champ10_1 traces/lc0, lc1, ls0, ls1 _champ10_1; arcade_v2 traces/pl0, pl1 _arcade_v2);
+  shots: champ10_1 5/6 identical, s19000 RMSE 4e-6; arcade_v2 6/7, s18000 1.4e-5 (the GPU's lighting
+  against the CPU's); kinds 6-7 alone 6/6 and 10/10 at the frames where they are drawn
+  (tests/oracle/scenarios/study/champ_spec_shots.txt, traces/sp0, sp1 _champ10_1). Gate 1 met
+  (traces/pl1_replay_salu). Client vertices: course 4 162 → 156 KB, litbuf 6.2 → 0. Options `light_cull=0`
+  and `light_spec=0` for the console's A/B (run L). Console's figures: run H2 put course 4's CPU lighting
+  at 2.2 ms of core 1 (with the probe).
+- **Core 0's copies into the command list by the freeze's verdict (2026-12-04, piste 3)** ✅ PC, champ10_1
+  enhanced fast WORK build, bench.csv nf_* (work.h WK_NF_*; traces/nfw2_champ10_1), KB a frame:
+
+  | | course 1 | course 3 | course 4 | podium | whole run |
+  |---|--:|--:|--:|--:|--:|
+  | lit, source banned (refilled output, or the same source drawn at two lengths) | **39** | **42** | 13 | 7 | 20 |
+  | not a model's own data (nostatic) | 19 | 14 | 22 | 16 | 21 |
+  | native draws' payloads (d3d_draw_gen) | 9 | 20 | **47** | 18 | 21 |
+  | pages the game rewrites every step | 0 | 0 | 0 | 14 | 2 |
+  | probation, new, mobile, fades | 7 | 6 | 4 | 5 | 6 |
+  | **copy_bytes** | 73 | 82 | 87 | 60 | 69 |
+
 - **`lit_wide`, tried and dropped (2026-12-04)** ✅ PC: one layout for a frozen mesh lit by the GPU in some
   frames and unlit in others (converted as hal_lit_vertex in its unlit draws too, one kept conversion and
   one buffer for both; the patch kept in study/lit_wide_study.patch). PC champ10_1, KB of client vertices a

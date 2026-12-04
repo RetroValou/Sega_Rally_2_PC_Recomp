@@ -1060,17 +1060,50 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
     /* the snapshot as the GPU's light made once per generation (2026-11-20, « piste 1 »: it was
      * made again for each draw, and its arrays compared again by the GL backend); its stamp tells
      * the backend when to send the uniforms again */
-    static uint32_t glight_gen;
+    static uint32_t glight_gen, stamps;
     static int glight_ok, glight_why;           /* why_cpu below: to_gpu's refusal (-1..-5, lighting_defer.c) */
+    /* `light_cull` (1; 2026-12-04, performance-facts §4z21): a snapshot with more point lights on than
+     * the shader takes (Riviera's draws outside the game's items: every light counted, up to 72) is
+     * made again for each of its draws with the draw's bounding sphere, the lights out of its reach
+     * left out (exact: lighting_defer.c light_to_gpu); most then fit, and are lit by the GPU */
+    static int light_cull = -1, glight_cull;
+    static unsigned long cull_n, cull_ok, cull_v;
+    if (light_cull < 0)
+        light_cull = hal_option("light_cull", 1) != 0;
+    const int lay_ok = pos == 0x2 && j->stride == 32 && (fvf & 0x40);
     if (gpu_light && j->light && j->light == lcur.gen && glight_gen != lcur.gen && lcur.to_gpu) {
         glight_gen = lcur.gen;
-        const int r = lcur.to_gpu(lcur.snap, &glight);
+        const int r = lcur.to_gpu(lcur.snap, &glight, NULL);
         glight_ok = r > 0, glight_why = r > 0 ? 0 : -r;
-        static uint32_t stamps;
+        glight_cull = r == -5 && light_cull;
         glight.stamp = ++stamps ? stamps : ++stamps;
     }
-    const int on_gpu = gpu_light && j->light && j->light == lcur.gen && pos == 0x2 && j->stride == 32 &&
-                       (fvf & 0x40) && lcur.to_gpu && glight_gen == lcur.gen && glight_ok;
+    if (glight_cull && gpu_light && j->light && j->light == lcur.gen && glight_gen == lcur.gen && lay_ok && j->nv) {
+        float lo[3], hi[3], sph[4];             /* the vertices' box, then the sphere around it */
+        memcpy(lo, raw, 12), memcpy(hi, raw, 12);
+        for (uint32_t i = 1; i < j->nv; i++) {
+            float p[3];
+            memcpy(p, raw + (size_t)i * 32, 12);
+            for (int k = 0; k < 3; k++)
+                lo[k] = p[k] < lo[k] ? p[k] : lo[k], hi[k] = p[k] > hi[k] ? p[k] : hi[k];
+        }
+        double r2 = 0;
+        for (int k = 0; k < 3; k++) {
+            sph[k] = (float)(0.5 * ((double)lo[k] + (double)hi[k]));
+            const double e = 0.5 * ((double)hi[k] - (double)lo[k]) + fabs((double)sph[k] - 0.5 * ((double)lo[k] + (double)hi[k]));
+            r2 += e * e;
+        }
+        sph[3] = (float)(sqrt(r2) * 1.000001);
+        const int r = lcur.to_gpu(lcur.snap, &glight, sph);
+        glight_ok = r > 0, glight_why = r > 0 ? 0 : -r;
+        glight.stamp = ++stamps ? stamps : ++stamps;
+        cull_n++, cull_ok += glight_ok, cull_v += glight_ok ? j->nv : 0;
+        if (!(cull_n & (cull_n - 1)) && cull_n >= 1024)
+            fprintf(stderr, "[d3d] light_cull: %lu draws over %d lights, %lu (%lu vertices) lit by the GPU once their lights "
+                            "out of reach were left out\n", cull_n, HAL_LIGHTS_MAX, cull_ok, cull_v);
+    }
+    const int on_gpu = gpu_light && j->light && j->light == lcur.gen && lay_ok && lcur.to_gpu && glight_gen == lcur.gen &&
+                       glight_ok;
     if (j->light && j->light == lcur.gen && !on_gpu) {
         /* why this draw is lit on the CPU (2026-12-04, performance-facts §4z21: course 4's CPU lighting
          * 2.2 ms a frame on core 1): 0 light_shader off, 1 the layout (position, stride, no diffuse),
@@ -1525,6 +1558,7 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         hal_gfx_job_done();
         WORK_ADD(WK_DRAW_FROZEN, 1);
         WORK_ADD(WK_COPY_BYTES, nv * 8);
+        WORK_ADD(WK_NF_FADE, nv * 8);
         fz_stat.frozen_b += vbytes + ibytes;
         target_drawn();
         return;
@@ -1550,6 +1584,10 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 #endif
     uint8_t *buf = rec_put(j, vbytes + ibytes, &rec);
     WORK_ADD(WK_COPY_BYTES, vbytes + ibytes);
+#if defined(SR2_WORK) && defined(SR2_FAST_INACCURACY)
+    WORK_ADD(fz_nf_why == STW_MOBPG ? WK_NF_MOBPG : WK_NF_OFF + (j->fz_mode == 1 ? STW_NEW : fz_nf_why), vbytes + ibytes);
+    fz_nf_why = STW_N;
+#endif
     WORK_ADD(WK_DRAW_LIT, j->light != 0);
     memcpy(buf, hle_ptr(vfrom), vbytes);
     if (ibytes)
@@ -1631,6 +1669,7 @@ static void draw_gen_body(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
     memcpy(buf, payload, bytes);
     hal_gfx_job_done();
     WORK_ADD(WK_COPY_BYTES, bytes);
+    WORK_ADD(WK_NF_GEN, bytes);
     target_drawn();
 }
 

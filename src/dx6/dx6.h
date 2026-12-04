@@ -80,7 +80,7 @@ float d3d_far_factor_max(void);       /* draw_far as set: the section walk's dep
 float d3d_course_lod_k(void);           /* src/dx6/d3d.c: course_lod and lod_far as set */
 float d3d_car_lod_k(void);
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    int (*to_gpu)(const void *snap, struct hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
+                    int (*to_gpu)(const void *snap, struct hal_light *out, const float *sphere), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct);
 void d3d_surface_gone(uint32_t surface);
 void d3d_present(void);

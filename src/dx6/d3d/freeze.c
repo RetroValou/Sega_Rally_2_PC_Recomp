@@ -61,16 +61,23 @@ typedef struct {
     uint8_t st_was_frozen, st_unfrozen;
 #endif
 } fz_ent;
-#ifdef SR2_SCENETAG
-/* the study build's verdict of each draw (d3d/scenetag.c) */
+/* the freeze's verdict of each draw: the study build's (d3d/scenetag.c) and the WORK builds' bytes
+ * copied by verdict (work.h WK_NF_*, in this order; STW_N: no verdict, the draw not decided) */
 enum { STW_OFF, STW_NOSTATIC, STW_BANNED, STW_NOSLOT, STW_MOBILE, STW_FULL, STW_DIRTY, STW_FROZEN,
-       STW_LITCHG, STW_PROB, STW_NEW, STW_IDSOVER, STW_N };
+       STW_LITCHG, STW_PROB, STW_NEW, STW_IDSOVER, STW_N, STW_MOBPG /* WORK builds only: after STW_N */ };
+#ifdef SR2_WORK
+static int fz_nf_why = STW_N;
+#define NF_WHY(w) (fz_nf_why = (w))
+#else
+#define NF_WHY(w) ((void)0)
+#endif
+#ifdef SR2_SCENETAG
 static int st_why;
 static fz_ent *st_e;
-#define ST_WHY(w) (st_why = (w))
+#define ST_WHY(w) (st_why = NF_WHY(w))
 #define ST_ENT(x) (st_e = (x))
 #else
-#define ST_WHY(w) ((void)0)
+#define ST_WHY(w) NF_WHY(w)
 #define ST_ENT(x) ((void)0)
 #endif
 #ifdef SR2_SCENETAG
@@ -847,8 +854,9 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         WORK_LAP(WK_FZ_REST_NS, fz_tz);
         return;
     }
+    int mob_pg = 0;
     if (fz_is_mobile(verts, vb))
-        lit_banned = 1;                         /* rewritten every step by the game (d3d_vertices_mobile) */
+        lit_banned = mob_pg = 1;                /* rewritten every step by the game (d3d_vertices_mobile) */
     const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
 #ifdef SR2_FREEZE_AUDIT
     j->fz_pg = pg;
@@ -863,6 +871,8 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     ST_ENT(e);
     if (lit_banned) {                           /* a refilled buffer: copied at every draw, its frozen copy dropped */
         ST_WHY(STW_BANNED);
+        if (mob_pg)
+            NF_WHY(STW_MOBPG);
         if (e) {
             if (e->id || !e->mobile)            /* a change: a refilled buffer is marked again at every draw */
                 FZ_GEN(3);

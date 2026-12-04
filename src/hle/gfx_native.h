@@ -91,7 +91,9 @@ void d3d_native_bg(uint32_t src, uint32_t w, uint32_t h, uint32_t stride, int bl
  * gets fn(snap, vertex) on each vertex of its own copy, where the draw runs.
  * snap (n bytes) is copied. to_gpu, when the `light_shader` option asks for
  * it: the same lighting as GPU uniforms (hal.h), 0 when it cannot be (fn then
- * lights on the CPU). 0: not taken (no display): light them now. */
+ * lights on the CPU); sphere, when not NULL, the draw's vertices' bounding sphere
+ * (x, y, z, radius, as the vertices give them): the point lights out of its reach
+ * left out (`light_cull`). 0: not taken (no display): light them now. */
 /* src/dx6/d3d.c: the draws made until the next call take their vertices from
  * a model's own data, [v0, v1) and indices [i0, i1) (MGameGL 0x1000d440's
  * pre-lit branch): the scenery may be frozen (`freeze`, d3d.c); 0, 0, 0, 0
@@ -183,7 +185,7 @@ void d3d_draw_gen_indexed(uint32_t prim, uint32_t fvf, uint32_t nv, uint32_t ni,
 void d3d_fade_flush_why(uint32_t lo, uint32_t hi, int why);
 /* the lighting's snapshot (n bytes) is written by fill(dst, arg) straight into the command list */
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    int (*to_gpu)(const void *snap, hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
+                    int (*to_gpu)(const void *snap, hal_light *out, const float *sphere), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct);
 /* the draw capture (src/dx6/d3d/drawcap.c, study builds): a host function handed to src/dx6
  * named, so that a capture made on the PC replays on the console (study/vita_drawbench) */

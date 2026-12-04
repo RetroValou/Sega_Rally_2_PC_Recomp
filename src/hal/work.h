@@ -79,6 +79,14 @@ enum {
     WK_SK_SENT,         /* of those, sent from their record (d3d_replay done) */
     WK_SK_REFUSED,      /* refused by a kept draw's check (d3d_replay: drawn as before) */
     WK_SK_KEPT,         /* records made or made again (d3d_capture_end kept the item) */
+    /* the vertex and index bytes core 0 copied into the list (WK_COPY_BYTES' whole draws, 2026-12-04),
+     * by the freeze's verdict on the draw (src/dx6/d3d/freeze.c STW_*, in that order): turned off,
+     * not a model's own data, a refilled or mobile buffer, no slot, mobile, no room, changed, (frozen:
+     * none), lit and changed, on probation, newly frozen (copied once), no id left, not decided; then
+     * pages the game rewrites every step (d3d_vertices_mobile), the native draws' payloads (d3d_draw_gen)
+     * and a frozen mesh's new fade colours (8 bytes a vertex) */
+    WK_NF_OFF, WK_NF_NOSTATIC, WK_NF_BANNED, WK_NF_NOSLOT, WK_NF_MOBILE, WK_NF_FULL, WK_NF_DIRTY, WK_NF_FROZEN,
+    WK_NF_LITCHG, WK_NF_PROB, WK_NF_NEW, WK_NF_IDSOVER, WK_NF_NONE, WK_NF_MOBPG, WK_NF_GEN, WK_NF_FADE,
     /* the game thread's phase, sampled from core 2 (sampler.c, ~4 000 times a second): the
      * samples of each phase in this frame. No clock on the game's thread: it only stores its
      * phase (PHASE below) as it goes; a sample may fall in the neighbouring frame's line */
@@ -103,6 +111,8 @@ enum {
                  "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns,fz_hash_ns,divs,mem_small,mem_big,memcmps," \
                  "dr_course,dr_scene,dr_other,fz_held," \
                  "sk_tried,sk_sent,sk_refused,sk_kept," \
+                 "nf_off,nf_nostatic,nf_banned,nf_noslot,nf_mobile,nf_full,nf_dirty,nf_frozen,nf_litchg,nf_prob,nf_new," \
+                 "nf_idsover,nf_none,nf_mobpg,nf_gen,nf_fade," \
                  "ph_game,ph_litof,ph_rec,ph_state,ph_fz,ph_fade,ph_copy,ph_lstill,ph_harness,ph_wait"
 
 /* The render thread's own counters (core 1 on the PS Vita; 2026-11-13, owner: « when 3D

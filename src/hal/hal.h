@@ -183,8 +183,10 @@ typedef struct hal_light {
     /* the first colours (2026-11-11, all MGameGL's kinds on the GPU): kind 0 the directional
      * colour above, the second colour 0; 1 that colour, and a second one, per channel k:
      *   s = (dot(normal, dir2) + dir2[3]) base2[3];  s_k = max(s + base2_k, minv2_k)
-     * 2 the vertex's own colours (its diffuse and specular). The point lights then add to
-     * them (the second colour too), each one that got some clamped. */
+     * 2 the vertex's own colours (its diffuse and specular); 3 (2026-12-04, MGameGL's kinds 6-7)
+     * kind 1's second colour as the diffuse, alpha 0, and a white specular of alpha q[3]. The point
+     * lights then add to them (the second colour too), each one that got some clamped; a second
+     * colour that got some has alpha 0 (0x1000c2d0 writes its word whole). */
     uint8_t kind;
     float dir2[4], base2[4], minv2[4];
     /* the texture coordinates made from the position (MGameGL 0x1000cbe0, the cars' bodies; 2026-12-04:

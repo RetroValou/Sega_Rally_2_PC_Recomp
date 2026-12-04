@@ -311,10 +311,55 @@ D3D_CAP_NAME(light_vertex)                     /* the draw capture: named (src/d
  * cannot make it, the negative value saying why (src/dx6/d3d.c counts them, 2026-12-04):
  * -1 texture coordinates made on the CPU (tg), -2 kinds 1-2 with an alpha word with other
  * bits than the alpha or a mask other than the absolute value's, -3 the same for kinds 4-5,
- * -4 kinds 6-7 (the specular) or another kind, -5 more point lights on than HAL_LIGHTS_MAX */
-static int light_to_gpu(const void *snap, hal_light *L)
+ * -4 another kind (or kinds 6-7, the specular, with light_spec=0), -5 more point lights on than HAL_LIGHTS_MAX.
+ * sphere: NULL, or the draw's vertices' bounding sphere (x, y, z, radius, in the vertices'
+ * own space): a point light whose reach that sphere does not touch is left out
+ * (`light_cull`, 2026-12-04). It is exact: 0x1000c2d0 gives a light a weight only when
+ * d² < its reach squared (+0x30), d the vertex's position through the matrix (S->mat) less
+ * the light's; a light out of reach of every vertex adds nothing to any of them, and the
+ * per-colour counts (n0, n1: the clamp) see no light either way. The test is in double with
+ * margins (the game's d² is a float sum; p and d carry the coordinates' own rounding) */
+static int light_reach_far(const double *c, double r, const uint8_t *P)
+{
+    const double dx = c[0] - (double)sf(P, 0), dy = c[1] - (double)sf(P, 4), dz = c[2] - (double)sf(P, 8);
+    const double reach2 = (double)sf(P, 0x30);
+    /* the game's p and d are floats: an absolute error up to a few ulps of the coordinates' size */
+    const double mag = fabs(c[0]) + fabs(c[1]) + fabs(c[2]) + fabs((double)sf(P, 0)) + fabs((double)sf(P, 4)) +
+                       fabs((double)sf(P, 8)) + r;
+    const double d = sqrt(dx * dx + dy * dy + dz * dz) - r - 1e-5 * mag;
+    if (!(reach2 >= 0) || !(d > 0))             /* NaN, or the sphere touching the light: kept */
+        return 0;
+    return d * d > reach2 * 1.001 + 1e-6;
+}
+
+static int light_spec_gpu(void)                /* `light_spec` (hal_option, 1; 0: kinds 6-7 lit on the CPU, as before) */
+{
+    static int on = -1;
+    if (on < 0)
+        on = hal_option("light_spec", 1) != 0;
+    return on;
+}
+
+static int light_to_gpu(const void *snap, hal_light *L, const float *sphere)
 {
     const lsnap *S = (const lsnap *)snap;
+    /* the sphere through the matrix (p = x row0 + y row1 + z row2 + row3, as c2d0_pure): its
+     * centre moved, its radius times the 3x3's Frobenius norm (at least its largest stretch) */
+    double wc[3], wr = 0;
+    int cull = 0;
+    if (sphere && S->nl > HAL_LIGHTS_MAX) {
+        double fro = 0;
+        for (int k = 0; k < 3; k++) {
+            wc[k] = (double)sf(S->mat, 0x30 + 4u * (uint32_t)k);
+            for (int r = 0; r < 3; r++) {
+                const double m = (double)sf(S->mat, 16u * (uint32_t)r + 4u * (uint32_t)k);
+                wc[k] += (double)sphere[r] * m;
+                fro += m * m;
+            }
+        }
+        wr = (double)sphere[3] * sqrt(fro) * 1.0001;
+        cull = isfinite(wc[0]) && isfinite(wc[1]) && isfinite(wc[2]) && isfinite(wr);
+    }
     /* the texture coordinates of 0x1000cbe0 (cbe0_pure) as two planes: u = P0 (T0 x + T1 y + T2 z + T3) + P1,
      * v = P3 - P2 (T4 x + T5 y + T6 z + T7); the GPU rounds once, the game at each operation (picture only).
      * `light_tg` (hal_option, 1; 0: these draws lit on the CPU, as before 2026-12-04) */
@@ -331,8 +376,8 @@ static int light_to_gpu(const void *snap, hal_light *L)
     }
     const uint32_t q30 = su(S->q, 0x30);
     /* kinds 1, 2 (0x1000c850 / c870): c5f0's colour; 4, 5 (c830 / c840): c700's two colours;
-     * 3 (c810): the source's colours; then the point lights for 2, 3 and 5 (kind_lights); 6, 7
-     * (c890 / c8b0, the specular) not: lit on the render thread's CPU (light_vertex) */
+     * 3 (c810): the source's colours; 6, 7 (c890 / c8b0): c680's; then the point lights for 2,
+     * 3, 5 and 7 (kind_lights) */
     if (S->kind == 1 || S->kind == 2) {
         if ((q30 & 0x00FFFFFFu) || S->mask != 0x7FFFFFFFu)
             return -2;
@@ -347,7 +392,17 @@ static int light_to_gpu(const void *snap, hal_light *L)
         L->base2[3] = sf(S->q, 0x2c), L->minv2[3] = 0;
     } else if (S->kind == 3)
         L->kind = 2;
-    else
+    else if ((S->kind == 6 || S->kind == 7) && light_spec_gpu()) {
+        /* 0x1000c890 / c8b0 (`light_spec`, 2026-12-04): c680's colour (c700's second term, the
+         * same inputs: l2, k2, the parameters' +0x20.. and +0x2c, the floor smin) as the diffuse
+         * with alpha 0, the specular +0x30 | 0xffffff (white, the parameters' alpha), then the
+         * point lights for 7 */
+        L->kind = 3;
+        L->dir2[0] = S->l2[0], L->dir2[1] = S->l2[1], L->dir2[2] = S->l2[2], L->dir2[3] = S->k2;
+        for (int k = 0; k < 3; k++)
+            L->base2[k] = sf(S->q, 0x20 + 4u * (uint32_t)k), L->minv2[k] = sf(S->smin, 4u * (uint32_t)k);
+        L->base2[3] = sf(S->q, 0x2c), L->minv2[3] = 0;
+    } else
         return -4;
     L->dir[0] = S->l[0], L->dir[1] = S->l[1], L->dir[2] = S->l[2], L->dir[3] = 0;
     L->q[0] = sf(S->q, 0x34), L->q[1] = sf(S->q, 0xc), L->q[2] = sf(S->q, 0x1c), L->q[3] = (float)(q30 >> 24) / 255.0f;
@@ -366,6 +421,8 @@ static int light_to_gpu(const void *snap, hal_light *L)
             const uint32_t fl = su(P, 0x1c);
             if (fl & 0x80000000u)
                 continue;                       /* off: weight zero */
+            if (cull && light_reach_far(wc, wr, P))
+                continue;                       /* out of reach of every vertex of the draw: weight zero */
             if (n == HAL_LIGHTS_MAX) {          /* lit on the render thread's CPU instead (light_vertex) */
                 static unsigned long over;
                 if (pow2_hit(&over))

@@ -19,7 +19,7 @@ static struct { uint32_t made, outside; } dl_stat;   /* lit_direct: arrays made 
 static struct {
     uint32_t gen;
     void (*fn)(const void *, uint8_t *);
-    int (*to_gpu)(const void *, hal_light *);
+    int (*to_gpu)(const void *, hal_light *, const float *);
     const uint8_t *snap;    /* the snapshot: in the command list being carried out, or in own */
     uint32_t n;
     uint8_t *own;           /* a copy of it kept past its list (light_keep), or made where there is no list */
@@ -28,7 +28,7 @@ static struct {
 typedef struct {
     uint32_t gen, n;
     void (*fn)(const void *, uint8_t *);
-    int (*to_gpu)(const void *, hal_light *);
+    int (*to_gpu)(const void *, hal_light *, const float *);
 } light_hdr;
 
 /* the snapshot copied into lcur.own; 0 without memory (the generation dropped: its draws unlit) */
@@ -73,7 +73,7 @@ static void light_job(const void *data)
 }
 
 int d3d_defer_light(uint32_t lo, uint32_t hi, uint32_t src, void (*fn)(const void *snap, uint8_t *vertex),
-                    int (*to_gpu)(const void *snap, hal_light *out), void (*fill)(void *dst, int arg), int arg, uint32_t n,
+                    int (*to_gpu)(const void *snap, hal_light *out, const float *sphere), void (*fill)(void *dst, int arg), int arg, uint32_t n,
                     int direct)
 {
     DCAP_HOLD();
