@@ -2185,4 +2185,12 @@ routine is proven only by the shots.
     core 1's path (draw_run, draw_now, gfxgl_draw, draw_state): its other functions move with every change.
   - **static_min 64 → 32 (run G1)**: core 1 −0.08 to −0.10 ms (the three E runs within 0.02 of each
     other), frames over 16.67 ms on core 1 1 076-1 086 → 1 035; core 0 10.80 ms (E1 10.82-10.86); traces
-    equal. **static_min=32 by default** (static.c). Run G2 tries 16.
+    equal. **static_min=32 by default** (static.c).
+- **Core 1's split in the game** (2026-12-04, package 19e09e77): the draw bench's split (gfx_gl.h SR2_DS_*)
+  now also in the diagnostics bench builds (SR2_PROF + SR2_WORK), with two more parts, the swap and the
+  render-thread jobs; options.txt `c1split=N` times one list in N (bench.csv r_ds_*, each region's two
+  clock reads taken off); study/tools/vita_c1split.py. The diag build's [prof] core-1 line already showed,
+  on race 4's heaviest windows of run153, busy 16.8-19.8 ms with swap 0.2 ms (vsync off in these builds):
+  **core 1 does not wait for the GPU, its CPU work is the wall**; « draw » (hal_gfx_draw: batching, vitaGL's
+  state and draw call together) 6.7-9.3 ms of it, xform 1.4-2.4, fz 0.1-1.8, light up to 3.6. Run H splits
+  « draw » into ours and vitaGL's.

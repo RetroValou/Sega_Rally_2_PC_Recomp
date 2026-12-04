@@ -147,13 +147,17 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   so **strip_c2=1 by default**. D0 = E0: the regenerated layout was neutral (the +0.10 against C2 is
   7ab7a53's code placement 🔶, performance-facts §4z21).
   G1 = run153 (static_min=32): core 1 −0.08 to −0.10 ms, its frames over 16.67 ms 1 080 → 1 035; core 0
-  10.80; **static_min=32 by default**. On the card now: plan/options_G2.txt (static_min=16), against G1.
-  Still waiting: the draw bench c16f3f3c (core 1's per-draw split).
+  10.80; **static_min=32 by default**. G2 (static_min=16) not run, replaced by H.
+- **To install (2026-12-04, fifth)**: `build/vita_pkg/sr2_diag_enh.vpk` 19e09e77 (core 1 split by part in
+  the game itself: options.txt `c1split=N` times one list in N, bench.csv r_ds_* columns: our draw code,
+  batching, vitaGL state, vitaGL draw calls by client arrays / buffers, uploads, swap, jobs; read with
+  study/tools/vita_c1split.py). On the card with plan/options_H.txt (G1's + c1split=2). Run H answers « core
+  1: vitaGL or our code? » on every stretch, the podium included. The draw bench c16f3f3c stays optional.
+- `ux0:sr2.vpk` 8bd14e36 (2026-12-04, f40e0e1): the release, `--release --fast-inaccuracy` (strip_c2=1,
+  static_min=32 by default). The one before (ca0b59dc) in build/vita_pkg_keep/sr2_ca0b59dc.vpk.
 - **To install (2026-12-04)**: `build/vita_pkg/sr2_drawbench.vpk` c16f3f3c over the card's draw bench (2e7e2fab),
   and `traces/dcap_r4/card_drawbench3.txt` as `ux0:data/sr2/port/drawbench/drawbench.txt` (cap.bin and
   cap.bin.tex already there). Results: drawbench_out.txt, drawbench_frames.csv, sr2.log in the same folder.
-- `ux0:sr2.vpk` ca0b59dc: the release, fast-inaccuracy (commit a7c2ae1: vis_direct; vis_box, vis_occ and the
-  draw limit still in it, set off by options.txt). The one before: build/vita_pkg_keep/sr2_ca25abef.vpk.
 - `ux0:sr2_diag_enh.vpk` 1f284376 (af8d6f4; 2026-11-30 22:06): the analysis package, `--hotprobe --fast-inaccuracy
   --enhanced --bench` (copy: build/vita_pkg_keep/sr2_diag_enh_hp_1f284376.vpk), to run once on champ10_1 for race
   4's slow frames (TODO item 1; hotprobe.txt is appended to, hotframes.txt the frames over hp_dump_ms 30).

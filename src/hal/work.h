@@ -132,10 +132,23 @@ enum {
     WR_RUN_MADE,        /* runs put in GPU buffers */
     WR_RUN_MADE_NS,     /* their time (the arrays made, glGenBuffers, glBufferData) */
     WR_RUN_MISS,        /* merged runs of small frozen meshes not drawn from buffers (new or changed) */
+    /* core 1 split by part (platform/gl/gfx_gl.h SR2_DS_*; diagnostics bench builds, options.txt
+     * `c1split=N`: one list in N timed, 2026-12-04): exclusive ns, the clock reads taken off */
+    WR_DS_ON,           /* lists timed by part in this line (0: the r_ds_* below are 0) */
+    WR_DS_OUR,          /* src/dx6's draw_exec less the backend: freeze check, conversion, lighting, products */
+    WR_DS_BATCH,        /* the backend's batching: gfxgl_draw(_static), flush_held (held copies, sort, merge) */
+    WR_DS_STATE,        /* draw_now less its draw call: vitaGL's state, uniform and attribute calls */
+    WR_DS_CALL_CL,      /* vitaGL's draw call from client arrays (it copies the vertices) */
+    WR_DS_CALL_VB,      /* vitaGL's draw call from GPU buffers */
+    WR_DS_UPLOAD,       /* a frozen mesh's GPU buffers made */
+    WR_DS_SWAP,         /* the present's swap (vitaGL ends the scene; may wait for the GPU) */
+    WR_DS_JOB,          /* render-thread jobs less their draws */
+    WR_DS_CALLS,        /* vitaGL draw calls timed (client arrays and GPU buffers) */
     WR_COUNT
 };
 #define WR_NAMES "r_busy_ns,r_fz_ns,r_fz_cmp_bytes,r_fz_keep,r_fz_keep_ns,r_conv_verts,r_conv_kept_verts," \
-                 "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free,r_run_hits,r_run_made,r_run_made_ns,r_run_miss"
+                 "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free,r_run_hits,r_run_made,r_run_made_ns,r_run_miss," \
+                 "r_ds_on,r_ds_our,r_ds_batch,r_ds_state,r_ds_call_cl,r_ds_call_vb,r_ds_upload,r_ds_swap,r_ds_job,r_ds_calls"
 
 #ifdef SR2_WORK
 extern volatile uint32_t sr2_work_r[WR_COUNT];  /* platform/common/harness.c; the render thread's */

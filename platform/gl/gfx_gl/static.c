@@ -487,7 +487,7 @@ static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uin
         }
         const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
         WORK_R_T0(t_up);                        /* bench.csv's r_gpu_up* (work.h) */
-#ifdef SR2_DRAWBENCH
+#ifdef SR2_C1SPLIT
         const int ds_up = sr2_ds_push(SR2_DS_UPLOAD);
 #endif
         p_glGenBuffers(1, &b->vb);
@@ -501,7 +501,7 @@ static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uin
             p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), idx, GL_STATIC_DRAW);
             p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
         }
-#ifdef SR2_DRAWBENCH
+#ifdef SR2_C1SPLIT
         sr2_ds_pop(ds_up);
 #endif
         b->ver = ver;

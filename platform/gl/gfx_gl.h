@@ -31,17 +31,23 @@ void gfxgl_prewarm(void);
  * removes the marker, so that the next start makes them all again. */
 int gfxgl_compile_all(void (*progress)(int done, int total));
 
-/* The draw bench's split of core 1's draws (c1split=2, study/vita_drawbench; SR2_DRAWBENCH builds
- * only): exclusive time by part, kept by a stack of nested regions (gfx_thread.c). Each region costs
- * two clock reads, counted in sr2_gfx_ds_n. */
+/* The split of core 1's draws: exclusive time by part, kept by a stack of nested regions (gfx_thread.c).
+ * Each region costs two clock reads, counted in sr2_gfx_ds_n. In the draw bench (SR2_DRAWBENCH,
+ * c1split=2, study/vita_drawbench) and in the diagnostics bench builds (SR2_PROF and SR2_WORK:
+ * options.txt `c1split=N` times one list in N, bench.csv's r_ds_* columns; 2026-12-04). */
+#if defined(SR2_DRAWBENCH) || (defined(SR2_PROF) && defined(SR2_WORK))
+#define SR2_C1SPLIT 1
+#endif
 enum { SR2_DS_OUR,      /* src/dx6's draw_exec less what it hands the backend: freeze, conversion, state */
        SR2_DS_BATCH,    /* the backend's batching: gfxgl_draw(_static), flush_held (held copies, sort, merge) */
        SR2_DS_STATE,    /* draw_now less its draw call: vitaGL's state, uniforms and attribute calls */
        SR2_DS_CALL_CL,  /* the draw call from client arrays (vitaGL copies the vertices inside it) */
        SR2_DS_CALL_VB,  /* the draw call from GPU buffers (static_vbo, the course's arena) */
        SR2_DS_UPLOAD,   /* a frozen mesh's buffers made (gfxgl_draw_static's upload) */
+       SR2_DS_SWAP,     /* the present's swap (vitaGL's vglSwapBuffers: ends the scene, may wait for the GPU) */
+       SR2_DS_JOB,      /* a render-thread job (OP_JOB: the course's nodes, the lighting...) less its draws */
        SR2_DS_N };
-#ifdef SR2_DRAWBENCH
+#ifdef SR2_C1SPLIT
 extern volatile uint64_t sr2_gfx_ds_ns[SR2_DS_N], sr2_gfx_ds_n[SR2_DS_N], sr2_gfx_ds_v[SR2_DS_N];
 int sr2_ds_push(int part);      /* 1 when the region is timed (pass its result to sr2_ds_pop) */
 void sr2_ds_pop(int pushed);

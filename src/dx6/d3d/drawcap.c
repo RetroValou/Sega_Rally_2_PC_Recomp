@@ -773,7 +773,7 @@ extern volatile uint64_t sr2_gfx_op_ns[12], sr2_gfx_op_n[12];
 extern volatile uintptr_t sr2_gfx_job_fn[SR2_GFX_JOBFN];
 extern volatile uint64_t sr2_gfx_job_ns[SR2_GFX_JOBFN], sr2_gfx_job_n[SR2_GFX_JOBFN];
 #define DB_DS_N 6                               /* platform/gl/gfx_gl.h SR2_DS_N: core 1's draws by part (c1split=2) */
-extern volatile uint64_t sr2_gfx_ds_ns[DB_DS_N], sr2_gfx_ds_n[DB_DS_N], sr2_gfx_ds_v[DB_DS_N];
+extern volatile uint64_t sr2_gfx_ds_ns[], sr2_gfx_ds_n[], sr2_gfx_ds_v[];   /* SR2_DS_N of them; the first DB_DS_N reported */
 /* a render-thread job's function by name (c1split's report) */
 static const char *db_job_name(uintptr_t fn)
 {

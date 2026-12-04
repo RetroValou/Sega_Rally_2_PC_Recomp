@@ -1038,7 +1038,7 @@ void gfxgl_present(void)
     last_3d = frame_3d, frame_3d = 0, frame_mode = 0;   /* the next frame decides again */
     if (on_display) {                           /* drawn on the display: shown as it is */
         PROF_BEGIN(t_swap0);
-        gl_host_swap();
+        SR2_DS_WRAP(SR2_DS_SWAP, gl_host_swap());
         PROF_END(PROF_B_SWAP, t_swap0);
         int ww = (int)tw, wh = (int)th;         /* the next frame's bars black (the game clears its own part) */
         gl_host_size(&ww, &wh);
@@ -1081,6 +1081,6 @@ void gfxgl_present(void)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     PROF_END(PROF_B_BLIT, t_blit);
     PROF_BEGIN(t_swap);
-    gl_host_swap();
+    SR2_DS_WRAP(SR2_DS_SWAP, gl_host_swap());
     PROF_END(PROF_B_SWAP, t_swap);
 }

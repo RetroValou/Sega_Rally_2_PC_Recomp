@@ -34,15 +34,17 @@ volatile uint64_t sr2_gfx_op_ns[12], sr2_gfx_op_n[12];   /* by op (gfx_thread.c'
 #define SR2_GFX_JOBFN 16
 volatile uintptr_t sr2_gfx_job_fn[SR2_GFX_JOBFN];       /* OP_JOB's functions, their time and count */
 volatile uint64_t sr2_gfx_job_ns[SR2_GFX_JOBFN], sr2_gfx_job_n[SR2_GFX_JOBFN];
-#ifdef SR2_DRAWBENCH
+#ifdef SR2_C1SPLIT
 /* c1split=2 (sr2_gfx_busy_on 3): core 1's draws split by part (gfx_gl.h SR2_DS_*), each part's
- * exclusive time: a region's clock runs until a nested one starts, and again after it ends */
+ * exclusive time: a region's clock runs until a nested one starts, and again after it ends.
+ * In the diagnostics bench builds ds_list_on says the list being carried out is timed. */
 volatile uint64_t sr2_gfx_ds_ns[SR2_DS_N], sr2_gfx_ds_n[SR2_DS_N], sr2_gfx_ds_v[SR2_DS_N];
 static uint64_t ds_t[8];
 static int ds_part[8], ds_d;
+static int ds_list_on;
 int sr2_ds_push(int part)
 {
-    if (sr2_gfx_busy_on != 3 || ds_d >= 8)
+    if ((sr2_gfx_busy_on != 3 && !ds_list_on) || ds_d >= 8)
         return 0;
     const uint64_t now = hal_bench_ns();
     if (ds_d)
@@ -245,7 +247,7 @@ static void carry_out_op(const uint32_t *h, const uint8_t *d)
         case OP_JOB: {
             void (*fn)(const void *);
             memcpy(&fn, d, sizeof fn);
-            fn(d + 8);
+            SR2_DS_WRAP(SR2_DS_JOB, fn(d + 8));
             break;
         }
         }
@@ -256,6 +258,47 @@ uintptr_t sr2_gfx_carry_out_addr(void)
 {
     return (uintptr_t)carry_out;
 }
+
+#if defined(SR2_PROF) && defined(SR2_WORK)
+/* options.txt `c1split=N` (0 off, the default): one list in N carried out with core 1's draws timed by
+ * part (gfx_gl.h SR2_DS_*), written as bench.csv's r_ds_* columns (work.h); each region's two clock
+ * reads taken off its part (their cost measured once) */
+static int ds_every = -1;
+static unsigned ds_lists;
+static uint32_t ds_clk_ns;
+static uint64_t ds_seen_ns[SR2_DS_N], ds_seen_n[SR2_DS_N];
+static void ds_list_begin(void)
+{
+    if (ds_every < 0) {
+        ds_every = hal_option("c1split", 0);
+        if (ds_every < 0)
+            ds_every = 0;
+        if (ds_every) {
+            const uint64_t t0 = hal_bench_ns();
+            for (int i = 0; i < 2000; i++)
+                (void)hal_bench_ns();
+            ds_clk_ns = (uint32_t)((hal_bench_ns() - t0) / 2001);
+            fprintf(stderr, "[gfx] c1split: one list in %d timed by part (bench.csv r_ds_*); a clock read %u ns\n", ds_every,
+                    ds_clk_ns);
+        }
+    }
+    ds_list_on = ds_every && ds_lists++ % (unsigned)ds_every == 0;
+}
+static void ds_list_end(void)
+{
+    if (!ds_list_on)
+        return;
+    ds_list_on = 0;
+    WORK_R_ADD(WR_DS_ON, 1);
+    for (int i = 0; i < SR2_DS_N; i++) {
+        const uint64_t ns = sr2_gfx_ds_ns[i] - ds_seen_ns[i], n = sr2_gfx_ds_n[i] - ds_seen_n[i], clk = 2 * n * ds_clk_ns;
+        ds_seen_ns[i] = sr2_gfx_ds_ns[i], ds_seen_n[i] = sr2_gfx_ds_n[i];
+        WORK_R_ADD(WR_DS_OUR + i, ns > clk ? ns - clk : 0);
+        if (i == SR2_DS_CALL_CL || i == SR2_DS_CALL_VB)
+            WORK_R_ADD(WR_DS_CALLS, n);
+    }
+}
+#endif
 
 static void *render_thread(void *arg)
 {
@@ -270,6 +313,9 @@ static void *render_thread(void *arg)
         handed = -1, drawing = 1;
         pthread_mutex_unlock(&lock);
         PROF_BEGIN(t_busy);
+#if defined(SR2_PROF) && defined(SR2_WORK)
+        ds_list_begin();                        /* c1split: this list timed by part, or not */
+#endif
         WORK_R_T0(t_rbusy);                     /* bench.csv's r_busy_ns (work.h) */
         const uint64_t tb0 = sr2_gfx_busy_on ? hal_bench_ns() : 0;
         carry_out(&lists[k]);
@@ -283,6 +329,9 @@ static void *render_thread(void *arg)
                 sr2_gfx_op_ns[10] += t - te0, sr2_gfx_op_n[10]++;
         }
         WORK_R_NS(WR_BUSY_NS, t_rbusy);
+#if defined(SR2_PROF) && defined(SR2_WORK)
+        ds_list_end();
+#endif
         PROF_END(PROF_B_BUSY, t_busy);
         doing_op = -1;
         lists_done++;

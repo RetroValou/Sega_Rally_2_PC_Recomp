@@ -922,14 +922,14 @@ static void draw_run(const void *data)
 }
 
 static void draw_exec_body(const draw_job *j, const uint8_t *const payload);
-#ifdef SR2_DRAWBENCH
+#if defined(SR2_DRAWBENCH) || (defined(SR2_PROF) && defined(SR2_WORK))
 int sr2_ds_push(int part);                      /* platform/gl/gfx_thread.c: the bench's split of core 1's draws */
 void sr2_ds_pop(int pushed);
 #endif
 /* a draw carried out on the render thread (draw_run's, and the course's job: d3d/skip.c course_run) */
 static void draw_exec(const draw_job *j, const uint8_t *const payload)
 {
-#ifdef SR2_DRAWBENCH
+#if defined(SR2_DRAWBENCH) || (defined(SR2_PROF) && defined(SR2_WORK))
     const int ds = sr2_ds_push(0);              /* gfx_gl.h SR2_DS_OUR: our part, less what the backend does */
     draw_exec_body(j, payload);
     sr2_ds_pop(ds);
