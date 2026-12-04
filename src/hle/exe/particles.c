@@ -97,11 +97,250 @@ static void strip_replay(const strip_x87 *r, const strip_consts *k, const strip_
  * and vertex counts at [[this + 0x2c] + 0x10] and + 0xc. Every stack slot, register, xmm, flag and
  * x87 slot as the lifted code leaves them: the device's methods natively (dev_call), 0x46b880
  * inline, the nodes' x87 arithmetic by the kernel with the last node's pushes and pops replayed. */
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+/* `strip_c2` (fast builds, 1 by default; 2026-12-04, particles.md « The strips on core 2 »): the
+ * draw pass of the particles (exe 0x424fd0, lifted) calls this routine for each block's candidate
+ * heads in a fixed order. At the pass's first call the whole sequence is posted to the auxiliary
+ * worker (core 2 on the PS Vita): the same candidates, the same nodes, the same kernel, the 3D
+ * device's +0xe8 and +0xf8 (MGameGL 0x1000fa80, 0x10003da0/0x10003bf0) from a snapshot of their
+ * matrix and planes, the clamp and damping written to the nodes as the routine writes them. Core 0
+ * then only takes each call's result in order: the vertices copied into the pass's buffer, the
+ * counts, eax. What it no longer leaves (the frame's slots below esp, the x87 slots below the
+ * top, xmm0-2, ebx-edi's scratch values inside) its caller does not read: 0x424fd0 tests eax and
+ * reads its own frame. Same bits as the lifted code by construction; checked by the traces (each
+ * call's head, its flag [0x4d6498] and the device state compared with the job's: a difference
+ * stops the option, said on stderr). */
+#define SC_CALLS 96                             /* calls a pass the job prepares (more: core 0's own path) */
+#define SC_VERTS 210                            /* 40 nodes of five vertices, and the extra slice */
+typedef struct {
+    uint32_t head, flag, eax, nv;
+    uint32_t v[SC_VERTS][3];
+} stc_rec;
+static struct {
+    uint32_t self, five, ncalls;                /* the pass: the object, [0x4b1dd0], the calls prepared */
+    strip_consts k;
+    sprite_snap s;                              /* top, z_near, z_far, side_k, plane only */
+    float top[16];
+    uint32_t next;                              /* core 0: the next call to take */
+    int active;
+    volatile uint32_t made;                     /* core 2: calls made (release) */
+    volatile int busy;
+    stc_rec r[SC_CALLS];
+} stc;
+static unsigned long stc_passes, stc_taken, stc_waits, stc_own, stc_bad;
+
+static int stc_on(void)
+{
+    static int v = -1;
+    if (v < 0) {
+        v = hal_option("strip_c2", 1) != 0;
+        if (v)
+            fprintf(stderr, "[hle] exe 0x425170: the particles' strips built on the auxiliary worker (strip_c2)\n");
+    }
+    return v;
+}
+
+/* one call of the routine on (head, flag), its result in *o (nothing of the machine) */
+static void stc_build(stc_rec *o, uint32_t head, uint32_t flag)
+{
+    const uint32_t cnt = stc.five;
+    uint32_t esi = head, ebp = 0, nv = 0;
+    o->head = head, o->flag = flag;
+    for (uint32_t ebx = 0; ebx < 0x28u; ) {
+        if (MEM32(esi + 0x50) != 1)
+            break;
+        const strip_node *n = GUEST(strip_node, esi);
+        float va[4];
+        sp_transform(stc.top, n->position, va);
+        const int vis = sp_visible(&stc.s, va[0], va[1], va[2], va[3]);   /* 0x10003da0, 0x10003bf0 */
+        if (!vis && !flag)
+            break;
+        const strip_node_out no = strip_node_build(n, &stc.k, cnt == 5);
+        if (no.clamped) {
+            MEM32(esi + 0x20) = 0;
+            hle_put_f32(esi + 0x10, no.y);
+        } else if (no.damped)
+            hle_put_f32(esi + 0x20, no.velocity_y);
+        if (nv + cnt > SC_VERTS - 5)
+            break;                              /* (not reached: 40 nodes of five) */
+        o->v[nv][0] = MEM32(esi + 0xC);
+        memcpy(&o->v[nv][1], &no.v[0].y, 4);
+        o->v[nv][2] = MEM32(esi + 0x14);
+        nv++;
+        if (cnt == 5)
+            for (int v = 1; v <= 2; v++, nv++)
+                memcpy(o->v[nv], &no.v[v], 12);
+        for (int v = 0; v < 2; v++, nv++)
+            memcpy(o->v[nv], &no.v[no.count - 2 + v], 12);
+        esi = MEM32(esi + 8);
+        ebp += cnt;
+        ebx++;
+    }
+    uint32_t eax = 0;
+    if (ebp > cnt + cnt) {                      /* one more slice at the node that ended the list */
+        const uint32_t c = nv - cnt, pr = c - cnt;
+        float zc, zp;
+        memcpy(&zc, &o->v[c][2], 4), memcpy(&zp, &o->v[pr][2], 4);
+        double st;
+        if (!flag)
+            st = (double)zc - ((double)zp - (double)zc);
+        else
+            st = ((double)zc - (double)zp) + (double)zp;
+        const float z = (float)st;
+        for (uint32_t i = 0; i < cnt; i++, nv++) {
+            o->v[nv][0] = MEM32(esi + 0xC), o->v[nv][1] = MEM32(esi + 0x2C);
+            memcpy(&o->v[nv][2], &z, 4);
+        }
+        ebp += cnt;
+        eax = cnt == 3 ? ebp * 4 - 0xC : ((ebp - 5) / 5) * 24u;
+    }
+    o->eax = eax, o->nv = nv;
+}
+
+/* core 2: the pass of 0x424fd0, its candidates in its order (each block's nodes whose state is 1
+ * and whose +0 is 0, until one gives a non-zero eax) */
+static void stc_run(void *unused)
+{
+    (void)unused;
+    uint32_t m = 0;
+    for (uint32_t b = 0; b < 20 && m < SC_CALLS; b++) {
+        const uint32_t blk = MEM32(stc.self + 0x440 + 4 * b);
+        if (!blk)
+            continue;
+        for (uint32_t j = 0; j < 40 && m < SC_CALLS; j++) {
+            const uint32_t node = blk + 0x54 * j;
+            if (MEM32(node + 0x50) != 1 || MEM32(node))
+                continue;
+            stc_build(&stc.r[m], node, b < 2);
+            __atomic_store_n(&stc.made, ++m, __ATOMIC_RELEASE);
+            if (stc.r[m - 1].eax)
+                break;
+        }
+    }
+    stc.ncalls = m;
+    __atomic_store_n(&stc.busy, 0, __ATOMIC_RELEASE);
+}
+
+static void stc_join(void)
+{
+    while (__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))
+        __asm__ __volatile__("" ::: "memory");
+    stc.active = 0;
+}
+
+/* the device state the job's snapshot holds, read from the guest */
+static int stc_snap(uint32_t glb, float top[16], sprite_snap *s)
+{
+    memcpy(top, (const void *)ADDR(MEM32(glb + 0x12C68u)), 64);
+    s->z_near = hle_f32(glb + 0x128E0u), s->z_far = hle_f32(glb + 0x128E4u), s->side_k = hle_f32(glb + 0x12940u);
+    static const uint32_t pl[4] = {0x1289Cu, 0x128A0u, 0x12898u, 0x12894u};
+    for (int k = 0; k < 4; k++) {
+        const uint32_t p = MEM32(glb + pl[k]);
+        s->plane[k][0] = hle_f32(p), s->plane[k][1] = hle_f32(p + 4);
+    }
+    return 1;
+}
+
+static void stc_stop(const char *why)
+{
+    stc_bad++;
+    fprintf(stderr, "[hle] strip_c2: %s; the option is stopped\n", why);
+}
+
+/* 1 done (the call's result taken), 0 the routine's own path */
+static int stc_try(uint32_t sp, uint32_t self, uint32_t head)
+{
+    static int off;
+    if (off || !stc_on())
+        return 0;
+    const uint32_t vt = MEM32(MEM32(0x50B114u)), glb = MEM32(vt + 0xE8) - 0xFA80u;
+    if (MEM32(vt + 0xF8) != glb + 0x3DA0u || d3d_sections_test)
+        return 0;
+    if (stc.active && !__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE) && stc.next >= stc.made)
+        stc.active = 0;                          /* the last pass's calls all taken */
+    if (!stc.active) {
+        /* a pass starts only at its first candidate */
+        uint32_t first = 0;
+        for (uint32_t b = 0; b < 20 && !first; b++) {
+            const uint32_t blk = MEM32(self + 0x440 + 4 * b);
+            if (blk)
+                for (uint32_t j = 0; j < 40; j++)
+                    if (MEM32(blk + 0x54 * j + 0x50) == 1 && !MEM32(blk + 0x54 * j)) {
+                        first = blk + 0x54 * j;
+                        break;
+                    }
+        }
+        if (first != head)
+            return stc_own++, 0;
+        stc.self = self, stc.five = MEM32(0x4B1DD0u);
+        if (stc.five != 3 && stc.five != 5)
+            return stc_own++, 0;
+        stc.k = (strip_consts){hle_f32(0x49533Cu), hle_f32(0x4953B0u), hle_f32(0x4B1E70u), hle_f32(0x49ACECu),
+                              hle_f32(0x49B4F8u), 0x5BA000u};
+        stc_snap(glb, stc.top, &stc.s);
+        stc.next = 0, stc.ncalls = SC_CALLS + 1, stc.made = 0, stc.active = 1, stc.busy = 1;
+        stc_passes++;
+        if (!(stc_passes & (stc_passes - 1)))
+            fprintf(stderr, "[hle] strip_c2: %lu passes, %lu calls taken, %lu waited for, %lu on core 0\n",
+                    stc_passes, stc_taken, stc_waits, stc_own);
+        if (hal_aux_post(stc_run, NULL) != 0)
+            stc_run(NULL);
+    }
+    const uint32_t i = stc.next;
+    if (__atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) <= i) {
+        stc_waits++;
+        while (__atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) <= i && __atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))
+            __asm__ __volatile__("" ::: "memory");
+        if (__atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) <= i) {   /* past the calls prepared */
+            stc_join();
+            return stc_own++, 0;
+        }
+    }
+    const stc_rec *o = &stc.r[i];
+    if (self != stc.self || o->head != head || o->flag != MEM32(0x4D6498u)) {
+        stc_join(), off = 1;
+        stc_stop("a call differs from the job's");
+        return 0;
+    }
+    {
+        float top[16];
+        sprite_snap s;
+        stc_snap(glb, top, &s);
+        if (memcmp(top, stc.top, 64) || memcmp(&s.z_near, &stc.s.z_near, 4) || memcmp(&s.z_far, &stc.s.z_far, 4) ||
+            memcmp(&s.side_k, &stc.s.side_k, 4) || memcmp(s.plane, stc.s.plane, sizeof s.plane)) {
+            stc_join(), off = 1;
+            stc_stop("the 3D device's state changed during the pass");
+            return 0;
+        }
+    }
+    stc.next = i + 1;
+    stc_taken++;
+    MEM32(MEM32(self + 0x24)) = MEM32(head + 0x48);
+    uint32_t edi = MEM32(self + 0x20);
+    for (uint32_t v = 0; v < o->nv; v++, edi += 0x20)
+        MEM32(edi) = o->v[v][0], MEM32(edi + 4) = o->v[v][1], MEM32(edi + 8) = o->v[v][2];
+    const uint32_t list = MEM32(self + 0x2C);
+    MEM32(list + 0x10) = o->eax;
+    MEM32(list + 0xC) = o->nv;
+    if (stc.next >= __atomic_load_n(&stc.made, __ATOMIC_ACQUIRE) && !__atomic_load_n(&stc.busy, __ATOMIC_ACQUIRE))
+        stc.active = 0;                          /* the pass's last call taken */
+    g_eax = o->eax, g_ecx = list, g_edx = list;
+    const uint32_t E = sp - 0x58;
+    g_flag_k = FK_ADD, g_flag_a = E + 0x10, g_flag_b = 0x48, g_flag_cf = (uint32_t)(E + 0x10 + 0x48u < E + 0x10);
+    g_esp = sp + 8;
+    return 1;
+}
+#endif
+
 static int hle_425170(void)
 {
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    if (stc_try(sp, g_ecx, MEM32(sp + 4)))
+        return 1;
+#endif
     const uint32_t self = g_ecx, ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi;
     const uint32_t E = sp - 0x58;               /* esp after sub esp, 0x48 and the four pushes */
     MEM32(sp - 0x4C) = ebx0, MEM32(sp - 0x50) = ebp0, MEM32(sp - 0x54) = esi0, MEM32(sp - 0x58) = edi0;
@@ -277,6 +516,10 @@ static int hle_424e90(void)
     const uint32_t E = g_esp;
     if (MEM32(E) != RECOMP_RETADDR)
         return 0;
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    if (stc.active)                              /* strip_c2: the last pass's job finished */
+        stc_join();
+#endif
     const uint32_t S = E - 0x18;                /* esp in the body: 8 bytes of locals, 4 registers */
     MEM32(E - 0xC) = g_ebx, MEM32(E - 0x10) = g_ebp, MEM32(E - 0x14) = g_esi, MEM32(E - 0x18) = g_edi;
     const uint32_t slots = g_ecx + 0x440u;
@@ -292,8 +535,22 @@ static int hle_424e90(void)
     const particle_consts k = {hle_f32(0x4953B0u), hle_f32(0x495684u), hle_f32(0x4953B0u), hle_f32(0x49B4B4u),
                                hle_f32(0x495680u), hle_f32(0x4B1E5Cu), hle_f32(0x49B4B0u), alpha_scale};
     const int race_flag = (MEM8(MEM32(0x50B108u) + 0x44) & 0x80) != 0;
-    const particles_last L = particles_update(GUEST_W(guest_u32, slots), &k, race_flag,
-                                              GUEST_W(guest_u32, 0x4CDC20u));    /* the kernel */
+    guest_u32 *rng = GUEST_W(guest_u32, 0x4CDC20u);
+#if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
+    {   /* `fx_rng` (fast builds, 2026-12-04; particles.md « Their own generator »): the shake drawn
+           from the particles' own generator, so the game's at 0x4cdc20 no longer depends on them */
+        static int own = -1;
+        static uint32_t fx_state = 0x1B873593u;
+        if (own < 0) {
+            own = hal_option("fx_rng", 1) != 0;
+            if (own)
+                fprintf(stderr, "[hle] exe 0x424e90: the particles draw from their own generator (fx_rng)\n");
+        }
+        if (own)
+            rng = (guest_u32 *)&fx_state;
+    }
+#endif
+    const particles_last L = particles_update(GUEST_W(guest_u32, slots), &k, race_flag, rng);   /* the kernel */
     if (L.any) {
         MEM32(0x5085DCu) = L.random_bits;
         hle_put_f32(E - 8, L.size);

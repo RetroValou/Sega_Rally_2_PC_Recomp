@@ -95,6 +95,31 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   adds ~1.5 % to draw_run; there the draw call is ~70 % of core 1's draws. Package
   build/vita_pkg/sr2_drawbench.vpk c16f3f3c (the 64-bit clock too) with the plan
   traces/dcap_r4/card_drawbench3.txt, for the owner to run.
+- **2026-12-04, folding and the effects on core 2** (owner: « fini toutes ces tâches », no
+  staggered updates for now; performance-facts §4z21):
+  - Edges probe (traces/ed2_champ10_1): ~560 calls a frame from native routines into lifted code,
+    0.58 ms of callees on the console. Folded:
+    - 22 trivial exe functions (`triv_exe`, docs/game/hle/exe/trivial.md);
+    - the sort 0x47b810 into 0x47b610;
+    - MGInput's source loop (0x10008630) and the patcher's other codes (0x100056c0). Before, nearly
+      all of these calls were declined. The check now gives 0 declined and 0 differ (SALU 962 470 +
+      1 925 021 calls).
+  - `strip_c2` (particles.md): the particles' strips built on core 2 for the whole pass, core 0
+    takes each result. Exact by construction: with fx_rng=0, arcade, SALU and champ10_1 traces and
+    shots are identical to gc0 (traces/vb_*, 0 calls left on core 0).
+  - `fx_rng`: the particles' own generator. The RNG parts from the target at step ~1600 (arcade 1605,
+    champ10_1 1624, SALU 2053). Gate 1 24/24, the same last frames (traces/vc_*). With fx_rng,
+    `f8_force=1` leaves the trace identical (traces/vd_arcade), so the particles' state no longer
+    reaches the logic.
+  - All folds with fx_rng=0 strip_c2=0: probe, menus, arcade, arcade_v2, SALU and champ10_1 traces and
+    shots identical to gc0 (traces/va_*).
+  - **Found wrong on the way**: 0x41f050 was first folded as `eax = i`; it is in fact
+    `[ecx + 4 i + 0x280]`. Its caller 0x449db0 is trace-only in the check, so only the shots showed it
+    (the tyre marks in the snow).
+  - Options for runs go through `run.py --env SR2_OPT_X=v`. The shell's environment does not reach
+    the game (run.py fixes it), so a first independence run with SR2_OPT_F8_FORCE in the shell tested
+    nothing.
+  - Console gain: TODO 1.e.
 - **Closed by the owner (2026-12-04)**: the popping at 500 %, draw_far's whole-course value and the sky's
   pops (resolved); the release crash and question #30 (not seen again). Their text: study/findings.md
   « Finished TODO items (2026-12-04) ».

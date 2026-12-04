@@ -3,6 +3,19 @@
  * compiled alone (src/hle/README.md « Files »). */
 #include "../../game/sprites.c"   /* the kernel (readable layer) */
 
+/* outside the native draw's block: secwalk.c's sw_scan and course.c use it in every build */
+static uint32_t sp_gl_base(void)                 /* MGameGL's base from the device's methods, 0 when they are others */
+{
+    const uint32_t vt = MEM32(MEM32(G_MGAMEGL_DEVICE));
+    const uint32_t b = MEM32(vt + 0xE8) - 0xFA80u;
+    static const uint32_t m[][2] = {{0xF8, 0x3DA0}, {0x78, 0x3A80}, {0x44, 0x3970}, {0x40, 0x3990},
+                                    {0x90, 0xF1D0}, {0x88, 0xF160}, {0x98, 0xF250}};
+    for (unsigned k = 0; k < sizeof m / sizeof m[0]; k++)
+        if (MEM32(vt + m[k][0]) != b + m[k][1])
+            return 0;
+    return b;
+}
+
 #ifdef SR2_NATIVE_SPRITES
 /* The native draw (fast builds, docs/design.md D14; option `native_sprites`, on by default): the
  * items culled here on the game's thread (sprite_cull), their vertices made where the draw runs
@@ -33,17 +46,6 @@ static float sp_rcp(float x)
     return sse_rcpf(x);
 }
 
-static uint32_t sp_gl_base(void)                 /* MGameGL's base from the device's methods, 0 when they are others */
-{
-    const uint32_t vt = MEM32(MEM32(G_MGAMEGL_DEVICE));
-    const uint32_t b = MEM32(vt + 0xE8) - 0xFA80u;
-    static const uint32_t m[][2] = {{0xF8, 0x3DA0}, {0x78, 0x3A80}, {0x44, 0x3970}, {0x40, 0x3990},
-                                    {0x90, 0xF1D0}, {0x88, 0xF160}, {0x98, 0xF250}};
-    for (unsigned k = 0; k < sizeof m / sizeof m[0]; k++)
-        if (MEM32(vt + m[k][0]) != b + m[k][1])
-            return 0;
-    return b;
-}
 
 static int sp_fill(sprite_snap *s, uint32_t glb, uint32_t obj, uint32_t index, uint32_t planes)
 {

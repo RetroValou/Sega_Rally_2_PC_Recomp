@@ -2057,3 +2057,53 @@ per-draw cost and core 1's), not the game's step: §4z19's « game step ~6 ms »
 harness); the native ones: d3d_draw 8.6 %, then ~1 % each (0x46cfc0 1.9, 0x45d4a0 1.5, 0x10003e30 1.3,
 0x1000db40 1.3, 0x479040 1.3, 0x454cf0 1.2, 0x45a310 1.2, 0x4547b0 1.1, 0x10003da0 1.0). The lever left in
 race 4 is the number of « other » draws, then d3d_draw's per-draw cost (TODO item 1).
+
+## 4z21. Folding and the particles' strips on core 2 (2026-12-04) ✅ PC / ❓ console
+
+**Where the Game HLE routines still call lifted code** ✅. The edges probe
+(`scripts/build_hotprobe.py --fast --edges`, traces/ed2_champ10_1, trace identical to gc0) gives
+~560 calls a frame from native routines into lifted code, 0.584 ms a frame of callee time on
+the console (run145's own times, windows 1-54). By caller:
+
+| caller | ms a frame |
+|---|--:|
+| car_wheel_effects 0x449db0 | 0.082 |
+| ground_contact 0x479040 | 0.067 |
+| race_frame_draw 0x418b00 | 0.067 |
+| MGInput 0x100056c0 (its declines) | 0.064 |
+| scene_second_pass 0x47b610 | 0.060 |
+| car_draw_lod 0x44c430 | 0.041 |
+| objects_step 0x47af90 | 0.039 |
+
+The ceiling is small. Folding saves the ~20 ns entry cost of each call (§4h), plus the lifted
+body's own cost where a fold replaces it with C.
+
+**What was folded** (docs/game/hle/exe/trivial.md):
+- 22 trivial exe functions (~150 calls a frame) in `nat_at`/`call_atn`;
+- the sort 0x47b810 inside 0x47b610;
+- MGInput's source loop (0x10008630) and the patcher's other codes (0x100056c0), ~80 calls a
+  frame that were all declined before.
+
+**Bug found on the way**: 0x41f050 was first written as `eax = i`. It is in fact
+`[ecx + 4 i + 0x280]`. The check could not see it, because its caller 0x449db0 is trace-only in
+the check build. The shots of the fast build showed it: the tyre marks in the snow differed while
+the trace was identical (traces/tf_champ10_1 s15000). Lesson: a fold called from a trace-only
+routine is proven only by the shots.
+
+**The effects on core 2: what they weigh** ✅ (run145, race 4, incl ms a frame):
+
+| stretch | strip_build own | particle pass 0x424fd0 incl | car_wheel_effects incl | weather incl |
+|---|--:|--:|--:|--:|
+| steps 18000-18700 | 0.230 | 0.629 | 0.348 | 0.332 |
+| steps 20400-21100 | 0.103 | 0.385 | 0.298 | 0.368 |
+| steps 6474-11405 | 0.009 | 0.036 | 0.226 | 0.067 |
+
+- The weather was already on core 2 (`wx_c2`).
+- car_wheel_effects calls the lifted methods of the cars: it cannot move.
+- particles_update weighs 0.04 ms.
+- The part that moves is strip_build, as `strip_c2` (particles.md): it is heavy only in the
+  particle-heavy stretches, which are the slow frames.
+- `fx_rng` (the particles' own generator) is the prerequisite for moving the particles' state
+  work later.
+
+Gain: console ❓ (plan in TODO.md 1.e).

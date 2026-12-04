@@ -32,6 +32,20 @@ return slots and, for a stick, its value pushed; the flags of `xor eax, eax`.
 The shim answers the same cases and declines the others before writing anything, so the lifted
 code runs them (with its jump to the game's query).
 
+**The other codes, folded (2026-12-04)** ✅ (read on the patched module's lifted code; the check is
+pending, see trivial.md). Before this change these ~80 calls a frame were all declined, so the
+patch's lifted code ran each time. The shim now writes the patch's frame as the patch leaves it:
+ebx, esi and edi pushed; the calls' return slot at sp − 0x10; the get-EIP call's pushed address,
+BASE + 0x18023, at sp − 0x14. Then:
+- **codes 0x400-0x4ff**: the patch answers from a byte table, the device's +0x308 when its type
+  byte +0x260 is 3 (otherwise there is no table). The value is 0x80 when there is a table, the flag
+  [B+0x1164] is clear and the code's byte (index code − 0x400) is non-zero; otherwise it is 0. The
+  range is 0x80. The registers and outputs are as for an XInput answer: eax 0, ecx = `value out`,
+  edx = the range, the flags of `xor eax, eax`.
+- **any other code**: the patch jumps to the game's query (the lifted MGInput 0x100056c9). Before
+  calling it, the shim sets eax = obj, ecx = obj's +0xc, edx = the jump's target BASE + 0x56c9, the
+  flags of `test ecx, ecx`, and esp back at the call.
+
 **Check** ✅ (2026-11-12): the test scenarios have no pad (as the oracle), so the patch's answering
 paths need one: `SR2_XINPUT_FUZZ=1` (src/dx6/xinput.c, a test only) makes pad 0 random at each
 XInputGetState (buttons, triggers, sticks with their extremes). GAMEHLE=check arcade with it:

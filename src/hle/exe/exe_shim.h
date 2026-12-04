@@ -103,10 +103,119 @@ void sr2_hle_stat(const char *module, uint32_t va)
 }
 #endif
 
+static inline void flags_cmp(uint32_t a, uint32_t b);
+static void ftol_at(uint32_t sp);              /* crt.c: the library's __ftol */
+
+/* The exe's trivial functions, folded into every native caller (2026-12-04, performance-facts
+ * §4z21; docs/game/hle/exe/trivial.md): a few instructions each, no call, reached ~150 times a
+ * frame from Game HLE routines (traces/ed2_champ10_1). Each written as its lifted code leaves the
+ * machine: eax (ecx, edx where they change), the flags, the memory it writes, esp after its ret.
+ * Only for native callers (nat_at, call_atn): the lifted code still calls the lifted functions
+ * (a dispatch at their lifted entry would cost the lifted callers more than the body, §4h).
+ * R: esp at the call (the return slot); returns 1 with g_esp after the ret. */
+#define TRIV_EXE(va)                                                                                   \
+    ((va) == 0x456E10u || (va) == 0x455840u || (va) == 0x401380u || (va) == 0x43F990u ||               \
+     (va) == 0x47ED20u || (va) == 0x459FE0u || (va) == 0x459F00u || (va) == 0x483970u ||               \
+     (va) == 0x47D810u || (va) == 0x455850u || (va) == 0x41F050u || (va) == 0x455830u ||               \
+     (va) == 0x410DB0u || (va) == 0x410DA0u || (va) == 0x413970u || (va) == 0x413990u ||               \
+     (va) == 0x441FE0u || (va) == 0x485360u || (va) == 0x4139A0u || (va) == 0x41F060u ||               \
+     (va) == 0x486160u || (va) == 0x488630u)
+static inline int triv_exe(uint32_t R, uint32_t va)
+{
+    uint32_t pop = 0;
+    switch (va) {
+    case 0x455840u:                             /* [ecx+0x2c] & [0x4a1728] != 0 (neg; sbb; neg) */
+    case 0x456E10u: {                           /* its twin on [ecx+0x28] & [0x49d440] */
+        const uint32_t v = va == 0x455840u ? MEM32(g_ecx + 0x2c) & MEM32(0x4A1728u) : MEM32(g_ecx + 0x28) & MEM32(0x49D440u);
+        g_eax = v != 0;
+        flags_cmp(0, (uint32_t)-(int32_t)g_eax);   /* the last neg: 0 - (sbb's 0 or -1) */
+        break;
+    }
+    case 0x401380u:                             /* ret */
+    case 0x43F990u:
+        break;
+    case 0x47D810u:                             /* ret 4 */
+        pop = 4;
+        break;
+    case 0x47ED20u:                             /* xor eax, eax; ret */
+    case 0x459FE0u:
+        g_eax = 0;
+        hle_flags_test(0);
+        break;
+    case 0x459F00u:                             /* xor eax, eax; ret 0xc */
+    case 0x483970u:
+        g_eax = 0;
+        hle_flags_test(0);
+        pop = 0xc;
+        break;
+    case 0x455850u: {                           /* and [ecx+0x2c], 0xffff0000; ret */
+        const uint32_t v = MEM32(g_ecx + 0x2c) & 0xFFFF0000u;
+        hle_touch(g_ecx + 0x2c, 4);
+        MEM32(g_ecx + 0x2c) = v;
+        hle_flags_test(v);
+        break;
+    }
+    case 0x41F050u:                             /* eax = [ecx + 4 i + 0x280]; ret 4 */
+        g_eax = MEM32(g_ecx + MEM32(R + 4) * 4u + 0x280u);
+        pop = 4;
+        break;
+    case 0x455830u:                             /* eax = [[[0x4d64b8] + 0x10]], ecx = [[0x4d64b8] + 0x10] */
+        g_ecx = MEM32(MEM32(0x4D64B8u) + 0x10);
+        g_eax = MEM32(g_ecx);
+        break;
+    case 0x410DB0u:                             /* lea eax, [ecx + 0x10] */
+        g_eax = g_ecx + 0x10;
+        break;
+    case 0x410DA0u:                             /* lea eax, [ecx + 4] */
+        g_eax = g_ecx + 4;
+        break;
+    case 0x413970u:                             /* mov eax, [ecx + 0x270] */
+        g_eax = MEM32(g_ecx + 0x270);
+        break;
+    case 0x413990u:                             /* mov eax, [ecx + 0x278] */
+        g_eax = MEM32(g_ecx + 0x278);
+        break;
+    case 0x441FE0u:                             /* mov eax, 1 */
+        g_eax = 1;
+        break;
+    case 0x485360u:                             /* mov eax, [ecx + 0x64] */
+        g_eax = MEM32(g_ecx + 0x64);
+        break;
+    case 0x4139A0u:                             /* eax = [ecx + 52 i + 0x304], edx = 3 i; ret 4 */
+    case 0x41F060u: {                           /* the same at + 0x6e0 */
+        const uint32_t i = MEM32(R + 4);
+        g_edx = i * 3u;
+        g_eax = MEM32(g_ecx + (i + g_edx * 4u) * 4u + (va == 0x4139A0u ? 0x304u : 0x6E0u));
+        pop = 4;
+        break;
+    }
+    case 0x486160u: {                           /* the slot i (3 when i >= 3 or i < 0); a null slot: [ecx+0x14]; ret 4 */
+        int32_t i = (int32_t)MEM32(R + 4);
+        if (i >= 3 || i < 0)
+            i = 3;
+        g_eax = MEM32(g_ecx + (uint32_t)i * 4u + 0xc);
+        hle_flags_test(g_eax);
+        if (!g_eax)
+            g_eax = MEM32(g_ecx + 0x14);
+        pop = 4;
+        break;
+    }
+    case 0x488630u:                             /* __ftol (crt.c ftol_at: its frame below R, st0 popped) */
+        ftol_at(R);
+        break;
+    default:
+        return 0;
+    }
+    g_esp = R + 4 + pop;
+    return 1;
+}
+
 static inline int nat_at(uint32_t R, uint32_t va)
 {
     const uint32_t caller = g_cur_func;
     if (va - 0x400000u < 0x240000u) {             /* the exe's image */
+        if (triv_exe(R, va))
+            return 1;
         const uint32_t e = g_esp;
         g_esp = R;
         HLE_FROM_NATIVE(1);
@@ -136,7 +245,7 @@ static recomp_func_t icall_must(uint32_t va, uint32_t site);
  * declines or is left out (SR2_HLE_SKIP), the lifted function */
 static inline __attribute__((always_inline)) void call_atn(uint32_t sp, uint32_t va, recomp_func_t fn)
 {
-    if (SR2_HLE_LIST(va)) {
+    if (SR2_HLE_LIST(va) || TRIV_EXE(va)) {
         MEM32(sp - 4) = RECOMP_RETADDR;
         if (nat_at(sp - 4, va))
             return;

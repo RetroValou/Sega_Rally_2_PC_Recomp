@@ -47,7 +47,8 @@ static inline __attribute__((always_inline)) void wf_callva(wf_regs *r, uint32_t
     call_va(r->esp, va, isite);
     wf_in(r);
 }
-/* a method of the car (ecx the car, the vtable in `vt`: 0 eax, 1 edx), its arguments pushed */
+/* a method of the car (ecx the car, the vtable in `vt`: 0 eax, 1 edx), its arguments pushed; since
+ * 2026-12-04 through nat_at (a trivial getter or a Game HLE routine natively, else the lifted function) */
 static inline __attribute__((always_inline)) void wf_method(wf_regs *r, uint32_t slot, int vt, uint32_t site)
 {
     const uint32_t v = MEM32(r->esi);
@@ -56,7 +57,7 @@ static inline __attribute__((always_inline)) void wf_method(wf_regs *r, uint32_t
     else
         r->eax = v;
     r->ecx = r->esi;
-    wf_call(r, icall_must(MEM32(v + slot), site), site);
+    wf_callva(r, MEM32(v + slot), site, site);  /* natively when it can be (the car's trivial getters, triv_exe) */
 }
 /* a native vector helper called as the lifted code calls it: its return slot written, it returns
  * to the slot's address + 4 */
@@ -240,7 +241,10 @@ static int hle_449db0(void)
         wf_push(&r, 0);
         wf_method(&r, 0x44, 0, 0x44A0A0u);
         MEM32(r.esp + 0x5C) = 0;
-        wf_call(&r, sub_00455830, 0x44A0A9u);
+        RECOMP_CALL_SITE(0x44A0A9u);            /* 0x455830, trivial (exe_shim.h triv_exe) */
+        wf_out(&r);
+        call_atn(r.esp, 0x455830u, sub_00455830);
+        wf_in(&r);
         if (r.eax == 2) {
             wf_push(&r, 0);
             wf_method(&r, 0x44, 1, 0x44A0B6u);
@@ -267,7 +271,10 @@ static int hle_449db0(void)
                 r.ecx = MEM32(self + 0x1C);
                 wf_fld(hle_f(0x49BAC0u));
                 g_st[0] *= hle_f(r.ecx + 0x18);
-                wf_call(&r, sub_00488630, 0x44A169u);
+                RECOMP_CALL_SITE(0x44A169u);    /* __ftol natively (triv_exe) */
+                wf_out(&r);
+                call_atn(r.esp, 0x488630u, sub_00488630);
+                wf_in(&r);
             } else
                 r.eax = 0;
             r.edx = MEM32(self + 0x38) + r.eax;

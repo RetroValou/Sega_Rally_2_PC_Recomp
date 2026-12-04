@@ -49,6 +49,15 @@ fog stays the game's; the podium is left aside unless asked.
       traces/dcap_r4/card_drawbench3.txt to run on the console; then fewer state changes, more merged
       draws or a cheaper call, by what it shows.
    c. The ~1 % native routines in NEON or simplified, only where a batch of four exists.
+   d. **Owner's choices of 2026-12-04** (after the analysis of the four levers: core 2, folding, NEON,
+      approximation): the visual effects go to core 2 (item 2's 5: their own RNG, then their work off
+      core 0); the sprites' cull stays on core 0 for now; the folding of small functions into their
+      callers (the HLE routines' calls into lifted code and the HLE → HLE calls through the lifted
+      entry, performance-facts §4k) is next; the level of detail stays the game's.
+   e. **To measure on the console (2026-12-04)**: the folds (always on), `strip_c2` and `fx_rng`
+      (options.txt), in the champ10_1 bench, A/B: run A with `strip_c2=0` and `fx_rng=0`, then run B
+      with the defaults. Keep each option where it gains. The folds can only be measured against the
+      previous package (run144).
 1b. **The code layout regenerated** (platform/vita/layout, memory « Vita code layout »): the frames
    without a fade were +0.1 to +0.5 ms in run129-130 where nothing changed on core 0 (placement 🔶).
 2. **The plan of 2026-11-28 evening, what is left** (RNG changes accepted in fast builds; items 3, 6
@@ -56,7 +65,8 @@ fog stays the game's; the podium is left aside unless asked.
    - 4d. The lit course nodes in the native path (their lighting snapshot per node or per section;
      today a node with lamps in reach or a lit record goes the game's way).
    - 5. The visual effects' own RNG (particles, wheels, trails), then their work on core 2
-     (gain 🔶 0.3-0.6 ms). Snow and rain done (2026-11-30: exe 0x453d20's kernels on core 2, their own
+     (gain 🔶 0.3-0.6 ms). 2026-12-04: the particles' own RNG (`fx_rng`) and their strips on core 2
+     (`strip_c2`) done. The wheels' effects (0x449db0) call the cars' lifted methods and cannot move. Snow and rain done (2026-11-30: exe 0x453d20's kernels on core 2, their own
      RNG, `wx_c2`; docs/game/hle/exe/weather.md).
    - 8. The trails 0x425170: the nodes' test in NEON (0.1-0.2 ms).
 3. **The code simplified** (owner, 2026-11-28: fewer lines at equal performance), after the plan: the

@@ -36,11 +36,92 @@ static int32_t pad_shape(int32_t v)
  * at the release, else 0; +0x134 cleared. eax 0; ecx, edx as each path leaves
  * them; the four pushes in the frame. Declined: a division the CPU would
  * fault on (a zero divisor, or -2^31 / -1). */
+static int hle_56c0(void);                      /* xinput.c, included after this file */
+static inline void flags_cmp_8630(uint32_t a, uint32_t b)   /* cmp a, b */
+{
+    g_flag_k = FK_CMP, g_flag_a = a, g_flag_b = b, g_flag_cf = (uint32_t)(a < b);
+}
+
+/* the source's query method (+0x58) called from sp (its four arguments below sp, the return slot
+ * at sp - 4): sr2-patcher's query (MGInput 0x100056c0, this module) natively, as a direct call
+ * would reach it (not in the check builds, where each routine is checked alone: there, and when
+ * it declines or is another function, the lifted function) */
+static void pad_query(uint32_t sp, uint32_t va)
+{
+    MEM32(sp - 4) = RECOMP_RETADDR;
+    g_esp = sp - 4;
+    const uint32_t caller = g_cur_func;
+#ifndef SR2_GAME_HLE_CHECK
+    if (va - mod_base + mod_pref == 0x100056C0u && hle_56c0()) {
+        g_cur_func = caller;
+        return;
+    }
+#endif
+    recomp_func_t fn = 0;
+    RECOMP_RESOLVE(va, fn);
+    if (!fn) {
+        fprintf(stderr, "[hle] MGInput: the method at 0x%08x not found\n", va);
+        abort();                                /* the lifted code's call would fail as well */
+    }
+    fn();
+    g_cur_func = caller;
+}
+
+/* MGInput:0x10008630 with a source (2026-12-04, performance-facts §4z21: ~80 queries a frame, the
+ * routine declined there before): for each of the record's sources i (+0x138 of them), the
+ * source's +0x58 asked (src, the code +0x13c + 4 i, the value and the range written over the
+ * routine's own two argument slots); an answer (eax not negative) with a non-zero value: the
+ * first source's value and range kept in +0x12c and +0x130, and bit i set in +0x134. eax the
+ * last value (the first argument's slot); ecx and edx as the last source leaves them; the four
+ * pushes in the frame and the call's four arguments below them; the flags of the loop's last
+ * compare (of `test` when there is no source). */
+static int pad_8630_src(uint32_t sp)
+{
+    const uint32_t rec = MEM32(sp + 4), src = MEM32(sp + 8);
+    MEM32(sp - 4) = g_ebx, MEM32(sp - 8) = g_ebp, MEM32(sp - 0xC) = g_esi, MEM32(sp - 0x10) = g_edi;
+    const uint32_t ebx0 = g_ebx, ebp0 = g_ebp, esi0 = g_esi, edi0 = g_edi;
+    uint32_t n = MEM32(rec + 0x138);
+    if (!n)
+        hle_flags_test(0);
+    for (uint32_t i = 0; i < n; i++) {
+        const uint32_t vt = MEM32(src), code = MEM32(rec + 0x13C + 4 * i);
+        MEM32(sp - 0x14) = sp + 8;              /* range out: the source's slot */
+        MEM32(sp - 0x18) = sp + 4;              /* value out: the record's slot */
+        MEM32(sp - 0x1C) = code;
+        MEM32(sp - 0x20) = src;
+        g_eax = vt, g_ecx = code, g_edx = sp + 4;
+        g_ebx = src, g_ebp = 1, g_esi = rec, g_edi = i;
+        pad_query(sp - 0x20, MEM32(vt + 0x58));
+        g_ebx = src, g_ebp = 1, g_esi = rec, g_edi = i;   /* (callee-saved: as the callee leaves them) */
+        if ((int32_t)g_eax >= 0) {
+            const uint32_t value = MEM32(sp + 4);
+            if (value) {
+                if (!i) {
+                    g_edx = MEM32(sp + 8);
+                    hle_touch(rec + 0x12C, 8);
+                    MEM32(rec + 0x12C) = value, MEM32(rec + 0x130) = g_edx;
+                }
+                g_ecx = i;
+                hle_touch(rec + 0x134, 4);
+                MEM32(rec + 0x134) |= 1u << (i & 31);
+            }
+        }
+        n = MEM32(rec + 0x138);
+        flags_cmp_8630(i + 1, n);
+    }
+    g_eax = MEM32(sp + 4);
+    g_ebx = ebx0, g_ebp = ebp0, g_esi = esi0, g_edi = edi0;
+    g_esp = sp + 0xC;
+    return 1;
+}
+
 static int hle_8630(void)
 {
     const uint32_t sp = g_esp;
-    if (MEM32(sp) != RECOMP_RETADDR || MEM32(sp + 8))
+    if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
+    if (MEM32(sp + 8))
+        return pad_8630_src(sp);
     const uint32_t rec = MEM32(sp + 4);
     const int32_t dz = (int32_t)MEM32(rec + 0x110), sat = (int32_t)MEM32(rec + 0x114);
     const uint32_t count = MEM32(rec + 0x138);

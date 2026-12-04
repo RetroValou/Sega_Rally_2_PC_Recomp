@@ -169,6 +169,78 @@ static int hle_47bed0(void)
     return 1;
 }
 
+/* exe:0x47b810 inline (2026-12-04, folded into 0x47b610, its only caller; spec docs/game/hle/exe/
+ * visibility.md « The sorted items »): cdecl (list), R the esp of its call (the return slot). Every
+ * piece of the list's chains (outer +8, inner +4 then +8) written to the array at 0x5530fc, then,
+ * when more than two, sorted by the piece's [+0xc]'s +0xc, unsigned, largest first, as the routine
+ * does it: for each place i, every later place j whose key is above the best so far is exchanged
+ * with i at once (the same exchanges, so the same order). eax the count. What the routine leaves:
+ * its frame (the count at R - 0xc + 4, its two locals, esi and, past two, ebx, ebp, edi saved below),
+ * the argument's slot counted down to 0 past two, ecx and edx as its loops leave them, the flags
+ * of its last `add esp, 8`. The keys read once into a local copy (the lifted loop reloads them:
+ * the same values, nothing is written to the pieces). */
+static void inl_47b810(uint32_t R)
+{
+    const uint32_t A = 0x5530FCu;
+    uint32_t list = MEM32(R + 4);
+    MEM32(R - 0xC) = g_esi;                     /* sub esp, 8; push esi */
+    if (!list) {
+        g_eax = 0;
+        flags_add(R - 8, 8);
+        g_esp = R + 4;
+        return;
+    }
+    uint32_t n = 0;
+    for (; list; list = MEM32(list + 8))
+        for (uint32_t c = MEM32(list + 4); c; c = MEM32(c + 4)) {
+            hle_touch(A + 4 * n, 4);
+            MEM32(A + 4 * n) = c;
+            n++;
+            g_edx = A + 4 * n;                  /* lea edx then add edx, 4 */
+        }
+    g_ecx = 0;
+    MEM32(R - 8) = n;
+    if (n > 2) {
+        MEM32(R - 0x10) = g_ebx, MEM32(R - 0x14) = g_ebp, MEM32(R - 0x18) = g_edi;
+        static uint32_t key[8192], it[8192];
+        const int local = n <= 8192;
+        if (local)
+            for (uint32_t k = 0; k < n; k++)
+                it[k] = MEM32(A + 4 * k), key[k] = MEM32(MEM32(it[k] + 0xC) + 0xC);
+        for (uint32_t i = 0; i + 1 < n; i++) {
+            if (local) {
+                uint32_t best = key[i];
+                for (uint32_t j = i + 1; j < n; j++)
+                    if (best < key[j]) {
+                        best = key[j];
+                        const uint32_t ti = it[i], tk = key[i];
+                        it[i] = it[j], key[i] = key[j];
+                        it[j] = ti, key[j] = tk;
+                    }
+            } else {
+                uint32_t best = MEM32(MEM32(MEM32(A + 4 * i) + 0xC) + 0xC);
+                for (uint32_t j = i + 1; j < n; j++) {
+                    const uint32_t pj = MEM32(A + 4 * j), kj = MEM32(MEM32(pj + 0xC) + 0xC);
+                    if (best < kj) {
+                        best = kj;
+                        MEM32(A + 4 * j) = MEM32(A + 4 * i);
+                        MEM32(A + 4 * i) = pj;
+                    }
+                }
+            }
+        }
+        if (local)
+            for (uint32_t k = 0; k < n; k++)
+                MEM32(A + 4 * k) = it[k];
+        MEM32(R - 4) = 0;                       /* the inner count's local, last stored as 0 */
+        MEM32(R + 4) = 0;                       /* the argument's slot: the outer count, down to 0 */
+        g_ecx = A + 4 * (n - 1), g_edx = A + 4 * n;
+    }
+    g_eax = n;
+    flags_add(R - 8, 8);
+    g_esp = R + 4;
+}
+
 /* exe:0x47b610 (ecx the scene; arg), thiscall ret 4: the scene's second pass, after 0x46cfc0
  * (0x47bed0 calls it last). Spec: docs/game/hle/exe/visibility.md « exe:0x47b610 ». Skipped when
  * the race block's +0x38 is 4 and bit 5 of its +0x44 is set. Else, between the device
@@ -230,7 +302,8 @@ static int hle_47b610(void)
     g_ecx = MEM32(g_eax + 4);
     MEM32(S - 4) = g_ecx;
     RECOMP_CALL_SITE(0x0047B687u);
-    call_atn(S - 4, 0x0047B810u, sub_0047B810);
+    MEM32(S - 8) = RECOMP_RETADDR;              /* 0x47b810 inline (above) */
+    inl_47b810(S - 8);
     g_ebp = g_eax;
     flags_cmp(g_ebp, g_ebx);
     if (g_ebp) {

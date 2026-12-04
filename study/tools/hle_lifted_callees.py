@@ -49,6 +49,14 @@ def main() -> None:
         if not f or f[0] != "E":
             continue
         p, c, cnt = (f[1], int(f[2], 16)), (f[3], int(f[4], 16)), int(f[5])
+        # since 2026-11-19 (performance-facts §4l) a routine's native code has a record of its own,
+        # « n:<module> »: the caller is that routine; a native callee was reached directly (no lifted
+        # entry), and an edge « lifted entry -> its own native » is the entry itself, not a call
+        native_caller = p[0].startswith("n:")
+        if native_caller:
+            p = (p[0][2:], p[1])
+        if c[0].startswith("n:"):
+            continue
         if p not in reg:
             continue
         callers_seen.add(p)

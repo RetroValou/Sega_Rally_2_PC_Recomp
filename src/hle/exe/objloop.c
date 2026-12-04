@@ -5,7 +5,8 @@
  * walks (0x458780 the people jumping aside, 0x457200 the moving crowd, 0x458db0 the starter).
  * Each is the lifted code's sequence of guest calls with the same registers, stack slots and
  * flags; what changes is how the calls are made: the objects' trivial methods inline (their
- * effect on the machine written out), a Game HLE routine through its native code (nat_at,
+ * effect on the machine written out: exe_shim.h triv_exe, shared by every native caller since
+ * 2026-12-04), a Game HLE routine through its native code (nat_at,
  * 2026-11-19), the others through the lifted function, looked up as RECOMP_ICALL does. (MGameGL's matrix methods run natively, 2026-11-14, cost more PC
  * instructions than their lifted SSE code: study/crowd.md.)
  * Part of exe_hle.c, included there: one translation unit per module, never
@@ -26,46 +27,14 @@ static inline void obj_prefetch(uint32_t obj)
 }
 
 /* a method call: the arguments pushed down to sp, the target va, ecx and the other registers
- * as the caller set them. The objects' trivial methods are written out here (each as its
- * lifted function leaves the machine: eax, flags, the memory it writes, the stack after its
+ * as the caller set them. The objects' trivial methods natively (exe_shim.h triv_exe: each as
+ * its lifted function leaves the machine: eax, flags, the memory it writes, the stack after its
  * ret); anything else is the lifted function. Returns
  * esp after the callee's ret. */
 static uint32_t ocall(uint32_t sp, uint32_t va)
 {
     MEM32(sp - 4) = RECOMP_RETADDR;
-    switch (va) {
-    case 0x455840u:                             /* the « active » test: [ecx+0x2c] & [0x4a1728] != 0 */
-    case 0x456E10u: {                           /* its twin on [ecx+0x28] & [0x49d440] */
-        const uint32_t v = va == 0x455840u ? MEM32(g_ecx + 0x2c) & MEM32(0x4A1728u)
-                                           : MEM32(g_ecx + 0x28) & MEM32(0x49D440u);
-        g_eax = v != 0;                         /* neg; sbb; neg */
-        flags_cmp(0, (uint32_t)-(int32_t)g_eax);   /* the last neg: 0 - (sbb's 0 or -1) */
-        return sp;
-    }
-    case 0x459FE0u:
-    case 0x47ED20u:                             /* xor eax, eax; ret */
-        g_eax = 0;
-        hle_flags_test(0);
-        return sp;
-    case 0x459F00u:
-    case 0x483970u:                             /* xor eax, eax; ret 0xc */
-        g_eax = 0;
-        hle_flags_test(0);
-        return sp + 0xc;
-    case 0x401380u:                             /* ret */
-        return sp;
-    case 0x47D810u:                             /* ret 4 */
-        return sp + 4;
-    case 0x455850u: {                           /* and [ecx+0x2c], 0xffff0000; ret */
-        const uint32_t v = MEM32(g_ecx + 0x2c) & 0xFFFF0000u;
-        hle_touch(g_ecx + 0x2c, 4);
-        MEM32(g_ecx + 0x2c) = v;
-        hle_flags_test(v);
-        return sp;
-    }
-    default:
-        break;
-    }
+    /* the objects' trivial methods (exe_shim.h triv_exe) and the Game HLE routines: natively */
     if (nat_at(sp - 4, va))                     /* a Game HLE routine: its native code (2026-11-19) */
         return g_esp;
     recomp_func_t fn;                           /* RECOMP_ICALL's own lookup (its inline cache) */
