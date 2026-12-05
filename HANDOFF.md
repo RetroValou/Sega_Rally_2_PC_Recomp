@@ -127,8 +127,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card (2026-11-30 night)
 
-- **To install (2026-12-05, second)**: `build/vita_pkg/sr2.vpk` c0585c1b over ux0:sr2.vpk (not copied: the
-  console was unplugged). Adds to 6b007505: options.txt's values checked (a value that is not a number
+- **To install (2026-12-05, second)**: `build/vita_pkg/sr2.vpk` c0585c1b copied over ux0:sr2.vpk (install it
+  with VitaShell); options.txt's `vsync=0` commented out (the file before: build/vita_options_before_vsync.txt). Adds to 6b007505: options.txt's values checked (a value that is not a number
   gives the default; the options that size memory or index a table brought inside their bounds, said in
   sr2.log: hal_vita.c opt_bounds) and the start screen held to 60 frames a second whatever vsync says.
   The owner saw the release's frame rate wander 59-61: the card's options.txt is run M's, with `vsync=0`
