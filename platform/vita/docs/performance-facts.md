@@ -2440,3 +2440,10 @@ routine is proven only by the shots.
   diag runs (J to L), where each frame's core 1 is longer and the pairs fewer, but release runs need the
   split count. What is left is core 0's: course 4, 131 of the 140.
 
+- **Course 1's heavy frames (run M, 2026-12-05)** ✅ console, run163's bench.csv (steps 1 629-5 789, 4 161
+  frames, diag frames out, core 1's double lists split): **29 frames over 16.67 ms (0.7 %), 26 core 0's**,
+  core 0 10.04 / core 1 6.55 ms a frame. **24 of the 29 in one stretch, steps 2 220-2 260**: the colour fades
+  start at step 2 031 (0 → ~216 a frame, the jungle's light change) and peak there: ~300 fades and 16 000
+  faded vertices a frame (course mean 77 / 4 200), 460 draws (283), core 0's copies 140 KB (37), its draw
+  part 14-15 ms (6.8) for a 3 ms game step: core 0's draw, not the game step (two-step frames: 3). The
+  other 5 alone (steps 3 500, 5 250-5 500). Lead, not measured: the fades' cost on core 0 in that stretch.

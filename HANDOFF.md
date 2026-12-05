@@ -132,7 +132,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   template (the file before: build/vita_options_before_clear.txt, run M's options).
   The player's files put back (owner): run M's bench had left its own SR2_SAVE.DAT, SR2.CFG, SR2.DSP, MPDATA
   in place (port/bench/swapped.txt still there: not restored at its end), so the release played on the
-  bench's save; the `.play` copies renamed back, the bench's set kept in build/vita_card_bench_files_2026-12-05/. Adds to 6b007505: options.txt's values checked (a value that is not a number
+  bench's save; the `.play` copies renamed back, the bench's set kept in build/vita_card_bench_files_2026-12-05/.
+- Course 1's slow frames (owner's question, 2026-12-05; performance-facts « Course 1's heavy frames »): 29 of
+  4 161 in run M, 24 in the jungle's fade stretch (steps 2 220-2 260), core 0's draw with ~300 fades a frame. Adds to 6b007505: options.txt's values checked (a value that is not a number
   gives the default; the options that size memory or index a table brought inside their bounds, said in
   sr2.log: hal_vita.c opt_bounds) and the start screen held to 60 frames a second whatever vsync says.
   The owner saw the release's frame rate wander 59-61: the card's options.txt is run M's, with `vsync=0`
