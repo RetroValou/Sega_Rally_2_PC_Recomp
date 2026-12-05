@@ -167,7 +167,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   unit tests only. The owner judged the rest of the review (game-derived lines, disclaimer, branches)
   acceptable as it is.
 - **Players' and builders' guides (owner, 2026-12-05)**: docs/building.md (fresh clone to the Linux game
-  and the .vpk), HOW_TO_PLAY.md (from the discs to the console, for players: prepare_game.py,
+  and the .vpk), HOW_TO_PLAY.md at the root (from the discs to the console, for players: prepare_game.py,
   ux0:data/sr2/, libshacccg.suprx with SharkF00D, VitaShell). The Vita app now says on screen when the
   game's files or the shader compiler are missing (platform/vita/screens/notice.c: the frame buffer
   written directly, our own 5x7 font) instead of closing silently. `lang` added to the options template.

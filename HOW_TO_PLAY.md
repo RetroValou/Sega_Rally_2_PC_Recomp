@@ -38,7 +38,12 @@ Open a terminal (Windows: « Command Prompt ») in the folder holding `prepare_g
 python3 prepare_game.py SR2_DISCS SR2_GAME
 ```
 
-(Windows: `py prepare_game.py SR2_DISCS SR2_GAME`.) It takes a few minutes: it finds the two
+- `SR2_DISCS`: the folder holding your disc images (the `.iso`, `.cue` and `.bin` files);
+- `SR2_GAME`: the folder to create, where the game's files are written (it must not exist yet,
+  or be empty).
+
+Both can be full paths, for example `python3 prepare_game.py ~/Downloads/SR2_DISCS ~/SR2_GAME`
+(Windows: `py prepare_game.py C:\SR2_DISCS C:\SR2_GAME`). It takes a few minutes: it finds the two
 discs, installs the game into `SR2_GAME`, rips the music, applies the patches the port is made
 for, and checks every file. It ends with `done: ... is the port's game folder.` Anything else
 is said plainly (wrong release, a disc missing); nothing is written to your discs.
