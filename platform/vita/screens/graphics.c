@@ -14,7 +14,7 @@
 
 /* the enhancements the screen sets, their default (the --enhanced build's: platform/vita/README.md
  * « Enhancements »), range and step */
-const sr2_gfx_opt sr2_gfx_opts[SR2_GFX_N] = {
+const sr2_gfx_opt sr2_gfx_opts[] = {
     {"draw_far", "Scenery draw distance", SR2_ENH_DIST, 100, 1000, 10, "%"},
     {"course_lod", "Course detail distance", SR2_ENH_DIST, 100, 1000, 10, "%"},
     {"lod_far", "Car detail distance", SR2_ENH_DIST, 100, 1000, 10, "%"},
@@ -25,6 +25,9 @@ const sr2_gfx_opt sr2_gfx_opts[SR2_GFX_N] = {
     {"mip_bias", "Mipmap sharpness", -15, -30, 0, 5, ""},
     {"aniso", "Anisotropic filtering", 1, 0, 1, 1, ""},
 };
+/* a count larger than the table leaves zeroed entries whose NULL key crashed the release's
+ * start (strcmp in sr2_gfx_load, 2026-12-05) */
+_Static_assert(sizeof sr2_gfx_opts / sizeof sr2_gfx_opts[0] == SR2_GFX_N, "SR2_GFX_N != the table's entries");
 
 int sr2_gfx_enhanced = 1;               /* the default: Enhanced (owner) */
 int sr2_gfx_val[SR2_GFX_N];

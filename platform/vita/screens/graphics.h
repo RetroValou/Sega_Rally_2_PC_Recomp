@@ -11,8 +11,8 @@ typedef struct {
     const char *unit;
 } sr2_gfx_opt;
 
-#define SR2_GFX_N 11
-extern const sr2_gfx_opt sr2_gfx_opts[SR2_GFX_N];
+#define SR2_GFX_N 9                     /* the entries of sr2_gfx_opts (graphics.c checks it) */
+extern const sr2_gfx_opt sr2_gfx_opts[];
 extern int sr2_gfx_enhanced;
 extern int sr2_gfx_val[SR2_GFX_N];
 

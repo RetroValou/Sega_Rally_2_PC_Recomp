@@ -127,6 +127,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card (2026-11-30 night)
 
+- **To install (2026-12-05)**: `ux0:sr2.vpk` 6b007505 (the release, `--release --fast-inaccuracy`, the fix
+  below on a3ed5e4's code) over db6586d7, which crashed at start: since dab5995 `SR2_GFX_N` was 11 for a
+  table of 9, and `sr2_gfx_load` did `strcmp` on a NULL key (four core dumps, all `strcmp` called from
+  graphics.c:57; study/log/2026-12-05.md). 8bd14e36 had it too. Not yet started on the console.
 - **To install (2026-12-04, second)**: `build/vita_pkg/sr2_diag_enh.vpk` ef5fa207 (07fe012, `--diagnostics
   --enhanced --bench --fast-inaccuracy`) over ux0:sr2_diag_enh.vpk. Three champ10_1 benches, A/B/C, each with
   its options file from traces/vita_card_2026-12-04/plan/ (README.txt there). A is the folds alone (run144's
@@ -215,6 +219,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## What not to re-propose
 
+- **Trusting the Vita Makefile to rebuild after a header change** (2026-12-05): it does not track
+  headers; the first rebuild of the graphics fix linked a `ui.o` with the old `SR2_GFX_N`
+  (`-Wlto-type-mismatch` warned). Touch the includers.
 - **`lit_wide`** (2026-12-04: a frozen mesh lit by the GPU kept in the 48-byte layout in its unlit draws, one
   conversion and buffer for both): with static_min_lit=4 it gains nothing (PC champ10_1 118 against 117 KB a
   frame, course 4 176 against 162) and changes the podium's picture (draw order). Patch in
