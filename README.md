@@ -6,6 +6,11 @@ game running under Wine. The final aim is portability: the same C running
 natively on other platforms, Linux first, then consoles and handhelds
 (the PS Vita build already runs).
 
+**This project was vibecoded with [Claude Code](https://claude.com/claude-code).**
+The analysis, the tools, the lifter's inputs, the runtime and the ports were
+written by Claude Code agents, directed and tested by the owner; the rules
+they work under are in [`rules.md`](rules.md).
+
 ## Goal
 
 - **What is recompiled: the patched game.** The input is the European
