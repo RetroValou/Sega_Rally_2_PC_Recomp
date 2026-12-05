@@ -17,12 +17,13 @@ and pinned by the scripts; the only things installed by hand are the system pack
   ```
   Xvfb, xdotool, ImageMagick, x11-utils, mesa-utils and mingw-w64 serve the tests (the
   oracle under Wine); building and playing need only git, CMake, Ninja, a C compiler and
-  pkg-config, plus the development files SDL3 builds against (X11 or Wayland, OpenGL,
-  ALSA/PulseAudio: on Ubuntu `libx11-dev libxext-dev libgl-dev libasound2-dev libpulse-dev`).
+  pkg-config. SDL3 is built from its sources: if its configure step finds no window or sound
+  back end, add the development files (Ubuntu: `libx11-dev libxext-dev libgl-dev
+  libasound2-dev libpulse-dev`).
 - **Your two discs of the game, European release**, as images (disc 1: `.iso` or `.cue`/`.bin`;
   disc 2: `.cue`/`.bin` with its audio tracks). No game data is in this repository.
-- About 15 GB of disk for everything (`extern/` ~6 GB with Wine and Ghidra, the lift and its
-  objects ~5 GB).
+- Disk: about 2 GB to build and play (the game 1 GB, `extern/` 0.25 GB, the lift and the build
+  0.7 GB); about 4.5 GB more with the tests' tools (Wine and its prefix, Ghidra, the JDK).
 
 ## 2. Tools and the game
 
@@ -53,9 +54,9 @@ extern/venv/bin/python scripts/build.py        # lifts every module (first time:
 ```
 
 The result is `build/linux/sr2` and its modules `build/linux/mods/`. The first run lifts the
-exe and the DLLs into `generated/` (game-derived, never committed) and compiles them: count
-tens of minutes and several GB of memory (`-j` to use fewer jobs). Later runs build only what
-changed.
+exe and the DLLs into `generated/` (game-derived, never committed), builds SDL3 and compiles
+everything: about 5 minutes on a 12-thread PC (checked from a fresh clone, 2026-12-05). Later
+runs build only what changed. Short of memory: `build.py -j 2`.
 
 To play, run it in a game folder of its own (the game writes its save and settings there;
 never in `games/Raw_Comparison/`, the test reference):
@@ -87,7 +88,8 @@ extern/venv/bin/python scripts/build_vita.py --release --enhanced    # build/vit
 ```
 
 The first time it fetches vitaGL and its libraries at pinned commits and builds them
-(`scripts/setup_vita.py`), and lifts the game if `build.py` has not. `--release
+(`scripts/setup_vita.py`), and lifts the game if `build.py` has not: about 15 minutes on a
+12-thread PC (checked from a fresh clone, 2026-12-05). `--release
 --fast-inaccuracy` is the same without the enhancements on by default (the start screen offers
 them either way); without `--fast-inaccuracy` the exact build, slower. The other kinds (the
 diagnostics, the bench, the time probe) and the console's files:

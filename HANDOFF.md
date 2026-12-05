@@ -165,6 +165,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   ux0:data/sr2/, libshacccg.suprx with SharkF00D, VitaShell). The Vita app now says on screen when the
   game's files or the shader compiler are missing (platform/vita/screens/notice.c: the frame buffer
   written directly, our own 5x7 font) instead of closing silently. `lang` added to the options template.
+  **Fresh install checked (2026-12-05)**: a new clone in the scratchpad, `setup.py --yes --only
+  system,venv,sr2-patcher,sdl3,pcrecomp,game` (10 s), `build.py -j 6`: it failed, platform/linux/Makefile
+  read SDL3's pkg-config flags before building SDL3 (`:=`), so hal_sdl3.c found no SDL3/SDL.h. Fixed
+  (`=` and the SDL3 build an order-only prerequisite); then lift + build 5 min, probe matches its
+  baseline (traces/frsh_probe); `build_vita.py --release --enhanced` there, vitaGL fetched and built too: 15 min,
+  sr2.vpk made. prepare_game.py copied alone: 4.5 s, every check ok.
   **Open, the owner's decision**: the .vpk holds the lifted game code (rules.md #8; platform/vita/README
   « never published »): handing it to players is not done and no package is made for it.
 

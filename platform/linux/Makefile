@@ -102,8 +102,9 @@ GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
 # SDL3, built from extern/sdl3 into build/sdl3 (design D11); win32hle's SDL2
 # files are left out (hle_omitted.c) and its GDI text has no TrueType
 SDL3  := $(ROOT)/build/sdl3/install/lib/pkgconfig
-SDL   := $(shell PKG_CONFIG_PATH=$(SDL3) pkg-config --cflags sdl3)
-LIBS  := $(shell PKG_CONFIG_PATH=$(SDL3) pkg-config --static --libs sdl3) -lGL -lpthread -lm
+# read when a recipe uses them (=, not :=): on a fresh clone SDL3 is built first, by the rule below
+SDL    = $(shell PKG_CONFIG_PATH=$(SDL3) pkg-config --cflags sdl3)
+LIBS   = $(shell PKG_CONFIG_PATH=$(SDL3) pkg-config --static --libs sdl3) -lGL -lpthread -lm
 
 LIFT_C := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
@@ -127,7 +128,7 @@ $(SDL3)/sdl3.pc:
 	      -DCMAKE_INSTALL_PREFIX=$(abspath $(ROOT))/build/sdl3/install
 	cmake --build $(ROOT)/build/sdl3 && cmake --install $(ROOT)/build/sdl3
 
-$(OUT)/sr2: $(OBJS)
+$(OUT)/sr2: $(OBJS) | $(SDL3)/sdl3.pc
 	$(CC) $(SAN) -rdynamic -o $@ $^ $(LIBS) -ldl
 
 define MODULE
@@ -200,10 +201,10 @@ $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(FP) $(GUEST) $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -c $< -o $@
 
-$(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(wildcard $(ROOT)/platform/gl/gfx_gl/*) $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h
+$(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(wildcard $(ROOT)/platform/gl/gfx_gl/*) $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h | $(SDL3)/sdl3.pc
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(WORK_DEF) $(DC_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
-$(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
+$(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h | $(SDL3)/sdl3.pc
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 
