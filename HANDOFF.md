@@ -129,8 +129,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   `--corrected` (src/hle/exe/navi.c, docs/game/hle/exe/navi.md); the sign kept `navi_hold` draws (40; 60 at first, the owner found it a little long)
   after its word. Lockstep traces and shots equal (traces/navi2_on, navi2_off, arcade to 9000); real time,
   a shot every 6 steps over 1 800: 54 shots with the sign against 5 (traces/navi4_real, navi5_real_off).
-  Built, not on the card yet (navi_hold 40): build/vita_pkg/sr2.vpk 3cbea325, and the analysis package
-  build/vita_pkg/sr2_diag_enh.vpk f82782bf (`--diagnostics --enhanced --bench`, champ10_1) to measure fz_lit_early.
+  On the card (navi_hold 40, distances 140/150; graphics.txt set to them): ux0:sr2.vpk 3cbea325, and the analysis package
+  ux0:sr2_diag_enh.vpk f82782bf (`--diagnostics --enhanced --bench`, champ10_1) to measure fz_lit_early.
 
 - **`fz_lit_early`** (2026-12-05, course 1's heavy frames): lit meshes frozen at their 3rd draw and
   watched until their 30th; PC champ10_1 core 0 copies 54.8 → 52.0 KB a frame, course 1's heavy stretch
