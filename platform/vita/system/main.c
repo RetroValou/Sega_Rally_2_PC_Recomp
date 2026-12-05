@@ -159,7 +159,7 @@ int main(void)
     }
     FILE *exe = fopen(EXE, "rb");
     if (!exe) {
-        fprintf(stderr, "[sr2] no %s/%s: copy the game's folder there (platform/vita/playing.md)\n", GAME_DIR, EXE);
+        fprintf(stderr, "[sr2] no %s/%s: copy the game's folder there (HOW_TO_PLAY.md)\n", GAME_DIR, EXE);
         sr2_log_flush();
         static const char *const msg[] = {"SEGA Rally Championship 2", "", "The game's files are missing.", "",
                                           "Copy the folder that prepare_game.py made", "from your discs to ux0:data/sr2/",
@@ -170,7 +170,7 @@ int main(void)
     {                                       /* vitaGL's shader compiler (gxm.c start_shader_compiler: these two places) */
         SceIoStat st;
         if (sceIoGetstat("ur0:data/libshacccg.suprx", &st) < 0 && sceIoGetstat("ur0:data/external/libshacccg.suprx", &st) < 0) {
-            fprintf(stderr, "[sr2] no ur0:data/libshacccg.suprx: the shader compiler (platform/vita/playing.md)\n");
+            fprintf(stderr, "[sr2] no ur0:data/libshacccg.suprx: the shader compiler (HOW_TO_PLAY.md)\n");
             sr2_log_flush();
             static const char *const msg[] = {"SEGA Rally Championship 2", "", "The shader compiler is missing:",
                                               "ur0:data/libshacccg.suprx", "", "Install SharkF00D and run it once:",

@@ -18,7 +18,7 @@ them to the console.
 - A computer (Windows, macOS or Linux) with [Python 3.11 or newer](https://www.python.org/downloads/)
   and an internet connection the first time (the script downloads sr2-patcher, a free tool).
 - `prepare_game.py`, the one file of this project that makes the game's files:
-  [scripts/prepare_game.py](../../scripts/prepare_game.py) (download that file alone; nothing
+  [scripts/prepare_game.py](scripts/prepare_game.py) (download that file alone; nothing
   else of the project is needed).
 
 ### Making the disc images
@@ -105,14 +105,6 @@ application from the LiveArea loses at most the race in progress.
 | `log=1` | write `ux0:data/sr2/port/sr2.log` (what to send with a bug report) |
 
 The picture's choice is in `ux0:data/sr2/port/graphics.txt` (the start screen writes it).
-
-## If it does not work
-
-- **It closes at once, or a message says the files are missing:** check that
-  `ux0:data/sr2/SEGA RALLY 2.exe` exists (step 2), and `ur0:data/libshacccg.suprx` (step 3).
-  On the computer, `python3 prepare_game.py --check SR2_GAME` checks the folder again.
-- **Slow or uneven in races:** choose **Classic** at the start screen.
-- **Anything else:** set `log=1` in `options.txt`, start again, and keep `sr2.log`.
 
 ## Licence
 

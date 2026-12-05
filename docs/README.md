@@ -3,7 +3,7 @@
 | Page | Content |
 |---|---|
 | [building.md](building.md) | **building**: from a fresh clone to the Linux game and the PS Vita package |
-| [../platform/vita/playing.md](../platform/vita/playing.md) | **playing on the PS Vita**: from your discs to the console, for players |
+| [../HOW_TO_PLAY.md](../HOW_TO_PLAY.md) | **playing on the PS Vita**: from your discs to the console, for players |
 | [prior-art.md](prior-art.md) | what LEGO Island's decompilation and other projects do, and what we take from it |
 | [design.md](design.md) | **binding**: goal, decisions, study/recompilation split, tree, milestones |
 | [issues.md](issues.md) | bugs of the original, behaviour that matters for tests, Wine vs Windows |

@@ -3,7 +3,7 @@
 From a fresh clone to the native Linux game and the PS Vita package. Everything is fetched
 and pinned by the scripts; the only things installed by hand are the system packages, uv and
 (for the Vita) VitaSDK. Players who only want to play on the PS Vita do not build anything:
-[platform/vita/playing.md](../platform/vita/playing.md).
+[HOW_TO_PLAY.md](../HOW_TO_PLAY.md).
 
 ## 1. What the machine needs
 
@@ -94,7 +94,7 @@ The first time it fetches vitaGL and its libraries at pinned commits and builds 
 them either way); without `--fast-inaccuracy` the exact build, slower. The other kinds (the
 diagnostics, the bench, the time probe) and the console's files:
 [platform/vita/README.md](../platform/vita/README.md). Installing on the console:
-[platform/vita/playing.md](../platform/vita/playing.md).
+[HOW_TO_PLAY.md](../HOW_TO_PLAY.md).
 
 ## 5. Checking a build
 

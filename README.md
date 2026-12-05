@@ -38,7 +38,7 @@ project builds everything else from them, locally.
 
 ## Playing on the PS Vita
 
-[platform/vita/playing.md](platform/vita/playing.md): from your discs to the game on the
+[HOW_TO_PLAY.md](HOW_TO_PLAY.md): from your discs to the game on the
 console, step by step (no build needed: one script makes the game's files, `scripts/prepare_game.py`,
 a single file that needs only Python 3.11+, on Windows, macOS or Linux).
 

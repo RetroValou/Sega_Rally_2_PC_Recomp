@@ -1,5 +1,5 @@
 /* notice.c — a message on the screen before anything else runs, for the two mistakes a player can
- * make when installing (platform/vita/playing.md): the game's files not in ux0:data/sr2/, or the
+ * make when installing (HOW_TO_PLAY.md): the game's files not in ux0:data/sr2/, or the
  * shader compiler (libshacccg.suprx) not extracted. Without it the application closed at once and,
  * the release writing no log, said nothing (2026-12-05).
  *
