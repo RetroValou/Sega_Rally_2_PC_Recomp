@@ -129,7 +129,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   `--corrected` (src/hle/exe/navi.c, docs/game/hle/exe/navi.md); the sign kept `navi_hold` draws (60)
   after its word. Lockstep traces and shots equal (traces/navi2_on, navi2_off, arcade to 9000); real time,
   a shot every 6 steps over 1 800: 54 shots with the sign against 5 (traces/navi4_real, navi5_real_off).
-  Not yet seen on the Vita.
+  On the card: release 8b5f9df2 (e129ae9), not yet seen by the owner.
 
 - **`fz_lit_early`** (2026-12-05, course 1's heavy frames): lit meshes frozen at their 3rd draw and
   watched until their 30th; PC champ10_1 core 0 copies 54.8 → 52.0 KB a frame, course 1's heavy stretch
