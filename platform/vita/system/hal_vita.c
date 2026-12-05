@@ -1,6 +1,7 @@
 /* hal_vita.c — src/hal on the PS Vita: the console's controls as one game
  * pad (below) and vitaGL's context for platform/gl/gfx_gl.c (gl_host.h).
  * No keys: the game reads the pad through the target's xinput patch. */
+#include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -518,7 +519,71 @@ static const char *opt_line_end(const char *l)
     return l;
 }
 
+/* a line's value: a whole number, then nothing but spaces or a # comment; 0 when it is not
+ * (« msaa=x », « freeze_kb=8 MB », a value past an int: the caller's default, said in sr2.log) */
+static int opt_number(const char *q, const char *e, long *out)
+{
+    char *end;
+    while (q < e && (*q == ' ' || *q == '\t'))
+        q++;
+    if (q == e)
+        return 0;
+    errno = 0;
+    const long v = strtol(q, &end, 0);
+    if (end == q || errno == ERANGE || v < -0x7fffffffL || v > 0x7fffffffL)
+        return 0;
+    for (const char *r = end; r < e && *r != '#'; r++)
+        if (*r != ' ' && *r != '\t')
+            return 0;
+    *out = v;
+    return 1;
+}
+
+/* the options whose value sizes memory, indexes a table or divides: a value outside these bounds,
+ * mistyped in options.txt, is brought back inside (said once in sr2.log) rather than crash the
+ * console. The other options are switches (0 or not) and need none. */
+static const struct { const char *name; int lo, hi; } opt_bounds[] = {
+    {"buffers", 2, 3},          {"msaa", 0, 4},             {"mipmaps", 0, 2},
+    {"mip_bias", -40, 40},      {"aniso", 0, 1},            {"catchup", 0, 2},
+    {"light_shader", 0, 2},     {"sky_far", 0, 2},          {"lang", 0, 4},
+    {"pad_curve", 25, 400},     {"lod_bias", -8, 8},        {"hidden_lamps_off", -1, 10000},
+    {"draw_far", 10, 1000},     {"course_lod", 10, 1000},   {"lod_far", 10, 1000},
+    {"view_far", 10, 1000},     {"freeze_kb", 0, 65536},    {"course_kb", 64, 65536},
+    {"run_kb", 0, 65536},       {"fz_pf", 0, 4096},         {"static_min", 1, 65536},
+    {"static_min_lit", 1, 65536}, {"static_age", 0, 100000}, {"static_ban", 0, 100000},
+    {"run_age", 0, 100000},     {"run_keep", 0, 100000},    {"course_age", 0, 100000},
+    {"fz_new_max", 0, 1000000}, {"hp_seconds", 1, 3600},    {"hp_dump_ms", 0, 100000},
+    {"hp_mode", 0, 3},          {"hle_skip_set", 0, 10000}, {"cullstat_min", 0, 1000000},
+    {"cullstat_max", 0, 1000000}, {"occstat_min", 0, 1000000}, {"occstat_max", 0, 1000000},
+    {"occstat_report", 1, 1000000},
+};
+static unsigned char opt_warned[sizeof opt_bounds / sizeof opt_bounds[0]];
+
+static int opt_bounded(const char *name, int v, int def)
+{
+    for (unsigned i = 0; i < sizeof opt_bounds / sizeof opt_bounds[0]; i++)
+        if (!strcmp(name, opt_bounds[i].name)) {
+            const int c = v < opt_bounds[i].lo ? opt_bounds[i].lo : v > opt_bounds[i].hi ? opt_bounds[i].hi : v;
+            if (c != v && !opt_warned[i]) {
+                opt_warned[i] = 1;      /* a race between two threads only says it twice */
+                fprintf(stderr, "[opt] %s=%d is outside %d..%d: %d (the default is %d)\n", name, v,
+                        opt_bounds[i].lo, opt_bounds[i].hi, c, def);
+            }
+            return c;
+        }
+    return v;
+}
+
+static int opt_lookup(const char *name, int def);
+
 int sr2_vita_option(const char *name, int def)
+{
+    if (!name || !*name)
+        return def;
+    return opt_bounded(name, opt_lookup(name, def), def);
+}
+
+static int opt_lookup(const char *name, int def)
 {
 #ifdef SR2_DRAWBENCH
     (void)name;                             /* the draw bench: the build's defaults, as the PC capture had them
@@ -564,8 +629,13 @@ int sr2_vita_option(const char *name, int def)
             const char *q = p + len;
             while (*q == ' ' || *q == '\t')
                 q++;
-            if (*q == '=')
-                return atoi(q + 1);
+            if (*q == '=') {
+                long v;
+                if (opt_number(q + 1, e, &v))
+                    return (int)v;
+                fprintf(stderr, "[opt] options.txt: %.*s is not a number: %s=%d\n", (int)(e - p), p, name, def);
+                return def;
+            }
         }
         l = *e ? e + 1 : e;
     }

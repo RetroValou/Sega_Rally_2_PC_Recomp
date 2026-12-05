@@ -127,6 +127,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## On the card (2026-11-30 night)
 
+- **To install (2026-12-05, second)**: `build/vita_pkg/sr2.vpk` c0585c1b over ux0:sr2.vpk (not copied: the
+  console was unplugged). Adds to 6b007505: options.txt's values checked (a value that is not a number
+  gives the default; the options that size memory or index a table brought inside their bounds, said in
+  sr2.log: hal_vita.c opt_bounds) and the start screen held to 60 frames a second whatever vsync says.
+  The owner saw the release's frame rate wander 59-61: the card's options.txt is run M's, with `vsync=0`
+  (the release reads the same file); the `#` before it brings the vsync back.
 - **To install (2026-12-05)**: `ux0:sr2.vpk` 6b007505 (the release, `--release --fast-inaccuracy`, the fix
   below on a3ed5e4's code) over db6586d7, which crashed at start: since dab5995 `SR2_GFX_N` was 11 for a
   table of 9, and `sr2_gfx_load` did `strcmp` on a NULL key (four core dumps, all `strcmp` called from

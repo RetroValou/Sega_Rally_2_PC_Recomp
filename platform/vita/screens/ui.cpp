@@ -254,7 +254,15 @@ extern "C" void sr2_ui_start_menu(void)
     sr2_gfx_load();
     int page = 0, cur = sr2_gfx_enhanced ? 0 : 1, ocur = 0;
     pressed();                                  /* what is held at start does not count */
+    /* at most 60 frames a second, whatever options.txt's vsync says (owner, 2026-12-05): with
+     * vsync=0 the menu redrew as fast as the GPU went, the console busy and warm for a still picture */
+    const SceUInt64 frame_us = 16667;
+    SceUInt64 next = sceKernelGetProcessTimeWide();
     for (;;) {
+        const SceUInt64 now = sceKernelGetProcessTimeWide();
+        if (now < next)
+            sceKernelDelayThread(SceUInt32(next - now));
+        next = (now > next + frame_us ? now : next) + frame_us;   /* a late frame does not make the next ones hurry */
         const unsigned b = pressed();
         if (page == 0) {
             if (b & SCE_CTRL_UP) cur = (cur + 2) % 3;
