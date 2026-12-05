@@ -17,14 +17,9 @@ typedef struct {
     int prim, nv, ni, order;
     size_t v, i;                        /* the vertices in held_v, the indices in held_i */
     GLuint vb, ib;                      /* a static draw's GPU buffers instead (static.c), never merged */
-    int fid;                            /* a small frozen mesh drawn as client arrays: its id and version (static.c), else 0 */
-    uint32_t fver;
     uint32_t base;                      /* arena: its vertices at base in the course's buffer vb, its indices in held_i */
     int arena;
 } held_draw;
-static int pend_fid;                    /* gfxgl_draw_static's small mesh, for the gfxgl_draw that follows it */
-static uint32_t pend_fver;
-static int run_cached(int k, int e, int nv, int ni);   /* static.c: a merged run from its GPU buffers */
 static void draw_arena(int k, int e, int ni);          /* static.c: a run of the course's arena */
 static held_draw held[HELD_MAX];
 static int n_held;
@@ -61,8 +56,6 @@ static int by_key(const void *a, const void *b)
  * Up to 65 535 vertices a draw (u16 indices), drawn as client arrays (draw_joined). */
 static int merge_on(void)
 {
-    if (occ_active())                           /* occstat.c counts the game's draws: none joined */
-        return 0;
     static int on = -1;
     if (on < 0)
         on = hal_option("merge_draws", 1) != 0;
@@ -93,7 +86,6 @@ static void draw_held(const held_draw *h)
         draw_vb = draw_ib = 0;
         return;
     }
-    draw_guard("held", &h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
     draw_now(&h->s, h->prim, held_v + h->v, h->nv, h->ni ? held_i + h->i : NULL, h->ni);
 }
 
@@ -130,7 +122,6 @@ static int draw_joined(int k, int e, int nv, int ni)
         ai += ix ? h->ni : h->nv;
         at += h->nv;
     }
-    draw_guard("merged", &HS(k).s, HAL_TRIANGLES, mv, nv, mi, ni);
     draw_now(&HS(k).s, HAL_TRIANGLES, mv, nv, mi, ni);
     merged_in += (unsigned long)(e - k), merged_out++, merged_in_place += (unsigned long)in_place;
     WORK_R_ADD(WR_CL_MERGED, e - k);
@@ -177,10 +168,6 @@ static void flush_held_body(void)
             k = e;
             continue;
         }
-        if (e - k >= 2 && run_cached(k, e, nv, ni)) {
-            k = e;
-            continue;
-        }
         if (e - k >= 2 && draw_joined(k, e, nv, ni)) {
             k = e;
             continue;
@@ -213,7 +200,6 @@ void gfxgl_draw(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, 
 
 static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
 {
-    draw_guard("in", s, prim, v, nv, idx, ni);
 #ifdef SR2_WORK
     {
         const size_t nb = (size_t)(nv > 0 ? nv : 0) * (s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex));
@@ -222,9 +208,6 @@ static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex 
             WORK_R_ADD(WR_CL_IN_LITGPU, nb);
     }
 #endif
-    const int fid = pend_fid;               /* a small frozen mesh's identity, from the call just before */
-    const uint32_t fver = pend_fver;
-    pend_fid = 0;
     const int own = v && v == own_space;    /* written by d3d.c straight into held_v (held_space) */
     own_space = NULL;
     /* an opaque draw lit by the GPU (cars, crowd: its lighting is d3d.c's one static
@@ -252,7 +235,6 @@ static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex 
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
     h->vb = h->ib = 0, h->arena = 0;
-    h->fid = fid, h->fver = fver;
     h->i = used_i;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);

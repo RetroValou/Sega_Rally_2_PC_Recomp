@@ -178,11 +178,11 @@ static void sim_sleep(uint32_t us)
 }
 static uint64_t game_clock(void)
 {
-    static int spin = -1;               /* SR2_GATE_SPIN=1: the game's own spin, for a comparison */
+    static int asked;
     static uint32_t frame = 1;          /* the last time of the frame whose first read was seen */
     static uint32_t sim_ebx;            /* SR2_PACE_SIM: the steps already slept for in this frame */
-    if (spin < 0) {
-        spin = getenv("SR2_GATE_SPIN") && atoi(getenv("SR2_GATE_SPIN")) != 0;
+    if (!asked) {
+        asked = 1;
         catchup = hal_option("catchup", &sr2_gate_pacing ? CATCHUP_GATE_DEF : CATCHUP_DEF);
         if (catchup < 0 || catchup > 2 || (catchup == 2 && !&sr2_gate_pacing))
             catchup = 1;
@@ -234,7 +234,7 @@ static uint64_t game_clock(void)
         clk_off += elapsed - target;
         return now - (elapsed - target);
     }
-    if (spin || elapsed >= target || target - elapsed <= QPF / 2000)
+    if (elapsed >= target || target - elapsed <= QPF / 2000)
         return now;
     uint32_t us = (target - elapsed - QPF / 2000) / (QPF / 1000000);   /* to 0.5 ms before */
     hle_block_begin();
@@ -551,8 +551,7 @@ static void post_keys(const uint8_t *keys)
  * recorder), are written as « <step> down|up 0x<dik> » lines when they change, the hook's
  * format, to the card or disk at each change of screen and at the end (a quit, the game's
  * EXIT; owner 2026-11-15: not at each change, not on a timer); each step then waits for its 1/60 s of real time (lockstep stays: the replay's
- * steps are the recording's). The PS Vita's audit build (AUDIT=1, platform/vita/measure/record.c)
- * records too, its pad given as keys. */
+ * steps are the recording's). */
 static FILE *rec_f;
 static uint8_t rec_live[256], rec_cur[256];
 static uint32_t rec_step_frames;                /* n_frames at the last step: a pause makes frames without steps */

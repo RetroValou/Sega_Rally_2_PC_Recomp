@@ -331,24 +331,6 @@ int hal_quit_requested(void)
 
 const uint8_t *hal_keyboard(void)
 {
-#ifdef SR2_FREEZE_AUDIT
-    /* a recording (record.c): the pad as the keyboard's default bindings (docs/game/musashi.md:
-     * LEFT / RIGHT steer, X accelerator, C brake, UP / DOWN the gears and the menus, V the view,
-     * RETURN select or pause on cross, ESCAPE back), so the keys replay on the PC */
-    if (getenv("SR2H_RECORD")) {
-        const unsigned b = pad.buttons & ~pad_hidden;
-        memset(keys, 0, sizeof keys);
-        keys[0xcb] = (b & SCE_CTRL_LEFT) || pad.lx < 64 ? 0x80 : 0;
-        keys[0xcd] = (b & SCE_CTRL_RIGHT) || pad.lx > 192 ? 0x80 : 0;
-        keys[0xc8] = b & SCE_CTRL_UP ? 0x80 : 0;
-        keys[0xd0] = b & SCE_CTRL_DOWN ? 0x80 : 0;
-        keys[0x2d] = b & SCE_CTRL_RTRIGGER ? 0x80 : 0;
-        keys[0x2e] = b & SCE_CTRL_LTRIGGER ? 0x80 : 0;
-        keys[0x1c] = b & SCE_CTRL_CROSS ? 0x80 : 0;   /* START left out: a race's pause stops the steps */
-        keys[0x01] = b & SCE_CTRL_CIRCLE ? 0x80 : 0;
-        keys[0x2f] = b & SCE_CTRL_TRIANGLE ? 0x80 : 0;
-    }
-#endif
     {   /* the PS Vita's keyboard typing into a game text field (ime.c) */
         static uint8_t held;
         const uint8_t k = sr2_ime_key();
@@ -549,13 +531,11 @@ static const struct { const char *name; int lo, hi; } opt_bounds[] = {
     {"pad_curve", 25, 400},     {"lod_bias", -8, 8},        {"hidden_lamps_off", -1, 10000},
     {"draw_far", 10, 1000},     {"course_lod", 10, 1000},   {"lod_far", 10, 1000},
     {"view_far", 10, 1000},     {"freeze_kb", 0, 65536},    {"course_kb", 64, 65536},
-    {"run_kb", 0, 65536},       {"fz_pf", 0, 4096},         {"static_min", 1, 65536},
+    {"fz_pf", 0, 4096},         {"static_min", 1, 65536},
     {"static_min_lit", 1, 65536}, {"static_age", 0, 100000}, {"static_ban", 0, 100000},
-    {"run_age", 0, 100000},     {"run_keep", 0, 100000},    {"course_age", 0, 100000},
-    {"fz_new_max", 0, 1000000}, {"hp_seconds", 1, 3600},    {"hp_dump_ms", 0, 100000},
-    {"hp_mode", 0, 3},          {"hle_skip_set", 0, 10000}, {"cullstat_min", 0, 1000000},
-    {"cullstat_max", 0, 1000000}, {"occstat_min", 0, 1000000}, {"occstat_max", 0, 1000000},
-    {"occstat_report", 1, 1000000},
+    {"course_age", 0, 100000},
+    {"hp_seconds", 1, 3600},    {"hp_dump_ms", 0, 100000},
+    {"hp_mode", 0, 3},          {"hle_skip_set", 0, 10000},
     {"navi_hold", 0, 600},
 };
 static unsigned char opt_warned[sizeof opt_bounds / sizeof opt_bounds[0]];

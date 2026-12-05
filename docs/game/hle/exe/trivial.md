@@ -5,7 +5,7 @@ routines: they have no shim of their own and no entry in the registry. The Game 
 call them compute them in place (`triv_exe`, src/hle/exe/exe_shim.h, through `nat_at` and
 `call_atn`). The lifted code still calls the lifted functions.
 
-Why ✅ (the edges probe, `scripts/build_hotprobe.py --fast --edges`, traces/ed2_champ10_1,
+Why ✅ (the edges probe, `scripts/build_hotprobe.py --fast --edges` (removed 2026-12-05), traces/ed2_champ10_1,
 2026-12-04): the Game HLE routines make ~560 calls a frame into lifted code. Each costs ~20 ns
 more than the body (performance-facts §4h), and these 22 functions take ~150 of them.
 

@@ -38,40 +38,9 @@ CORR_DEF := $(if $(filter 1,$(CORRECTED)),-DSR2_CORRECTED)
 override GUEST += $(CORR_DEF)
 # ENHANCED=1 (with FAST=1): the picture's enhancements on by default (SR2_ENH,
 # src/hal/hal.h), as the Vita's build_vita.py --enhanced; never for a baseline
-# WSET=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1): write sets measured (wset.c,
-# SR2_WSET_FRAMES=from:count; exe 0x46cfc0's item chains)
-WSET ?= 0
-WSET_DEF := $(if $(filter 1,$(WSET)),-DSR2_WSET)
-override GUEST += $(WSET_DEF)
-# LIGHTPROOF=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1): which scenery item of exe
-# 0x46cfc0 wrote the light state each draw reads (lightproof.c, src/hle/MGameGL/lights.c)
-# HLESTAT=1 (a study build: copy a GAMEHLE=1 FAST=1 OUT first, only the HLE objects change): each
-# Game HLE routine's calls counted, from native or lifted callers ([hlestat] lines; hle_dispatch.h)
-HLESTAT ?= 0
-HS_DEF := $(if $(filter 1,$(HLESTAT)),-DSR2_HLE_STAT)
-# SCENETAG=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1): the freeze's verdict per draw
-# counted by the scene's flow (exe 0x46cfc0's items, 0x47b610's buckets): « [stag] » lines
-# (src/dx6/d3d/scenetag.c, src/hle/exe/scene.c)
-SCENETAG ?= 0
-ST_DEF := $(if $(filter 1,$(SCENETAG)),-DSR2_SCENETAG)
-override GUEST += $(ST_DEF)
-# OCCSTAT=1 (a study build of its own OUT, with FAST=1 GAMEHLE=1; the PC only): the draws that go through the whole
-# chain and are not seen, hidden by other geometry, measured with GL occlusion queries at run time (option
-# occstat=1, SR2_OPT_OCCSTAT=1; occstat_tri=N the triangles one by one on one frame in N): « [occstat] »,
-# « [occpoly] », « [occframe] » lines (platform/gl/gfx_gl/occstat.c; cullstat.c counts the ones outside the view)
-OCCSTAT ?= 0
-OCC_DEF := $(if $(filter 1,$(OCCSTAT)),-DSR2_OCCSTAT)
-LIGHTPROOF ?= 0
-LP_DEF := $(if $(filter 1,$(LIGHTPROOF)),-DSR2_LIGHTPROOF)
-override GUEST += $(LP_DEF)
 ENHANCED ?= 0
 ENH_DEF := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED)
 override GUEST += $(ENH_DEF)
-# AUDIT=1 (with FAST=1; build_vita.py --freeze-audit): the freeze's audit, every change the
-# per-frame check finds written to the log as « [audit] » lines (src/dx6/d3d/freeze.c)
-AUDIT ?= 0
-AUDIT_DEF := $(if $(and $(filter 1,$(AUDIT)),$(filter 1,$(FAST))),-DSR2_FREEZE_AUDIT)
-override GUEST += $(AUDIT_DEF)
 # pcrecomp PCR-42 (lighter calls, exact): the guest's registers and flags in one structure (every
 # object), the guest memory's base in a local of each lifted function (with RECOMP_LOCAL_REGS), a
 # return to a rewritten address out of line. PCR42=0: without, for a comparison
@@ -103,15 +72,10 @@ SAN ?=
 override HOSTOPT += $(SAN)
 LIFTDEF ?= -DRECOMP_LOOKUP_INLINE   # the dispatch cache read in the lift (pcrecomp PCR-38)
 override LIFTDEF += $(PCR42_DEF)
-# the per-function probes (platform/common/hotprobe.h; scripts/build_hotprobe.py
-# builds them, each in its own OUT): HOTPROBE=1 where the time goes; FX=1 also
-# what each function does to the game (GEN= the copy of the lift that
-# tools/lifter/probe_effects.py writes)
+# the per-function probe (platform/common/hotprobe.h; scripts/build_hotprobe.py
+# builds it in its own OUT): HOTPROBE=1 where the time goes
 HOTPROBE ?= 0
-FX ?= 0
-# EDGES=1 with HOTPROBE=1 (a study build): every call counted by caller and callee (hotprobe.h SR2HP_EDGES)
-EDGES ?= 0
-PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX $(if $(filter 1,$(EDGES)),-DSR2HP_EDGES)) $(if $(filter 1,$(FX)),-DSR2FX)
+PROBE_DEF := $(if $(filter 1,$(HOTPROBE)),-DSR2_HOTPROBE -DRECOMP_PROBE_CTX)
 PROBE_LIFT := $(if $(filter 1,$(HOTPROBE)),$(PROBE_DEF) -I$(COMMON) -include $(COMMON)/hotprobe.h)
 # the probe's header is in every lifted function (its record's layout): a
 # change rebuilds the lifts (a stale lift's smaller records
@@ -149,8 +113,6 @@ OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
 OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS   += $(if $(GATE_DEF),$(OBJ)/gate.o)
 OBJS   += $(if $(GATE_DEF),$(if $(CORR_DEF),$(OBJ)/navi.o))   # the co-driver's sign held (src/hle/exe/navi.c)
-OBJS   += $(if $(WSET_DEF),$(OBJ)/wset.o)
-OBJS   += $(if $(LP_DEF),$(OBJ)/lightproof.o)
 # the draw capture plays at the console's sizes (SR2_VITA_SIZES=1): the PS Vita's resolution patch
 OBJS   += $(if $(DC_DEF),$(OBJ)/vita_resolution.o)
 # the DLLs' lifts: generated/pcrecomp/<stem>/lift, one .so each (modules.c)
@@ -178,7 +140,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile
 	$(CC) -std=gnu11 $(HOSTOPT) $(FP) $(PCR42_DEF) -fPIC -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(LP_DEF) $(HS_DEF) $(DC_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) $(DC_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_$(1) -fPIC -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OUT)/mods/$(1).so: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	@mkdir -p $$(dir $$@)
 	$(CC) $(SAN) -shared -o $$@ $$^ -lm
@@ -220,7 +182,7 @@ $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(PROBE_H) $(if $(GHLE_DEF)$(GATE_DEF),$(GH
 
 $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) Makefile
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(HS_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 
 $(OBJ)/gate.o: $(ROOT)/src/hle/exe/gate.c $(RT_H) Makefile
 	@mkdir -p $(dir $@)
@@ -240,7 +202,7 @@ $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/
 
 $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o: $(OBJ)/%.o: $(ROOT)/platform/gl/%.c $(wildcard $(ROOT)/platform/gl/gfx_gl/*) $(ROOT)/platform/gl/gl_host.h $(ROOT)/platform/gl/gfx_gl.h Makefile $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/work.h
 	@mkdir -p $(dir $@)
-	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(WORK_DEF) $(OCC_DEF) $(DC_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
+	$(CC) $(HOSTOPT) -Wall -Wextra $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(WORK_DEF) $(DC_DEF) $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
 $(OBJ)/hal_sdl3.o: $(OBJ)/%.o: %.c Makefile $(ROOT)/src/hal/hal.h $(ROOT)/platform/gl/gl_host.h
 	@mkdir -p $(dir $@)
 	$(CC) $(HOSTOPT) -Wall -Wextra $(SDL) -I$(ROOT)/src/hal -I$(ROOT)/platform/gl -c $< -o $@
@@ -265,10 +227,3 @@ clean:
 
 .PHONY: all clean static
 
-$(OBJ)/wset.o: wset.c Makefile
-	@mkdir -p $(dir $@)
-	$(CC) $(HOSTOPT) -Wall -Wextra -c $< -o $@
-
-$(OBJ)/lightproof.o: lightproof.c Makefile
-	@mkdir -p $(dir $@)
-	$(CC) $(HOSTOPT) -Wall -Wextra -c $< -o $@

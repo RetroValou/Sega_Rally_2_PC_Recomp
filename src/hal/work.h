@@ -40,7 +40,7 @@ enum {
      * as their neighbours, so host work) */
     WK_DX6_DRAW_NS,     /* inside d3d_draw (the state, the texture's upload, the freeze, the copy) */
     WK_DX6_SURF_NS,     /* inside d3d_surface_locked and d3d_surface_written (Lock, Unlock, Blt) */
-    WK_DX6_PRESENT_NS,  /* inside d3d_present before the hand-over (vstat, the pending textures) */
+    WK_DX6_PRESENT_NS,  /* inside d3d_present before the hand-over (the pending textures) */
     WK_LIST_BYTES,      /* bytes recorded into the render thread's command list */
     WK_LIST_GROWS,      /* times that list was made larger (a realloc and a copy) */
     WK_FZ_NEW,          /* draws newly frozen (their vertices kept by the render thread) */
@@ -69,16 +69,15 @@ enum {
     WK_MEM_SMALL,       /* memcpy / memmove calls of 64 bytes or less, every thread (the Vita's fastmem.c) */
     WK_MEM_BIG,         /* the larger ones */
     WK_MEMCMP,          /* memcmp calls */
-    /* the draws by the scene's flow that made them (src/hle/exe/scene.c's tags, as SCENETAG's) */
+    /* the draws by the scene's flow that made them (src/hle/exe/scene.c's tags) */
     WK_DR_COURSE,       /* exe 0x46cfc0's items: the course's nodes */
     WK_DR_SCENE,        /* the sorted items and the buckets (0x47b610, 0x47b7a0): the scenery, the cars */
     WK_DR_OTHER,        /* outside the scene's pass, or the rest of 0x47bed0 */
-    WK_FZ_HELD,         /* meshes ready to freeze held to a later frame (fz_new_max) */
-    /* course_bake (2026-11-28, performance-facts §4z10: why it is slower) */
-    WK_SK_TRIED,        /* scenery items scene_skip looked at (sk_before) */
-    WK_SK_SENT,         /* of those, sent from their record (d3d_replay done) */
-    WK_SK_REFUSED,      /* refused by a kept draw's check (d3d_replay: drawn as before) */
-    WK_SK_KEPT,         /* records made or made again (d3d_capture_end kept the item) */
+    /* scene_cache (src/hle/exe/objects.c, src/dx6/d3d/skip.c) */
+    WK_SK_TRIED,        /* scenery items the cache looked at (sk_before) */
+    WK_SK_SENT,         /* of those, sent from their record */
+    WK_SK_REFUSED,      /* refused by a kept draw's check (drawn as before) */
+    WK_SK_KEPT,         /* records made or made again (d3d_capture_take kept the item) */
     /* the vertex and index bytes core 0 copied into the list (WK_COPY_BYTES' whole draws, 2026-12-04),
      * by the freeze's verdict on the draw (src/dx6/d3d/freeze.c STW_*, in that order): turned off,
      * not a model's own data, a refilled or mobile buffer, no slot, mobile, no room, changed, (frozen:
@@ -109,7 +108,7 @@ enum {
                  "vis_entries,sprite_items,grid_items,dx6_draw_ns,dx6_surf_ns,dx6_present_ns,list_bytes,list_grows," \
                  "fz_new,cmp_bytes,d_litof_ns,d_rec_ns,d_state_ns,d_fz_ns,d_fade_ns,d_copy_ns,d_lstill_ns," \
                  "state_calls,tex_changes,wvp_muls,fz_pre_ns,fz_lit_ns,fz_probe_ns,fz_fadegen_ns,fz_rest_ns,fz_hash_ns,divs,mem_small,mem_big,memcmps," \
-                 "dr_course,dr_scene,dr_other,fz_held," \
+                 "dr_course,dr_scene,dr_other," \
                  "sk_tried,sk_sent,sk_refused,sk_kept," \
                  "nf_off,nf_nostatic,nf_banned,nf_noslot,nf_mobile,nf_full,nf_dirty,nf_frozen,nf_litchg,nf_prob,nf_new," \
                  "nf_idsover,nf_none,nf_mobpg,nf_gen,nf_fade," \
@@ -138,10 +137,6 @@ enum {
     WR_GPU_UP_BYTES,    /* their bytes (vertices and indices) */
     WR_GPU_UP_NS,       /* their time (glGenBuffers and glBufferData) */
     WR_GPU_FREE,        /* GPU copies given up (a recoloured or replaced mesh) */
-    WR_RUN_HITS,        /* merged runs drawn from their GPU buffers (run_vbo, static.c) */
-    WR_RUN_MADE,        /* runs put in GPU buffers */
-    WR_RUN_MADE_NS,     /* their time (the arrays made, glGenBuffers, glBufferData) */
-    WR_RUN_MISS,        /* merged runs of small frozen meshes not drawn from buffers (new or changed) */
     /* core 1 split by part (platform/gl/gfx_gl.h SR2_DS_*; diagnostics bench builds, options.txt
      * `c1split=N`: one list in N timed, 2026-12-04): exclusive ns, the clock reads taken off */
     /* the bytes handed to vitaGL as client arrays (it copies them into its own memory inside the draw
@@ -202,7 +197,7 @@ enum {
     WR_COUNT
 };
 #define WR_NAMES "r_busy_ns,r_fz_ns,r_fz_cmp_bytes,r_fz_keep,r_fz_keep_ns,r_conv_verts,r_conv_kept_verts," \
-                 "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free,r_run_hits,r_run_made,r_run_made_ns,r_run_miss," \
+                 "r_conv_put,r_conv_put_ns,r_conv_reuse,r_fade_copy,r_gpu_up,r_gpu_up_bytes,r_gpu_up_ns,r_gpu_free," \
                  "r_cl_draws,r_cl_vbytes,r_cl_ibytes,r_cl_lit_vbytes,r_cl_2d_vbytes,r_cl_merged,r_cl_merge_copy,r_cl_litbuf,r_cl_held_v,r_cl_held_i,r_cl_in_kept,r_cl_in_fz,r_cl_in_gen,r_cl_in_other,r_cl_in_litgpu,r_st_small,r_st_young,r_st_banned,r_st_small_lit," \
                  "r_ds_on,r_ds_our,r_ds_batch,r_ds_state,r_ds_call_cl,r_ds_call_vb,r_ds_upload,r_ds_swap,r_ds_job,r_ds_gen,r_ds_fade,r_ds_fz,r_ds_light,r_ds_prod,r_ds_setup,r_ds_conv," \
                  "r_dn_our,r_dn_batch,r_dn_state,r_dn_call_cl,r_dn_call_vb,r_dn_upload,r_dn_swap,r_dn_job,r_dn_gen,r_dn_fade,r_dn_fz,r_dn_light,r_dn_prod,r_dn_setup,r_dn_conv"

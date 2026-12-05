@@ -13,17 +13,12 @@ uint32_t sr2_scene_sort_max = 1024;
 static uint32_t (*bed0_ent)[5], *bed0_key, bed0_max;
 static unsigned long bed0_over;
 
-#if defined(SR2_SCENETAG) || defined(SR2_WORK)
-/* A study build (SCENETAG=1, with FAST=1 GAMEHLE=1): each draw tagged by the scene's flow that
- * makes it (src/dx6/d3d/scenetag.c counts the freeze's verdict per tag): 1 exe 0x46cfc0's items
+#ifdef SR2_WORK
+/* The bench's counters (WORK=1, work.h WK_DR_*): each draw tagged by the scene's flow that
+ * makes it: 1 exe 0x46cfc0's items
  * (the course's nodes), 2 0x47b610's sorted items (bucket 0), 3..14 buckets 1..12, 15 the rest of
  * 0x47bed0, 16 the batch flush 0x47b7a0; sr2_scene_vt the piece's vtable in 0x47b610 */
 extern uint32_t sr2_scene_tag, sr2_scene_vt;   /* also the bench's draws by tag (src/hal/work.h WK_DR_*) */
-#ifdef SR2_SCENETAG
-extern void sr2_st_bucket_frame(uint32_t b, uint32_t hash, uint32_t pieces, uint32_t drawn);
-extern uint32_t sr2_st_entry_root[4096], sr2_scene_sec;
-static uint32_t st_root_now;
-#endif
 #define ST_TAG(t) (sr2_scene_tag = (t))
 #define ST_VT(v) (sr2_scene_vt = (v))
 #else
@@ -360,14 +355,7 @@ static int hle_47b610(void)
     flags_add(g_eax - 0xC, 0xC);
     g_ebp = g_eax + 4;
     MEM32(S + 0x10) = 0xC;                      /* the buckets' count, in the saved ecx slot */
-#ifdef SR2_SCENETAG
-    uint32_t st_b = 0;
-#endif
     do {
-#ifdef SR2_SCENETAG
-        uint32_t st_h = 2166136261u, st_np = 0, st_nd = 0;
-        ST_TAG(3 + st_b);
-#endif
         g_ebx = MEM32(g_ebp);
         g_ebp += 0xC;
         g_edi = 0;
@@ -393,10 +381,6 @@ static int hle_47b610(void)
                 ST_VT(MEM32(g_esi));
                 method_at(S, MEM32(g_edx + 4));
                 hle_flags_test(g_eax);
-#ifdef SR2_SCENETAG
-                st_np++, st_nd += g_eax != 0;
-                st_h = (st_h ^ g_esi) * 16777619u, st_h = (st_h ^ (g_eax != 0)) * 16777619u;
-#endif
                 if (g_eax) {
                     g_eax = MEM32(g_esi);
                     g_ecx = g_esi;
@@ -414,10 +398,6 @@ static int hle_47b610(void)
             g_ecx = g_edi;
             method_at(S, MEM32(g_edx + 0x1C));
         }
-#ifdef SR2_SCENETAG
-        sr2_st_bucket_frame(st_b++, st_h, st_np, st_nd);
-        ST_TAG(15), ST_VT(0);
-#endif
         const uint32_t was = MEM32(S + 0x10);    /* dec [esp + 0x10]: the old value, the carry kept */
         MEM32(S + 0x10) = was - 1;
         g_flag_k = FK_DEC, g_flag_a = was, g_flag_b = 1;
@@ -500,10 +480,6 @@ static void hle_47c050_at(uint32_t E)
                     hle_touch(0x54E2C0u + 4u * g_edx, 4);
                     hle_touch(0x5530F8u, 4);
                     MEM32(0x54E2C0u + 4u * g_edx) = edi;
-#ifdef SR2_SCENETAG
-                    if (g_eax < 4096u)          /* the section's tree each entry came from (study) */
-                        sr2_st_entry_root[g_eax] = st_root_now;
-#endif
                     g_eax += 1;
                     MEM32(0x5530F8u) = g_eax;
                 }
@@ -531,9 +507,6 @@ static int hle_47c050(void)
 {
     if (MEM32(g_esp) != RECOMP_RETADDR)
         return 0;
-#ifdef SR2_SCENETAG
-    st_root_now = MEM32(g_esp + 4);             /* the tree's root: one section at one level of detail */
-#endif
     hle_47c050_at(g_esp);
     return 1;
 }

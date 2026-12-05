@@ -40,7 +40,7 @@ champ10_1 traces and shots identical to their fast baselines, gate 1 24/24 (trac
 **Weight**: 0.11 ms a frame incl on the console (run13, race windows); gain to measure.
 
 
-**`f8_force`** (hal_option, a diagnostic of the fast builds, never in check builds; 2026-11-11):
+**`f8_force`** (hal_option, a diagnostic of the fast builds, never in check builds; 2026-11-11; removed 2026-12-05):
 every node's +0xf8 test answers « visible »: the game diverges (arcade's random generator from
 step 2157, champ10_1's from 2564): the height clamp of the drawn nodes is game state
 (analysis/exe/visibility_logic.md).
@@ -80,7 +80,7 @@ once, 0.32 ms slower on the console, performance-facts §4z21):
   the rest run on core 0 too. 0x424e90 joins a job still running and gives it up, before the nodes
   change.
 
-**`strip_probe`** (a diagnostic of the fast builds, 2026-12-04): race_frame_draw marks its points
+**`strip_probe`** (a diagnostic of the fast builds, 2026-12-04; removed 2026-12-05, its result below): race_frame_draw marks its points
 (the start, after 0x418eb0, after 0x418f30, before and after 0x470ff0, before 0x4580a0, before each
 task's callback); the pass's first call compares a hash of the device's matrix and planes and of the
 nodes with each mark's, and stderr gives the counts every 1024 passes.

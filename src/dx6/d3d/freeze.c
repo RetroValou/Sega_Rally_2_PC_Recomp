@@ -57,12 +57,8 @@ typedef struct {
     uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
     uint32_t pg;                                /* its pages' generations when it was last taken (fz_pages) */
     uint32_t chk;                               /* the generation (fz_kgen) of its last frozen unlit decision, 0 none */
-#ifdef SR2_SCENETAG
-    uint32_t st_tags;                           /* the study build: the scene's flows that drew it (bits) */
-    uint8_t st_was_frozen, st_unfrozen;
-#endif
 } fz_ent;
-/* the freeze's verdict of each draw: the study build's (d3d/scenetag.c) and the WORK builds' bytes
+/* the freeze's verdict of each draw: the WORK builds' bytes
  * copied by verdict (work.h WK_NF_*, in this order; STW_N: no verdict, the draw not decided) */
 enum { STW_OFF, STW_NOSTATIC, STW_BANNED, STW_NOSLOT, STW_MOBILE, STW_FULL, STW_DIRTY, STW_FROZEN,
        STW_LITCHG, STW_PROB, STW_NEW, STW_IDSOVER, STW_N, STW_MOBPG /* WORK builds only: after STW_N */ };
@@ -72,19 +68,8 @@ static int fz_nf_why = STW_N;
 #else
 #define NF_WHY(w) ((void)0)
 #endif
-#ifdef SR2_SCENETAG
-static int st_why;
-static fz_ent *st_e;
-#define ST_WHY(w) (st_why = NF_WHY(w))
-#define ST_ENT(x) (st_e = (x))
-#else
 #define ST_WHY(w) NF_WHY(w)
 #define ST_ENT(x) ((void)0)
-#endif
-#ifdef SR2_SCENETAG
-static void st_count(const draw_job *j, int why, fz_ent *e, uint32_t vb);
-static void st_stage_end(void);
-#endif
 
 /* Guest memory given back (pcrecomp PCR-44's hle_memory_freed: a heap block freed, a DLL unloaded, a
  * VirtualFree): each 4 KB page has a generation, raised when memory there is freed; a mesh's entry
@@ -461,9 +446,6 @@ typedef struct {                                /* the render thread */
     uint8_t gl_on;
     uint32_t gl_from, gl_to;
     float gl_t;
-#ifdef SR2_FREEZE_AUDIT
-    uint32_t kept_frame, kept_epoch;            /* the audit: when the copy was taken */
-#endif
 } fz_store_t;
 static fz_store_t *fz_store;
 static size_t fz_bytes, fz_conv_bytes;
@@ -617,62 +599,10 @@ static void fz_reset_job(const void *data)       /* the render thread: every cop
     fz_bytes = 0;
 }
 
-#ifdef SR2_FREEZE_AUDIT
-/* The audit build (`AUDIT=1`, build_vita.py --freeze-audit; owner, 2026-11-14: the owner plays
- * every course with it): the per-frame check always on, and every change it finds written to the
- * log as an « [audit] » line, with the course, the frame, the mesh and what changed, so that a
- * writer of model vertices not yet told to the freeze (docs/game/hle/exe/writers.md) shows on
- * whichever course it runs. The course: the race block [0x50b108]'s +0x54 and +0x58
- * (docs/game/address-map.md). At most FA_MAX lines. */
-#define FA_MAX 20000u
-static uint32_t fa_lines, fa_stage_changes;
-static void fa_course(uint32_t *a, uint32_t *b)
-{
-    const uint32_t *rb = (const uint32_t *)hle_ptr(0x50B108u);
-    const uint32_t blk = rb ? *rb : 0;
-    const uint32_t *f = blk ? (const uint32_t *)hle_ptr(blk + 0x54u) : NULL;
-    *a = f ? f[0] : 0xFFFFFFFFu, *b = f ? f[1] : 0xFFFFFFFFu;
-}
-extern void (*dx6_now)(uint32_t *step, uint32_t *frame);   /* dxrec.c: the scenario's step (PC runs) */
-static uint32_t fa_step(void)
-{
-    uint32_t st = 0, f = 0;
-    if (dx6_now)
-        dx6_now(&st, &f);
-    return st;
-}
-/* the last notices of d3d_vertices_written (game's thread), read by the check (render thread): a
- * change found over a region noticed in the last frames is the known writer's, seen by the check
- * of a draw made before it wrote (the render thread is a frame late) */
-#define FA_NOTES 1024u                          /* a power of two: a frame's fades fit */
-static struct { uint32_t lo, hi, frame; } fa_note[FA_NOTES];
-static uint32_t fa_note_n;
-static void fa_note_add(uint32_t lo, uint32_t bytes)
-{
-    const uint32_t k = fa_note_n++ & (FA_NOTES - 1);
-    fa_note[k].lo = lo, fa_note[k].frame = fz_frame, fa_note[k].hi = lo + bytes;
-}
-static int fa_noticed(uint32_t lo, uint32_t n)
-{
-    for (uint32_t k = 0; k < FA_NOTES; k++)
-        if (fa_note[k].hi && lo < fa_note[k].hi && lo + n > fa_note[k].lo && fz_frame - fa_note[k].frame <= 4)
-            return 1;
-    return 0;
-}
-#define FA_LOG(...) do { if (fa_lines < FA_MAX) { fa_lines++; fprintf(stderr, __VA_ARGS__); } } while (0)
-#endif
 
-static int fz_log = -1;                         /* SR2_FZ_LOG */
 static void fz_reset(void)                       /* the game's thread: a stage load */
 {
     d3d_fade_flush_why(0, 0xFFFFFFFFu, 6);
-    {                                           /* SR2_FZ_LOG (a study, 2026-11-25): each reset's frame
-                                                   and cause (1 a texture made, 2 a texture released) */
-        if (fz_log < 0)
-            fz_log = getenv("SR2_FZ_LOG") != NULL;
-        if (fz_log)
-            fprintf(stderr, "[freeze] reset frame %u why %d copies %u\n", fz_frame, fz_reset_why, fz_next - 1);
-    }
     if (fz_next == 1)
         return;
     {   /* A texture swapped within a stage keeps the frozen scenery (2026-11-25, performance-facts §4w:
@@ -693,30 +623,15 @@ static void fz_reset(void)                       /* the game's thread: a stage l
         static int keep = -1;                   /* option fz_keep_on_swap (1; 0 resets at every texture, as before) */
         if (keep < 0)
             keep = hal_option("fz_keep_on_swap", 1) != 0;
-        if (f && a == last_a && b == last_b && ev_n < 32 && keep) {
-            if (fz_log)
-                fprintf(stderr, "[freeze] kept frame %u (course %u/%u, event %u)\n", fz_frame, a, b, ev_n);
+        if (f && a == last_a && b == last_b && ev_n < 32 && keep)
             return;
-        }
         last_a = a, last_b = b;
     }
-#ifdef SR2_FREEZE_AUDIT
-    {
-        uint32_t ca, cb;
-        fa_course(&ca, &cb);
-        FA_LOG("[audit] stage left at frame %u (course %d/%d): %u changes found; %u meshes made new by a free so far\n",
-               fz_frame, (int)ca, (int)cb, fa_stage_changes, fz_pg_new);
-        fa_stage_changes = 0;
-    }
-#endif
     /* the render thread's jobs queued so far carried out first: they compare frozen copies
      * with guest memory (and make fades from it) a frame late, and a stage change frees that
      * memory right after (VirtualFree: PROT_NONE on the PC, a crash under perf's slower
      * render thread at arcade's frame 1411, traces/oa7_arcade, 2026-11-11) */
     hal_gfx_sync();
-#ifdef SR2_SCENETAG
-    st_stage_end();
-#endif
     memset(fz_tab, 0, FZ_TAB * sizeof *fz_tab);
     memset(fz_src, 0, FZ_SRC * sizeof *fz_src);
     memset(fz_meshpg, 0, sizeof fz_meshpg);
@@ -878,9 +793,6 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     if (fz_is_mobile(verts, vb))
         lit_banned = mob_pg = 1;                /* rewritten every step by the game (d3d_vertices_mobile) */
     const uint32_t pg = fz_pages(verts, vb) + fz_pages(idx, ib) * 3u;
-#ifdef SR2_FREEZE_AUDIT
-    j->fz_pg = pg;
-#endif
     if (e && e->pg != pg) {                     /* its memory freed since: another mesh at the same place */
         if (e->id)
             fz_pg_new++;
@@ -941,14 +853,8 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         if (fz_stat.dirty <= 32)
             fprintf(stderr, "[freeze] found changed at frame %u: %u vertices at 0x%08x, %u indices\n", fz_frame, vb / 32, verts, ib / 2);
     }
-    if (e->mobile) {
-        static int hide = -1;                   /* SR2_FZ_HIDE=1 (a diagnostic): such draws not drawn, to see what they are */
-        if (hide < 0)
-            hide = getenv("SR2_FZ_HIDE") != NULL;
-        if (hide)
-            j->fz_mode = 3;
+    if (e->mobile)
         return;
-    }
     static int lit_early = -1;                  /* fz_lit_early (2026-12-05): a lit mesh frozen after 3 equal
                                                    draws, its hash still checked before each draw until
                                                    FZ_LIT_PROBATION: the same verdicts, without the copies */
@@ -995,12 +901,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     ++e->seen;
     if (e->seen == thr && fz_next >= FZ_IDS)
         fz_over.ids++, ST_WHY(STW_IDSOVER);     /* a mesh ready to freeze, no id left */
-    if (e->seen >= thr && fz_next < FZ_IDS && ad_fz_max && ad_fz_new >= ad_fz_max) {
-        WORK_ADD(WK_FZ_HELD, 1);                /* fz_new_max: this frame's quota used, a later frame's (detail.c) */
-        return;
-    }
     if (e->seen >= thr && fz_next < FZ_IDS) {
-        ad_fz_new++;
         e->id = (uint16_t)fz_next++;
         e->cgen = fg ? *fg : 0;
         fz_meshpg_mark(verts, vb), fz_meshpg_mark(idx, ib);
@@ -1028,9 +929,6 @@ static int fz_lit_retry(const draw_job *j)
     return 1;
 }
 
-#ifdef SR2_SCENETAG
-#include "scenetag.c"
-#endif
 
 /* fz_decide_in, its laps' clock kept here so that the time after its last lap (the paths that end
  * with none: a lit mesh's probation hash, a mobile or banned draw, a new id) is counted too */
@@ -1051,9 +949,6 @@ static void fz_decide(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx, ui
         if (!(fz_sc_n & (fz_sc_n - 1)))
             fprintf(stderr, "[freeze] shortcut verify: %lu draws, %lu differ\n", fz_sc_n, fz_sc_bad);
     }
-#ifdef SR2_SCENETAG
-    st_count(j, st_why, st_e, vb);
-#endif
     WORK_LAP(WK_FZ_HASH_NS, fz_tz);
 }
 
@@ -1080,20 +975,6 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw, uint32_t mod
             fz_bytes -= fz_store[j->fz_id].vb + fz_store[j->fz_id].ib, free(fz_store[j->fz_id].raw);
         fz_store[j->fz_id].raw = c, fz_store[j->fz_id].vb = (uint32_t)vb, fz_store[j->fz_id].ib = (uint32_t)ib;
         fz_store[j->fz_id].v = j->fz_v, fz_store[j->fz_id].i = j->fz_i;
-#ifdef SR2_FREEZE_AUDIT
-        fz_store[j->fz_id].kept_frame = fz_frame, fz_store[j->fz_id].kept_epoch = j->fz_epoch;
-        if (memcmp(c, hle_ptr(j->fz_v), vb) || (ib && memcmp(c + vb, hle_ptr(j->fz_i), ib)))
-            FA_LOG("[audit] id %u kept at frame %u: the draw's bytes are not the guest's at 0x%08x (%u vertices, light %u, mode %u)\n",
-                   j->fz_id, fz_frame, j->fz_v, (uint32_t)j->nv, (uint32_t)(j->light != 0), (uint32_t)j->fz_mode);
-        if (memcmp(c, hle_ptr(j->fz_v), vb)) {
-            const uint32_t *x = (const uint32_t *)(const void *)c, *g = (const uint32_t *)hle_ptr(j->fz_v);
-            FA_LOG("[audit]   at the decision: light %u, in the lit output %u, verts 0x%08x read from 0x%08x, fade %u\n", j->fz_dbg & 1, (j->fz_dbg >> 1) & 1,
-                   j->fz_verts, j->fz_vfrom, (uint32_t)j->fd_apply);
-            FA_LOG("[audit]   drawn %08x %08x %08x %08x %08x %08x %08x %08x\n", x[0], x[1], x[2], x[3], x[4], x[5], x[6], x[7]);
-            FA_LOG("[audit]   guest %08x %08x %08x %08x %08x %08x %08x %08x (pages %u at the draw, %u now)\n", g[0], g[1], g[2], g[3], g[4], g[5], g[6], g[7],
-                   j->fz_pg, fz_pages(j->fz_v, vb) + fz_pages(j->fz_i, ib) * 3u);
-        }
-#endif
         fz_bytes += vb + ib;
         WORK_R_NS(WR_FZ_KEEP_NS, t_keep);
         return raw;
@@ -1123,16 +1004,11 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw, uint32_t mod
      * Champagn, MGameGL pages; PCR-44 for freed memory), checked by the audit build over the
      * scenarios (0 changes) and by the shots with the check off (identical over six scenarios).
      * A writer missed shows as a mesh kept in its old shape until the stage's end: picture only,
-     * fast builds only. `fz_check=1` turns the check back on (to look into such a mesh); the
-     * audit build (AUDIT=1) always checks and logs. Its cost: run55, core 1 -0.9 to -2.0 ms a
+     * fast builds only. `fz_check=1` turns the check back on (to look into such a mesh). Its cost: run55, core 1 -0.9 to -2.0 ms a
      * frame, core 0 -0.17 to -0.45 (performance-facts.md §4b). */
     static int check = -1;
     if (check < 0) {
-#ifdef SR2_FREEZE_AUDIT
-        check = 1;                              /* the audit build: always checked */
-#else
         check = hal_option("fz_check", 0) != 0;
-#endif
         if (check)
             fprintf(stderr, "[freeze] fz_check=1: the frozen copies checked at every draw\n");
     }
@@ -1142,48 +1018,10 @@ static const uint8_t *fz_raw(const draw_job *j, const uint8_t *raw, uint32_t mod
     const int same_i = !ib || fz_equal(c + vb, gi, ib);
     if (!same_i || (j->fz_fade ? !same_nocol(c, gv, vb) : !fz_equal(c, gv, vb))) {
         if (j->stride == 32 && same_i && same_nocol(c, gv, vb)) {
-#ifdef SR2_FREEZE_AUDIT
-            if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch || !(fz_dirty[j->fz_id] & 0x4000u)) {
-                uint32_t ca, cb;
-                fa_course(&ca, &cb);
-                char which[96];
-                int w = 0;
-                for (uint32_t q = 0; q < vb / 32 && w < 80; q++)
-                    if (memcmp(c + q * 32 + 16, gv + q * 32 + 16, 8))
-                        w += snprintf(which + w, sizeof which - (size_t)w, " %u", q);
-                which[w] = 0;
-                FA_LOG("[audit] %s at frame %u (step %u), course %d/%d: %u vertices at 0x%08x, colours only (fade %u); vertices%s\n",
-                       fa_noticed(j->fz_v, (uint32_t)vb) ? "known colour change (after a notice)" : "colour change", fz_frame, fa_step(),
-                       (int)ca, (int)cb, (uint32_t)(vb / 32), j->fz_v, (uint32_t)j->fz_fade, which);
-            }
-#endif
             fz_dirty[j->fz_id] = (uint16_t)(j->fz_epoch | 0x4000u), fz_dirty_gen++;   /* colours only: a faded mesh gets them again */
             WORK_R_ADD(WR_FZ_CMP_BYTES, vb + ib);
             return c;
         }
-#ifdef SR2_FREEZE_AUDIT
-        if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch) {
-            uint32_t ca, cb, np = 0, nc = 0, nt = 0;
-            fa_course(&ca, &cb);
-            fa_stage_changes++;
-            if (j->stride == 32) {
-                for (size_t o = 0; o < vb; o += 32) {
-                    np += memcmp(c + o, gv + o, 12) != 0;
-                    nc += memcmp(c + o + 16, gv + o + 16, 8) != 0;
-                    nt += memcmp(c + o + 24, gv + o + 24, 8) != 0;
-                }
-            }
-            FA_LOG("[audit] id %u: kept at frame %u (epoch %u), this draw's epoch %u, now %u\n", j->fz_id,
-                   fz_store[j->fz_id].kept_frame, fz_store[j->fz_id].kept_epoch, j->fz_epoch, fz_epoch);
-            if (fz_store[j->fz_id].v != j->fz_v || fz_store[j->fz_id].i != j->fz_i)
-                FA_LOG("[audit] id %u: its kept copy is of 0x%08x/0x%08x, the draw's 0x%08x/0x%08x (epoch %u, now %u)\n", j->fz_id,
-                       fz_store[j->fz_id].v, fz_store[j->fz_id].i, j->fz_v, j->fz_i, j->fz_epoch, fz_epoch);
-            FA_LOG("[audit] %s at frame %u (step %u), course %d/%d: %u bytes of vertices at 0x%08x (stride %u, %u indices at 0x%08x): positions %u, colours %u, texture coordinates %u; indices %s\n",
-                   fa_noticed(j->fz_v, (uint32_t)vb) ? "known change (after a notice)"
-                   : fz_pages(j->fz_v, vb) + fz_pages(j->fz_i, ib) * 3u != j->fz_pg ? "known change (memory freed since the draw)" : "change", fz_frame, fa_step(), (int)ca, (int)cb, (uint32_t)vb, j->fz_v, (uint32_t)j->stride, (uint32_t)(ib / 2), j->fz_i,
-                   np, nc, nt, same_i ? "same" : "changed");
-        }
-#endif
         if ((fz_dirty[j->fz_id] & 0x3FFFu) != j->fz_epoch && j->stride == 32) {   /* what changed in it: positions, colours, texture coordinates */
             const uint8_t *g = (const uint8_t *)hle_ptr(j->fz_v);
             uint32_t np = 0, nc = 0, nt = 0;
@@ -1231,10 +1069,6 @@ int d3d_fade_defer(uint32_t verts, uint32_t from, uint32_t to, uint32_t n, float
     }
     e->v = verts, e->from = from, e->to = to, e->n = n, e->t = t;
     (void)fade_gen(verts, 0, 1, n);            /* a new colour generation for the frozen copies */
-#ifdef SR2_FREEZE_AUDIT
-    fa_note_add(verts, n * 32u);                /* the routine writes the last vertex now: a draw made
-                                                   before it, checked a frame late, sees that (2026-11-15) */
-#endif
     fd_stat.deferred++;
     return 1;
 #else
@@ -1261,9 +1095,6 @@ void d3d_fade_hint(uint32_t verts, uint32_t n)
 #ifdef SR2_FAST_INACCURACY
     if (freeze_on() && verts && n) {
         (void)fade_gen(verts, 0, 1, n);
-#ifdef SR2_FREEZE_AUDIT
-        fa_note_add(verts, n * 32u);
-#endif
     }
 #else
     (void)verts, (void)n;
@@ -1283,10 +1114,6 @@ void d3d_vertices_written(uint32_t lo, uint32_t bytes)
 {
     DCAP(DC_VERTS_WRITTEN, NULL, 0, 2, lo, bytes);
 #ifdef SR2_FAST_INACCURACY
-#ifdef SR2_FREEZE_AUDIT
-    FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten (a known writer)\n", fz_frame, bytes, lo);
-    fa_note_add(lo, bytes);
-#endif
     hle_memory_freed(lo, bytes);
 #else
     (void)lo, (void)bytes;
@@ -1299,17 +1126,9 @@ void d3d_vertices_mobile(uint32_t v, uint32_t bytes)
 #ifdef SR2_FAST_INACCURACY
     if (!v || !bytes || bytes > (16u << 20))    /* a count read wrong: left to the check */
         return;
-    int added = 0;
     for (uint32_t p = v >> 12, e = (uint32_t)(((uint64_t)v + bytes - 1) >> 12); p <= e; p++)
         if (!(fz_mobile[p >> 5] >> (p & 31) & 1))
-            fz_mobile[p >> 5] |= 1u << (p & 31), fz_mobile_n++, added = 1, FZ_GEN(5);
-#ifdef SR2_FREEZE_AUDIT
-    if (added)
-        FA_LOG("[audit] notice at frame %u: %u bytes at 0x%08x rewritten every step (a known writer)\n", fz_frame, bytes, v);
-    fa_note_add(v, bytes);                      /* its first write may meet a draw made before it */
-#else
-    (void)added;
-#endif
+            fz_mobile[p >> 5] |= 1u << (p & 31), fz_mobile_n++, FZ_GEN(5);
 #else
     (void)v, (void)bytes;
 #endif

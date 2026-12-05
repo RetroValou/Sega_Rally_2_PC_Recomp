@@ -1,28 +1,18 @@
-/* d3d/skip.c — the scenery's frozen draws sent again without d3d_draw (fast builds, the `scene_skip`
- * option; owner, 2026-11-23: « sauter d3d pour ce qui reste gelé »). Part of d3d.c, included after
- * freeze.c (one translation unit: d3d.c's static state is shared); never compiled alone.
- *
- * What may make such a draw wrong, and how each is caught: docs/game/hle/exe/scene_skip.md.
+/* d3d/skip.c — the scenery's frozen draws kept and sent again without d3d_draw (fast builds, the
+ * `scene_cache` option, on by default). Part of d3d.c, included after freeze.c (one translation unit:
+ * d3d.c's static state is shared); never compiled alone.
  *
  * exe 0x46cfc0's shim (src/hle/exe/objects.c) brackets an item's mesh_draw with d3d_capture_begin
- * and d3d_capture_end(item): when every call reaching d3d_draw was a frozen header alone (fz_mode 2,
- * not lit, no generated vertices, no fade), at most 8 of them, and nothing changed a state, the
- * item's draws are kept (their arguments and the freeze's entry of each). The next time the item
- * comes with the same state (the shim checks the digest, the material and texture, MGameGL's words),
- * d3d_replay(item) checks each kept draw against the freeze (the same entry, its id, epoch, pages,
- * no mark, not mobile, no fade generation moved, no handed-over fade over it, not in the lit
- * path's output) and, when all hold, sends their records as d3d_draw would have: the current
- * viewport, world matrix and draw state (the fog's distances), the frozen id. Nothing else of
- * d3d_draw runs (the lit path's lookups, the device lights, the freeze's hash probe, the fade's
- * work), and MGameGL's mesh_draw and MGameD3D's draw path do not run at all (the shim sets the
- * words they write). When a check fails nothing is sent and the item is drawn as before.
- * A lit item (2026-11-24, `scene_skip_lit`): every draw lit by the one d3d_defer_light of its
- * mesh_draw; its replay has MGameGL make that lighting again first (lit_prep: the words mesh_draw
- * writes before its draw, the snapshot of the lights of now), then sends the headers lit with it. */
+ * and d3d_capture_take: when every call reaching d3d_draw was a frozen header alone (fz_mode 2 or a
+ * faded unlit 5, no generated vertices), at most 8 of them, and nothing changed a state, the item's
+ * draws are kept in the caller's record (« the compact cache » below). What may make such a draw
+ * wrong, and how each is caught: docs/game/hle/exe/scene_skip.md (written for the first form,
+ * `scene_skip`, removed 2026-12-05; its checks are the cache's). A lit item (`scene_skip_lit`, 1):
+ * every draw lit by the one d3d_defer_light of its mesh_draw; its sending has MGameGL make that
+ * lighting again first (lit_prep), then sends the headers lit with it. */
 #ifdef SR2_FAST_INACCURACY
 #include "../../hle/gfx_native.h"                /* d3d_kept, the compact cache's API */
 #define SK_DRAWS 8
-#define SK_SLOTS 16384u
 typedef struct {
     uint32_t prim, fvf, verts, nv, idx, ni, vb, ib, stride;
     uint32_t out;                               /* where the draw read its vertices: verts, or for a lit draw the lit path's output */
@@ -31,33 +21,11 @@ typedef struct {
     uint16_t id;
     uint8_t lit;                                /* lit where it runs (d3d_defer_light): verts its source, the freeze's key */
 } sk_draw;
-typedef struct {
-    uint32_t item, epoch, frees, n;
-    uint32_t lit, dl_lo, dl_hi, dl_src, dl_direct;   /* a lit item: its one d3d_defer_light's range, made again by the prep */
-    sk_draw d[SK_DRAWS];
-} sk_item;
-static sk_item *sk_tab;
 static struct {
-    uint32_t calls, n, bad, lit_frozen, lit_other;
+    uint32_t calls, n, bad;
     uint32_t bad_mode, bad_light, bad_gen, bad_fd;  /* the last refused draw (scene_cache_verify's report) */
-    uint64_t ns[2];                             /* the study: the item's time in d3d_draw, in the light's snapshot */
     sk_draw d[SK_DRAWS];
 } skc;
-static struct { unsigned long replayed, lit, draws, refused, kept, why[10]; } sk_stat;
-
-static sk_item *sk_find(uint32_t item, int make)
-{
-    if (!sk_tab && !(sk_tab = (sk_item *)calloc(SK_SLOTS, sizeof *sk_tab)))
-        return NULL;
-    for (uint32_t k = (item * 2654435761u) >> 18, n = 0; n < SK_SLOTS; k = (k + 1) & (SK_SLOTS - 1), n++) {
-        if (sk_tab[k].item == item)
-            return &sk_tab[k];
-        if (!sk_tab[k].item)
-            return make ? (sk_tab[k].item = item, &sk_tab[k]) : NULL;
-    }
-    return NULL;
-}
-
 uint64_t d3d_state_digest(void)
 {
     defaults();
@@ -67,9 +35,8 @@ uint64_t d3d_state_digest(void)
 void d3d_capture_begin(void)
 {
     sk_capturing = 1, sk_changes = sk_xforms = 0, sk_dl_n = 0;
-    skc.calls = skc.n = skc.bad = skc.lit_frozen = skc.lit_other = 0;
+    skc.calls = skc.n = skc.bad = 0;
     skc.bad_mode = skc.bad_light = skc.bad_gen = skc.bad_fd = 0;
-    skc.ns[0] = skc.ns[1] = 0;
 }
 
 /* draw_body: each call while capturing (counted before anything can return) */
@@ -84,12 +51,6 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     if (!sk_capturing)
         return;
     fz_ent *e = (fz_ent *)fz_cur_e;
-    if (j->light) {                             /* the study (scene_lit_stat): a lit draw sent frozen, or not */
-        if ((j->fz_mode == 2 || j->fz_mode == 5) && !j->gen && !j->fd_apply)
-            skc.lit_frozen++;
-        else
-            skc.lit_other++;
-    }
     /* a lit draw kept: lit by this item's own d3d_defer_light (its generation), colours in the
      * vertices (no device lights to snapshot), sent frozen as a header alone */
     const int lit_ok = j->light && j->light == dl.gen && sk_dl_n == 1 && j->stride == 32 && !((j->fvf & 0x10) && !(j->fvf & 0x40));
@@ -110,52 +71,7 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     memcpy(d->st, j->s_core, DS_CORE);
 }
 
-/* the capture so far (scene_lit_stat): the calls, the draws kept (frozen unlit), the lit ones sent
- * frozen and not, the state changes */
-/* the study (scene_lit_stat): a part's time added to the item under capture (0 d3d_draw, 1 the snapshot) */
-int sr2_lit_study;                              /* scene_lit_stat on: the parts timed (objects.c sets it) */
 int sr2_skip_lit = 1;                           /* scene_skip_lit: the lit items kept too (objects.c sets it) */
-void d3d_study_add(int k, uint64_t ns)
-{
-    if (sk_capturing && k >= 0 && k < 2)
-        skc.ns[k] += ns;
-}
-void d3d_capture_parts(uint64_t *draw_ns, uint64_t *snap_ns)
-{
-    *draw_ns = skc.ns[0], *snap_ns = skc.ns[1];
-}
-
-void d3d_capture_stats(uint32_t *calls, uint32_t *kept, uint32_t *lit_frozen, uint32_t *lit_other, uint32_t *changes)
-{
-    *calls = skc.calls, *kept = skc.n, *lit_frozen = skc.lit_frozen, *lit_other = skc.lit_other;
-    *changes = sk_changes + (sk_xforms > 1);
-}
-
-/* the item's capture ended: 1 when its draws were kept */
-int d3d_capture_end(uint32_t item)
-{
-    sk_capturing = 0;
-    uint32_t nl = 0;
-    for (uint32_t k = 0; k < skc.n; k++)
-        nl += skc.d[k].lit;
-    /* a lit item: every draw lit by its one lighting call; an unlit one: no lighting call (the
-     * replay would leave the lit path's range as the item found it) */
-    const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1 &&
-                   (nl ? nl == skc.n && sk_dl_n == 1 && sr2_skip_lit : !sk_dl_n);
-    sk_item *r = sk_find(item, ok);
-    if (!r)
-        return 0;
-    if (!ok) {
-        r->n = 0;
-        return 0;
-    }
-    r->epoch = fz_epoch, r->frees = fz_frees, r->n = skc.n;
-    r->lit = nl != 0, r->dl_lo = sk_dl_lo, r->dl_hi = sk_dl_hi, r->dl_src = sk_dl_src, r->dl_direct = sk_dl_direct;
-    memcpy(r->d, skc.d, skc.n * sizeof r->d[0]);
-    sk_stat.kept++;
-    WORK_ADD(WK_SK_KEPT, 1);
-    return 1;
-}
 
 /* a handed-over fade over [v, v + n) that d3d_draw would make now (it makes none for a frozen
  * draw whose mesh's fade covers it whole) */
@@ -211,81 +127,6 @@ static int sk_check(const sk_draw *d, int pages)
     return 0;
 }
 
-/* the item's kept draws sent: 1 done (or nothing to draw, as d3d_draw would draw nothing), 0 not
- * (nothing sent: the caller draws it as before). A lit item's lighting is made first by prep(a, b)
- * (MGameGL's lit_prep: what mesh_draw writes up to its draw, and d3d_defer_light with the lights of
- * now); it must leave the lit path's range as the record's, every draw inside it */
-int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint32_t b)
-{
-    sk_item *r = sk_find(item, 0);
-    if (!r || !r->n || r->epoch != fz_epoch || !freeze_on())
-        return 0;
-    const int pages = r->frees != fz_frees;
-    for (uint32_t k = 0; k < r->n; k++) {
-        const int why = sk_check(&r->d[k], pages);
-        if (why) {
-            sk_stat.refused++, sk_stat.why[why]++;
-            WORK_ADD(WK_SK_REFUSED, 1);
-            return 0;
-        }
-    }
-    if (r->lit) {
-        int ok = prep && prep(a, b) && dl.on && dl.lo == r->dl_lo && dl.hi == r->dl_hi && dl.src == r->dl_src &&
-                 (uint32_t)dl.direct == r->dl_direct;
-        for (uint32_t k = 0; ok && k < r->n; k++)
-            ok = light_of(r->d[k].out, r->d[k].vb, 32) == dl.gen && dl.src + (r->d[k].out - dl.lo) == r->d[k].verts;
-        if (!ok) {                              /* the caller's mesh_draw makes the same writes and lighting again */
-            sk_stat.refused++, sk_stat.why[9]++;
-            return 0;
-        }
-    }
-    r->frees = fz_frees;
-    defaults();
-    if (hal_gfx_ready())
-        return 1;                               /* d3d_draw would send nothing either */
-    static draw_job hdr;
-    draw_job *j = &hdr;
-    float minz, maxz;
-    viewport_of(&j->vx, &j->vy, &j->vw, &j->vh, j->clip, &minz, &maxz);
-    for (uint32_t k = 0; k < r->n; k++) {
-        const sk_draw *d = &r->d[k];
-        WORK_ADD(WK_DRAWS, 1), WORK_DRAW_TAG();
-        WORK_ADD(WK_DRAW_VERTS, d->nv);
-        const uint32_t pos = d->fvf & 0xe;
-        j->prim = d->prim, j->fvf = d->fvf, j->nv = d->nv, j->ni = d->ni, j->stride = d->stride, j->pos = pos;
-        j->has_idx = d->idx != 0, j->tw = HAL_GFX_W, j->th = HAL_GFX_H;
-        j->gen = NULL, j->light = 0, j->lights.n = 0;
-        if (d->lit) {                           /* lit where it runs with this item's lighting, as d3d_draw sends it */
-            (void)lit_read_from(d->out, d->vb, dl.gen);
-            j->light = dl.gen;
-        }
-        memcpy(j->world, world, sizeof world);
-        {
-            hal_draw_state ds_;
-            draw_state(&ds_, pos == 0x4, j->vx, j->vy, j->vw, j->vh, minz, maxz);
-            memcpy(j->s_core, &ds_, DS_CORE);
-        }
-        fz_ent *e = d->e;
-        e->last = fz_frame;
-        j->fz_mode = 2, j->fz_id = e->id, j->fz_v = d->verts, j->fz_i = d->idx, j->fz_epoch = fz_epoch;
-        j->fz_fade = d->stride == 32 && fade_gen(d->verts, d->vb, 0, 0) != NULL;
-        j->fd_apply = 0;
-        draw_rec *rec;
-        rec_put(j, 0, &rec);
-        hal_gfx_job_done();
-        WORK_ADD(WK_DRAW_FROZEN, 1);
-        fz_stat.frozen_b += d->vb + d->ib;
-        target_drawn();
-    }
-    sk_stat.replayed++, sk_stat.lit += r->lit, sk_stat.draws += r->n;
-    WORK_ADD(WK_SK_SENT, 1);
-    if (!(sk_stat.replayed & (sk_stat.replayed - 1)))
-        fprintf(stderr, "[skip] %lu items sent from their record (%lu lit, %lu draws), %lu refused (entry %lu, mark %lu, mobile %lu, "
-                "pages %lu, colours %lu, fade %lu, in the lit output %lu, lit source %lu, lighting %lu), %lu records kept\n",
-                sk_stat.replayed, sk_stat.lit, sk_stat.draws, sk_stat.refused, sk_stat.why[1], sk_stat.why[2], sk_stat.why[3],
-                sk_stat.why[4], sk_stat.why[5], sk_stat.why[6], sk_stat.why[7], sk_stat.why[8], sk_stat.why[9], sk_stat.kept);
-    return 1;
-}
 /* The compact cache (`scene_cache`, 2026-11-28; study/draw-chain-review.md §8): the item's record is
  * the caller's (src/hle/exe/objects.c, one small record an item found by a direct table), and the
  * freeze's checks of each kept draw are made once a generation (fz_gen: d3d/freeze.c), not at every
@@ -539,7 +380,7 @@ int d3d_capture_take(d3d_kept *out, int max, d3d_kept_light *L)
     uint32_t nl = 0;
     for (uint32_t k = 0; k < skc.n; k++)
         nl += skc.d[k].lit;
-    /* unlit: no lighting call; lit: every draw lit by its one lighting call (as d3d_capture_end) */
+    /* unlit: no lighting call; lit: every draw lit by its one lighting call */
     const int ok = skc.calls && skc.n == skc.calls && !skc.bad && !sk_changes && sk_xforms <= 1 && skc.n <= (uint32_t)max &&
                    (nl ? nl == skc.n && sk_dl_n == 1 && sr2_skip_lit : !sk_dl_n);
     if (!ok)

@@ -49,11 +49,7 @@ static inline int hle_trace_only(uint32_t va)
  * dispatcher called as the lifted entry would call it (sp the return slot, written; esp put
  * back when it declines). Saves the lifted entry (its nine-register frame) and the lookup.
  * 1 done, 0 not one of its routines (the caller then calls the lifted function). */
-#ifdef SR2_HLE_STAT
-#define HLE_FROM_NATIVE(v) (sr2_hle_from_native = (v))
-#else
 #define HLE_FROM_NATIVE(v) ((void)0)
-#endif
 #if !defined(SR2_HLE_MODULE_exe)
 extern uint32_t mod_base, mod_pref, mod_size;  /* platform/common/module_glue.c */
 #define HLE_MOD_AT(fn, name)                                                    \
@@ -112,17 +108,6 @@ static int hle_skipped(uint32_t va, const char *module)
     }
     return 0;
 }
-/* SR2_HLE_STAT (a study build, Linux HLESTAT=1, 2026-11-18): each routine's calls counted, and
- * how many came from native code (a native caller sets sr2_hle_from_native before the dispatcher;
- * the count reads and clears it) against those from lifted code: which callers an inlined copy
- * of a small routine would reach (TODO NEXT 0 (a3)). The table lives in the exe (exe_shim.h). */
-#ifdef SR2_HLE_STAT
-extern int sr2_hle_from_native;
-void sr2_hle_stat(const char *module, uint32_t va);
-#define HLE_STAT(module, va) sr2_hle_stat(module, va)
-#else
-#define HLE_STAT(module, va) ((void)0)
-#endif
 
 /* SR2HP_NATIVE (probe builds only, HOTPROBE=1, 2026-11-19): each routine run through a dispatcher
  * goes on the hot probe's shadow stack as « n:<module> » while its native code runs, so the
@@ -176,7 +161,6 @@ void sr2hp_native_pop(uint32_t depth);
             return hle_first_(va);                                              \
         for (uint32_t k = HLE_SLOT(va); hle_slot_[k]; k = (k + 1) & 255)        \
             if (hle_slot_[k]->va == va) {                                       \
-                HLE_STAT(module, va);                                           \
                 HLE_HP_CALL(module, va, hle_slot_[k]->native);                  \
             }                                                                   \
         return 0;                                                               \

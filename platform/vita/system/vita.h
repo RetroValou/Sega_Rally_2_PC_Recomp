@@ -36,7 +36,6 @@ void sr2_bench_setup(void);
 
 /* platform/common */
 extern void (*sr2_module_mapped_hook)(const char *stem, uint32_t base, uint32_t span);   /* modules.c */
-void sr2_record_setup(void);                                                            /* record.c */
 void sr2_harness_live_keys(const uint8_t *keys);                                        /* harness.c */
 const uint8_t *sr2_harness_keys(void);                                                  /* harness.c */
 void sr2_harness_play_keys(const uint8_t *keys);

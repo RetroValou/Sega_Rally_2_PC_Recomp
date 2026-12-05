@@ -104,7 +104,7 @@ to make the same addition). Its one caller is the exe's debug overlay 0x428140 (
 … TPF: … »), which runs only when [0x4e68f8] is 1; the one write of that flag (0x427376) follows
 a successful load of `DebugDLL.DLL` and its `NagaSp` (0x427340), a file the installed game does
 not have. The effects probe saw no call of 0x10007880 in its twelve runs (traces/fxall/*).
-**Measured**: the native draw leaving both counters unwritten (`quads_nocount`): arcade,
+**Measured**: the native draw leaving both counters unwritten (`quads_nocount`, removed 2026-12-05): arcade,
 champ10_1 and SALU traces and shots identical, gate 1 (traces/sqn_*). So a native draw need
 not keep them.
 

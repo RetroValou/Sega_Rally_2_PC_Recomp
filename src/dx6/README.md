@@ -7,7 +7,7 @@ win32hle's COM objects in guest memory; talks to the platform through
 | File | What |
 |---|---|
 | `dx6.c` | DirectDraw 4 / Direct3D 3: the COM objects, every method in vtable order with its exact argument count, surfaces with guest memory at their pixel format, the enumerations; a 32-bit display, as the oracle's desktop (`com/`: surface, direct3d, ddraw objects) |
-| `d3d.c` | the rendering semantics, once: render states, transforms and viewport clip volume to clip-space vertices, fog distance, textures converted as wined3d does (bit replication), the back buffer read and written back around the game's Locks; emits `src/hal`'s picture commands (`d3d/`: lighting, surfaces, native_bg, defer_light, freeze, vstat) |
+| `d3d.c` | the rendering semantics, once: render states, transforms and viewport clip volume to clip-space vertices, fog distance, textures converted as wined3d does (bit replication), the back buffer read and written back around the game's Locks; emits `src/hal`'s picture commands (`d3d/`: lighting, surfaces, native_bg, defer_light, freeze, skip) |
 | `d3d/`, `com/` | parts of `d3d.c` and `dx6.c`, included in their place (one translation unit each: the file's static state is shared); never compiled alone |
 | `dxrec.c` | the native ddraw record (docs/testing/ddraw-record.md), compared with the oracle's by `tests/oracle/ddrec_compare.py` |
 | `dx6.h` | the objects' layout and what the three share |
@@ -64,7 +64,7 @@ sign, 16 vertices, positions and texture coordinates; one mesh of ~200
 vertices a course rewritten once at the start). Forgotten when a texture is
 made or released (a stage load). arcade: 60-180 KB a frame not copied,
 1 000-1 200 meshes a course; SALU 1 545 (2.9 MB kept); traces and shots equal
-to `freeze=0`. `SR2_FZ_HIDE=1` (a diagnostic) leaves the changed ones undrawn.
+to `freeze=0`.
 
 The textures' edges and mipmaps (fast builds, on by default; owner 2026-11-05,
 « lines on the edges of transparent textures, a dark halo »; picture only):

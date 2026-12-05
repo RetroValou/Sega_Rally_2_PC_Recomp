@@ -177,6 +177,8 @@ every VPK the build makes; that folder's images are never committed (`.gitignore
 
 ## On the console
 
+For players, step by step: [playing.md](playing.md). In detail:
+
 VitaShell to install the `.vpk`; `ur0:data/libshacccg.suprx` (vitaGL's shader
 compiler); the contents of `games/Raw_Comparison/` (the patched game, the
 recompilation target), or of the folder `scripts/prepare_game.py` makes from your discs

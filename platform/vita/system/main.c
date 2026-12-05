@@ -17,6 +17,7 @@
 #include "hal.h"
 #include "prof.h"
 #include "vita.h"
+#include "notice.h"
 
 /* newlib's heap: the guest window (RECOMP_GUEST_WINDOW, 128 MB) and the
  * host's own allocations; vitaGL takes its memory beside it */
@@ -114,8 +115,8 @@ static void options_template(void)
           "# wx_c2=1            0: the snow and rain updated on core 0 with the game's RNG (1: on core 2, their own)\n"
           "# strip_c2=1         the particles' trails built on core 2, the same picture (0: on core 0)\n"
           "# fx_rng=1           0: the particles shaken with the game's RNG (1: their own; the race's later draws differ)\n"
+          "# lang=0             the game's text: 0 English, 1 French, 2 German, 3 Italian, 4 Spanish\n"
           "# log=0              1: sr2.log written (the release; the diagnostics always)\n"
-          "# fz_new_max=0       the most meshes frozen in one frame (0: no limit), the others the next frames\n"
           "# log_sync=0         1: sr2.log written by the printing thread (slow frames; a crash loses no line)\n"
           "# autosave=1         0: the save (championship, records) written only when the game is quit from its menu\n"
           "# draw_far=" ENH_S("100", "140") "       the scenery drawn up to this percent of the game's distances (picture only)\n"
@@ -158,10 +159,25 @@ int main(void)
     }
     FILE *exe = fopen(EXE, "rb");
     if (!exe) {
-        fprintf(stderr, "[sr2] no %s/%s: copy the game's folder there (platform/vita/README.md)\n", GAME_DIR, EXE);
-        sceKernelExitProcess(1);
+        fprintf(stderr, "[sr2] no %s/%s: copy the game's folder there (platform/vita/playing.md)\n", GAME_DIR, EXE);
+        sr2_log_flush();
+        static const char *const msg[] = {"SEGA Rally Championship 2", "", "The game's files are missing.", "",
+                                          "Copy the folder that prepare_game.py made", "from your discs to ux0:data/sr2/",
+                                          "(SEGA RALLY 2.exe directly in it).", "", "Press START to quit.", NULL};
+        sr2_notice(msg);
     }
     fclose(exe);
+    {                                       /* vitaGL's shader compiler (gxm.c start_shader_compiler: these two places) */
+        SceIoStat st;
+        if (sceIoGetstat("ur0:data/libshacccg.suprx", &st) < 0 && sceIoGetstat("ur0:data/external/libshacccg.suprx", &st) < 0) {
+            fprintf(stderr, "[sr2] no ur0:data/libshacccg.suprx: the shader compiler (platform/vita/playing.md)\n");
+            sr2_log_flush();
+            static const char *const msg[] = {"SEGA Rally Championship 2", "", "The shader compiler is missing:",
+                                              "ur0:data/libshacccg.suprx", "", "Install SharkF00D and run it once:",
+                                              "it extracts that file from the system.", "", "Press START to quit.", NULL};
+            sr2_notice(msg);
+        }
+    }
     if (!tls_per_thread()) {
         fprintf(stderr, "[sr2] __thread is shared between threads: this build cannot run the game\n");
         sceKernelExitProcess(1);
@@ -257,9 +273,6 @@ int main(void)
 #endif
 #ifdef SR2_BENCH
     sr2_bench_setup();                      /* port/bench/bench.txt: a scenario in lockstep, timed (before the shims: it says if sound may play) */
-#endif
-#ifdef SR2_FREEZE_AUDIT
-    sr2_record_setup();                     /* the audit build records the player's keys (record.c) */
 #endif
     dx6_register();
     /* the sound when played; a bench, like every test run, keeps the

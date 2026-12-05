@@ -212,7 +212,6 @@ static int face_light4(const uint32_t v[4], uint32_t m, int de30, uint32_t face,
  * the face count pushed at sp-0x14, the calls' arguments below. */
 static int hle_cf30(void)
 {
-    LP_READ(5);
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;

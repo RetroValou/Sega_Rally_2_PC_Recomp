@@ -97,9 +97,6 @@ static uint32_t dcap_draw_fp(const uint8_t *b, size_t size)
     const uint32_t fl = r->flags;
     if (fl & DR_GEN)
         p += sizeof(d3d_vgen);
-#ifdef SR2_FREEZE_AUDIT
-    p += 16;
-#endif
     if (fl & DR_FADE)
         h = dcap_fnv(h, p, 12), p += 12;
     if (fl & DR_VP)

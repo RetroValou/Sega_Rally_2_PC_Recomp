@@ -142,14 +142,6 @@ static void autosave_frame(void)
     const uint8_t *img = (const uint8_t *)hle_ptr(IMAGE);
     int changed = !have_last || memcmp(img, last, IMAGE_SIZE);
     if (changed && write_file(img)) {
-        static int keep_copy = -1;          /* a test's copy, beside the game's own at its exit */
-        if (keep_copy < 0)
-            keep_copy = hal_option("autosave_copy", 0);
-        if (keep_copy) {
-            FILE *k = fopen("SR2_SAVE.AUTO", "wb");
-            if (k)
-                fwrite(img, 1, IMAGE_SIZE, k), fclose(k);
-        }
         memcpy(last, img, IMAGE_SIZE);
         have_last = 1;
         writes++;

@@ -69,13 +69,9 @@ CORR_DEF := $(if $(filter 1,$(CORRECTED)),-DSR2_CORRECTED)
 # anisotropic filtering, the far distances), each still set by options.txt.
 # Not in the lift: the HLE objects and the host's files only
 ENHANCED ?= 0
-# the four distances' enhanced value on the console: 150 % (owner, 2026-11-27 evening: « 150 %, the
-# adaptive detail off, find the slow frames »; 350 % earlier that day; the PC's 500)
+# the distances' enhanced value on the console (owner, 2026-12-05): draw_far, view_far 140 %; the details
+# course_lod, lod_far 150 % (all four 150 % from 2026-11-27, 350 % before; the PC's 500)
 ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED) -DSR2_ENH_DIST=140 -DSR2_ENH_DETAIL=150
-# AUDIT=1 (with FAST=1; build_vita.py --freeze-audit): the freeze's audit, every change the
-# per-frame check finds written to the log as « [audit] » lines (src/dx6/d3d/freeze.c)
-AUDIT ?= 0
-AUDIT_DEF := $(if $(and $(filter 1,$(AUDIT)),$(filter 1,$(FAST))),-DSR2_FREEZE_AUDIT)
 # DRAWBENCH=1 (build_vita.py --drawbench; owner, 2026-11-27): the draw bench in place of the game
 # (src/dx6/d3d/drawcap.c, study/vita_drawbench/README.md): ux0:data/sr2/port/drawbench/cap.bin,
 # a PC capture of src/dx6's drawing, replayed and timed call by call. Not in the lift
@@ -132,7 +128,7 @@ LIFTDEF ?= -DRECOMP_LOCAL_REGS -DRECOMP_MEM_PLAIN -DRECOMP_NO_ICALL_TRACE -DRECO
 override LIFTDEF += $(PCR42_DEF)
 # PROF=1 also builds the entry probe into the exe's lift (harness.c: the gate's
 # steps, the "[prof] gate:" line); the first PROF build recompiles the exe's files.
-WATCH   := $(if $(PROF_DEF)$(BENCH_DEF)$(AUDIT_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
+WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
 # libgcc's emulated TLS (every __thread of win32hle) is per thread only when
 # __gthread_active_p() sees pthread_cancel, a weak reference that pulls
 # nothing from libpthread.a by itself: without --undefined=pthread_cancel all
@@ -156,16 +152,15 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := $(PCR42_DEF) $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(AUDIT_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
+INC      := $(PCR42_DEF) $(VGL_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(PROF_DEF) $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(PROBE_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
-            $(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/ime.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
+            $(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/notice.o $(OBJ)/ime.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/log.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
 OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
 OBJS     += $(if $(PROBE_DEF),$(OBJ)/hotprobe.o)
 OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
-OBJS     += $(if $(AUDIT_DEF),$(OBJ)/record.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS     += $(if $(GATE_DEF),$(OBJ)/gate.o)
 OBJS     += $(if $(GATE_DEF),$(if $(CORR_DEF),$(OBJ)/navi.o))   # the co-driver's sign held (src/hle/exe/navi.c)
@@ -298,7 +293,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o $(OBJ)/hotprobe.o: $(OBJ)/%.o: $(COMMON)/%.c $(COMMON)/hotprobe.h $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/ime.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/record.o $(OBJ)/pad.o $(OBJ)/log.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/graphics.o $(OBJ)/notice.o $(OBJ)/ime.o $(OBJ)/fastdiv.o $(OBJ)/fastmem.o $(OBJ)/resolution.o $(OBJ)/hal_vita.o $(OBJ)/sched.o $(OBJ)/cores.o $(OBJ)/bench.o $(OBJ)/pad.o $(OBJ)/log.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) $(VITA_INC) -DSR2_BUILD_KIND='"$(KIND)"' -DSR2_TITLE_ID='"$(TITLE_ID)"' $(DIAGAPP_DEF) -c $< -o $@
 

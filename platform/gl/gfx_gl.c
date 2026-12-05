@@ -598,7 +598,29 @@ hal_vertex *gfxgl_vertex_space(int nv)
 }
 
 #include "gfx_gl/programs.c"
-#include "gfx_gl/occstat.c"
+/* the draw calls (the bench's split wraps them: gfx_gl.h SR2_DS_*) */
+#define GL_DRAW_ELEMS(ptr) glDrawElements(MODE[prim], ni, GL_UNSIGNED_SHORT, (ptr))
+#define GL_DRAW_ARRAYS() glDrawArrays(MODE[prim], 0, nv)
+#ifdef SR2_C1SPLIT
+/* the bench's split (gfx_gl.h): the draw call alone, from client arrays or from GPU buffers, with its
+ * vertices (a client draw's are copied by vitaGL inside the call) */
+#define DS_CALL_PART() (draw_vb ? SR2_DS_CALL_VB : SR2_DS_CALL_CL)
+#define GL_DRAW_ELEMS_T(ptr)                                                                    \
+    do {                                                                                        \
+        const int ds_p_ = DS_CALL_PART();                                                       \
+        sr2_gfx_ds_v[ds_p_] += (uint64_t)nv;                                                    \
+        SR2_DS_WRAP(ds_p_, GL_DRAW_ELEMS(ptr));                                                 \
+    } while (0)
+#define GL_DRAW_ARRAYS_T()                                                                      \
+    do {                                                                                        \
+        const int ds_p_ = DS_CALL_PART();                                                       \
+        sr2_gfx_ds_v[ds_p_] += (uint64_t)nv;                                                    \
+        SR2_DS_WRAP(ds_p_, GL_DRAW_ARRAYS());                                                   \
+    } while (0)
+#else
+#define GL_DRAW_ELEMS_T(ptr) GL_DRAW_ELEMS(ptr)
+#define GL_DRAW_ARRAYS_T() GL_DRAW_ARRAYS()
+#endif
 
 #ifdef SR2_FAST_INACCURACY
 static GLuint draw_vb, draw_ib;                 /* draw_now's source when set: a static draw's GPU buffers (static.c) */
@@ -896,56 +918,9 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
 }
 
 #ifdef SR2_FAST_INACCURACY
-/* `draw_guard=1` (hal.h sr2_draw_src): each draw's vertices checked before they go to GL, where
- * d3d hands them (« in »), after a merge (« merged ») and as a held draw (« held »): a position
- * not a number or infinite, beyond 1e6 (1e5 pixels for pretransformed ones), a negative rhw, an
- * index past the vertices; at most 300 lines in the log */
+/* hal.h sr2_draw_src: where the draw now comes from (the bench's counters, work.h WR_CL_IN_*) */
 uint32_t sr2_draw_src;
 int sr2_gfx_course;                             /* hal.h: the draws now are the course's (static.c's arena) */
-static int guard_on(void)
-{
-    static int on = -1;
-    if (on < 0) {
-#ifdef SR2_FREEZE_AUDIT
-        on = hal_option("draw_guard", 1) != 0;  /* the audit build: on (owner, 2026-11-15) */
-#else
-        on = hal_option("draw_guard", 0) != 0;
-#endif
-        if (on)
-            fprintf(stderr, "[guard] draw_guard=1: every draw's vertices checked\n");
-    }
-    return on;
-}
-static void draw_guard(const char *where, const hal_draw_state *s, int prim, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
-{
-    static unsigned said;
-    if (!guard_on() || !v || said >= 300)
-        return;
-    const size_t stride = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
-    const float lim = s->xform == 2 ? 1e5f : 1e6f;
-    const char *why = NULL;
-    int at = -1;
-    for (int i = 0; i < nv && !why; i++) {
-        const hal_vertex *p = (const hal_vertex *)(const void *)((const uint8_t *)v + (size_t)i * stride);
-        const float a[4] = { p->x, p->y, p->z, p->w };
-        for (int k = 0; k < 4 && !why; k++)
-            if (a[k] != a[k] || a[k] > 1e30f || a[k] < -1e30f)
-                why = "not a number or infinite", at = i;
-        if (!why && (p->x > lim || p->x < -lim || p->y > lim || p->y < -lim))
-            why = "beyond the limit", at = i;
-        if (!why && s->xform == 2 && p->w < 0)
-            why = "negative rhw", at = i;
-    }
-    for (int t = 0; idx && t < ni && !why; t++)
-        if (idx[t] >= nv)
-            why = "index past the vertices", at = t;
-    if (!why)
-        return;
-    said++;
-    const hal_vertex *p = (const hal_vertex *)(const void *)((const uint8_t *)v + (size_t)(at < nv ? at : 0) * stride);
-    fprintf(stderr, "[guard] %s: %s at %d: prim %d, %d vertices, %d indices, xform %u, light %d, source 0x%x, texture %u; vertex %g %g %g %g\n",
-            where, why, at, prim, nv, ni, (unsigned)s->xform, s->light != NULL, sr2_draw_src, (unsigned)s->texture, p->x, p->y, p->z, p->w);
-}
 #endif
 
 #include "gfx_gl/batch.c"
@@ -1033,7 +1008,6 @@ void gfxgl_present(void)
     static const float QUAD[] = { -1, -1, 0, 1, 0, 0,  1, -1, 0, 1, 1, 0,  -1, 1, 0, 1, 0, 1,  1, 1, 0, 1, 1, 1 };
     if (!current())
         return;
-    OCC_FRAME_END();                            /* occstat.c: the frame's occlusion counts (SR2_OCCSTAT builds) */
     forget();
 #ifdef SR2_PROF
     static int sync = -1;

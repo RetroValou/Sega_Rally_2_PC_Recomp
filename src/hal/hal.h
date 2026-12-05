@@ -120,9 +120,8 @@ typedef struct {
     uint8_t cull;                       /* 0 none, 1 clockwise, 2 counter-clockwise, on the screen (y down) */
     uint8_t specular, flat;
     uint8_t fog;                        /* HAL_FOG_* */
-    uint8_t flow;                       /* study builds (SCENETAG=1): the scene's flow that made the draw (exe/scene.c's
-                                           tag: 1 the course, 2-14 and 16 the sorted items and buckets, else other);
-                                           0 in every other build. Read by gfx_gl/occstat.c */
+    uint8_t flow;                       /* unused, always 0 (once the SCENETAG study's; kept: the state's layout,
+                                           the draw captures' too) */
     uint32_t fog_color;
     float fog_start, fog_end;
     int vp_x, vp_y, vp_w, vp_h;         /* scissor, render-target pixels, y down */
@@ -142,8 +141,8 @@ typedef struct {
     uint8_t fade;
     float fade_t;
 } hal_draw_state;
-/* `draw_guard=1` (fast builds, a diagnostic; owner 2026-11-15: screen-wide stretched polygons
- * for a frame on the console): where src/dx6 made the next hal_gfx_draw's vertices, as bits:
+/* fast builds (the bench's counters, work.h WR_CL_IN_*): where src/dx6 made the next hal_gfx_draw's
+ * vertices, as bits:
  * 1 a frozen mesh's kept conversion, 2 made on the render thread (d3d_draw_gen), 4 a frozen
  * mesh (any mode), 8 lit by deferred lighting, 16 lit by the GPU, 32 a fade made in the copy */
 extern uint32_t sr2_draw_src;

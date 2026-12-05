@@ -66,7 +66,6 @@ static void mul(const float *a, const float *b, float *r);
 static uint32_t presents;
 #ifdef SR2_FAST_INACCURACY
 static void fz_reset(void);              /* the frozen scenery forgotten (below) */
-static int fz_reset_why;                 /* its cause, for SR2_FZ_LOG */
 #endif
 
 static void identity(float *m)
@@ -503,7 +502,7 @@ void d3d_surface_gone(uint32_t s)
     pending_drop(s);
 #ifdef SR2_FAST_INACCURACY
     if (MEM32(s + S_HAL))
-        fz_reset_why = 2, fz_reset();           /* a texture released: the same */
+        fz_reset();                             /* a texture released: the same */
 #endif
     if (MEM32(s + S_HAL))
         hal_gfx_texture_free((int)MEM32(s + S_HAL)), tex_gen++;
@@ -560,12 +559,6 @@ static void draw_state(hal_draw_state *s, int pretransformed, float vx, float vy
     if (rs[3] == 2)
         once("TEXTUREADDRESS mirror drawn as wrap");
     s->tex_blend = (uint8_t)rs[21];
-#ifdef SR2_SCENETAG
-    {
-        extern uint32_t sr2_scene_tag;
-        s->flow = (uint8_t)(sr2_scene_tag < 255 ? sr2_scene_tag : 255);
-    }
-#endif
     s->colorkey = rs[41] && t && MEM32(t + S_CK);
     s->blend = rs[27] != 0;
     s->src_blend = (uint8_t)rs[19];
@@ -624,10 +617,6 @@ typedef struct {
     uint32_t fd_apply;                  /* a lit draw not frozen: the fade made in its own copy, before the lighting */
     uint32_t fz_epoch;                  /* the stage the id belongs to (fz_reset) */
     uint32_t fz_v, fz_i;                /* their guest addresses, for the render thread's comparison */
-#ifdef SR2_FREEZE_AUDIT
-    uint32_t fz_pg;                     /* the audit: the pages' generations at the draw (freeze.c fz_pages) */
-    uint32_t fz_dbg, fz_verts, fz_vfrom; /* the audit: light at the decision, the draw's vertices, where they were read */
-#endif
     d3d_vgen gen;                       /* d3d_draw_gen: the vertices made here from the job's payload (nv x stride) */
     float vx, vy, vw, vh, clip[4];
     float world[16];                    /* world x view x projection: made where the draw runs (r_products) */
@@ -640,7 +629,6 @@ typedef struct {
  * §4s: the whole draw_job, 296 bytes, was a third to half of the list): the fields every draw
  * has, then only the blocks that differ from the draw recorded before it, in this order:
  *   DR_GEN    d3d_draw_gen's maker (a pointer)
- *   (audit)   fz_pg, fz_dbg, fz_verts, fz_vfrom (SR2_FREEZE_AUDIT builds: every draw)
  *   DR_FADE   fd_from, fd_to, fd_t (fz_mode 5, or DR_FDAPPLY)
  *   DR_VP     vx, vy, vw, vh, clip[4], tw, th (the viewport: unchanged between the measured draws)
  *   DR_STATE  s_core (the same as the draw before in 68-88 % of the draws)
@@ -695,9 +683,6 @@ static inline __attribute__((always_inline)) uint8_t *rec_put(const draw_job *j,
         fl |= DR_WORLD;
     const size_t lb = offsetof(lightset, l) + (size_t)j->lights.n * sizeof j->lights.l[0];
     size_t hdr = sizeof(draw_rec) + (fl & DR_GEN ? sizeof j->gen : 0) +
-#ifdef SR2_FREEZE_AUDIT
-                 4 * sizeof(uint32_t) +
-#endif
                  (fl & DR_FADE ? 3 * sizeof(uint32_t) : 0) + (fl & DR_VP ? DR_VP_BYTES : 0) + (fl & DR_STATE ? DS_CORE : 0) +
                  (fl & DR_WORLD ? sizeof j->world : 0) + (fl & DR_LIGHTS ? lb : 0);
     hdr = (hdr + 7) & ~(size_t)7;
@@ -713,10 +698,6 @@ static inline __attribute__((always_inline)) uint8_t *rec_put(const draw_job *j,
     uint8_t *p = b + sizeof *r;
     if (fl & DR_GEN)
         p = rec_block(p, &j->gen, sizeof j->gen);
-#ifdef SR2_FREEZE_AUDIT
-    const uint32_t au[4] = { j->fz_pg, j->fz_dbg, j->fz_verts, j->fz_vfrom };
-    p = rec_block(p, au, sizeof au);
-#endif
     if (fl & DR_FADE) {
         p = rec_block(p, &j->fd_from, 4);
         p = rec_block(p, &j->fd_to, 4);
@@ -752,10 +733,6 @@ static inline __attribute__((always_inline)) const uint8_t *rec_get(const void *
     j->gen = NULL;
     if (fl & DR_GEN)
         memcpy(&j->gen, p, sizeof j->gen), p += sizeof j->gen;
-#ifdef SR2_FREEZE_AUDIT
-    memcpy(&j->fz_pg, p, 4), memcpy(&j->fz_dbg, p + 4, 4), memcpy(&j->fz_verts, p + 8, 4), memcpy(&j->fz_vfrom, p + 12, 4);
-    p += 16;
-#endif
     if (fl & DR_FADE) {
         memcpy(&j->fd_from, p, 4), memcpy(&j->fd_to, p + 4, 4), memcpy(&j->fd_t, p + 8, 4);
         p += 12;
@@ -1309,8 +1286,6 @@ drawn:
     PROF_END(PROF_B_DRAW, t_draw);
 }
 
-#include "d3d/vstat.c"
-#include "d3d/cullstat.c"
 
 #ifdef SR2_DRAWBENCH
 /* The draw bench's variants (DB_VAR above; study/vita_drawbench). DBV_STATE_MEMO: draw_state and
@@ -1466,9 +1441,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     WORK_LAP(WK_D_FZ_NS, tw);
     PHASE(WK_PH_D_FADE);
     j->fz_i = idx, j->fz_epoch = fz_epoch;
-#ifdef SR2_FREEZE_AUDIT
-    j->fz_dbg = (j->light != 0) | (dl.on && verts >= dl.lo && verts < dl.hi) << 1, j->fz_verts = verts, j->fz_vfrom = vfrom;
-#endif
     j->fd_apply = 0;
     const int in_dl = dl.on && verts >= dl.lo && verts + vbytes <= dl.hi && !((verts - dl.lo) & 31);
     if (fd_n && j->stride == 32 && in_dl) {    /* MGameGL's lit path's output: a copy of its source, which may carry
@@ -1511,24 +1483,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         sr2hp_draw_note(j->fz_mode == 2 || j->fz_mode == 4 || j->fz_mode == 5, nv);
     }
 #endif
-#ifdef SR2_WSET
-    {
-        extern uint32_t sr2_wset_draws, sr2_wset_frozen;   /* platform/linux/wset.c */
-        sr2_wset_draws++;
-        if (j->fz_mode == 2 && !j->light)
-            sr2_wset_frozen++;
-    }
-#endif
-    if (cullstat_on()) {
-        cullstat_draw(j, vfrom);
-#if defined(SR2_HOTPROBE) && defined(SR2_SCENETAG)
-        void sr2hp_other_note(int other, int out);     /* platform/common/hotprobe.c: the other draws by call chain (study) */
-        if (cs_last_out >= 0) {
-            extern uint32_t sr2_scene_tag;
-            sr2hp_other_note(sr2_scene_tag == 0 || sr2_scene_tag == 15 || sr2_scene_tag > 16, cs_last_out);
-        }
-#endif
-    }
     sk_note(j, verts, idx, (uint32_t)vbytes, (uint32_t)ibytes);
     draw_rec *rec;
     if (j->fz_mode == 5) {                      /* frozen, the fade made where it is drawn: the header alone */
@@ -1541,10 +1495,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
         fz_stat.frozen_b += vbytes + ibytes;
         fd_stat.sent++;
         target_drawn();
-        return;
-    }
-    if (j->fz_mode == 3) {                      /* SR2_FZ_HIDE: not drawn */
-        PROF_SEND(PROF_B_VCOPY, t_vcopy, ps);
         return;
     }
     if (j->fz_mode == 4) {                      /* frozen, with a fade's new colours */
@@ -1607,8 +1557,6 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
     }
     WORK_LAP(WK_D_LSTILL_NS, tw);
     hal_gfx_job_done();
-    if (vst.on)
-        vstat_draw(fvf, verts, vbytes, idx, ibytes, j->light);
     target_drawn();
 }
 
@@ -1617,15 +1565,6 @@ void d3d_draw(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, uint32_t
     DCAP(DC_DRAW, NULL, 0, 6, prim, fvf, verts, nv, idx, ni);
     WORK_T0V(t);                                /* src/dx6's time, with its laps: one draw in four, work_laps=1 (work.h) */
     PHASE(WK_PH_D_LITOF);
-#ifdef SR2_FAST_INACCURACY
-    if (sk_capturing && sr2_lit_study) {        /* the study's part (scene_lit_stat): only while an item is captured */
-        struct timespec a, b;
-        clock_gettime(CLOCK_MONOTONIC, &a);
-        draw_body(prim, fvf, verts, nv, idx, ni);
-        clock_gettime(CLOCK_MONOTONIC, &b);
-        d3d_study_add(0, (uint64_t)((b.tv_sec - a.tv_sec) * 1000000000ll + (b.tv_nsec - a.tv_nsec)));
-    } else
-#endif
     draw_body(prim, fvf, verts, nv, idx, ni);
     PHASE(WK_PH_GAME);
     WORK_LAP(WK_DX6_DRAW_NS, t);
@@ -1738,25 +1677,8 @@ void d3d_present(void)
         dx6_frame_hook();
     WORK_T0(t_present);
     presents++;
-    static int vstat_asked;
-    if (!vstat_asked) {
-        const char *e = getenv("SR2_VSTAT");
-        vstat_asked = 1, vst.on = e && *e == '1';
-    }
-    if (vst.on)
-        vstat_frame();
-    cullstat_frame();
-#if defined(SR2_HOTPROBE) && defined(SR2_SCENETAG)
-    if (cst.on) {
-        void sr2hp_other_frame(uint32_t step);
-        uint32_t st = 0, fr = 0;
-        if (dx6_now)
-            dx6_now(&st, &fr);
-        sr2hp_other_frame(st);
-    }
-#endif
 #ifdef SR2_FAST_INACCURACY
-    if (++fz_frame % 600 == 0 && (vst.on || fz_stat.ids)) {
+    if (++fz_frame % 600 == 0 && fz_stat.ids) {
         PROF_WROTE();
         fprintf(stderr, "[freeze] frame %u: a frame %.1f KB drawn frozen, %.1f KB copied to keep, %.1f KB copied | %u frozen so far (%u KB kept), %u found changed, %u without room, %u lit sources banned | fades handed over %u (scans %u), made here %u (unfrozen %u, newly frozen %u, other draws %u, lit %u, lifted paths %u, flagged %u, loads %u), sent %u\n",
                 fz_frame, fz_stat.frozen_b / 600.0 / 1024, fz_stat.kept_b / 600.0 / 1024, fz_stat.copied_b / 600.0 / 1024,

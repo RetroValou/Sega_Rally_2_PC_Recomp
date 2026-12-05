@@ -28,6 +28,6 @@ game has both (`main.c` registers `src/dx6/dsound.c` only then).
 
 `SR2_GFX_THREAD=1`: a render thread owns the GL context and draws each
 frame while the game makes the next (`platform/gl/gfx_thread.c`; the
-Vita's default; pictures identical, a frame late). `SR2_VSTAT=1`: how much of each frame's drawn vertices and indices is unchanged since the last draw at their address (`[vstat]` lines every 600 presents; src/dx6/d3d.c). `SR2_SAMPLE=1`
+Vita's default; pictures identical, a frame late). `SR2_SAMPLE=1`
 (`SR2_SAMPLE_SECONDS`): the guest functions sampled, the hottest written
 to stderr (`platform/common/sampler.c`).

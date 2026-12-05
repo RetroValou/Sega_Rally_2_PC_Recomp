@@ -223,15 +223,13 @@ static int hle_45d4a0(void)
 }
 
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
-/* The scenery's skip (owner, 2026-11-23; option `scene_skip`, 0 by default; docs/game/hle/exe/
- * scene_skip.md, src/dx6/d3d/skip.c). An item's draw [this]'s +0x64 is MGameGL's mesh_draw
- * (0x1000db40): when the item comes again with the renderer's same material and texture, the same
- * state digest and MGameGL's same words as when its draws were kept (all frozen, nothing changed),
- * mesh_draw is not run: its first call +0x148 (the world matrix from MGameGL's current matrix) is
- * made, src/dx6 sends the kept draws (d3d_replay: it checks the freeze still holds each), and the
- * words mesh_draw writes are set: MGameGL +0x12914, +0x12918, +0x12c14 and MGameD3D +0x11fc4 their
- * recorded value, MGameD3D +0x12764 and +0x12d64 the recorded change added (scene_rec.md, measured
- * 2026-11-16); a word found changed by a draw without a rule gets « change added », logged. */
+/* The scenery's cache (`scene_cache`, on by default; docs/game/hle/exe/scene_skip.md, src/dx6/d3d/skip.c).
+ * An item's draw [this]'s +0x64 is MGameGL's mesh_draw (0x1000db40): when the item comes again with the
+ * renderer's same material and texture, the same state digest and MGameGL's same words as when its draws
+ * were kept (all frozen, nothing changed), mesh_draw is not run: src/dx6 sends the kept draws and the
+ * words mesh_draw writes are set (sc_before below; the words: scene_rec.md, measured 2026-11-16). The
+ * first form, `scene_skip` (2026-11-23, two large tables and a check a draw), was slower on the console
+ * (performance-facts §4z10) and was removed on 2026-12-05 with the study `scene_lit_stat`. */
 static const struct { uint8_t gl; uint32_t off; } sk_word[] = {
     {1, 0x113F4u}, {1, 0x12910u}, {1, 0x12914u}, {1, 0x12918u}, {1, 0x1291Cu}, {1, 0x129E8u}, {1, 0x129ECu},
     {1, 0x129F0u}, {1, 0x129F4u}, {1, 0x12C0Cu}, {1, 0x12C10u}, {1, 0x12C14u}, {1, 0x12C18u}, {1, 0x12958u},
@@ -239,66 +237,24 @@ static const struct { uint8_t gl; uint32_t off; } sk_word[] = {
     {0, 0x12D68u}, {0, 0x12D6Cu}, {0, 0x12D70u},
 };
 #define SK_WORDS ((int)(sizeof sk_word / sizeof sk_word[0]))
-#define SK_RECS 16384u
-typedef struct {
-    uint32_t item, ok, mat, tex;
-    uint64_t dig;
-    uint32_t pre[SK_WORDS], fin[SK_WORDS], dlt[SK_WORDS];
-} sk_rec;
 static struct {
-    int mode, stat, cache;                      /* scene_skip; scene_lit_stat (a study: classes and times, no skip); scene_cache */
+    int cache;                                  /* scene_cache */
     uint32_t pre;                               /* scene_cache: the item's words before, hashed (the counters out) */
-    uint64_t t0;
-    uint64_t cls_n[3], cls_ns[3], cls_draws[3], cls_dns[3], cls_sns[3];
-    unsigned long reports;
     uint32_t glb, d3b, item, mat, tex, before[SK_WORDS];
     uint64_t dig;
-    uint8_t rule[SK_WORDS];
-    sk_rec *t;
-    unsigned long items, skipped;
-} sk = { .mode = -1 };
-
-#include <time.h>
-static inline uint64_t hal_now_us_ns(void)   /* the study's clock (ns) */
-{
-    struct timespec t;
-    clock_gettime(CLOCK_MONOTONIC, &t);
-    return (uint64_t)t.tv_sec * 1000000000u + (uint64_t)t.tv_nsec;
-}
+} sk = { .cache = -1 };
 
 static int sk_on(void)
 {
-    if (sk.mode < 0) {
-        sk.mode = hal_option("scene_skip", 0) != 0;
-        /* course_bake (2026-11-28, study/draw-chain-review.md « A »): the compact cache below; the replay of
-         * 2026-11-23 (`scene_skip`) was slower on the console, the cache faster (performance-facts §4z10) */
+    if (sk.cache < 0) {
+        /* course_bake (2026-11-28, study/draw-chain-review.md « A »): the compact cache below */
         sk.cache = hal_option("scene_cache", hal_option("course_bake", 1)) != 0;   /* on by default since 2026-11-28 (owner) */
         if (sk.cache)
             fprintf(stderr, "[skip] scene_cache=1: the scenery's frozen unlit items sent from a compact record, checked once a "
                             "freeze generation\n");
-        sk.stat = hal_option("scene_lit_stat", 0) != 0;
-        sr2_lit_study = sk.stat;
         sr2_skip_lit = hal_option("scene_skip_lit", 1) != 0;
-        if (sk.stat)
-            fprintf(stderr, "[skip] scene_lit_stat=1: the scenery items classed (A unlit kept, B lit all frozen, C other) and timed\n");
-        if (sk.mode)
-            fprintf(stderr, "[skip] scene_skip=1: the scenery's frozen items sent from their record, without mesh_draw and d3d_draw "
-                    "(lit ones too: scene_skip_lit=%d)\n", sr2_skip_lit);
     }
-    return sk.mode || sk.stat || sk.cache;
-}
-
-static sk_rec *sk_rec_find(uint32_t item, int make)
-{
-    if (!sk.t && !(sk.t = (sk_rec *)calloc(SK_RECS, sizeof *sk.t)))
-        return NULL;
-    for (uint32_t k = (item * 2654435761u) >> 18, n = 0; n < SK_RECS; k = (k + 1) & (SK_RECS - 1), n++) {
-        if (sk.t[k].item == item)
-            return &sk.t[k];
-        if (!sk.t[k].item)
-            return make ? (sk.t[k].item = item, &sk.t[k]) : NULL;
-    }
-    return NULL;
+    return sk.cache;
 }
 
 static inline uint32_t sk_addr(int i)
@@ -666,7 +622,7 @@ static void cn_flush(uint32_t self, uint32_t sp, int drawn)
 }
 
 /* before the item's draw (self the renderer, the draw's two arguments pushed below e, vt its
- * object's vtable): 1 when it was sent here (the caller skips the call), else 0 with the capture on */
+ * object's vtable): 1 when it was sent here (the caller skips the call), else 0 */
 static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
 {
     sk.item = 0;
@@ -677,103 +633,17 @@ static int sk_before(uint32_t self, uint32_t item, uint32_t vt, uint32_t e)
         sk.glb = MEM32(vt + 0x64) - 0xDB40u;    /* mesh_draw's entry */
         const uint32_t dev = MEM32(sk.glb + 0x1274Cu);
         sk.d3b = dev ? MEM32(MEM32(dev) + 0xC4) - 0x5170u : 0;
-        sk.rule[2] = sk.rule[3] = sk.rule[11] = 1;
-        sk.rule[17] = 1, sk.rule[18] = sk.rule[19] = 2;
         fprintf(stderr, "[skip] MGameGL at 0x%08x, MGameD3D at 0x%08x\n", sk.glb, sk.d3b);
     }
     if (!sk.d3b || MEM32(vt + 0x64) != sk.glb + 0xDB40u)
         return 0;
-    if (sk.cache)
-        return sc_broken ? 0 : sc_before(self, item, e);
-    sk.items++;
-    sk.item = item, sk.mat = MEM32(self + 0x214), sk.tex = MEM32(self + 0x9A80), sk.dig = d3d_state_digest();
-    for (int i = 0; i < SK_WORDS; i++)
-        sk.before[i] = MEM32(sk_addr(i));
-    sk_rec *r = sk_rec_find(item, 0);
-    int can = r && r->ok && r->mat == sk.mat && r->tex == sk.tex && r->dig == sk.dig;
-    for (int i = 0; can && i < SK_WORDS; i++)
-        if (sk.rule[i] != 2 && sk.before[i] != r->pre[i])
-            can = 0;
-    if (can && sk.mode) {
-        /* mesh_draw's first call: the device's +0x148 (dev, MGameGL's current matrix): the world
-         * matrix; below the draw's two arguments, as a call from there */
-        const uint32_t dev = MEM32(sk.glb + 0x1274Cu), s = e - 0x10;
-        MEM32(s) = dev, MEM32(s + 4) = MEM32(sk.glb + 0x12C68u);
-        call_va(s, MEM32(MEM32(dev) + 0x148u), 0x1000DB6Bu);
-        g_esp = e;
-#ifdef SR2_HLE_DIRECT
-        int (*prep)(uint32_t, uint32_t) = sr2_hle_lit_prep;   /* a lit item's lighting (MGameGL/mesh.c lit_prep) */
-#else
-        int (*prep)(uint32_t, uint32_t) = NULL;
-#endif
-        if (d3d_replay(item, prep, MEM32(e + 4), s)) {
-            for (int i = 0; i < SK_WORDS; i++)
-                if (sk.rule[i] == 1)
-                    MEM32(sk_addr(i)) = r->fin[i];
-                else if (sk.rule[i] == 2)
-                    MEM32(sk_addr(i)) += r->dlt[i];
-            sk.item = 0;
-            if (pow2_hit(&sk.skipped))
-                fprintf(stderr, "[skip] %lu of %lu scenery items sent from their record\n", sk.skipped, sk.items);
-            return 1;
-        }
-    }
-    d3d_capture_begin();
-    if (sk.stat)
-        sk.t0 = hal_now_us_ns();
-    return 0;
+    return sc_broken ? 0 : sc_before(self, item, e);
 }
 
 static void sk_after(void)
 {
-    if (!sk.item)
-        return;
-    if (sk.cache) {
+    if (sk.item)
         sc_after();
-        return;
-    }
-    if (sk.stat) {                              /* the class of this item's draw, and its time */
-        const uint64_t ns = hal_now_us_ns() - sk.t0;
-        uint32_t calls, kept, litf, lito, ch;
-        d3d_capture_stats(&calls, &kept, &litf, &lito, &ch);
-        int c = 2;
-        if (!ch && calls && calls <= 8 && kept == calls)
-            c = 0;
-        else if (!ch && calls && calls <= 8 && litf && !lito && kept + litf == calls)
-            c = 1;
-        uint64_t dns, sns;
-        d3d_capture_parts(&dns, &sns);
-        sk.cls_n[c]++, sk.cls_ns[c] += ns, sk.cls_draws[c] += calls, sk.cls_dns[c] += dns, sk.cls_sns[c] += sns;
-        if (pow2_hit(&sk.reports)) {
-            static const char *const nm[3] = { "A unlit kept", "B lit all frozen", "C other" };
-            for (int i = 0; i < 3; i++)
-                if (sk.cls_n[i])
-                    fprintf(stderr, "[litstat] %s: %llu items, %.2f draws each, %.2f us each (mesh_draw with d3d_draw): d3d_draw %.2f, "
-                            "the light's snapshot %.2f, the rest of mesh_draw %.2f\n", nm[i],
-                            (unsigned long long)sk.cls_n[i], (double)sk.cls_draws[i] / sk.cls_n[i], (double)sk.cls_ns[i] / sk.cls_n[i] / 1000.0,
-                            (double)sk.cls_dns[i] / sk.cls_n[i] / 1000.0, (double)sk.cls_sns[i] / sk.cls_n[i] / 1000.0,
-                            (double)(sk.cls_ns[i] - sk.cls_dns[i] - sk.cls_sns[i]) / sk.cls_n[i] / 1000.0);
-        }
-    }
-    const int kept = d3d_capture_end(sk.item);
-    sk_rec *r = sk_rec_find(sk.item, kept);
-    if (!r)
-        return;
-    r->ok = 0;
-    if (!kept)
-        return;
-    uint32_t after[SK_WORDS];
-    for (int i = 0; i < SK_WORDS; i++) {
-        after[i] = MEM32(sk_addr(i));
-        if (after[i] != sk.before[i] && !sk.rule[i]) {
-            sk.rule[i] = 2;
-            fprintf(stderr, "[skip] word %d (%s+0x%x) found changed by an item's draw: its change added from now on\n", i,
-                    sk_word[i].gl ? "MGameGL" : "MGameD3D", sk_word[i].off);
-        }
-    }
-    r->ok = 1, r->mat = sk.mat, r->tex = sk.tex, r->dig = sk.dig;
-    for (int i = 0; i < SK_WORDS; i++)
-        r->pre[i] = sk.before[i], r->fin[i] = after[i], r->dlt[i] = after[i] - sk.before[i];
 }
 #else
 #define sk_before(self, item, vt, e) 0
@@ -798,12 +668,6 @@ static int hle_46cfc0(void)
     const uint32_t sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-#ifdef SR2_WSET
-    {
-        extern long sr2_wset_call46;
-        sr2_wset_call46++;
-    }
-#endif
     const uint32_t cnt = MEM32(sp + 8), edi0 = g_edi, self = g_ecx;
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
     sc_frame++;
@@ -831,12 +695,6 @@ static int hle_46cfc0(void)
     for (;;) {
         /* the registers as the callees left them (ebx, esi, edi, ebp: kept by them) */
         const uint32_t edi = g_edi, esi = MEM32(g_ebx), item_c = MEM32(esi + 0xC), ebp = g_ebx + 4;
-#ifdef SR2_SCENETAG
-        {                                       /* the item's section (scene.c's study table) */
-            const uint32_t ix = (g_ebx - 0x54E2C0u) / 0x14u;
-            sr2_scene_sec = g_ebx >= 0x54E2C0u && ix < 4096u ? sr2_st_entry_root[ix] : 0;
-        }
-#endif
         g_ebx += 0x14;
         g_esi = esi, g_ebp = ebp, g_eax = item_c;
         int special = 0;
@@ -852,36 +710,6 @@ static int hle_46cfc0(void)
             RECOMP_CALL_SITE(0x0046D007u);
             call_atn(e - 4, 0x0046D8F0u, sub_0046D8F0);
         } else {
-#ifdef SR2_WSET
-            /* the item's chain measured (platform/linux/wset.c): SR2_WSET_FRAMES=from:count of this
-             * routine's calls (one a race frame) */
-            extern void sr2_wset_init(uintptr_t), sr2_wset_begin(int), sr2_wset_end(int, uint32_t);
-            extern uint32_t sr2_wset_draws, sr2_wset_frozen;
-            static long ws_from = -2, ws_n;
-            extern long sr2_wset_call46;
-            const long ws_call = sr2_wset_call46;
-            static uint32_t ws_frame = 0xFFFFFFFFu;
-            if (ws_from == -2) {
-                const char *v = getenv("SR2_WSET_FRAMES");
-                ws_from = v ? strtol(v, NULL, 10) : -1, ws_n = v && strchr(v, ':') ? strtol(strchr(v, ':') + 1, NULL, 10) : 0;
-                if (ws_from >= 0)
-                    sr2_wset_init((uintptr_t)ADDR(0));
-            }
-            const int ws_on = ws_from >= 0 && ws_call >= ws_from && ws_call < ws_from + ws_n;
-            const uint32_t ws_esp = g_esp;
-            if (ws_on) {
-                sr2_wset_draws = sr2_wset_frozen = 0;
-                sr2_wset_begin(ws_frame != (uint32_t)ws_call);
-                ws_frame = (uint32_t)ws_call;
-            }
-#endif
-#ifdef SR2_LIGHTPROOF
-            {                                   /* the item's chain named (platform/linux/lightproof.c) */
-                extern void sr2_lp_item(uint32_t);
-                static uint32_t lp_seq;
-                sr2_lp_item(++lp_seq ? lp_seq : ++lp_seq);
-            }
-#endif
             MEM32(e - 4) = esi;                 /* push esi; mov ecx, edi; call 0x46cdd0 */
             g_ecx = edi;
             RECOMP_CALL_SITE(0x0046D011u);
@@ -908,16 +736,6 @@ static int hle_46cfc0(void)
                 call_va(e - 8, MEM32(vt2 + 0x64), 0x0046D02Du);
                 sk_after();
             }
-#ifdef SR2_LIGHTPROOF
-            {
-                extern void sr2_lp_item(uint32_t);
-                sr2_lp_item(0);
-            }
-#endif
-#ifdef SR2_WSET
-            if (ws_on)                          /* 0 every draw frozen unchanged and unlit, 1 the others, 2 no draw */
-                sr2_wset_end(!sr2_wset_draws ? 2 : sr2_wset_draws == sr2_wset_frozen ? 0 : 1, ws_esp);
-#endif
         }
         e = g_esp;                              /* dec dword [esp+0x18]; jne */
         const uint32_t old = MEM32(e + 0x18);
@@ -926,17 +744,6 @@ static int hle_46cfc0(void)
         if (old == 1)
             break;
     }
-#ifdef SR2_WSET
-    {
-        extern void sr2_wset_report(const char *const names[4]);
-        extern long sr2_wset_call46;
-        const char *v = getenv("SR2_WSET_FRAMES");
-        if (v && sr2_wset_call46 == strtol(v, NULL, 10) + (strchr(v, ':') ? strtol(strchr(v, ':') + 1, NULL, 10) : 0)) {
-            static const char *const names[4] = { "every draw frozen, unchanged, unlit", "other draws", "no draw", "-" };
-            sr2_wset_report(names);
-        }
-    }
-#endif
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
     cn_flush(g_edi, g_esp, 1);                  /* the course's natively drawn nodes (4a), after the items */
     sc_frame_end();

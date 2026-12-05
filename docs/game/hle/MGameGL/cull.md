@@ -62,7 +62,7 @@ gate 1 24/24 (traces/nvc_*, nvf_*). Console: not measured.
 
 ## Who uses the verdicts (2026-11-11)
 
-Only the drawing: analysis/exe/visibility_logic.md. `e30_force` (hal_option, a diagnostic of the
+Only the drawing: analysis/exe/visibility_logic.md. `e30_force` (removed 2026-12-05; hal_option, a diagnostic of the
 fast builds, never in check builds): every test answers « visible »; the game's state stays
 identical (arcade, SALU, champ10_1), only the picture changes.
 

@@ -8,10 +8,7 @@
  * 0x1000c2d0 and the mesh draws 0x1000d290 / 0x1000d440 test), « a light needs the normal »
  * [BASE + 0x12954]. A light's +0x1c is its flags, bit 31 « off for this mesh ». The object
  * itself: +0x10 the lights' room, +0x14 the last call's result, +0x1c the 3D device.
- *
- * LIGHTPROOF builds (a study build, platform/linux/lightproof.c, never shipped): each method
- * reports its write and each reader its read, to prove which item of exe 0x46cfc0 wrote the
- * state a draw lights with (TODO.md NEXT 1, step (1)).
+
  * Part of MGameGL_hle.c, included there after device.c: one translation unit per module, never
  * compiled alone (src/hle/README.md « Files »). */
 
@@ -31,7 +28,6 @@ static int hle_b520(void)
     const uint32_t dev = MEM32(self + 0x1C), vt = MEM32(dev);
     if (n && (MEM32(vt + 0x108) != B + 0x3F40u || n > 4096u))
         return 0;
-    LP_WRITE(1);
     /* push ebp; sub esp, 0x1c; edi, esi, ebx saved */
     MEM32(sp - 4) = g_ebp;
     const uint32_t fr = sp - 0x20;
@@ -95,7 +91,6 @@ static int hle_b690(void)
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    LP_WRITE(2);
     const uint32_t self = MEM32(sp + 4);
     hle_touch(B + 0x12958u, 4);
     MEM32(B + 0x12958u) = MEM32(B + 0x1295Cu);
@@ -114,7 +109,6 @@ static int hle_b6b0(void)
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    LP_WRITE(3);
     const uint32_t on = MEM32(sp + 8);
     hle_flags_test(on);
     hle_touch(B + 0x12958u, 4);
@@ -131,7 +125,6 @@ static int hle_b6e0(void)
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-    LP_WRITE(4);
     hle_touch(B + 0x12954u, 12);
     MEM32(B + 0x12954u) = MEM32(B + 0x12958u) = MEM32(B + 0x1295Cu) = 0;
     g_eax = 0;
@@ -161,7 +154,6 @@ static int hle_b330(void)
     const uint32_t n = MEM32(B + 0x1295Cu), flags = MEM32(desc + 0xC);
     if (n < MEM32(self + 0x10) && !(flags & 0x10) && MEM32(MEM32(dev) + 0xF8) != B + 0x3DA0u)
         return 0;
-    LP_WRITE(5);
     /* push ebp; mov ebp, esp; sub esp, 0x2c; ebx saved */
     const uint32_t ebp = sp - 4;
     MEM32(ebp) = g_ebp;

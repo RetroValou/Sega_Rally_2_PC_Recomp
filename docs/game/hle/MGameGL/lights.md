@@ -83,7 +83,7 @@ src/hle/MGameGL/lights.c, core 0 (the state is read by the next draw on core 0).
 flags, xmm and the x87 window as the lifted code leaves them (0x1000b520: xmm0-3 the last
 light's d², dy², dz², (Lr + r)²; edx 0 or the device's vtable as the last light was on or off;
 ecx the sphere; the flags of the loop's last compare). They also carry the hooks of the
-LIGHTPROOF study build (platform/linux/lightproof.c, below).
+LIGHTPROOF study build (platform/linux/lightproof.c, below; removed 2026-12-05, its findings kept).
 
 ## Who reads the state, and does a skipped scenery item change it?
 

@@ -80,7 +80,7 @@ arcade_v2 524 288 of 845 290, SALU 262 144 of 369 646, champ10_1 262 144 of 510 
 printed at powers of two: the shares, 85 %, 62 %, 71 %, 51 %, hold). Core 1 receives the same
 records: its work is unchanged. The console's gain: to bench.
 
-## The lit items: worth skipping? ✅ (2026-11-23, owner's question; option `scene_lit_stat`, a study)
+## The lit items: worth skipping? ✅ (2026-11-23, owner's question; option `scene_lit_stat`, a study, removed 2026-12-05)
 
 Each item of 0x46cfc0 captured as the skip does and classed: A unlit and kept (what the skip takes),
 B lit with every draw sent frozen and nothing changed (a lit skip's candidates), C the rest; its

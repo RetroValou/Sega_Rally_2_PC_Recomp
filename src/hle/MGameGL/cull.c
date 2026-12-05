@@ -86,22 +86,6 @@ static int hle_bf0(void)
  * operations in the same order as hle_e30 and bf0_at; comiss as C compares
  * (`jae` taken: a >= b; `jbe`/`ja` not taken: !(a > b); `jb`: a < b or
  * unordered), NaN included */
-/* `e30_force` (hal_option, 0 by default; a diagnostic, fast builds only, never in check builds):
- * every sphere test answers 1, « visible », whatever the sphere (analysis/exe/visibility_logic.md:
- * does the game's state depend on the verdicts? its traces say). The batches decline so that
- * each test goes through hle_e30. */
-static int e30_forced(void)
-{
-#ifndef SR2_GAME_HLE_CHECK
-    static int v = -1;
-    if (v < 0)
-        v = hal_option("e30_force", 0) != 0;
-    return v;
-#else
-    return 0;
-#endif
-}
-
 /* `draw_far` (an enhancement, rules.md « Enhancements are off by default »; fast builds only,
  * never in check builds): every caller's far distance of the sphere test 0x10003e30 times
  * draw_far / 100 (100 by default: the game's own distances, bit for bit, the factor not
@@ -128,8 +112,6 @@ static float e30_far(float far)
 
 static int e30_verdict(uint32_t p, float far, int *reached)
 {
-    if (e30_forced())
-        return -1;
     far = e30_far(far);
     const uint32_t o = MEM32(BASE_MGameGL + 0x1292Cu), m = MEM32(BASE_MGameGL + 0x12C68u);
     *reached = 0;
@@ -351,8 +333,6 @@ static int e30_setup(uint32_t ents, uint32_t last, uint32_t tab, float far, e30_
  * tested; *reached: one of them got to the side planes. */
 static int e30_batch(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count)
 {
-    if (e30_forced())
-        return -1;
     *reached = 0, *count = 0;
     if (!last)
         return 0;
@@ -699,7 +679,7 @@ static int vdx_take(const e30_consts *K, uint32_t ents, uint32_t last, uint32_t 
 static int e30_defer(uint32_t ents, uint32_t last, uint32_t tab, float far, int *reached, uint32_t *count,
                      sr2_vis_marks *marks)
 {
-    if (!vd_on() || e30_forced() || !last)
+    if (!vd_on() || !last)
         return -1;
     vd_frames++;
     vd_report();
@@ -797,14 +777,10 @@ static int hle_e30(void)
     MEM32(sp - 4) = RECOMP_RETADDR;              /* call 0x10003bf0 */
     bf0_at();
     g_esp = sp + 0x10;
-    if (e30_forced())
-        g_eax = 1, hle_flags_test(1);
     return 1;
 out0:
     g_eax = 0;
     hle_flags_test(0);
     g_esp = sp + 0x10;
-    if (e30_forced())
-        g_eax = 1, hle_flags_test(1);
     return 1;
 }

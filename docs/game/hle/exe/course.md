@@ -68,7 +68,7 @@ sx_arc_*, sx_champ_*. The Vita's default became 350 % (owner).
 
 ## Which of the scene's flows are frozen ✅ (2026-11-23)
 
-Measured with the study build `SCENETAG=1` (platform/linux/Makefile; src/dx6/d3d/scenetag.c, the
+Measured with the study build `SCENETAG=1` (removed 2026-12-05, its findings kept here; platform/linux/Makefile; src/dx6/d3d/scenetag.c, the
 tags set in src/hle/exe/scene.c): every draw tagged by the flow that makes it, the freeze's verdict
 counted (d3d/freeze.c `fz_decide_in`), `fz_check=1` on (every frozen copy compared with the game's
 bytes at every draw). 29 runs, fast build at 84a849b: probe, menus, arcade, arcade_v2, SALU,

@@ -1,5 +1,5 @@
 /* hotprobe.c — the probes of hotprobe.h: the registry, the sampling thread, the
- * reports; with SR2FX, the shadow memory and the effects of each function.
+ * reports.
  * Built only in a probe build (scripts/build_hotprobe.py, build_vita.py
  * --hotprobe). What a run writes:
  *
@@ -17,8 +17,7 @@
  *     s <module> <va> <self> <incl>   the same counts over the slow frames only
  *     h <samples> <import>            and the imports' (study/tools/hot_spikes.py)
  *     c <module> <va> <calls>         calls made in the slow frames
- *   hotprobe_fx.txt (SR2FX_OUT)  SR2FX: the whole run, rewritten each window
- *     (format: study/tools/hot_report.py, which reads both)
+ *     (format: study/tools/hot_report.py)
  *
  * The sampler reads another thread's shadow stack without a lock: an entry may
  * be stale, never invalid (a record lives for the whole run). */
@@ -46,10 +45,8 @@ static uint32_t nrecs;
  * the reference for study/tools/probe_cost.py), 2 a window on, a window off (the M line says which).
  * Off: each lifted entry and return costs a test, the sampler samples nothing, the frames' times
  * are still written (F). */
-#ifndef SR2FX
 volatile int sr2hp_on = 1;
 uint32_t sr2hp_ncalls;
-#endif
 static int hp_mode = 1;
 /* hp_mode 3 (the default since 2026-11-23, owner: « one run must give the times without the probe,
  * no setting changed between runs »): the probe on for one bench frame, off for the next. The off
@@ -71,10 +68,8 @@ void sr2hp_frame_flip(uint32_t us, int on, uint32_t calls)
         a_on_frames++, a_on_us += us, a_on_calls += calls;
     else
         a_off_frames++, a_off_us += us;
-#ifndef SR2FX
     if (hp_mode == 3)
         sr2hp_on = !sr2hp_on;
-#endif
     fr_calls0 = sr2hp_ncalls;
 }
 static double cal_on, cal_cold, cal_off;        /* ns a call (sr2hp_start's calibration) */
@@ -394,10 +389,8 @@ __attribute__((unused)) static void report(unsigned window, double seconds)
     samples = idle = render_wait = 0;
     win_first = UINT32_MAX;
     win_us = 0, win_frames = 0;
-#ifndef SR2FX
     if (hp_mode == 2)                   /* the next window the other way */
         sr2hp_on = !sr2hp_on;
-#endif
 }
 
 static void *run(void *arg)
@@ -406,11 +399,6 @@ static void *run(void *arg)
     struct timespec t0, now;
     clock_gettime(CLOCK_MONOTONIC, &t0);
     for (;;) {
-#ifdef SR2FX
-        sleep(period);                  /* no timing here: the effects' cost swamps it */
-        sr2hp_dump();
-        (void)now, (void)window, (void)t0;
-#else
         usleep(1000);
         sr2_gfx_stall_check();
         if (sr2hp_on)
@@ -425,7 +413,6 @@ static void *run(void *arg)
             report(++window, s);
             clock_gettime(CLOCK_MONOTONIC, &t0);
         }
-#endif
     }
     return NULL;
 }
@@ -558,7 +545,6 @@ static void tag_frame(uint32_t step)
  * leave them; off: the probe compiled in, switched off. Made on the thread that starts the probe
  * (the game's), before the sampler runs; its records are never registered (no report shows them). */
 int hal_option(const char *name, int def);
-#ifndef SR2FX
 #define CAL_RECS 16384u
 static sr2hp_rec *cal_recs;
 static volatile uint32_t cal_sink;
@@ -629,18 +615,13 @@ static void calibrate(void)
     fprintf(stderr, "[hot] calibration: a probed call costs %.1f ns more (hot), %.1f ns (cold records), %.1f ns with the probe off (hp_mode 0)\n",
             cal_on, cal_cold, cal_off);
 }
-#endif
 
 void sr2hp_start(void)
 {
     hp_mode = hal_option("hp_mode", 3);
     hp_mode = hp_mode < 0 || hp_mode > 3 ? 3 : hp_mode;
-#ifndef SR2FX
     calibrate();
     sr2hp_on = hp_mode != 0;
-#else
-    hp_mode = 1;
-#endif
     fprintf(stderr, "[hot] hp_mode %d: the probe %s\n", hp_mode,
             hp_mode == 1 ? "on" : hp_mode == 0 ? "off (the real times; F lines)" : hp_mode == 2 ? "on and off a window each (M lines)"
             : "on and off a bench frame each (bench.csv hp, hp_calls; A lines): the real times and the profile in one run");
@@ -665,7 +646,6 @@ void sr2hp_start(void)
     }
 }
 
-#ifndef SR2FX
 void sr2hp_register(sr2hp_rec *r)
 {
     r->id = ++nrecs;
@@ -818,160 +798,16 @@ void sr2hp_draw_note(int kind, uint32_t nv)    /* kind 0 copied, 1 frozen, 2 gen
     }
 }
 
-/* The « other » draws by call chain (2026-12-03, TODO item 1a: race 4's draws outside the scene's
- * pass): a HOTPROBE=1 SCENETAG=1 build with cullstat=1. At each 3D draw outside the scene's pass
- * (src/hle/exe/scene.c's tag 0 or 15), the HO_DEPTH innermost functions of the game thread's shadow
- * stack are its key; counted with whether the draw is wholly outside the view (cullstat.c), within
- * the steps SR2HP_OTHER=from:to (default race 4 of champ10_1, 16495:23211), over all those frames
- * and over the heavy ones (SR2HP_OTHER_HEAVY 3D draws or more, default 300). « [hother] » lines at
- * sr2hp_dump. Counts only: picture and state untouched. */
-#define HO_DEPTH 6
-#define HO_BITS 12
-#define HO_FRAME 4096
-typedef struct { sr2hp_rec *k[HO_DEPTH]; uint32_t n, out, hn, hout, used; } ho_ent;
-static ho_ent ho[1u << HO_BITS];
-static uint32_t ho_fr[HO_FRAME][2], ho_nfr, ho_draws, ho_full, ho_from = 16495, ho_to = 23211, ho_heavy = 300;
-static uint32_t ho_frames, ho_hframes, ho_all3d, ho_hall3d;
-static int ho_asked;
-static void ho_ask(void)
-{
-    ho_asked = 1;
-    const char *e = getenv("SR2HP_OTHER");
-    if (e && *e)
-        sscanf(e, "%u:%u", &ho_from, &ho_to);
-    e = getenv("SR2HP_OTHER_HEAVY");
-    if (e && *e)
-        ho_heavy = (uint32_t)atoi(e);
-    fprintf(stderr, "[hother] the other draws by call chain, steps %u to %u, heavy at %u draws\n", ho_from, ho_to, ho_heavy);
-}
-
-void sr2hp_other_note(int other, int out)     /* each 3D draw cullstat saw; other: outside the scene's pass */
-{
-    if (!ho_asked)
-        ho_ask();
-    ho_draws++;
-    if (!other)
-        return;
-    sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
-    if (!c || ho_nfr >= HO_FRAME)
-        return;
-    sr2hp_rec *k[HO_DEPTH] = {0};
-    const uint32_t d = c->depth < SR2HP_DEPTH ? c->depth : SR2HP_DEPTH;
-    for (uint32_t i = 0; i < HO_DEPTH && i < d; i++)
-        k[i] = c->stack[d - 1 - i];
-    uint32_t h = 2166136261u;
-    for (int i = 0; i < HO_DEPTH; i++)
-        h = (h ^ (uint32_t)((uintptr_t)k[i] >> 3)) * 16777619u;
-    const uint32_t mask = (1u << HO_BITS) - 1;
-    for (uint32_t p = 0, j = h & mask; p <= mask; p++, j = (j + 1) & mask) {
-        if (ho[j].used && !memcmp(ho[j].k, k, sizeof k)) {
-            ho_fr[ho_nfr][0] = j, ho_fr[ho_nfr++][1] = (uint32_t)out;
-            return;
-        }
-        if (!ho[j].used) {
-            ho[j].used = 1, memcpy(ho[j].k, k, sizeof k);
-            ho_fr[ho_nfr][0] = j, ho_fr[ho_nfr++][1] = (uint32_t)out;
-            return;
-        }
-    }
-    ho_full++;
-}
-
-void sr2hp_other_frame(uint32_t step)         /* each present */
-{
-    if (step >= ho_from && step <= ho_to && ho_draws) {
-        const int heavy = ho_draws >= ho_heavy;
-        ho_frames++, ho_all3d += ho_draws;
-        if (heavy)
-            ho_hframes++, ho_hall3d += ho_draws;
-        for (uint32_t i = 0; i < ho_nfr; i++) {
-            ho_ent *e = &ho[ho_fr[i][0]];
-            e->n++, e->out += ho_fr[i][1];
-            if (heavy)
-                e->hn++, e->hout += ho_fr[i][1];
-        }
-    }
-    ho_nfr = 0, ho_draws = 0;
-}
-
-static int ho_cmp(const void *a, const void *b)
-{
-    const ho_ent *x = &ho[*(const uint32_t *)a], *y = &ho[*(const uint32_t *)b];
-    return x->hn != y->hn ? (x->hn < y->hn ? 1 : -1) : x->n < y->n ? 1 : x->n > y->n ? -1 : 0;
-}
-
-static void ho_dump(void)
-{
-    static uint32_t order[1u << HO_BITS];
-    uint32_t n = 0;
-    for (uint32_t i = 0; i < (1u << HO_BITS); i++)
-        if (ho[i].used && ho[i].n)
-            order[n++] = i;
-    if (!ho_frames)
-        return;
-    qsort(order, n, sizeof order[0], ho_cmp);
-    fprintf(stderr, "[hother] frames %u (3D draws %u), heavy %u (3D draws %u), chains %u, lost %u\n", ho_frames, ho_all3d,
-            ho_hframes, ho_hall3d, n, ho_full);
-    for (uint32_t m = 0; m < n && m < 200; m++) {
-        const ho_ent *e = &ho[order[m]];
-        fprintf(stderr, "[hother] all %u out %u heavy %u out %u |", e->n, e->out, e->hn, e->hout);
-        for (int i = 0; i < HO_DEPTH && e->k[i]; i++)
-            fprintf(stderr, " %s:0x%08x", e->k[i]->mod, e->k[i]->va);
-        fputc('\n', stderr);
-    }
-}
-
 static int dn_cmp(const void *a, const void *b)
 {
     const uint32_t x = dn[*(const uint32_t *)a].draws, y = dn[*(const uint32_t *)b].draws;
     return x < y ? 1 : x > y ? -1 : 0;
 }
 
-#ifdef SR2HP_EDGES
-/* the calls by caller and callee (hotprobe.h SR2HP_EDGES): an open table, its keys set once by a
- * compare-and-swap (several guest threads), the counts plain (a study count) */
-#define ED_BITS 20
-static struct { sr2hp_rec *volatile p, *volatile c; uint32_t n; } ed[1u << ED_BITS];
-static uint32_t ed_full;
-void sr2hp_edge(sr2hp_rec *parent, sr2hp_rec *child)
-{
-    if (!parent)
-        return;
-    uint32_t k = (uint32_t)(((uintptr_t)parent >> 4) * 2654435761u ^ ((uintptr_t)child >> 4) * 40503u) & ((1u << ED_BITS) - 1);
-    for (uint32_t probe = 0; probe < 64; probe++, k = (k + 1) & ((1u << ED_BITS) - 1)) {
-        if (ed[k].c == child && ed[k].p == parent) {
-            ed[k].n++;
-            return;
-        }
-        if (!ed[k].c && __sync_bool_compare_and_swap(&ed[k].c, NULL, child)) {
-            ed[k].p = parent, ed[k].n = 1;
-            return;
-        }
-    }
-    ed_full++;
-}
-
-static void ed_dump(void)
-{
-    const char *n = getenv("SR2HP_EDGES_OUT");
-    FILE *f = fopen(n && *n ? n : "hotprobe_edges.txt", "w");
-    if (!f)
-        return;
-    fprintf(f, "# caller_module caller_va callee_module callee_va calls; lost %u\n", ed_full);
-    for (uint32_t k = 0; k < (1u << ED_BITS); k++)
-        if (ed[k].c && ed[k].p)
-            fprintf(f, "E %s 0x%08x %s 0x%08x %u\n", ed[k].p->mod, ed[k].p->va, ed[k].c->mod, ed[k].c->va, ed[k].n);
-    fclose(f);
-}
-#endif
 
 void sr2hp_dump(void)
 {
     static uint32_t order[DN_MAX];
-#ifdef SR2HP_EDGES
-    ed_dump();
-#endif
-    ho_dump();
     uint32_t n = 0;
     if (!dn_total)
         return;
@@ -987,390 +823,4 @@ void sr2hp_dump(void)
     }
     fflush(stderr);
 }
-#else
-/* ---- SR2FX: the effects ---- */
-#include <stddef.h>
-#include <sys/mman.h>
-#include "recomp_types.h"                  /* the guest's registers, g_fs_base, g_mem_base */
-const char *hle_name(uint32_t va);      /* host_lite.c */
-
-/* set by RECOMP_CALL_SITE (RECOMP_TRACK_CALL_SITES); g_jump_slot unused here */
-uint32_t g_call_site, g_jump_slot;
-
-#define RNG_VA 0x4cdc20u                /* rules.md: the one generator */
-#define GRANULES (1ull << 30)           /* 4 bytes of the guest each */
-
-/* one word per granule; only the pages touched exist */
-static uint64_t *s_written, *s_read, *s_live;
-static uint32_t *s_writer;
-static void *shadow(size_t size)
-{
-    void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-    if (p == MAP_FAILED) {
-        perror("[fx] shadow memory");
-        abort();
-    }
-    return p;
-}
-
-enum { CLS_GFX, CLS_SND, CLS_INPUT, CLS_FILE, CLS_TIME, CLS_SYNC, CLS_OTHER, CLS_COUNT };
-static const char *const CLS_NAME[CLS_COUNT] = { "gfx", "snd", "input", "file", "time", "sync", "other" };
-
-static int classify(const char *n)
-{
-    static const char *const gfx[] = { "dev::", "surf::", "vp::", "light::", "mat::", "tex::", "clip::", "d3d::", "dd::", "Device3", "DirectDraw", "Surface4", "Viewport", "Direct3D", "Texture", "Material", "Palette", NULL };
-    static const char *const snd[] = { "DirectSound", "waveOut", "Sound", "mci", "aux", "midi", NULL };
-    static const char *const in[] = { "DirectInput", "XInput", "Joy", "joy", "GetAsyncKeyState", "GetKey", "Input", NULL };
-    static const char *const fil[] = { "File", "Directory", "Find", "_lopen", "_lread", "_hread", NULL };
-    static const char *const tim[] = { "timeGet", "timeSet", "timeKill", "timeBegin", "timeEnd", "QueryPerformance", "GetTickCount", "GetSystemTime", "GetLocalTime", NULL };
-    static const char *const syn[] = { "Sleep", "Interlocked", "WaitFor", "CriticalSection", "Event", "Thread", "Mutex", "Semaphore", NULL };
-    const char *const *const groups[] = { gfx, snd, in, fil, tim, syn };
-    for (int k = 0; k < 6; k++)
-        for (const char *const *g = groups[k]; *g; g++)
-            if (strstr(n, *g))
-                return k;
-    return CLS_OTHER;
-}
-
-/* ---- tables ---- */
-typedef struct { uint32_t a, b, c, n; } row;     /* a key of three words and a count */
-typedef struct { row *t; uint32_t size, used, lost; } table;
-
-static row *table_at(table *tb, uint32_t a, uint32_t b, uint32_t c)
-{
-    if (!tb->t) {
-        tb->size = 1u << 20;
-        tb->t = (row *)calloc(tb->size, sizeof(row));
-        if (!tb->t)
-            abort();
-    }
-    uint32_t h = ((a * 2654435761u) ^ (b * 40503u) ^ (c * 2246822519u)) & (tb->size - 1);
-    for (uint32_t p = 0; p < 256; p++, h = (h + 1) & (tb->size - 1)) {
-        row *r = &tb->t[h];
-        if (r->n && r->a == a && r->b == b && r->c == c)
-            return r;
-        if (!r->n) {
-            r->a = a, r->b = b, r->c = c;
-            tb->used++;
-            return r;
-        }
-    }
-    tb->lost++;
-    return NULL;
-}
-
-static table edges, imports;            /* (caller, callee, site), (function, import, -) */
-static table escapes;                   /* (root, writer, reader) */
-static table esc_addr;                  /* (writer, reader, 16-byte block): where the escapes are */
-
-typedef struct {
-    sr2hp_rec *rec;
-    uint64_t acts, escapes, stack_out, rng, read_words, live_words, written_words, reads_out;
-} root_t;
-static root_t roots[SR2FX_MAX_ROOTS];
-static int nroots;
-
-static struct { char mod[32]; uint32_t va; int bit; } root_cfg[SR2FX_MAX_ROOTS];
-static int nroot_cfg, cfg_done;
-#define MAX_DROPS 32
-static struct { char mod[32]; uint32_t va, pop, eax; int set_eax; } drops[MAX_DROPS];
-static int ndrops;
-
-/* SR2FX_ROOTS: a file of "<module> <va>" lines. SR2FX_DROP: comma-separated
- * "<module>:<va>:<bytes popped>:<eax or ->". */
-static void load_cfg(void)
-{
-    cfg_done = 1;
-    const char *rf = getenv("SR2FX_ROOTS"), *d = getenv("SR2FX_DROP");
-    s_written = (uint64_t *)shadow(GRANULES * 8);
-    s_read = (uint64_t *)shadow(GRANULES * 8);
-    s_live = (uint64_t *)shadow(GRANULES * 8);
-    s_writer = (uint32_t *)shadow(GRANULES * 4);
-    if (rf && *rf) {
-        FILE *f = fopen(rf, "r");
-        char line[128];
-        if (!f) {
-            fprintf(stderr, "[fx] cannot read SR2FX_ROOTS %s\n", rf);
-            exit(3);
-        }
-        while (fgets(line, sizeof line, f) && nroot_cfg < SR2FX_MAX_ROOTS)
-            if (line[0] != '#' && sscanf(line, "%31s %x", root_cfg[nroot_cfg].mod, &root_cfg[nroot_cfg].va) == 2)
-                root_cfg[nroot_cfg].bit = nroot_cfg, nroot_cfg++;
-        fclose(f);
-        nroots = nroot_cfg;
-    }
-    while (d && *d && ndrops < MAX_DROPS) {
-        char eax[16] = "";
-        if (sscanf(d, "%31[^:]:%x:%x:%15[^,]", drops[ndrops].mod, &drops[ndrops].va, &drops[ndrops].pop, eax) != 4) {
-            fprintf(stderr, "[fx] SR2FX_DROP: cannot read \"%s\"\n", d);
-            exit(3);
-        }
-        drops[ndrops].set_eax = eax[0] != '-';
-        if (drops[ndrops].set_eax)
-            drops[ndrops].eax = (uint32_t)strtoul(eax, NULL, 16);
-        ndrops++;
-        d = strchr(d, ',');
-        d = d ? d + 1 : NULL;
-    }
-}
-
-void sr2hp_register(sr2hp_rec *r)
-{
-    if (!cfg_done)
-        load_cfg();
-    r->id = ++nrecs;
-    r->root = -1;
-    for (int i = 0; i < nroot_cfg; i++)
-        if (root_cfg[i].va == r->va && !strcmp(root_cfg[i].mod, r->mod)) {
-            r->root = root_cfg[i].bit;
-            roots[r->root].rec = r;
-        }
-    for (int i = 0; i < ndrops; i++)
-        if (drops[i].va == r->va && !strcmp(drops[i].mod, r->mod)) {
-            r->drop = 1;
-            r->drop_pop = drops[i].pop;
-            r->drop_set_eax = (uint8_t)drops[i].set_eax;
-            r->drop_eax = drops[i].eax;
-            fprintf(stderr, "[fx] dropping %s 0x%08x\n", r->mod, r->va);
-        }
-    r->next = recs;
-    recs = r;
-}
-
-sr2hp_ctx *sr2hp_new_ctx(void)
-{
-    sr2hp_ctx *c = (sr2hp_ctx *)calloc(1, sizeof *c);
-    if (!c)
-        abort();
-    if (nctx < MAX_THREADS)
-        c->no = nctx, ctxs[nctx++] = c;
-    /* the simulated TIB: fs:[4] StackBase, fs:[8] StackLimit */
-    uint32_t hi = *(uint32_t *)((uintptr_t)g_fs_base + g_mem_base + 4), lo = *(uint32_t *)((uintptr_t)g_fs_base + g_mem_base + 8);
-    c->stack_lo = lo, c->stack_size = hi - lo;
-    g_recomp_probe_ctx = c;
-    return c;
-}
-
-void sr2fx_enter(sr2hp_frame *f, sr2hp_rec *r)
-{
-    sr2hp_ctx *c = f->c;
-    f->r = r;
-    f->mask = c->mask;
-    f->esp = g_esp, f->ebx = g_ebx, f->esi = g_esi, f->edi = g_edi, f->ebp = g_ebp;
-    f->fp_top = g_fp_top;
-    r->threads |= 1u << (c->no & 31);
-    /* the call: from the frame below, at the address the call site recorded */
-    if (f->depth && f->depth <= SR2HP_DEPTH && c->stack[f->depth - 1]) {
-        row *e = table_at(&edges, c->stack[f->depth - 1]->id, r->id, g_call_site);
-        if (e)
-            e->n++;
-    }
-    g_call_site = 0;                    /* a tail jump or a host's call has none */
-    if (r->root >= 0) {
-        uint64_t bit = 1ull << r->root;
-        if (!(c->mask & bit)) {
-            c->mask |= bit;
-            c->root_esp[r->root] = g_esp;
-            roots[r->root].acts++;
-        }
-    }
-}
-
-void sr2fx_leave(sr2hp_frame *f)
-{
-    sr2hp_ctx *c = f->c;
-    sr2hp_rec *r = f->r;
-    c->depth = f->depth;
-    c->mask = f->mask;
-    int32_t pop = (int32_t)(g_esp - f->esp) - 4, fp = g_fp_top - f->fp_top;
-    if (!r->ret_n) {
-        r->eax0 = g_eax, r->pop0 = pop, r->fp0 = fp;
-    } else {
-        r->ret_var |= g_eax != r->eax0;
-        r->pop_var |= pop != r->pop0;
-        r->fp_var |= fp != r->fp0;
-    }
-    r->ret_n++;
-    if (r->eax_nseen < 6) {
-        int k = 0;
-        while (k < r->eax_nseen && r->eax_seen[k] != g_eax)
-            k++;
-        if (k == r->eax_nseen)
-            r->eax_seen[r->eax_nseen++] = g_eax;
-    }
-    r->clobbers |= (g_ebx != f->ebx) | (g_esi != f->esi) << 1 | (g_edi != f->edi) << 2 | (g_ebp != f->ebp) << 3;
-}
-
-void sr2fx_icall(uint32_t va)
-{
-    sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
-    static uint8_t cls[0x10000 / 16];   /* the whole range RECOMP_ICALL_PROBE lets through */
-    static uint8_t known[0x10000 / 16];
-    if (!c || !c->depth)
-        return;
-    uint32_t i = (va - 0x7F000000u) / 16;
-    if (i >= sizeof cls)
-        return;
-    if (!known[i]) {
-        const char *n = hle_name(va);
-        known[i] = 1, cls[i] = (uint8_t)classify(n ? n : "");
-    }
-    uint32_t d = c->depth > SR2HP_DEPTH ? SR2HP_DEPTH : c->depth;
-    if (c->stack[d - 1]) {
-        row *e = table_at(&imports, c->stack[d - 1]->id, va, 0);
-        if (e)
-            e->n++;
-    }
-    for (uint32_t k = 0; k < d; k++)
-        if (c->stack[k])
-            c->stack[k]->cls[cls[i]]++;
-}
-
-static inline sr2hp_rec *top(sr2hp_ctx *c)
-{
-    uint32_t d = c->depth;
-    return d && d <= SR2HP_DEPTH ? c->stack[d - 1] : NULL;
-}
-
-#define EACH_BIT(m, b) for (uint64_t _m = (m); _m && ((b) = __builtin_ctzll(_m), 1); _m &= _m - 1)
-
-static void note(uint32_t va, uint32_t n, int write)
-{
-    sr2hp_ctx *c = (sr2hp_ctx *)g_recomp_probe_ctx;
-    if (!c || !n || !s_written)
-        return;
-    sr2hp_rec *r = top(c);
-    uint64_t mask = c->mask;
-    int b;
-    if (va - c->stack_lo < c->stack_size) {   /* its own thread's stack */
-        if (write) {
-            if (r)
-                r->stack_writes++;
-            EACH_BIT(mask, b)
-                if (va >= c->root_esp[b])       /* a frame below the root: the caller's */
-                    roots[b].stack_out++;
-        }
-        return;
-    }
-    if (r) {
-        if (write)
-            r->writes++;
-        else
-            r->reads++;
-        if (va <= RNG_VA + 3 && RNG_VA < va + n) {
-            if (write)
-                r->rng_w++;
-            else
-                r->rng_r++;
-            EACH_BIT(mask, b)
-                roots[b].rng++;
-        }
-    }
-    uint32_t id = r ? r->id : 0;
-    for (uint64_t g = va >> 2, end = ((uint64_t)va + n - 1) >> 2; g <= end; g++) {
-        if (write) {
-            uint64_t live = s_read[g] & ~mask & ~s_live[g];
-            if (live) {
-                s_live[g] |= live;
-                EACH_BIT(live, b)
-                    roots[b].live_words++;
-            }
-            uint64_t fresh = mask & ~s_written[g];
-            EACH_BIT(fresh, b)
-                roots[b].written_words++;
-            s_written[g] = mask;
-            s_writer[g] = id;
-        } else {
-            uint64_t w = s_written[g], esc = w & ~mask;
-            EACH_BIT(esc, b) {
-                roots[b].escapes++;
-                row *ea = table_at(&esc_addr, s_writer[g], id, (uint32_t)(g >> 2));
-                if (ea)
-                    ea->n++;
-                row *e = table_at(&escapes, (uint32_t)b, s_writer[g], id);
-                if (e)
-                    e->n++;
-            }
-            uint64_t in = mask & ~w & ~s_read[g];
-            if (in) {
-                s_read[g] |= in;
-                EACH_BIT(in, b)
-                    roots[b].read_words++;
-            }
-        }
-    }
-}
-
-uint32_t sr2fx_nr(uint32_t va, uint32_t n)
-{
-    note(va, n, 0);
-    return va;
-}
-
-uint32_t sr2fx_nw(uint32_t va, uint32_t n)
-{
-    note(va, n, 1);
-    return va;
-}
-
-uint32_t sr2fx_nrw(uint32_t va, uint32_t n)
-{
-    note(va, n, 0);
-    note(va, n, 1);
-    return va;
-}
-
-void sr2fx_copy(uint32_t dst, uint32_t src, uint32_t n, uint32_t esz, int df)
-{
-    uint32_t b = n * esz;
-    note(df > 0 ? src : src - b + esz, b, 0);
-    note(df > 0 ? dst : dst - b + esz, b, 1);
-}
-
-void sr2hp_dump(void)
-{
-    const char *name = getenv("SR2FX_OUT");
-    char tmp[512];
-    snprintf(tmp, sizeof tmp, "%s.tmp", name && *name ? name : "hotprobe_fx.txt");
-    FILE *f = fopen(tmp, "w");
-    if (!f)
-        return;
-    fprintf(f, "# hotprobe_fx 1: lost rows edges %u imports %u escapes %u addresses %u\n", edges.lost, imports.lost, escapes.lost, esc_addr.lost);
-    /* F id module va calls reads writes stack_writes rng_r rng_w threads ret_n eax0 ret_var pop0 pop_var fp0 fp_var clobbers cls... seen... */
-    for (sr2hp_rec *r = recs; r; r = r->next) {
-        fprintf(f, "F %u %s 0x%08x %u %llu %llu %llu %u %u %u %u 0x%x %u %d %u %d %u %u", r->id, r->mod, r->va, r->calls, (unsigned long long)r->reads,
-                (unsigned long long)r->writes, (unsigned long long)r->stack_writes, r->rng_r, r->rng_w, r->threads, r->ret_n, r->eax0, r->ret_var, r->pop0, r->pop_var,
-                r->fp0, r->fp_var, r->clobbers);
-        for (int k = 0; k < CLS_COUNT; k++)
-            fprintf(f, " %s=%u", CLS_NAME[k], r->cls[k]);
-        fprintf(f, "\n");
-    }
-    for (uint32_t i = 0; i < edges.size; i++)
-        if (edges.t[i].n)
-            fprintf(f, "E %u %u 0x%08x %u\n", edges.t[i].a, edges.t[i].b, edges.t[i].c, edges.t[i].n);
-    for (uint32_t i = 0; i < imports.size; i++)
-        if (imports.t[i].n) {
-            const char *n = hle_name(imports.t[i].b);
-            fprintf(f, "I %u %u %s\n", imports.t[i].a, imports.t[i].n, n ? n : "?");
-        }
-    /* R bit id module va activations escapes stack_out rng read_words live_words written_words */
-    for (int i = 0; i < nroots; i++)
-        if (roots[i].rec)
-            fprintf(f, "R %d %u %s 0x%08x %llu %llu %llu %llu %llu %llu %llu\n", i, roots[i].rec->id, roots[i].rec->mod, roots[i].rec->va, (unsigned long long)roots[i].acts,
-                    (unsigned long long)roots[i].escapes, (unsigned long long)roots[i].stack_out, (unsigned long long)roots[i].rng, (unsigned long long)roots[i].read_words,
-                    (unsigned long long)roots[i].live_words, (unsigned long long)roots[i].written_words);
-    for (uint32_t i = 0; i < escapes.size; i++)
-        if (escapes.t[i].n)
-            fprintf(f, "X %u %u %u %u\n", escapes.t[i].a, escapes.t[i].b, escapes.t[i].c, escapes.t[i].n);
-    /* A writer reader block n: the guest address block * 16 (bytes [block * 16, + 16)) */
-    for (uint32_t i = 0; i < esc_addr.size; i++)
-        if (esc_addr.t[i].n)
-            fprintf(f, "A %u %u %u %u\n", esc_addr.t[i].a, esc_addr.t[i].b, esc_addr.t[i].c, esc_addr.t[i].n);
-    fclose(f);
-    rename(tmp, name && *name ? name : "hotprobe_fx.txt");
-}
-uint32_t sr2hp_native_push(const char *module, uint32_t va) { (void)module, (void)va; return 0; }
-void sr2hp_native_pop(uint32_t depth) { (void)depth; }
-void sr2hp_draw_frame(uint32_t step, uint32_t us) { (void)step, (void)us; }
-#endif
 #endif

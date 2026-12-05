@@ -21,7 +21,7 @@ natively on other platforms, Linux first, then consoles and handhelds
   unpatched binary byte for byte, or matching its code, is **not** a goal.
 - **Generated C, plus a readable layer for the hot code.** The lifted output is
   generated C addressed by original addresses (`MEM32(0x4d6a3c)`), compiled and
-  run, never edited. Beside it, the routines that decide the speed (at most 200)
+  run, never edited. Beside it, the routines that decide the speed (at most 500)
   are rewritten as readable C checked call by call against the lifted code
   (`src/hle/`, `src/game/`, `docs/readable-layer.md`), in the fast builds only.
 - **Where it goes: any platform with standard OpenGL.** The game's code never
@@ -36,72 +36,34 @@ natively on other platforms, Linux first, then consoles and handhelds
 **No game data is in this repository.** You need your own two discs; the
 project builds everything else from them, locally.
 
-## Your game files (for players)
+## Playing on the PS Vita
 
-`scripts/prepare_game.py` turns your discs into the game folder the port runs. It is one file
-that needs only Python 3.11+: copy it anywhere, no need for the rest of this repository.
+[platform/vita/playing.md](platform/vita/playing.md): from your discs to the game on the
+console, step by step (no build needed: one script makes the game's files, `scripts/prepare_game.py`,
+a single file that needs only Python 3.11+, on Windows, macOS or Linux).
 
-```bash
-python3 prepare_game.py MY_DISCS/ SR2_GAME/       # MY_DISCS: disc 1 and disc 2 images
-python3 prepare_game.py --check SR2_GAME/         # check a folder made before
-```
+`prepare_game.py` accepts **the European release only** (disc EI-1183-1): the port is a
+translation of its Pentium III exe and DLLs as patched by sr2-patcher 0.9.1, and the script
+refuses anything else. Any dump of it works (tested with an .iso + .cue/.bin pair and a Redump
+.cue with split tracks). It downloads sr2-patcher 0.9.1 (MIT) at its pinned commit, checks it by
+SHA-256, installs, rips the music, applies the patches and checks every patched file's MD5.
+`--lang` changes only the HTML help and the readme (the European game is in English in every
+install; the port's `lang` option picks the text shown).
 
-- **The European release only** (disc EI-1183-1): the port is a translation of its Pentium III
-  exe and DLLs as patched by sr2-patcher 0.9.1, and the script refuses anything else. Any dump
-  of it works: tested with two (an .iso + .cue/.bin pair, and a Redump .cue with split tracks):
-  the same game files, only the music's samples aligned differently.
-- **Disc 1** (install): an `.iso`, a `.cue`/`.bin`, or `data1.cab`. **Disc 2** (play): a `.cue`
-  with its audio tracks, for the music (`--no-music` without it).
-- It downloads sr2-patcher 0.9.1 (MIT) at its pinned commit, checks it by SHA-256, installs,
-  rips the music, applies the patches the port is built for, and checks every patched file's
-  MD5.
-- `--lang` (English, French, German, Italian, Spanish) changes only the HTML help and the
-  readme: the European PC game itself is in English in every language (checked 2026-11-25).
-  Japanese is not offered: sr2-patcher 0.9.1 refuses that install's files.
+## Building
 
-Then: the PS Vita, the folder's contents into `ux0:data/sr2/`; Linux, the folder as the
-native build's game folder.
-
-## Quick start (Linux)
+[docs/building.md](docs/building.md): from a fresh clone to the native Linux game and the PS Vita
+package. In short:
 
 ```bash
-# put the two disc images in games/ISO/ (disc 1 .iso or .cue/.bin, disc 2 .cue/.bin)
-./scripts/setup.py                 # tools into extern/ (Wine, Ghidra, venv, SDL3, pcrecomp, patcher)
-                                   # + games/ISO -> games/Raw_Comparison
-./scripts/setup.py --check
-
-extern/venv/bin/python scripts/build.py   # lift every module, build the native game: build/linux/sr2
-
-# the oracle: the patched game under Wine, headless; then the native build on the same scenario
-tests/oracle/run.py tests/oracle/scenarios/probe.txt --out traces/probe_o
-tests/oracle/run.py tests/oracle/scenarios/probe.txt --target recomp --out traces/probe_n
-tests/oracle/baseline.py check traces/probe_n           # equal to the committed baseline?
-
-# the unit tests (no game needed)
-cmake -S . -B build/ctest -G Ninja && cmake --build build/ctest && ctest --test-dir build/ctest
+cp /path/to/disc/images/* games/ISO/
+python3 scripts/setup.py --yes                    # pinned tools into extern/, the game into games/Raw_Comparison
+extern/venv/bin/python scripts/build.py           # lift + build: build/linux/sr2
+extern/venv/bin/python scripts/build_vita.py --release --enhanced   # build/vita_pkg/sr2.vpk (needs VitaSDK)
 ```
 
-To play the native build, run it from a copy of the game folder (a test
-slot's, `build/slots/slot<k>/game/`, made by any run): keyboard and pad
-(XInput), sound, and the resolution set in Options (the patcher's
-widescreen). It never writes to `games/Raw_Comparison/`.
-
-Prerequisites: Python 3.11+, [uv](https://docs.astral.sh/uv/), and the
-system packages `setup.py` lists (Xvfb, ImageMagick, ffmpeg, mingw-w64,
-CMake, Ninja, a C compiler). Wine is **not** needed on the system: a pinned
-portable build is installed into `extern/wine/`.
-
-**PS Vita build**, after the steps above (`scripts/build.py` has lifted the
-game): `extern/venv/bin/python scripts/build_vita.py --release --fast-inaccuracy`
-gives `build/vita_pkg/sr2.vpk`. Prerequisite, installed by hand once:
-[VitaSDK](https://vitasdk.org) with taiHEN (`vdpm install taihen`), in
-`$VITASDK` or `/usr/local/vitasdk`. vitaGL and its libraries are fetched at
-pinned commits and built by the script itself (`scripts/setup_vita.py`).
-Without `--fast-inaccuracy` the build is the exact one (no game HLE, no
-speed paths). `--enhanced` (with `--release`, say) turns the picture's
-enhancements on by default: mipmaps, 4x multisampling, anisotropic filtering,
-the scenery and the cars drawn farther (platform/vita/README.md). On the console: `ur0:data/libshacccg.suprx` and the game's
-folder in `ux0:data/sr2/` (`platform/vita/README.md`).
+The game folder of the native build and the tests: [docs/building.md](docs/building.md) and
+[docs/testing/oracle.md](docs/testing/oracle.md).
 
 ## Where things are
 

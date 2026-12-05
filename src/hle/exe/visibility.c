@@ -474,17 +474,10 @@ static int sq_verify_on(void)
 static void sq_flush(uint32_t D, const float *M, const uint32_t *ents, uint32_t q, uint32_t buf)
 {
     const uint32_t bytes = sq_fill(M, ents, q, buf), nv = 4 * q, ni = 6 * q;
-    /* `quads_nocount` (a diagnostic, 0 by default): the draw hook's two counters left as they
-     * are; who reads them: docs/game/hle/exe/visibility.md « Who reads the draw counters » */
-    static int nocount = -1;
-    if (nocount < 0)
-        nocount = hal_option("quads_nocount", 0) != 0;
-    if (!nocount)
-        MEM32(D + 0x12764u) += ni;
+    MEM32(D + 0x12764u) += ni;
     d3d_draw_gen_indexed(4, MEM32(D + 0x1121Cu), nv, ni, sq_gen, sq_payload, bytes);
     MEM32(D + 0x11FC4u) = 0;
-    if (!nocount)
-        MEM32(D + 0x12D64u) += 1;
+    MEM32(D + 0x12D64u) += 1;
 }
 
 /* the loop natively, or 0 (nothing written): the lifted loop then */

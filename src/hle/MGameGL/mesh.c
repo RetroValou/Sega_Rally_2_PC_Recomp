@@ -1,4 +1,3 @@
-#include <time.h>
 /* MGameGL/mesh.c — meshes: the vertex loops (0x1000cce0, 0x1000cd30), a type-0xa mesh's
  * draw (0x1000d440), the draw by mesh type (0x1000db40).
  * Part of MGameGL_hle.c, included there: one translation unit per module, never
@@ -53,15 +52,7 @@ static int cce0_defer(uint32_t list, int kind, uint32_t n)
         memset((void *)ADDR(out), 0xFF, (size_t)n * 32);
     else if (!direct)
         memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);
-    int dl_ok;
-    if (sr2_lit_study) {                        /* the study's part (scene_lit_stat; d3d_study_add counts only under a capture) */
-        struct timespec ta, tb;
-        clock_gettime(CLOCK_MONOTONIC, &ta);
-        dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
-        clock_gettime(CLOCK_MONOTONIC, &tb);
-        d3d_study_add(1, (uint64_t)((tb.tv_sec - ta.tv_sec) * 1000000000ll + (tb.tv_nsec - ta.tv_nsec)));
-    } else
-        dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
+    const int dl_ok = d3d_defer_light(out, out + n * 32, src, light_vertex, light_to_gpu, light_snapshot_into, kind, sz, direct != 0);
     if (!dl_ok)
         memmove((void *)ADDR(out), (const void *)ADDR(src), (size_t)n * 32);   /* lit below, as before */
     return dl_ok;
@@ -70,7 +61,6 @@ static int cce0_defer(uint32_t list, int kind, uint32_t n)
 
 static int hle_cce0(void)
 {
-    LP_READ(3);
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
@@ -136,7 +126,6 @@ static int hle_cce0(void)
  * last `dec ebx` (CF from `add esi`). */
 static int hle_cd30(void)
 {
-    LP_READ(3);
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
@@ -223,7 +212,6 @@ static int hle_cd30(void)
 static void db40_call(uint32_t s, recomp_func_t fn, int (*native)(void), uint32_t va);
 static int hle_d440(void)
 {
-    LP_READ(2);
     const uint32_t B = BASE_MGameGL, sp = g_esp;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
@@ -450,7 +438,6 @@ static void d3d_call(uint32_t s, uint32_t va, recomp_func_t fn)
 
 static int hle_db40(void)
 {
-    LP_READ(1);
 #if defined(SR2_DEFER_LIGHT) && defined(SR2_HLE_DIRECT)
     sr2_hle_lit_prep = lit_prep;                /* for the scenery's skip (exe objects.c) */
 #endif

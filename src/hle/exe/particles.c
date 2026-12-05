@@ -102,7 +102,7 @@ static void strip_replay(const strip_x87 *r, const strip_consts *k, const strip_
  * draw pass of the particles (exe 0x424fd0, lifted) calls this routine for each block's candidate
  * heads in a fixed order. The whole sequence is posted to the auxiliary worker (core 2 on the PS
  * Vita) early in the frame, from race_frame_draw 0x418b00 after 0x418f30 (stc_kick: the nodes and
- * the device's matrix and planes are final from there to the pass, strip_probe, particles.md),
+ * the device's matrix and planes are final from there to the pass, particles.md),
  * so that it runs while core 0 draws the scene: the same candidates, the same nodes, the same
  * kernel, the 3D device's +0xe8 and +0xf8 (MGameGL 0x1000fa80, 0x10003da0/0x10003bf0) from a
  * snapshot of their matrix and planes. Core 0 then only takes each call's result in order: the
@@ -246,98 +246,6 @@ static int stc_snap(uint32_t glb, float top[16], sprite_snap *s)
     return 1;
 }
 
-/* strip_probe (diagnostic, fast builds, 2026-12-04): where in the frame the pass's inputs are final.
- * stc_mark(tag) keeps a hash of the device's matrix and planes and of the particle object's nodes;
- * the pass's first call compares its own with each mark of the frame (tag 0 starts a frame). The
- * counts on stderr say from which point a job posted there would have had the pass's inputs. */
-static int sp_probe = -1;
-static uint32_t sp_self;                     /* the particle object, from the last pass */
-static struct { uint32_t tag; uint64_t dev, nodes; } sp_mark[48];
-static unsigned sp_n, sp_done;
-static struct { uint32_t tag; unsigned long seen, dev, nodes, both; } sp_stat[48];
-static unsigned sp_nstat;
-static unsigned long sp_passes;
-
-static uint64_t sp_fnv(const void *p, size_t n, uint64_t h)
-{
-    const unsigned char *b = p;
-    while (n--)
-        h = (h ^ *b++) * 0x100000001B3ull;
-    return h;
-}
-
-static uint64_t sp_dev_hash(void)
-{
-    const uint32_t dev = MEM32(0x50B114u);
-    if (!dev)
-        return 0;
-    const uint32_t vt = MEM32(dev), glb = MEM32(vt + 0xE8) - 0xFA80u;
-    if (MEM32(vt + 0xF8) != glb + 0x3DA0u)
-        return 0;
-    float top[16];
-    sprite_snap s;
-    stc_snap(glb, top, &s);
-    uint64_t h = sp_fnv(top, 64, 0xCBF29CE484222325ull);
-    h = sp_fnv(&s.z_near, 4, h), h = sp_fnv(&s.z_far, 4, h), h = sp_fnv(&s.side_k, 4, h);
-    return sp_fnv(s.plane, sizeof s.plane, h);
-}
-
-static uint64_t sp_node_hash(uint32_t self)
-{
-    uint64_t h = 0xCBF29CE484222325ull;
-    if (!self)
-        return 0;
-    for (uint32_t b = 0; b < 20; b++) {
-        const uint32_t blk = MEM32(self + 0x440 + 4 * b);
-        h = sp_fnv(&blk, 4, h);
-        if (blk)
-            h = sp_fnv((const void *)ADDR(blk), 40 * 0x54, h);
-    }
-    return sp_fnv(&(uint32_t){MEM32(0x4B1DD0u)}, 4, h);
-}
-
-void stc_mark(uint32_t tag)
-{
-    if (sp_probe < 0)
-        sp_probe = hal_option("strip_probe", 0) != 0;
-    if (!sp_probe)
-        return;
-    if (tag == 0)
-        sp_n = 0, sp_done = 0;
-    if (sp_n < 48)
-        sp_mark[sp_n].tag = tag, sp_mark[sp_n].dev = sp_dev_hash(), sp_mark[sp_n].nodes = sp_node_hash(sp_self), sp_n++;
-}
-
-static void sp_pass(uint32_t self)
-{
-    if (sp_probe <= 0 || sp_done)
-        return;
-    sp_done = 1;
-    if (self != sp_self) {                     /* the object's first pass (or a new one): the nodes' marks are not its */
-        sp_self = self;
-        return;
-    }
-    const uint64_t d = sp_dev_hash(), nd = sp_node_hash(self);
-    for (unsigned i = 0; i < sp_n; i++) {
-        unsigned k = 0;
-        while (k < sp_nstat && sp_stat[k].tag != sp_mark[i].tag)
-            k++;
-        if (k == sp_nstat) {
-            if (sp_nstat == 48)
-                continue;
-            sp_stat[sp_nstat++].tag = sp_mark[i].tag;
-        }
-        const int a = sp_mark[i].dev == d, b = sp_mark[i].nodes == nd;
-        sp_stat[k].seen++, sp_stat[k].dev += a, sp_stat[k].nodes += b, sp_stat[k].both += a && b;
-    }
-    if (!(++sp_passes & 1023)) {
-        fprintf(stderr, "[probe] strip_probe: %lu passes; mark: seen, matrix+planes equal, nodes equal, both\n", sp_passes);
-        for (unsigned k = 0; k < sp_nstat; k++)
-            fprintf(stderr, "[probe]   %08x: %lu %lu %lu %lu\n", sp_stat[k].tag, sp_stat[k].seen, sp_stat[k].dev,
-                    sp_stat[k].nodes, sp_stat[k].both);
-    }
-}
-
 static void stc_report(void)
 {
     fprintf(stderr, "[hle] strip_c2: %lu passes from the job, %lu calls taken, %lu waited for, %lu on core 0, "
@@ -464,7 +372,6 @@ static int hle_425170(void)
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
-    sp_pass(g_ecx);
     if (stc_try(sp, g_ecx, MEM32(sp + 4)))
         return 1;
 #endif
@@ -505,16 +412,6 @@ static int hle_425170(void)
             g_eax = dev2, g_edx = vt2, g_ecx = E + 0x38, g_esp = E - 8;
             g_ebx = ebx, g_ebp = ebp, g_esi = esi, g_edi = edi;
             dev_call(MEM32(vt2 + 0xF8), 0x004251ECu);
-#ifndef SR2_GAME_HLE_CHECK
-            {                                   /* `f8_force` (a diagnostic, 0 by default): every node « visible »
-                                                   (analysis/exe/visibility_logic.md, the control) */
-                static int f8 = -1;
-                if (f8 < 0)
-                    f8 = hal_option("f8_force", 0) != 0;
-                if (f8)
-                    g_eax = 1, hle_flags_test(1);
-            }
-#endif
         }
         if (!g_eax) {
             g_eax = MEM32(0x4D6498u);

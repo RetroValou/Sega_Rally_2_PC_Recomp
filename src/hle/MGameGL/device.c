@@ -247,11 +247,6 @@ static int gl_method_at(uint32_t va, uint32_t sp)
     const uint32_t B = BASE_MGameGL;
     if (MEM32(sp) != RECOMP_RETADDR)
         return 0;
-#ifdef SR2_HLE_STAT
-    if (va == B + 0xFA80u || va == B + 0x3DA0u || va == B + 0xF1D0u || va == B + 0xF160u || va == B + 0xF190u ||
-        va == B + 0xF250u)
-        sr2_hle_from_native = 1, sr2_hle_stat("MGameGL", va - B + mod_pref);
-#endif
     HLE_HP_BEGIN("MGameGL", va - B + mod_pref); /* probe builds: the dev_* helpers on the shadow stack */
     int done = 1;
     if (va == B + 0xFA80u)

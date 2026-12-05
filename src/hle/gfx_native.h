@@ -124,17 +124,10 @@ void d3d_vertices_written(uint32_t lo, uint32_t bytes);
 /* src/dx6/d3d/freeze.c: [v, v + bytes) is rewritten every step: the meshes on its pages never
  * frozen (exe 0x414840, 0x484a50, 0x459610, Champagn's, MGameGL 0x10003fb0) */
 void d3d_vertices_mobile(uint32_t v, uint32_t bytes);
-/* the scenery's skip (src/dx6/d3d/skip.c, docs/game/hle/exe/scene_skip.md; fast builds): an item's
- * draws captured, kept when all frozen and nothing changed; sent again from the record when the
- * freeze still holds them (1), else nothing sent (0); the state's digest at the item's start */
+/* the scenery's cache (src/dx6/d3d/skip.c, docs/game/hle/exe/scene_skip.md; fast builds): an item's
+ * draws captured (d3d_capture_begin, then d3d_capture_take below); the state's digest at its start */
 void d3d_capture_begin(void);
-int d3d_capture_end(uint32_t item);
-int d3d_replay(uint32_t item, int (*prep)(uint32_t, uint32_t), uint32_t a, uint32_t b);
-extern int sr2_lit_study;
 extern int sr2_skip_lit;                        /* scene_skip_lit: lit items kept (their lighting made by the prep) */
-void d3d_study_add(int k, uint64_t ns);
-void d3d_capture_parts(uint64_t *draw_ns, uint64_t *snap_ns);
-void d3d_capture_stats(uint32_t *calls, uint32_t *kept, uint32_t *lit_frozen, uint32_t *lit_other, uint32_t *changes);
 uint64_t d3d_state_digest(void);
 /* scene_cache (2026-11-28, src/dx6/d3d/skip.c « the compact cache »): an unlit item's kept draws in the
  * caller's own record. d3d_capture_take ends the capture: the draws kept (all frozen headers alone,

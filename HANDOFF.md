@@ -142,6 +142,32 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **The Vita's enhanced distances (owner, 2026-12-05)**: draw_far and view_far 140 %, course_lod and lod_far
   150 % (SR2_ENH_DIST 140, SR2_ENH_DETAIL 150, platform/vita/Makefile); the PC keeps 500.
 
+- **Cleanup (owner, 2026-12-05: « retire toutes les options de code non nécessaires »)**. Scope chosen by
+  the owner: the abandoned experiments and the study statistics go; the verifiers (`*_verify`, `fz_check`),
+  the console's measurement (PROF, WORK, the bench, the hot probe), the enhancements, the corrections,
+  `GAMEHLE=check` and the speed paths on by default stay. Removed (their code: git history before this
+  commit; their findings stay in docs/game and performance-facts, marked « removed 2026-12-05 »):
+  - experiments: `run_vbo` (static.c runs), the scene skip study (skip.c's record/replay, `scene_lit_stat`),
+    the freeze audit build (`AUDIT=1`, `--freeze-audit`, platform/vita/measure/record.c, `record_keys`),
+    `draw_guard`, `fz_new_max`, `e30_force`, `f8_force`, `autosave_copy`, `quads_nocount`, `strip_probe`;
+    the environment switches SR2_FZ_HIDE, SR2_FZ_LOG, SR2_TEX_LOG, SR2_LOCKLOG, SR2_GATE_SPIN, SR2_VSTAT (vstat.c);
+  - study builds: SCENETAG (scenetag.c), OCCSTAT (occstat.c), cullstat (cullstat.c, the hot probe's
+    « other draws »), WSET (wset.c), LIGHTPROOF (lightproof.c), HLESTAT, the hot probe's EDGES and FX
+    (`build_hotprobe.py --edges/--fx`, tools/lifter/probe_effects.py); `cullframe_all.txt`, a run log
+    committed by mistake at the root (copy in build/).
+  - Kept on purpose: DRAWCAP and the draw bench (rule « d3d_draw work »: any d3d_draw change is tried
+    there first), `c1split` and `work_laps` (the bench's own measures).
+  - Checks (fast build FAST=1 GAMEHLE=1 ENHANCED=1 WORK=1): traces/cln_* probe, menus, arcade, arcade_v2,
+    SALU, champ10_1 equal to fld1_* (traces and shots); gate 1 on cln_replay_salu. Exact build: traces/clx_*
+    probe, menus, arcade, SALU match the committed baselines, gate 1 met by both builds. Unit tests, gen_registry, gen_types, check_paths pass.
+- **Players' and builders' guides (owner, 2026-12-05)**: docs/building.md (fresh clone to the Linux game
+  and the .vpk), platform/vita/playing.md (from the discs to the console, for players: prepare_game.py,
+  ux0:data/sr2/, libshacccg.suprx with SharkF00D, VitaShell). The Vita app now says on screen when the
+  game's files or the shader compiler are missing (platform/vita/screens/notice.c: the frame buffer
+  written directly, our own 5x7 font) instead of closing silently. `lang` added to the options template.
+  **Open, the owner's decision**: the .vpk holds the lifted game code (rules.md #8; platform/vita/README
+  « never published »): handing it to players is not done and no package is made for it.
+
 ## On the card (2026-11-30 night)
 
 - **To install (2026-12-05, second)**: `build/vita_pkg/sr2.vpk` c0585c1b copied over ux0:sr2.vpk (install it

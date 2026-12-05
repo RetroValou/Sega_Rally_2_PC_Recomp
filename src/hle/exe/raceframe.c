@@ -71,11 +71,7 @@ static inline void flags_dec(uint32_t old)       /* dec: the old value, the carr
  * set, it is called (cdecl) with the task's +0x1c as its one argument, ecx that argument;
  * the argument's slot popped back into ecx after. */
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
-void stc_mark(uint32_t tag);                    /* exe/particles.c: strip_probe */
 void stc_kick(void);                            /* exe/particles.c: strip_c2's job */
-#define RF_MARK(t) stc_mark(t)
-#else
-#define RF_MARK(t) ((void)0)
 #endif
 
 static int hle_41b290(void)
@@ -89,7 +85,6 @@ static int hle_41b290(void)
         g_ecx = MEM32(g_ecx + 0x1C);
         rf_push(g_ecx);
         RECOMP_CALL_SITE(0x0041B29Bu);
-        RF_MARK(g_eax);
         rf_call(icall_fn4(g_eax));
         g_ecx = rf_pop();
     }
@@ -202,7 +197,6 @@ static int hle_418b00(void)
     if (MEM32(E) != RECOMP_RETADDR)
         return 0;
     hle_touch(E + 4, 4);                        /* the argument's slot: a float stored there at the end */
-    RF_MARK(0);
     g_eax = MEM32(0x50B114u);
     flags_cmp(g_esp, 0x44);
     g_esp -= 0x44;
@@ -219,7 +213,6 @@ static int hle_418b00(void)
     g_ecx = g_ebp;
     RECOMP_CALL_SITE(0x00418B1Eu);
     call_atn(g_esp, 0x00418EB0u, sub_00418EB0);
-    RF_MARK(2);
     g_ecx = MEM32(RACE);
     g_eax = MEM32(g_ecx + 0xFC);
     g_esi = 0;
@@ -317,9 +310,8 @@ static int hle_418b00(void)
     g_ecx = g_ebp;                              /* 0x418c58 */
     RECOMP_CALL_SITE(0x00418C5Au);
     call_atn(g_esp, 0x00418F30u, sub_00418F30);
-    RF_MARK(3);
 #if defined(SR2_FAST_INACCURACY) && !defined(SR2_GAME_HLE_CHECK)
-    stc_kick();                                 /* the strips' job: the nodes and the view are final from here (strip_probe) */
+    stc_kick();                                 /* the strips' job: the nodes and the view are final from here (particles.md) */
 #endif
     g_ecx = MEM32(g_ebp + 0x60);
     g_edx = MEM32(g_ecx);
@@ -367,9 +359,7 @@ static int hle_418b00(void)
     }
     g_ecx = g_ebp;                              /* 0x418ceb: the tasks, the scene under them */
     RECOMP_CALL_SITE(0x00418CEDu);
-    RF_MARK(4);
     call_atn(g_esp, 0x00470FF0u, sub_00470FF0);
-    RF_MARK(5);
     g_ecx = MEM32(RACE);
     flags_narrow_test8(MEM8(g_ecx + 0x44), 0x90);
     if (!(MEM8(g_ecx + 0x44) & 0x90)) {
@@ -465,7 +455,6 @@ static int hle_418b00(void)
     }
     g_ecx = MEM32(0x4D6900u);                   /* 0x418ddc: the fogless objects (not the sky) */
     RECOMP_CALL_SITE(0x00418DE2u);
-    RF_MARK(6);
     call_atn(g_esp, 0x004580A0u, sub_004580A0);
     g_ecx = MEM32(g_esp + 0x58);
     rf_push(g_ecx);

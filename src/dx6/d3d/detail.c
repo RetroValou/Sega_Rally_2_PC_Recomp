@@ -102,13 +102,11 @@ static __attribute__((unused)) void sky_world(float *w)
 /* The distances as set (the Enhanced options; 100 % in Classic). The adaptive detail that moved them
  * with core 0's load (2026-11-20 to 2026-11-27) was removed on 2026-11-30 (owner: a fixed number of
  * draws instead: the draw limit, itself removed the same night as slower; its history: platform/vita/docs/performance-facts.md
- * §4z3-§4z4). fz_new_max, the most meshes frozen in one frame (0, the default: no quota), stays:
- * freeze.c holds the rest to the next frames. */
+ * §4z3-§4z4). */
 static float course_max = -1.0f, car_max;
 static int view_pct;                    /* view_far as set (src/hle/exe/cardraw.c cd_view_far) */
-static uint32_t ad_fz_new, ad_fz_max;   /* this frame's newly frozen, fz_new_max */
-#if defined(SR2_WORK) && !defined(SR2_SCENETAG)
-uint32_t sr2_scene_tag, sr2_scene_vt;   /* the scene's tags (src/hle/exe/scene.c) for work.h WK_DR_*; scenetag.c's otherwise */
+#if defined(SR2_WORK)
+uint32_t sr2_scene_tag, sr2_scene_vt;   /* the scene's tags (src/hle/exe/scene.c) for work.h WK_DR_* */
 #endif
 static void lod_init(void)
 {
@@ -119,8 +117,6 @@ static void lod_init(void)
     view_pct = v <= 0 ? 100 : v;
     course_max = (float)(c < 1 ? 1 : c) / 100.0f;
     car_max = (float)(l < 1 ? 100 : l) / 100.0f;
-    const int fm = hal_option("fz_new_max", 0);
-    ad_fz_max = fm > 0 ? (uint32_t)fm : 0u;
 }
 /* the course's switch distance's factor (src/hle/exe/course.c course_lod_scale) */
 float d3d_course_lod_k(void)
@@ -134,11 +130,10 @@ float d3d_car_lod_k(void)
     lod_init();
     return car_max;
 }
-/* the present: this frame's count of newly frozen meshes cleared (fz_new_max's quota) */
+/* the present */
 static void detail_frame(void)
 {
     lod_init();
-    ad_fz_new = 0;
 }
 
 /* The fog is the game's everywhere (owner, 2026-11-20): neither scaled with draw_far nor held

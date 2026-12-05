@@ -78,169 +78,6 @@ static void static_bury(GLuint b)
     grave[ngrave++] = b;
 }
 
-/* The merged runs of small frozen meshes in GPU buffers of their own (`run_vbo`, 2026-11-28; study/
- * draw-chain-review.md « A »). A run batch.c merges (flush_held: consecutive opaque triangle lists of
- * one state after the sort by texture) whose every draw is a small frozen mesh (under static_min
- * vertices, drawn as client arrays: id and version from gfxgl_draw_static) is the same vertices and
- * indices whenever it is the same list of (id, version): its merged arrays are kept in two buffers
- * once the same run has come `run_age` times in a row, and drawn from them, the state its first
- * draw's as draw_joined's. The same triangles in the same order with the same state: the same
- * picture; vitaGL's copy of the client arrays (~3.5 µs a KB on the console's core 1, gpubench run 1)
- * and the index rebasing are not made again. An id's mesh (its vertices and indices) is fixed for a
- * stage (the freeze's entry keys both; a change is a new version); the runs are forgotten at the
- * stage's end with the meshes' buffers (gfxgl_static_reset). A run's buffers not drawn for
- * `run_keep` frames make room for another (deleted then: vitaGL frees a buffer it drew in its
- * last frames only once the GPU is done); no more than `run_kb` KB in all. */
-#define RUNS_N 4096u
-static struct run_t {
-    uint32_t key, n, nv, ni;                    /* key 0: free */
-    uint32_t last, seen;                        /* the frame last drawn or seen, the times seen in a row */
-    uint32_t bytes;
-    GLuint vb, ib;
-} *runs;
-static uint32_t runs_bytes;
-static struct { unsigned long hits, made, seen, evicted, over; } rst;
-static int run_on = -1, run_age, run_keep, run_kb;
-
-static void runs_opts(void)
-{
-    if (run_on >= 0)
-        return;
-    run_on = hal_option("run_vbo", 0) != 0;   /* no gain on the console (performance-facts §4z10): apart, off */
-    run_age = hal_option("run_age", 3), run_keep = hal_option("run_keep", 120), run_kb = hal_option("run_kb", 16384);
-    if (run_on)
-        fprintf(stderr, "[gfx] merged runs of small frozen meshes drawn from GPU buffers (run_vbo): after %d frames the "
-                        "same, given up after %d frames unused, %d KB at most\n", run_age, run_keep, run_kb);
-}
-
-static void run_drop(struct run_t *r)            /* unused for run_keep frames, or the stage done (glFinish) */
-{
-    if (r->vb)
-        p_glDeleteBuffers(1, &r->vb);
-    if (r->ib)
-        p_glDeleteBuffers(1, &r->ib);
-    runs_bytes -= r->bytes;
-    memset(r, 0, sizeof *r);
-}
-
-static void runs_reset(void)                    /* gfxgl_static_reset: after glFinish, before the graveyard goes */
-{
-    if (!runs)
-        return;
-    for (uint32_t k = 0; k < RUNS_N; k++)
-        if (runs[k].key)
-            run_drop(&runs[k]);
-    runs_bytes = 0;
-    fprintf(stderr, "[gfx] merged runs' buffers: a stage ended; %lu runs drawn from buffers, %lu made, %lu given up, %lu over "
-                    "the size\n", rst.hits, rst.made, rst.evicted, rst.over);
-}
-
-static uint32_t run_key(int k, int e)
-{
-    uint32_t h = 2166136261u ^ (uint32_t)(e - k);
-    for (int q = k; q < e; q++) {
-        const held_draw *d = &HS(q);
-        if (!d->fid)
-            return 0;
-        h = (h ^ (uint32_t)d->fid) * 16777619u;
-        h = (h ^ d->fver) * 16777619u;
-        h = (h ^ ((uint32_t)d->nv << 16 ^ (uint32_t)d->ni)) * 16777619u;
-    }
-    return h ? h : 1;
-}
-
-/* held[k, e) drawn from its run's buffers: 1 done, 0 not (draw_joined draws it) */
-static int run_cached(int k, int e, int nv, int ni)
-{
-    runs_opts();
-    if (!run_on || !static_on())
-        return 0;
-    const uint32_t key = run_key(k, e);
-    if (!key)
-        return 0;
-    if (!runs && !(runs = calloc(RUNS_N, sizeof *runs)))
-        return 0;
-    const uint32_t n = (uint32_t)(e - k);
-    struct run_t *r = NULL, *spare = NULL;
-    for (uint32_t s = key & (RUNS_N - 1), p = 0; p < 8; p++, s = (s + 1) & (RUNS_N - 1)) {
-        struct run_t *c = &runs[s];
-        if (c->key == key && c->n == n && c->nv == (uint32_t)nv && c->ni == (uint32_t)ni) {
-            r = c;
-            break;
-        }
-        if (!spare && (!c->key || st_frame - c->last > (uint32_t)run_keep))
-            spare = c;
-    }
-    if (!r || !r->vb)
-        WORK_R_ADD(WR_RUN_MISS, 1);
-    if (!r) {                                   /* first seen: counted from now */
-        if (!spare)
-            return 0;
-        if (spare->key) {
-            rst.evicted++;
-            run_drop(spare);
-        }
-        r = spare;
-        r->key = key, r->n = n, r->nv = (uint32_t)nv, r->ni = (uint32_t)ni, r->seen = 1, r->last = st_frame;
-        rst.seen++;
-        return 0;
-    }
-    if (!r->vb) {
-        r->seen = r->last == st_frame - 1 || r->last == st_frame ? r->seen + 1 : 1;
-        r->last = st_frame;
-        if (r->seen < (uint32_t)run_age)
-            return 0;
-        const uint32_t bytes = (uint32_t)nv * (uint32_t)sizeof(hal_vertex) + (uint32_t)ni * 2u;
-        if (runs_bytes + bytes > (uint32_t)run_kb * 1024u) {
-            rst.over++;
-            return 0;
-        }
-        WORK_R_T0(t_run);                       /* bench.csv's r_run_made* (work.h) */
-        /* the run's arrays as draw_joined makes them */
-        static hal_vertex *rv;
-        static uint16_t *ri;
-        static size_t cap_rv, cap_ri;
-        if (!grow((void **)&rv, &cap_rv, (size_t)nv, sizeof *rv) || !grow((void **)&ri, &cap_ri, (size_t)ni, sizeof *ri))
-            return 0;
-        int at = 0, ai = 0;
-        for (int q = k; q < e; q++) {
-            const held_draw *h = &HS(q);
-            const uint16_t *ix = h->ni ? held_i + h->i : NULL;
-            memcpy(rv + at, held_v + h->v, (size_t)h->nv * sizeof *rv);
-            if (ix)
-                for (int t = 0; t < h->ni; t++)
-                    ri[ai + t] = (uint16_t)(ix[t] + at);
-            else
-                for (int t = 0; t < h->nv; t++)
-                    ri[ai + t] = (uint16_t)(at + t);
-            ai += ix ? h->ni : h->nv;
-            at += h->nv;
-        }
-        p_glGenBuffers(1, &r->vb);
-        p_glBindBuffer(GL_ARRAY_BUFFER, r->vb);
-        p_glBufferData(GL_ARRAY_BUFFER, (GLsizeiptr)((size_t)nv * sizeof *rv), rv, GL_STATIC_DRAW);
-        p_glBindBuffer(GL_ARRAY_BUFFER, 0);
-        p_glGenBuffers(1, &r->ib);
-        p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, r->ib);
-        p_glBufferData(GL_ELEMENT_ARRAY_BUFFER, (GLsizeiptr)((size_t)ni * 2), ri, GL_STATIC_DRAW);
-        p_glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
-        r->bytes = bytes, runs_bytes += bytes;
-        rst.made++;
-        WORK_R_NS(WR_RUN_MADE_NS, t_run);
-        WORK_R_ADD(WR_RUN_MADE, 1);
-    }
-    r->last = st_frame;
-    WORK_R_ADD(WR_RUN_HITS, 1);
-    draw_vb = r->vb, draw_ib = r->ib;
-    draw_now(&HS(k).s, HAL_TRIANGLES, NULL, nv, NULL, ni);
-    draw_vb = draw_ib = 0;
-    merged_in += n, merged_out++;
-    if (!(++rst.hits & 8191))
-        fprintf(stderr, "[gfx] merged runs from buffers: %lu drawn, %lu made, %lu seen, %lu given up, %lu over the size, %u KB\n",
-                rst.hits, rst.made, rst.seen, rst.evicted, rst.over, runs_bytes / 1024);
-    return 1;
-}
-
 /* The course's arena (4c, `course_vbo`, 2026-11-28; TODO « 4, the design »). The course's nodes drawn
  * natively (src/dx6 course_run, hal.h sr2_gfx_course) are frozen meshes fixed for the stage, small (the
  * per-mesh buffers above take 64 vertices or more, unmerged) and drawn sorted and merged: their
@@ -331,7 +168,6 @@ static int arena_draw(const hal_draw_state *s, int id, uint32_t ver, const hal_v
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = HAL_TRIANGLES, h->nv = nv, h->ni = (int)nidx, h->order = n_held;
     h->v = 0, h->i = used_i, h->vb = ar[a->chunk].vb, h->ib = 0, h->arena = 1, h->base = a->base;
-    h->fid = 0, h->fver = 0;
     if (nidx)
         memcpy(held_i + used_i, idx, nidx * sizeof *idx);
     used_i += nidx;
@@ -400,7 +236,6 @@ void gfxgl_static_reset(void)
             p_glDeleteBuffers(1, &stat_buf[k].ib);
     }
     memset(stat_buf, 0, (size_t)stat_max * sizeof *stat_buf);
-    runs_reset();
     for (int c = 0; c < ar_n; c++)
         p_glDeleteBuffers(1, &ar[c].vb);
     if (ar_n || ast.draws)
@@ -433,7 +268,6 @@ static void static_draw(const hal_draw_state *s, int prim, GLuint vb, GLuint ib,
     held_draw *h = &held[n_held];
     h->s = *s, h->prim = prim, h->nv = nv, h->ni = ni, h->order = n_held;
     h->v = h->i = 0, h->vb = vb, h->ib = ib, h->arena = 0;
-    h->fid = 0, h->fver = 0;
     n_held++;
 }
 
@@ -477,7 +311,6 @@ static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uin
         WORK_R_ADD(WR_ST_SMALL, st_nb);
         if (s->light)
             WORK_R_ADD(WR_ST_SMALL_LIT, st_nb);
-        pend_fid = id, pend_fver = ver;         /* drawn as client arrays next: its identity for run_cached */
         return 0;
     }
     struct stat_buf_t *b = &stat_buf[id];
