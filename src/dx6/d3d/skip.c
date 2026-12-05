@@ -95,7 +95,10 @@ static inline void sk_note(const draw_job *j, uint32_t verts, uint32_t idx, uint
     const int lit_ok = j->light && j->light == dl.gen && sk_dl_n == 1 && j->stride == 32 && !((j->fvf & 0x10) && !(j->fvf & 0x40));
     /* a faded unlit mesh's draw (fz_mode 5: its fade's parameters alone) is kept too (F2, 2026-11-29): the
      * course's job sends it the same way (d3d_course_add) */
-    if ((j->fz_mode != 2 && !(j->fz_mode == 5 && !j->light)) || (j->light && !lit_ok) || j->gen || j->fd_apply || !e || e->id != j->fz_id || skc.n >= SK_DRAWS) {
+    /* a lit mesh frozen early (fz_lit_early) is not kept before its probation's end: a record's replay
+     * does not check its hash */
+    if ((j->fz_mode != 2 && !(j->fz_mode == 5 && !j->light)) || (j->light && !lit_ok) || j->gen || j->fd_apply || !e || e->id != j->fz_id ||
+        (e && e->lit == 3) || skc.n >= SK_DRAWS) {
         skc.bad++;
         skc.bad_mode = j->fz_mode, skc.bad_light = j->light != 0, skc.bad_gen = j->gen != NULL, skc.bad_fd = j->fd_apply != 0;
         return;

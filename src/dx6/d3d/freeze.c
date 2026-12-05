@@ -51,7 +51,8 @@ static void fz_alloc(void);
 typedef struct {
     uint32_t v, vb, i, ib, last;
     uint16_t id, seen;
-    uint8_t used, mobile, lit, chk_nofade;      /* chk_nofade: no fade over it at chk's decision */
+    uint8_t used, mobile, lit, chk_nofade;      /* chk_nofade: no fade over it at chk's decision; lit: 1 seen lit,
+                                                   2 back on the whole probation, 3 frozen early and watched */
     uint32_t cgen;                              /* the fade generation its frozen copy's colours are of */
     uint64_t h;                                 /* a lit mesh on probation: its source's hash at the last draw */
     uint32_t pg;                                /* its pages' generations when it was last taken (fz_pages) */
@@ -96,6 +97,7 @@ static uint32_t fz_pg[1u << 16], fz_pg_all;
 static uint32_t fz_pg_new;                      /* meshes made new by a free (the [freeze] line) */
 static uint32_t fz_frees;                       /* frees seen (d3d/skip.c: no page to check while unchanged) */
 static void *fz_cur_e;                          /* the entry of the draw just decided frozen (fz_mode 2), or NULL */
+static void *fz_new_e;                          /* the entry of the draw just frozen (fz_mode 1), or NULL */
 /* scene_cache (2026-11-28, d3d/skip.c): a generation raised by every event that may make a kept frozen
  * draw wrong (a mesh's entry made new or mobile, a free on a page holding a frozen mesh, pages made
  * mobile, a writer's notice, a colour generation, a stage load); the render thread's own marks
@@ -816,7 +818,7 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
     fz_alloc();
     j->fz_mode = j->fz_id = j->fz_fade = 0;
     j->fz_v = verts;
-    fz_cur_e = NULL;
+    fz_cur_e = fz_new_e = NULL;
     ST_WHY(STW_OFF), ST_ENT(NULL);
     if (!freeze_on())
         return;
@@ -947,6 +949,25 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
             j->fz_mode = 3;
         return;
     }
+    static int lit_early = -1;                  /* fz_lit_early (2026-12-05): a lit mesh frozen after 3 equal
+                                                   draws, its hash still checked before each draw until
+                                                   FZ_LIT_PROBATION: the same verdicts, without the copies */
+    if (lit_early < 0) {
+        lit_early = hal_option("fz_lit_early", 1) != 0;
+        fprintf(stderr, "[freeze] lit meshes: %s (fz_lit_early=%d)\n",
+                lit_early ? "frozen after 3 equal draws, watched until their probation's end" : "copied through their probation", lit_early);
+    }
+    if (e->id && e->lit == 3 && j->light) {    /* frozen early as lit, still watched */
+        const uint64_t h = fg ? fz_hash_nocol((const uint8_t *)hle_ptr(verts), vb) : fz_hash((const uint8_t *)hle_ptr(verts), vb);
+        WORK_ADD(WK_CMP_BYTES, vb);
+        if (h != e->h) {                        /* changed before this draw: copied from now on, as on probation */
+            ST_WHY(STW_LITCHG);
+            e->id = 0, e->mobile = 1, e->lit = 1, FZ_GEN(3);
+            return;
+        }
+        if (++e->seen >= FZ_LIT_PROBATION)
+            e->lit = 1;                         /* its probation's end: frozen as the others */
+    }
     if (e->id) {
         ST_WHY(STW_FROZEN);
         j->fz_mode = 2, j->fz_id = e->id;
@@ -965,9 +986,11 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
             e->mobile = 1, FZ_GEN(3);
             return;
         }
-        e->h = h, e->lit = 1;
+        e->h = h;
+        if (!e->lit)
+            e->lit = 1;
     }
-    const uint32_t thr = j->light ? FZ_LIT_PROBATION : 3;
+    const uint32_t thr = j->light && (!lit_early || e->lit == 2) ? FZ_LIT_PROBATION : 3;
     ST_WHY(STW_PROB);
     ++e->seen;
     if (e->seen == thr && fz_next >= FZ_IDS)
@@ -982,10 +1005,27 @@ static void fz_decide_in(draw_job *j, uint32_t verts, uint32_t vb, uint32_t idx,
         e->cgen = fg ? *fg : 0;
         fz_meshpg_mark(verts, vb), fz_meshpg_mark(idx, ib);
         j->fz_mode = 1, j->fz_id = e->id;
+        fz_new_e = e;
+        if (j->light && thr < FZ_LIT_PROBATION)
+            e->lit = 3;                         /* frozen early: watched (fz_lit_early) */
         ST_WHY(STW_NEW);
         fz_stat.ids++;
         WORK_ADD(WK_FZ_NEW, 1);
     }
+}
+
+/* fz_lit_early: a lit mesh frozen at its 3rd draw whose output was found not to be its source's copy
+ * (d3d.c, light_still): its entry put back on the whole probation (FZ_LIT_PROBATION draws, e->lit 2)
+ * instead of its source banned. The draws of a shared output array (one array, several models lit into
+ * it in turn) fail there at an early draw where the 30-draw probation froze them later, when they
+ * matched (champ10_1 course 1, 2026-12-05). 1: done, the draw's copy not kept; 0: ban as before */
+static int fz_lit_retry(const draw_job *j)
+{
+    fz_ent *e = (fz_ent *)fz_new_e;
+    if (!e || j->fz_mode != 1 || e->id != j->fz_id || e->lit != 3)
+        return 0;
+    e->id = 0, e->seen = 0, e->lit = 2, FZ_GEN(3);
+    return 1;
 }
 
 #ifdef SR2_SCENETAG

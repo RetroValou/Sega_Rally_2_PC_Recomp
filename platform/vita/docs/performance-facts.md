@@ -2447,3 +2447,18 @@ routine is proven only by the shots.
   faded vertices a frame (course mean 77 / 4 200), 460 draws (283), core 0's copies 140 KB (37), its draw
   part 14-15 ms (6.8) for a 3 ms game step: core 0's draw, not the game step (two-step frames: 3). The
   other 5 alone (steps 3 500, 5 250-5 500). Lead, not measured: the fades' cost on core 0 in that stretch.
+- **`fz_lit_early`: lit meshes frozen at their 3rd draw (2026-12-05)** ✅ PC / ❓ console. The stretch's
+  core 0 copies were the lit meshes' probation (each copied for its first 30 draws, src/dx6/d3d/freeze.c
+  FZ_LIT_PROBATION) and new meshes. Now a lit mesh is frozen after 3 equal draws, as an unlit one, and its
+  source's hash is still compared before each of its next draws until the 30th (`e->lit` 3): a change
+  unfreezes it before that draw, as probation did. The scene cache does not record it while watched.
+  PC fast build (ENHANCED WORK), champ10_1, traces/fld0 (off) and fld1 (on) _champ10_1, KB a frame of core
+  0's copies: whole run 54.8 → **52.0**, course 1 40.2 → **35.6**, steps 2 200-2 270 62.8 → **56.8**
+  (nf_prob 21.7 → 15.7); hashed bytes unchanged (3.5). Traces and shots equal off/on and to szk_*;
+  arcade, arcade_v2, SALU (gate 1 met), menus equal to szk_* / rmx_* (traces/fld1_*).
+  Two wrong turns, fixed before the numbers: (1) frozen at the 3rd draw, a mesh lit into the shared output
+  array 0x118a0600 often fails `light_still` (the array holds another model's vertices) and its source was
+  banned for good (+47 KB a frame); such an entry now goes back to the whole probation (`fz_lit_retry`,
+  `e->lit` 2). (2) The watch at first tested `seen < 30` and caught meshes frozen unlit then drawn lit
+  (unfrozen: +100 KB, shot s3000 RMSE 0.002): it tests the explicit state now. `fz_lit_early=0` gives the
+  former behaviour.

@@ -99,6 +99,7 @@ static void options_template(void)
           "# aniso=" ENH_S("0", "1") "            1: the textures' anisotropic filtering (sharper at a grazing angle)\n"
           "# mip_bias=" ENH_S("-10", "-15") "       their bias in tenths: lower is sharper (the blur further away)\n"
           "# freeze_lit=1       0: the lit meshes copied each frame (set 0 if models or the crowd flicker)\n"
+          "# fz_lit_early=1     0: a lit mesh copied for its first 30 draws before it is frozen (watched instead)\n"
           "# (the fast builds' draw chain, 2026-11-28/29: 0 turns one off to tell which is at fault)\n"
           "# scene_cache=1      0: the scenery's frozen items drawn through the game's chain, not from their record\n"
           "# course_native=1    0: the course's cached nodes sent through the game's item loop\n"

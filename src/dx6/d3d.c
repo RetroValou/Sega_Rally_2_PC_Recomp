@@ -1600,7 +1600,8 @@ static void draw_body(uint32_t prim, uint32_t fvf, uint32_t verts, uint32_t nv, 
 #ifdef SR2_FAST_INACCURACY
         if (j->fz_mode) {                       /* not its source's copy: nothing kept under the source's key */
             rec->fz_mode = 0;
-            fz_src_ban(j->fz_v);
+            if (!fz_lit_retry(j))
+                fz_src_ban(j->fz_v);
         }
 #endif
     }

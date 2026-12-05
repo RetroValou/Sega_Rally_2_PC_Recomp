@@ -131,6 +131,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   a shot every 6 steps over 1 800: 54 shots with the sign against 5 (traces/navi4_real, navi5_real_off).
   Not yet seen on the Vita.
 
+- **`fz_lit_early`** (2026-12-05, course 1's heavy frames): lit meshes frozen at their 3rd draw and
+  watched until their 30th; PC champ10_1 core 0 copies 54.8 → 52.0 KB a frame, course 1's heavy stretch
+  62.8 → 56.8 (performance-facts « fz_lit_early »). Not yet measured on the console. Checks: traces/fld1_*
+  equal to szk_* / rmx_* but probe, whose RNG parts from rmx_probe at step 2287 with the change off too
+  (traces/fld0_probe; the co-driver correction off, fldn_probe, the same): an older fast-build change.
+
 ## On the card (2026-11-30 night)
 
 - **To install (2026-12-05, second)**: `build/vita_pkg/sr2.vpk` c0585c1b copied over ux0:sr2.vpk (install it
@@ -237,6 +243,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## What not to re-propose
 
+- **Freezing lit meshes early without a way back** (2026-12-05): frozen at the 3rd draw, meshes lit
+  into the shared array 0x118a0600 fail light_still and their sources were banned (+47 KB a frame);
+  `fz_lit_retry` puts them back on the 30-draw probation.
 - **Checking the co-driver's sign in lockstep** (2026-12-05): with the sound off the sign queue pops
   every 500 ms of GetTickCount, and in lockstep GetTickCount moves 1 ms a read: the head stays 0 and
   no sign is ever drawn (navi_hold 0 and 60 gave the same 2 500 shots). Check it in real time:
