@@ -91,7 +91,7 @@ static void options_template(void)
           "# (ux0:data/sr2/port/programs_<title>.txt: the drawing programs made ahead at the first loading picture)\n"
           "# msaa=" ENH_S("0", "4") "             the display's multisampling: 2 or 4 (0: none, drawn through a texture)\n"
           "# buffers=2          the display's buffers: 2 (less latency) or 3 (vitaGL's default)\n"
-          "# navi_hold=60       the co-driver's turn sign kept this many frames after its word (0: the game's, gone at the next word)\n"
+          "# navi_hold=40       the co-driver's turn sign kept this many frames after its word (0: the game's, gone at the next word)\n"
           "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n"
           "# uv_clamp=1         0: textures wrapped at a quad's border as the game asks (lines at tiles' and sprites' edges)\n"
           "# ckey_fix=1         0: the colour-keyed textures' dark halo at their edges, as before\n"

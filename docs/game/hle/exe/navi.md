@@ -51,7 +51,7 @@ second. Without sound, 500 ms.
 exe 0x431860 hooked (game_hle.h `SR2_CORR_HAS`, with the gate's builds): while the head is a
 sign it lets the lifted code draw it and remembers it, per view; once the head is no longer a
 sign, it draws that sign itself (the same call to 0x431890, then `ret 4`) for `navi_hold` more
-draws (options.txt, 60 by default; 0 the game's). It forgets it when a new call fills the
+draws (options.txt, 40 by default since the owner found 60 a little long, 2026-12-05; 0 the game's). It forgets it when a new call fills the
 queues (the count grows) or when they are emptied (count 0 and +0x84 = 0: pause, finish). Only
 the HUD's buckets differ from the game's: the queues, the voices and the state are untouched.
 

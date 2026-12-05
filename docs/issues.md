@@ -38,7 +38,7 @@ is left to fix goes here.
 | Correction | What the original does | With `--corrected` | Lockstep (traces, gates) |
 |---|---|---|---|
 | The smooth catch-up (pacing, platform/common/harness.c, src/hle/exe/gate.c) | a frame a little late costs a drawn picture: up to 4 steps run without drawing, then a wait for the next 1/60 s (the 30 fps flicker) | `catchup=2` by default: the frames' ends kept on the 60 Hz line, a lateness under one step carried and repaid, the most pictures drawn; options.txt `catchup=1` gives the game's | unchanged (lockstep keeps the game's pacing) |
-| The co-driver's turn sign held (src/hle/exe/navi.c, docs/game/hle/exe/navi.md; owner, 2026-12-05) | the sign is shown while one word of the call plays: « left, easy, maybe » shows it during « easy » alone, gone when « maybe » starts | the sign stays `navi_hold` more draws (options.txt, 60 by default, about a second; 0 the game's) after its word, until a new call or a pause | unchanged (the queues and voices are the game's; only the HUD's picture) |
+| The co-driver's turn sign held (src/hle/exe/navi.c, docs/game/hle/exe/navi.md; owner, 2026-12-05) | the sign is shown while one word of the call plays: « left, easy, maybe » shows it during « easy » alone, gone when « maybe » starts | the sign stays `navi_hold` more draws (options.txt, 40 by default, about two thirds of a second; 0 the game's) after its word, until a new call or a pause | unchanged (the queues and voices are the game's; only the HUD's picture) |
 
 Candidates (not fixed): the desert glow drift, the turn arrow on the podium, the guest loop
 without timeout (above); the crowd's deformation on the console (2026-11-15) if the original has

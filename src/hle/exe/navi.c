@@ -7,7 +7,7 @@
  * and pops that queue each time the next voice of a call starts: a call of three words (« left,
  * easy, maybe ») queues [0, 0, sign], so the sign is up for one word and gone when the last
  * starts. Here, once the sign has left the head, it stays drawn `navi_hold` more draws
- * (options.txt, 60 by default, about a second; 0 the game's), unless the queues were emptied
+ * (options.txt, 40 by default, about two thirds of a second; 0 the game's), unless the queues were emptied
  * (pause, finish: +0x84 back to 0) or a new call filled them. The picture only: the queues, the
  * voices and every other byte the game reads are left as the game sets them. */
 #include <stdint.h>
@@ -34,7 +34,7 @@ int sr2_navi_sign(void)
 {
     static int hold = -1;
     if (hold < 0) {
-        hold = hal_option("navi_hold", 60);
+        hold = hal_option("navi_hold", 40);
         hold = hold < 0 ? 0 : hold;
         fprintf(stderr, "[sr2] the co-driver's sign: %s (navi_hold=%d)\n",
                 hold ? "held after its word" : "the game's", hold);
