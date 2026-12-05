@@ -166,6 +166,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   of the frame gate → 500; the two experiment patches in study/patches/; CMakeLists.txt says it builds the
   unit tests only. The owner judged the rest of the review (game-derived lines, disclaimer, branches)
   acceptable as it is.
+- **Lights flickering at the barriers at a start** (owner, 2026-12-05): seen in Classic too, taken as the base
+  game's; nothing done. PC lockstep showed nothing (study/log/2026-12-05.md).
 - **Players' and builders' guides (owner, 2026-12-05)**: docs/building.md (fresh clone to the Linux game
   and the .vpk), HOW_TO_PLAY.md at the root (from the discs to the console, for players: prepare_game.py,
   ux0:data/sr2/, libshacccg.suprx with SharkF00D, VitaShell). The Vita app now says on screen when the
