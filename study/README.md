@@ -17,6 +17,7 @@ learned and proven is written to `docs/game/` (for humans) and promoted to
 | `log/` | one file per session: what was established, how, what failed |
 | `questions.md` | open questions (❓), with how to answer them |
 | `test-saves.md` | the save files the tests use (the install's, the full-unlock one), their hashes and sources |
+| `patches/` | experiments not kept in `src/`, as patches against the commit they name (lit_wide, sec_occ: performance-facts.md) |
 | `vita_microbench/` | the PS Vita's hardware costs measured apart from the game (divisions, copies, clock reads, cross-core hand-overs): the source of platform/vita/docs/performance-facts.md §1 |
 | `vita_gpubench/` | vitaGL and the GPU apart from the game, with the port's settings: a draw's cost by client arrays or GPU buffers, and GPU buffer lifetimes (why static_vbo broke) |
 

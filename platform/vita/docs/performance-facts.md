@@ -1942,7 +1942,7 @@ reading the list costs core 0 nothing measurable through the shared memory (it r
 same size before). More than the 0.2-0.4 ms expected. A4 equals A3 (11.49): the build is the same.
 
 **Site 2 measured first (2026-11-30 night, PC): whole sections are almost never hidden** ✅. A study option
-(sec_occ_study, not kept; its patch: study/sec_occ_study.patch) tested each section the game's sphere test
+(sec_occ_study, not kept; its patch: study/patches/sec_occ_study.patch) tested each section the game's sphere test
 keeps (exe 0x47b8b0, 0x47bb00) against vis_occ's published depth (80 x 60, a course draw's world x vp of the
 same frame; the bounding cube, 2 texels and 6 % of w of margin). build/linux_vd, wx_c2=0, traces/so_*:
 
@@ -2398,7 +2398,7 @@ routine is proven only by the shots.
 
 - **`lit_wide`, tried and dropped (2026-12-04)** ✅ PC: one layout for a frozen mesh lit by the GPU in some
   frames and unlit in others (converted as hal_lit_vertex in its unlit draws too, one kept conversion and
-  one buffer for both; the patch kept in study/lit_wide_study.patch). PC champ10_1, KB of client vertices a
+  one buffer for both; the patch kept in study/patches/lit_wide_study.patch). PC champ10_1, KB of client vertices a
   frame (traces/cpy4, cpy_ml4, lw, lwm4, lw0m4 _champ10_1; trace and events identical in all):
 
   | | before | static_min_lit=4 | lit_wide | both |

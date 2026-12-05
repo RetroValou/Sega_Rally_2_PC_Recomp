@@ -160,6 +160,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   - Checks (fast build FAST=1 GAMEHLE=1 ENHANCED=1 WORK=1): traces/cln_* probe, menus, arcade, arcade_v2,
     SALU, champ10_1 equal to fld1_* (traces and shots); gate 1 on cln_replay_salu. Exact build: traces/clx_*
     probe, menus, arcade, SALU match the committed baselines, gate 1 met by both builds. Unit tests, gen_registry, gen_types, check_paths pass.
+- **Before going public (owner, 2026-12-05)**: THIRD_PARTY.md says what each built game links and whose
+  notice goes with it (pcrecomp's runtime, SDL3; on the Vita vitaGL, vitaShaRK, SceShaccCgExt, math-neon,
+  ImGui), the pcrecomp patch count (46), vulture, the Python packages unpinned. rules.md's « among the 200 »
+  of the frame gate → 500; the two experiment patches in study/patches/; CMakeLists.txt says it builds the
+  unit tests only. The owner judged the rest of the review (game-derived lines, disclaimer, branches)
+  acceptable as it is.
 - **Players' and builders' guides (owner, 2026-12-05)**: docs/building.md (fresh clone to the Linux game
   and the .vpk), platform/vita/playing.md (from the discs to the console, for players: prepare_game.py,
   ux0:data/sr2/, libshacccg.suprx with SharkF00D, VitaShell). The Vita app now says on screen when the
@@ -293,7 +299,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - **`lit_wide`** (2026-12-04: a frozen mesh lit by the GPU kept in the 48-byte layout in its unlit draws, one
   conversion and buffer for both): with static_min_lit=4 it gains nothing (PC champ10_1 118 against 117 KB a
   frame, course 4 176 against 162) and changes the podium's picture (draw order). Patch in
-  study/lit_wide_study.patch; performance-facts §4z21.
+  study/patches/lit_wide_study.patch; performance-facts §4z21.
 - **The adaptive detail** (the distances moved with core 0's load, 2026-11-20 to 11-27, performance-facts
   §4z3-§4z4): removed 2026-11-30 by the owner's choice, replaced by a fixed draw limit (draw_limit,
   draw_max), itself removed that night as slower (§4z17). Its clocks (hal_now_us, hal_thread_cpu_us,

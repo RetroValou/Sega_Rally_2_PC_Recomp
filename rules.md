@@ -267,7 +267,7 @@ what is known about the game, with its proof, is in `docs/game/`.
 - **Frame gate in C (owner, 2026-11-13).** The frame gate exe 0x4287f0, the game's pacing
   and catch-up, is rewritten in C (`src/hle/exe/gate.c`, spec docs/game/hle/exe/gate.md) behind
   its own build flag `SR2_GATE` (`GATE=1`, on by default in every build; `GATE=0` leaves it
-  lifted). It is not a Game HLE routine and does not count among the 200. With the game's pacing
+  lifted). It is not a Game HLE routine and does not count among the 500. With the game's pacing
   it leaves the machine as the lifted code does, and every lockstep run (traces, gates,
   baselines) uses that pacing. In real time it adds a smooth pacing (options `catchup=2`, the
   default where the gate is in C and the build is `--corrected`, « Enhancements » below): the frames' ends kept on the 60 Hz line, a lateness under one

@@ -1,7 +1,7 @@
-# SEGA Rally Championship 2 (PC) — static recompilation. Linux only for now
-# (docs/design.md §1). Builds what exists: the shared trace library and the
-# unit tests. The lifted game, runtime and platform targets are added with
-# their milestones (docs/design.md §7).
+# SEGA Rally Championship 2 (PC) — static recompilation: the unit tests only
+# (the shared trace library and its tests; no game needed, what the CI runs).
+# The game itself is not built here: scripts/build.py (Linux, platform/linux's
+# Makefile) and scripts/build_vita.py (PS Vita), docs/building.md.
 #
 #   cmake -S . -B build/linux -G Ninja && cmake --build build/linux && ctest --test-dir build/linux
 cmake_minimum_required(VERSION 3.20)
