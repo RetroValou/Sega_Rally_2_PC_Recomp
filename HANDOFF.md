@@ -125,6 +125,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   « Finished TODO items (2026-12-04) ».
 
 
+- **Correction: the co-driver's turn sign held** (2026-12-05, owner): exe 0x431860 hooked under
+  `--corrected` (src/hle/exe/navi.c, docs/game/hle/exe/navi.md); the sign kept `navi_hold` draws (60)
+  after its word. Lockstep traces and shots equal (traces/navi2_on, navi2_off, arcade to 9000); real time,
+  a shot every 6 steps over 1 800: 54 shots with the sign against 5 (traces/navi4_real, navi5_real_off).
+  Not yet seen on the Vita.
+
 ## On the card (2026-11-30 night)
 
 - **To install (2026-12-05, second)**: `build/vita_pkg/sr2.vpk` c0585c1b copied over ux0:sr2.vpk (install it
@@ -231,6 +237,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
 ## What not to re-propose
 
+- **Checking the co-driver's sign in lockstep** (2026-12-05): with the sound off the sign queue pops
+  every 500 ms of GetTickCount, and in lockstep GetTickCount moves 1 ms a read: the head stays 0 and
+  no sign is ever drawn (navi_hold 0 and 60 gave the same 2 500 shots). Check it in real time:
+  tests/oracle/scenarios/study/arcade_navi.txt.
 - **Trusting the Vita Makefile to rebuild after a header change** (2026-12-05): it does not track
   headers; the first rebuild of the graphics fix linked a `ui.o` with the old `SR2_GFX_N`
   (`-Wlto-type-mismatch` warned). Touch the includers.

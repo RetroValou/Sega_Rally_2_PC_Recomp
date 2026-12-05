@@ -90,7 +90,7 @@ GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle
 # hooked into the exe's lift by game_hle.h in every build; GATE=0 leaves it lifted
 GATE     ?= 1
 GATE_DEF := $(if $(filter 1,$(GATE)),-DSR2_GATE)
-EXE_HLE_LIFT := $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_DEF) $(GATE_DEF) -DSR2_HLE_MODULE_exe -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+EXE_HLE_LIFT := $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_DEF) $(GATE_DEF) $(CORR_DEF) -DSR2_HLE_MODULE_exe -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
 # includes src/hle/<stem>/*: one translation unit per module), linked into it
 GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
@@ -168,6 +168,7 @@ OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 OBJS     += $(if $(AUDIT_DEF),$(OBJ)/record.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS     += $(if $(GATE_DEF),$(OBJ)/gate.o)
+OBJS     += $(if $(GATE_DEF),$(if $(CORR_DEF),$(OBJ)/navi.o))   # the co-driver's sign held (src/hle/exe/navi.c)
 OBJS     += $(if $(filter 1,$(GPUPROF)),$(OBJ)/vgl_log.o)
 # the Vita's own screens (ui.cpp) on Dear ImGui (extern/imgui, scripts/setup_vita.py)
 IMGUI    := $(ROOT)/extern/imgui
@@ -219,6 +220,10 @@ $(OBJ)/gate.o: $(ROOT)/src/hle/exe/gate.c $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 
+$(OBJ)/navi.o: $(ROOT)/src/hle/exe/navi.c $(RT_H) $(OUT)/lift.flag
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+
 # each DLL's lift: one relocatable object, its symbols local but its init and
 # lookup (as platform/linux's `make static`)
 define MODULE
@@ -264,7 +269,7 @@ $(OUT)/host.flag: FORCE
 	@echo '$(HOSTOPT)' | cmp -s - $@ || echo '$(HOSTOPT)' > $@
 $(OUT)/lift.flag: FORCE
 	@mkdir -p $(OUT)
-	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF) $(GATE_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF) $(GATE_DEF)' > $@
+	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF) $(GATE_DEF) $(CORR_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(PROBE_LIFT) $(GHLE_DEF) $(GATE_DEF) $(CORR_DEF)' > $@
 $(OUT)/mods.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF) $(PROBE_LIFT)' > $@

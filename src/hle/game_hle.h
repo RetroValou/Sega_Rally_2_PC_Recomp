@@ -187,16 +187,28 @@ int sr2_no_lobby(void);                         /* the same file: MULTI-PLAYER d
 #define SR2_GATE_RUN(va) 0
 #endif
 
+/* The co-driver's turn sign held after its word (SR2_CORRECTED, a correction of the picture;
+ * owner, 2026-12-05; src/hle/exe/navi.c, docs/game/hle/exe/navi.md): exe 0x431860, hooked with
+ * the gate (same builds), not a Game HLE routine, not in check builds. */
+#if defined(SR2_GATE) && defined(SR2_CORRECTED) && defined(SR2_HLE_MODULE_exe) && !defined(SR2_GAME_HLE_CHECK)
+int sr2_navi_sign(void);                        /* src/hle/exe/navi.c */
+#define SR2_CORR_HAS(va) ((va) == 0x00431860u)
+#define SR2_CORR_RUN(va) sr2_navi_sign()
+#else
+#define SR2_CORR_HAS(va) 0
+#define SR2_CORR_RUN(va) 0
+#endif
+
 #ifdef SR2_HLE_AFTER_PROBE
 #define RECOMP_ENTER_EXTRA(va) SR2HP_ENTER(va); SR2_HLE_ENTER(va)
 #else
 #define RECOMP_ENTER_EXTRA(va) SR2_HLE_ENTER(va)
 #endif
 #define SR2_HLE_ENTER(va)                              \
-    if (SR2_GATE_HAS(va) || SR2_HLE_HAS(va)) {         \
+    if (SR2_GATE_HAS(va) || SR2_CORR_HAS(va) || SR2_HLE_HAS(va)) { \
         RECOMP_FLAGS_OUT();                            \
         RECOMP_REGS_OUT();                             \
-        if (SR2_GATE_HAS(va) ? SR2_GATE_RUN(va) : SR2_HLE_RUN(va)) \
+        if (SR2_GATE_HAS(va) ? SR2_GATE_RUN(va) : SR2_CORR_HAS(va) ? SR2_CORR_RUN(va) : SR2_HLE_RUN(va)) \
             return;                                    \
         RECOMP_REGS_IN();                              \
         RECOMP_FLAGS_IN();                             \

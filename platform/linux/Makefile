@@ -131,7 +131,7 @@ GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle
 # hooked into the exe's lift by game_hle.h in every build; GATE=0 leaves it lifted
 GATE ?= 1
 GATE_DEF := $(if $(filter 1,$(GATE)),-DSR2_GATE)
-EXE_HLE_LIFT := $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_DEF) $(GATE_DEF) -DSR2_HLE_MODULE_exe -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
+EXE_HLE_LIFT := $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_DEF) $(GATE_DEF) $(CORR_DEF) -DSR2_HLE_MODULE_exe -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
 # a DLL gets the HLE only if it has routines: src/hle/<stem>_hle.c (which
 # includes src/hle/<stem>/*: one translation unit per module), linked into it
 GHLE_MOD = $(if $(GHLE_DEF),$(wildcard $(ROOT)/src/hle/$(1)_hle.c))
@@ -148,6 +148,7 @@ OBJS   := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.
 OBJS   += $(if $(filter 1,$(HOTPROBE)),$(OBJ)/hotprobe.o)
 OBJS   += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS   += $(if $(GATE_DEF),$(OBJ)/gate.o)
+OBJS   += $(if $(GATE_DEF),$(if $(CORR_DEF),$(OBJ)/navi.o))   # the co-driver's sign held (src/hle/exe/navi.c)
 OBJS   += $(if $(WSET_DEF),$(OBJ)/wset.o)
 OBJS   += $(if $(LP_DEF),$(OBJ)/lightproof.o)
 # the draw capture plays at the console's sizes (SR2_VITA_SIZES=1): the PS Vita's resolution patch
@@ -222,6 +223,10 @@ $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(
 	$(CC) -std=gnu11 -O2 $(SAN) -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) $(GHLE_DEF) $(HS_DEF) $(if $(filter 1,$(HOTPROBE)),-DSR2HP_NATIVE) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 
 $(OBJ)/gate.o: $(ROOT)/src/hle/exe/gate.c $(RT_H) Makefile
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+
+$(OBJ)/navi.o: $(ROOT)/src/hle/exe/navi.c $(RT_H) Makefile
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 -O2 -Wall -Wextra $(FP) $(LIFTDEF) $(GUEST) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 

@@ -556,6 +556,7 @@ static const struct { const char *name; int lo, hi; } opt_bounds[] = {
     {"hp_mode", 0, 3},          {"hle_skip_set", 0, 10000}, {"cullstat_min", 0, 1000000},
     {"cullstat_max", 0, 1000000}, {"occstat_min", 0, 1000000}, {"occstat_max", 0, 1000000},
     {"occstat_report", 1, 1000000},
+    {"navi_hold", 0, 600},
 };
 static unsigned char opt_warned[sizeof opt_bounds / sizeof opt_bounds[0]];
 
