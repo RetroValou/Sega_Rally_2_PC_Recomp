@@ -131,7 +131,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   a shot every 6 steps over 1 800: 54 shots with the sign against 5 (traces/navi4_real, navi5_real_off).
   On the card (navi_hold 40, distances 140/150; graphics.txt set to them): ux0:sr2.vpk 3cbea325, and the analysis package
   ux0:sr2_diag_enh.vpk f82782bf (`--diagnostics --enhanced --bench`, champ10_1) to measure fz_lit_early.
-  The player's save on the card is the complete one (SR2_SAVE_ALL.DAT, owner); the one before: build/vita_save_before_all_2026-12-05.DAT.
+  The player's save on the card is the owner's own again (dc969ad2, 2026-12-05); the complete one as played: build/vita_save_before_personal_2026-12-05.DAT.
 
 - **`fz_lit_early`** (2026-12-05, course 1's heavy frames): lit meshes frozen at their 3rd draw and
   watched until their 30th; PC champ10_1 core 0 copies 54.8 → 52.0 KB a frame, course 1's heavy stretch
