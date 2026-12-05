@@ -1,0 +1,296 @@
+--- a/runtime/recomp32/recomp_types.h	2026-11-11 07:32:11.755826967 +0100
++++ b/runtime/recomp32/recomp_types.h	2026-11-11 08:33:50.218718657 +0100
+@@ -39,6 +39,43 @@
+  * since most VC6 code uses FPO (Frame Pointer Omission).
+  * ============================================================ */
+ 
++/* RECOMP_CPU_STRUCT (opt-in): the registers, the flags, the function running
++ * and the x87 and SSE state words in one structure, so generated code reaches
++ * all of them from one base address kept in a host register. As separate
++ * globals each access needs the variable's address built first (two
++ * instructions on ARM, movw/movt), and a lifted call writes and reads some
++ * twenty of them. The names below stay what they were (macros), so code that
++ * names them is unchanged; every object of a build must agree on the option
++ * (a mismatch does not link: there is no g_eax symbol with it). */
++#ifdef RECOMP_CPU_STRUCT
++typedef struct recomp_cpu {
++    uint32_t r_eax, r_ecx, r_edx, r_ebx, r_esp, r_esi, r_edi, r_ebp;   /* r_: eax... are macros in generated code */
++    uint32_t r_flag_k, r_flag_a, r_flag_b, r_flag_cf;
++    uint32_t r_cur_func, r_mxcsr;
++    int r_st_off, r_fp_top;
++    uint16_t r_fpu_cw;
++} recomp_cpu;
++extern recomp_cpu g_cpu;
++#define g_eax g_cpu.r_eax
++#define g_ecx g_cpu.r_ecx
++#define g_edx g_cpu.r_edx
++#define g_ebx g_cpu.r_ebx
++#define g_esp g_cpu.r_esp
++#define g_esi g_cpu.r_esi
++#define g_edi g_cpu.r_edi
++#define g_ebp g_cpu.r_ebp
++#define g_flag_k g_cpu.r_flag_k
++#define g_flag_a g_cpu.r_flag_a
++#define g_flag_b g_cpu.r_flag_b
++#define g_flag_cf g_cpu.r_flag_cf
++#define g_cur_func g_cpu.r_cur_func
++#define g_mxcsr g_cpu.r_mxcsr
++#define g_st_off g_cpu.r_st_off
++#define g_fp_top g_cpu.r_fp_top
++#define g_fpu_cw g_cpu.r_fpu_cw
++#endif
++
++#ifndef RECOMP_CPU_STRUCT
+ /* Volatile (caller-saved) registers */
+ extern uint32_t g_eax, g_ecx, g_edx, g_esp;
+ 
+@@ -49,6 +86,7 @@
+  * Real x86 has one ebp; FPO functions that never touch it simply pass the
+  * caller's through, which is exactly the behaviour we want. */
+ extern uint32_t g_ebx, g_esi, g_edi, g_ebp;
++#endif
+ 
+ /* The x87 FPU stack is GLOBAL (8 shared registers), not per-function: helpers
+  * like __ftol receive their argument on the FPU stack from the caller, and the
+@@ -58,10 +96,14 @@
+  * g_st[0..7] reads and writes st(0)..st(7) as an array did. */
+ #define RECOMP_ST_BUF 256
+ extern double   g_st_buf[RECOMP_ST_BUF];
++#ifndef RECOMP_CPU_STRUCT
+ extern int      g_st_off;
++#endif
+ #define g_st (g_st_buf + g_st_off)
++#ifndef RECOMP_CPU_STRUCT
+ extern int      g_fp_top;
+ extern uint16_t g_fpu_cw;
++#endif
+ 
+ /* The arithmetic flags a function RETURNS with. The lazy flag state is local
+  * to each lifted function, but assembly and the CRT return results in flags:
+@@ -76,7 +118,9 @@
+ #else
+ #define RECOMP_WEAK __attribute__((weak))
+ #endif
++#ifndef RECOMP_CPU_STRUCT
+ RECOMP_WEAK uint32_t g_flag_k, g_flag_a, g_flag_b, g_flag_cf;
++#endif
+ #define RECOMP_FLAGS_OUT() (g_flag_k = _flag_k, g_flag_a = _flag_a, g_flag_b = _flag_b, g_flag_cf = _cf)
+ #define RECOMP_FLAGS_IN()  (_flag_k = g_flag_k, _flag_a = g_flag_a, _flag_b = g_flag_b, _cf = g_flag_cf)
+ 
+@@ -116,7 +160,11 @@
+ #define esi l_esi
+ #define edi l_edi
+ #define ebp l_ebp
++#ifdef RECOMP_LOCAL_MEMBASE
++#define RECOMP_REGS_LOCALS uint32_t l_eax = g_eax, l_ecx = g_ecx, l_edx = g_edx, l_ebx = g_ebx, l_esp = g_esp, l_esi = g_esi, l_edi = g_edi, l_ebp = g_ebp; const ptrdiff_t l_mb = g_mem_base;
++#else
+ #define RECOMP_REGS_LOCALS uint32_t l_eax = g_eax, l_ecx = g_ecx, l_edx = g_edx, l_ebx = g_ebx, l_esp = g_esp, l_esi = g_esi, l_edi = g_edi, l_ebp = g_ebp;
++#endif
+ #define RECOMP_REGS_OUT() (g_eax = l_eax, g_ecx = l_ecx, g_edx = l_edx, g_ebx = l_ebx, g_esp = l_esp, g_esi = l_esi, g_edi = l_edi, g_ebp = l_ebp)
+ #define RECOMP_REGS_IN() (l_eax = g_eax, l_ecx = g_ecx, l_edx = g_edx, l_ebx = g_ebx, l_esp = g_esp, l_esi = g_esi, l_edi = g_edi, l_ebp = g_ebp)
+ #else
+@@ -189,9 +237,22 @@
+  * g_mem_base would be reloaded after every store the compiler cannot prove
+  * misses it. */
+ #define ADDR(va)     ((uintptr_t)(uint32_t)(va) + (uintptr_t)(RECOMP_MEM_BASE))
++#elif defined(RECOMP_GENERATED_CODE) && defined(RECOMP_LOCAL_REGS) && defined(RECOMP_LOCAL_MEMBASE)
++/* RECOMP_LOCAL_MEMBASE (opt-in, PCR-42): each lifted function copies g_mem_base
++ * into a local at its entry (RECOMP_REGS_LOCALS), which the optimiser keeps in
++ * a host register: a guest store goes through a type that aliases everything,
++ * so the global was loaded again after every store. g_mem_base is set before
++ * the first lifted function runs and never changes. The few helpers below that
++ * reach guest memory take the base as an argument (RECOMP_MBV). */
++#define ADDR(va)     ((uintptr_t)(uint32_t)(va) + l_mb)
++#define RECOMP_MBV   l_mb
+ #else
+ #define ADDR(va)     ((uintptr_t)(uint32_t)(va) + g_mem_base)
+ #endif
++#ifndef RECOMP_MBV
++#define RECOMP_MBV   g_mem_base
++#endif
++#define ADDR_B(mb, va) ((uintptr_t)(uint32_t)(va) + (uintptr_t)(mb))
+ 
+ /* Thread-relative segment bases. In Win32, fs: points at the TIB/TEB; gs is
+  * unused on x86. The lifter emits fs:/gs: accesses as FS_BASE/GS_BASE + addr,
+@@ -270,24 +331,34 @@
+  * buffer, and Red Alert 2's Tesla bolt starts its three strands that way.
+  * memmove would copy as if through a temporary, so it serves every other
+  * case and only that one walks element by element. */
+-static inline void recomp_rep_movs(uint32_t edi, uint32_t esi, uint32_t n, uint32_t esz, int df) {
++#ifdef RECOMP_MEM_BASE
++#define recomp_rep_movs(edi, esi, n, esz, df) recomp_rep_movs_b(0, edi, esi, n, esz, df)
++#undef ADDR_B
++#define ADDR_B(mb, va) ADDR(va)
++#elif defined(RECOMP_FLAT_MEMORY)
++#define recomp_rep_movs(edi, esi, n, esz, df) recomp_rep_movs_b(0, edi, esi, n, esz, df)
++#else
++#define recomp_rep_movs(edi, esi, n, esz, df) recomp_rep_movs_b(RECOMP_MBV, edi, esi, n, esz, df)
++#endif
++static inline void recomp_rep_movs_b(ptrdiff_t mb, uint32_t dst, uint32_t src, uint32_t n, uint32_t esz, int df) {
++    (void)mb;
+     /* A count known where the site is compiled (`mov ecx, imm; rep movsd`:
+      * a structure copied) and at most 64 bytes: the elements one after the
+      * other, as the CPU copies them (any overlap included), inline. A call
+      * to memmove costs more than such a copy. */
+     if (__builtin_constant_p(n) && __builtin_constant_p(esz) && n * esz <= 64) {
+-        for (uint32_t i = 0; i < n; i++, edi += df * esz, esi += df * esz)
+-            memcpy((void*)ADDR(edi), (void*)ADDR(esi), esz);
++        for (uint32_t i = 0; i < n; i++, dst += df * esz, src += df * esz)
++            memcpy((void*)ADDR_B(mb, dst), (void*)ADDR_B(mb, src), esz);
+         return;
+     }
+     uint32_t b = n * esz;
+-    if (df > 0 ? edi - esi >= b : esi - edi >= b) {
+-        if (df > 0) memmove((void*)ADDR(edi), (void*)ADDR(esi), b);
+-        else memmove((void*)ADDR(edi - b + esz), (void*)ADDR(esi - b + esz), b);
++    if (df > 0 ? dst - src >= b : src - dst >= b) {
++        if (df > 0) memmove((void*)ADDR_B(mb, dst), (void*)ADDR_B(mb, src), b);
++        else memmove((void*)ADDR_B(mb, dst - b + esz), (void*)ADDR_B(mb, src - b + esz), b);
+         return;
+     }
+-    for (uint32_t i = 0; i < n; i++, edi += df * esz, esi += df * esz)
+-        memcpy((void*)ADDR(edi), (void*)ADDR(esi), esz);
++    for (uint32_t i = 0; i < n; i++, dst += df * esz, src += df * esz)
++        memcpy((void*)ADDR_B(mb, dst), (void*)ADDR_B(mb, src), esz);
+ }
+ 
+ /* ============================================================
+@@ -344,12 +415,16 @@
+     MEM16(sp) = _pv; \
+ } while(0)
+ 
++#ifdef _MSC_VER
+ static inline uint16_t _pop16(uint32_t *sp) {
+     uint16_t v = MEM16(*sp);
+     *sp += 2;
+     return v;
+ }
+ #define POP16_VAL(sp) _pop16(&(sp))
++#else
++#define POP16_VAL(sp) ({ uint16_t _v16 = MEM16(sp); (sp) += 2; _v16; })
++#endif
+ 
+ #define PUSHAD() do { \
+     uint32_t _tmp_esp = esp; \
+@@ -951,10 +1026,14 @@
+ } xmm_t;
+ 
+ extern xmm_t    g_xmm[8];
++#ifndef RECOMP_CPU_STRUCT
+ extern uint32_t g_mxcsr;
++#endif
+ 
+-static inline xmm_t xmm_ld(uint32_t a) { xmm_t v; memcpy(&v, (const void*)ADDR(a), 16); return v; }
+-static inline void  xmm_st(uint32_t a, xmm_t v) { memcpy((void*)ADDR(a), &v, 16); }
++static inline xmm_t xmm_ld_b(ptrdiff_t mb, uint32_t a) { xmm_t v; (void)mb; memcpy(&v, (const void*)ADDR_B(mb, a), 16); return v; }
++static inline void  xmm_st_b(ptrdiff_t mb, uint32_t a, xmm_t v) { (void)mb; memcpy((void*)ADDR_B(mb, a), &v, 16); }
++#define xmm_ld(a) xmm_ld_b(RECOMP_MBV, a)
++#define xmm_st(a, v) xmm_st_b(RECOMP_MBV, a, v)
+ static inline float    sse_f32(uint32_t u) { float f; memcpy(&f, &u, 4); return f; }
+ static inline uint32_t sse_u32(float f) { uint32_t u; memcpy(&u, &f, 4); return u; }
+ static inline double   sse_f64(uint64_t u) { double d; memcpy(&d, &u, 8); return d; }
+@@ -1199,7 +1278,9 @@
+ 
+ /* The VA of the function currently executing (see RECOMP_ENTER below); an
+  * unresolved dispatch is far more useful with its caller named. */
++#ifndef RECOMP_CPU_STRUCT
+ extern uint32_t g_cur_func;
++#endif
+ 
+ /* ICALL trace ring buffer for crash diagnostics.
+  *
+@@ -1301,6 +1382,9 @@
+ #endif
+ 
+ /* Indirect call through dispatch */
++#ifdef RECOMP_ICALL_PROBE
++#define RECOMP_HOST_ICALL_PROBE 1           /* a host's probe: RECOMP_COLD_RET_JUMP stays inline (below) */
++#endif
+ #ifndef RECOMP_ICALL_PROBE
+ #define RECOMP_ICALL_PROBE(va) ((void)0)    /* a host's probe of every indirect transfer */
+ #endif
+@@ -1358,7 +1442,22 @@
+ 
+ /* `push target; ret` (Lifter dos=True): a jump to a computed address. Its own
+  * name, so generate.py does not take it for an intra-function indirect jump. */
++#if defined(RECOMP_COLD_RET_JUMP) && !defined(RECOMP_HOST_ICALL_PROBE)
++/* RECOMP_COLD_RET_JUMP (opt-in, PCR-42): a `ret` to an address that is not
++ * the caller's dummy one is rare (a return address rewritten), but its
++ * resolution and call were inline at every return, and the register
++ * pressure they bring weighed on the common path. Here they are one call
++ * to a cold function of the runtime, the registers and flags written out
++ * before it as RECOMP_ITAIL writes them. */
++void recomp_ret_jump_cold(uint32_t va, uint32_t ret_slot) __attribute__((cold, noinline));
++#define RECOMP_RET_JUMP(target_va) do { \
++    RECOMP_FLAGS_OUT(); RECOMP_REGS_OUT(); \
++    recomp_ret_jump_cold((uint32_t)(target_va), _ret_slot); \
++    RECOMP_REGS_IN(); \
++} while (0)
++#else
+ #define RECOMP_RET_JUMP(target_va) RECOMP_ITAIL(target_va)
++#endif
+ 
+ /* ============================================================
+  * Optional function-entry tracer (enable with -DRECOMP_TRACE).
+@@ -1370,7 +1469,9 @@
+ /* Always-on: the VA of the function currently executing. A plain global store
+  * (no call), so unlike the ring tracer below it doesn't force register reloads --
+  * useful for pinning a crash to a function without perturbing codegen. */
++#ifndef RECOMP_CPU_STRUCT
+ extern uint32_t g_cur_func;
++#endif
+ 
+ #ifdef RECOMP_TRACE
+ #define RECOMP_ENTER_SIZE 1024
+--- a/runtime/win32hle/host_lite.c	2026-11-11 07:32:11.757992761 +0100
++++ b/runtime/win32hle/host_lite.c	2026-11-11 08:33:50.220799584 +0100
+@@ -25,25 +25,45 @@
+ /* ------------------------------------------------------------ register file
+  * recomp_types.h declares these extern; exactly one translation unit defines
+  * them, and for a win32hle host that is here. (Mirrors native32.c.) */
++#ifdef RECOMP_CPU_STRUCT
++recomp_cpu g_cpu = { .r_st_off = (RECOMP_ST_BUF - 8) / 2, .r_fpu_cw = 0x027F, .r_mxcsr = 0x1F80 };
++#else
+ uint32_t  g_eax, g_ecx, g_edx, g_esp, g_ebx, g_esi, g_edi, g_ebp;
+-double    g_st_buf[RECOMP_ST_BUF];         /* the x87 stack's window slides over it (PCR-32) */
+-int64_t   g_st_i64_buf[RECOMP_ST_BUF];
+ int       g_st_off = (RECOMP_ST_BUF - 8) / 2;
+ int       g_fp_top;
+ uint16_t  g_fpu_cw = 0x027F;
++uint32_t  g_mxcsr = 0x1F80;
++uint32_t  g_cur_func;
++#endif
++double    g_st_buf[RECOMP_ST_BUF];         /* the x87 stack's window slides over it (PCR-32) */
++int64_t   g_st_i64_buf[RECOMP_ST_BUF];
+ uint16_t  g_seg_cs, g_seg_ds, g_seg_es, g_seg_fs, g_seg_gs, g_seg_ss;
+ uint64_t  g_mm[8];
+ xmm_t     g_xmm[8];
+-uint32_t  g_mxcsr = 0x1F80;
+ uint32_t  g_fs_base, g_gs_base;
+ ptrdiff_t g_mem_base = 0;   /* flat: 0; based: set by hle_mem_init (guest_mem.c) */
+-uint32_t  g_cur_func;
+ const char *g_cur_import;
+ uint32_t  g_icall_trace[ICALL_TRACE_SIZE], g_icall_from[ICALL_TRACE_SIZE];
+ uint32_t  g_icall_trace_idx, g_icall_count;
+ 
+ int win32hle_trace;
+ 
++#ifdef RECOMP_COLD_RET_JUMP
++/* PCR-42: RECOMP_RET_JUMP's work (a return to a rewritten address), out of
++ * line: what RECOMP_ITAIL does once the registers and flags are out */
++void recomp_ret_jump_cold(uint32_t va, uint32_t ret_slot) {
++    RECOMP_ICALL_RING(va);
++    RECOMP_JUMP_SLOT(ret_slot);
++    recomp_func_t fn;
++    RECOMP_RESOLVE(va, fn);
++    RECOMP_JUMP_SLOT(0);
++    (void)ret_slot;
++    if (fn) fn();
++    else if (va != RECOMP_RETADDR)
++        fprintf(stderr, "ITAIL: unresolved VA 0x%08X from 0x%08X\n", va, g_cur_func);
++}
++#endif
++
+ void hle_fatal(const char *fmt, ...) {
+     va_list ap; va_start(ap, fmt);
+     fprintf(stderr, "[win32hle] FATAL: ");

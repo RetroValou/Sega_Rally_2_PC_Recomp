@@ -1,0 +1,309 @@
+# Every PE module of the target build (European Pentium III), measured on the
+# originals (*.bak where the patcher made one) of games/Raw_Comparison.
+# md5 is the original file; patched_md5, where present, is the file the
+# patcher changed, which is the one recompiled (rules.md #12; the list of
+# patched files and their hashes is manifest/builds.toml). Bases, relocations
+# and timestamps are the same in both (verify_facts.py --patched).
+# Proof: pefile + MD5, 2026-10-24 (study/tools/verify_facts.py checks the
+# bases and relocations; the MD5 of the 15 files sr2-patcher knows match its
+# BUILDS table). Read by the importer/lifter (tools/). Roles marked "(by
+# export name)" are not yet observed running.
+
+[module."SEGA RALLY 2"]
+file = "SEGA RALLY 2.exe"
+size = 1469952
+md5 = "51b3da97c3c73611d3516b65bb684cb5"
+patched_md5 = "62530e8352e114c6303e12c287ea8bb7"
+image_base = 0x00400000
+relocations = false
+timestamp = 0x380e75fb
+role = "main program: loop, loader, race, lobby"
+
+[module."AdvTelop"]
+file = "AdvTelop.dll"
+size = 636928
+md5 = "977dd8801a281e987c4503c9fb2f8778"
+patched_md5 = "6d8e54fdddcbde12b627fa522fdc913e"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d8006
+role = "screen: attract-mode banner"
+
+[module."Champagn"]
+file = "Champagn.dll"
+size = 699392
+md5 = "b8dbfe718eef561f12c99223ba7b9ec4"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d800a
+role = "screen: podium"
+
+[module."MSG_E"]
+file = "MSG_E.dll"
+size = 45056
+md5 = "08e6371eda877f49c2d1823ea8096457"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d6736
+role = "strings English"
+
+[module."MSG_F"]
+file = "MSG_F.dll"
+size = 45056
+md5 = "df8a894c468ffaea21a61872da924ea4"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d6739
+role = "strings French"
+
+[module."MSG_G"]
+file = "MSG_G.dll"
+size = 45056
+md5 = "9f4af384b79f47d93407ddefe26d6ad6"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3751a029
+role = "strings German"
+
+[module."MSG_I"]
+file = "MSG_I.dll"
+size = 45056
+md5 = "e52796b637d237b1d67425ee35c79b84"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3751a02b
+role = "strings Italian"
+
+[module."MSG_J"]
+file = "MSG_J.dll"
+size = 45056
+md5 = "1742db5dd2374c954252d769ffef98f0"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d673e
+role = "strings Japanese"
+
+[module."MSG_S"]
+file = "MSG_S.dll"
+size = 45056
+md5 = "680f99e2ade865fd1d296b0b7bbd2a3b"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3751a02f
+role = "strings Spanish"
+
+[module."MSelect"]
+file = "MSelect.dll"
+size = 1137152
+md5 = "1e6f713c39efb1558c79b795754d6e3a"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d8010
+role = "screen: car/course selection (by export name)"
+
+[module."MEvent"]
+file = "MUSASHI\\MEvent.dll"
+size = 49152
+md5 = "40f85ef277de3785665e31dee16c773e"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x374541e9
+role = "COM: events (internal)"
+
+[module."MGAudio"]
+file = "MUSASHI\\MGAudio.dll"
+size = 57344
+md5 = "b05b9c8e84e8a5b051045e48ea9d6bab"
+patched_md5 = "7793a537317e3a45dd51c1776af63e90"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x378b1293
+role = "COM: CD audio (MCI)"
+
+[module."MGInput"]
+file = "MUSASHI\\MGInput.dll"
+size = 90112
+md5 = "7aa0b3aede10fd247835ad346c2ecee8"
+patched_md5 = "3e59469f91a610ff8ca0159b34428e70"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x37f036b8
+role = "COM: input (DirectInput 2A)"
+
+[module."MGLBackground"]
+file = "MUSASHI\\MGLBackground.dll"
+size = 579584
+md5 = "e7cc2a9f084a39c6f119fa1a1d769e30"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x375390a8
+role = "COM: sky and sea"
+
+[module."MGNetWk"]
+file = "MUSASHI\\MGNetWk.dll"
+size = 121344
+md5 = "0a9f86f51aa5b864bb56340cacd2b4a5"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x374baa86
+role = "COM: network (DirectPlay)"
+
+[module."MGSound"]
+file = "MUSASHI\\MGSound.dll"
+size = 86016
+md5 = "a9698c1d866a34cd632c8d6e7e8f5fbb"
+patched_md5 = "f53d3c4ca507da0f04e8a81f0882388b"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x374bb486
+role = "COM: sound (DirectSound)"
+
+[module."MGameD3D"]
+file = "MUSASHI\\MGameD3D.dll"
+size = 86016
+md5 = "201a9cc68096231eebcd602a65b7af6e"
+patched_md5 = "fc92ba062c980626ecdb4672ecb03396"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x374b795b
+role = "COM: DirectDraw 4 / Direct3D 3 device"
+
+[module."MGameGL"]
+file = "MUSASHI\\MGameGL.dll"
+size = 601600
+md5 = "3d095385ece996088381dd77a0f5f954"
+patched_md5 = "0dddd6b6300d818c009d409043b2424c"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3748bec9
+role = "COM: 3D library"
+
+[module."MGameReg"]
+file = "MUSASHI\\MGameReg.dll"
+size = 49152
+md5 = "449bfbd15ea36bbea6eff6dd4124e379"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x374541ff
+role = "COM: registry"
+
+[module."MStream"]
+file = "MUSASHI\\MStream.dll"
+size = 49152
+md5 = "3b9591c6acd4ba6119de422af1e54a87"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3745420e
+role = "COM: streams (internal)"
+
+[module."SR2"]
+file = "MUSASHI\\SR2.dll"
+size = 120832
+md5 = "8ecc5b6ec3e3ed3d086286e9a5b7b1af"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x373a7a08
+role = "launcher settings page (unused by the game)"
+
+[module."MainMode"]
+file = "MainMode.dll"
+size = 642048
+md5 = "f4b8c2a35923a55292590c49bfdbf2f0"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d80f8
+role = "screen: MODE SELECT (not the race)"
+
+[module."Options"]
+file = "Options.dll"
+size = 767488
+md5 = "25c523277608e7cf2491ee8c67dd7fce"
+patched_md5 = "f0601c2431f4806bfab49b9a1ab9cc20"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d8102
+role = "screen: options"
+
+[module."PASSWORD"]
+file = "PASSWORD.dll"
+size = 57344
+md5 = "3dd2f307de12f941ed344aa147a67499"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3725790a
+role = "marketing password screen"
+
+[module."Record"]
+file = "Record.dll"
+size = 1146880
+md5 = "55c64552367b99ad246b7b3b3dbd5fa1"
+patched_md5 = "4bd22e63738427d385aeb9d98a752f5f"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d8114
+role = "screen: records, writes REP_%03d.SR2"
+
+[module."ReplayGallery"]
+file = "ReplayGallery.dll"
+size = 792576
+md5 = "f0db027aa72f43d146859eaef51d74f0"
+patched_md5 = "259d1cb3560245d16ac63d0390ec5b73"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d8118
+role = "screen: replay gallery"
+
+[module."SR2_MSG"]
+file = "SR2_MSG.dll"
+size = 45056
+md5 = "e098748e0ce729a45fabfc76f65318b5"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3751ab84
+role = "strings (copy of MSG_x)"
+
+[module."SegaLogo"]
+file = "SegaLogo.dll"
+size = 615424
+md5 = "205fb862b394fe7db35042496213cb8a"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d811b
+role = "screen: SEGA logo"
+
+[module."Title"]
+file = "Title.dll"
+size = 637952
+md5 = "b1c6ea70b15cc41752c630ae0fb0cf0c"
+patched_md5 = "432a6d65e596f4c909d9c07af64e8a4b"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d811c
+role = "screen: title"
+
+[module."VendorLogo"]
+file = "VendorLogo.dll"
+size = 612352
+md5 = "5bf24f6a0dfabc9d58c0e9722396a89d"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x380d811e
+role = "screen: vendor logo"
+
+[module."miscdll"]
+file = "miscdll.dll"
+size = 45056
+md5 = "2d0f7f64d1f309bd9b4270a3b4a3b544"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x3760d34c
+role = "CPU/cab/UK checks"
+
+[module."spcArcdll"]
+file = "spcArcdll.dll"
+size = 141824
+md5 = "c440ae792fb29e48bff73309799b1f5e"
+image_base = 0x10000000
+relocations = true
+timestamp = 0x36c8134c
+role = "Sega archive reader"

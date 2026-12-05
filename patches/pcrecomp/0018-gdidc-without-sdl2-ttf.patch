@@ -1,0 +1,64 @@
+diff --git a/runtime/win32hle/gdidc.c b/runtime/win32hle/gdidc.c
+index 4830263..9602130 100644
+--- a/runtime/win32hle/gdidc.c
++++ b/runtime/win32hle/gdidc.c
+@@ -19,8 +19,12 @@
+ #include <string.h>
+ #include <strings.h>
+ #include <unistd.h>
++#ifdef HLE_NO_TTF
++#include "ttf_none.h"
++#else
+ #include <SDL2/SDL.h>
+ #include <SDL2/SDL_ttf.h>
++#endif
+ #include "win32hle.h"
+ 
+ #define TRANSPARENT 1
+diff --git a/runtime/win32hle/ttf_none.h b/runtime/win32hle/ttf_none.h
+new file mode 100644
+index 0000000..ba0b45f
+--- /dev/null
++++ b/runtime/win32hle/ttf_none.h
+@@ -0,0 +1,41 @@
++/*
++ * ttf_none.h - gdidc.c without SDL2_ttf (HLE_NO_TTF): every font fails to
++ * open, so text is measured with the default metrics and not drawn, as when
++ * no TrueType file is found. For a host that links another SDL than SDL2
++ * (the two cannot share a process: both export SDL_*).
++ */
++#ifndef WIN32HLE_TTF_NONE_H
++#define WIN32HLE_TTF_NONE_H
++#include <stdint.h>
++
++typedef struct TTF_Font TTF_Font;
++typedef struct { int BytesPerPixel; } SDL_PixelFormat;
++typedef struct { SDL_PixelFormat *format; int w, h, pitch; void *pixels; } SDL_Surface;
++typedef struct { uint8_t r, g, b, a; } SDL_Color;
++#define TTF_HINTING_NORMAL 0
++#define TTF_HINTING_MONO 2
++#define TTF_STYLE_ITALIC 2
++#define TTF_STYLE_UNDERLINE 4
++
++static inline int TTF_WasInit(void) { return 0; }
++static inline int TTF_Init(void) { return -1; }
++static inline const char *TTF_GetError(void) { return "no TrueType in this build (HLE_NO_TTF)"; }
++static inline void *SDL_RWFromConstMem(const void *p, int n) { (void)p, (void)n; return 0; }
++static inline TTF_Font *TTF_OpenFont(const char *p, int s) { (void)p, (void)s; return 0; }
++static inline TTF_Font *TTF_OpenFontRW(void *rw, int f, int s) { (void)rw, (void)f, (void)s; return 0; }
++static inline void TTF_CloseFont(TTF_Font *f) { (void)f; }
++static inline const char *TTF_FontFaceFamilyName(const TTF_Font *f) { (void)f; return 0; }
++static inline int TTF_FontAscent(const TTF_Font *f) { (void)f; return 10; }
++static inline int TTF_FontDescent(const TTF_Font *f) { (void)f; return -3; }
++static inline int TTF_FontHeight(const TTF_Font *f) { (void)f; return 13; }
++static inline int TTF_SizeText(TTF_Font *f, const char *s, int *w, int *h) { (void)f, (void)s; if (w) *w = 0; if (h) *h = 0; return -1; }
++static inline int TTF_GlyphMetrics(TTF_Font *f, uint16_t c, int *a, int *b, int *d, int *e, int *adv) { (void)f, (void)c, (void)a, (void)b, (void)d, (void)e; if (adv) *adv = 0; return -1; }
++static inline void TTF_SetFontHinting(TTF_Font *f, int h) { (void)f, (void)h; }
++static inline void TTF_SetFontKerning(TTF_Font *f, int k) { (void)f, (void)k; }
++static inline void TTF_SetFontStyle(TTF_Font *f, int s) { (void)f, (void)s; }
++static inline SDL_Surface *TTF_RenderText_Solid(TTF_Font *f, const char *s, SDL_Color c) { (void)f, (void)s, (void)c; return 0; }
++static inline SDL_Surface *TTF_RenderText_Blended(TTF_Font *f, const char *s, SDL_Color c) { (void)f, (void)s, (void)c; return 0; }
++static inline int SDL_LockSurface(SDL_Surface *s) { (void)s; return -1; }
++static inline void SDL_UnlockSurface(SDL_Surface *s) { (void)s; }
++static inline void SDL_FreeSurface(SDL_Surface *s) { (void)s; }
++#endif

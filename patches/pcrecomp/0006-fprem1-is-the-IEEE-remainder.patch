@@ -1,0 +1,17 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index c55334b..7f0896c 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1985,7 +1985,11 @@ class Lifter:
+             # must read clear: fnstsw builds the status word from _fpu_cmp,
+             # and 1 is the state whose word has C2 = 0. Code after fprem only
+             # tests C2; C0/C1/C3 hold quotient bits nothing here reads.
+-            lines.append(f"_st[0] = fmod(_st[0], _st[1]); _fpu_cmp = 1; {comment}")
++            # fprem truncates the quotient (C fmod); fprem1 is the IEEE
++            # remainder, quotient rounded to nearest (C remainder). Both
++            # were fmod, so fprem1 could be off by a whole st(1).
++            fn = 'remainder' if m == 'fprem1' else 'fmod'
++            lines.append(f"_st[0] = {fn}(_st[0], _st[1]); _fpu_cmp = 1; {comment}")
+ 
+         elif m == 'fscale':
+             lines.append(f"_st[0] *= pow(2.0, (double)(int)_st[1]); {comment}")

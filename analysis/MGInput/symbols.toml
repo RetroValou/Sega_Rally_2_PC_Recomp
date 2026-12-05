@@ -1,0 +1,29 @@
+# MGInput.dll (eu-p3, MD5 7aa0b3aede10fd247835ad346c2ecee8, patched MD5 3e59469f91a610ff8ca0159b34428e70, base 0x10000000).
+# Only verified entries (rules.md #13). Each one says how it was established.
+# kind: function | data | vtable_slot. Names are ours, chosen for what the
+# code does; they are not Sega's. A name starting patcher_ is sr2-patcher's
+# code (MIT) in the patched module.
+
+# Game HLE routines (owner, 2026-11-09: names validated): what each computes is
+# its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
+
+[[symbol]]
+addr = 0x100056C0
+name = "patcher_xinput_query"
+kind = "function"
+what = "sr2-patcher's XInput query: a pressed pad button or a stick value below 10 000 answered from the pad's cached state, else the game's own query"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGInput/xinput.md: with SR2_XINPUT_FUZZ (a random pad) arcade 1 283 300 calls, ~90 000 answered, 0 differ; arcade, SALU, champ10_1 without a pad 0 differ (2026-11-12); registry MGInput_100056c0"
+
+[[symbol]]
+addr = 0x100078B0
+name = "input_action_read"
+kind = "function"
+what = "an action's state read from the device's bindings: the largest in magnitude, or the first that answers"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGInput/action.md: arcade 513 694, SALU 124 026, champ10_1 700 694 calls: 0 differ (2026-11-12); registry MGInput_100078b0"
+
+[[symbol]]
+addr = 0x10008630
+name = "input_action_update"
+kind = "function"
+what = "an input action's update without a source: value scaled, dead zone, press counter and events"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGInput/pad.md: menus 262 185, arcade 1 048 617, SALU 524 329 calls: 0 differ (2026-11-05); registry MGInput_10008630"

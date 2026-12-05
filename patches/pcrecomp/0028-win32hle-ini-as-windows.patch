@@ -1,0 +1,317 @@
+--- a/runtime/win32hle/kernel32_ext.c
++++ b/runtime/win32hle/kernel32_ext.c
+@@ -583,66 +583,171 @@
+     RET(hle_host_path(path, host, sizeof host) && host[0] ? 3u : 1u, 1);
+ }
+ 
+-/* ---- .ini profile: a minimal reader/writer over a flat key=value file ----
+- * Enough for a game remembering settings; sections are honoured on read. */
++/* ---- .ini profile, as Windows reads and writes it ----
++ * Sections and keys match without case, with the blanks around them
++ * ignored: `Resolution = 640X480` is key "Resolution", value "640X480" (a
++ * value's surrounding quotes go too). A NULL section lists the sections, a
++ * NULL key the section's keys, each NUL-terminated and the list ended by a
++ * second NUL. Writing replaces the key where it is, adds it at the end of
++ * its section, or adds the section; a NULL value deletes the key, a NULL
++ * key the section. Lines are kept as they were otherwise. */
+ static FILE *ini_open(const char *file, const char *mode) {
+     char path[1024];
+     if (!file) return NULL;
+     hle_host_path(file, path, sizeof path);
+     return fopen(path, mode);
+ }
+-static int ini_find_section(FILE *f, const char *section) {
+-    char line[512]; char want[256];
+-    snprintf(want, sizeof want, "[%s]", section);
+-    rewind(f);
+-    while (fgets(line, sizeof line, f))
+-        if (line[0] == '[' && !strncasecmp(line, want, strlen(want))) return 1;
+-    return 0;
++#define INI_MAX_LINES 2048
++typedef struct { char *line[INI_MAX_LINES]; int n, crlf; } ini_text;   /* crlf: the file's line ends, kept on write */
++static void ini_load(const char *file, ini_text *t) {
++    char buf[1024];
++    FILE *f = ini_open(file, "r");
++    t->n = 0, t->crlf = 1;                              /* a new file: Windows's */
++    if (!f) return;
++    while (t->n < INI_MAX_LINES && fgets(buf, sizeof buf, f)) {
++        char *nl = strpbrk(buf, "\r\n");
++        if (nl) { if (t->n == 0) t->crlf = *nl == '\r'; *nl = 0; }
++        t->line[t->n++] = strdup(buf);
++    }
++    fclose(f);
++}
++static void ini_free(ini_text *t) { for (int i = 0; i < t->n; i++) free(t->line[i]); t->n = 0; }
++static void ini_trim(const char *s, size_t n, const char **b, size_t *len) {
++    while (n && (*s == ' ' || *s == '\t')) s++, n--;
++    while (n && (s[n - 1] == ' ' || s[n - 1] == '\t')) n--;
++    *b = s, *len = n;
++}
++/* "[name]" -> the name, trimmed; 0 if the line is no section header */
++static int ini_section_of(const char *l, const char **b, size_t *len) {
++    const char *s = l; while (*s == ' ' || *s == '\t') s++;
++    if (*s != '[') return 0;
++    const char *e = strchr(s, ']'); if (!e) return 0;
++    ini_trim(s + 1, (size_t)(e - s - 1), b, len);
++    return 1;
++}
++/* "key = value" -> both trimmed; 0 for a blank, a comment or a header */
++static int ini_key_of(const char *l, const char **k, size_t *kl, const char **v, size_t *vl) {
++    const char *s = l; while (*s == ' ' || *s == '\t') s++;
++    if (!*s || *s == ';' || *s == '[') return 0;
++    const char *eq = strchr(s, '=');
++    if (!eq) { ini_trim(s, strlen(s), k, kl); *v = s + strlen(s), *vl = 0; return 1; }
++    ini_trim(s, (size_t)(eq - s), k, kl);
++    ini_trim(eq + 1, strlen(eq + 1), v, vl);
++    return 1;
++}
++static int ini_eq(const char *a, size_t al, const char *b) { return strlen(b) == al && !strncasecmp(a, b, al); }
++/* the line of section `sec`'s header, or -1 */
++static int ini_find(const ini_text *t, const char *sec) {
++    for (int i = 0; i < t->n; i++) {
++        const char *b; size_t len;
++        if (ini_section_of(t->line[i], &b, &len) && ini_eq(b, len, sec)) return i;
++    }
++    return -1;
++}
++/* the end of the section whose header is at h: the next header, or the end */
++static int ini_section_end(const ini_text *t, int h) {
++    const char *b; size_t len;
++    int i = h + 1;
++    while (i < t->n && !ini_section_of(t->line[i], &b, &len)) i++;
++    return i;
++}
++/* a list (NUL-separated, ended by a second NUL) into buf: Windows's count */
++static uint32_t ini_list_put(char *buf, uint32_t size, uint32_t *used, const char *s, size_t n, int *full) {
++    if (*full || size < 2) { *full = 1; return *used; }
++    if (*used + n + 2 > size) { n = size - 2 - *used; *full = 1; }
++    memcpy(buf + *used, s, n), *used += (uint32_t)n, buf[(*used)++] = 0, buf[*used] = 0;
++    return *used;
+ }
+ static void k_GetPrivateProfileStringA(void) {           /* (sec,key,def,buf,size,file) */
+     const char *sec = ASTR(0), *key = ASTR(1), *def = ASTR(2);
+     char *buf = ASTR(3); uint32_t size = A32(4); const char *file = ASTR(5);
+-    const char *val = def ? def : "";
+-    char line[512];
+-    FILE *f = ini_open(file, "r");
+-    if (f && sec && key && ini_find_section(f, sec)) {
+-        size_t kl = strlen(key);
+-        while (fgets(line, sizeof line, f)) {
+-            if (line[0] == '[') break;                   /* next section */
+-            if (!strncasecmp(line, key, kl) && line[kl] == '=') {
+-                char *v = line + kl + 1, *nl = strpbrk(v, "\r\n"); if (nl) *nl = 0;
+-                static char out[512]; strncpy(out, v, sizeof out - 1); val = out; break;
+-            }
++    ini_text t; ini_load(file, &t);
++    if (!buf || !size) { ini_free(&t); RET(0, 6); }
++    if (!sec || !key) {                                  /* the sections, or a section's keys */
++        uint32_t used = 0; int full = 0;
++        buf[0] = 0; if (size > 1) buf[1] = 0;
++        int h = sec ? ini_find(&t, sec) : -1;
++        for (int i = sec ? h + 1 : 0; (sec ? h >= 0 : 1) && i < t.n; i++) {
++            const char *b, *v; size_t len, vl;
++            if (ini_section_of(t.line[i], &b, &len)) { if (sec) break; ini_list_put(buf, size, &used, b, len, &full); }
++            else if (sec && ini_key_of(t.line[i], &b, &len, &v, &vl)) ini_list_put(buf, size, &used, b, len, &full);
+         }
++        ini_free(&t);
++        RET(full ? (size >= 2 ? size - 2 : 0) : used, 6);
+     }
+-    if (f) fclose(f);
+-    if (buf && size) { strncpy(buf, val, size - 1); buf[size - 1] = 0; }
+-    RET(buf ? (uint32_t)strlen(buf) : 0u, 6);
++    const char *val = NULL; size_t vlen = 0;
++    int h = ini_find(&t, sec);
++    for (int i = h + 1; h >= 0 && i < ini_section_end(&t, h); i++) {
++        const char *k, *v; size_t kl, vl;
++        if (ini_key_of(t.line[i], &k, &kl, &v, &vl) && ini_eq(k, kl, key)) { val = v, vlen = vl; break; }
++    }
++    if (!val) { const char *d = def ? def : ""; ini_trim(d, strlen(d), &val, &vlen); }
++    if (vlen >= 2 && (val[0] == '"' || val[0] == '\'') && val[vlen - 1] == val[0]) val++, vlen -= 2;
++    uint32_t n = vlen < size - 1 ? (uint32_t)vlen : size - 1;
++    memcpy(buf, val, n), buf[n] = 0;
++    if (hle_filetrace()) fprintf(stderr, "[file] GetPrivateProfileStringA \"%s\" [%s] %s -> \"%s\"\n", file ? file : "", sec, key, buf);
++    ini_free(&t);
++    RET(n, 6);
+ }
+ static void k_GetPrivateProfileIntA(void) {              /* (sec,key,def,file) */
+-    char buf[64] = "", def[16];
+-    snprintf(def, sizeof def, "%d", (int)A32(2));
+     const char *sec = ASTR(0), *key = ASTR(1), *file = ASTR(3);
+-    FILE *f = ini_open(file, "r"); char line[512]; int got = 0;
+-    if (f && sec && key && ini_find_section(f, sec)) {
+-        size_t kl = strlen(key);
+-        while (fgets(line, sizeof line, f)) {
+-            if (line[0] == '[') break;
+-            if (!strncasecmp(line, key, kl) && line[kl] == '=') { strncpy(buf, line + kl + 1, 63); got = 1; break; }
++    int32_t r = (int32_t)A32(2);
++    ini_text t; ini_load(file, &t);
++    int h = sec && key ? ini_find(&t, sec) : -1;
++    for (int i = h + 1; h >= 0 && i < ini_section_end(&t, h); i++) {
++        const char *k, *v; size_t kl, vl;
++        if (ini_key_of(t.line[i], &k, &kl, &v, &vl) && ini_eq(k, kl, key)) {
++            char num[64]; size_t n = vl < sizeof num - 1 ? vl : sizeof num - 1;
++            memcpy(num, v, n), num[n] = 0;
++            r = (int32_t)strtol(num, NULL, 0);                /* 0x.. hexadecimal too, as Windows */
++            break;
+         }
+     }
+-    if (f) fclose(f);
+-    RET((uint32_t)atoi(got ? buf : def), 4);
++    ini_free(&t);
++    RET((uint32_t)r, 4);
+ }
+-/* WritePrivateProfileStringA: append the key under a (possibly new) section;
+- * the reader takes the first match. A title that rewrites keys gets the
+- * in-place version when it needs it. */
+ static void k_WritePrivateProfileStringA(void) {         /* (sec,key,val,file) */
+     const char *sec = ASTR(0), *key = ASTR(1), *val = ASTR(2), *file = ASTR(3);
+-    if (file && sec && key) {
+-        FILE *f = ini_open(file, "a");
+-        if (f) { fprintf(f, "[%s]\n%s=%s\n", sec, key, val ? val : ""); fclose(f); }
++    if (!file || !sec) RET(0, 4);
++    ini_text t; ini_load(file, &t);
++    char *add[2] = { NULL, NULL };
++    int h = ini_find(&t, sec), at = -1, remove_from = -1, remove_to = -1;
++    char kv[1100];
++    if (key && val) snprintf(kv, sizeof kv, "%s=%s", key, val);
++    if (h < 0) {                                         /* a new section at the end */
++        if (key && val) {
++            char hdr[300]; snprintf(hdr, sizeof hdr, "[%s]", sec);
++            add[0] = strdup(hdr), add[1] = strdup(kv), at = t.n;
++        }
++    } else if (!key) {
++        remove_from = h, remove_to = ini_section_end(&t, h);
++    } else {
++        int end = ini_section_end(&t, h), found = -1;
++        for (int i = h + 1; i < end; i++) {
++            const char *k, *v; size_t kl, vl;
++            if (ini_key_of(t.line[i], &k, &kl, &v, &vl) && ini_eq(k, kl, key)) {
++                found = i;
++                if (val) snprintf(kv, sizeof kv, "%.*s=%s", (int)kl, k, val);   /* the key as the file spells it, as Wine */
++                break;
++            }
++        }
++        if (found >= 0 && !val) remove_from = found, remove_to = found + 1;
++        else if (found >= 0) { free(t.line[found]); t.line[found] = strdup(kv); }
++        else if (val) {                                  /* after the section's last non-blank line */
++            int last = end;
++            while (last > h + 1 && !t.line[last - 1][strspn(t.line[last - 1], " \t")]) last--;
++            add[0] = strdup(kv), at = last;
++        }
++    }
++    FILE *f = ini_open(file, "w");
++    if (!f) { ini_free(&t); free(add[0]); free(add[1]); RET(0, 4); }
++    const char *eol = t.crlf ? "\r\n" : "\n";
++    for (int i = 0; i <= t.n; i++) {
++        if (i == at) for (int k = 0; k < 2; k++) if (add[k]) fprintf(f, "%s%s", add[k], eol);
++        if (i < t.n && !(i >= remove_from && i < remove_to)) fprintf(f, "%s%s", t.line[i], eol);
+     }
++    fclose(f);
++    ini_free(&t); free(add[0]); free(add[1]);
+     RET(1, 4);
+ }
+ 
+--- a/runtime/win32hle/kernel32_ext_selftest.c
++++ b/runtime/win32hle/kernel32_ext_selftest.c
+@@ -24,7 +24,7 @@
+     uint32_t _cf = 0; uint32_t _flag_k = FK_NONE; uint32_t _flag_a = 0, _flag_b = 0; RECOMP_ENTER(va)
+ 
+ static uint32_t V_Create, V_Read, V_Write, V_Close, V_GAlloc, V_GLock, V_GFree,
+-                V_WriteIni, V_GetIni;
++                V_WriteIni, V_GetIni, V_GetIniInt;
+ 
+ /* scratch guest memory (VAs, made in main) */
+ static const char g_ini_host[] = "/tmp/win32hle_k32ext.ini";
+@@ -35,6 +35,12 @@
+ static uint32_t g_global_ptr;
+ static int ini_ok;
+ 
++/* Windows's reading of a hand-written file (SR2.CFG's): blanks around the
++ * key and the value, quotes, a key list; a write replaces in place */
++static const char g_cfg_host[] = "/tmp/win32hle_k32ext_cfg.ini";
++static uint32_t g_cfg, g_display, g_res, g_dz, g_ctl, g_wide, g_quoted;
++static int cfg_read, cfg_quoted, cfg_int, cfg_keys, cfg_write, cfg_once;
++
+ static void guest(void) {
+     GUEST_PROLOGUE(ENTRY_VA);
+ 
+@@ -79,6 +85,32 @@
+     RECOMP_ICALL(V_GetIni);
+     ini_ok = strcmp((const char *)hle_ptr(g_inibuf), "1024") == 0;
+ 
++    /* GetPrivateProfileStringA("Display", "Resolution", 0, buf, 64, cfg) */
++    PUSH32(esp, g_cfg); PUSH32(esp, 64); PUSH32(esp, g_inibuf); PUSH32(esp, 0);
++    PUSH32(esp, g_res); PUSH32(esp, g_display);
++    RECOMP_ICALL(V_GetIni);
++    cfg_read = eax == 8 && !strcmp((const char *)hle_ptr(g_inibuf), "1280X720");
++    PUSH32(esp, g_cfg); PUSH32(esp, 64); PUSH32(esp, g_inibuf); PUSH32(esp, 0);
++    PUSH32(esp, g_quoted); PUSH32(esp, g_display);
++    RECOMP_ICALL(V_GetIni);
++    cfg_quoted = !strcmp((const char *)hle_ptr(g_inibuf), "a b");
++    /* GetPrivateProfileIntA("1P Controller", "Deadzone", 99, cfg) */
++    PUSH32(esp, g_cfg); PUSH32(esp, 99); PUSH32(esp, g_dz); PUSH32(esp, g_ctl);
++    RECOMP_ICALL(V_GetIniInt);
++    cfg_int = eax == 10;
++    /* the section's keys: "Deadzone\0Vibration\0\0" */
++    PUSH32(esp, g_cfg); PUSH32(esp, 64); PUSH32(esp, g_inibuf); PUSH32(esp, 0);
++    PUSH32(esp, 0); PUSH32(esp, g_ctl);
++    RECOMP_ICALL(V_GetIni);
++    cfg_keys = eax == 19 && !memcmp(hle_ptr(g_inibuf), "Deadzone\0Vibration\0\0", 20);
++    /* WritePrivateProfileStringA("Display", "Resolution", "1920X1080", cfg), read back */
++    PUSH32(esp, g_cfg); PUSH32(esp, g_wide); PUSH32(esp, g_res); PUSH32(esp, g_display);
++    RECOMP_ICALL(V_WriteIni);
++    PUSH32(esp, g_cfg); PUSH32(esp, 64); PUSH32(esp, g_inibuf); PUSH32(esp, 0);
++    PUSH32(esp, g_res); PUSH32(esp, g_display);
++    RECOMP_ICALL(V_GetIni);
++    cfg_write = !strcmp((const char *)hle_ptr(g_inibuf), "1920X1080");
++
+     eax = 0;
+ }
+ 
+@@ -87,6 +119,15 @@
+ 
+ int main(void) {
+     remove(g_ini_host);   /* the append-writer starts clean */
++    {
++        FILE *f = fopen(g_cfg_host, "w");
++        fputs("; settings\n\n[1P Controller]\nDeadzone = 10\nVibration = 70\n\n"
++              "[Display]\n  Resolution =  1280X720 \nQuoted = \"a b\"\n", f);
++        fclose(f);
++    }
++    g_cfg = hle_guest_strdup(g_cfg_host), g_display = hle_guest_strdup("display"), g_res = hle_guest_strdup("RESOLUTION");
++    g_dz = hle_guest_strdup("Deadzone"), g_ctl = hle_guest_strdup("1P Controller"), g_wide = hle_guest_strdup("1920X1080");
++    g_quoted = hle_guest_strdup("Quoted");
+     static const uint8_t payload[16] = { 1,2,3,4,5,6,7,8, 9,10,11,12,13,14,15,16 };
+     g_path = hle_guest_strdup("/tmp/win32hle_k32ext.dat"), g_ini = hle_guest_strdup(g_ini_host);
+     g_sec = hle_guest_strdup("video"), g_key = hle_guest_strdup("width"), g_val = hle_guest_strdup("1024");
+@@ -103,6 +144,7 @@
+     V_GFree    = hle_resolve("GlobalFree");
+     V_WriteIni = hle_resolve("WritePrivateProfileStringA");
+     V_GetIni   = hle_resolve("GetPrivateProfileStringA");
++    V_GetIniInt = hle_resolve("GetPrivateProfileIntA");
+     ok("all kernel32_ext shims resolve",
+        V_Create && V_Read && V_Write && V_Close && V_GAlloc && V_GLock && V_GFree && V_WriteIni && V_GetIni);
+ 
+@@ -113,6 +155,22 @@
+     ok("file write then read round-trips", mem_eq);
+     ok("GlobalAlloc/Lock write-through",    g_global_ptr);
+     ok(".ini write then read round-trips",  ini_ok);
++    ok(".ini: blanks around key and value",  cfg_read);
++    ok(".ini: a value's quotes removed",     cfg_quoted);
++    ok(".ini: GetPrivateProfileIntA",         cfg_int);
++    ok(".ini: a section's keys listed",       cfg_keys);
++    ok(".ini: a write read back",             cfg_write);
++    {
++        char line[256]; int n = 0, other = 0;
++        FILE *f = fopen(g_cfg_host, "r");
++        while (f && fgets(line, sizeof line, f)) {
++            n += strncasecmp(line + strspn(line, " "), "resolution", 10) == 0;
++            other += strstr(line, "Vibration = 70") != NULL;
++        }
++        if (f) fclose(f);
++        cfg_once = n == 1 && other == 1;
++    }
++    ok(".ini: a write replaces in place",     cfg_once);
+ 
+     /* A mod's overlay: its file read instead of the game's, the game's where
+      * it has none, writes into the overlay (the game's file copied first when

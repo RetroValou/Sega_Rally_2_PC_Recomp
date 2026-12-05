@@ -1,0 +1,13 @@
+pass warm loops=1
+pass check_v3 loops=1 hash=1 variant=3
+pass base_v0 loops=1
+pass base_v1 loops=1 variant=1
+pass base_v2 loops=1 variant=2
+pass base_v3 loops=1 variant=3
+pass cold_v0 loops=1 thrash_kb=256 thrash_every=8
+pass cold_v1 loops=1 thrash_kb=256 thrash_every=8 variant=1
+pass cold_v2 loops=1 thrash_kb=256 thrash_every=8 variant=2
+pass cold_v3 loops=1 thrash_kb=256 thrash_every=8 variant=3
+pass cold1024_v0 loops=1 thrash_kb=1024 thrash_every=16
+pass cold1024_v3 loops=1 thrash_kb=1024 thrash_every=16 variant=3
+pass base_v0b loops=1

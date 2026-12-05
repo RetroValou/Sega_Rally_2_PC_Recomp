@@ -1,0 +1,64 @@
+diff --git a/tools/lift/translator.py b/tools/lift/translator.py
+--- a/tools/lift/translator.py
++++ b/tools/lift/translator.py
+@@ -120,7 +120,7 @@
+ def generate_recomp_files(functions: dict, iat_map: dict, output_dir: str,
+                           split_size: int = 1000, func_names: dict = None, tail_call_starts: set = None,
+                           reloc_sites: set = None, reloc_symbol: str = None, image_base: int = 0,
+-                          computed_ret: bool = False):
++                          computed_ret: bool = False, patch_sites: set = None):
+     """
+     Generate recompiled C source files from discovered functions.
+ 
+@@ -157,7 +157,7 @@
+                         call_pop.add(tgt)
+     lifter = Lifter(iat_map=iat_map, func_names=func_names or {}, func_starts=starts,
+                     reloc_sites=reloc_sites, reloc_symbol=reloc_symbol, image_base=image_base,
+-                    call_pop=call_pop, computed_ret=computed_ret)
++                    call_pop=call_pop, computed_ret=computed_ret, patch_sites=patch_sites)
+ 
+     sorted_funcs = sorted(functions.values(), key=lambda f: f.address)
+     total = len(sorted_funcs)
+@@ -299,6 +299,10 @@
+     parser.add_argument('--tail-call-starts', action='append', default=[], metavar='FILE',
+                         help='Function entries (same formats as --seed-functions): a jump to one of '
+                              'them is lifted as a call of its body, not a goto into a copy; repeatable')
++    parser.add_argument('--patch-sites', action='append', default=[], metavar='FILE',
++                        help='addresses of imm32 fields the program (or its host) writes at run '
++                             'time: the instruction reads its immediate from memory there '
++                             '(one address per line, # comments)')
+     parser.add_argument('--seed-functions', action='append', default=[], metavar='FILE',
+                         help='Addresses that are functions whether or not the scans find them '
+                              '(JSON list as for disasm32, or one address per line); repeatable')
+@@ -344,11 +348,16 @@
+         sites = read_reloc_sites(args.pe_file, info) if args.reloc_symbol else set()
+         if args.reloc_symbol:
+             print(f"[*] {len(sites)} relocation sites, written relative to {args.reloc_symbol}")
++        psites = set()
++        for path in args.patch_sites:
++            psites |= read_seed_file(path)
++        if psites:
++            print(f"[*] {len(psites)} patch sites from {', '.join(args.patch_sites)}")
+         all_funcs = generate_recomp_files(
+             functions, iat_map, args.output,
+             split_size=args.split, tail_call_starts=tail,
+             reloc_sites=sites, reloc_symbol=args.reloc_symbol, image_base=info.image_base,
+-            computed_ret=args.computed_ret,
++            computed_ret=args.computed_ret, patch_sites=psites,
+         )
+ 
+         elapsed = time.time() - start_time
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -802,7 +802,9 @@
+         self._patched_imm = self._patched_disp = None
+         if site in self.patch_sites:
+             ph = int.from_bytes(bytes(insn.bytes[-4:]), 'little')
+-            expr = f"MEM32(0x{site:08X}u)"
++            # in a relocated module the field moves with it (--reloc-symbol)
++            expr = (f"MEM32({self.reloc_symbol} + 0x{(site - self.image_base) & 0xFFFFFFFF:X}u)"
++                    if self.reloc_symbol else f"MEM32(0x{site:08X}u)")
+             ops_ = insn.operands if insn.operands else []
+             if any(o.type == X86_OP_IMM and (o.imm & 0xFFFFFFFF) == ph for o in ops_):
+                 self._patched_imm = expr

@@ -1,0 +1,30 @@
+# CAR PROFILES demo of ST185 (BINDATA/CAR/ST185.REP): carousel position 2 with the
+# full-unlock save (study/test-saves.md; positions measured 2026-10-26,
+# docs/game/replays.md). Replay gate 3, CAR half.
+#!put games/Replays/SR2_SAVE_ALL.DAT SR2_SAVE.DAT
+clock lockstep
+count frame 0x4280a0
+count repread 0x483790
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1020 tap DOWN
+1040 tap DOWN
+1080 tap RETURN
+1300 tap RIGHT
+1380 tap RIGHT
+1500 shot pick
+1510 tap RETURN
+2500 shot d1000
+4500 shot d3000
+6500 shot d5000
+8500 shot end
+8510 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

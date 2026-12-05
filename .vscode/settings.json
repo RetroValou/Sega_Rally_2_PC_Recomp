@@ -1,0 +1,37 @@
+{
+    "git.autoRepositoryDetection": "subFolders",
+    "git.repositoryScanIgnoredFolders": [
+        "node_modules",
+        "extern"
+    ],
+    "files.watcherExclude": {
+        "**/extern/**": true,
+        "**/games/**": true,
+        "**/generated/**": true,
+        "**/extracted/**": true,
+        "**/traces/**": true,
+        "**/dumps/**": true,
+        "**/build/**": true
+    },
+    "search.exclude": {
+        "extern/**": true,
+        "games/**": true,
+        "generated/**": true,
+        "extracted/**": true,
+        "traces/**": true,
+        "dumps/**": true,
+        "build/**": true
+    },
+    "python.analysis.exclude": [
+        "extern/**",
+        "games/**",
+        "generated/**",
+        "extracted/**",
+        "traces/**",
+        "dumps/**",
+        "build/**"
+    ],
+    "search.followSymlinks": false,
+    "python.analysis.indexing": false,
+    "python.defaultInterpreterPath": "${workspaceFolder}/extern/venv/bin/python"
+}

@@ -1,0 +1,35 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 7d4040e..91ca241 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1004,14 +1004,22 @@ class Lifter:
+             self._flag_state = None
+ 
+         elif m == 'imul':
+-            if len(ops) == 2:
+-                a = self._fmt_read(ops[0])
+-                b = self._fmt_read(ops[1])
+-                lines.append(f"{self._fmt_write(ops[0], f'(uint32_t)((int32_t){a} * (int32_t){b})')}; {comment}")
+-            elif len(ops) == 3:
+-                b = self._fmt_read(ops[1])
+-                c = self._fmt_read(ops[2])
+-                lines.append(f"{self._fmt_write(ops[0], f'(uint32_t)((int32_t){b} * (int32_t){c})')}; {comment}")
++            if len(ops) in (2, 3):
++                # Two and three operands: the product truncated to the
++                # destination, and CF = OF = "the truncation lost something",
++                # as for the one-operand form (SF, ZF, AF, PF undefined). These
++                # forms used to leave the previous instruction's flags, so a
++                # `jo` after them read an unrelated overflow.
++                x = self._fmt_read(ops[0] if len(ops) == 2 else ops[1])
++                y = self._fmt_read(ops[1] if len(ops) == 2 else ops[2])
++                if ops[0].size == 2:
++                    lines.append(f"{{ int32_t _r = (int32_t)(int16_t)({x}) * (int16_t)({y}); {comment}")
++                    lines.append(f"  {self._fmt_write(ops[0], '(uint16_t)_r')}; uint32_t _ov = _r != (int16_t)_r;")
++                else:
++                    lines.append(f"{{ int64_t _r = (int64_t)(int32_t)({x}) * (int32_t)({y}); {comment}")
++                    lines.append(f"  {self._fmt_write(ops[0], '(uint32_t)_r')}; uint32_t _ov = _r != (int32_t)_r;")
++                lines.append("  _flag_k = FK_EFLAGS; _flag_a = _ov ? 0x801u : 0u; _flag_b = 0; _cf = _ov; }")
++                self._flag_state = None
+ 
+         elif m in ('div', 'idiv'):
+             if len(ops) == 1:

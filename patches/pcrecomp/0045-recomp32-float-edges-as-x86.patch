@@ -1,0 +1,69 @@
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1050,8 +1050,20 @@
+ static inline float sse_rcpf(float x) { return _mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(x))); }
+ static inline float sse_rsqrtf(float x) { return _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(x))); }
+ #else
+-static inline float sse_rcpf(float x) { return 1.0f / x; }
+-static inline float sse_rsqrtf(float x) { return 1.0f / sqrtf(x); }
++/* PCR-45: the instructions' edges kept: a denormal input is a zero to them
++ * (rcpss and rsqrtss give the infinity of its sign), and rcpss flushes a
++ * result that would be a denormal (|x| > 2^126) to a zero; a plain 1/x gives
++ * finite values there, and differently by host (ARM's flush-to-zero mode). */
++static inline float sse_rcpf(float x) {
++    const float a = fabsf(x);
++    if (a < 0x1p-126f) return copysignf(INFINITY, x);
++    if (a > 0x1p126f) return copysignf(0.0f, x);
++    return 1.0f / x;
++}
++static inline float sse_rsqrtf(float x) {
++    if (fabsf(x) < 0x1p-126f) return copysignf(INFINITY, x);
++    return 1.0f / sqrtf(x);
++}
+ #endif
+ 
+ /* float/double -> int32 as cvt(t)ss2si does: NaN or out of range gives the
+@@ -1191,11 +1203,30 @@
+     default: return trunc(v);
+     }
+ }
+-#define fp_to_int(v) fp_round_cw((v), _fpu_cw)
++/* PCR-45: a NaN, an infinity or a value out of the destination's range is
++ * stored by fist/fistp as the "integer indefinite" (0x8000, 0x80000000,
++ * 0x8000000000000000; IE masked). C's cast of such a value is undefined, and
++ * hosts differ: x86 gives the indefinite, ARM saturates and makes a NaN 0. So
++ * the range is tested here: fp_to_int's result is in int32's range (the
++ * indefinite's -2^31 otherwise), for the (int32_t) cast the lifter puts on it;
++ * fp_to_i16 for the word form. */
++static inline double fp_round_i32(double v, uint16_t cw) {
++    const double r = fp_round_cw(v, cw);
++    return (r > -2147483649.0 && r < 2147483648.0) ? r : -2147483648.0;
++}
++#define fp_to_int(v) fp_round_i32((v), _fpu_cw)
++static inline int16_t fp_to_i16_cw(double v, uint16_t cw) {
++    const double r = fp_round_cw(v, cw);
++    return (r > -32769.0 && r < 32768.0) ? (int16_t)r : (int16_t)0x8000;
++}
++#define fp_to_i16(v) fp_to_i16_cw((v), _fpu_cw)
+ 
+ /* fistp qword: the exact shadow while st0 is still the value fild loaded. */
+ static inline int64_t fp_st0_to_i64(double v0, int64_t shadow, uint16_t cw) {
+-    return (v0 == (double)shadow) ? shadow : (int64_t)fp_round_cw(v0, cw);
++    if (v0 == (double)shadow)
++        return shadow;
++    const double r = fp_round_cw(v0, cw);
++    return (r >= -9223372036854775808.0 && r < 9223372036854775808.0) ? (int64_t)r : INT64_MIN;
+ }
+ 
+ /* The 80-bit extended format, for `fld/fstp xword`. The model's stack is
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1758,7 +1758,7 @@
+                 addr = self._fmt_mem_addr(ops[0].mem)
+                 src = 'fp_pop()' if m == 'fistp' else '_st[0]'
+                 if ops[0].size == 2:
+-                    lines.append(f"MEM16({addr}) = (int16_t)fp_to_int({src}); {comment}")
++                    lines.append(f"MEM16({addr}) = (uint16_t)fp_to_i16({src}); {comment}")
+                 elif ops[0].size == 4:
+                     lines.append(f"MEM32({addr}) = (uint32_t)(int32_t)fp_to_int({src}); {comment}")
+                 else:

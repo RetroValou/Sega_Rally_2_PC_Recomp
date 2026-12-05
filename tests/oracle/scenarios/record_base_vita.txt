@@ -1,0 +1,9 @@
+# Base of a recorded scenario from the owner's console save (run.py --record NAME
+# tests/oracle/scenarios/record_base_vita.txt): the PS Vita's SR2_SAVE.DAT, championship
+# years 2 to 4 open (2026-11-15: the freeze audit's two colour writers, year 3's Riviera and
+# year 4's second race), put in the game folder before the run.
+#!put games/Replays/SR2_SAVE_vita.DAT SR2_SAVE.DAT
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../noise/car.txt
+include ../noise/exe_data.txt

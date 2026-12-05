@@ -1,0 +1,314 @@
+<title>SR2 Vita Pipeline</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: one reading column, wide figures in their own scroll boxes; a two-level page (simple, then detailed). */
+:root {
+  --bg: #f3f5f7; --panel: #ffffff; --fg: #18212b; --muted: #5b6875; --line: #d3dae1;
+  --c0: #c2410c; --c1: #1d6fb8; --c2: #2f8a57; --gpu: #7a4fb5; --sys: #8a95a1;
+  --c0-soft: #fbe9df; --c1-soft: #e2eef9; --c2-soft: #e3f3ea; --gpu-soft: #efe7f8; --sys-soft: #eceff2;
+  --warn: #9a6b00; --warn-soft: #fff4d6;
+  --display: "Barlow Condensed", "Arial Narrow", system-ui, sans-serif;
+  --body: "Barlow", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #11161c; --panel: #18202a; --fg: #e4e9ef; --muted: #9aa7b4; --line: #2c3845;
+  --c0: #f08a4b; --c1: #62a8e8; --c2: #5cc28a; --gpu: #b08ae6; --sys: #8c98a5;
+  --c0-soft: #3a2316; --c1-soft: #16283a; --c2-soft: #15302a; --gpu-soft: #2a2038; --sys-soft: #222b35;
+  --warn: #f2c14e; --warn-soft: #33290f; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #11161c; --panel: #18202a; --fg: #e4e9ef; --muted: #9aa7b4; --line: #2c3845;
+  --c0: #f08a4b; --c1: #62a8e8; --c2: #5cc28a; --gpu: #b08ae6; --sys: #8c98a5;
+  --c0-soft: #3a2316; --c1-soft: #16283a; --c2-soft: #15302a; --gpu-soft: #2a2038; --sys-soft: #222b35;
+  --warn: #f2c14e; --warn-soft: #33290f; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--fg); font: 16px/1.6 var(--body); }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 32px 64px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { font-family: var(--display); line-height: 1.1; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2rem, 5vw, 3rem); letter-spacing: .01em; }
+h2 { font-size: 1.75rem; margin-top: 8px; }
+h3 { font-size: 1.25rem; }
+p, li { max-width: 70ch; }
+.lede { color: var(--muted); font-size: 1.05rem; margin-top: 8px; }
+.eyebrow { font: 600 .75rem/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+section { display: grid; gap: 14px; margin-top: 44px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 18px; min-width: 0; }
+.fig { overflow-x: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.fig svg { display: block; min-width: 760px; width: 100%; height: auto; }
+.fig figcaption { color: var(--muted); font-size: .9rem; margin-top: 6px; }
+figure { margin: 0; }
+code, .mono { font-family: var(--mono); font-size: .86em; }
+.cores { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+.core { border-radius: 10px; padding: 14px 16px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.core h3 { display: flex; align-items: baseline; gap: 8px; }
+.core .tag { font: 600 .72rem/1 var(--mono); padding: 4px 6px; border-radius: 4px; color: var(--panel); }
+.core ul { margin: 8px 0 0; padding-left: 18px; }
+.k0 .tag { background: var(--c0); } .k1 .tag { background: var(--c1); } .k2 .tag { background: var(--c2); } .k3 .tag { background: var(--sys); } .kg .tag { background: var(--gpu); }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font: 600 .78rem/1.2 var(--mono); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+td.n { text-align: right; white-space: nowrap; }
+.tbl { overflow-x: auto; }
+.note { border-left: 3px solid var(--warn); background: var(--warn-soft); padding: 10px 14px; border-radius: 0 8px 8px 0; }
+ol.steps { padding-left: 22px; display: grid; gap: 8px; margin: 0; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; }
+details summary { cursor: pointer; font-family: var(--display); font-size: 1.2rem; }
+details[open] summary { margin-bottom: 8px; }
+summary:focus-visible, a:focus-visible { outline: 2px solid var(--c1); outline-offset: 2px; }
+.svg-t { font-family: var(--body); fill: var(--fg); }
+.svg-m { font-family: var(--mono); fill: var(--muted); }
+</style>
+
+<div class="wrap">
+  <p class="eyebrow">SEGA Rally 2 · recompilation statique · PS Vita · état du 13 novembre 2026</p>
+  <h1>Comment le jeu tourne sur PS Vita</h1>
+  <p class="lede">Le code x86 du jeu, recompilé en C puis en ARM, tourne sur le cœur 0 ; tout ce qui ne fait que dessiner part sur le cœur 1 ; le son, quelques travaux sans retour et les threads secondaires sur le cœur 2. Version simple d'abord, puis le détail et les chiffres.</p>
+
+  <section>
+    <p class="eyebrow">En bref</p>
+    <h2>Trois cœurs, trois rôles</h2>
+    <div class="cores">
+      <div class="core k0"><h3><span class="tag">CŒUR 0</span>Le jeu</h3>
+        <ul><li>La logique : un pas de simulation à 60 Hz, cadencé par la porte d'image réécrite en C (rattrapage lisse en release).</li><li>Le parcours de la scène qui appelle Direct3D.</li><li>64 routines « Game HLE » qui remplacent le code levé le plus chaud (builds rapides).</li><li>Enregistre les ordres de dessin, ne dessine pas.</li></ul></div>
+      <div class="core k1"><h3><span class="tag">CŒUR 1</span>Le rendu</h3>
+        <ul><li>Exécute la liste d'ordres de l'image précédente.</li><li>Convertit les sommets, compare le décor figé, regroupe les draws, convertit les textures.</li><li>Seul à parler à vitaGL, donc au GPU.</li><li>Aucun code du jeu : tout y est natif.</li></ul></div>
+      <div class="core k2"><h3><span class="tag">CŒUR 2</span>Le reste</h3>
+        <ul><li>Le mixeur audio vers la sortie son.</li><li>Les verdicts de visibilité de la liste de décor, une image en avance (<code>vis_defer</code>).</li><li>L'écriture de sr2.log ; les threads du jeu et de vitaGL.</li></ul></div>
+      <div class="core kg"><h3><span class="tag">GPU</span>L'image</h3>
+        <ul><li>Applique la matrice du draw et l'éclairage par sommet (<code>light_shader=1</code>).</li><li>Dessine en 960x544 (16:9) ou 724x544 (4:3) ; MSAA 4x dans le build amélioré.</li></ul></div>
+    </div>
+  </section>
+
+  <section>
+    <p class="eyebrow">Schéma</p>
+    <h2>Qui fait quoi, et ce qui circule</h2>
+    <figure class="fig">
+      <svg viewBox="0 0 980 470" role="img" aria-label="Schéma des cœurs : le jeu sur le cœur 0 enregistre une liste d'ordres, le cœur 1 l'exécute vers vitaGL et le GPU, le cœur 2 fait le son, la visibilité différée et le journal">
+        <defs>
+          <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="var(--muted)"/></marker>
+        </defs>
+        <rect x="10" y="20" width="300" height="300" rx="10" fill="var(--c0-soft)" stroke="var(--c0)"/>
+        <text x="26" y="46" class="svg-t" font-weight="700" font-size="17">Cœur 0 · thread du jeu</text>
+        <rect x="26" y="62" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="38" y="81" class="svg-t" font-size="13">Porte d'image (C) + pas 0x470fd0</text>
+        <text x="38" y="98" class="svg-m" font-size="11">physique, IA, entrées · 60 Hz · ≈ 3,4 ms</text>
+        <rect x="26" y="116" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="38" y="135" class="svg-t" font-size="13">Parcours de la scène (exe, MGameGL)</text>
+        <text x="38" y="152" class="svg-m" font-size="11">culling, parcours, modèles · surtout HLE</text>
+        <rect x="26" y="170" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="38" y="189" class="svg-t" font-size="13">src/dx6 : Direct3D 6 refait</text>
+        <text x="38" y="206" class="svg-m" font-size="11">d3d_draw : états + sommets, décor figé</text>
+        <rect x="26" y="224" width="268" height="80" rx="6" fill="var(--panel)" stroke="var(--c0)" stroke-dasharray="4 3"/>
+        <text x="38" y="244" class="svg-t" font-size="13" font-weight="600">Liste d'ordres (image N)</text>
+        <text x="38" y="262" class="svg-m" font-size="11">draws, textures brutes, lumières,</text>
+        <text x="38" y="278" class="svg-m" font-size="11">images .bg ; le décor inchangé</text>
+        <text x="38" y="294" class="svg-m" font-size="11">n'est pas recopié (freeze)</text>
+        <line x1="310" y1="264" x2="372" y2="264" stroke="var(--muted)" stroke-width="2" marker-end="url(#ar)"/>
+        <text x="314" y="254" class="svg-m" font-size="11">Present :</text>
+        <text x="314" y="284" class="svg-m" font-size="11">liste donnée</text>
+        <rect x="376" y="20" width="300" height="300" rx="10" fill="var(--c1-soft)" stroke="var(--c1)"/>
+        <text x="392" y="46" class="svg-t" font-weight="700" font-size="17">Cœur 1 · thread de rendu</text>
+        <rect x="392" y="62" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="81" class="svg-t" font-size="13">Exécute la liste de l'image N</text>
+        <text x="404" y="98" class="svg-m" font-size="11">pendant que le jeu calcule N+1</text>
+        <rect x="392" y="116" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="135" class="svg-t" font-size="13">Décor figé comparé (fz, NEON)</text>
+        <text x="404" y="152" class="svg-m" font-size="11">gardé converti, en buffers GPU si ≥ 256 s.</text>
+        <rect x="392" y="170" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="189" class="svg-t" font-size="13">Sommets convertis, draws regroupés</text>
+        <text x="404" y="206" class="svg-m" font-size="11">tableaux clients (copiés par vitaGL)</text>
+        <rect x="392" y="224" width="268" height="44" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="243" class="svg-t" font-size="13">Tri par texture · 1 shader par cas</text>
+        <text x="404" y="260" class="svg-m" font-size="11">textures 16 bits → RGBA ici</text>
+        <rect x="392" y="276" width="268" height="32" rx="6" fill="var(--panel)" stroke="var(--line)"/>
+        <text x="404" y="297" class="svg-t" font-size="13">vitaGL → GXM (seul thread GL)</text>
+        <line x1="676" y1="292" x2="738" y2="292" stroke="var(--muted)" stroke-width="2" marker-end="url(#ar)"/>
+        <rect x="742" y="20" width="228" height="300" rx="10" fill="var(--gpu-soft)" stroke="var(--gpu)"/>
+        <text x="758" y="46" class="svg-t" font-weight="700" font-size="17">GPU (SGX543)</text>
+        <text x="758" y="76" class="svg-t" font-size="13">Vertex shader</text>
+        <text x="758" y="93" class="svg-m" font-size="11">matrice du draw, éclairage</text>
+        <text x="758" y="126" class="svg-t" font-size="13">Fragments → écran</text>
+        <text x="758" y="143" class="svg-m" font-size="11">960x544 / 724x544</text>
+        <text x="758" y="176" class="svg-t" font-size="13">Swap</text>
+        <text x="758" y="193" class="svg-m" font-size="11">vsync : release oui,</text>
+        <text x="758" y="210" class="svg-m" font-size="11">diagnostics non</text>
+        <text x="758" y="280" class="svg-m" font-size="11">attente GPU mesurée :</text>
+        <text x="758" y="296" class="svg-m" font-size="11">0,03 ms/image (run44)</text>
+        <rect x="10" y="346" width="490" height="110" rx="10" fill="var(--c2-soft)" stroke="var(--c2)"/>
+        <text x="26" y="372" class="svg-t" font-weight="700" font-size="17">Cœur 2 · son et travaux sans retour</text>
+        <text x="26" y="396" class="svg-t" font-size="13">Mixeur de src/dx6/dsound.c → port BGM 44,1 kHz</text>
+        <text x="26" y="416" class="svg-m" font-size="11">verdicts de visibilité une image en avance (vis_defer) · sr2.log</text>
+        <text x="26" y="440" class="svg-t" font-size="13">Threads Win32 du jeu, threads de vitaGL</text>
+        <rect x="520" y="346" width="450" height="110" rx="10" fill="var(--sys-soft)" stroke="var(--sys)"/>
+        <text x="536" y="372" class="svg-t" font-weight="700" font-size="17">Cœur 3 · système</text>
+        <text x="536" y="396" class="svg-t" font-size="13">Réservé au système de la console.</text>
+        <text x="536" y="418" class="svg-m" font-size="11">Entrées : la manette est lue par le jeu (cœur 0)</text>
+        <text x="536" y="436" class="svg-m" font-size="11">au moment de son pas, via DirectInput / XInput refaits.</text>
+      </svg>
+      <figcaption>Le cœur 0 ne touche jamais le GPU : il enregistre, le cœur 1 exécute une image plus tard. Le code du jeu (levé ou HLE) ne tourne que sur le cœur 0.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <p class="eyebrow">Latence</p>
+    <h2>D'une pression de bouton à l'écran</h2>
+    <figure class="fig">
+      <svg viewBox="0 0 980 250" role="img" aria-label="Chronologie sur trois images : le jeu calcule l'image N, le cœur 1 l'exécute pendant N+1, le GPU la dessine puis l'affiche">
+        <text x="10" y="24" class="svg-m" font-size="12">temps →   (une image ≈ 11,5 ms de travail en course, run39 ; cadencée à 16,7 ms)</text>
+        <g font-size="12">
+          <text x="10" y="70" class="svg-t" font-weight="600">Cœur 0</text>
+          <text x="10" y="120" class="svg-t" font-weight="600">Cœur 1</text>
+          <text x="10" y="170" class="svg-t" font-weight="600">GPU</text>
+          <text x="10" y="220" class="svg-t" font-weight="600">Écran</text>
+        </g>
+        <g stroke="var(--line)"><line x1="90" y1="40" x2="90" y2="235"/><line x1="380" y1="40" x2="380" y2="235"/><line x1="670" y1="40" x2="670" y2="235"/><line x1="960" y1="40" x2="960" y2="235"/></g>
+        <text x="96" y="52" class="svg-m" font-size="11">image N</text><text x="386" y="52" class="svg-m" font-size="11">image N+1</text><text x="676" y="52" class="svg-m" font-size="11">image N+2</text>
+        <rect x="92" y="56" width="286" height="26" rx="4" fill="var(--c0)"/><text x="100" y="74" font-size="12" fill="var(--panel)" font-family="var(--body)">manette lue · pas N · ordres de N</text>
+        <rect x="382" y="56" width="286" height="26" rx="4" fill="var(--c0-soft)" stroke="var(--c0)"/><text x="390" y="74" class="svg-t" font-size="12">pas N+1</text>
+        <rect x="672" y="56" width="286" height="26" rx="4" fill="var(--c0-soft)" stroke="var(--c0)"/><text x="680" y="74" class="svg-t" font-size="12">pas N+2</text>
+        <rect x="382" y="106" width="200" height="26" rx="4" fill="var(--c1)"/><text x="390" y="124" font-size="12" fill="var(--panel)" font-family="var(--body)">exécute la liste N</text>
+        <rect x="520" y="156" width="150" height="26" rx="4" fill="var(--gpu)"/><text x="528" y="174" font-size="12" fill="var(--panel)" font-family="var(--body)">dessine N</text>
+        <rect x="672" y="206" width="286" height="26" rx="4" fill="var(--sys-soft)" stroke="var(--sys)"/><text x="680" y="224" class="svg-t" font-size="12">image N visible (au vblank)</text>
+        <line x1="378" y1="94" x2="382" y2="104" stroke="var(--muted)"/>
+      </svg>
+      <figcaption>Estimation par lecture du code : 2 à 3 images entre la lecture de la manette et l'affichage (≈ 35 à 50 ms à 60 Hz). Non mesuré sur la console.</figcaption>
+    </figure>
+  </section>
+
+  <section>
+    <p class="eyebrow">En détail</p>
+    <h2>Le fonctionnement complet</h2>
+
+    <details open><summary>1. La logique du jeu (cœur 0)</summary>
+      <p>Le jeu original est l'exécutable PC patché (sr2-patcher 0.9.1) plus ses DLL Musashi. Tout son code x86 (20 050 fonctions) a été levé en C par pcrecomp, puis compilé pour l'ARM Cortex-A9. Il s'exécute sur un seul thread, épinglé au cœur 0, parce qu'il est séquentiel : le couper changerait le jeu. Le générateur aléatoire (état <code>0x4cdc20</code>) est partagé par la logique et les effets : tout ce qui le tire reste sur le cœur 0, dans le même ordre.</p>
+      <p>La porte d'image <code>0x4287f0</code>, réécrite en C (flag <code>SR2_GATE</code>, dans tous les builds), appelle le pas de simulation <code>0x470fd0</code> à 60 Hz. Quand une image est en retard, le jeu d'origine ajoute un pas sans dessin puis attend la fin de la 1/60 s suivante : une image de 17 ms restait affichée 33 ms (les « 30 fps »). Le <strong>rattrapage lisse</strong> (<code>catchup=2</code>, défaut de la release) garde les fins d'image sur la ligne des 60 Hz : un retard de moins d'un pas est reporté et rattrapé par les images suivantes, un pas n'est sauté que si un pas entier est perdu. Les applis de mesure (diagnostics, bench, hot probe) n'ont pas de rattrapage (<code>catchup=0</code>) ; le bench tourne en « lockstep » (un pas par image, sans horloge) avec le rythme du jeu, pour que deux versions se comparent pas à pas.</p>
+      <p>Les appels système Windows sont refaits par win32hle ; DirectDraw, Direct3D, DirectInput, XInput et DirectSound par <code>src/dx6</code>. 64 routines très chaudes (sur 80 permises) tournent en C natif dans les builds rapides : chacune laisse la machine exactement comme le code levé, vérifié appel par appel sur PC (<code>GAMEHLE=check</code>), puis par les traces et la gate 1.</p>
+    </details>
+
+    <details open><summary>2. Le parcours d'un draw, étape par étape</summary>
+      <ol class="steps">
+        <li><strong>Cœur 0</strong> · le jeu appelle <code>DrawPrimitive</code> (souvent par le crochet du patcher <code>0x10005170</code>). <code>d3d_draw</code> photographie les états, les matrices et les lumières, puis copie sommets et indices dans la liste d'ordres — sauf pour le décor « figé » (freeze) : un mesh déjà vu est donné par sa copie gardée, sans recopie.</li>
+        <li><strong>Cœur 1</strong> · à l'image suivante, le thread de rendu compare chaque mesh figé aux octets du jeu (<code>fz</code>, NEON) ; inchangé, il le dessine depuis sa conversion gardée, et depuis un buffer GPU s'il a au moins 256 sommets (<code>static_vbo</code>, <code>static_min=256</code>). Les autres sommets sont convertis au format de la plateforme.</li>
+        <li><strong>Cœur 1</strong> · <code>platform/gl</code> garde les draws opaques pour les trier par texture, regroupe ceux d'un même état (<code>merge_draws</code>), choisit le programme GPU fait pour ce cas, ne renvoie que les états et les tableaux de lumières qui changent. vitaGL recopie les tableaux clients dans sa mémoire GPU.</li>
+        <li><strong>GPU</strong> · le vertex shader applique la matrice du draw (monde × vue × projection × viewport, pliés en une) et l'éclairage par sommet du jeu (<code>light_shader=1</code>) ; le fragment shader fait la texture, le mélange, le spéculaire et le brouillard, directement dans l'écran (ou par une cible en MSAA).</li>
+        <li><strong>GPU</strong> · au Present du jeu, swap ; en release il attend le vblank (vsync), pas dans les applis de mesure.</li>
+      </ol>
+    </details>
+
+    <details><summary>3. Textures, 2D et écrans fixes</summary>
+      <p><strong>Textures</strong> : le jeu les remplit par Lock/Unlock en 16 bits (1555, 4444). Le cœur 0 en copie les lignes brutes dans la liste ; le cœur 1 les convertit en RGBA 8 bits et les envoie au GPU.</p>
+      <p><strong>2D</strong> (menus, HUD, texte) : des quads déjà transformés en pixels 640x480, mis à l'échelle de l'écran par le patch widescreen du patcher, puis dessinés comme le reste.</p>
+      <p><strong>Écrans <code>.bg</code></strong> (titre, chargements, cartes de course) : sur PC, le patcher compose l'image au processeur à chaque image puis l'étire par un Blt. Les builds rapides donnent l'image à <code>src/dx6</code>, qui en fait une texture une fois puis un seul quad.</p>
+    </details>
+
+    <details><summary>4. Le son et les travaux du cœur 2</summary>
+      <p>Le jeu joue ses effets et la musique du patcher par DirectSound. <code>dsound.c</code> les mixe en logiciel ; un thread du cœur 2 appelle ce mixeur par blocs de 512 échantillons (11,6 ms) vers un port BGM à 44 100 Hz. Le cœur 2 calcule aussi, une image en avance, les verdicts de visibilité de la liste de décor (<code>vis_defer</code> : la logique ne les lit pas) et écrit sr2.log. Rien de tout ça ne touche à l'état du jeu.</p>
+    </details>
+
+    <details><summary>5. La latence en détail</summary>
+      <p>La manette est lue par le jeu pendant son pas (cœur 0, image N). Les ordres de N sont donnés au cœur 1 au Present ; le cœur 1 les exécute pendant que le jeu calcule N+1, puis le GPU dessine et l'image part au vblank suivant. D'où 2 à 3 images entre la manette et l'écran. Quand le cœur 1 n'a pas fini l'image précédente, le jeu attend : 0,04 ms par image en moyenne (run42), le cœur 1 ne limite plus la course dans le bench. Les réveils entre threads passent par des sémaphores du noyau.</p>
+    </details>
+  </section>
+
+  <section>
+    <p class="eyebrow">Chiffres</p>
+    <h2>Ce qui est mesuré</h2>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Mesure (bench champ10_1, lockstep, appli diagnostics)</th><th>Valeur</th><th>Source</th></tr></thead>
+        <tbody>
+          <tr><td>Course, ms par image, moyenne (images &lt; 100 ms)</td><td class="n">11,54 ms</td><td>run39, 13 nov.</td></tr>
+          <tr><td>Images au-dessus de 16,67 ms</td><td class="n">6,4 %</td><td>run39</td></tr>
+          <tr><td>Images au-dessus de 20 ms</td><td class="n">0,53 %</td><td>run39</td></tr>
+          <tr><td>Un pas de simulation (= ce que coûte un pas de rattrapage)</td><td class="n">≈ 3,4 ms</td><td>run41 (hot probe)</td></tr>
+          <tr><td>Attente du cœur 0 pour le cœur 1</td><td class="n">0,04 ms</td><td>run42</td></tr>
+          <tr><td>Traitement des draws par vitaGL (cœur 1)</td><td class="n">1,75 ms / image</td><td>run44 (profil vitaGL)</td></tr>
+          <tr><td>GPU attendu</td><td class="n">0,03 ms / image</td><td>run44</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Le rattrapage lisse, les routines 0x424e90 et 0x453d20 (13 nov.) n'ont pas encore tourné sur la console. Les options se changent dans <code>ux0:data/sr2/port/options.txt</code> (une ligne <code>nom=valeur</code>), par exemple <code>catchup</code>, <code>vsync</code>, <code>sound</code>, <code>freeze</code>, <code>vis_defer</code>, <code>light_shader</code>.</p>
+  </section>
+
+  <section>
+    <p class="eyebrow">Occupation</p>
+    <h2>Le temps de chaque cœur, et ce qui n'est pas du code levé</h2>
+    <p>Cœur 0, temps <strong>propre</strong> moyen par image en course (sans ses appelés levés), mesuré par le hot probe de la console (run41, champ10_1, 23 599 images). Le hot probe alourdit surtout les petites fonctions levées : ces temps sont un peu plus grands que dans la release, et l'attente de l'horloge du bench (lockstep) est retirée. « HLE » : routine native (ce qu'elle appelle en code natif, comme <code>d3d_draw</code>, compte avec elle) ; « levé » : code x86 recompilé.</p>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Cœur 0, par image</th><th>Temps propre</th><th>Part</th></tr></thead>
+        <tbody>
+          <tr><td>Total (horloge du bench retirée)</td><td class="n">9,35 ms</td><td class="n">100 %</td></tr>
+          <tr><td><strong>Non levé</strong> : routines HLE et le code natif qu'elles appellent (dont <code>d3d_draw</code>)</td><td class="n">4,88 ms</td><td class="n">52 %</td></tr>
+          <tr><td><strong>Levé</strong> : le reste du code du jeu, réparti sur des centaines de fonctions</td><td class="n">4,46 ms</td><td class="n">48 %</td></tr>
+          <tr><td>dont sous le pas de simulation seulement (la logique)</td><td class="n">1,93 ms</td><td class="n">21 %</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Fonction (cœur 0)</th><th>Rôle</th><th>Type</th><th>Côté</th><th>Propre</th><th>Avec appelés</th></tr></thead>
+        <tbody>
+          <tr><td><code>MGameD3D 0x10005170</code></td><td>crochet de draw du patcher + notre <code>d3d_draw</code></td><td>HLE</td><td>dessin</td><td class="n">1 341 µs</td><td class="n">1 393 µs</td></tr>
+          <tr><td><code>exe 0x452570</code></td><td>liste de décor (visibilité, quads)</td><td>HLE</td><td>dessin</td><td class="n">513 µs</td><td class="n">530 µs</td></tr>
+          <tr><td><code>MGameGL 0x1000db40</code></td><td>dessin d'un modèle (mesh_draw)</td><td>HLE</td><td>dessin</td><td class="n">390 µs</td><td class="n">1 869 µs</td></tr>
+          <tr><td><code>exe 0x479040</code></td><td>contact au sol (terrain)</td><td>HLE</td><td>logique</td><td class="n">231 µs</td><td class="n">434 µs</td></tr>
+          <tr><td><code>exe 0x454500</code></td><td>passe de grille</td><td>HLE</td><td>dessin</td><td class="n">157 µs</td><td class="n">160 µs</td></tr>
+          <tr><td><code>exe 0x45d4a0</code></td><td>modèles proches d'un point</td><td>HLE</td><td>dessin</td><td class="n">139 µs</td><td class="n">194 µs</td></tr>
+          <tr><td><code>exe 0x47c050</code></td><td>nœuds de la scène</td><td>HLE</td><td>dessin</td><td class="n">132 µs</td><td class="n">139 µs</td></tr>
+          <tr><td><code>exe 0x427940</code></td><td>boucle de l'image, appelante de 0x4280a0 🔶</td><td>levé</td><td>image</td><td class="n">120 µs</td><td class="n">—</td></tr>
+          <tr><td><code>MGameGL 0x1000cf30</code></td><td>éclairage des faces</td><td>HLE</td><td>dessin</td><td class="n">113 µs</td><td class="n">113 µs</td></tr>
+          <tr><td><code>MGInput 0x10008630</code></td><td>mise à jour des actions de la manette</td><td>HLE</td><td>entrées</td><td class="n">107 µs</td><td class="n">208 µs</td></tr>
+          <tr><td><code>MGameD3D 0x10005120</code></td><td>chemin 2D du patcher</td><td>levé</td><td>dessin</td><td class="n">102 µs</td><td class="n">270 µs</td></tr>
+          <tr><td><code>exe 0x46cfc0</code></td><td>objets de la scène</td><td>HLE</td><td>dessin</td><td class="n">100 µs</td><td class="n">988 µs</td></tr>
+          <tr><td><code>exe 0x45e2f0</code></td><td>culling et dessin d'un objet</td><td>HLE</td><td>dessin</td><td class="n">91 µs</td><td class="n">399 µs</td></tr>
+          <tr><td><code>MGInput 0x10007106</code></td><td>boucle d'appels des périphériques d'entrée 🔶</td><td>levé</td><td>entrées</td><td class="n">89 µs</td><td class="n">297 µs</td></tr>
+          <tr><td><code>exe 0x4547b0</code></td><td>seconde passe de grille</td><td>HLE</td><td>logique</td><td class="n">85 µs</td><td class="n">90 µs</td></tr>
+          <tr><td><code>exe 0x47b610</code></td><td>seconde passe de la scène</td><td>HLE</td><td>dessin</td><td class="n">83 µs</td><td class="n">670 µs</td></tr>
+          <tr><td><code>exe 0x4810b0</code></td><td>fondu des couleurs d'un objet</td><td>HLE</td><td>dessin</td><td class="n">81 µs</td><td class="n">97 µs</td></tr>
+          <tr><td><code>exe 0x453d20</code></td><td>particules qui tombent, 2 tirages aléatoires chacune (neige, pluie 🔶)</td><td>HLE (13 nov.)</td><td>logique</td><td class="n">81 µs*</td><td class="n">243 µs*</td></tr>
+          <tr><td><code>exe 0x47af90</code></td><td>boucle d'appels virtuels sur une liste d'objets</td><td>levé</td><td>logique</td><td class="n">77 µs</td><td class="n">260 µs</td></tr>
+          <tr><td><code>MGameD3D 0x10003f90</code></td><td>(non lu)</td><td>levé</td><td>logique</td><td class="n">73 µs</td><td class="n">126 µs</td></tr>
+          <tr><td><code>exe 0x477600</code></td><td>point contre des contours</td><td>HLE</td><td>logique</td><td class="n">72 µs</td><td class="n">72 µs</td></tr>
+          <tr><td><code>exe 0x449db0</code></td><td>mise à jour d'un objet dans le pas, tire l'aléatoire</td><td>levé</td><td>logique</td><td class="n">71 µs</td><td class="n">195 µs</td></tr>
+          <tr><td><code>exe 0x4036e0</code></td><td>dynamique de la voiture</td><td>levé</td><td>logique</td><td class="n">70 µs</td><td class="n">303 µs</td></tr>
+          <tr><td><code>exe 0x424e90</code></td><td>particules de la traînée (aléatoire)</td><td>HLE (13 nov.)</td><td>logique</td><td class="n">48 µs*</td><td class="n">72 µs*</td></tr>
+          <tr><td><code>exe 0x404120</code></td><td>logique d'une voiture, tire l'aléatoire 🔶</td><td>levé</td><td>logique</td><td class="n">37 µs</td><td class="n">49 µs</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">* Mesurées encore levées dans run41 ; leurs routines natives prennent 2 à 4 fois moins de temps sur PC. Au-delà de ce tableau : 73 fonctions de 15 à 40 µs, 138 de 5 à 15 µs, et le reste en dessous (1 645 fonctions vues). 🔶 : rôle déduit des voisins ou des appelants, pas lu.</p>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Cœur 1 (100 % natif : aucun code du jeu)</th><th>Part de son travail</th></tr></thead>
+        <tbody>
+          <tr><td>Dessin (états, tableaux, appels vitaGL)</td><td class="n">35 %</td></tr>
+          <tr><td>Comparaison du décor figé (fz)</td><td class="n">20 %</td></tr>
+          <tr><td>Conversion des sommets et matrices (xform)</td><td class="n">14 %</td></tr>
+          <tr><td>vitaGL et le reste</td><td class="n">19 %</td></tr>
+          <tr><td>Éclairage, production, génération, copie vers l'écran</td><td class="n">12 %</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="note">Cœur 1 : run27 (champ10_1), 8,7 ms de travail par fenêtre en moyenne, avant les gains des runs 28 à 36 (buffers GPU du décor, tas de vitaGL : −0,5 à −0,9 ms). Le cœur 2 n'a pas de mesure par fonction ; le son et la visibilité différée y tiennent largement.</p>
+  </section>
+
+  <section>
+    <p class="eyebrow">Copies de données</p>
+    <h2>Le chemin d'un sommet</h2>
+    <div class="panel tbl">
+      <table>
+        <thead><tr><th>Étape</th><th>Décor figé (inchangé)</th><th>Autres draws</th></tr></thead>
+        <tbody>
+          <tr><td>Jeu → liste d'ordres (cœur 0)</td><td>aucune copie : la copie gardée</td><td>copie</td></tr>
+          <tr><td>Contrôle (cœur 1)</td><td>comparaison aux octets du jeu (fz)</td><td>—</td></tr>
+          <tr><td>→ format de la plateforme (cœur 1)</td><td>conversion gardée d'une image à l'autre</td><td>conversion</td></tr>
+          <tr><td>→ mémoire GPU</td><td>buffer GPU envoyé une fois (≥ 256 sommets), sinon copie par vitaGL</td><td>copie par vitaGL</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>

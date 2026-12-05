@@ -1,0 +1,12 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1000,7 +1000,7 @@ class Lifter:
+                 # method dereferencing address 8. Unlike the cmp/sbb case
+                 # below, NEG's carry is unambiguous and purely local.
+                 lines.append(f"_cf = ({a}) != 0;")
+-                lines.append(f"{self._fmt_write(ops[0], f'(uint32_t)(-(int32_t){a})')}; {comment}")
++                lines.append(f"{self._fmt_write(ops[0], f'(0u - (uint32_t){a})')}; {comment}")
+                 self._flag_state = ('sub', "_flag_a, _flag_b")
+ 
+         elif m == 'not':

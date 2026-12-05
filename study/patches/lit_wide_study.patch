@@ -1,0 +1,192 @@
+diff --git a/platform/gl/gfx_gl.c b/platform/gl/gfx_gl.c
+index a01ca0a..f370e47 100644
+--- a/platform/gl/gfx_gl.c
++++ b/platform/gl/gfx_gl.c
+@@ -844,7 +844,7 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
+      * is_packed) and reads every attribute at its distance from the first, cut to 16 bits:
+      * normals in an array of their own were read from the wrong place (wrong colours on the
+      * cars and the crowd). Its stride holds even when L was dropped above. */
+-    const GLsizei vs = s->light ? (GLsizei)sizeof(hal_lit_vertex) : (GLsizei)sizeof *v;
++    const GLsizei vs = HAL_WIDE(s) ? (GLsizei)sizeof(hal_lit_vertex) : (GLsizei)sizeof *v;
+ #ifdef SR2_FAST_INACCURACY
+     if (draw_vb) {                              /* a static draw: from its GPU buffers, nothing copied (static.c) */
+ #define OFF(f) ((const void *)offsetof(hal_vertex, f))
+@@ -921,7 +921,7 @@ static void draw_guard(const char *where, const hal_draw_state *s, int prim, con
+     static unsigned said;
+     if (!guard_on() || !v || said >= 300)
+         return;
+-    const size_t stride = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
++    const size_t stride = HAL_WIDE(s) ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
+     const float lim = s->xform == 2 ? 1e5f : 1e6f;
+     const char *why = NULL;
+     int at = -1;
+diff --git a/platform/gl/gfx_gl/batch.c b/platform/gl/gfx_gl/batch.c
+index e80ad5b..5004582 100644
+--- a/platform/gl/gfx_gl/batch.c
++++ b/platform/gl/gfx_gl/batch.c
+@@ -79,7 +79,7 @@ static int same_state(const hal_draw_state *a, const hal_draw_state *b)
+            a->fog_end == b->fog_end && a->vp_x == b->vp_x && a->vp_y == b->vp_y && a->vp_w == b->vp_w &&
+            a->vp_h == b->vp_h && a->z_min == b->z_min && a->z_max == b->z_max && a->xform == b->xform &&
+            !memcmp(a->xr, b->xr, sizeof a->xr) && !memcmp(a->xfog, b->xfog, sizeof a->xfog) &&
+-           !memcmp(a->xtl, b->xtl, sizeof a->xtl) && !a->light && !b->light && a->fade == b->fade &&
++           !memcmp(a->xtl, b->xtl, sizeof a->xtl) && !HAL_WIDE(a) && !HAL_WIDE(b) && a->fade == b->fade &&
+            (!a->fade || a->fade_t == b->fade_t);
+ }
+ 
+@@ -216,7 +216,7 @@ static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex
+     draw_guard("in", s, prim, v, nv, idx, ni);
+ #ifdef SR2_WORK
+     {
+-        const size_t nb = (size_t)(nv > 0 ? nv : 0) * (s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex));
++        const size_t nb = (size_t)(nv > 0 ? nv : 0) * (HAL_WIDE(s) ? sizeof(hal_lit_vertex) : sizeof(hal_vertex));
+         WORK_R_ADD(sr2_draw_src & 1u ? WR_CL_IN_KEPT : sr2_draw_src & 4u ? WR_CL_IN_FZ : sr2_draw_src & 2u ? WR_CL_IN_GEN : WR_CL_IN_OTHER, nb);
+         if (s->light)
+             WORK_R_ADD(WR_CL_IN_LITGPU, nb);
+@@ -231,7 +231,7 @@ static void gfxgl_draw_body(const hal_draw_state *s, int prim, const hal_vertex
+      * hal_light, its vertices 48 bytes) is drawn at once, the held run left as it is: a
+      * reordering of opaque draws, as the sort's (holding them too, 2026-11-12, gained nothing
+      * on the console: run26) */
+-    if (s->light && sortable(s) && nv > 0) {
++    if (HAL_WIDE(s) && sortable(s) && nv > 0) {    /* (and an unlit one in that layout: lit_wide) */
+         draw_now(s, prim, v, nv, idx, ni);
+         return;
+     }
+diff --git a/platform/gl/gfx_gl/static.c b/platform/gl/gfx_gl/static.c
+index ae0ea5d..0a78d67 100644
+--- a/platform/gl/gfx_gl/static.c
++++ b/platform/gl/gfx_gl/static.c
+@@ -276,7 +276,7 @@ static int arena_on(void)
+ /* id's mesh (version ver) held from the arena: 1, else 0 (drawn as usual) */
+ static int arena_draw(const hal_draw_state *s, int id, uint32_t ver, const hal_vertex *v, int nv, const uint16_t *idx, int ni)
+ {
+-    if (!arena_on() || s->light || !sortable(s) || (uint32_t)nv > AR_V)
++    if (!arena_on() || HAL_WIDE(s) || !sortable(s) || (uint32_t)nv > AR_V)
+         return 0;
+     if (!ar_slot && !(ar_slot = calloc(stat_max, sizeof *ar_slot)))
+         return 0;
+@@ -420,7 +420,7 @@ void gfxgl_static_reset(void)
+ /* a static draw held or drawn as gfxgl_draw would */
+ static void static_draw(const hal_draw_state *s, int prim, GLuint vb, GLuint ib, int nv, int ni)
+ {
+-    if (s->light || !sortable(s)) {             /* as gfxgl_draw: a lit opaque one at once, the rest after the run */
++    if (HAL_WIDE(s) || !sortable(s)) {          /* as gfxgl_draw: a lit opaque one at once, the rest after the run */
+         if (!sortable(s))
+             flush_held();
+         draw_vb = vb, draw_ib = ib;
+@@ -467,12 +467,12 @@ static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uin
+     }
+     if (sr2_gfx_course && prim == HAL_TRIANGLES && arena_draw(s, id, ver, v, nv, idx, ni))
+         return 1;
+-    const size_t st_nb = (size_t)nv * (s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex));
++    const size_t st_nb = (size_t)nv * (HAL_WIDE(s) ? sizeof(hal_lit_vertex) : sizeof(hal_vertex));
+     (void)st_nb;                                /* bench.csv r_st_* only (work.h) */
+     /* a mesh lit by the GPU is never merged (same_state): static_min, kept for the merges, need not
+      * apply to it (static_min_lit; the small lit meshes were ~52 KB a frame of client arrays, PC
+      * champ10_1 enhanced, 2026-12-04) */
+-    if (nv < (s->light ? st_min_lit : st_min)) {
++    if (nv < (HAL_WIDE(s) ? st_min_lit : st_min)) {
+         sst.small++;
+         WORK_R_ADD(WR_ST_SMALL, st_nb);
+         if (s->light)
+@@ -497,7 +497,7 @@ static int gfxgl_draw_static_body(const hal_draw_state *s, int prim, int id, uin
+             WORK_R_ADD(WR_ST_YOUNG, st_nb);
+             return 0;                           /* drawn as client arrays until it has stayed the same */
+         }
+-        const size_t vs = s->light ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
++        const size_t vs = HAL_WIDE(s) ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
+         WORK_R_T0(t_up);                        /* bench.csv's r_gpu_up* (work.h) */
+ #ifdef SR2_C1SPLIT
+         const int ds_up = sr2_ds_push(SR2_DS_UPLOAD);
+diff --git a/src/dx6/d3d.c b/src/dx6/d3d.c
+index 3d82c74..d75639c 100644
+--- a/src/dx6/d3d.c
++++ b/src/dx6/d3d.c
+@@ -1126,8 +1126,21 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
+ #ifdef SR2_FAST_INACCURACY
+     /* with the GPU's lighting, each vertex with its normal (the unlit copy's
+      * +0xc) after it: hal_lit_vertex, 48 bytes, as much memory as 4/3 vertices */
+-    const size_t ostride = on_gpu ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
+-    const int extra = on_gpu ? (int)(((size_t)j->nv * (sizeof(hal_lit_vertex) - sizeof(hal_vertex)) + sizeof(hal_vertex) - 1) /
++    /* `lit_wide` (1 by default, 2026-12-04): a frozen mesh once lit by the GPU is converted as
++     * hal_lit_vertex in its unlit draws too, the same bytes plus the normal (copy_fields), so its kept
++     * conversion and its GPU buffer serve both: Riviera's meshes switch as their lights come and go,
++     * and each switch converted again and gave the buffer up (banned at the second: ~30 KB a frame of
++     * client arrays in course 4, PC). The picture is the same by construction. */
++    static int lit_wide = -1;
++    if (lit_wide < 0)
++        lit_wide = hal_option("lit_wide", 1) != 0;
++    const int fz_ok = (fzm == 2 || fzm == 1) && !j->gen && !j->fd_apply && j->fz_id;
++    if (lit_wide && on_gpu && fz_ok)
++        fz_store[j->fz_id].wide = 1;
++    const int wide = on_gpu || (lit_wide && fz_ok && !j->light && !gfade && fz_store[j->fz_id].wide && pos == 0x2 &&
++                                j->stride == 32 && (fvf & 0x40));   /* (the fade's loop below writes 32-byte vertices) */
++    const size_t ostride = wide ? sizeof(hal_lit_vertex) : sizeof(hal_vertex);
++    const int extra = wide ? (int)(((size_t)j->nv * (sizeof(hal_lit_vertex) - sizeof(hal_vertex)) + sizeof(hal_vertex) - 1) /
+                                      sizeof(hal_vertex)) : 0;
+     /* a frozen draw whose copy is unchanged (fz_mode 2), not lit on the CPU and drawn by
+      * copy_all: its vertices converted once and kept (fz_conv_get), the same bytes as copy_all
+@@ -1141,7 +1154,7 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
+                       fz_store[j->fz_id].ib == j->ni * 2;
+     const int cacheable = (fzm == 2 || kept1) && !j->gen && !j->fd_apply && (!j->light || on_gpu) &&
+                           (!(fvf & 0x10) || (fvf & 0x40));
+-    const uint32_t ckey = fvf | (uint32_t)j->stride << 16 | (uint32_t)pos << 24 | (uint32_t)gfade << 29 | (uint32_t)on_gpu << 31;
++    const uint32_t ckey = fvf | (uint32_t)j->stride << 16 | (uint32_t)pos << 24 | (uint32_t)gfade << 29 | (uint32_t)wide << 31;
+     const uint32_t cbytes = j->nv * (uint32_t)ostride;
+     int uv_in = -1;
+     const hal_vertex *cv = cacheable ? fz_conv_get(j->fz_id, ckey, cbytes, &uv_in) : NULL;
+@@ -1167,6 +1180,9 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
+         glight.mode = (uint8_t)gpu_light;
+         st.light = &glight;
+         once("vertex lighting by the GPU (light_shader)");
++    } else if (wide) {
++        st.wide = 1;
++        once("a frozen mesh unlit this time, drawn from its lit layout (lit_wide)");
+     }
+     DS_POP(ds_s);
+     if (cv) {                                   /* converted before: drawn as kept */
+@@ -1192,7 +1208,7 @@ static void draw_exec_body(const draw_job *j, const uint8_t *const payload)
+     WORK_R_ADD(WR_CONV_VERTS, j->nv);
+     if (!(fvf & 0x10) || (fvf & 0x40)) {        /* not lit by the device: the fields alone */
+         int uv_copy = 0;
+-        if (!copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex, on_gpu,
++        if (!copy_all(v, ostride, raw, j->nv, j->stride, fvf, pos, off_diff, off_spec, off_tex, wide,
+                       uv_ask || cacheable ? &uv_copy : NULL)) {
+             once("a draw with a position not a number or infinite: not drawn");
+             DS_POP(ds_c);
+diff --git a/src/dx6/d3d/freeze.c b/src/dx6/d3d/freeze.c
+index b1ef044..7d5fa7b 100644
+--- a/src/dx6/d3d/freeze.c
++++ b/src/dx6/d3d/freeze.c
+@@ -440,6 +440,7 @@ typedef struct {                                /* the render thread */
+     uint32_t ccap;                              /* cv's allocation in bytes (kept when its colours go stale) */
+     uint32_t cver;                              /* cv's version, for the platform's GPU copy (hal_gfx_draw_static) */
+     uint8_t cuv;                                /* uv_inside's verdict on the copy */
++    uint8_t wide;                               /* lit by the GPU once: converted as hal_lit_vertex lit or not (lit_wide) */
+     /* `fade_gpu` (2026-11-29, TODO « the colour fades on the GPU »): the copy faded by the GPU, its
+      * colours left as they were; the conversion holds the fade's two sets (diffuse A, specular's rgb
+      * B) and every draw of the copy carries the last fade's t. Off when the copy is replaced or
+@@ -586,6 +587,7 @@ static void fz_reset_job(const void *data)       /* the render thread: every cop
+         free(fz_store[k].raw);
+         fz_store[k].raw = NULL;
+         fz_conv_drop(k);
++        fz_store[k].wide = 0;
+     }
+     fz_bytes = 0;
+ }
+diff --git a/src/hal/hal.h b/src/hal/hal.h
+index 71d0772..448f3a5 100644
+--- a/src/hal/hal.h
++++ b/src/hal/hal.h
+@@ -137,7 +137,12 @@ typedef struct {
+      * alpha stays the vertex fog) */
+     uint8_t fade;
+     float fade_t;
++    /* the vertices are hal_lit_vertex (48 bytes, the normal after each) though the draw is not lit by
++     * the GPU: a frozen mesh that is lit by the GPU in other frames keeps one conversion for both (fast
++     * builds, `lit_wide`, src/dx6 d3d.c); the backend reads them with that stride and ignores the normal */
++    uint8_t wide;
+ } hal_draw_state;
++#define HAL_WIDE(s) ((s)->light || (s)->wide)   /* its vertices are hal_lit_vertex */
+ /* `draw_guard=1` (fast builds, a diagnostic; owner 2026-11-15: screen-wide stretched polygons
+  * for a frame on the console): where src/dx6 made the next hal_gfx_draw's vertices, as bits:
+  * 1 a frozen mesh's kept conversion, 2 made on the render thread (d3d_draw_gen), 4 a frozen

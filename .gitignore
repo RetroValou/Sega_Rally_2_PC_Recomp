@@ -1,0 +1,41 @@
+# Local agent notes; rules.md is the committed rule file
+CLAUDE.md
+
+# Pinned external tools and their cache (setup.py)
+extern/
+
+# The game and everything derived from its bytes: a legal matter (rules.md #4, #7, #8)
+games/*
+!games/ISO/
+games/ISO/*
+!games/ISO/.gitkeep
+generated/
+extracted/
+traces/
+dumps/
+
+# Build output
+build/
+cmake-build-*/
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+*.o
+*.a
+*.so
+*.obj
+*.lib
+*.pdb
+
+# Python
+__pycache__/
+*.pyc
+
+# Local analysis (Ghidra projects, wherever they land)
+*.gpr
+*.rep/
+ghidra_*/
+# the PS Vita's VPK images (platform/vita/logo/README.md): the owner's own, never committed;
+# only the README is kept
+platform/vita/logo/*
+!platform/vita/logo/README.md

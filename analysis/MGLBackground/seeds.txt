@@ -1,0 +1,23 @@
+# Entry points of MGLBackground.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10004228)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x1000113a
+0x10001170
+0x1000206b
+0x10002083
+0x1000209b
+0x100020b3
+0x10002100
+0x10002358
+0x10002370
+0x100023e8
+0x10002400
+0x10002478
+0x10002490
+0x10002508
+0x10002520
+0x1000258c
+0x10002590
+0x10002619
+0x10002620

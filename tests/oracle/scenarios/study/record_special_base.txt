@@ -1,0 +1,4 @@
+# base of the special course recording (2026-11-26): the complete save (every course unlocked)
+#!put games/Replays/SR2_SAVE_ALL.DAT SR2_SAVE.DAT
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

@@ -1,0 +1,19 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -271,6 +271,15 @@
+  * memmove would copy as if through a temporary, so it serves every other
+  * case and only that one walks element by element. */
+ static inline void recomp_rep_movs(uint32_t edi, uint32_t esi, uint32_t n, uint32_t esz, int df) {
++    /* A count known where the site is compiled (`mov ecx, imm; rep movsd`:
++     * a structure copied) and at most 64 bytes: the elements one after the
++     * other, as the CPU copies them (any overlap included), inline. A call
++     * to memmove costs more than such a copy. */
++    if (__builtin_constant_p(n) && __builtin_constant_p(esz) && n * esz <= 64) {
++        for (uint32_t i = 0; i < n; i++, edi += df * esz, esi += df * esz)
++            memcpy((void*)ADDR(edi), (void*)ADDR(esi), esz);
++        return;
++    }
+     uint32_t b = n * esz;
+     if (df > 0 ? edi - esi >= b : esi - edi >= b) {
+         if (df > 0) memmove((void*)ADDR(edi), (void*)ADDR(esi), b);

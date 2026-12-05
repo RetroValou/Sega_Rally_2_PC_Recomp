@@ -1,0 +1,10 @@
+pass warm loops=1
+pass check loops=1 hash=1
+pass base loops=2
+pass cold loops=1 thrash_kb=256 thrash_every=8
+pass cold_state loops=1 thrash_kb=256 thrash_every=8 warm=1
+pass cold_freeze loops=1 thrash_kb=256 thrash_every=8 warm=2
+pass cold_verts loops=1 thrash_kb=256 thrash_every=8 warm=8
+pass cold_all loops=1 thrash_kb=256 thrash_every=8 warm=11
+pass cold64 loops=1 thrash_kb=64 thrash_every=8
+pass cold1024 loops=1 thrash_kb=1024 thrash_every=8

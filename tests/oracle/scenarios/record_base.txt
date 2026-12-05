@@ -1,0 +1,6 @@
+# Base of a recorded scenario (run.py --record): the player's keys are
+# appended to it, then "<last step + 1> quit". No input, no end here.
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../noise/car.txt
+include ../noise/exe_data.txt

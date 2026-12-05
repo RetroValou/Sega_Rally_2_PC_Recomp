@@ -1,0 +1,63 @@
+# Study Q2 (study/questions.md): when, and by which instruction, are the
+# lap and sector times written while SALU.SR2 plays? Same navigation as
+# replay_salu.txt; traces values (not hashes) of the time variables, and
+# counts the instructions that write them (an int3 on an instruction start
+# counts executions; the "caller" logged is then not meaningful).
+#!put games/Replays/SALU.SR2 SALU.SR2
+clock lockstep
+every 1
+trace lap1 0x5b2274 4
+trace lap2 0x5b2278 4
+trace lap3 0x5b227c 4
+trace t0 0x4d690c 4
+trace t1 0x4d6910 4
+trace t2 0x4d6914 4
+trace t3 0x4d6918 4
+trace tsum 0x4e64bc 4
+trace s01 0x4fda28 4
+trace s08 0x4fda44 4
+trace s09 0x4fda48 4
+trace s16 0x4fda64 4
+trace s17 0x4fda68 4
+trace s24 0x4fda84 4
+trace sect 0x4fda28 0x1e0
+# the car's own sector record, copied to 0x4fda28 at race end by 0x41e611..0x41e66a
+trace c101 *0x4d64bc+0x7b0 4
+trace c108 *0x4d64bc+0x7cc 4
+trace c201 *0x4d64bc+0x7d0 4
+trace c301 *0x4d64bc+0x7f0 4
+trace c308 *0x4d64bc+0x80c 4
+count pad 0x444340
+count repread 0x483790
+# writers of 0x4d690c[i] (instruction starts)
+logcalls w418455 0x418455 0 13000
+logcalls w41a014 0x41a014 0 13000
+logcalls w41bc1f 0x41bc1f 0 13000
+logcalls w41bc69 0x41bc69 0 13000
+logcalls w41e573 0x41e573 0 13000
+# recording side: sectors -> replay header (+0x9c, +0x88)
+logcalls rec44507f 0x44507f 0 13000
+logcalls rec445044 0x445044 0 13000
+# zeroing of the sector block (function around 0x41e86d)
+logcalls clr41e86d 0x41e86d 0 13000
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1080 tap RETURN
+1300 tap RETURN
+3000 dump car0 *0x4d64bc+0 0x900
+3001 dump car0 *0x4d64bc+0 0x900
+3002 dump car0 *0x4d64bc+0 0x900
+3060 dump car0 *0x4d64bc+0 0x900
+11690 shot pre_end
+11702 shot at_end
+12100 shot end
+12110 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

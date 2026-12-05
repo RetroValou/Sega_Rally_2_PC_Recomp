@@ -1,0 +1,12 @@
+# champ10_1 with screenshots right after each race's finish (2026-11-25): the frames where textures
+# are swapped within a stage (performance-facts §4w), to compare fz_keep_on_swap=0 and 1
+5515 shot fin1a
+5530 shot fin1b
+5600 shot fin1c
+11080 shot fin2a
+11100 shot fin2b
+11200 shot fin2c
+15900 shot fin3a
+15920 shot fin3b
+16000 shot fin3c
+include ../champ10_1.txt

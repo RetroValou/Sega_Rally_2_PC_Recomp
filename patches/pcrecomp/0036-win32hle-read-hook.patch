@@ -1,0 +1,86 @@
+diff --git a/runtime/win32hle/kernel32_ext.c b/runtime/win32hle/kernel32_ext.c
+index 779aa32..7103f7e 100644
+--- a/runtime/win32hle/kernel32_ext.c
++++ b/runtime/win32hle/kernel32_ext.c
+@@ -71,8 +71,8 @@ static uint32_t errno_to_win(int e) {
+ }
+ 
+ /* ---- file objects ---- */
+-typedef struct { int fd; } hfile;
+-static void file_closer(void *o) { hfile *f = (hfile *)o; if (f->fd > 2) close(f->fd); free(f); }
++typedef struct { int fd; char *path; } hfile;   /* path: the host file's, for hle_read_hook */
++static void file_closer(void *o) { hfile *f = (hfile *)o; if (f->fd > 2) close(f->fd); free(f->path); free(f); }
+ 
+ /* The standard handles (kernel32_crt.c's GetStdHandle) are 0x11..0x13. */
+ static int fd_of(uint32_t h) {
+@@ -85,11 +85,12 @@ static int fd_of(uint32_t h) {
+ 
+ int hle_file_fd(uint32_t h) { return fd_of(h); }   /* a file HANDLE's descriptor, for a host (Bink reads the game's) */
+ 
+-static uint32_t new_file(int fd) {
++static uint32_t new_file(int fd, const char *path) {
+     static int closer_set;
+     if (!closer_set) hle_handle_set_closer(HLE_H_FILE, file_closer), closer_set = 1;
+     hfile *f = (hfile *)malloc(sizeof *f);
+     f->fd = fd;
++    f->path = path ? strdup(path) : NULL;
+     uint32_t h = hle_handle_alloc(HLE_H_FILE, f);
+     if (!h) { close(fd); free(f); return INVALID_HANDLE; }
+     return h;
+@@ -160,15 +161,30 @@ static void k_CreateFileA(void) {
+         fprintf(stderr, "[file] CreateFileA \"%s\" -> %s %s\n", name, path, fd >= 0 ? "ok" : strerror(errno));
+     if (fd < 0) { hle_set_last_error(errno_to_win(errno)); RET(INVALID_HANDLE, 7); }
+     hle_set_last_error(exists && (disp == 2 || disp == 4) ? ERROR_ALREADY_EXISTS : 0);
+-    RET(new_file(fd), 7);
++    RET(new_file(fd, path), 7);
+ }
+ 
++/* A host may take a read itself: a destination that is not memory it wants
++ * filled (a sound buffer the file is then streamed into) is answered by
++ * the hook, which says how many bytes the read gave; the file pointer
++ * moves past them as a read would. */
++int (*hle_read_hook)(const char *host_path, uint64_t offset, uint32_t dest, uint32_t n, uint32_t *got);
++
+ static void k_ReadFile(void) {                           /* (h,buf,n,&read,ovl) */
+     int fd = fd_of(A32(0));
+     uint8_t *buf = (uint8_t *)APTR(1);
+     uint32_t n = A32(2), *pr = (uint32_t *)APTR(3), got = 0;
+     if (pr) *pr = 0;
+     if (fd < 0) { hle_set_last_error(ERROR_INVALID_HANDLE); RET(0, 5); }
++    if (hle_read_hook) {
++        hfile *f = (hfile *)hle_handle_obj(A32(0), HLE_H_FILE);
++        off_t at = f && f->path ? lseek(fd, 0, SEEK_CUR) : -1;
++        if (at >= 0 && hle_read_hook(f->path, (uint64_t)at, A32(1), n, &got)) {
++            lseek(fd, (off_t)got, SEEK_CUR);
++            if (pr) *pr = got;
++            RET(1, 5);
++        }
++    }
+     while (got < n) {
+         ssize_t r = read(fd, buf + got, n - got);
+         if (r < 0 && errno == EINTR) continue;
+@@ -758,7 +774,7 @@ static uint32_t lopen_common(const char *name, int fl, int create) {
+     int fd = open(path, fl | O_CLOEXEC | (create ? (O_CREAT | O_TRUNC) : 0), 0644);
+     if (hle_filetrace()) fprintf(stderr, "[file] _lopen \"%s\" -> %s %s\n", name, path, fd >= 0 ? "ok" : strerror(errno));
+     if (fd < 0) { hle_set_last_error(errno_to_win(errno)); return INVALID_HANDLE; }
+-    return new_file(fd);
++    return new_file(fd, path);
+ }
+ static void k__lopen(void) {                             /* (path, mode) OF_READ 0 / OF_WRITE 1 / OF_READWRITE 2 */
+     uint32_t m = A32(1);
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+index 22b1fe2..d59552a 100644
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -156,6 +156,11 @@ void  hle_yield(void);
+  * again keeps them). */
+ void  hle_thread_end(void);
+ 
++/* ReadFile asks this first, when set (kernel32_ext.c): it answers 1 and the
++ * bytes read (*got) when it takes the read itself, then nothing is copied
++ * to dest; 0 and the read is done as usual. */
++extern int (*hle_read_hook)(const char *host_path, uint64_t offset, uint32_t dest, uint32_t n, uint32_t *got);
++
+ /* ---- user32 message queue, host-callable ----
+  * So the optional SDL present/input layer can inject translated events, and a
+  * host can drive the queue, without user32 depending on SDL. */

@@ -1,0 +1,15 @@
+# MGameD3D.dll (eu-p3, MD5 201a9cc68096231eebcd602a65b7af6e, patched MD5 fc92ba062c980626ecdb4672ecb03396, base 0x10000000).
+# Only verified entries (rules.md #13). Each one says how it was established.
+# kind: function | data | vtable_slot. Names are ours, chosen for what the
+# code does; they are not Sega's. A name starting patcher_ is sr2-patcher's
+# code (MIT) in the patched module.
+
+# Game HLE routines (owner, 2026-11-09: names validated): what each computes is
+# its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
+
+[[symbol]]
+addr = 0x10005170
+name = "patcher_draw_indexed_hook"
+kind = "function"
+what = "sr2-patcher's indexed-draw hook: the 3D draws straight to DrawIndexedPrimitive"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameD3D/draw.md: arcade 2 097 152 calls (46 203 declined), SALU 1 048 576: 0 differ (2026-11-05); registry MGameD3D_10005170"

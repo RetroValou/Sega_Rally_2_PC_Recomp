@@ -1,0 +1,3 @@
+# champ10_1 to 22400 (2026-11-14: the freeze audit's small meshes, watched under gdb)
+include ../champ10_1.txt
+22400 quit

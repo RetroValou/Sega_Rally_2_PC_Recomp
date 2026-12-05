@@ -1,0 +1,45 @@
+diff --git a/runtime/win32hle/guest_mem.c b/runtime/win32hle/guest_mem.c
+index 12496ed..b38d2eb 100644
+--- a/runtime/win32hle/guest_mem.c
++++ b/runtime/win32hle/guest_mem.c
+@@ -185,6 +185,29 @@ static uint32_t find_gap(uint32_t size) {
+     return 0;
+ }
+ 
++#ifdef RECOMP_GUEST_WINDOW
++/* In a window the space is short, and first fit splits it: a block freed
++ * low (a 39 MB music track, released before the next one is made) took a
++ * 4 MB thread stack in its middle, and the next track found no gap with
++ * 46 MB of 112 used. The big blocks go from the window's end down, away
++ * from the small ones' churn. */
++#define BIG_BLOCK 0x1000000u
++static uint32_t find_gap_top(uint32_t size) {
++    uint64_t end = ANY_HI;
++    for (int i = g_nrng; i >= 0; i--) {
++        uint64_t below = i > 0 ? g_rng[i - 1].hi : ANY_LO;
++        if (below < ANY_LO) below = ANY_LO;
++        if (end > below && end - below >= size) {
++            uint64_t at = end - size;
++            if (!(at < SHIM_HI && at + size > SHIM_LO)) return (uint32_t)at;
++        }
++        if (i > 0 && g_rng[i - 1].lo < end) end = g_rng[i - 1].lo;
++        if (end <= ANY_LO) break;
++    }
++    return 0;
++}
++#endif
++
+ static uint32_t vm_reserve_locked(uint32_t va, uint32_t size) {
+     if (!size) return 0;
+     uint64_t lo = va & ~(uint64_t)(GRAN - 1);
+@@ -192,6 +215,10 @@ static uint32_t vm_reserve_locked(uint32_t va, uint32_t size) {
+     if (!va) {
+         uint64_t n = ((uint64_t)size + GRAN - 1) & ~(uint64_t)(GRAN - 1);
+         if (n >= SPAN) return 0;
++#ifdef RECOMP_GUEST_WINDOW
++        lo = n >= BIG_BLOCK ? find_gap_top((uint32_t)n) : 0;
++        if (!lo)
++#endif
+         lo = find_gap((uint32_t)n);
+         if (!lo) return 0;
+         hi = lo + n;

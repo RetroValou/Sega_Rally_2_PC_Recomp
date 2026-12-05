@@ -1,0 +1,5 @@
+# Statically linked MSVC library functions of MGNetWk.dll (patched target).
+# Written by study/tools/crt_tag.py. Proof per entry: sig = same masked bytes as a
+# function of the exe's library region (analysis/exe/regions.toml); called = called
+# directly by a library function. Untagged code may still be library (conservative).
+# start      proof

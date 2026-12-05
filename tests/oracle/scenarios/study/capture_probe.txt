@@ -1,0 +1,10 @@
+# Level-2 inputs (tests/emu/l2.py): probe with three functions captured at
+# their first entries (the RNG, the rsqrt helper, a function with 12 callees).
+capture rng 0x46b5f0 3
+capture rsq 0x46b770 3
+capture f449db0 0x449db0 3
+1900 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

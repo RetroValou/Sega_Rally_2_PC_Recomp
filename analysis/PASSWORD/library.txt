@@ -1,0 +1,36 @@
+# Statically linked MSVC library functions of PASSWORD.dll (patched target).
+# Written by study/tools/crt_tag.py. Proof per entry: sig = same masked bytes as a
+# function of the exe's library region (analysis/exe/regions.toml); called = called
+# directly by a library function. Untagged code may still be library (conservative).
+# start      proof
+0x10004c49 sig
+0x10004f18 called
+0x10004f2a sig
+0x10004f56 called
+0x10004fbd called
+0x1000501c called
+0x10005080 sig
+0x10005154 sig
+0x100051c0 sig
+0x10005230 sig
+0x1000530a called
+0x1000537d sig
+0x100053e0 sig
+0x1000566d sig
+0x100056b7 sig
+0x100056ea sig
+0x10005713 sig
+0x100058c0 sig
+0x10005fb0 sig
+0x10006070 sig
+0x1000616e called
+0x10006190 sig
+0x100061f0 sig
+0x10006525 called
+0x1000664a called
+0x1000682c sig
+0x10006a50 sig
+0x10006a7b sig
+0x10006cff sig
+0x10006d74 called
+0x100070c1 called

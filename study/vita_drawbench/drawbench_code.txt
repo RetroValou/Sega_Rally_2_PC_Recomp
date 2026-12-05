@@ -1,0 +1,9 @@
+pass warm loops=1
+pass base loops=1
+pass cold_data loops=1 thrash_kb=256 thrash_every=8
+pass cold_code loops=1 icode=1 thrash_every=8
+pass cold_both loops=1 thrash_kb=256 icode=1 thrash_every=8
+pass cold_data_w loops=1 thrash_kb=256 thrash_every=8 warm=11
+pass cold_both_w loops=1 thrash_kb=256 icode=1 thrash_every=8 warm=11
+pass cold_code_w loops=1 icode=1 thrash_every=8 warm=11
+pass base_b loops=1

@@ -1,0 +1,85 @@
+# MGameGL.dll (eu-p3, MD5 3d095385ece996088381dd77a0f5f954, patched MD5 0dddd6b6300d818c009d409043b2424c, base 0x10000000).
+# Only verified entries (rules.md #13). Each one says how it was established.
+# kind: function | data | vtable_slot. Names are ours, chosen for what the
+# code does; they are not Sega's. A name starting patcher_ is sr2-patcher's
+# code (MIT) in the patched module.
+
+# Game HLE routines (owner, 2026-11-09: names validated): what each computes is
+# its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
+
+[[symbol]]
+addr = 0x10003a80
+name = "patcher_widescreen_project"
+kind = "function"
+what = "sr2-patcher's widescreen projection: the original projection, then out moved to the wider screen"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/widescreen.md: champ10_1 4.46 M calls (2026-11-05); registry MGameGL_10003a80"
+
+[[symbol]]
+addr = 0x10003bf0
+name = "sphere_planes_test"
+kind = "function"
+what = "a view-space sphere against the four side planes: 0 outside, 2 crossing the near distance, else 1"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/cull.md: arcade 1.0 M, SALU 2.1 M calls: 0 differ (2026-11-03); registry MGameGL_10003bf0"
+
+[[symbol]]
+addr = 0x10003e30
+name = "sphere_cull"
+kind = "function"
+what = "a sphere through the view matrix, against the near and far distances, then 0x10003bf0"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/cull.md: arcade 20.7 M, SALU 76.8 M calls: 0 differ (2026-11-03); registry MGameGL_10003e30"
+
+[[symbol]]
+addr = 0x1000c2d0
+name = "light_points"
+kind = "function"
+what = "the point lights' weights, their colours added to a vertex's two colours, clamped"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/lighting.md: arcade 52 884, SALU 126 976 calls: 0 differ (2026-11-03); registry MGameGL_1000c2d0"
+
+[[symbol]]
+addr = 0x1000c5f0
+name = "light_directional"
+kind = "function"
+what = "a vertex's packed colour from its normal and the light direction"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/lighting.md: arcade 6.7 M, SALU 0.2 M calls alone: 0 differ (2026-11-03); registry MGameGL_1000c5f0"
+
+[[symbol]]
+addr = 0x1000c700
+name = "light_kind_directional2"
+kind = "function"
+what = "a vertex's colour (0x1000c5f0) at out+0x10 and its second term at out+0x14"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/lighting.md: champ10_1 580 563 calls: 0 differ (2026-11-05); registry MGameGL_1000c700"
+
+[[symbol]]
+addr = 0x1000c850
+name = "light_kind_directional"
+kind = "function"
+what = "0x1000c5f0's colour at edi+0x10, 0 at edi+0x14"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/lighting.md: arcade 14.5 M, SALU 18.4 M calls: 0 differ (2026-11-03); registry MGameGL_1000c850"
+
+[[symbol]]
+addr = 0x1000c870
+name = "light_kind_directional_points"
+kind = "function"
+what = "0x1000c5f0's colour at edi+0x10, 0 at +0x14, then the point lights (0x1000c2d0)"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/lighting.md: arcade 266 042, SALU 10 013 calls: 0 differ (2026-11-03); registry MGameGL_1000c870"
+
+[[symbol]]
+addr = 0x1000cce0
+name = "vertex_loop_light"
+kind = "function"
+what = "the vertex loop: each vertex copied to the output array and lit by the module's lighting kind"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/mesh.md: arcade 286 232, SALU 279 121 calls: 0 differ (2026-11-03); registry MGameGL_1000cce0"
+
+[[symbol]]
+addr = 0x1000d440
+name = "mesh_draw_type_a"
+kind = "function"
+what = "a type-0xa mesh's draw, its pre-lit and lit branches"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/mesh.md: champ10_1 3 753 126 calls: every difference ecx alone (the check's double draw, 2026-11-07); registry MGameGL_1000d440"
+
+[[symbol]]
+addr = 0x1000db40
+name = "mesh_draw"
+kind = "function"
+what = "a mesh drawn by its type (0xa, 0xb, 1, else), after the device's +0x148"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/MGameGL/mesh.md: arcade 2.37 M, SALU 2.01 M calls: every difference ecx alone (2026-11-05); registry MGameGL_1000db40"

@@ -1,0 +1,128 @@
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -42,8 +42,16 @@
+  * at g_mem_base (guest_mem.c), and a VA is an offset into it. hle_ptr and
+  * hle_va convert either way; guest NULL is host NULL. Anything the guest is
+  * handed an address of must live in that block: allocate it with hle_alloc,
+- * hle_vm_reserve or hle_scratch, never malloc or the host's stack. */
+-#if defined(RECOMP_FLAT_MEMORY) || UINTPTR_MAX == 0xFFFFFFFFu
++ * hle_vm_reserve or hle_scratch, never malloc or the host's stack.
++ * RECOMP_GUEST_WINDOW (bytes) makes the block that size instead of 4 GB, on
++ * any host: a 32-bit one whose address space cannot hold the guest's own
++ * (PS Vita); the guest then sees only VAs below it. */
++#ifdef RECOMP_GUEST_WINDOW
++#define HLE_SPAN ((uint64_t)(RECOMP_GUEST_WINDOW))
++#else
++#define HLE_SPAN 0x100000000ull
++#endif
++#if !defined(RECOMP_GUEST_WINDOW) && (defined(RECOMP_FLAT_MEMORY) || UINTPTR_MAX == 0xFFFFFFFFu)
+ #define HLE_FLAT 1                                /* any 32-bit host: g_mem_base is 0 */
+ static inline void    *hle_ptr(uint32_t va)   { return (void *)(uintptr_t)va; }
+ static inline uint32_t hle_va(const void *p)  { return (uint32_t)(uintptr_t)p; }
+@@ -53,7 +61,7 @@
+ static inline uint32_t hle_va(const void *p) {
+     if (!p) return 0;
+     uintptr_t off = (uintptr_t)p - (uintptr_t)g_mem_base;
+-    return (uint64_t)off >> 32 ? hle_va_bad(p) : (uint32_t)off;
++    return (uint64_t)off >= HLE_SPAN ? hle_va_bad(p) : (uint32_t)off;
+ }
+ #endif
+ 
+--- a/runtime/win32hle/guest_mem.c
++++ b/runtime/win32hle/guest_mem.c
+@@ -12,6 +12,11 @@
+  * classes carved from reservations. Host pages may be larger than the guest's
+  * 4 KB (16 KB on Apple silicon), so reservations go in 64 KB units, the
+  * Windows allocation granularity.
++ *
++ * Window (RECOMP_GUEST_WINDOW, a based variant): the block is that many bytes
++ * from the host's heap, for a host with no mmap or too little address space
++ * (PS Vita). Nothing is inaccessible (page zero and released ranges read as
++ * memory, not faults); a reservation is zeroed when made.
+  */
+ #define _GNU_SOURCE   /* MAP_ANONYMOUS */
+ #include <stdint.h>
+@@ -20,8 +25,10 @@
+ #include <string.h>
+ #include <pthread.h>
+ #include <unistd.h>
+-#include <sys/mman.h>
+ #include "win32hle.h"
++#ifndef RECOMP_GUEST_WINDOW
++#include <sys/mman.h>
++#endif
+ 
+ #ifndef MAP_FIXED_NOREPLACE
+ #define MAP_FIXED_NOREPLACE 0x100000
+@@ -74,9 +81,17 @@
+ #else
+ /* =============================================================== based */
+ 
+-#define SPAN      0x100000000ull       /* the guest's whole 32-bit space */
++#define SPAN      HLE_SPAN             /* the guest's whole 32-bit space, or the window */
++#ifdef RECOMP_GUEST_WINDOW
++#ifndef RECOMP_GUEST_ANY_LO
++#define RECOMP_GUEST_ANY_LO 0x01000000u
++#endif
++#define ANY_LO    (RECOMP_GUEST_ANY_LO)  /* "anywhere": above the exe's image, packed under the window's end */
++#define ANY_HI    ((uint32_t)SPAN)
++#else
+ #define ANY_LO    0x10000000u          /* "anywhere" starts above the images */
+ #define ANY_HI    0x7F000000u          /* under GetSystemInfo's highest application address */
++#endif
+ #define SHIM_LO   0x7F000000u          /* host_lite.c's synthetic import VAs: never mapped */
+ #define SHIM_HI   0x80000000u
+ #define MAX_RANGES 8192
+@@ -91,6 +106,14 @@
+     return 0;
+ }
+ 
++#ifdef RECOMP_GUEST_WINDOW
++static void mem_init_once(void) {
++    g_host_page = 0x1000;
++    void *p = aligned_alloc(GRAN, (size_t)SPAN);
++    if (!p) hle_fatal("cannot allocate the guest's window (%u MB)", (unsigned)(SPAN >> 20));
++    g_mem_base = (ptrdiff_t)p;
++}
++#else
+ static void mem_init_once(void) {
+     g_host_page = (size_t)getpagesize();
+     /* Nothing is accessible until reserved, page zero included: a guest NULL
+@@ -113,6 +136,7 @@
+ #endif
+     g_mem_base = (ptrdiff_t)p;
+ }
++#endif
+ void hle_mem_init(void) {
+     static pthread_once_t once = PTHREAD_ONCE_INIT;
+     pthread_once(&once, mem_init_once);
+@@ -121,10 +145,20 @@
+ static uint8_t *host(uint32_t va) { return (uint8_t *)g_mem_base + va; }
+ 
+ /* Fresh zero pages over [va, va+size), host-page aligned, with prot. */
++#ifdef RECOMP_GUEST_WINDOW
++#define PROT_NONE  0
++#define PROT_READ  1
++#define PROT_WRITE 2
++static int remap(uint32_t va, uint64_t size, int prot) {
++    if (prot) memset(host(va), 0, (size_t)size);
++    return 0;
++}
++#else
+ static int remap(uint32_t va, uint64_t size, int prot) {
+     void *p = mmap(host(va), (size_t)size, prot, MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED | (prot ? 0 : MAP_NORESERVE), -1, 0);
+     return p == (void *)host(va) ? 0 : -1;
+ }
++#endif
+ 
+ static int overlaps(uint64_t lo, uint64_t hi) {
+     for (int i = 0; i < g_nrng; i++)
+@@ -427,7 +461,7 @@
+     if ((uintptr_t)s < 0x10000u) return (uint32_t)(uintptr_t)s;
+ #ifndef HLE_FLAT
+     uintptr_t off = (uintptr_t)s - (uintptr_t)g_mem_base;
+-    if ((uint64_t)off >> 32) return hle_scratch_copy(s, (uint32_t)strlen(s) + 1);
++    if ((uint64_t)off >= HLE_SPAN) return hle_scratch_copy(s, (uint32_t)strlen(s) + 1);
+ #endif
+     return hle_va(s);
+ }

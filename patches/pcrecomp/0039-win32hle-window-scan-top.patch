@@ -1,0 +1,208 @@
+diff --git a/runtime/win32hle/user32.c b/runtime/win32hle/user32.c
+--- a/runtime/win32hle/user32.c
++++ b/runtime/win32hle/user32.c
+@@ -145,6 +145,11 @@
+     int nitems, citems;
+ } win_t;
+ static win_t g_win[MAX_WIN];
++/* One past the highest slot ever used: the scans stop there. A slot above it
++ * was never used, so a scan to it sees the same windows. PeekMessage looks for
++ * a WM_PAINT in every slot: 2048 of 848 bytes, 1.7 MB read per call, ~0.4 ms a
++ * frame on the PS Vita (SEGA Rally 2's hot probe) for a game with a few windows. */
++static int g_win_top;
+ static int g_seq;
+ 
+ static uint32_t g_focus, g_capture, g_active;
+@@ -161,7 +166,7 @@
+ void hle_set_screen_size(int w, int h) {
+     int ow = g_screen_w, oh = g_screen_h;
+     g_screen_w = w, g_screen_h = h;
+-    for (int i = 0; i < MAX_WIN; i++) {
++    for (int i = 0; i < g_win_top; i++) {
+         win_t *x = &g_win[i];
+         if (x->used && !x->parent && !x->owner && x->x <= 0 && x->y <= 0 && x->x + x->w >= ow && x->y + x->h >= oh)
+             move(x, 0, 0, w, h, 1, 1);
+@@ -292,7 +297,7 @@
+     if (!x) return;
+     x->inval = 1, x->ix0 = 0, x->iy0 = 0, x->ix1 = x->w, x->iy1 = x->h;
+     if (all_children)
+-        for (int i = 0; i < MAX_WIN; i++) if (g_win[i].used && g_win[i].parent == x->hwnd) invalidate(&g_win[i], 1);
++        for (int i = 0; i < g_win_top; i++) if (g_win[i].used && g_win[i].parent == x->hwnd) invalidate(&g_win[i], 1);
+ }
+ 
+ /* ---- creation ----
+@@ -374,6 +379,7 @@
+     while (i < MAX_WIN && g_win[i].used) i++;
+     if (i == MAX_WIN) return 0;
+     win_t *x = &g_win[i];
++    if (i >= g_win_top) g_win_top = i + 1;
+     memset(x, 0, sizeof *x);
+     x->used = 1, x->hwnd = HWND_OF(i), x->cls = c, x->kind = g_cls[c].kind, x->proc = g_cls[c].proc;
+     x->style = style, x->exstyle = exstyle, x->hinst = hinst, x->seq = x->z = ++g_seq, x->thread = hle_thread_id();
+@@ -458,7 +464,7 @@
+     if (!x || x->destroying) return;
+     x->destroying = 1;
+     uncover(x);
+-    for (int i = 0; i < MAX_WIN; i++)                    /* owned windows and children first */
++    for (int i = 0; i < g_win_top; i++)                    /* owned windows and children first */
+         if (g_win[i].used && (g_win[i].parent == h || g_win[i].owner == h)) destroy(g_win[i].hwnd);
+     hle_send(h, WM_DESTROY, 0, 0);
+     hle_send(h, WM_NCDESTROY, 0, 0);
+@@ -515,7 +521,7 @@
+         return 1;
+     }
+     if (!(lo || hi) || (WM_PAINT >= lo && WM_PAINT <= hi))
+-        for (int i = 0; i < MAX_WIN; i++) {
++        for (int i = 0; i < g_win_top; i++) {
+             win_t *x = &g_win[i];
+             if (x->used && x->inval && visible(x) && (!x->thread || x->thread == hle_thread_id()) && (!hwnd || hwnd == 0xFFFFFFFFu ? hwnd != 0xFFFFFFFFu : (x->hwnd == hwnd || is_descendant(x->hwnd, hwnd)))) {
+                 memset(out, 0, sizeof *out);
+@@ -675,7 +681,7 @@
+ uint32_t hle_window_at(int sx, int sy, int *cx, int *cy) {
+     win_t *best = NULL;
+     int bd = -1, bseq = 0;
+-    for (int i = 0; i < MAX_WIN; i++) {
++    for (int i = 0; i < g_win_top; i++) {
+         win_t *x = &g_win[i];
+         if (!x->used || !visible(x) || (x->style & WS_DISABLED) || x->kind == K_STATIC) continue;
+         int ox, oy;
+@@ -775,7 +781,7 @@
+         RET(child, 4);
+     }
+     if (m == 0x0229u) {                                  /* WM_MDIGETACTIVE: first child */
+-        for (int i = 1; i < MAX_WIN; i++) if (g_win[i].used && g_win[i].parent == h) RET(g_win[i].hwnd, 4);
++        for (int i = 1; i < g_win_top; i++) if (g_win[i].used && g_win[i].parent == h) RET(g_win[i].hwnd, 4);
+         RET(0, 4);
+     }
+     RET(def_proc(h, m, w, l), 4);
+@@ -801,7 +807,7 @@
+ static void radio_group_clear(win_t *x) {
+     win_t *p = W(x->parent);
+     if (!p) return;
+-    for (int i = 0; i < MAX_WIN; i++) {
++    for (int i = 0; i < g_win_top; i++) {
+         win_t *s = &g_win[i];
+         if (s->used && s->parent == p->hwnd && s != x && s->kind == K_BUTTON && ((s->style & 0xF) == 9 || (s->style & 0xF) == 4))
+             if (s->check) s->check = 0, invalidate(s, 0);
+@@ -1319,7 +1325,7 @@
+     if (!(d = W(h))) return 0;
+     /* the first tab stop gets the focus unless WM_INITDIALOG says otherwise */
+     uint32_t first = 0;
+-    for (int i = 0; i < MAX_WIN && !first; i++)
++    for (int i = 0; i < g_win_top && !first; i++)
+         if (g_win[i].used && g_win[i].parent == h && (g_win[i].style & WS_TABSTOP) && !(g_win[i].style & WS_DISABLED)) first = g_win[i].hwnd;
+     if (hle_send(h, WM_INITDIALOG, first, param) && first && W(first)) set_focus(first);
+     if ((d = W(h)) && ((style & WS_VISIBLE) || modal)) {
+@@ -1408,7 +1414,7 @@
+ static uint32_t next_tab(uint32_t dlg, uint32_t from, int prev) {
+     win_t *list[256];
+     int n = 0, at = -1;
+-    for (int i = 0; i < MAX_WIN && n < 256; i++)
++    for (int i = 0; i < g_win_top && n < 256; i++)
+         if (g_win[i].used && g_win[i].parent == dlg) list[n++] = &g_win[i];
+     for (int i = 1; i < n; i++)                          /* creation order */
+         for (int j = i; j > 0 && list[j - 1]->seq > list[j]->seq; j--) { win_t *t = list[j]; list[j] = list[j - 1]; list[j - 1] = t; }
+@@ -1455,7 +1461,7 @@
+ }
+ 
+ static uint32_t dlg_item(uint32_t dlg, uint32_t id) {
+-    for (int i = 0; i < MAX_WIN; i++) if (g_win[i].used && g_win[i].parent == dlg && g_win[i].id == id) return g_win[i].hwnd;
++    for (int i = 0; i < g_win_top; i++) if (g_win[i].used && g_win[i].parent == dlg && g_win[i].id == id) return g_win[i].hwnd;
+     return 0;
+ }
+ static void u_GetDlgItem(void) { RET(dlg_item(A32(0), A32(1)), 2); }
+@@ -1549,11 +1555,11 @@
+     if (!x) RET(0, 2);
+     switch (cmd) {
+     case 5:                                              /* GW_CHILD: the top child */
+-        for (int i = 0; i < MAX_WIN; i++)
++        for (int i = 0; i < g_win_top; i++)
+             if (g_win[i].used && g_win[i].parent == x->hwnd && (!best || g_win[i].z < bseq)) best = g_win[i].hwnd, bseq = g_win[i].z;
+         RET(best, 2);
+     case 2: case 3:                                      /* GW_HWNDNEXT / PREV among siblings: below / above */
+-        for (int i = 0; i < MAX_WIN; i++) {
++        for (int i = 0; i < g_win_top; i++) {
+             win_t *s = &g_win[i];
+             if (!s->used || s->parent != x->parent || s == x || (!x->parent && s->parent)) continue;
+             if (cmd == 2 ? s->z > x->z && (!best || s->z < bseq) : s->z < x->z && (!best || s->z > bseq))
+@@ -1567,7 +1573,7 @@
+ static void u_GetTopWindow(void) {
+     uint32_t parent = A32(0), best = 0;
+     int bseq = 0;
+-    for (int i = 0; i < MAX_WIN; i++)
++    for (int i = 0; i < g_win_top; i++)
+         if (g_win[i].used && g_win[i].parent == parent && (!best || g_win[i].z < bseq)) best = g_win[i].hwnd, bseq = g_win[i].z;
+     RET(best, 1);
+ }
+@@ -1575,7 +1581,7 @@
+     uint32_t parent = A32(0), proc = A32(1), lp = A32(2);
+     uint32_t list[MAX_WIN];
+     int n = 0;
+-    for (int i = 0; i < MAX_WIN; i++) if (g_win[i].used && g_win[i].parent && is_descendant(g_win[i].parent, parent)) list[n++] = g_win[i].hwnd;
++    for (int i = 0; i < g_win_top; i++) if (g_win[i].used && g_win[i].parent && is_descendant(g_win[i].parent, parent)) list[n++] = g_win[i].hwnd;
+     for (int i = 0; i < n; i++) {
+         if (!W(list[i])) continue;
+         uint32_t a[2] = { list[i], lp };
+@@ -1585,7 +1591,7 @@
+ }
+ static void u_FindWindowA(void) {                        /* (class, title) */
+     int c = find_class(STR_OR_ATOM(0));
+-    for (int i = 0; i < MAX_WIN; i++) {
++    for (int i = 0; i < g_win_top; i++) {
+         win_t *x = &g_win[i];
+         if (!x->used || x->parent) continue;
+         if (A32(0) && x->cls != c) continue;
+@@ -1714,7 +1720,7 @@
+ static void zorder(win_t *x, uint32_t after) {
+     win_t *a = W(after);
+     int lo = x->z, hi = x->z;
+-    for (int i = 0; i < MAX_WIN; i++) {
++    for (int i = 0; i < g_win_top; i++) {
+         win_t *s = &g_win[i];
+         if (!s->used || s == x || s->parent != x->parent) continue;
+         if (a && a != x && a->parent == x->parent && after != 1 && s->z > a->z) s->z++;   /* room below `after` */
+@@ -1746,7 +1752,7 @@
+     if (!p || px < 0 || py < 0 || px >= p->w || py >= p->h) return 0;
+     uint32_t best = p->hwnd;
+     int bseq = 0x7FFFFFFF;
+-    for (int i = 0; i < MAX_WIN; i++) {
++    for (int i = 0; i < g_win_top; i++) {
+         win_t *c = &g_win[i];
+         if (c->used && c->parent == p->hwnd && px >= c->x && py >= c->y && px < c->x + c->w && py < c->y + c->h && c->z < bseq)
+             best = c->hwnd, bseq = c->z;
+@@ -1768,7 +1774,7 @@
+     else { if (l < x->ix0) x->ix0 = l; if (t < x->iy0) x->iy0 = t; if (r > x->ix1) x->ix1 = r; if (b > x->iy1) x->iy1 = b; }
+     x->inval = 1;
+     if (x->style & 0x02000000u) return;                  /* WS_CLIPCHILDREN */
+-    for (int i = 0; i < MAX_WIN; i++) {
++    for (int i = 0; i < g_win_top; i++) {
+         win_t *c = &g_win[i];
+         if (!c->used || c->parent != x->hwnd || !(c->style & WS_VISIBLE)) continue;
+         int cl = l > c->x ? l : c->x, ct = t > c->y ? t : c->y;
+@@ -1778,7 +1784,7 @@
+ }
+ static void u_InvalidateRect(void) {                     /* (h, rect, erase) */
+     win_t *x = W(A32(0));
+-    if (!A32(0)) { for (int i = 0; i < MAX_WIN; i++) if (g_win[i].used && !g_win[i].parent) invalidate(&g_win[i], 1); RET(1, 3); }
++    if (!A32(0)) { for (int i = 0; i < g_win_top; i++) if (g_win[i].used && !g_win[i].parent) invalidate(&g_win[i], 1); RET(1, 3); }
+     if (!x) RET(0, 3);
+     uint32_t r = A32(1);
+     if (!r) invalidate_rect(x, 0, 0, x->w, x->h);
+@@ -1801,7 +1807,7 @@
+     if (fl & 0x100u) {                                   /* RDW_UPDATENOW */
+         uint32_t list[MAX_WIN];
+         int n = 0;
+-        for (int i = 0; i < MAX_WIN; i++)
++        for (int i = 0; i < g_win_top; i++)
+             if (g_win[i].used && g_win[i].inval && visible(&g_win[i]) && (g_win[i].hwnd == A32(0) || is_descendant(g_win[i].hwnd, A32(0))))
+                 list[n++] = g_win[i].hwnd;
+         for (int i = 0; i < n; i++) {
+@@ -2220,7 +2226,7 @@
+ }
+ 
+ uint32_t hle_first_hwnd(void) {
+-    for (int i = 0; i < MAX_WIN; i++) if (g_win[i].used && !g_win[i].parent) return g_win[i].hwnd;
++    for (int i = 0; i < g_win_top; i++) if (g_win[i].used && !g_win[i].parent) return g_win[i].hwnd;
+     return 0;
+ }
+ 

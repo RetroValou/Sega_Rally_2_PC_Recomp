@@ -1,0 +1,341 @@
+# SEGA RALLY 2.exe (eu-p3, MD5 51b3da97c3c73611d3516b65bb684cb5, base 0x400000).
+# Only verified entries (rules.md #13). Each one says how it was established.
+# kind: function | data | vtable_slot. Names are ours, chosen for what the
+# code does; they are not Sega's.
+
+[[symbol]]
+addr = 0x4280a0
+name = "frame"
+kind = "function"
+what = "one drawn frame: input update, 0x428000, frame gate, draw"
+proof = "capstone listing 2026-10-24; no direct call site (called indirectly)"
+
+[[symbol]]
+addr = 0x4287f0
+name = "frame_gate"
+kind = "function"
+what = "steps (1 + up to 4 catch-up), Present (MGameD3D +0x80), spin on the clock"
+proof = "verify_facts: only caller 0x4280b4, cmp ebx,5 at 0x4288b0"
+
+[[symbol]]
+addr = 0x470fd0
+name = "scene_update"
+kind = "function"
+what = "updates a task tree; called by frame_gate = one simulation step; also nested by the race code (0x417da2, 0x417dd5)"
+proof = "verify_facts: 6 direct call sites; hook: pad update once per gate call during a replay"
+
+[[symbol]]
+addr = 0x471010
+name = "task_list_update"
+kind = "function"
+what = "walks a task list and calls each node's vtbl+4"
+proof = "capstone listing 2026-10-24"
+
+[[symbol]]
+addr = 0x46b5f0
+name = "rand15"
+kind = "function"
+what = "LCG x = x*0x41C64E6D + 0x3039 on 0x4cdc20, returns (x>>16)&0x7fff"
+proof = "verify_facts"
+
+[[symbol]]
+addr = 0x46b610
+name = "randf"
+kind = "function"
+what = "same LCG step, returns a float in [0,1)"
+proof = "verify_facts"
+
+[[symbol]]
+addr = 0x4cdc20
+name = "rng_state"
+kind = "data"
+size = 4
+what = "RNG state, initial 1, drawn once before the first step"
+proof = "verify_facts; hook trace step 0 = 0x41c67ea6"
+
+[[symbol]]
+addr = 0x444340
+name = "pad_update"
+kind = "function"
+what = "per race step: replay frame (0x483790) if [0x50b108]+0x44 bit 2, else DirectInput read (0x444500); bit 3 skips"
+proof = "verify_facts (vtable pointer at 0x49b9d4); disassembly; hook counter once per step"
+
+[[symbol]]
+addr = 0x483790
+name = "replay_read_frame"
+kind = "function"
+what = "reads one frame of the 5 replay channels into the pad"
+proof = "called by pad_update when replaying; hook counter advances with it (29 steps behind)"
+
+[[symbol]]
+addr = 0x424e90
+name = "particles_update"
+kind = "function"
+what = "the particles' step: 20 block pointers at this+0x440, each 40 nodes of 0x54 bytes from its +0x1c; each live node (+0x50 == 1) moved and its height shaken by randf (0x424edb); its RNG use depends on frame pacing"
+proof = "verify_facts (vtable pointer at 0x49b4e0); hook logcalls: extra randf calls from 0x424edb at 4x clock; the loops read on the patched exe 2026-11-13 (corrected: was '20 particles of 0x28 bytes'), checked by its Game HLE routine (GAMEHLE=check, registry exe_424e90)"
+
+[[symbol]]
+addr = 0x4d64bc
+name = "car_table"
+kind = "data"
+size = 32
+what = "one pointer per car slot; slot 0 is the player's car in a race"
+proof = "hook trace and dumps 2026-10-24"
+
+[[symbol]]
+addr = 0x5b2274
+name = "lap_times_ms"
+kind = "data"
+size = 12
+what = "lap slots of the current race in ms; the current lap counts up 16/17 per step; laps 1-2 freeze at the line. The lap-3 slot froze 2 steps before the end of the SALU replay (55299 vs 55326)"
+proof = "hook trace of the SALU replay: lap 1 counts from step 1517, freezes at 59892 at step 5110 (= .SR2 header)"
+
+[[symbol]]
+addr = 0x4d6a3c
+name = "running"
+kind = "data"
+size = 4
+what = "gate flag: non-zero in a race (Present, catch-up and pause test only then)"
+proof = "disassembly of frame_gate"
+
+[[symbol]]
+addr = 0x4d690c
+name = "race_time"
+kind = "data"
+what = "u32[4] ms, indexed by [[0x50b108]+0x64]; [0] = player 1's race time, written every race step from car->0x4426f0() at 0x41bc1f, last at the finish (0x41e573)"
+proof = "hook 2026-10-24, SALU lockstep (tests/oracle/scenarios/study/salu_times.txt): 10365 writes at 0x41bc1f, steps 1336-11700; final 169727 = header laps sum"
+
+[[symbol]]
+addr = 0x4fda28
+name = "result_sectors"
+kind = "data"
+what = "u32 sector times in ms, 0xa0 bytes per player; for a 3-lap race 3x8 contiguous (96 bytes); empty during the race, filled at race end by 0x41e611-0x41e66a from car+0x7b0 (5 laps x 8); measured, or copied from the replay file in replay mode: open, study/questions.md"
+proof = "code read (patched exe) + hook 2026-10-24: zero until step 11700, then the 24 header values; gate_salu.py 24/24 on 3 runs; dumps of the SALU replay: zero at steps 1340-5400, equal to the .SR2 header at 12100"
+
+[[symbol]]
+addr = 0x4fda08
+name = "best_lap_sectors"
+kind = "data"
+what = "u32[8], the sectors of the best lap, copied at race end with 0x5b22c8 = best lap (0x41e67c-0x41e6ab)"
+proof = "code read (patched exe) 2026-10-24; only references 0x41e683, 0x41e874 (clear)"
+
+# Game HLE routines (owner, 2026-11-09: names validated): what each computes is
+# its spec in docs/game/hle/, proved by its shim's check (analysis/hle/registry.toml).
+
+[[symbol]]
+addr = 0x452570
+name = "scene_list_draw"
+kind = "function"
+what = "the scene list's entries sphere-tested (0x452af0, in one batch), the visible ones drawn, once a frame"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/visibility.md: arcade 12 568, SALU 7 501 calls: 0 differ (2026-11-05); registry exe_452570"
+
+[[symbol]]
+addr = 0x452af0
+name = "scene_entry_cull"
+kind = "function"
+what = "an entry's sphere tested by the 3D device's +0x100 (far 75.0), the verdict into the table at [0x4d6a40]+8"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/visibility.md: arcade 18.8 M, SALU 75.9 M calls: 0 differ; registry exe_452af0"
+
+[[symbol]]
+addr = 0x454360
+name = "grid_snap_point"
+kind = "function"
+what = "a point of the grid pass put on the 8-unit grid"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/grid.md: arcade 884 954 calls: 0 declined, 0 differ (2026-11-05; SALU's course has none); registry exe_454360"
+
+[[symbol]]
+addr = 0x454500
+name = "grid_pass"
+kind = "function"
+what = "the grid pass: ~220 items put on the 8-unit grid, sphere-tested, appended into one batch"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/grid.md: arcade 2 186 calls: 0 differ (2026-11-05); registry exe_454500"
+
+[[symbol]]
+addr = 0x4547b0
+name = "grid_pass2"
+kind = "function"
+what = "the second grid pass (0x454500's sibling): up to 0x12b items of 0x60 bytes"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/grid.md: champ10_1 5 941 calls: 0 differ (2026-11-06); registry exe_4547b0"
+
+[[symbol]]
+addr = 0x454cf0
+name = "sprites_draw"
+kind = "function"
+what = "a pass's screen-space sprites (three XYZRHW vertices each): projected, tested, drawn by the 2D device"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/sprites.md: champ10_1 5 853 calls (2026-11-05); differences only the check's known artefacts (2026-11-06); registry exe_454cf0"
+
+[[symbol]]
+addr = 0x45d4a0
+name = "near_models_draw"
+kind = "function"
+what = "the models of the 128 slots near a point (x/z) drawn"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/objects.md: champ10_1 95 502 calls: 0 differ (2026-11-06); registry exe_45d4a0"
+
+[[symbol]]
+addr = 0x45e2f0
+name = "object_cull_draw"
+kind = "function"
+what = "an object's sphere test (far 10000.0) and, visible, its draw"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/visibility.md: arcade 278 960, SALU 540 138 calls: 0 differ (2026-11-05); registry exe_45e2f0"
+
+[[symbol]]
+addr = 0x46cfc0
+name = "object_items_draw"
+kind = "function"
+what = "an object's item list: each item through its draw path and 0x4810b0, then 0x46cec0"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/objects.md: arcade 9 560, SALU 7 164 calls: 0 differ; registry exe_46cfc0"
+
+[[symbol]]
+addr = 0x477700
+name = "ground_triangle_normal"
+kind = "function"
+what = "a triangle's unit normal (turned upwards) and a point's height over its plane"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/terrain.md: arcade >268 183, SALU >57 941 calls: 0 differ (2026-11-03); registry exe_477700"
+
+[[symbol]]
+addr = 0x478390
+name = "ground_find_triangle"
+kind = "function"
+what = "the node's first triangle holding a point on the x/z plane, or 0"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/terrain.md: probe 8 192, arcade >262 144, SALU >131 072 calls: 0 declined, 0 differ (2026-11-03); registry exe_478390"
+
+[[symbol]]
+addr = 0x4785a0
+name = "ground_walk_triangle"
+kind = "function"
+what = "the triangle holding a point, by a walk of at most 16 triangles from the object's current one, or 0"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/terrain.md: arcade >176 623, SALU >80 827 calls: 0 differ (2026-11-03); registry exe_4785a0"
+
+[[symbol]]
+addr = 0x4797b0
+name = "matrix_rotate_x"
+kind = "function"
+what = "the matrix at [0x54de20] turned by the negated angle: columns +4/+8 of each row"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03); registry exe_4797b0"
+
+[[symbol]]
+addr = 0x479850
+name = "matrix_rotate_y"
+kind = "function"
+what = "the matrix at [0x54de20] turned by the negated angle: columns +0/+8 of each row"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03); registry exe_479850"
+
+[[symbol]]
+addr = 0x4798f0
+name = "matrix_rotate_z"
+kind = "function"
+what = "the matrix at [0x54de20] turned by the negated angle: columns +0/+4 of each row"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >38 298, SALU >35 697 calls: 0 differ (2026-11-03); registry exe_4798f0"
+
+[[symbol]]
+addr = 0x479990
+name = "matrix_transform_point"
+kind = "function"
+what = "a point through the matrix at [0x54de20] (3x3 then translation), outputs as floats"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/matrix.md: arcade >153 308, SALU >144 798 calls: 0 differ (2026-11-03); registry exe_479990"
+
+[[symbol]]
+addr = 0x4810b0
+name = "object_color_fade"
+kind = "function"
+what = "an object's vertex colours faded between two colour sets by [this+0xd4]"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/fade.md: champ10_1 1 026 580 calls: 0 differ (2026-11-06, the fast loop); registry exe_4810b0"
+
+[[symbol]]
+addr = 0x488a77
+name = "crt_floor"
+kind = "function"
+what = "the library's floor: st0 = floor of the double argument, the control word put back"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/crt.md: arcade 2 131 628, SALU 60 516 calls: 0 declined, 0 differ (2026-11-05); registry exe_488a77"
+
+[[symbol]]
+addr = 0x491670
+name = "color_lerp"
+kind = "function"
+what = "two packed colours blended by t, per RGB field"
+proof = "GAMEHLE=check of its shim, written from the spec docs/game/hle/exe/fade.md: champ10_1 1.63 M calls: 0 differ (2026-11-05); registry exe_491670"
+
+[[symbol]]
+addr = 0x54de20
+name = "current_matrix"
+kind = "data"
+what = "u32 guest address of the affine_matrix (analysis/exe/structs.toml) that 0x479990 applies and 0x4797b0/0x479850/0x4798f0 turn"
+proof = "by computation: the shims of exe 0x479990, 0x4797b0, 0x479850, 0x4798f0 read the matrix through it, GAMEHLE=check 0 differ (registry exe_479990, exe_4797b0, exe_479850, exe_4798f0)"
+
+[[symbol]]
+addr = 0x50b108
+name = "race_block"
+kind = "data"
+what = "u32 guest address of the race block: flags at +0x44 (bit 2 replay), the race-time index at +0x64 (race_time), the mode at +0x38 read by exe 0x45d4a0"
+proof = "by computation: frame (0x4280a0) tests [[0x50b108]+0x44] bit 2 for the replay, race_time is indexed by [[0x50b108]+0x64] (both symbols above); dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): 0x5a2000 in the exe both times"
+
+[[symbol]]
+addr = 0x50b114
+name = "mgamegl_device"
+kind = "data"
+what = "u32 guest address of MGameGL's object the scene code draws through: its methods +0x100 (the sphere test, MGameGL 0x10003e30), +0x28, +0x90, +0x98, +0xe8 are called by exe 0x452af0, 0x452570, 0x45e2f0, 0x45d4a0, 0x454500, 0x454cf0"
+proof = "dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): the object's vtable is MGameGL+0x111f0 (inside MGameGL's image); the shims calling its methods pass GAMEHLE=check (registry exe_452af0, exe_452570, exe_45e2f0)"
+
+[[symbol]]
+addr = 0x50b118
+name = "mgamed3d_device"
+kind = "data"
+what = "u32 guest address of MGameD3D's object: the 2D device whose methods +0xe8, +0xf0, +0xe4, +0x124, +0x94 exe 0x454cf0 and 0x454500 call"
+proof = "dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): the object's vtable is MGameD3D+0xf5d4; the shims of exe 0x454cf0 and 0x454500 pass GAMEHLE=check"
+
+[[symbol]]
+addr = 0x5051f8
+name = "scene_list_on"
+kind = "data"
+what = "u32: zero, and exe 0x452570 (scene_list_draw) draws nothing"
+proof = "by computation: the shim of 0x452570 (registry exe_452570, check 0 differ) returns at once when it is zero; dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): 1 in a race"
+
+[[symbol]]
+addr = 0x505208
+name = "scene_list_count"
+kind = "data"
+what = "u32: the number of 24-byte entries exe 0x452570 walks from the list's +4"
+proof = "by computation: the shim of 0x452570 (check 0 differ) loops over this many entries; dump traces/hg9_arcade (tests/oracle/scenarios/study/hle_globals.txt, exact native build, steps 3000 and 9000): 2000 in a race"
+
+[[symbol]]
+addr = 0x4d6a40
+name = "scene_visibility_table"
+kind = "data"
+what = "u32 guest address of the table of verdicts: +8 + 4 i holds entry i's +0x10 when its sphere is visible, else 0"
+proof = "by computation: the shim of exe 0x452af0 (registry exe_452af0, check 0 differ) writes it so, exe 0x452570's draw reads it"
+
+[[symbol]]
+addr = 0x553510
+name = "colour_fade_on"
+kind = "data"
+what = "u32: zero, and exe 0x4810b0 (object_color_fade) fades nothing"
+proof = "by computation: the shim of 0x4810b0 (registry exe_4810b0, check 0 differ) returns at once when it is zero"
+
+[[symbol]]
+addr = 0x4784b0
+name = "ground_locate_triangle"
+kind = "function"
+what = "the triangle under a point: the node in *slot, its neighbours, then the node groups; the node found into *slot"
+proof = "the instructions read (lift comments, patched exe, 2026-11-09); its check: analysis/hle/registry.toml exe_4784b0"
+
+[[symbol]]
+addr = 0x477830
+name = "ground_contact_from_triangle"
+kind = "function"
+what = "out for a triangle: the triangle, normal and height, surface bits, 0x4778e0 when the node asks"
+proof = "the instructions read (lift comments, patched exe, 2026-11-09); its check: analysis/hle/registry.toml exe_477830"
+
+[[symbol]]
+addr = 0x479040
+name = "ground_contact"
+kind = "function"
+what = "what lies under a point coming from another, into out; 1 when out+8 is above zero"
+proof = "the instructions read (lift comments, patched exe, 2026-11-09); its check: analysis/hle/registry.toml exe_479040"
+
+[[symbol]]
+addr = 0x425170
+name = "strip_build"
+kind = "function"
+what = "a strip's vertices along a list of nodes (their height clamped or f_20 damped), then an extrapolated slice"
+proof = "read on the patched exe (study/graphics-vs-logic.md, bridge 2); GAMEHLE=check of its shim: arcade 23 763, SALU 5 026, champ10_1 47 651 calls, 0 differ (registry exe_425170)"
+

@@ -1,0 +1,34 @@
+# CAR PROFILES demo of LANEVO6 (BINDATA/CAR/LANEVO6.REP): carousel position 6 with the
+# full-unlock save (study/test-saves.md; positions measured 2026-10-26,
+# docs/game/replays.md). Replay gate 3, CAR half.
+#!put games/Replays/SR2_SAVE_ALL.DAT SR2_SAVE.DAT
+clock lockstep
+count frame 0x4280a0
+count repread 0x483790
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1020 tap DOWN
+1040 tap DOWN
+1080 tap RETURN
+1300 tap RIGHT
+1380 tap RIGHT
+1460 tap RIGHT
+1540 tap RIGHT
+1620 tap RIGHT
+1700 tap RIGHT
+1820 shot pick
+1830 tap RETURN
+2820 shot d1000
+4820 shot d3000
+6820 shot d5000
+8820 shot end
+8830 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

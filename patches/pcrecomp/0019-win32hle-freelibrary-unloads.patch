@@ -1,0 +1,42 @@
+diff --git a/runtime/win32hle/module.c b/runtime/win32hle/module.c
+--- a/runtime/win32hle/module.c
++++ b/runtime/win32hle/module.c
+@@ -30,6 +30,7 @@
+     char     guest[260];          /* full guest path, C:\...\name.dll */
+     char     base_name[64];       /* lower case, for matching */
+     uint32_t base, rsrc, rsrc_size;
++    uint32_t span;                /* a DLL LoadLibraryA mapped: its image, released at the last FreeLibrary */
+     int      system, refs;
+ } g_mod[MAX_MODULES];
+ static int g_nmod;
+@@ -161,13 +162,29 @@
+     char g[600];
+     hle_guest_path(host, g, sizeof g);
+     i = hle_module_add(g, img.base, img.resource_rva, img.resource_size, 0);
++    if (i >= 0) g_mod[i].span = img.span;
+     if (hle_module_loaded(host, &img))
+         fprintf(stderr, "[module] LoadLibraryA(\"%s\") -> 0x%08X (lifted)\n", name, img.base);
+     else
+         fprintf(stderr, "[module] LoadLibraryA(\"%s\") -> 0x%08X (its code is not run)\n", name, img.base);
+     RET(img.base, 1);
+ }
+-static void k_FreeLibrary(void) { int i = find_mod(A32(0)); if (i >= 0 && g_mod[i].refs > 1) g_mod[i].refs--; RET(1, 1); }
++/* The last FreeLibrary of a DLL LoadLibraryA mapped unloads it, as Windows
++ * does: the host hears it first (a lifted DLL's DllMain detach), the image
++ * is released, and a later LoadLibraryA maps the file again, its data as on
++ * disk (a game's screen DLLs keep their state in it from one visit to the
++ * next otherwise). */
++__attribute__((weak)) void hle_module_unloading(uint32_t base) { (void)base; }
++static void k_FreeLibrary(void) {
++    int i = find_mod(A32(0));
++    if (i < 0 || g_mod[i].system || i == g_main || !g_mod[i].span) RET(1, 1);
++    if (g_mod[i].refs > 1) { g_mod[i].refs--; RET(1, 1); }
++    hle_module_unloading(g_mod[i].base);
++    hle_vm_release(g_mod[i].base, g_mod[i].span);
++    if (g_main == g_nmod - 1) g_main = i;
++    g_mod[i] = g_mod[--g_nmod];
++    RET(1, 1);
++}
+ 
+ /* A mapped image's export, by name or ordinal: the address in the image (a
+  * forwarder string is not followed). 0 if it has none. */

@@ -1,0 +1,185 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 2c42a1a..3f93968 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -268,7 +268,8 @@ class Lifter:
+                  lifted: set = None, precise_sbb: bool = False,
+                  patch_sites: set = None, precise_carry: bool = False,
+                  reloc=None, dos: bool = False, call_pop: set = None,
+-                 computed_ret: bool = False, func_starts: set = None):
++                 computed_ret: bool = False, func_starts: set = None,
++                 reloc_sites: set = None, reloc_symbol: str = None, image_base: int = 0):
+         """
+         iat_map: VA -> (dll, func_name) for import resolution
+         func_names: VA -> name for known function names
+@@ -282,6 +283,13 @@ class Lifter:
+         # (a hybrid run, a breakpoint on an entry) relies on.
+         self.func_starts = func_starts or set()
+         self._func_va = None
++        # A module that is loaded at another address than it prefers (a DLL):
++        # the addresses of its relocation table (reloc_sites, the authority)
++        # are written as `(reloc_symbol + offset)` from image_base, a value
++        # the host sets to where the module really is.
++        self.reloc_sites = reloc_sites or set()
++        self.reloc_symbol = reloc_symbol
++        self.image_base = image_base
+         # VAs that will actually be emitted. Direct calls to anything else
+         # (garbage targets from data decoded as code) degrade to RECOMP_ICALL,
+         # which logs at runtime instead of failing the link on a symbol nobody
+@@ -799,6 +807,20 @@ class Lifter:
+                 self._patched_imm = expr
+             elif any(o.type == X86_OP_MEM and (o.mem.disp & 0xFFFFFFFF) == ph for o in ops_):
+                 self._patched_disp = (ph, expr)
++        if self.reloc_sites and self.reloc_symbol:
++            # an imm32 or disp32 the loader relocates: relative to the module's
++            # base. The site's value says which operand it is (as for patch_sites)
++            raw = bytes(insn.bytes)
++            ops_ = insn.operands if insn.operands else []
++            for off in range(1, insn.size - 3):
++                if insn.address + off not in self.reloc_sites:
++                    continue
++                val = int.from_bytes(raw[off:off + 4], 'little')
++                expr = f"({self.reloc_symbol} + 0x{(val - self.image_base) & 0xFFFFFFFF:X}u)"
++                if any(o.type == X86_OP_MEM and (o.mem.disp & 0xFFFFFFFF) == val for o in ops_):
++                    self._patched_disp = (val, expr)
++                elif any(o.type == X86_OP_IMM and (o.imm & 0xFFFFFFFF) == val for o in ops_):
++                    self._patched_imm = expr
+         m = insn.mnemonic
+         # Capstone reports `lock inc dword ptr [x]` with mnemonic 'lock inc' (or
+         # plain 'lock' + op_str); the operands are decoded either way. Single-
+@@ -1533,8 +1555,21 @@ class Lifter:
+             # that hands over where it came from (get-EIP, or code that patches
+             # its caller). Push the real address and jump; there is no return.
+             target = insn.get_branch_target()
+-            lines.append(f"PUSH32(esp, 0x{insn.address + insn.size:08X}u); RECOMP_FLAGS_OUT();"
+-                         f" RECOMP_ITAIL(0x{target:08X}u); return; {comment}")
++            ret = insn.address + insn.size
++            # the address handed over is where the code really is: in a relocated
++            # module, relative to its base (position-independent code computes its
++            # base from it: sr2-patcher's code in ReplayGallery's .sr2)
++            ret_expr = (f"({self.reloc_symbol} + 0x{ret - self.image_base:X}u)" if self.reloc_symbol
++                        else f"0x{ret:08X}u")
++            if target == ret:
++                # `call next; pop reg`: push the address and go on, the next
++                # lifted line is the target
++                lines.append(f"PUSH32(esp, {ret_expr}); {comment}")
++            elif self._labels is not None and target in self._labels:
++                lines.append(f"PUSH32(esp, {ret_expr}); goto L_{target:08X}; {comment}")
++            else:
++                lines.append(f"PUSH32(esp, {ret_expr}); RECOMP_FLAGS_OUT();"
++                             f" RECOMP_ITAIL(0x{target:08X}u); return; {comment}")
+ 
+         elif m == 'call':
+             target = insn.get_branch_target()
+@@ -2344,7 +2379,10 @@ class Lifter:
+         arms = sorted((self._jump_targets or set()) & (self._labels or set()))
+         if not arms:
+             return [f"RECOMP_ITAIL({expr}); return; {comment}"]
+-        lines = [f"{{ uint32_t _jt = {expr}; {comment}", "switch (_jt) {"]
++        # in a relocated module the targets read from memory are where the module
++        # really is; the cases are its preferred addresses
++        sel = (f"_jt - {self.reloc_symbol} + 0x{self.image_base:08X}u" if self.reloc_symbol else "_jt")
++        lines = [f"{{ uint32_t _jt = {expr}; {comment}", f"switch ({sel}) {{"]
+         for label in arms:
+             lines.append(f"case 0x{label:08X}u: goto L_{label:08X};")
+         lines.append("default: RECOMP_ITAIL(_jt); return;")
+diff --git a/tools/lift/translator.py b/tools/lift/translator.py
+index 55eb8ac..d12f7e0 100644
+--- a/tools/lift/translator.py
++++ b/tools/lift/translator.py
+@@ -60,6 +60,31 @@ def read_seed_file(path: str) -> set:
+             for line in text.splitlines() if line.split('#', 1)[0].strip()}
+ 
+ 
++def read_reloc_sites(filepath: str, info) -> set:
++    """The VAs the loader relocates (IMAGE_REL_BASED_HIGHLOW entries of the
++    base relocation table): every one holds an absolute address of the
++    module, which moves with it."""
++    import struct
++    with open(filepath, 'rb') as f:
++        pe = f.read(4096)
++    opt = struct.unpack_from('<I', pe, 0x3C)[0] + 24
++    rva, size = struct.unpack_from('<II', pe, opt + 96 + 5 * 8)    # PE32 data directory 5
++    if not rva or not size:
++        return set()
++    data = read_bytes_at_va(filepath, info.sections, info.image_base, info.image_base + rva, size) or b''
++    sites, pos = set(), 0
++    while pos + 8 <= len(data):
++        page, block = struct.unpack_from('<II', data, pos)
++        if block < 8:
++            break
++        for k in range((block - 8) // 2):
++            entry = struct.unpack_from('<H', data, pos + 8 + 2 * k)[0]
++            if entry >> 12 == 3:                                     # HIGHLOW
++                sites.add(info.image_base + page + (entry & 0xFFF))
++        pos += block
++    return sites
++
++
+ def discover_functions(pe_data: bytes, info, iat_map: dict, extra_seeds=()) -> dict:
+     """Discover all functions in the PE's code section.
+ 
+@@ -93,7 +118,8 @@ def resolve_iat_calls(iat_map: dict, info) -> dict:
+ 
+ 
+ def generate_recomp_files(functions: dict, iat_map: dict, output_dir: str,
+-                          split_size: int = 1000, func_names: dict = None, tail_call_starts: set = None):
++                          split_size: int = 1000, func_names: dict = None, tail_call_starts: set = None,
++                          reloc_sites: set = None, reloc_symbol: str = None, image_base: int = 0):
+     """
+     Generate recompiled C source files from discovered functions.
+ 
+@@ -109,7 +135,28 @@ def generate_recomp_files(functions: dict, iat_map: dict, output_dir: str,
+     # (a scan's "start" may be a jump target inside a function, whose code
+     # expects its frame, not a return address, at esp)
+     starts = set(tail_call_starts or ()) & set(functions.keys())
+-    lifter = Lifter(iat_map=iat_map, func_names=func_names or {}, func_starts=starts)
++    # get-EIP: `call next; pop reg`, a call to the very next instruction, which
++    # pops the return address: it hands over where the code is, and the lifter
++    # pushes that address instead of the dummy return of an ordinary call.
++    # Only that form: a helper that pops its return address and pushes it back
++    # before `ret` (MSVC's __SEH_prolog) must stay an ordinary call, or its
++    # caller's code after the call would be skipped.
++    first = {}
++    for fn in functions.values():
++        for b in fn.blocks.values():
++            for ins in b.instructions:
++                first[ins.address] = ins.mnemonic
++    call_pop = set()
++    for fn in functions.values():
++        for b in fn.blocks.values():
++            for ins in b.instructions:
++                if ins.mnemonic == 'call':
++                    tgt = ins.get_branch_target()
++                    if tgt == ins.address + ins.size and first.get(tgt) == 'pop':
++                        call_pop.add(tgt)
++    lifter = Lifter(iat_map=iat_map, func_names=func_names or {}, func_starts=starts,
++                    reloc_sites=reloc_sites, reloc_symbol=reloc_symbol, image_base=image_base,
++                    call_pop=call_pop)
+ 
+     sorted_funcs = sorted(functions.values(), key=lambda f: f.address)
+     total = len(sorted_funcs)
+@@ -241,6 +288,9 @@ def main():
+                         help='Generate import stub file')
+     parser.add_argument('--pe-json', default=None,
+                         help='Export PE analysis to JSON')
++    parser.add_argument('--reloc-symbol', metavar='NAME',
++                        help='for a module loaded elsewhere than its preferred base (a DLL): write every '
++                             'address of its relocation table as NAME + offset, NAME being where the module is')
+     parser.add_argument('--tail-call-starts', action='append', default=[], metavar='FILE',
+                         help='Function entries (same formats as --seed-functions): a jump to one of '
+                              'them is lifted as a call of its body, not a goto into a copy; repeatable')
+@@ -286,9 +336,13 @@ def main():
+             tail |= read_seed_file(path)
+         if tail:
+             print(f"[*] {len(tail)} tail-call starts from {', '.join(args.tail_call_starts)}")
++        sites = read_reloc_sites(args.pe_file, info) if args.reloc_symbol else set()
++        if args.reloc_symbol:
++            print(f"[*] {len(sites)} relocation sites, written relative to {args.reloc_symbol}")
+         all_funcs = generate_recomp_files(
+             functions, iat_map, args.output,
+             split_size=args.split, tail_call_starts=tail,
++            reloc_sites=sites, reloc_symbol=args.reloc_symbol, image_base=info.image_base,
+         )
+ 
+         elapsed = time.time() - start_time

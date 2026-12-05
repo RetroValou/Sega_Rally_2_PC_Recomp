@@ -1,0 +1,34 @@
+# Title -> MODE SELECT -> CAR PROFILES (9th entry): does this screen play the
+# 19 BINDATA/CAR/<car>.REP demos (study/questions.md #17)? repread counts
+# the replay reader 0x483790; the shots show the screen.
+clock lockstep
+trace rng 0x4cdc20 4
+count frame 0x4280a0
+count pad 0x444340
+count repread 0x483790
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1020 tap DOWN
+1040 tap DOWN
+1060 shot menu
+1080 tap RETURN
+1200 shot p1200
+1350 shot p1350
+1400 tap RETURN
+1500 shot p1500
+1650 shot p1650
+1800 shot p1800
+2100 shot p2100
+2400 shot p2400
+2700 shot p2700
+3000 shot p3000
+3100 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

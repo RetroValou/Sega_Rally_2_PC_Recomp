@@ -1,0 +1,71 @@
+# Entry points of ReplayGallery.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x1000be8a)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x10017bea
+0x10018710
+0x10018718
+0x10018723
+0x10018730
+0x1001873b
+0x10018750
+0x1001875b
+0x10018766
+0x10018771
+0x1001877c
+0x10018790
+0x1001879b
+0x100187a6
+0x100187b1
+0x100187bc
+0x100187c7
+0x100187d2
+0x100187dd
+0x100187e8
+0x100187f3
+0x100187fe
+0x10018809
+0x10018820
+0x1001882b
+0x10018836
+0x10018840
+0x1001884b
+0x10018860
+0x1001886b
+0x10018880
+0x1001888b
+0x10018896
+0x100188a1
+0x100188b0
+0x100188bb
+0x100188c6
+0x100188d1
+0x100188dc
+0x100188e7
+0x10018900
+0x1001890b
+0x10018920
+0x1001892b
+0x10018940
+# --- sr2-patcher continuations (study/tools/patch_sites.py) ---
+# the first original instruction after a patched jump into .sr2 (eu-p3, the target's
+# patched file against its .bak): the patcher's code returns there by a computed jump;
+# the jumps opening .sr2, its entry table, reached through pointers; and the
+# patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the
+# original entry point and exports the patcher moved into .sr2; and the original
+# code it reaches by lea r, [ebx + rva] then jmp r / call r
+0x10004660
+0x10157000
+0x10157005
+0x10157036
+0x10157070
+0x10157089
+0x10157097
+0x10157112
+0x10157129
+0x10157140
+0x1015719e
+0x101571b5
+0x101571c0
+0x1015721e
+# --- end of sr2-patcher continuations ---

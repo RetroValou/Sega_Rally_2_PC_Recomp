@@ -1,0 +1,24 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index 8af6ed7..d35bf73 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -1278,6 +1278,19 @@ extern uint32_t g_enter_trace[RECOMP_ENTER_SIZE];
+ extern uint32_t g_enter_idx;
+ void recomp_trace_enter(uint32_t va);
+ #define RECOMP_ENTER(va) do { g_cur_func = (va); RECOMP_FLAGS_IN(); recomp_trace_enter(va); } while (0)
++#elif defined(RECOMP_ENTER_WATCH_BASE)
++/* A host's probe at the entry of chosen functions (a test harness: steps,
++ * frames, call counters), with the caller still in g_cur_func. The host
++ * defines the bitmap, one bit per byte of [BASE, BASE + SIZE): an entry
++ * costs one test of a constant bit. Off unless the build defines
++ * RECOMP_ENTER_WATCH_BASE and RECOMP_ENTER_WATCH_SIZE. */
++extern uint8_t recomp_enter_watch_map[];
++void recomp_enter_watch(uint32_t va, uint32_t caller);
++#define RECOMP_ENTER(va) ( \
++    ((uint32_t)(va) - (RECOMP_ENTER_WATCH_BASE) < (RECOMP_ENTER_WATCH_SIZE) && \
++     (recomp_enter_watch_map[((uint32_t)(va) - (RECOMP_ENTER_WATCH_BASE)) >> 3] >> (((uint32_t)(va) - (RECOMP_ENTER_WATCH_BASE)) & 7) & 1) \
++        ? recomp_enter_watch((va), g_cur_func) : (void)0), \
++    g_cur_func = (va), RECOMP_FLAGS_IN())
+ #else
+ #define RECOMP_ENTER(va) (g_cur_func = (va), RECOMP_FLAGS_IN())
+ #endif

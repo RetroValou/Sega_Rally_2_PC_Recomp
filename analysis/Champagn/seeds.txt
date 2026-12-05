@@ -1,0 +1,22 @@
+# Entry points of Champagn.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10011a21)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x1001a739
+0x1001b430
+0x1001b438
+0x1001b450
+0x1001b45e
+0x1001b470
+0x1001b478
+0x1001b490
+0x1001b498
+0x1001b4b0
+0x1001b4bb
+0x1001b4d0
+0x1001b4db
+0x1001b4f0
+0x1001b4f8
+0x1001b510
+0x1001b518
+0x1001b530

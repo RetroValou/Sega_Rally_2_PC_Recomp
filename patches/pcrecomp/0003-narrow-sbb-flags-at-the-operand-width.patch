@@ -1,0 +1,27 @@
+diff --git a/tools/lift/lift32.py b/tools/lift/lift32.py
+index 1d59011..96121ab 100644
+--- a/tools/lift/lift32.py
++++ b/tools/lift/lift32.py
+@@ -1363,7 +1363,21 @@ class Lifter:
+                 # previous instruction's.
+                 lines.append(f"{{ uint32_t _sa = {a}, _sb = {b}, _sc = {carry}; {comment}")
+                 lines.append(f"  {self._fmt_write(ops[0], value)};")
+-                lines.append(f"  _flag_a = recomp_flags_sbb(_sa, _sb, _sc); _flag_b = 0;")
++                w = op_bits(ops[0])
++                if w >= 32:
++                    lines.append(f"  _flag_a = recomp_flags_sbb(_sa, _sb, _sc); _flag_b = 0;")
++                else:
++                    # Narrow: the borrow and overflow are those of the narrow
++                    # subtraction. Left-aligned operands give CF, OF, ZF and SF
++                    # at 32 bits (as _flag_capture does); PF and AF come from
++                    # the narrow result. At 32 bits OF was that of the
++                    # zero-extended values, wrong for `sbb al, 0x7f`.
++                    sh = 32 - w
++                    lines.append(f"  {{ uint32_t _A = _sa << {sh}, _B = _sb << {sh}, _R = _A - _B - (_sc << {sh}),"
++                                 f" _r = _sa - _sb - _sc;")
++                    lines.append(f"    _flag_a = (recomp_flags_pack(_R, _sc ? (_A <= _B) : (_A < _B),"
++                                 f" ((_sa ^ _sb ^ _r) >> 4) & 1u, ((_A ^ _B) & (_A ^ _R)) >> 31) & ~4u)"
++                                 f" | (recomp_parity8((uint8_t)_r) << 2); _flag_b = 0; }}")
+                 lines.append(f"  _flag_k = FK_EFLAGS; _cf = _flag_a & 1u; }}")
+                 self._flag_state = None
+ 

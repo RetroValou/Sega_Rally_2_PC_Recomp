@@ -1,0 +1,43 @@
+# Study Q3 (study/questions.md): does the car physics depend on frame
+# pacing? SALU.SR2 on the WALL clock at 1x (not lockstep), so the gate's
+# catch-up pattern differs from the other speed. Traces the car position
+# (+0x24, x y z) and velocity per step (+0x2c4) (12 bytes: hashed), each
+# coordinate alone, the RNG, the whole car object, the draw flag +0x248,
+# the particle block +0x440, and the times. Compare with
+# tests/oracle/compare.py against salu_pacing_4x.
+#!put games/Replays/SALU.SR2 SALU.SR2
+clock real
+speed 1
+trace rng 0x4cdc20 4
+trace carall *0x4d64bc+0 0x900
+trace flag248 *0x4d64bc+0x248 4
+trace parts *0x4d64bc+0x440 0x2c0
+trace pos *0x4d64bc+0x24 12
+trace px *0x4d64bc+0x24 4
+trace py *0x4d64bc+0x28 4
+trace pz *0x4d64bc+0x2c 4
+trace vel *0x4d64bc+0x2c4 12
+trace wheels *0x4d64bc+0x24c 0x20
+trace t0 0x4d690c 4
+trace lap1 0x5b2274 4
+trace lap2 0x5b2278 4
+trace c101 *0x4d64bc+0x7b0 4
+trace sect 0x4fda28 0x60
+count frame 0x4280a0
+count pad 0x444340
+count repread 0x483790
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1000 tap DOWN
+1080 tap RETURN
+1300 tap RETURN
+12100 shot end
+12110 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../../noise/car.txt
+include ../../noise/exe_data.txt

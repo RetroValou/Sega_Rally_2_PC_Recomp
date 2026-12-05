@@ -1,0 +1,42 @@
+diff --git a/runtime/recomp32/recomp_types.h b/runtime/recomp32/recomp_types.h
+index 101d8ab..adfd421 100644
+--- a/runtime/recomp32/recomp_types.h
++++ b/runtime/recomp32/recomp_types.h
+@@ -924,6 +924,21 @@ static inline uint32_t sse_u32(float f) { uint32_t u; memcpy(&u, &f, 4); return
+ static inline double   sse_f64(uint64_t u) { double d; memcpy(&d, &u, 8); return d; }
+ static inline uint64_t sse_u64(double d) { uint64_t u; memcpy(&u, &d, 8); return u; }
+ 
++/* rcpss/rcpps, rsqrtss/rsqrtps: the CPU returns an estimate (relative error
++ * up to 1.5 * 2^-12) whose exact bits differ between vendors and generations.
++ * By default the lift computes the exact value, the same on every host.
++ * RECOMP_SSE_ESTIMATE_HOST, on an x86 host compiled with SSE, runs the
++ * host's own instruction instead: bit-identical to the original on the same
++ * CPU, which is what a comparison with the original running there needs. */
++#if defined(RECOMP_SSE_ESTIMATE_HOST) && (defined(__SSE__) || (defined(_M_IX86_FP) && _M_IX86_FP >= 1) || defined(_M_X64))
++#include <xmmintrin.h>
++static inline float sse_rcpf(float x) { return _mm_cvtss_f32(_mm_rcp_ss(_mm_set_ss(x))); }
++static inline float sse_rsqrtf(float x) { return _mm_cvtss_f32(_mm_rsqrt_ss(_mm_set_ss(x))); }
++#else
++static inline float sse_rcpf(float x) { return 1.0f / x; }
++static inline float sse_rsqrtf(float x) { return 1.0f / sqrtf(x); }
++#endif
++
+ /* float/double -> int32 as cvt(t)ss2si does: NaN or out of range gives the
+  * "integer indefinite" 0x80000000. Rounding is MXCSR's (bits 13-14), or
+  * toward zero for the cvtt forms. */
+diff --git a/tools/lift/lift32_sse.py b/tools/lift/lift32_sse.py
+index 1b14aa3..437b510 100644
+--- a/tools/lift/lift32_sse.py
++++ b/tools/lift/lift32_sse.py
+@@ -34,7 +34,10 @@ CMP_PRED = {'eq': 0, 'lt': 1, 'le': 2, 'unord': 3, 'neq': 4, 'nlt': 5, 'nle': 6,
+ 
+ ARITH = {'add': '({a} + {b})', 'sub': '({a} - {b})', 'mul': '({a} * {b})', 'div': '({a} / {b})',
+          'min': 'sse_min{t}({a}, {b})', 'max': 'sse_max{t}({a}, {b})',
+-         'sqrt': 'sqrt{f}({b})', 'rcp': '(1.0{F} / {b})', 'rsqrt': '(1.0{F} / sqrt{f}({b}))'}
++         'sqrt': 'sqrt{f}({b})',
++         # rcp/rsqrt are 12-bit estimates whose bits depend on the CPU: a runtime
++         # helper (recomp_types.h) decides, exact by default
++         'rcp': 'sse_rcp{f}({b})', 'rsqrt': 'sse_rsqrt{f}({b})'}
+ BITWISE = {'and': '{a} & {b}', 'andn': '~{a} & {b}', 'or': '{a} | {b}', 'xor': '{a} ^ {b}'}
+ # psXXx on xmm: (lane kind, lane bits, arithmetic).
+ SHIFTS = {'psrlw': ('u16', 16, 0), 'psrld': ('u32', 32, 0), 'psrlq': ('u64', 64, 0),

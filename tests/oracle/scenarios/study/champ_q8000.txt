@@ -1,0 +1,3 @@
+# champ10_1 to 8000 (2026-11-14: the freeze's changes' writers, watched under gdb)
+include ../champ10_1.txt
+8000 quit

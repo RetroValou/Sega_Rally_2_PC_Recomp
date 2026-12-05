@@ -1,0 +1,40 @@
+--- a/tools/lift/translator.py
++++ b/tools/lift/translator.py
+@@ -119,7 +119,8 @@
+ 
+ def generate_recomp_files(functions: dict, iat_map: dict, output_dir: str,
+                           split_size: int = 1000, func_names: dict = None, tail_call_starts: set = None,
+-                          reloc_sites: set = None, reloc_symbol: str = None, image_base: int = 0):
++                          reloc_sites: set = None, reloc_symbol: str = None, image_base: int = 0,
++                          computed_ret: bool = False):
+     """
+     Generate recompiled C source files from discovered functions.
+ 
+@@ -156,7 +157,7 @@
+                         call_pop.add(tgt)
+     lifter = Lifter(iat_map=iat_map, func_names=func_names or {}, func_starts=starts,
+                     reloc_sites=reloc_sites, reloc_symbol=reloc_symbol, image_base=image_base,
+-                    call_pop=call_pop)
++                    call_pop=call_pop, computed_ret=computed_ret)
+ 
+     sorted_funcs = sorted(functions.values(), key=lambda f: f.address)
+     total = len(sorted_funcs)
+@@ -291,6 +292,10 @@
+     parser.add_argument('--reloc-symbol', metavar='NAME',
+                         help='for a module loaded elsewhere than its preferred base (a DLL): write every '
+                              'address of its relocation table as NAME + offset, NAME being where the module is')
++    parser.add_argument('--computed-ret', action='store_true',
++                        help='a ret whose return address is not the one the caller pushed jumps to it '
++                             'through the dispatch table (code that writes its continuation over its '
++                             'return address and returns: patched-in code)')
+     parser.add_argument('--tail-call-starts', action='append', default=[], metavar='FILE',
+                         help='Function entries (same formats as --seed-functions): a jump to one of '
+                              'them is lifted as a call of its body, not a goto into a copy; repeatable')
+@@ -343,6 +348,7 @@
+             functions, iat_map, args.output,
+             split_size=args.split, tail_call_starts=tail,
+             reloc_sites=sites, reloc_symbol=args.reloc_symbol, image_base=info.image_base,
++            computed_ret=args.computed_ret,
+         )
+ 
+         elapsed = time.time() - start_time

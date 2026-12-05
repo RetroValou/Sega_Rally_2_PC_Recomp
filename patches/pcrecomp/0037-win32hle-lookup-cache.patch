@@ -1,0 +1,53 @@
+diff --git a/runtime/win32hle/host_lite.c b/runtime/win32hle/host_lite.c
+index 148986d..d82410e 100644
+--- a/runtime/win32hle/host_lite.c
++++ b/runtime/win32hle/host_lite.c
+@@ -215,7 +215,34 @@ void hle_yield(void) {
+ /* ------------------------------------------------------------- dispatch
+  * recomp_lookup searches the generated dispatch table (declared extern in
+  * recomp_types.h; defined by the lifted program, or the selftest). */
++/* Every indirect call asks this, and the same few thousand addresses come back
++ * frame after frame: a direct-mapped cache in front of the searches (the
++ * exe's table, then each DLL's through hle_lookup_more) answers them. The
++ * answer for an address changes only when a host maps or unmaps a module
++ * (DLLs reuse their bases): it calls recomp_lookup_flush. Used only by a
++ * thread that holds the machine, so one at a time. The synthetic import
++ * range never holds a lifted function: no search there (the shims answer
++ * through recomp_lookup_import). On SEGA Rally 2's race, natively with the
++ * PS Vita's options, the searches were ~14 % of the game's thread. */
++#define LOOKUP_CACHE 4096u
++static struct { uint32_t va; recomp_func_t fn; } g_lookup_cache[LOOKUP_CACHE];
++static volatile unsigned g_lookup_gen, g_lookup_seen;
++void recomp_lookup_flush(void) { g_lookup_gen++; }
++static recomp_func_t lookup_search(uint32_t va);
+ recomp_func_t recomp_lookup(uint32_t va) {
++    if (va >= 0x7F000000u && va < 0x80000000u) return NULL;   /* SHIM_BASE's range: imports only */
++    if (!g_ms.depth) return lookup_search(va);
++    if (g_lookup_seen != g_lookup_gen) {
++        memset(g_lookup_cache, 0, sizeof g_lookup_cache);
++        g_lookup_seen = g_lookup_gen;
++    }
++    uint32_t slot = (va ^ (va >> 12)) & (LOOKUP_CACHE - 1);
++    if (g_lookup_cache[slot].va == va && g_lookup_cache[slot].fn) return g_lookup_cache[slot].fn;
++    recomp_func_t fn = lookup_search(va);
++    if (fn) g_lookup_cache[slot].va = va, g_lookup_cache[slot].fn = fn;
++    return fn;
++}
++static recomp_func_t lookup_search(uint32_t va) {
+     uint32_t lo = 0, hi = recomp_dispatch_count;
+     while (lo < hi) {
+         uint32_t mid = lo + (hi - lo) / 2, m = recomp_dispatch_table[mid].address;
+diff --git a/runtime/win32hle/win32hle.h b/runtime/win32hle/win32hle.h
+index d59552a..94eeae7 100644
+--- a/runtime/win32hle/win32hle.h
++++ b/runtime/win32hle/win32hle.h
+@@ -155,6 +155,9 @@ void  hle_yield(void);
+  * TIB freed (CreateThread's threads; a host thread that calls the guest
+  * again keeps them). */
+ void  hle_thread_end(void);
++/* The modules a host maps changed (a DLL loaded or unloaded): the cache in
++ * front of recomp_lookup forgets its answers. */
++void  recomp_lookup_flush(void);
+ 
+ /* ReadFile asks this first, when set (kernel32_ext.c): it answers 1 and the
+  * bytes read (*got) when it takes the read itself, then nothing is copied

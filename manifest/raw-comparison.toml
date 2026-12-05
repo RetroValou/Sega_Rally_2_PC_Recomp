@@ -1,0 +1,25 @@
+# games/Raw_Comparison: the recompilation target and the comparison
+# reference (rules.md goal, #18). This list DEFINES the target: changing it
+# changes what is recompiled (target hashes in manifest/builds.toml). Built
+# by scripts/patch_game.py from games/ISO (install, music rip), then patched
+# with sr2-patcher 0.9.1.
+#
+# The owner's decision (2026-11-01): the target is the game with the
+# patcher's improvements (the gamepad: xinput and the pad menus; widescreen
+# and resolutions; the fixes), so the recompiled game is the one people
+# play. The oracle runs the same patched files under Wine, so a comparison
+# still holds. Every patch of the patcher's default set is applied but the
+# ones below ("all but": the patcher's leading minus); diagnostics are
+# applied only by name, never here. Until 2026-10-31 the target took only
+# 18 keys needed to run under Wine (git history of this file).
+
+patcher = "0.9.1"
+source_build = "eu-p3"   # exe .bak MD5 51b3da97c3c73611d3516b65bb684cb5
+mode = "all-but"
+
+[excluded]
+borderless = "scales the picture to the desktop; the oracle keeps the game's own 640x480 window under Xvfb"
+lobby      = "the network screens wait for M7 (rules.md #14)"
+netplay    = "a replacement MGNetWk.dll (UDP): the network waits for M7"
+starting   = "a network race's start box: M7"
+dinput8    = "MGInput's DirectInput 8 switch bypasses the test hook's dinput.dll (the scenarios' keys, tests/oracle/hook); it only avoids a Windows enumeration hang that neither Wine nor the native layer has"

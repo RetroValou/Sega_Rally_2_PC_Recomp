@@ -1,0 +1,61 @@
+diff --git a/tools/lift/translator.py b/tools/lift/translator.py
+index 9387b16..e67cb77 100644
+--- a/tools/lift/translator.py
++++ b/tools/lift/translator.py
+@@ -44,7 +44,23 @@ def load_pe(filepath: str):
+     return info, pe_data, iat_map
+ 
+ 
+-def discover_functions(pe_data: bytes, info, iat_map: dict) -> dict:
++def read_seed_file(path: str) -> set:
++    """Function starts from a seed file: a JSON list (addresses, hex strings,
++    or objects with "address"/"address_hex", as disasm32 --seed-functions
++    takes), or plain text with one address per line and # comments."""
++    text = open(path).read()
++    if text.lstrip().startswith('['):
++        seeds = set()
++        for e in json.loads(text):
++            if isinstance(e, dict):
++                e = e.get("address", e.get("address_hex"))
++            seeds.add(int(e, 0) if isinstance(e, str) else e)
++        return seeds
++    return {int(line.split('#', 1)[0].split()[0], 0)
++            for line in text.splitlines() if line.split('#', 1)[0].strip()}
++
++
++def discover_functions(pe_data: bytes, info, iat_map: dict, extra_seeds=()) -> dict:
+     """Discover all functions in the PE's code section.
+ 
+     The PE entry point and every export are seeded explicitly: they are
+@@ -58,6 +74,7 @@ def discover_functions(pe_data: bytes, info, iat_map: dict) -> dict:
+     disasm = Disassembler(pe_data, info.image_base, info.sections)
+     seeds = [info.image_base + info.entry_point_rva]
+     seeds += [info.image_base + e.rva for e in getattr(info, 'exports', []) if e.rva]
++    seeds += sorted(extra_seeds)
+     functions = disasm.find_functions(info.code_start, info.code_end, iat_map, seeds=seeds)
+     return functions
+ 
+@@ -217,6 +234,9 @@ def main():
+                         help='Generate import stub file')
+     parser.add_argument('--pe-json', default=None,
+                         help='Export PE analysis to JSON')
++    parser.add_argument('--seed-functions', action='append', default=[], metavar='FILE',
++                        help='Addresses that are functions whether or not the scans find them '
++                             '(JSON list as for disasm32, or one address per line); repeatable')
+ 
+     args = parser.parse_args()
+ 
+@@ -235,7 +255,12 @@ def main():
+ 
+     # Step 2: Discover functions
+     print(f"\n[*] Phase 2: Function discovery...")
+-    functions = discover_functions(pe_data, info, iat_map)
++    extra = set()
++    for path in args.seed_functions:
++        extra |= read_seed_file(path)
++    if extra:
++        print(f"[*] {len(extra)} seeds from {', '.join(args.seed_functions)}")
++    functions = discover_functions(pe_data, info, iat_map, extra)
+ 
+     if args.functions_json:
+         generate_function_list(functions, args.functions_json)

@@ -1,0 +1,67 @@
+# Entry points of MGameGL.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x10004498)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x100010f9
+0x10001130
+0x10001ea0
+0x10001ef0
+0x10002098
+0x100020b0
+0x1000211b
+0x10002130
+0x100021a8
+0x100021c0
+0x10002248
+0x10002250
+0x100022df
+0x100022e0
+0x10002434
+0x10002440
+0x100041aa
+0x100041b0
+0x1000425c
+0x10004260
+# --- sr2-patcher continuations (study/tools/patch_sites.py) ---
+# the first original instruction after a patched jump into .sr2 (eu-p3, the target's
+# patched file against its .bak): the patcher's code returns there by a computed jump;
+# the jumps opening .sr2, its entry table, reached through pointers; and the
+# patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the
+# original entry point and exports the patcher moved into .sr2; and the original
+# code it reaches by lea r, [ebx + rva] then jmp r / call r
+0x100033f9
+0x100037ca
+0x10003879
+0x100039e9
+0x10003a88
+0x10003ae8
+0x10098000
+0x10098005
+0x1009800a
+0x1009800f
+0x10098014
+0x10098019
+0x1009801e
+0x10098033
+0x1009806e
+0x10098070
+0x1009808a
+0x1009808c
+0x100980cf
+0x100980f2
+0x100981ad
+0x100981cb
+0x100981f2
+0x100981ff
+0x1009834b
+0x100983c8
+0x1009845d
+0x100984b4
+0x100984f9
+0x10098545
+0x1009858f
+0x100985d0
+0x1009862a
+0x10098647
+0x10098650
+# --- end of sr2-patcher continuations ---

@@ -1,0 +1,101 @@
+# Entry points of Options.dll reached only through C++ exception tables
+# (eu-p3 patched): the handler stubs (mov eax, FuncInfo; jmp __CxxFrameHandler 0x1000f06a)
+# and the unwind actions and catch handlers their FuncInfo (magic 0x19930520)
+# lists. Found by study/tools/crt_tag.py.
+0x10017bba
+0x100186e0
+0x100186e8
+0x100186f3
+0x100186fe
+0x10018709
+0x10018720
+0x1001872b
+0x10018736
+0x10018741
+0x1001874c
+0x10018757
+0x10018770
+0x1001877b
+0x10018786
+0x10018790
+0x1001879b
+0x100187b0
+0x100187bb
+0x100187d0
+# --- sr2-patcher continuations (study/tools/patch_sites.py) ---
+# the first original instruction after a patched jump into .sr2 (eu-p3, the target's
+# patched file against its .bak): the patcher's code returns there by a computed jump;
+# the jumps opening .sr2, its entry table, reached through pointers; and the
+# patcher's functions in .sr2 (a linear sweep: after ret, call targets), and the
+# original entry point and exports the patcher moved into .sr2; and the original
+# code it reaches by lea r, [ebx + rva] then jmp r / call r
+0x100039c0
+0x10003cd6
+0x1000b610
+0x1000df10
+0x1000e850
+0x1000ed90
+0x10151000
+0x1015131a
+0x1015132d
+0x10151585
+0x101515bb
+0x101515be
+0x1015190d
+0x10151923
+0x1015192e
+0x1015193f
+0x10151950
+0x1015196d
+0x101519c3
+0x101519cf
+0x101519fb
+0x10151a1e
+0x10151a38
+0x10151a79
+0x10151a98
+0x10151ac0
+0x10151ac9
+0x10151b0b
+0x10151bf3
+0x10151c09
+0x10151c81
+0x10151d06
+0x10151da8
+0x10151ddf
+0x10151e1c
+0x10151f1b
+0x10151f6c
+0x10153125
+0x101542c4
+0x101542d9
+0x10154325
+0x1015433c
+0x1015452a
+0x1015455b
+0x10154570
+0x101545bc
+0x101545db
+0x101545fb
+0x10154625
+0x101546a2
+0x101546c6
+0x1015473b
+0x10154741
+0x1015475f
+0x10154761
+0x10154798
+0x101547db
+0x10154c1e
+0x10154c35
+0x10154c40
+0x10154c58
+0x10154c9e
+0x10154ca0
+0x10154ce6
+0x10154ce8
+0x10154d2e
+0x10154d30
+0x10154d76
+0x10154dbe
+# --- end of sr2-patcher continuations ---

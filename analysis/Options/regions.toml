@@ -1,0 +1,9 @@
+# Code regions of Options.dll (patched target). Written by study/tools/crt_tag.py.
+# Only verified entries (rules.md #13).
+
+[[region]]
+start = 0x100186e0
+end = 0x100187da
+kind = "eh_funclets"
+what = "C++ exception funclets of the game (.text$x): unwind actions, catch blocks, handler stubs; reached only through the FuncInfo tables"
+proof = "crt_tag.py: 6 stubs mov eax, FuncInfo; jmp 0x1000f06a with FuncInfo magic 0x19930520"

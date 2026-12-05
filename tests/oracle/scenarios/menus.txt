@@ -1,0 +1,37 @@
+# Menus: title -> MODE SELECT -> RECORDS (record.dll) -> back -> OPTIONS
+# (Options.dll) -> back -> CAR SETTINGS (mselect.dll) -> back. The screen
+# DLLs probe, SALU and attract do not load (M2b). Steps measured on the
+# oracle (study log 2026-10-26): each screen loads ~100 steps after its
+# RETURN, mode select ~10 steps after ESCAPE.
+700 tap RETURN
+900 tap DOWN
+920 tap DOWN
+940 tap DOWN
+960 tap DOWN
+980 tap DOWN
+1060 shot menu_records
+1080 tap RETURN
+1500 shot records
+1800 tap ESCAPE
+2200 shot back1
+2300 tap DOWN
+2320 tap DOWN
+2340 tap DOWN
+2360 tap DOWN
+2400 shot menu_options
+2420 tap RETURN
+2800 shot options
+3100 tap ESCAPE
+3500 shot back2
+3600 tap UP
+3620 tap UP
+3660 shot menu_carsettings
+3680 tap RETURN
+4100 shot carsettings
+4400 tap ESCAPE
+4800 shot back3
+4900 quit
+
+# noise map (study/questions.md #11, #13): heap pointers, hook- and run-dependent bytes left out
+include ../noise/car.txt
+include ../noise/exe_data.txt

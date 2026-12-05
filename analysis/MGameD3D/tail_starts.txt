@@ -1,0 +1,6 @@
+# Starts that a jmp reaches and that the lift makes a tail call to (tools/lifter/lift.py passes this
+# file with functions.txt as --tail-call-starts): code entered by a jump with its jumper's frame,
+# which never returns into the jumper's body (it leaves by a jump of its own). Only verified entries
+# (rules.md #13).
+# start      proof
+0x10018d82   # sr2-patcher's texload (wide2d.asm, its entry table's +40 at 0x10017068, reached from the texture create's jmp at 0x1000411c); leaves only by `jmp edx` = BASE+0x4129 (0x10018ece) or the pixel walk's own exits to it, no ret of its own: read on the patched bytes 2026-11-25 (docs/game/hle/MGameD3D/texscan.md)

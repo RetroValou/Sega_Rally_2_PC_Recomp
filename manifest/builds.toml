@@ -1,0 +1,54 @@
+# What the project expects from the user's discs (hashes only, no game bytes).
+# scripts/patch_game.py builds games/Raw_Comparison and refuses another build
+# (original exe) or another target (patched files);
+# analysis/modules.toml lists every module of the target with its MD5.
+
+target = "eu-p3"
+
+[build.eu-p3]
+name = "European, Pentium III (SSE) modules"
+disc = "EI-1183-1"
+exe_md5 = "51b3da97c3c73611d3516b65bb684cb5"   # verified 2026-10-24
+exe_size = 1469952
+
+# The recompilation target (rules.md, goal; docs/design.md D1): eu-p3 as
+# patched by sr2-patcher 0.9.1 with exactly manifest/raw-comparison.toml.
+# Only the files the patcher changes are listed; every other module is
+# stock (analysis/modules.toml). A change to the patch list or the patcher
+# version changes these hashes: update them and re-qualify (rules.md #18, #20).
+[build.eu-p3.patched]
+patcher = "0.9.1"
+patch_list = "manifest/raw-comparison.toml"
+measured = "2026-10-24"
+
+[build.eu-p3.patched.md5]
+# measured 2026-11-01: every patch of sr2-patcher 0.9.1 but borderless, lobby,
+# netplay, starting, dinput8 (manifest/raw-comparison.toml)
+"AdvTelop.dll" = "6d8e54fdddcbde12b627fa522fdc913e"
+"MUSASHI/MGAudio.dll" = "7793a537317e3a45dd51c1776af63e90"
+"MUSASHI/MGInput.dll" = "3e59469f91a610ff8ca0159b34428e70"
+"MUSASHI/MGSound.dll" = "f53d3c4ca507da0f04e8a81f0882388b"
+"MUSASHI/MGameD3D.dll" = "fc92ba062c980626ecdb4672ecb03396"
+"MUSASHI/MGameGL.dll" = "0dddd6b6300d818c009d409043b2424c"
+"Options.dll" = "f0601c2431f4806bfab49b9a1ab9cc20"
+"Record.dll" = "4bd22e63738427d385aeb9d98a752f5f"
+"ReplayGallery.dll" = "259d1cb3560245d16ac63d0390ec5b73"
+"SEGA RALLY 2.exe" = "62530e8352e114c6303e12c287ea8bb7"
+"Title.dll" = "432a6d65e596f4c909d9c07af64e8a4b"
+
+# Regression builds (rules.md #26): from sr2-patcher's BUILDS table, not yet
+# seen by this project.
+[build.us]
+disc = "40924-0919"
+exe_md5 = "90d1f25110781707a888475ca37e9240"
+exe_size = 1472000
+
+[build.au]
+disc = "MK-85078-40"
+exe_md5 = "84c95aed1b8cd8402fcff98f1687df7b"
+exe_size = 1754624
+
+[build.digicube]
+disc = "DWRPD-00081"
+exe_md5 = "5c0242443ea289d3d461b15eddb63388"
+exe_size = 1469952

@@ -1,0 +1,10 @@
+# Which car1-3 bytes differ between the oracle and the native build in arcade_v2's
+# last stage (from step 16 617; 2026-11-14): the car objects dumped, run on both targets.
+include ../arcade_v2.txt
+16617 dump c1 *0x4d64c0+0 0x800
+16617 dump c2 *0x4d64c4+0 0x800
+17000 dump c1 *0x4d64c0+0 0x800
+17000 dump c2 *0x4d64c4+0 0x800
+17000 dump c3 *0x4d64c8+0 0x800
+20000 dump c1 *0x4d64c0+0 0x800
+20010 quit
