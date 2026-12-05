@@ -114,7 +114,7 @@ static void lod_init(void)
 {
     if (course_max >= 0.0f)
         return;
-    int c = hal_option("course_lod", SR2_ENH(100, SR2_ENH_DIST)), l = hal_option("lod_far", SR2_ENH(100, SR2_ENH_DIST));
+    int c = hal_option("course_lod", SR2_ENH(100, SR2_ENH_DETAIL)), l = hal_option("lod_far", SR2_ENH(100, SR2_ENH_DETAIL));
     const int v = hal_option("view_far", SR2_ENH(100, SR2_ENH_DIST));
     view_pct = v <= 0 ? 100 : v;
     course_max = (float)(c < 1 ? 1 : c) / 100.0f;

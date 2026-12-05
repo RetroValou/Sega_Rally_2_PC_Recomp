@@ -71,7 +71,7 @@ CORR_DEF := $(if $(filter 1,$(CORRECTED)),-DSR2_CORRECTED)
 ENHANCED ?= 0
 # the four distances' enhanced value on the console: 150 % (owner, 2026-11-27 evening: « 150 %, the
 # adaptive detail off, find the slow frames »; 350 % earlier that day; the PC's 500)
-ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED) -DSR2_ENH_DIST=150
+ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED) -DSR2_ENH_DIST=140 -DSR2_ENH_DETAIL=150
 # AUDIT=1 (with FAST=1; build_vita.py --freeze-audit): the freeze's audit, every change the
 # per-frame check finds written to the log as « [audit] » lines (src/dx6/d3d/freeze.c)
 AUDIT ?= 0

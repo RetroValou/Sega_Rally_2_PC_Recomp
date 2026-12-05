@@ -129,14 +129,17 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   `--corrected` (src/hle/exe/navi.c, docs/game/hle/exe/navi.md); the sign kept `navi_hold` draws (40; 60 at first, the owner found it a little long)
   after its word. Lockstep traces and shots equal (traces/navi2_on, navi2_off, arcade to 9000); real time,
   a shot every 6 steps over 1 800: 54 shots with the sign against 5 (traces/navi4_real, navi5_real_off).
-  Built, not on the card yet (navi_hold 40): build/vita_pkg/sr2.vpk 67bd4b5c, and the analysis package
-  build/vita_pkg/sr2_diag_enh.vpk 61a22117 (`--diagnostics --enhanced --bench`, champ10_1) to measure fz_lit_early.
+  Built, not on the card yet (navi_hold 40): build/vita_pkg/sr2.vpk 3cbea325, and the analysis package
+  build/vita_pkg/sr2_diag_enh.vpk f82782bf (`--diagnostics --enhanced --bench`, champ10_1) to measure fz_lit_early.
 
 - **`fz_lit_early`** (2026-12-05, course 1's heavy frames): lit meshes frozen at their 3rd draw and
   watched until their 30th; PC champ10_1 core 0 copies 54.8 → 52.0 KB a frame, course 1's heavy stretch
   62.8 → 56.8 (performance-facts « fz_lit_early »). Not yet measured on the console. Checks: traces/fld1_*
   equal to szk_* / rmx_* but probe, whose RNG parts from rmx_probe at step 2287 with the change off too
   (traces/fld0_probe; the co-driver correction off, fldn_probe, the same): an older fast-build change.
+
+- **The Vita's enhanced distances (owner, 2026-12-05)**: draw_far and view_far 140 %, course_lod and lod_far
+  150 % (SR2_ENH_DIST 140, SR2_ENH_DETAIL 150, platform/vita/Makefile); the PC keeps 500.
 
 ## On the card (2026-11-30 night)
 

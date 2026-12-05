@@ -60,9 +60,9 @@ option of `options.txt`, which wins over the build's default:
 | `mip_bias` | -10 | -15 | the mipmaps' bias in tenths: lower is sharper far away (owner, 2026-11-13: the far road looked blurred), a little more shimmer on fine patterns |
 | `msaa` | 0 | 4 | the display's 4x multisampling: smooth edges |
 | `aniso` | 0 | 1 | anisotropic filtering: the road and walls sharp at a grazing angle (🔶 the sceGxm filter value, platform/vita/system/hal_vita.c `gl_host_tex_aniso`, not yet checked on the console) |
-| `draw_far` | 100 | 150 | the scenery drawn to 150 % of the game's distances, the course's sections and their detail pieces too (since 2026-11-22; the game's fog still applies); not 100, the game's state differs from the game's (docs/game/hle/exe/course.md « draw_far ») |
+| `draw_far` | 100 | 140 | the scenery drawn to 140 % of the game's distances, the course's sections and their detail pieces too (since 2026-11-22; the game's fog still applies); not 100, the game's state differs from the game's (docs/game/hle/exe/course.md « draw_far ») |
 | `lod_far` | 100 | 150 | the cars' detailed models to 150 % of the game's distances |
-| `view_far` | 100 | 150 | the cars the game hides far away drawn to 150 % of its threshold |
+| `view_far` | 100 | 140 | the cars the game hides far away drawn to 140 % of its threshold |
 | `obj_view` | 0 | 1 | « Increase object view »: what the game hides near the camera though still in the picture is drawn (the scene list's quads with a vertex behind the camera; the cars passed and their lamps, no longer hidden for the logic either: the state may differ from the game's; docs/game/hle/exe/visibility.md « obj_view ») |
 | `course_lod` | 100 | 150 | the course's sections keep their detailed models to 150 % of the game's switch distance (10000: always detailed; more geometry for both cores and the GPU) |
 
@@ -78,7 +78,7 @@ not ask: they keep their build's defaults. The fog is the game's in every mode (
 removed, it made the fog thicker than the game's).
 The adaptive detail (2026-11-20 to 11-30: the distances moved with core 0's load) and the draw limit
 that replaced it (`draw_limit`, `draw_max`) were both removed on 2026-11-30, slower on the console
-(performance-facts.md §4z3-§4z4, §4z17). The distances' defaults (owner 2026-11-27 evening: all
+(performance-facts.md §4z3-§4z4, §4z17). The distances' defaults (owner 2026-12-05: draw_far and view_far 140 %, course_lod and lod_far 150 %, SR2_ENH_DIST and SR2_ENH_DETAIL; 2026-11-27 evening: all
 four at 150 %; earlier that day: all four at 350 % (SR2_ENH_DIST, the Makefile; the PC's enhanced build
 keeps 500; the special course's sweep: 400-500 % within ~25 px of 2000 %); 2026-11-26: all four at 500 %
 (Riviera on the PC: 500 % draws what 1000 % draws); 2026-11-25: 200 %, set by tens; 2026-11-20 to 11-25:

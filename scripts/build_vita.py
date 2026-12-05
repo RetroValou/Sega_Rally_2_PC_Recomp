@@ -51,8 +51,8 @@ The kinds and their folders:
   --enhanced        <folder>_enh            + the picture's enhancements on by default
                                             (ENHANCED=1, SR2_ENH in src/hal/hal.h): mipmaps
                                             trilinear, msaa 4x, anisotropic filtering, the
-                                            scenery and the cars drawn farther (draw_far 150,
-                                            lod_far 200, view_far 150); each still set by
+                                            scenery and the cars drawn farther (draw_far 140,
+                                            view_far 140, lod_far, course_lod 150); each set by
                                             options.txt. Implies --fast-inaccuracy (the
                                             enhancements live in the fast builds); slower
   --hotprobe        build/vita_hot          --diagnostics + every lifted function counted
@@ -222,7 +222,7 @@ def main() -> int:
           f"  LTO       {'on (not the DLL lifts)' if args.release else 'off'}\n"
           f"  corrected {'on: the original\'s bugs fixed (docs/issues.md « Corrections »)' if args.corrected else 'off: the original\'s behaviour'}\n"
           f"  accuracy  {'SR2_FAST_INACCURACY: opaque draws sorted by texture (gfx_gl.c)' if args.fast_inaccuracy else 'exact lift (portable float mode, D10)'}\n"
-          f"  picture   {'enhanced: mipmaps (bias -1.5), msaa 4x, anisotropic filtering, draw_far 150, lod_far 200, view_far 150, course_lod 200 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
+          f"  picture   {'enhanced: mipmaps (bias -1.5), msaa 4x, anisotropic filtering, draw_far 140, view_far 140, lod_far 150, course_lod 150 (options.txt overrides)' if args.enhanced else 'the game\'s (enhancements off unless set in options.txt)'}\n"
           f"  cores     the game on 0, the render thread (every vitaGL call, the vertex transform) on 1, others on 2\n"
           f"  game data ux0:data/sr2: games/Raw_Comparison's files")
     return 0
