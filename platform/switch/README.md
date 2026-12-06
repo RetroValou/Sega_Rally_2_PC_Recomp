@@ -98,8 +98,19 @@ thread for these screens, then let go for the render thread.
 
 ## Controls
 
-The controllers of player 1 (handheld, a Joy-Con pair, a Pro Controller) are
-one Xbox pad for the target's XInput patch. A (right) confirms, the Xbox A,
+Two players (owner, 2026-12-06: the game's split screen): player 1 is Npad No1
+or the handheld, player 2 No2, Xbox pads 0 and 1 for the target's XInput patch;
+player 2's pad is there once connected. Each may hold the handheld, a Pro
+Controller, a Joy-Con pair or **one Joy-Con sideways**, detected without a
+setting (its style, or a pair with one half connected): its buttons are turned
+to where they sit sideways (the one on the right confirms), SR accelerates, SL
+brakes, + or - is Start, its stick steers (HID gives it turned for the
+horizontal hold; `joy_rotate=1` in options.txt turns it here if not). Two
+detached Joy-Con are one player's pair by default: for one each, the system's
+HOME → Controllers → Change Grip/Order (owner's choice: nothing in the game).
+sr2.log says each player's controller when it changes.
+
+A controller is one Xbox pad for the target's XInput patch. A (right) confirms, the Xbox A,
 and B (bottom) goes back, its B, as the Switch's own games (owner); Y is its X,
 X its Y; + Start, - Back. **R and ZR accelerate, L and ZL brake** (owner: both
 shoulders of a side, digital); the right stick's y is an analog accelerator

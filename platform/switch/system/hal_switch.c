@@ -23,7 +23,10 @@
 uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-46) */
 
 static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
-static PadState pad;
+#define PLAYERS 2                       /* the game's two players (its split screen): Npad No1 (and the handheld), No2 */
+static PadState pads[PLAYERS];
+static const char *pad_kind(uint32_t style);
+static uint32_t lone_joycon(const PadState *pad, uint32_t style);
 static int pad_ready;
 static int quit;
 
@@ -162,8 +165,13 @@ int gl_host_fbo_samples(void)
 int hal_init(const char *title)
 {
     (void)title;
-    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
-    padInitializeDefault(&pad);
+    /* two players (owner, 2026-12-06: « que les 2 manettes soient prises en compte »), each a Pro
+     * Controller, a Joy-Con pair, or one Joy-Con held sideways (the hold type Horizontal); the
+     * handheld is player 1 */
+    padConfigureInput(PLAYERS, HidNpadStyleSet_NpadStandard);
+    hidSetNpadJoyHoldType(HidNpadJoyHoldType_Horizontal);
+    padInitialize(&pads[0], HidNpadIdType_No1, HidNpadIdType_Handheld);
+    padInitialize(&pads[1], HidNpadIdType_No2);
     pad_ready = 1;
     /* Mesa's context made here, on the game's thread, for the start screen and the programs; the render
      * thread takes it afterwards (gl_host_current) */
@@ -194,8 +202,16 @@ void hal_pump(void)
         exit(0);
     }
     if (pad_ready) {
-        padUpdate(&pad);
-        sr2_kbd_tick(padGetButtons(&pad));     /* a game text field: the system's keyboard (swkbd.c) */
+        for (int i = 0; i < PLAYERS; i++)
+            padUpdate(&pads[i]);
+        sr2_kbd_tick(padGetButtons(&pads[0]) | padGetButtons(&pads[1]));   /* a text field: swkbd.c */
+        static uint32_t styles[PLAYERS];
+        for (int i = 0; i < PLAYERS; i++)
+            if (padGetStyleSet(&pads[i]) != styles[i]) {
+                styles[i] = padGetStyleSet(&pads[i]);
+                fprintf(stderr, "[hal] player %d: %s\n", i + 1,
+                        styles[i] ? pad_kind(lone_joycon(&pads[i], styles[i])) : "no controller");
+            }
     }
 }
 
@@ -223,16 +239,21 @@ const uint8_t *hal_keyboard(void)
     return keys;
 }
 
-/* The controllers (handheld, Joy-Con pair, Pro Controller: player 1) as one
- * game pad, which the target's xinput patch reads as an Xbox pad
- * (src/dx6/xinput.c). A and B as the Switch's own games use them (owner, 2026-12-06): A (right)
- * confirms, the Xbox A, B (bottom) goes back, the Xbox B; Y (left) the Xbox X, X (top) its Y; + and -
- * Start and Back, the stick clicks the stick buttons, the d-pad the hat. Both shoulders of a side are
- * one pedal (owner): R and ZR the accelerator (the right trigger), L and ZL the brake (the left one),
- * digital; no Xbox shoulder button (LB, RB), as on the PS Vita. Two additions, as on the PS Vita: the
- * d-pad's left and right also steer at full lock, and the right stick's y is an analog accelerator (up)
- * and brake
- * (down). None while a scenario plays (the harness's keys only). */
+/* The controllers, one game pad per player (player 1: Npad No1 or the handheld; player 2: No2), which the
+ * target's xinput patch reads as Xbox pads 0 and 1 (src/dx6/xinput.c). A and B as the Switch's own games
+ * use them (owner, 2026-12-06): A (right) confirms, the Xbox A, B (bottom) goes back, the Xbox B; Y (left)
+ * the Xbox X, X (top) its Y; + and - Start and Back, the stick clicks the stick buttons, the d-pad the
+ * hat. Both shoulders of a side are one pedal (owner): R and ZR the accelerator (the right trigger), L
+ * and ZL the brake (the left one), digital; no Xbox shoulder button (LB, RB), as on the PS Vita. Two
+ * additions, as on the PS Vita: the d-pad's left and right also steer at full lock, and the right
+ * stick's y is an analog accelerator (up) and brake (down).
+ *
+ * One Joy-Con held sideways (owner: « les 2 types de manettes »): libnx's pad gives its buttons by their
+ * names, so they are turned here to where they sit sideways, the right one confirming as the A of a
+ * pair: the left Joy-Con's Down, Left, Up, Right are A, B, Y, X; the right one's X, A, Y, B are A, B, Y,
+ * X. SR (right, on top) accelerates, SL (left) brakes; its + or - is Start; its stick steers (HID gives
+ * it turned for the horizontal hold: options.txt `joy_rotate=1` turns it here if not). None while a
+ * scenario plays (the harness's keys only). */
 #define STICK_DEAD 6000                         /* of 32767: the right stick's rest */
 static int16_t pedal(int d)                     /* a right-stick half, 0..32767 */
 {
@@ -247,9 +268,65 @@ static int16_t axis_of(int v)
     return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
 }
 
+static const char *pad_kind(uint32_t style)
+{
+    return style & HidNpadStyleTag_NpadHandheld ? "handheld"
+         : style & HidNpadStyleTag_NpadFullKey  ? "Pro Controller"
+         : style & HidNpadStyleTag_NpadJoyDual  ? "two Joy-Con"
+         : style & HidNpadStyleTag_NpadJoyLeft  ? "left Joy-Con, sideways"
+         : style & HidNpadStyleTag_NpadJoyRight ? "right Joy-Con, sideways"
+         : "a controller";
+}
+
+/* a single Joy-Con's buttons as a full controller's (sideways); 0: not a single Joy-Con */
+static uint64_t single_joycon(uint32_t style, uint64_t b)
+{
+    uint64_t o = 0;
+    if (style & HidNpadStyleTag_NpadJoyLeft) {
+        if (b & HidNpadButton_Down) o |= HidNpadButton_A;
+        if (b & HidNpadButton_Left) o |= HidNpadButton_B;
+        if (b & HidNpadButton_Up) o |= HidNpadButton_Y;
+        if (b & HidNpadButton_Right) o |= HidNpadButton_X;
+        if (b & HidNpadButton_LeftSR) o |= HidNpadButton_ZR;
+        if (b & HidNpadButton_LeftSL) o |= HidNpadButton_ZL;
+        if (b & HidNpadButton_Minus) o |= HidNpadButton_Plus;
+        if (b & HidNpadButton_StickL) o |= HidNpadButton_StickL;
+    } else {
+        if (b & HidNpadButton_X) o |= HidNpadButton_A;
+        if (b & HidNpadButton_A) o |= HidNpadButton_B;
+        if (b & HidNpadButton_Y) o |= HidNpadButton_X;
+        if (b & HidNpadButton_B) o |= HidNpadButton_Y;
+        if (b & HidNpadButton_RightSR) o |= HidNpadButton_ZR;
+        if (b & HidNpadButton_RightSL) o |= HidNpadButton_ZL;
+        if (b & HidNpadButton_Plus) o |= HidNpadButton_Plus;
+        if (b & HidNpadButton_StickR) o |= HidNpadButton_StickL;
+    }
+    return o;
+}
+
+/* a player's style, with a Joy-Con alone seen as held sideways: the system reports one Joy-Con of a
+ * pair whose other half is off as the pair (JoyDual), one side connected; detected here, no setting */
+static uint32_t lone_joycon(const PadState *pad, uint32_t style)
+{
+    if (!(style & HidNpadStyleTag_NpadJoyDual) || (style & (HidNpadStyleTag_NpadHandheld | HidNpadStyleTag_NpadFullKey)))
+        return style;
+    const uint32_t at = padGetAttributes(pad);
+    const int lc = !!(at & HidNpadAttribute_IsLeftConnected), rc = !!(at & HidNpadAttribute_IsRightConnected);
+    if (lc == rc)
+        return style;
+    return lc ? HidNpadStyleTag_NpadJoyLeft : HidNpadStyleTag_NpadJoyRight;
+}
+
+static int player_here(int i)
+{
+    return padIsConnected(&pads[i]);
+}
+
 int hal_pad_count(void)
 {
-    return sr2_harness_keys() ? 0 : 1;
+    if (sr2_harness_keys() || !pad_ready)
+        return 0;
+    return player_here(1) ? 2 : 1;              /* player 1 always there (as before); player 2 when connected */
 }
 
 int hal_pad_state(int i, hal_pad *out)
@@ -259,15 +336,29 @@ int hal_pad_state(int i, hal_pad *out)
         HidNpadButton_Minus, HidNpadButton_Plus, HidNpadButton_StickL, HidNpadButton_StickR,
     };
     static const int32_t HAT[3][3] = { { 31500, 0, 4500 }, { 27000, -1, 9000 }, { 22500, 18000, 13500 } };
-    if (i != 0 || !pad_ready || sr2_harness_keys())
+    if (i < 0 || i >= PLAYERS || !pad_ready || sr2_harness_keys() || (i > 0 && !player_here(i)))
         return 0;
     memset(out, 0, sizeof *out);
     if (sr2_kbd_blocks_pad()) {                 /* the system's keyboard has the pad (swkbd.c) */
         out->hat = HAT[1][1];
         return 1;
     }
-    const uint64_t b = padGetButtons(&pad);
-    const HidAnalogStickState l = padGetStickPos(&pad, 0), r = padGetStickPos(&pad, 1);
+    PadState *pad = &pads[i];
+    uint32_t style = padGetStyleSet(pad);
+    uint64_t b = padGetButtons(pad);
+    HidAnalogStickState l = padGetStickPos(pad, 0), r = padGetStickPos(pad, 1);
+    style = lone_joycon(pad, style);
+    const int single = (style & (HidNpadStyleTag_NpadJoyLeft | HidNpadStyleTag_NpadJoyRight)) &&
+                       !(style & (HidNpadStyleTag_NpadHandheld | HidNpadStyleTag_NpadFullKey | HidNpadStyleTag_NpadJoyDual));
+    if (single) {
+        const HidAnalogStickState s = style & HidNpadStyleTag_NpadJoyLeft ? l : r;
+        l = s, r = (HidAnalogStickState){ 0, 0 };
+        if (sr2_nx_option("joy_rotate", 0)) {   /* the stick turned here (HID did not): left a quarter, right the other way */
+            const int left = !!(style & HidNpadStyleTag_NpadJoyLeft);
+            l = (HidAnalogStickState){ left ? -s.y : s.y, left ? s.x : -s.x };
+        }
+        b = single_joycon(style, b);
+    }
     const int up = !!(b & HidNpadButton_Up), down = !!(b & HidNpadButton_Down);
     const int left = !!(b & HidNpadButton_Left), right = !!(b & HidNpadButton_Right);
     out->axis[0] = left != right ? (left ? -32768 : 32767) : axis_of(l.x);
@@ -284,7 +375,7 @@ int hal_pad_state(int i, hal_pad *out)
 
 const char *hal_pad_name(int i)
 {
-    return i == 0 ? "Nintendo Switch" : NULL;
+    return i == 0 ? "Nintendo Switch 1" : i == 1 ? "Nintendo Switch 2" : NULL;
 }
 
 uint64_t hal_bench_ns(void)

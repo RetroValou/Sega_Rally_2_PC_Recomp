@@ -57,6 +57,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   window and Mesa has none, so none at all. Now a multisampled framebuffer object in platform/gl
   (gl_host_fbo_samples, weak 0 elsewhere: Linux and the Vita compile and draw as before), resolved before the
   present's blit and the read back. Not seen on the console yet; its cost not measured (docked 1080p 4x).
+- Two players on the Switch (owner): pads No1 (+ handheld) and No2 read apart, Xbox pads 0 and 1; one Joy-Con
+  sideways detected (its style, or JoyDual with one half connected) and its buttons turned; no controller
+  screen in the game (owner chose the system's HOME → Controllers). Log off in the release once the console
+  tests are done (owner; TODO 4e). Not seen on the console yet.
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 
