@@ -158,6 +158,15 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
   - [ ] Each options.txt switch's gain on the console; a switch that gains nothing is a candidate
         for removal (with item 3 above).
   - [ ] ❓ The card's SR2.CFG ends with two more [Display] sections: who wrote them.
+- [ ] **The Nintendo Switch** (owner, 2026-12-06; design D16, platform/switch, branch `switch-port`), in order:
+  1. [ ] The fast build (the target, owner: `FAST=1 ENHANCED=1`, the defaults) to the title screen
+         on the console (owner: copy the game to `sdmc:/switch/sr2/`, start `sr2.nro` as a title, or
+         `nxlink -s`); read sr2.log: the GL context (compatibility or ES), the cores, the audio.
+  2. [ ] A race: its speed (frames over 16.67 ms), the picture against the PC's fast build; then
+         the distances (draw_far etc.) raised from the Vita's 140/150 % if there is room.
+  3. [ ] The game at the screen's size (1280x720 and 960x720 4:3), as the Vita's `resolution.c`.
+  4. [ ] A start screen (the Vita's ImGui `ui.cpp`), screenshots, the bench (`BENCH=1`) for measures.
+  5. [ ] A build script for the Switch (as build_vita.py) and a section of HOW_TO_PLAY.md, once it plays.
 
 ## M7 — network (after M6; owner, 2026-10-25)
 

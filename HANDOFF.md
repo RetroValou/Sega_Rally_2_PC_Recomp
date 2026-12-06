@@ -19,6 +19,20 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
+## The Nintendo Switch (2026-12-06, branch `switch-port`)
+
+- Owner: the next goal is the Switch; the fast build is the target, as on the Vita (design D16).
+  `platform/switch` (libnx, Mesa through EGL, glad; devkitPro a prerequisite like VitaSDK) builds
+  `build/switch/sr2.nro` with `make -C platform/switch -j4` (FAST=1 ENHANCED=1 by default, the Vita's
+  distances). **Never run yet**: no console or emulator here; the owner's first try decides (README:
+  game in `sdmc:/switch/sr2/`, the app started as a title, or `nxlink -s` for the log).
+- Found: GCC 16.1 for AArch64 crashes on arithmetic on pcrecomp's aligned(1) values as a call's argument
+  (src/hle/hle_common.h works around it for our HLE code); `hle_neon_exact` is 1 on AArch64; PCR-48
+  (the Vita's win32hle exceptions also for the Switch, `UTIME_OMIT`); `pread`/`futimens` in
+  platform/switch/system/posix.c. Detail: study/log/2026-12-06.md. Next: TODO.md « M6 » Switch list.
+- Every change to shared code is under `__SWITCH__` or `__aarch64__` (Linux and the Vita compile as
+  before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
+
 ## State (2026-11-30)
 
 | Milestone | State |

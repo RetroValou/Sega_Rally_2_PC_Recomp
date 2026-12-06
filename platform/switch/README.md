@@ -1,0 +1,101 @@
+# platform/switch — the Nintendo Switch host
+
+The recompiled game as a homebrew `.nro` for the Nintendo Switch (design
+D16, M6). It is the same lifted game as `platform/linux` and `platform/vita`:
+the exe's lift and the 31 DLL lifts linked into one executable, pcrecomp's
+win32hle with the guest's memory in a 128 MB window of the heap (D12,
+PCR-20), `src/dx6`, and `platform/gl`'s renderer on **Mesa** (devkitPro's
+`switch-mesa`, the nouveau driver) through EGL.
+
+**State (2026-12-06):** builds and links: `build/switch/sr2.nro` (37.9 MB; the
+ELF's code 37.2 MB, data and bss 19.5 MB, then the 128 MB guest window). Not run
+yet: no console or emulator here. The target is the fast build, as the Vita's
+release (owner): `FAST=1 ENHANCED=1` are the defaults. First goal: the title
+screen on the console.
+
+## What it needs
+
+- **devkitPro** with devkitA64 and libnx (`$DEVKITPRO`, default
+  `/opt/devkitpro`): a prerequisite installed by the user, as VitaSDK is for
+  the Vita (https://devkitpro.org/wiki/Getting_Started). Then:
+
+  ```bash
+  sudo dkp-pacman -S switch-dev switch-mesa switch-glad switch-libdrm_nouveau
+  ```
+
+- the lift in `generated/pcrecomp` (`scripts/build.py` makes it), and
+  `extern/pcrecomp` patched (`scripts/setup.py`, PCR-48 for this host).
+
+## Building
+
+```bash
+make -C platform/switch -j4              # fast-inaccuracy, Game HLE, enhanced: build/switch/sr2.nro
+make -C platform/switch -j4 FAST=0 ENHANCED=0 OUT=../../build/switch_exact   # the exact build
+```
+
+The whole lift is compiled for AArch64 at `-O2` (tens of minutes at `-j4`
+on this PC, not timed). A whole-lift build is better capped in memory (memory note « Lift
+builds and OOM »):
+`systemd-run --user --scope -p MemoryMax=9G -p MemorySwapMax=0 make ...`.
+
+The `.nro` holds the lifted game code, game-derived like `generated/`
+(rules.md #8): it is never distributed.
+
+## On the console
+
+1. A console that runs homebrew (Atmosphère and the Homebrew Menu).
+2. The game's files, from the user's own discs (`scripts/prepare_game.py`,
+   HOW_TO_PLAY.md), copied to `sdmc:/switch/sr2/` (`SEGA RALLY 2.exe` directly
+   in it).
+3. `sr2.nro` anywhere under `sdmc:/switch/`, started from the Homebrew Menu.
+   **Started as a title (hold R while starting a game)**, not from the album:
+   the album's applet mode leaves far less memory.
+4. Or sent from the PC, its log printed there:
+   `$DEVKITPRO/tools/bin/nxlink -s -a <switch-ip> build/switch/sr2.nro`.
+
+The port's own files are in `sdmc:/switch/sr2/port/`: `sr2.log` (when not
+sent by nxlink) and `options.txt` (written once, every switch commented at its
+default; the same reading as the Vita's).
+
+## Controls
+
+The controllers of player 1 (handheld, a Joy-Con pair, a Pro Controller) are
+one Xbox pad for the target's XInput patch. Face buttons by position: B (bottom)
+is the Xbox A, A its B, Y its X, X its Y; L and R the shoulders; + Start, -
+Back; ZR accelerates, ZL brakes (digital); the right stick's y is an analog
+accelerator (up) and brake (down); the d-pad's left and right steer at full
+lock, as on the Vita.
+
+## Files
+
+| File | What it does |
+|---|---|
+| `system/nx_host.h` | the game's folder (`sdmc:/switch/sr2`), the screen's size, the functions the files share |
+| `system/main.c` | the log (nxlink or `sr2.log`), the options' template, the game on a thread of its own (16 MB stack), a text screen when the game's files are missing |
+| `system/hal_switch.c` | `src/hal`: the controllers (libnx pad), the sound (audout, 44.1 → 48 kHz), EGL and Mesa for `platform/gl` (`gl_host.h`, compatibility profile, ES 2.0 if refused), options.txt |
+| `system/posix.c` | `pread` and `futimens`, which newlib and libnx lack (win32hle's MapViewOfFile and SetFileTime) |
+| `system/cores.c` | the game's thread on core 0, the render thread on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
+| `Makefile` | the lifts, win32hle, `src/dx6`, `platform/common`, `platform/gl`, linked with libnx's `switch.specs`; `elf2nro` and `nacptool` make the `.nro` |
+
+## What bit (2026-12-06)
+
+- **GCC 16.1 for AArch64 crashes** (internal compiler error in
+  `aarch64_function_arg_alignment`, at `-O0` too) when a call's argument is
+  arithmetic on a value of pcrecomp's `aligned(1)` memory types:
+  `f(MEM32(a) + 1)` crashes, `f(MEM32(a))` does not, a cast does not help.
+  `src/hle/hle_common.h` gives our HLE code the same accesses through a packed
+  member of plain type on AArch64 (the same machine code on a small case). The
+  lifts never pass such arguments and keep pcrecomp's macros.
+- `hle_neon_exact` read the ARMv7 FPSCR (`vmrs`): AArch64 has no such
+  instruction, and its vector lanes follow the scalar FPCR anyway (exact).
+- newlib defines `UTIME_OMIT` for Cygwin and RTEMS only (PCR-48).
+- Our header was first called `switch.h`, which hid libnx's `<switch.h>`:
+  `system/nx_host.h`.
+
+## Not done yet
+
+- Checked on the console: nothing yet (2026-12-06).
+- The game at the screen's size (the Vita's `resolution.c`): the game draws at
+  its own size (640x480, or SR2.CFG's) and is scaled to the screen.
+- A start screen, the screenshots, the bench and the probes of the Vita.
+- The network (M7).

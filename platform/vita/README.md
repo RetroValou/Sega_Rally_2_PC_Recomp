@@ -13,7 +13,7 @@ in French: `docs/pipeline.html`.
 | `screens/` | the console's own screens and settings: `ui.cpp` (Dear ImGui: start screen, Enhanced options), `graphics.c/.h` (Classic / Enhanced and their values), `ime.c/.h` (the keyboard for text fields), `resolution.c` |
 | `speed/` | link-time replacements, exact: `fastdiv.c` (divisions), `fastmem.c` (small copies) |
 | `measure/` | `bench.c` (the bench mode), `record.c` (the audit build's recordings), `prof_wrap.c` (the probe's waits) |
-| `tools/` | the link's scripts: `stamp.sh` (the build stamp), `elf_room.sh` (room after the code segment) |
+| `tools/` | the link's scripts: `elf_room.sh` (room after the code segment) |
 | `config/` | `hle_skip.txt`, the template of the console's list of Game HLE routines to skip |
 | `layout/` | `order.ld`, the hot code's order (tools/layout/gen_order.py) |
 | `docs/` | `performance-facts.md` (every speed finding), `pipeline.html` |
@@ -101,7 +101,7 @@ uncommented there (`mipmaps=0`, say) still wins.
 | `sched.c` | a `sched_yield` that yields (VitaSDK's sleeps 1 ms) |
 | `bench.c` | `BENCH=1` (`--bench`): a scenario replayed in lockstep and timed (« The bench ») |
 | `prof_wrap.c` | `PROF=1` (`--diagnostics`): the game thread's sleep and lock time |
-| `stamp.sh` | the link's time and commit (`+changes` for an uncommitted tree), sr2.log's first line |
+| `../common/stamp.sh` | the link's time and commit (`+changes` for an uncommitted tree), sr2.log's first line |
 | `elf_room.sh`, `pad.c` | vita-elf-create needs 3.4 KB after the code segment: when the data segment starts too close, the link is redone with 8 KB of padding |
 | `Makefile` | the exe's lift, each DLL's lift as one relocatable object (no dlopen), win32hle with the guest window (pcrecomp PCR-20, 128 MB) and PCR-21, `src/dx6`, the shared files of `platform/common`, the `.vpk`; flag files rebuild what an option change reaches |
 

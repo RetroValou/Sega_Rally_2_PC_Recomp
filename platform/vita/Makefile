@@ -187,7 +187,7 @@ comma := ,
 LAYOUTLD := $(if $(LAYOUT),-Wl$(comma)--section-ordering-file=$(abspath $(LAYOUT)))
 LINK := $(CC) -Wl,-q -Wl,--gc-sections $(LAYOUTLD) -Wl,--undefined=pthread_cancel -Wl,--wrap=pthread_create $(DIVWRAP) $(PROFLD) $(ARCH) -O2
 $(OUT)/sr2.elf: $(OBJS) $(OBJ)/pad.o $(LAYOUT)
-	sh tools/stamp.sh $(ROOT) > $(OBJ)/stamp.c
+	sh $(COMMON)/stamp.sh $(ROOT) > $(OBJ)/stamp.c
 	$(CC) -c $(ARCH) $(OBJ)/stamp.c -o $(OBJ)/stamp.o
 	$(LINK) -o $@ $(OBJS) $(OBJ)/stamp.o $(LIBS)
 	sh tools/elf_room.sh $@ $(PREFIX)readelf || { echo "[vita] no room after the code segment: linked again with 8 KB of padding"; \

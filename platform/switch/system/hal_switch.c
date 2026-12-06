@@ -1,0 +1,550 @@
+/* hal_switch.c — src/hal on the Nintendo Switch (docs/design.md D16): the
+ * controllers as one game pad, the sound through audout, and an OpenGL
+ * context of Mesa (devkitPro's switch-mesa, nouveau on the console's GPU)
+ * through EGL for platform/gl/gfx_gl.c (gl_host.h). No keys: the game reads
+ * the pad through the target's xinput patch. */
+#include <errno.h>
+#include <malloc.h>
+#include <pthread.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+#include <switch.h>
+#include <EGL/egl.h>
+#include <EGL/eglext.h>
+#include "hal.h"
+#include "gl_host.h"
+#include "nx_host.h"
+
+uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-46) */
+
+static uint8_t keys[256];               /* no keys: all up (hal_keyboard) */
+static PadState pad;
+static int pad_ready;
+static int quit;
+
+/* ---- options.txt ----
+ * sdmc:/switch/sr2/port/options.txt, lines `name=value` (spaces allowed
+ * around the name and the `=`; `#` lines are comments), read once at the
+ * first call. An option not named there is `def`; when named twice, the first
+ * counts. The same reading as the PS Vita's (platform/vita/system/hal_vita.c). */
+static const char *opt_line_end(const char *l)
+{
+    while (*l && *l != '\n' && *l != '\r')
+        l++;
+    return l;
+}
+
+/* a line's value: a whole number, then nothing but spaces or a # comment */
+static int opt_number(const char *q, const char *e, long *out)
+{
+    char *end;
+    while (q < e && (*q == ' ' || *q == '\t'))
+        q++;
+    if (q == e)
+        return 0;
+    errno = 0;
+    const long v = strtol(q, &end, 0);
+    if (end == q || errno == ERANGE || v < -0x7fffffffL || v > 0x7fffffffL)
+        return 0;
+    for (const char *r = end; r < e && *r != '#'; r++)
+        if (*r != ' ' && *r != '\t')
+            return 0;
+    *out = v;
+    return 1;
+}
+
+/* the options whose value sizes memory, indexes a table or divides: brought
+ * inside their bounds (said once in sr2.log) rather than crash the console */
+static const struct { const char *name; int lo, hi; } opt_bounds[] = {
+    {"mipmaps", 0, 2},          {"mip_bias", -40, 40},      {"aniso", 0, 1},
+    {"catchup", 0, 2},          {"light_shader", 0, 2},     {"lang", 0, 4},
+    {"pad_curve", 25, 400},     {"lod_bias", -8, 8},        {"draw_far", 10, 1000},
+    {"course_lod", 10, 1000},   {"lod_far", 10, 1000},      {"view_far", 10, 1000},
+    {"freeze_kb", 0, 65536},    {"course_kb", 64, 65536},   {"fz_pf", 0, 4096},
+    {"static_min", 1, 65536},   {"static_min_lit", 1, 65536}, {"navi_hold", 0, 600},
+};
+static unsigned char opt_warned[sizeof opt_bounds / sizeof opt_bounds[0]];
+
+static int opt_lookup(const char *name, int def)
+{
+    static char *text;
+    static int loaded;
+    if (!loaded) {
+        loaded = 1;
+        FILE *f = fopen(PORT_DIR "/options.txt", "rb");
+        if (f) {
+            long n = fseek(f, 0, SEEK_END) == 0 ? ftell(f) : -1;
+            if (n > 0 && n < (1 << 20) && fseek(f, 0, SEEK_SET) == 0 && (text = (char *)malloc((size_t)n + 1))) {
+                size_t got = fread(text, 1, (size_t)n, f);
+                text[got] = 0;
+            }
+            fclose(f);
+        }
+        for (const char *l = text; l && *l;) {
+            const char *p = l, *e = opt_line_end(l);
+            while (*p == ' ' || *p == '\t')
+                p++;
+            if (p < e && *p != '#')
+                fprintf(stderr, "[opt] options.txt: %.*s\n", (int)(e - p), p);
+            l = *e ? e + 1 : e;
+        }
+    }
+    if (!text)
+        return def;
+    size_t len = strlen(name);
+    for (const char *l = text; *l;) {
+        const char *p = l, *e = opt_line_end(l);
+        while (*p == ' ' || *p == '\t')
+            p++;
+        if (!strncmp(p, name, len)) {
+            const char *q = p + len;
+            while (*q == ' ' || *q == '\t')
+                q++;
+            if (*q == '=') {
+                long v;
+                if (opt_number(q + 1, e, &v))
+                    return (int)v;
+                fprintf(stderr, "[opt] options.txt: %.*s is not a number: %s=%d\n", (int)(e - p), p, name, def);
+                return def;
+            }
+        }
+        l = *e ? e + 1 : e;
+    }
+    return def;
+}
+
+int sr2_nx_option(const char *name, int def)
+{
+    if (!name || !*name)
+        return def;
+    const int v = opt_lookup(name, def);
+    for (unsigned i = 0; i < sizeof opt_bounds / sizeof opt_bounds[0]; i++)
+        if (!strcmp(name, opt_bounds[i].name)) {
+            const int c = v < opt_bounds[i].lo ? opt_bounds[i].lo : v > opt_bounds[i].hi ? opt_bounds[i].hi : v;
+            if (c != v && !opt_warned[i]) {
+                opt_warned[i] = 1;
+                fprintf(stderr, "[opt] %s=%d is outside %d..%d: %d (the default is %d)\n", name, v,
+                        opt_bounds[i].lo, opt_bounds[i].hi, c, def);
+            }
+            return c;
+        }
+    return v;
+}
+
+int hal_option(const char *name, int def)
+{
+    return sr2_nx_option(name, def);
+}
+
+/* ---- the window and the input ---- */
+int hal_init(const char *title)
+{
+    (void)title;
+    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+    padInitializeDefault(&pad);
+    pad_ready = 1;
+    return 0;
+}
+
+void hal_pump(void)
+{
+    /* the system's messages (HOME, sleep, the exit asked from the HOME menu):
+     * appletMainLoop answers false when the app must close */
+    if (!quit && !appletMainLoop()) {
+        quit = 1;
+        fprintf(stderr, "[hal] the system asks the app to close\n");
+        fflush(stderr);
+        exit(0);
+    }
+    if (pad_ready)
+        padUpdate(&pad);
+}
+
+int hal_quit_requested(void)
+{
+    return quit;
+}
+
+const uint8_t *hal_keyboard(void)
+{
+    sr2_harness_live_keys(keys);
+    const uint8_t *scripted = sr2_harness_keys();
+    if (scripted)
+        return scripted;
+    sr2_harness_play_keys(keys);
+    return keys;
+}
+
+void hal_text_wanted(void)
+{
+}
+
+/* The controllers (handheld, Joy-Con pair, Pro Controller: player 1) as one
+ * game pad, which the target's xinput patch reads as an Xbox pad
+ * (src/dx6/xinput.c). The face buttons by position, as the PS Vita's: the
+ * bottom one (B) is the Xbox A, the right one (A) its B, the left one (Y) its
+ * X, the top one (X) its Y; L and R the shoulders, + and - Start and Back,
+ * the stick clicks the stick buttons, the d-pad the hat. ZR and ZL (digital)
+ * are the triggers, accelerate and brake in the patch's default bindings.
+ * Two additions, as on the PS Vita: the d-pad's left and right also steer at
+ * full lock, and the right stick's y is an analog accelerator (up) and brake
+ * (down). None while a scenario plays (the harness's keys only). */
+#define STICK_DEAD 6000                         /* of 32767: the right stick's rest */
+static int16_t pedal(int d)                     /* a right-stick half, 0..32767 */
+{
+    if (d <= STICK_DEAD)
+        return 0;
+    int a = (d - STICK_DEAD) * 32767 / (28000 - STICK_DEAD);   /* full a little before the edge */
+    return (int16_t)(a > 32767 ? 32767 : a);
+}
+
+static int16_t axis_of(int v)
+{
+    return (int16_t)(v > 32767 ? 32767 : v < -32768 ? -32768 : v);
+}
+
+int hal_pad_count(void)
+{
+    return sr2_harness_keys() ? 0 : 1;
+}
+
+int hal_pad_state(int i, hal_pad *out)
+{
+    static const uint64_t BUTTONS[10] = {
+        HidNpadButton_B, HidNpadButton_A, HidNpadButton_Y, HidNpadButton_X, HidNpadButton_L, HidNpadButton_R,
+        HidNpadButton_Minus, HidNpadButton_Plus, HidNpadButton_StickL, HidNpadButton_StickR,
+    };
+    static const int32_t HAT[3][3] = { { 31500, 0, 4500 }, { 27000, -1, 9000 }, { 22500, 18000, 13500 } };
+    if (i != 0 || !pad_ready || sr2_harness_keys())
+        return 0;
+    memset(out, 0, sizeof *out);
+    const uint64_t b = padGetButtons(&pad);
+    const HidAnalogStickState l = padGetStickPos(&pad, 0), r = padGetStickPos(&pad, 1);
+    const int up = !!(b & HidNpadButton_Up), down = !!(b & HidNpadButton_Down);
+    const int left = !!(b & HidNpadButton_Left), right = !!(b & HidNpadButton_Right);
+    out->axis[0] = left != right ? (left ? -32768 : 32767) : axis_of(l.x);
+    out->axis[1] = axis_of(-l.y);               /* DirectInput: up is negative */
+    const int16_t gas = pedal(r.y), brake = pedal(-r.y);
+    out->axis[2] = b & HidNpadButton_ZR ? 32767 : gas;
+    out->axis[5] = b & HidNpadButton_ZL ? 32767 : brake;
+    /* the right stick is the pedals only: not passed on as a stick */
+    for (int k = 0; k < 10; k++)
+        out->button[k] = (b & BUTTONS[k]) ? 1 : 0;
+    out->hat = HAT[1 - up + down][1 - left + right];
+    return 1;
+}
+
+const char *hal_pad_name(int i)
+{
+    return i == 0 ? "Nintendo Switch" : NULL;
+}
+
+uint64_t hal_bench_ns(void)
+{
+    return armTicksToNs(armGetSystemTick());
+}
+
+/* ---- gl_host.h: one EGL context of Mesa, made by the first thread that
+ * asks (the render thread, platform/gl/gfx_thread.c) ---- */
+static EGLDisplay egl_dpy = EGL_NO_DISPLAY;
+static EGLSurface egl_surf = EGL_NO_SURFACE;
+static EGLContext egl_ctx = EGL_NO_CONTEXT;
+static int ctx_state;                   /* 0 not tried, 1 ready, -1 failed */
+static int ctx_es;                      /* an OpenGL ES 2 context (the fallback) */
+
+static EGLContext make_context(EGLConfig cfg, int es)
+{
+    if (eglBindAPI(es ? EGL_OPENGL_ES_API : EGL_OPENGL_API) == EGL_FALSE)
+        return EGL_NO_CONTEXT;
+    /* desktop OpenGL in its compatibility profile: gfx_gl.c draws from client
+     * arrays and its shaders are GLSL 1.20, as on Linux; ES 2.0 if refused */
+    static const EGLint gl_attr[] = { EGL_CONTEXT_OPENGL_PROFILE_MASK_KHR, EGL_CONTEXT_OPENGL_COMPATIBILITY_PROFILE_BIT_KHR,
+                                      EGL_CONTEXT_MAJOR_VERSION_KHR, 2, EGL_CONTEXT_MINOR_VERSION_KHR, 1, EGL_NONE };
+    static const EGLint es_attr[] = { EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE };
+    return eglCreateContext(egl_dpy, cfg, EGL_NO_CONTEXT, es ? es_attr : gl_attr);
+}
+
+static int context_make(void)
+{
+    egl_dpy = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (egl_dpy == EGL_NO_DISPLAY || !eglInitialize(egl_dpy, NULL, NULL)) {
+        fprintf(stderr, "[hal] EGL: no display (0x%x)\n", (unsigned)eglGetError());
+        return 0;
+    }
+    for (int es = 0; es < 2; es++) {
+        eglBindAPI(es ? EGL_OPENGL_ES_API : EGL_OPENGL_API);
+        const EGLint cfg_attr[] = { EGL_RENDERABLE_TYPE, es ? EGL_OPENGL_ES2_BIT : EGL_OPENGL_BIT, EGL_RED_SIZE, 8,
+                                    EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24,
+                                    EGL_STENCIL_SIZE, 8, EGL_NONE };
+        EGLConfig cfg;
+        EGLint n = 0;
+        if (!eglChooseConfig(egl_dpy, cfg_attr, &cfg, 1, &n) || n < 1) {
+            fprintf(stderr, "[hal] EGL: no %s config (0x%x)\n", es ? "ES 2" : "OpenGL", (unsigned)eglGetError());
+            continue;
+        }
+        if (egl_surf == EGL_NO_SURFACE)
+            egl_surf = eglCreateWindowSurface(egl_dpy, cfg, (EGLNativeWindowType)nwindowGetDefault(), NULL);
+        if (egl_surf == EGL_NO_SURFACE) {
+            fprintf(stderr, "[hal] EGL: no window surface (0x%x)\n", (unsigned)eglGetError());
+            return 0;
+        }
+        egl_ctx = make_context(cfg, es);
+        if (egl_ctx == EGL_NO_CONTEXT) {
+            fprintf(stderr, "[hal] EGL: no %s context (0x%x)\n", es ? "ES 2" : "OpenGL compatibility", (unsigned)eglGetError());
+            continue;
+        }
+        if (!eglMakeCurrent(egl_dpy, egl_surf, egl_surf, egl_ctx)) {
+            fprintf(stderr, "[hal] EGL: cannot make the context current (0x%x)\n", (unsigned)eglGetError());
+            return 0;
+        }
+        ctx_es = es;
+        break;
+    }
+    if (egl_ctx == EGL_NO_CONTEXT)
+        return 0;
+    if (!gladLoadGL()) {
+        fprintf(stderr, "[hal] glad could not load OpenGL\n");
+        return 0;
+    }
+    const int vsync = sr2_nx_option("vsync", 1) != 0;
+    eglSwapInterval(egl_dpy, vsync ? 1 : 0);
+    fprintf(stderr, "[hal] %s: %s, %s; vsync %s\n", ctx_es ? "OpenGL ES" : "OpenGL", (const char *)glGetString(GL_VERSION),
+            (const char *)glGetString(GL_RENDERER), vsync ? "on" : "off (options.txt)");
+    return 1;
+}
+
+int gl_host_current(void)
+{
+    if (ctx_state == 0)
+        ctx_state = context_make() ? 1 : -1;
+    return ctx_state == 1;
+}
+
+void *gl_host_proc(const char *name)
+{
+    return (void *)eglGetProcAddress(name);
+}
+
+const char *gl_host_shader_head(void)
+{
+    return ctx_es ? "#version 100\nprecision highp float;\n" : "#version 120\n";
+}
+
+void gl_host_size(int *w, int *h)
+{
+    EGLint ew = 0, eh = 0;
+    if (egl_surf != EGL_NO_SURFACE && eglQuerySurface(egl_dpy, egl_surf, EGL_WIDTH, &ew) &&
+        eglQuerySurface(egl_dpy, egl_surf, EGL_HEIGHT, &eh) && ew > 0 && eh > 0)
+        *w = ew, *h = eh;
+    else
+        *w = NX_SCREEN_W, *h = NX_SCREEN_H;
+}
+
+void gl_host_swap(void)
+{
+    eglSwapBuffers(egl_dpy, egl_surf);
+    static unsigned swaps;
+    static int told;
+    if (!told && swaps++ % 600 == 0) {          /* the guard past the guest's window (pcrecomp PCR-46) */
+        uint32_t w[8];
+        const uint32_t at = hle_guest_guard_check(w);
+        if (at) {
+            told = 1;
+            fprintf(stderr, "[mem] the guest wrote past its window, from guest 0x%08x: %08x %08x %08x %08x %08x %08x %08x %08x "
+                    "(the guard took it: no host memory overwritten)\n", (unsigned)at, (unsigned)w[0], (unsigned)w[1],
+                    (unsigned)w[2], (unsigned)w[3], (unsigned)w[4], (unsigned)w[5], (unsigned)w[6], (unsigned)w[7]);
+        }
+    }
+}
+
+void gl_host_picture(uint32_t w, uint32_t h)        /* the screen is fixed: present scales */
+{
+    (void)w, (void)h;
+}
+
+int gl_host_direct(void)                            /* through the framebuffer object */
+{
+    return 0;
+}
+
+const char *gl_host_program_path(void)
+{
+    return NULL;
+}
+
+const char *gl_host_shaders_marker(void)            /* no start-up compilation step */
+{
+    return NULL;
+}
+
+/* GL_EXT_texture_filter_anisotropic at the context's maximum, when it has the
+ * extension (as on Linux) */
+void gl_host_tex_aniso(int on)
+{
+    static float max = -1.0f;
+    if (max < 0.0f) {
+        const char *ext = (const char *)glGetString(GL_EXTENSIONS);
+        max = 0.0f;
+        if (ext && strstr(ext, "GL_EXT_texture_filter_anisotropic"))
+            glGetFloatv(0x84FF, &max);          /* GL_MAX_TEXTURE_MAX_ANISOTROPY_EXT */
+        fprintf(stderr, "[gfx] anisotropic filtering: %s (%.0fx)\n", max > 1.0f ? "the GL extension" : "not available", max);
+    }
+    if (max > 1.0f)
+        glTexParameterf(GL_TEXTURE_2D, 0x84FE, on ? max : 1.0f);   /* GL_TEXTURE_MAX_ANISOTROPY_EXT */
+}
+
+void gl_host_render_thread(void)
+{
+    sr2_cores_pin_render();
+}
+
+void gl_host_thread_report(void)
+{
+}
+
+/* the waits between the game's thread and the render thread: a user-mode
+ * event each (auto-cleared), waited on with the caller's timeout, signalled
+ * by the other thread when the state it waits for may have changed */
+static UEvent wake_ev[2];
+static int wake_made;
+
+void gl_host_wait(int who, unsigned us)
+{
+    if (!__atomic_load_n(&wake_made, __ATOMIC_ACQUIRE)) {
+        svcSleepThread((int64_t)us * 1000);
+        return;
+    }
+    waitSingle(waiterForUEvent(&wake_ev[who & 1]), (uint64_t)us * 1000);
+}
+
+void gl_host_wake(int who)
+{
+    if (__atomic_load_n(&wake_made, __ATOMIC_ACQUIRE))
+        ueventSignal(&wake_ev[who & 1]);
+}
+
+__attribute__((constructor)) static void wake_init(void)
+{
+    ueventCreate(&wake_ev[0], true);
+    ueventCreate(&wake_ev[1], true);
+    __atomic_store_n(&wake_made, 1, __ATOMIC_RELEASE);
+}
+
+/* the auxiliary worker's wake-up (platform/common/aux_worker.c, its thread
+ * on core 2): a counting semaphore of libnx */
+static Semaphore aux_sema;
+__attribute__((constructor)) static void aux_init(void)
+{
+    semaphoreInit(&aux_sema, 0);
+}
+
+void aux_host_wait(void)
+{
+    semaphoreWait(&aux_sema);
+}
+
+void aux_host_wake(void)
+{
+    semaphoreSignal(&aux_sema);
+}
+
+/* ---- the sound: src/dx6/dsound.c's mixer, at the game's 44 100 Hz, called
+ * by a thread of its own on core 2 (cores.c), its blocks resampled to
+ * audout's 48 000 Hz (linear: the sound is no game state) and queued, three
+ * buffers of 20 ms; the thread waits while audout plays. `sound=0` in
+ * options.txt leaves it off (the game then hears « no driver »). ---- */
+#define OUT_FRAMES 960                          /* 20 ms at 48 kHz */
+#define OUT_BUFS 3
+#define SRC_FRAMES 512
+static void (*audio_mix)(int16_t *out, int frames);
+static AudioOutBuffer out_buf[OUT_BUFS];
+static uint32_t out_rate = 48000;
+
+static void resample(int16_t *out, int frames)
+{
+    static int16_t src[2 * SRC_FRAMES];
+    static int src_n;                           /* frames held in src */
+    static uint64_t pos;                        /* 32.32 frames into src */
+    const uint64_t step = ((uint64_t)HAL_AUDIO_RATE << 32) / out_rate;
+    for (int k = 0; k < frames; k++) {
+        while ((int)(pos >> 32) + 1 >= src_n) {
+            if (src_n > 0) {                    /* the last frame kept: it is the next one's left side */
+                src[0] = src[2 * (src_n - 1)], src[1] = src[2 * (src_n - 1) + 1];
+                pos -= (uint64_t)(src_n - 1) << 32;
+                src_n = 1;
+            }
+            audio_mix(src + 2 * src_n, SRC_FRAMES - src_n);
+            src_n = SRC_FRAMES;
+        }
+        const int i = (int)(pos >> 32);
+        const int32_t f = (int32_t)((pos >> 16) & 0xffff);
+        for (int c = 0; c < 2; c++) {
+            const int32_t a = src[2 * i + c], b = src[2 * i + 2 + c];
+            out[2 * k + c] = (int16_t)(a + (((b - a) * f) >> 16));
+        }
+        pos += step;
+    }
+}
+
+static void *audio_thread(void *arg)
+{
+    (void)arg;
+    for (int k = 0; k < OUT_BUFS; k++) {
+        resample((int16_t *)out_buf[k].buffer, OUT_FRAMES);
+        audoutAppendAudioOutBuffer(&out_buf[k]);
+    }
+    for (;;) {
+        AudioOutBuffer *done = NULL;
+        u32 n = 0;
+        if (R_FAILED(audoutWaitPlayFinish(&done, &n, UINT64_MAX)) || !done || !n)
+            continue;
+        resample((int16_t *)done->buffer, OUT_FRAMES);
+        audoutAppendAudioOutBuffer(done);
+    }
+    return NULL;
+}
+
+int hal_audio_open(void (*mix)(int16_t *out, int frames))
+{
+    if (!sr2_nx_option("sound", 1)) {
+        fprintf(stderr, "[hal] audio: off (options.txt)\n");
+        return -1;
+    }
+    Result rc = audoutInitialize();
+    if (R_SUCCEEDED(rc))
+        rc = audoutStartAudioOut();
+    if (R_FAILED(rc)) {
+        fprintf(stderr, "[hal] audio: audout failed (0x%x)\n", (unsigned)rc);
+        return -1;
+    }
+    out_rate = audoutGetSampleRate();
+    if (!out_rate || audoutGetChannelCount() != 2 || audoutGetPcmFormat() != PcmFormat_Int16) {
+        fprintf(stderr, "[hal] audio: audout's format is not 16-bit stereo (%u Hz, %u channels)\n", (unsigned)out_rate,
+                (unsigned)audoutGetChannelCount());
+        audoutExit();
+        return -1;
+    }
+    const size_t bytes = (OUT_FRAMES * 4 + 0xfff) & ~(size_t)0xfff;
+    for (int k = 0; k < OUT_BUFS; k++) {
+        void *p = memalign(0x1000, bytes);
+        if (!p) {
+            audoutExit();
+            return -1;
+        }
+        memset(p, 0, bytes);
+        out_buf[k] = (AudioOutBuffer){ .buffer = p, .buffer_size = bytes, .data_size = OUT_FRAMES * 4, .data_offset = 0 };
+    }
+    audio_mix = mix;
+    pthread_t t;
+    if (pthread_create(&t, NULL, audio_thread, NULL)) {       /* on core 2 (cores.c) */
+        fprintf(stderr, "[hal] audio: no thread\n");
+        audoutExit();
+        return -1;
+    }
+    pthread_detach(t);
+    fprintf(stderr, "[hal] audio: audout at %u Hz, the game's %d Hz resampled, %d buffers of %d frames\n", (unsigned)out_rate,
+            HAL_AUDIO_RATE, OUT_BUFS, OUT_FRAMES);
+    return 0;
+}
