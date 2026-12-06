@@ -72,6 +72,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   the start screen. Shader compiled on the PC's Mesa (GLSL 1.20); not seen on the console. Why the Vita holds
   4x: its GPU resolves the samples on chip, tile by tile; here they go through memory (4x the colour and
   depth, then a resolve), at up to 4x the pixels.
+- Owner: « tu es sûr que le filtre anisotrope marche ? et mipmap ? ». In the console's logs: mipmaps trilinear,
+  bias -1.5, the extension found (16x) and set on; the same code as Linux, whose shots showed both. Not shown
+  yet that textures get levels on the Switch: sr2.log now counts them (« after 1800 pictures: N textures given
+  mipmaps (GL error), anisotropy set M times ») and the first GL error after each.
 - Owner: a sideways Joy-Con did nothing on the start screen: it reads both players through sr2_nx_pad_read
   now, the game's own reading (hal_switch.c).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as

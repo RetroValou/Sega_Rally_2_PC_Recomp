@@ -213,6 +213,8 @@ static int32_t tex_param[MAX_TEX][4];                       /* mag, min, wrap, a
 #endif
 typedef void (*genmip_fn)(GLenum);
 static genmip_fn p_genmip;                                  /* glGenerateMipmap, when the context has it */
+static unsigned n_mipmapped, n_aniso_on;                    /* for sr2.log: textures given levels, anisotropy set */
+static GLenum mip_err, aniso_err;                           /* the first GL error after each, 0 none */
 typedef void *(*mapr_fn)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
 typedef GLboolean (*unmap_fn)(GLenum);
 static mapr_fn p_mapr;                                      /* glMapBufferRange, glUnmapBuffer: the course's arena (static.c) */
@@ -629,6 +631,8 @@ static void texture_upload(int id, int w, int h, const uint8_t *rgba)
     if (mip_mode() && p_genmip && tex_uploads[id] == 1 && w > 1 && h > 1 && !(w & (w - 1)) && !(h & (h - 1))) {
         p_genmip(GL_TEXTURE_2D);
         tex_mip[id] = 1;
+        if (!n_mipmapped++)
+            mip_err = glGetError();
     }
 #endif
 }
@@ -893,8 +897,11 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
          * it from a 3D one before (owner, 2026-11-13: lines on the SEGA logo and the title; on Linux
          * the title's picture equals the normal build's with aniso=0) */
         const int32_t an = min != GL_NEAREST && tex_mip[t] && !flat2d && aniso_on();
-        if (min_set || tp[3] != an)
+        if (min_set || tp[3] != an) {
             gl_host_tex_aniso(an), tp[3] = an;
+            if (an && !n_aniso_on++)
+                aniso_err = glGetError();
+        }
 #endif
         if (tp[2] != wrap) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
@@ -1264,4 +1271,11 @@ void gfxgl_present(void)
     PROF_END(PROF_B_SWAP, t_swap);
     if (render_size_update())                   /* the platform's size changed (the Switch docked): from the next frame */
         target_storage(), forget_texture(0);
+#ifdef SR2_FAST_INACCURACY
+    static unsigned shown;                      /* the filters at work, said twice (owner: « tu es sûr ? ») */
+    if (++shown == 1800 || shown == 18000) {
+        fprintf(stderr, "[gfx] after %u pictures: %u textures given mipmaps (GL error 0x%x), anisotropy set %u times "
+                "(GL error 0x%x)\n", shown, n_mipmapped, (unsigned)mip_err, n_aniso_on, (unsigned)aniso_err);
+    }
+#endif
 }
