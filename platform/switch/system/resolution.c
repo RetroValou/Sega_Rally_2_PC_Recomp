@@ -1,7 +1,8 @@
 /* resolution.c — the Nintendo Switch draws at its own screen's size (owner, 2026-12-06: « sur
  * switch je veux la résolution de la console », then « réfléchis au mode portable salon »):
  * NX_SCREEN_W x NX_SCREEN_H for 16:9 and NX_43_W x NX_43_H for 4:3, only those two to choose from:
- * 1280x720 and 960x720 handheld, 1920x1080 and 1440x1080 docked, chosen at start (below). The Switch's copy of
+ * 1280x720 and 960x720 (1920x1080 and 1440x1080 with options.txt resolution=1080), the picture then
+ * drawn at the screen's own size, docked or not, followed live (hal_switch.c). The Switch's copy of
  * platform/vita/screens/resolution.c, the same steps with the Switch's sizes:
  *
  * The target's resolution patch (sr2-patcher 0.9.1: resolution.asm in
@@ -43,20 +44,19 @@ int sr2_nx_docked(void)
     return docked;
 }
 
-/* the sizes, once, before SR2.CFG is read and the window made: options.txt `resolution` 720 or 1080
- * forces one; 0 (the default) follows the operation mode at start, docked (the TV's 1080p) or handheld
- * (the screen's 720p) */
+/* the game's sizes, once, before SR2.CFG is read: 1280x720 and 960x720 (the picture is drawn at the
+ * screen's size anyway, docked or not: hal_switch.c), or 1920x1080 and 1440x1080 with options.txt
+ * `resolution=1080` (the game's own pixels at the TV's size) */
 void sr2_nx_screen_choose(void)
 {
     docked = appletGetOperationMode() == AppletOperationMode_Console;
-    const int opt = sr2_nx_option("resolution", 0);
-    const int big = opt == 1080 || (opt != 720 && docked);
+    const int big = sr2_nx_option("resolution", 0) == 1080;
     nx_screen_w = big ? 1920 : 1280, nx_screen_h = big ? 1080 : 720;
     nx_43_w = nx_screen_h * 4 / 3, nx_43_h = nx_screen_h;
     TABLE[4] = nx_43_w, TABLE[5] = nx_43_h, TABLE[6] = nx_screen_w, TABLE[7] = nx_screen_h;
-    fprintf(stderr, "[res] %s at start: the game at %ux%u (16:9) or %ux%u (4:3)%s\n", docked ? "docked" : "handheld",
-            (unsigned)nx_screen_w, (unsigned)nx_screen_h, (unsigned)nx_43_w, (unsigned)nx_43_h,
-            opt == 720 || opt == 1080 ? " (options.txt resolution)" : "");
+    fprintf(stderr, "[res] %s at start: the game at %ux%u (16:9) or %ux%u (4:3)%s; drawn at the screen's size\n",
+            docked ? "docked" : "handheld", (unsigned)nx_screen_w, (unsigned)nx_screen_h, (unsigned)nx_43_w,
+            (unsigned)nx_43_h, big ? " (options.txt resolution=1080)" : "");
 }
 /* The page's ASPECT RATIO row: two places, 4:3 and 16:9 (the count, a
  * patch site, set to 2 in options() below). The five groups alternate

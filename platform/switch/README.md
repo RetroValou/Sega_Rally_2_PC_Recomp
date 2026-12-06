@@ -59,17 +59,19 @@ The port's own files are in `sdmc:/switch/sr2/port/`: `sr2.log` (when not
 sent by nxlink) and `options.txt` (written once, every switch commented at its
 default; the same reading as the Vita's).
 
-## The picture's size (owner, 2026-12-06: the console's resolution, handheld and docked)
+## The picture's size (owner, 2026-12-06: the console's resolution, followed when docked or undocked)
 
-Chosen once at start (`system/resolution.c`): **1920x1080** (16:9) or 1440x1080 (4:3)
-when the console starts docked, **1280x720** or 960x720 handheld. The game's
-size table (sr2-patcher's resolution patch, in guest memory) offers only those
-two, SR2.CFG's `Resolution` is set to the 16:9 one unless it is one of them,
-and the window's buffers are made at the 16:9 size. The game makes its
-Direct3D device once: docking or undocking during the game keeps the size of
-the start (said in sr2.log), the system scaling the picture (🔶 not seen on a
-console yet), until the next start. `resolution=720` or `1080` in options.txt
-forces one size.
+The game runs at **1280x720** (960x720 in 4:3; `resolution=1080` in options.txt
+makes it 1920x1080), docked or not: its size table (sr2-patcher's resolution
+patch, in guest memory) offers only those two, SR2.CFG's `Resolution` is set to
+the 16:9 one (`system/resolution.c`). The picture is drawn at the **screen's
+own size**: 1920x1080 docked, 1280x720 handheld, followed live. At a change of
+mode the window's buffers are made again on the render thread (`window_follow`,
+hal_switch.c), and `platform/gl` draws at the new size from the next frame
+(`gl_host_render_size`: the game's pixels, its viewports, scissors and clears,
+scaled; its positions are already in GL's space). The geometry is then sharp
+at 1080p; the textures and the 2D stay the game's, scaled. `render_follow=0`
+draws at the game's size, scaled by the present. 🔶 Not seen on the console yet.
 
 ## The start screen and the shaders (owner, 2026-12-06: « fais comme sur vita »)
 

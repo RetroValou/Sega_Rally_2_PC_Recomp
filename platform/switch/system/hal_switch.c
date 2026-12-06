@@ -204,12 +204,6 @@ void hal_pump(void)
         padUpdate(&pad);
         sr2_kbd_tick(padGetButtons(&pad));     /* a game text field: the system's keyboard (swkbd.c) */
     }
-    static int mode = -1;                       /* docked or handheld changed: said, the size kept until a new start */
-    const int now = appletGetOperationMode() == AppletOperationMode_Console;
-    if (mode >= 0 && now != mode)
-        fprintf(stderr, "[hal] now %s: the game keeps %ux%u until the next start (the system scales it)\n",
-                now ? "docked" : "handheld", (unsigned)NX_SCREEN_W, (unsigned)NX_SCREEN_H);
-    mode = now;
 }
 
 int hal_quit_requested(void)
@@ -309,8 +303,28 @@ uint64_t hal_bench_ns(void)
  * asks (the render thread, platform/gl/gfx_thread.c) ---- */
 static EGLSurface egl_surf = EGL_NO_SURFACE;
 static EGLContext egl_ctx = EGL_NO_CONTEXT;
+static EGLConfig egl_cfg;
+static uint32_t win_w, win_h;           /* the window's buffers (out_size at their making) */
 static int ctx_state;                   /* 0 not tried, 1 ready, -1 failed */
 static int ctx_es;                      /* an OpenGL ES 2 context (the fallback) */
+
+/* the screen's size: the TV's 1920x1080 docked, the console's 1280x720 handheld (owner, 2026-12-06: followed
+ * when the console is docked or undocked); appletGetOperationMode reads the mode libnx keeps (appletMainLoop) */
+static void out_size(uint32_t *w, uint32_t *h)
+{
+    const int docked = appletGetOperationMode() == AppletOperationMode_Console;
+    *w = docked ? 1920 : 1280, *h = docked ? 1080 : 720;
+}
+
+/* platform/gl's render size for a game of w x h: the screen's height, the game's aspect */
+void gl_host_render_size(uint32_t w, uint32_t h, uint32_t *out_w, uint32_t *out_h)
+{
+    uint32_t ow, oh;
+    out_size(&ow, &oh);
+    if (sr2_nx_option("render_follow", 1) == 0 || !h)  /* 0: the game's own size, scaled by the present */
+        ow = w, oh = h;
+    *out_h = oh, *out_w = (uint32_t)((uint64_t)w * oh / h);
+}
 
 static EGLContext make_context(EGLConfig cfg, int es)
 {
@@ -355,11 +369,13 @@ static int context_make(void)
         }
         msaa_made = samples;
         if (egl_surf == EGL_NO_SURFACE) {
-            /* the window's buffers at the screen's size chosen at start (resolution.c: 1920x1080 docked) */
+            /* the window's buffers at the screen's size now (out_size; made again at a change of mode) */
+            out_size(&win_w, &win_h);
             NWindow *win = nwindowGetDefault();
-            nwindowSetDimensions(win, NX_SCREEN_W, NX_SCREEN_H);
+            nwindowSetDimensions(win, win_w, win_h);
             egl_surf = eglCreateWindowSurface(egl_dpy, cfg, (EGLNativeWindowType)win, NULL);
         }
+        egl_cfg = cfg;
         if (egl_surf == EGL_NO_SURFACE) {
             fprintf(stderr, "[hal] EGL: no window surface (0x%x)\n", (unsigned)eglGetError());
             return 0;
@@ -442,9 +458,36 @@ void gl_host_size(int *w, int *h)
         *w = NX_SCREEN_W, *h = NX_SCREEN_H;
 }
 
+/* docked or undocked: the window's buffers made again at the new screen's size, on the render thread
+ * (its context current), between two pictures; platform/gl then draws at it from the next frame */
+static void window_follow(void)
+{
+    uint32_t w, h;
+    out_size(&w, &h);
+    if (w == win_w && h == win_h)
+        return;
+    const uint64_t t0 = armGetSystemTick();
+    eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    eglDestroySurface(egl_dpy, egl_surf);
+    NWindow *win = nwindowGetDefault();
+    const Result rc = nwindowSetDimensions(win, w, h);
+    egl_surf = eglCreateWindowSurface(egl_dpy, egl_cfg, (EGLNativeWindowType)win, NULL);
+    if (egl_surf == EGL_NO_SURFACE || !eglMakeCurrent(egl_dpy, egl_surf, egl_surf, egl_ctx)) {
+        fprintf(stderr, "[hal] the window at %ux%u could not be made (0x%x, rc 0x%x)\n", (unsigned)w, (unsigned)h,
+                (unsigned)eglGetError(), (unsigned)rc);
+        return;
+    }
+    eglSwapInterval(egl_dpy, sr2_nx_option("vsync", SR2_VSYNC_DEF) != 0 ? 1 : 0);
+    fprintf(stderr, "[hal] %s: the window at %ux%u (was %ux%u), %llu us\n", h == 1080 ? "docked" : "handheld",
+            (unsigned)w, (unsigned)h, (unsigned)win_w, (unsigned)win_h,
+            (unsigned long long)(armTicksToNs(armGetSystemTick() - t0) / 1000u));
+    win_w = w, win_h = h;
+}
+
 void gl_host_swap(void)
 {
     eglSwapBuffers(egl_dpy, egl_surf);
+    window_follow();
     static unsigned swaps;
     static int told;
     if (!told && swaps++ % 600 == 0) {          /* the guard past the guest's window (pcrecomp PCR-46) */

@@ -100,7 +100,7 @@ static void options_template(void)
           "# log=1              0: no sr2.log\n"
           "# autosave=1         0: the save written only when the game is quit from its menu\n"
           "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n"
-          "# resolution=0       the game's size: 0 the console's at start (1920x1080 docked, 1280x720 handheld), 720 or 1080 forced\n"
+          "# resolution=720     the game's size (1280x720 or 1920x1080); the picture is drawn at the screen's, docked or not\n"
           "# lang=0             the game's text: 0 English, 1 French, 2 German, 3 Italian, 4 Spanish\n"
           "# mipmaps=" ENH_S("2", "2") "          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
           "# aniso=" ENH_S("0", "1") "            1: the textures' anisotropic filtering\n"
@@ -116,7 +116,7 @@ static void *game_main(void *arg)
 {
     (void)arg;
     sr2_cores_pin_game();
-    sr2_nx_screen_choose();                 /* handheld or docked: the game's two sizes (resolution.c) */
+    sr2_nx_screen_choose();                 /* the game's two sizes (resolution.c) */
 #ifdef SR2_PROF
     sr2_prof_init();                        /* the probe: per-frame figures in sr2.log (platform/common/prof.c) */
 #endif

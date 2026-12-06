@@ -54,14 +54,52 @@ static GLuint fbo, target, depth, prog, blit_prog;
  * these follow when the size command is carried out (with the thread, the
  * frame being drawn may still be at the old size) */
 static uint32_t tw = 640, th = 480;
+/* The size the picture is drawn at: the game's (tw, th), or another the platform asks for
+ * (gl_host_render_size: the Switch's screen, 1920x1080 docked for a game of 1280x720, followed when
+ * the console is docked or undocked, owner 2026-12-06). The game's pixels (viewports, scissors,
+ * clears, the picture read and written back) are scaled to it; its positions are already in GL's
+ * own space, so the same picture drawn with more pixels. */
+static uint32_t rw = 640, rh = 480;
+
+/* the platform's render size for a game of w x h; by default the game's own (a weak definition:
+ * a platform that has its own overrides it) */
+__attribute__((weak)) void gl_host_render_size(uint32_t w, uint32_t h, uint32_t *out_w, uint32_t *out_h)
+{
+    *out_w = w, *out_h = h;
+}
+
+static int SX(int x)                    /* a game's x (or width) in render pixels */
+{
+    return rw == tw ? x : (int)((int64_t)x * rw / tw);
+}
+static int SY(int y)
+{
+    return rh == th ? y : (int)((int64_t)y * rh / th);
+}
 
 /* the colour texture and the depth buffer at the current size */
 static void target_storage(void)
 {
     glBindTexture(GL_TEXTURE_2D, target);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)tw, (GLsizei)th, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)rw, (GLsizei)rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     p_glBindRenderbuffer(GL_RENDERBUFFER, depth);
-    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)tw, (GLsizei)th);
+    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)rw, (GLsizei)rh);
+}
+
+/* the platform's render size asked again (gfxgl_target, and after each picture shown): 1 when it
+ * changed, the target then made again at it (its picture lost: the next frame draws it) */
+static int render_size_update(void)
+{
+    uint32_t w = tw, h = th;
+    gl_host_render_size(tw, th, &w, &h);
+    if (!w || !h)
+        w = tw, h = th;
+    if (w == rw && h == rh)
+        return 0;
+    rw = w, rh = h;
+    fprintf(stderr, "[gfx] the picture drawn at %ux%u (the game's %ux%u)\n", (unsigned)rw, (unsigned)rh, (unsigned)tw,
+            (unsigned)th);
+    return 1;
 }
 static GLint u_blit_tex;
 
@@ -417,6 +455,7 @@ void gfxgl_target(uint32_t w, uint32_t h)
 {
     FLUSH_HELD();
     tw = w, th = h;
+    render_size_update();
     if (state == 1 && gl_host_current())
         target_storage();
     forget_texture(0);                  /* target_storage binds the target's texture */
@@ -504,13 +543,13 @@ static void frame_decide(int full_clear)
 
 static GLuint draw_fb(void)
 {
-    int ww = (int)tw, wh = (int)th;
+    int ww = (int)rw, wh = (int)rh;
     if (!frame_mode)
         frame_decide(0);
     if (frame_mode == 2) {
         gl_host_size(&ww, &wh);
-        if ((int)tw <= ww && (int)th <= wh) {
-            ox = (ww - (int)tw) / 2, oy = (wh - (int)th) / 2;
+        if ((int)rw <= ww && (int)rh <= wh) {
+            ox = (ww - (int)rw) / 2, oy = (wh - (int)rh) / 2;
             return 0;
         }
     }
@@ -521,7 +560,7 @@ static GLuint draw_fb(void)
 static void bind_target(void)
 {
     p_glBindFramebuffer(GL_FRAMEBUFFER, draw_fb());
-    glViewport(ox, oy, tw, th);
+    glViewport(ox, oy, rw, rh);
 }
 
 void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z)
@@ -533,7 +572,7 @@ void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float
     frame_decide((flags & 1) && x1 <= 0 && y1 <= 0 && x2 >= (int)tw && y2 >= (int)th);
     bind_target();
     glEnable(GL_SCISSOR_TEST);
-    glScissor(x1 + ox, (int)th - y2 + oy, x2 - x1, y2 - y1);
+    glScissor(SX(x1) + ox, (int)rh - SY(y2) + oy, SX(x2) - SX(x1), SY(y2) - SY(y1));
     glClearColor((float)(argb >> 16 & 255) / 255.0f, (float)(argb >> 8 & 255) / 255.0f, (float)(argb & 255) / 255.0f,
                  (float)(argb >> 24) / 255.0f);
     glClearDepth(z);
@@ -657,11 +696,12 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
         (void)draw_fb();                        /* ox, oy for this frame's target */
     if (s->xform == 1)
         frame_3d = 1;
-    if (full || gc.vp[0] != ox || gc.vp[1] != oy || gc.vp[2] != (int)tw || gc.vp[3] != (int)th) {
-        glViewport(ox, oy, tw, th);
-        gc.vp[0] = ox, gc.vp[1] = oy, gc.vp[2] = (int)tw, gc.vp[3] = (int)th;
+    if (full || gc.vp[0] != ox || gc.vp[1] != oy || gc.vp[2] != (int)rw || gc.vp[3] != (int)rh) {
+        glViewport(ox, oy, rw, rh);
+        gc.vp[0] = ox, gc.vp[1] = oy, gc.vp[2] = (int)rw, gc.vp[3] = (int)rh;
     }
-    int sc[4] = { s->vp_x + ox, (int)th - s->vp_y - s->vp_h + oy, s->vp_w, s->vp_h };
+    int sc[4] = { SX(s->vp_x) + ox, (int)rh - SY(s->vp_y + s->vp_h) + oy, SX(s->vp_x + s->vp_w) - SX(s->vp_x),
+                  SY(s->vp_y + s->vp_h) - SY(s->vp_y) };
     {
         /* the game's viewport can reach past the picture (the wide patch's 4:3 menus: above its
          * top); the scissor cut to the picture first, the same pixels in GL, because vitaGL
@@ -669,8 +709,8 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
          * clip) that then disagree: a band cut off the top of SELECT YEAR / GAME / CAR at
          * 720x540 on the console (owner, 2026-11-15) */
         const int x0 = sc[0] > ox ? sc[0] : ox, y0 = sc[1] > oy ? sc[1] : oy;
-        const int x1 = sc[0] + sc[2] < ox + (int)tw ? sc[0] + sc[2] : ox + (int)tw;
-        const int y1 = sc[1] + sc[3] < oy + (int)th ? sc[1] + sc[3] : oy + (int)th;
+        const int x1 = sc[0] + sc[2] < ox + (int)rw ? sc[0] + sc[2] : ox + (int)rw;
+        const int y1 = sc[1] + sc[3] < oy + (int)rh ? sc[1] + sc[3] : oy + (int)rh;
         if (x0 != sc[0] || y0 != sc[1] || x1 != sc[0] + sc[2] || y1 != sc[1] + sc[3]) {
             static unsigned said;
             if (said < 8 && said++ < 8)
@@ -945,6 +985,29 @@ void gfxgl_read(uint8_t *rgba)
     }
     p_glBindFramebuffer(GL_FRAMEBUFFER, fb);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    if (rw != tw || rh != th) {                 /* drawn at another size: read there, each game pixel its nearest */
+        static uint8_t *big;
+        static size_t big_size;
+        const size_t nb = (size_t)rw * rh * 4;
+        if (big_size < nb) {
+            free(big);
+            big = malloc(nb);
+            big_size = big ? nb : 0;
+        }
+        if (!big) {
+            memset(rgba, 0, (size_t)tw * th * 4);
+            return;
+        }
+        glReadPixels(ox, oy, (GLsizei)rw, (GLsizei)rh, GL_RGBA, GL_UNSIGNED_BYTE, big);
+        for (uint32_t y = 0; y < th; y++) {     /* the rows turned over as below: the caller's go down */
+            const uint32_t sy = (uint32_t)(((uint64_t)(th - 1 - y) * 2 + 1) * rh / (2 * th));
+            const uint32_t *src = (const uint32_t *)(big + (size_t)sy * rw * 4);
+            uint32_t *dst = (uint32_t *)(rgba + (size_t)y * tw * 4);
+            for (uint32_t x = 0; x < tw; x++)
+                dst[x] = src[(uint32_t)(((uint64_t)x * 2 + 1) * rw / (2 * tw))];
+        }
+        return;
+    }
     glReadPixels(ox, oy, (GLsizei)tw, (GLsizei)th, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     /* GL's rows go up from the bottom: the caller's go down */
     static uint8_t *row;
@@ -1033,6 +1096,8 @@ void gfxgl_present(void)
         glClearColor(0, 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
         forget();
+        if (render_size_update())
+            target_storage(), forget_texture(0);
         return;
     }
     PROF_BEGIN(t_blit);
@@ -1068,4 +1133,6 @@ void gfxgl_present(void)
     PROF_BEGIN(t_swap);
     SR2_DS_WRAP(SR2_DS_SWAP, gl_host_swap());
     PROF_END(PROF_B_SWAP, t_swap);
+    if (render_size_update())                   /* the platform's size changed (the Switch docked): from the next frame */
+        target_storage(), forget_texture(0);
 }

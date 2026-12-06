@@ -44,7 +44,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - The shaders' bar reads « Compiling shaders, please wait... » only (owner).
 - Second console bench, distances at 200 %: no stall left (lit programs 56-71 ms), 4.3 ms a frame mean, p99 9.4 ms:
   it holds, handheld.
-- Every change to shared code is under `__SWITCH__` or `__aarch64__` (Linux and the Vita compile as
+- Distances 300 % by default on the Switch (bench: 4.54 ms a frame, p99 9.7). The picture follows the dock live:
+  the game at 1280x720, drawn at 1920x1080 docked (platform/gl render size, weak gl_host_render_size; the window
+  remade on the render thread). Not seen on the console yet.
+- Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 
 ## State (2026-11-30)

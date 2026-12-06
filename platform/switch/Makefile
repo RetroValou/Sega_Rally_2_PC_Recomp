@@ -56,10 +56,10 @@ CORRECTED ?= 1
 CORR_DEF := $(if $(filter 1,$(CORRECTED)),-DSR2_CORRECTED)
 # ENHANCED=1 (the default of the measuring apps, PROF=1 or BENCH=1; with FAST=1): the picture's
 # enhancements on by default (SR2_ENH, src/hal/hal.h: mipmaps, anisotropy, the far distances), each
-# still set by options.txt; the distances the Vita's to start with (draw_far, view_far 140 %; course_lod,
-# lod_far 150 %), to raise once the console's speed is measured
+# still set by options.txt; the four distances at 300 % (owner, 2026-12-06, after the console's benches:
+# 140/150 % 4.59 ms a frame, 200 % 4.34, 300 % 4.54, p99 9.7 ms, handheld): the default of Enhanced too
 ENHANCED ?= $(if $(filter 1,$(PROF) $(BENCH)),1,0)
-ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED) -DSR2_ENH_DIST=140 -DSR2_ENH_DETAIL=150
+ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED) -DSR2_ENH_DIST=300 -DSR2_ENH_DETAIL=300
 # the start screen (owner, 2026-12-06 « fais comme sur vita »: screens/ui.cpp, graphics.c): Enhanced,
 # Classic or the enhanced options, in the app the player starts (not the measuring ones, which keep
 # their build's defaults); that app is built without ENHANCED, as the Vita's release: Classic is

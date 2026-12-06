@@ -11,12 +11,11 @@
 #define PORT_DIR GAME_DIR "/" PORT_REL
 #define EXE "SEGA RALLY 2.exe"
 
-/* the screen (owner, 2026-12-06: the console's own resolution, handheld and docked): chosen once at
- * start by resolution.c (sr2_nx_screen_choose) from the operation mode, or options.txt `resolution`:
- * 1280x720 handheld, 1920x1080 docked (the TV's output); the 4:3 size within the same height. The
- * game draws at one of the two (the only two offered) and the window's buffers are made at the
- * 16:9 one; a change of mode during the game keeps them (the game's device is made once), the system
- * scaling the picture, until the next start. */
+/* The game's size (resolution.c, sr2_nx_screen_choose): 1280x720 (16:9) or 960x720 (4:3), whether
+ * docked or not, or 1920x1080 / 1440x1080 with options.txt `resolution=1080`. The picture is drawn at
+ * the screen's own size, followed live (owner, 2026-12-06: « il peut pas se faire dès qu'on branche et
+ * débranche du dock ? »): 1920x1080 docked, 1280x720 handheld (hal_switch.c gl_host_render_size and
+ * the window's buffers, made again at a change of mode; platform/gl scales the game's pixels). */
 extern uint32_t nx_screen_w, nx_screen_h, nx_43_w, nx_43_h;
 #define NX_SCREEN_W nx_screen_w
 #define NX_SCREEN_H nx_screen_h

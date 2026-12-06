@@ -164,9 +164,9 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
          `nxlink -s`); read sr2.log: the GL context (compatibility or ES), the cores, the audio.
   2. [ ] A race: its speed (frames over 16.67 ms), the picture against the PC's fast build; then
          the distances (draw_far etc.) raised from the Vita's 140/150 % if there is room.
-  3. [x] The game at the console's size (owner): 1920x1080 docked, 1280x720 handheld, chosen at start
-         (platform/switch/system/resolution.c). To see on the console: docking during a game (the
-         start's size kept, the system scaling it).
+  3. [x] The picture at the console's size (owner), followed live: 1920x1080 docked, 1280x720 handheld,
+         the game at 1280x720 (platform/gl gl_host_render_size, hal_switch.c window_follow). To see on the
+         console: docking during a race and in the menus (a frame lost at the change).
   3b. [ ] resolution.c, bench.c, screens/graphics.c and ui.cpp are copies of the Vita's: shared files in platform/common.
   4. [x] The start screen (owner: « fais comme sur vita »): Enhanced, Classic, Enhanced options (screens/ui.cpp,
          graphics.c), A confirms, B back, X the defaults; every drawing program made at each start with its bar
