@@ -61,6 +61,8 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   sideways detected (its style, or JoyDual with one half connected) and its buttons turned; no controller
   screen in the game (owner chose the system's HOME → Controllers). Log off in the release once the console
   tests are done (owner; TODO 4e). Not seen on the console yet.
+- Owner, on the console: the sideways Joy-Con's stick was not turned (HID gives it as held upright): turned here by
+  default now (`joy_rotate`, default 1).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 

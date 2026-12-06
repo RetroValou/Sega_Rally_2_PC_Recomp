@@ -104,8 +104,8 @@ player 2's pad is there once connected. Each may hold the handheld, a Pro
 Controller, a Joy-Con pair or **one Joy-Con sideways**, detected without a
 setting (its style, or a pair with one half connected): its buttons are turned
 to where they sit sideways (the one on the right confirms), SR accelerates, SL
-brakes, + or - is Start, its stick steers (HID gives it turned for the
-horizontal hold; `joy_rotate=1` in options.txt turns it here if not). Two
+brakes, + or - is Start, its stick steers, turned a quarter here (HID gives
+it as held upright, seen on the console; `joy_rotate=0` leaves it so). Two
 detached Joy-Con are one player's pair by default: for one each, the system's
 HOME → Controllers → Change Grip/Order (owner's choice: nothing in the game).
 sr2.log says each player's controller when it changes.

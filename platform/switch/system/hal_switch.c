@@ -251,8 +251,9 @@ const uint8_t *hal_keyboard(void)
  * One Joy-Con held sideways (owner: « les 2 types de manettes »): libnx's pad gives its buttons by their
  * names, so they are turned here to where they sit sideways, the right one confirming as the A of a
  * pair: the left Joy-Con's Down, Left, Up, Right are A, B, Y, X; the right one's X, A, Y, B are A, B, Y,
- * X. SR (right, on top) accelerates, SL (left) brakes; its + or - is Start; its stick steers (HID gives
- * it turned for the horizontal hold: options.txt `joy_rotate=1` turns it here if not). None while a
+ * X. SR (right, on top) accelerates, SL (left) brakes; its + or - is Start; its stick steers, turned a
+ * quarter here (HID gives it as held upright, seen by the owner on the console; options.txt
+ * `joy_rotate=0` leaves it so). None while a
  * scenario plays (the harness's keys only). */
 #define STICK_DEAD 6000                         /* of 32767: the right stick's rest */
 static int16_t pedal(int d)                     /* a right-stick half, 0..32767 */
@@ -353,7 +354,7 @@ int hal_pad_state(int i, hal_pad *out)
     if (single) {
         const HidAnalogStickState s = style & HidNpadStyleTag_NpadJoyLeft ? l : r;
         l = s, r = (HidAnalogStickState){ 0, 0 };
-        if (sr2_nx_option("joy_rotate", 0)) {   /* the stick turned here (HID did not): left a quarter, right the other way */
+        if (sr2_nx_option("joy_rotate", 1)) {   /* the stick turned here (HID does not): left a quarter, right the other way */
             const int left = !!(style & HidNpadStyleTag_NpadJoyLeft);
             l = (HidAnalogStickState){ left ? -s.y : s.y, left ? s.x : -s.x };
         }
