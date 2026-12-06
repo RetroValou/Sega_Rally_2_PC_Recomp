@@ -51,6 +51,12 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   1920x1080. 🔶 Taken for EGL's surface size staying 1280x720 over 1920x1080 buffers: gl_host_size now gives
   the window's size as made, and sr2.log's `[hal] ... EGL surface WxH, nwindow WxH` line says. Mesa has no 4x
   multisampled window: the start no longer remakes the context for it each time. Not seen on the console yet.
+- Owner: are the enhancements all in on the Switch? Read through: the nine of the start screen reach the game
+  (sr2_nx_option → graphics.txt), and sr2.log shows each one at work (distances 300 %, cars, course, mipmaps,
+  bias -1.5, anisotropy 16x, obj_view, smooth catch-up, navi_hold) but the antialiasing: it was asked of the
+  window and Mesa has none, so none at all. Now a multisampled framebuffer object in platform/gl
+  (gl_host_fbo_samples, weak 0 elsewhere: Linux and the Vita compile and draw as before), resolved before the
+  present's blit and the read back. Not seen on the console yet; its cost not measured (docked 1080p 4x).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 

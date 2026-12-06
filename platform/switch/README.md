@@ -89,11 +89,12 @@ was compiled at its first draw, in the loadings and at the race's start (the
 owner saw them very slow). The cases drawn are remembered in
 `port/programs.txt`, made with the known ones at the next start.
 
-The antialiasing (`msaa` 2 or 4) is the window's: an EGL config with samples,
-the race drawn straight on it (`gl_host_direct`, as the Vita's). When the start
-screen changes it, the window and the context are made again (no restart, as
-the Vita needs). The context is made on the game's thread for these screens,
-then let go for the render thread.
+The antialiasing (`msaa` 2 or 4) is a multisampled framebuffer object in
+platform/gl (`gl_host_fbo_samples`), resolved into the picture's texture before
+it is shown or read back: devkitPro's Mesa offers no multisampled window (« no
+4x multisampled config », seen on the console). The window stays plain, so the
+start screen's choice needs no new context. The context is made on the game's
+thread for these screens, then let go for the render thread.
 
 ## Controls
 

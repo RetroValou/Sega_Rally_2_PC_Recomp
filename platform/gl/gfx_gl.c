@@ -50,6 +50,28 @@ GL_FUNCS(DECLARE)
 
 static int state;                       /* 0 not tried, 1 ready, -1 none */
 static GLuint fbo, target, depth, prog, blit_prog;
+/* the picture multisampled in a framebuffer object of its own (gl_host_fbo_samples: the Switch, whose
+ * Mesa has no multisampled window): drawn in ms_fbo, resolved into fbo's texture before it is shown or
+ * read; fb_samples 0 without */
+static GLuint ms_fbo, ms_color, ms_depth;
+static int fb_samples;
+typedef void (*blitfb_fn)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+typedef void (*rbms_fn)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+static blitfb_fn p_blitfb;                                  /* glBlitFramebuffer, glRenderbufferStorageMultisample */
+static rbms_fn p_rbms;
+#ifndef GL_READ_FRAMEBUFFER                                 /* GL 3.0's, for a header without them (the Vita's) */
+#define GL_READ_FRAMEBUFFER 0x8CA8
+#define GL_DRAW_FRAMEBUFFER 0x8CA9
+#endif
+#ifndef GL_MAX_SAMPLES
+#define GL_MAX_SAMPLES 0x8D57
+#endif
+#ifndef GL_RGBA8
+#define GL_RGBA8 0x8058
+#endif
+#ifndef GL_DEPTH_COMPONENT24
+#define GL_DEPTH_COMPONENT24 0x81A6
+#endif
 /* the render target's size here: hal_gfx_w/h are the callers' (gfx_thread.c),
  * these follow when the size command is carried out (with the thread, the
  * frame being drawn may still be at the old size) */
@@ -60,6 +82,13 @@ static uint32_t tw = 640, th = 480;
  * clears, the picture read and written back) are scaled to it; its positions are already in GL's
  * own space, so the same picture drawn with more pixels. */
 static uint32_t rw = 640, rh = 480;
+
+/* the samples of the multisampled framebuffer object, 0 for none (a weak definition: the Switch's
+ * overrides it with its `msaa` option) */
+__attribute__((weak)) int gl_host_fbo_samples(void)
+{
+    return 0;
+}
 
 /* the platform's render size for a game of w x h; by default the game's own (a weak definition:
  * a platform that has its own overrides it) */
@@ -84,6 +113,24 @@ static void target_storage(void)
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)rw, (GLsizei)rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     p_glBindRenderbuffer(GL_RENDERBUFFER, depth);
     p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)rw, (GLsizei)rh);
+    if (fb_samples) {
+        p_glBindRenderbuffer(GL_RENDERBUFFER, ms_color);
+        p_rbms(GL_RENDERBUFFER, fb_samples, GL_RGBA8, (GLsizei)rw, (GLsizei)rh);
+        p_glBindRenderbuffer(GL_RENDERBUFFER, ms_depth);
+        p_rbms(GL_RENDERBUFFER, fb_samples, GL_DEPTH_COMPONENT24, (GLsizei)rw, (GLsizei)rh);
+    }
+}
+
+/* the multisampled picture into fbo's texture (shown or read next) */
+static void resolve(void)
+{
+    if (!fb_samples)
+        return;
+    p_glBindFramebuffer(GL_READ_FRAMEBUFFER, ms_fbo);
+    p_glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+    glDisable(GL_SCISSOR_TEST);
+    p_blitfb(0, 0, (GLint)rw, (GLint)rh, 0, 0, (GLint)rw, (GLint)rh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
 }
 
 /* the platform's render size asked again (gfxgl_target, and after each picture shown): 1 when it
@@ -416,6 +463,22 @@ static int current(void)
         blit_prog = program(BLIT_VS, BLIT_FS);
         main_uniforms();
         u_blit_tex = p_glGetUniformLocation(blit_prog, "u_tex");
+        fb_samples = gl_host_fbo_samples();
+        if (fb_samples) {
+            *(void **)&p_blitfb = gl_host_proc("glBlitFramebuffer");
+            *(void **)&p_rbms = gl_host_proc("glRenderbufferStorageMultisample");
+            GLint most = 0;
+            glGetIntegerv(GL_MAX_SAMPLES, &most);
+            if (!p_blitfb || !p_rbms || most < 2) {
+                fprintf(stderr, "[gfx] msaa %dx: no multisampled framebuffer here (max %d): none\n", fb_samples, (int)most);
+                fb_samples = 0;
+            } else if (fb_samples > most)
+                fb_samples = most;
+            if (fb_samples) {
+                p_glGenRenderbuffers(1, &ms_color);
+                p_glGenRenderbuffers(1, &ms_depth);
+            }
+        }
         glGenTextures(1, &target);
         p_glGenRenderbuffers(1, &depth);
         target_storage();
@@ -431,6 +494,24 @@ static int current(void)
         if (p_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             fprintf(stderr, "[gfx] framebuffer incomplete: nothing drawn\n");
             return 0;
+        }
+        if (fb_samples) {
+            p_glGenFramebuffers(1, &ms_fbo);
+            p_glBindFramebuffer(GL_FRAMEBUFFER, ms_fbo);
+            p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, ms_color);
+            p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, ms_depth);
+            if (p_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                fprintf(stderr, "[gfx] msaa %dx: the multisampled framebuffer incomplete: none\n", fb_samples);
+                fb_samples = 0;
+                p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+            } else {
+                fprintf(stderr, "[gfx] msaa %dx: the picture drawn in a multisampled framebuffer, resolved when shown\n",
+                        fb_samples);
+                glClearColor(0, 0, 0, 1);
+                glClearDepth(1);
+                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+            }
         }
         glClearColor(0, 0, 0, 1);
         glClearDepth(1);
@@ -554,7 +635,7 @@ static GLuint draw_fb(void)
         }
     }
     ox = oy = 0;
-    return fbo;
+    return fb_samples ? ms_fbo : fbo;
 }
 
 static void bind_target(void)
@@ -975,7 +1056,9 @@ void gfxgl_read(uint8_t *rgba)
         return;
     }
     forget();
-    const GLuint fb = draw_fb();
+    GLuint fb = draw_fb();
+    if (fb && fb == ms_fbo)                     /* multisampled: read from its resolved picture */
+        resolve(), fb = fbo;
     if (fb == 0 && gl_host_direct() == 2) {     /* (not in a menu: those frames keep the object) */     /* on the display, multisampled: not read back */
         static int said;
         if (!said++)
@@ -1101,6 +1184,7 @@ void gfxgl_present(void)
         return;
     }
     PROF_BEGIN(t_blit);
+    resolve();
     int ww = (int)tw, wh = (int)th;
     gl_host_size(&ww, &wh);
     /* the picture, at its own aspect, as large as the window allows, centred */

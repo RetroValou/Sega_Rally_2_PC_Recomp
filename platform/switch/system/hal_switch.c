@@ -150,15 +150,14 @@ int hal_option(const char *name, int def)
 /* ---- the window and the input ---- */
 static EGLDisplay egl_dpy = EGL_NO_DISPLAY;     /* gl_host.h's context, below */
 
-static int msaa_made;                   /* the window's multisampling (0, 2, 4), made with the context */
-static int msaa_asked;                  /* what was asked then (Mesa has no multisampled window: 0 made for 4) */
-static int want_msaa(void)
+/* `msaa` (options.txt, or the start screen's « Antialiasing »): 4 in the enhanced builds, as the Vita's.
+ * devkitPro's Mesa offers no multisampled window (« no 4x multisampled config », 2026-12-06): platform/gl
+ * draws the picture in a multisampled framebuffer object instead, resolved when shown */
+int gl_host_fbo_samples(void)
 {
-    /* `msaa` (options.txt, or the start screen's « Antialiasing »): 4 in the enhanced builds, as the Vita's */
     const int m = sr2_nx_option("msaa", SR2_ENH(0, 4));
     return m == 2 || m == 4 ? m : 0;
 }
-static void context_drop(void);
 
 int hal_init(const char *title)
 {
@@ -172,13 +171,6 @@ int hal_init(const char *title)
         return 0;
 #ifdef SR2_START_MENU
     sr2_ui_start_menu();
-    if (want_msaa() != msaa_asked) {             /* the antialiasing chosen differs: the window made again */
-        fprintf(stderr, "[hal] the antialiasing chosen (%dx) differs: the window and the context made again\n", want_msaa());
-        sr2_ui_done();
-        context_drop();
-        if (!gl_host_current())
-            return 0;
-    }
 #endif
     /* Every drawing program made now, at each start, with its progress screen (owner, 2026-12-06: the
      * loadings were very slow). devkitPro's Mesa keeps no shader cache (its disk_cache is built
@@ -349,27 +341,18 @@ static int context_make(void)
     }
     for (int es = 0; es < 2; es++) {
         eglBindAPI(es ? EGL_OPENGL_ES_API : EGL_OPENGL_API);
-        /* the window multisampled when `msaa` asks (the picture then drawn straight on it: gl_host_direct),
-         * else, or when no such config, plain */
-        int samples = msaa_asked = want_msaa();
+        /* a plain window: the antialiasing is platform/gl's multisampled framebuffer (gl_host_fbo_samples) */
         EGLConfig cfg;
         EGLint n = 0;
-        for (;;) {
-            const EGLint cfg_attr[] = { EGL_RENDERABLE_TYPE, es ? EGL_OPENGL_ES2_BIT : EGL_OPENGL_BIT, EGL_RED_SIZE, 8,
-                                        EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24,
-                                        EGL_STENCIL_SIZE, 8, EGL_SAMPLE_BUFFERS, samples ? 1 : 0, EGL_SAMPLES, samples,
-                                        EGL_NONE };
+        const EGLint cfg_attr[] = { EGL_RENDERABLE_TYPE, es ? EGL_OPENGL_ES2_BIT : EGL_OPENGL_BIT, EGL_RED_SIZE, 8,
+                                    EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24,
+                                    EGL_STENCIL_SIZE, 8, EGL_NONE };
+        if (!eglChooseConfig(egl_dpy, cfg_attr, &cfg, 1, &n))
             n = 0;
-            if ((eglChooseConfig(egl_dpy, cfg_attr, &cfg, 1, &n) && n >= 1) || !samples)
-                break;
-            fprintf(stderr, "[hal] EGL: no %dx multisampled config: none\n", samples);
-            samples = 0;
-        }
         if (n < 1) {
             fprintf(stderr, "[hal] EGL: no %s config (0x%x)\n", es ? "ES 2" : "OpenGL", (unsigned)eglGetError());
             continue;
         }
-        msaa_made = samples;
         if (egl_surf == EGL_NO_SURFACE) {
             /* the window's buffers at the screen's size now (out_size; made again at a change of mode) */
             out_size(&win_w, &win_h);
@@ -408,9 +391,8 @@ static int context_make(void)
 #endif
     const int vsync = sr2_nx_option("vsync", SR2_VSYNC_DEF) != 0;
     eglSwapInterval(egl_dpy, vsync ? 1 : 0);
-    fprintf(stderr, "[hal] %s: %s, %s; vsync %s; msaa %dx (%s)\n", ctx_es ? "OpenGL ES" : "OpenGL",
-            (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER), vsync ? "on" : "off (options.txt)",
-            msaa_made, msaa_made ? "the race drawn straight on the window" : "through a framebuffer object");
+    fprintf(stderr, "[hal] %s: %s, %s; vsync %s\n", ctx_es ? "OpenGL ES" : "OpenGL", (const char *)glGetString(GL_VERSION),
+            (const char *)glGetString(GL_RENDERER), vsync ? "on" : "off (options.txt)");
     window_report("at start");
     return 1;
 }
@@ -426,17 +408,6 @@ int gl_host_current(void)
         return 0;
     }
     return ctx_state == 1;
-}
-
-/* the context and the window's surface let go (a change of antialiasing at the start screen) */
-static void context_drop(void)
-{
-    eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
-    if (egl_ctx != EGL_NO_CONTEXT)
-        eglDestroyContext(egl_dpy, egl_ctx);
-    if (egl_surf != EGL_NO_SURFACE)
-        eglDestroySurface(egl_dpy, egl_surf);
-    egl_ctx = EGL_NO_CONTEXT, egl_surf = EGL_NO_SURFACE, ctx_state = 0;
 }
 
 void *gl_host_proc(const char *name)
@@ -533,9 +504,9 @@ void gl_host_picture(uint32_t w, uint32_t h)        /* the screen is fixed: pres
     (void)w, (void)h;
 }
 
-int gl_host_direct(void)                /* multisampled window: the race straight on it, as the Vita's */
+int gl_host_direct(void)                /* never on the window: the framebuffer object, multisampled or not */
 {
-    return msaa_made ? 2 : 0;
+    return 0;
 }
 
 /* the drawing cases a former start drew (gfxgl_compile_all makes them with the known ones) */
