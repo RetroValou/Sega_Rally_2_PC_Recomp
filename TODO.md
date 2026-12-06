@@ -173,9 +173,8 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
          (Mesa keeps no shader cache here); the antialiasing by EGL, the window made again when it changes.
          The bench (`BENCH=1`) built. To see on the console: the menu, the shaders' time, msaa 4 at 1080p.
   4c. [x] The system's keyboard for a replay's name (screens/swkbd.c, the Vita's ime.c): to see on the console.
-  4d. [x] Two players, one Joy-Con sideways detected and mapped (hal_switch.c): to see on the console, with
-         the game's split screen. The start screen reads player 1 by the buttons' names (a sideways Joy-Con
-         there: its buttons not turned).
+  4d. [x] Two players, one Joy-Con sideways detected and mapped (hal_switch.c; owner: the buttons work), the
+         start screen reading both players the same way: to see the game's split screen.
   4e. [ ] Once the console tests are done (owner): `sr2.nro` without sr2.log by default (log=0, as the Vita's
          release), the measuring apps with.
   4b. [ ] Screenshots; a « Resolution » row on the start screen (Auto, 720p, 1080p).

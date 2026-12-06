@@ -384,6 +384,39 @@ static const char *BLIT_VS =
 static const char *BLIT_FS =
     "uniform sampler2D u_tex; varying vec2 v_uv;\n"
     "void main() { gl_FragColor = texture2D(u_tex, v_uv); }\n";
+/* The picture smoothed as it is shown (gl_host_post_aa: the Switch's « Antialiasing » FXAA, owner
+ * 2026-12-06: the multisampled framebuffer was too slow): an edge-directed blur after Lottes' FXAA
+ * (NVIDIA, 2011; the algorithm, our own code, THIRD_PARTY.md). Where the four diagonal neighbours' luma
+ * spread little, the pixel as it is; else the edge's direction from their differences, and the
+ * average of samples along it, the wider one kept unless it leaves the neighbourhood's luma range. One
+ * pass, nine reads, on the race's frames only (the menus' text stays sharp). */
+static const char *FXAA_FS =
+    "uniform sampler2D u_tex; uniform vec2 u_px; varying vec2 v_uv;\n"
+    "float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n"
+    "vec3 at(vec2 d) { return texture2D(u_tex, v_uv + d).rgb; }\n"
+    "void main() {\n"
+    "  vec3 m = at(vec2(0.0));\n"
+    "  float nw = luma(at(vec2(-1.0, -1.0) * u_px)), ne = luma(at(vec2(1.0, -1.0) * u_px));\n"
+    "  float sw = luma(at(vec2(-1.0, 1.0) * u_px)), se = luma(at(vec2(1.0, 1.0) * u_px)), lm = luma(m);\n"
+    "  float lo = min(lm, min(min(nw, ne), min(sw, se))), hi = max(lm, max(max(nw, ne), max(sw, se)));\n"
+    "  if (hi - lo < max(0.0312, hi * 0.125)) { gl_FragColor = vec4(m, 1.0); return; }\n"
+    "  vec2 d = vec2((sw + se) - (nw + ne), (nw + sw) - (ne + se));\n"
+    "  float k = 1.0 / (min(abs(d.x), abs(d.y)) + max((nw + ne + sw + se) * 0.03125, 0.0078125));\n"
+    "  d = clamp(d * k, -8.0, 8.0) * u_px;\n"
+    "  vec3 a = 0.5 * (at(d * -0.1667) + at(d * 0.1667));\n"
+    "  vec3 b = 0.5 * a + 0.25 * (at(d * -0.5) + at(d * 0.5));\n"
+    "  float lb = luma(b);\n"
+    "  gl_FragColor = vec4(lb < lo || lb > hi ? a : b, 1.0);\n"
+    "}\n";
+static GLuint fxaa_prog;
+static GLint u_fxaa_tex, u_fxaa_px;
+
+/* the picture smoothed when shown (FXAA_FS), 0 for not (a weak definition: the Switch's overrides it
+ * with its `msaa` option's value 1) */
+__attribute__((weak)) int gl_host_post_aa(void)
+{
+    return 0;
+}
 
 static GLuint shader(GLenum kind, const char *body)
 {
@@ -463,6 +496,12 @@ static int current(void)
         blit_prog = program(BLIT_VS, BLIT_FS);
         main_uniforms();
         u_blit_tex = p_glGetUniformLocation(blit_prog, "u_tex");
+        if (gl_host_post_aa()) {
+            fxaa_prog = program(BLIT_VS, FXAA_FS);
+            u_fxaa_tex = p_glGetUniformLocation(fxaa_prog, "u_tex");
+            u_fxaa_px = p_glGetUniformLocation(fxaa_prog, "u_px");
+            fprintf(stderr, "[gfx] antialiasing: FXAA when the picture is shown (the race's frames)\n");
+        }
         fb_samples = gl_host_fbo_samples();
         if (fb_samples) {
             *(void **)&p_blitfb = gl_host_proc("glBlitFramebuffer");
@@ -1203,9 +1242,15 @@ void gfxgl_present(void)
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glViewport((ww - w) / 2, (wh - h) / 2, w, h);
-    p_glUseProgram(blit_prog);
     glBindTexture(GL_TEXTURE_2D, target);
-    p_glUniform1i(u_blit_tex, 0);
+    if (fxaa_prog && last_3d) {                 /* a race's frame: smoothed (gl_host_post_aa) */
+        p_glUseProgram(fxaa_prog);
+        p_glUniform1i(u_fxaa_tex, 0);
+        p_glUniform2f(u_fxaa_px, 1.0f / (float)rw, 1.0f / (float)rh);
+    } else {
+        p_glUseProgram(blit_prog);
+        p_glUniform1i(u_blit_tex, 0);
+    }
     p_glDisableVertexAttribArray(A_DIFF);   /* the last draw's arrays are gone */
     p_glDisableVertexAttribArray(A_SPEC);
     p_glDisableVertexAttribArray(A_FOG);

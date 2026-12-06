@@ -153,13 +153,25 @@ int hal_option(const char *name, int def)
 /* ---- the window and the input ---- */
 static EGLDisplay egl_dpy = EGL_NO_DISPLAY;     /* gl_host.h's context, below */
 
-/* `msaa` (options.txt, or the start screen's « Antialiasing »): 4 in the enhanced builds, as the Vita's.
- * devkitPro's Mesa offers no multisampled window (« no 4x multisampled config », 2026-12-06): platform/gl
- * draws the picture in a multisampled framebuffer object instead, resolved when shown */
+/* `msaa` (options.txt, or the start screen's « Antialiasing »): 0 none, 1 FXAA (the default of the
+ * enhanced builds: the owner found 4x slow, 2026-12-06), 2 or 4 samples. devkitPro's Mesa offers no
+ * multisampled window, so the samples are a multisampled framebuffer object of platform/gl, resolved when
+ * shown; FXAA a pass of platform/gl's present over the race's frames */
+static int aa_mode(void)
+{
+    const int m = sr2_nx_option("msaa", SR2_ENH(0, 1));
+    return m == 1 || m == 2 || m == 4 ? m : 0;
+}
+
 int gl_host_fbo_samples(void)
 {
-    const int m = sr2_nx_option("msaa", SR2_ENH(0, 4));
-    return m == 2 || m == 4 ? m : 0;
+    const int m = aa_mode();
+    return m >= 2 ? m : 0;
+}
+
+int gl_host_post_aa(void)
+{
+    return aa_mode() == 1;
 }
 
 int hal_init(const char *title)
@@ -330,21 +342,13 @@ int hal_pad_count(void)
     return player_here(1) ? 2 : 1;              /* player 1 always there (as before); player 2 when connected */
 }
 
-int hal_pad_state(int i, hal_pad *out)
+/* player i's buttons as a full controller's and its two sticks (a single Joy-Con's turned for the
+ * sideways hold); also the start screen's (screens/ui.cpp: update 1, before the game reads them) */
+uint64_t sr2_nx_pad_read(int i, int update, HidAnalogStickState *l_out, HidAnalogStickState *r_out)
 {
-    static const uint64_t BUTTONS[10] = {
-        HidNpadButton_A, HidNpadButton_B, HidNpadButton_Y, HidNpadButton_X, 0, 0,   /* no LB, RB: L, R are pedals */
-        HidNpadButton_Minus, HidNpadButton_Plus, HidNpadButton_StickL, HidNpadButton_StickR,
-    };
-    static const int32_t HAT[3][3] = { { 31500, 0, 4500 }, { 27000, -1, 9000 }, { 22500, 18000, 13500 } };
-    if (i < 0 || i >= PLAYERS || !pad_ready || sr2_harness_keys() || (i > 0 && !player_here(i)))
-        return 0;
-    memset(out, 0, sizeof *out);
-    if (sr2_kbd_blocks_pad()) {                 /* the system's keyboard has the pad (swkbd.c) */
-        out->hat = HAT[1][1];
-        return 1;
-    }
     PadState *pad = &pads[i];
+    if (update)
+        padUpdate(pad);
     uint32_t style = padGetStyleSet(pad);
     uint64_t b = padGetButtons(pad);
     HidAnalogStickState l = padGetStickPos(pad, 0), r = padGetStickPos(pad, 1);
@@ -360,6 +364,26 @@ int hal_pad_state(int i, hal_pad *out)
         }
         b = single_joycon(style, b);
     }
+    *l_out = l, *r_out = r;
+    return b;
+}
+
+int hal_pad_state(int i, hal_pad *out)
+{
+    static const uint64_t BUTTONS[10] = {
+        HidNpadButton_A, HidNpadButton_B, HidNpadButton_Y, HidNpadButton_X, 0, 0,   /* no LB, RB: L, R are pedals */
+        HidNpadButton_Minus, HidNpadButton_Plus, HidNpadButton_StickL, HidNpadButton_StickR,
+    };
+    static const int32_t HAT[3][3] = { { 31500, 0, 4500 }, { 27000, -1, 9000 }, { 22500, 18000, 13500 } };
+    if (i < 0 || i >= PLAYERS || !pad_ready || sr2_harness_keys() || (i > 0 && !player_here(i)))
+        return 0;
+    memset(out, 0, sizeof *out);
+    if (sr2_kbd_blocks_pad()) {                 /* the system's keyboard has the pad (swkbd.c) */
+        out->hat = HAT[1][1];
+        return 1;
+    }
+    HidAnalogStickState l, r;
+    const uint64_t b = sr2_nx_pad_read(i, 0, &l, &r);
     const int up = !!(b & HidNpadButton_Up), down = !!(b & HidNpadButton_Down);
     const int left = !!(b & HidNpadButton_Left), right = !!(b & HidNpadButton_Right);
     out->axis[0] = left != right ? (left ? -32768 : 32767) : axis_of(l.x);

@@ -21,7 +21,7 @@ const sr2_gfx_opt sr2_gfx_opts[] = {
     {"lod_far", "Car detail distance", SR2_ENH_DETAIL, 100, 1000, 10, "%"},
     {"view_far", "Far cars shown up to", SR2_ENH_DIST, 100, 1000, 10, "%"},
     {"obj_view", "Increase object view", 1, 0, 1, 1, ""},
-    {"msaa", "Antialiasing", 4, 0, 4, 2, "x"},
+    {"msaa", "Antialiasing", 1, 0, 4, 1, "x"},     /* 0 off, 1 FXAA, 2 and 4 MSAA (3 skipped: ui.cpp) */
     {"mipmaps", "Mipmaps", 2, 0, 2, 1, ""},
     {"mip_bias", "Mipmap sharpness", -15, -30, 0, 5, ""},
     {"aniso", "Anisotropic filtering", 1, 0, 1, 1, ""},

@@ -67,6 +67,13 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   gl_host_size had fallen back to 1280x720 always: the docked corner explained; the window's size as made is
   used since 5c3ad52. msaa 4x through the framebuffer object made; players 1 and 2 each a Joy-Con sideways,
   the game's XInput saw 2 pads.
+- Owner: msaa 4x (the multisampled object) made the game slow. FXAA now (platform/gl FXAA_FS, a pass of the
+  present on the race's frames, gl_host_post_aa), `msaa=1`, the Switch's default; Off, FXAA, MSAA 2x, 4x on
+  the start screen. Shader compiled on the PC's Mesa (GLSL 1.20); not seen on the console. Why the Vita holds
+  4x: its GPU resolves the samples on chip, tile by tile; here they go through memory (4x the colour and
+  depth, then a resolve), at up to 4x the pixels.
+- Owner: a sideways Joy-Con did nothing on the start screen: it reads both players through sr2_nx_pad_read
+  now, the game's own reading (hal_switch.c).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 

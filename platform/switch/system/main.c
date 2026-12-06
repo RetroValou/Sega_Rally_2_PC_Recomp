@@ -104,7 +104,7 @@ static void options_template(void)
           "# lang=0             the game's text: 0 English, 1 French, 2 German, 3 Italian, 4 Spanish\n"
           "# mipmaps=" ENH_S("2", "2") "          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
           "# aniso=" ENH_S("0", "1") "            1: the textures' anisotropic filtering\n"
-          "# msaa=" ENH_S("0", "4") "             the antialiasing: 2 or 4 samples (the race drawn straight on the window), 0 none\n"
+          "# msaa=" ENH_S("0", "1") "             the antialiasing: 1 FXAA (light), 2 or 4 samples (MSAA, heavy), 0 none\n"
           "# (the start screen's choice, port/graphics.txt, gives these when Enhanced; a line here wins)\n"
           "# navi_hold=40       the co-driver's turn sign kept this many frames after its word (0: the game's)\n", f);
     fclose(f);

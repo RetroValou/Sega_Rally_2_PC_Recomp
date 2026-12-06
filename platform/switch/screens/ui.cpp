@@ -15,6 +15,7 @@
 #include <switch.h>
 #include "imgui.h"
 #include "graphics.h"
+extern "C" uint64_t sr2_nx_pad_read(int i, int update, HidAnalogStickState *l, HidAnalogStickState *r);   /* hal_switch.c */
 
 extern "C" const char *gl_host_shader_head(void);  /* hal_switch.c */
 extern "C" void gl_host_size(int *w, int *h);
@@ -182,7 +183,6 @@ extern "C" void sr2_ui_done(void)
 }
 
 namespace {
-PadState upad;
 
 uint64_t now_us()
 {
@@ -203,19 +203,16 @@ uint64_t pressed()
 {
     static uint64_t last = ~0ull, fresh;
     static uint64_t since[4], next[4];
-    static bool pad_made;
     static const uint64_t dir[4] = { HidNpadButton_Up, HidNpadButton_Down, HidNpadButton_Left, HidNpadButton_Right };
-    if (!pad_made) {
-        padInitializeDefault(&upad);            /* padConfigureInput: hal_init, before */
-        pad_made = true;
+    uint64_t b = 0;
+    for (int i = 0; i < 2; i++) {               /* either player, as the game reads them (a Joy-Con sideways turned) */
+        HidAnalogStickState l, r;
+        b |= sr2_nx_pad_read(i, 1, &l, &r);
+        if (l.y > 20000) b |= HidNpadButton_Up; /* the left stick as the d-pad (up is positive here) */
+        if (l.y < -20000) b |= HidNpadButton_Down;
+        if (l.x < -20000) b |= HidNpadButton_Left;
+        if (l.x > 20000) b |= HidNpadButton_Right;
     }
-    padUpdate(&upad);
-    uint64_t b = padGetButtons(&upad);
-    const HidAnalogStickState l = padGetStickPos(&upad, 0);
-    if (l.y > 20000) b |= HidNpadButton_Up;    /* the left stick as the d-pad (up is positive here) */
-    if (l.y < -20000) b |= HidNpadButton_Down;
-    if (l.x < -20000) b |= HidNpadButton_Left;
-    if (l.x > 20000) b |= HidNpadButton_Right;
     uint64_t now = b & ~last;
     const uint64_t t = now_us();
     for (int i = 0; i < 4; i++) {
@@ -240,7 +237,7 @@ void value_text(int i, char *out, size_t n)
     const sr2_gfx_opt &o = sr2_gfx_opts[i];
     const int v = sr2_gfx_val[i];
     if (!strcmp(o.key, "msaa"))
-        snprintf(out, n, v ? "%dx" : "Off", v);
+        snprintf(out, n, v == 1 ? "FXAA" : v ? "MSAA %dx" : "Off", v);
     else if (!strcmp(o.key, "mipmaps"))
         snprintf(out, n, "%s", v == 2 ? "Trilinear" : v == 1 ? "Nearest level" : "Off");
     else if (!strcmp(o.key, "aniso") || !strcmp(o.key, "obj_view"))
@@ -314,6 +311,8 @@ extern "C" void sr2_ui_start_menu(void)
             if (ocur < SR2_GFX_N && (b & (HidNpadButton_Left | HidNpadButton_Right))) {
                 const sr2_gfx_opt &o = sr2_gfx_opts[ocur];
                 int v = sr2_gfx_val[ocur] + ((b & HidNpadButton_Right) ? o.step : -o.step);
+                if (!strcmp(o.key, "msaa") && v == 3)   /* Off, FXAA, MSAA 2x, MSAA 4x */
+                    v += (b & HidNpadButton_Right) ? 1 : -1;
                 sr2_gfx_val[ocur] = v < o.lo ? o.lo : v > o.hi ? o.hi : v;
             }
             if (b & HidNpadButton_X)

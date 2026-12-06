@@ -89,10 +89,13 @@ was compiled at its first draw, in the loadings and at the race's start (the
 owner saw them very slow). The cases drawn are remembered in
 `port/programs.txt`, made with the known ones at the next start.
 
-The antialiasing (`msaa` 2 or 4) is a multisampled framebuffer object in
-platform/gl (`gl_host_fbo_samples`), resolved into the picture's texture before
-it is shown or read back: devkitPro's Mesa offers no multisampled window (« no
-4x multisampled config », seen on the console). The window stays plain, so the
+The antialiasing (`msaa`, the start screen's « Antialiasing »): 1 **FXAA**, the
+default, a pass of platform/gl's present over the race's frames
+(`gl_host_post_aa`; the menus' text stays sharp); 2 or 4, MSAA, a multisampled
+framebuffer object in platform/gl (`gl_host_fbo_samples`), resolved into the
+picture's texture before it is shown or read back: devkitPro's Mesa offers no
+multisampled window (« no 4x multisampled config », seen on the console), and
+4x in that object made the game slow (owner): FXAA by default since. The window stays plain, so the
 start screen's choice needs no new context. The context is made on the game's
 thread for these screens, then let go for the render thread.
 
@@ -108,6 +111,7 @@ brakes, + or - is Start, its stick steers, turned a quarter here (HID gives
 it as held upright, seen on the console; `joy_rotate=0` leaves it so). Two
 detached Joy-Con are one player's pair by default: for one each, the system's
 HOME → Controllers → Change Grip/Order (owner's choice: nothing in the game).
+The start screen reads both players the same way (`sr2_nx_pad_read`).
 sr2.log says each player's controller when it changes.
 
 A controller is one Xbox pad for the target's XInput patch. A (right) confirms, the Xbox A,
