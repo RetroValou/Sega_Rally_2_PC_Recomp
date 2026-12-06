@@ -17,6 +17,7 @@
 #include "gl_host.h"
 #include "nx_host.h"
 #include "graphics.h"
+#include "swkbd.h"
 #include "gfx_gl.h"
 
 uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-46) */
@@ -199,8 +200,10 @@ void hal_pump(void)
         fflush(stderr);
         exit(0);
     }
-    if (pad_ready)
+    if (pad_ready) {
         padUpdate(&pad);
+        sr2_kbd_tick(padGetButtons(&pad));     /* a game text field: the system's keyboard (swkbd.c) */
+    }
     static int mode = -1;                       /* docked or handheld changed: said, the size kept until a new start */
     const int now = appletGetOperationMode() == AppletOperationMode_Console;
     if (mode >= 0 && now != mode)
@@ -216,16 +219,21 @@ int hal_quit_requested(void)
 
 const uint8_t *hal_keyboard(void)
 {
+    {   /* the Switch's keyboard typing into a game text field (screens/swkbd.c) */
+        static uint8_t held;
+        const uint8_t k = sr2_kbd_key();
+        if (held)
+            keys[held] = 0;
+        if (k)
+            keys[k] = 0x80;
+        held = k;
+    }
     sr2_harness_live_keys(keys);
     const uint8_t *scripted = sr2_harness_keys();
     if (scripted)
         return scripted;
     sr2_harness_play_keys(keys);
     return keys;
-}
-
-void hal_text_wanted(void)
-{
 }
 
 /* The controllers (handheld, Joy-Con pair, Pro Controller: player 1) as one
@@ -267,6 +275,10 @@ int hal_pad_state(int i, hal_pad *out)
     if (i != 0 || !pad_ready || sr2_harness_keys())
         return 0;
     memset(out, 0, sizeof *out);
+    if (sr2_kbd_blocks_pad()) {                 /* the system's keyboard has the pad (swkbd.c) */
+        out->hat = HAT[1][1];
+        return 1;
+    }
     const uint64_t b = padGetButtons(&pad);
     const HidAnalogStickState l = padGetStickPos(&pad, 0), r = padGetStickPos(&pad, 1);
     const int up = !!(b & HidNpadButton_Up), down = !!(b & HidNpadButton_Down);

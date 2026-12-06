@@ -107,7 +107,7 @@ OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
-OBJS     += $(OBJ)/graphics.o $(OBJ)/ui.o $(IMGUI_O)
+OBJS     += $(OBJ)/graphics.o $(OBJ)/swkbd.o $(OBJ)/ui.o $(IMGUI_O)
 OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
 OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
@@ -197,7 +197,7 @@ FORCE:
 
 vpath %.c system measure screens
 NX_INC := -Isystem -Iscreens
-SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/host.flag $(OUT)/prof.flag $(OUT)/enh.flag system/nx_host.h screens/graphics.h
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/host.flag $(OUT)/prof.flag $(OUT)/enh.flag system/nx_host.h screens/graphics.h screens/swkbd.h
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(wildcard $(ROOT)/src/dx6/d3d/* $(ROOT)/src/dx6/com/*) $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
@@ -214,7 +214,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o: $(OBJ)/%.o: $(COMMON)/%.c $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/resolution.o $(OBJ)/graphics.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/resolution.o $(OBJ)/graphics.o $(OBJ)/swkbd.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) $(NX_INC) -DSR2_BUILD_KIND='"$(KIND)"' -c $< -o $@
 

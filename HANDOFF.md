@@ -37,6 +37,7 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - Later (owner, after a first run on the console): A confirms (right), B back; R/ZR accelerate, L/ZL
   brake; the Vita's start screen (screens/ui.cpp) and every drawing program made at each start with its
   bar: devkitPro's Mesa has no shader cache (the slow loadings, 🔶 not measured yet); msaa by EGL.
+- The system's keyboard for a replay's name (platform/switch/screens/swkbd.c, the Vita's ime.c on libnx's swkbd).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 

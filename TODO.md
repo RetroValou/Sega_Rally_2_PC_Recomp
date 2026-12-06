@@ -172,6 +172,7 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
          graphics.c), A confirms, B back, X the defaults; every drawing program made at each start with its bar
          (Mesa keeps no shader cache here); the antialiasing by EGL, the window made again when it changes.
          The bench (`BENCH=1`) built. To see on the console: the menu, the shaders' time, msaa 4 at 1080p.
+  4c. [x] The system's keyboard for a replay's name (screens/swkbd.c, the Vita's ime.c): to see on the console.
   4b. [ ] Screenshots; a « Resolution » row on the start screen (Auto, 720p, 1080p).
   5. [ ] A build script for the Switch (as build_vita.py) and a section of HOW_TO_PLAY.md, once it plays.
 

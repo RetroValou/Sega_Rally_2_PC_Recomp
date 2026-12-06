@@ -103,6 +103,13 @@ shoulders of a side, digital); the right stick's y is an analog accelerator
 (up) and brake (down); the d-pad's left and right steer at full lock, as on
 the Vita.
 
+## The keyboard (owner, 2026-12-06)
+
+When the game asks for a name (saving a replay), the system's keyboard opens,
+as on the Vita (`screens/swkbd.c`, libnx's `swkbd` applet on a thread of its
+own). Its text, once confirmed, is typed into the game's field (A-Z, 0-9 and
+« . »; the rest dropped), then RETURN. Cancelled: nothing typed, B goes back.
+
 ## Files
 
 | File | What it does |
@@ -114,6 +121,7 @@ the Vita.
 | `system/resolution.c` | the two sizes chosen at start (docked or handheld) and written into the game's size tables and SR2.CFG (the Vita's resolution.c with the Switch's sizes) |
 | `measure/bench.c`, `measure/prof_wrap.c` | `BENCH=1`, `PROF=1`: the Vita's bench and probe waits (copies) |
 | `screens/ui.cpp`, `screens/graphics.c` | the start screen and the « Loading shaders » bar (the Vita's, with libnx's pad, EGL's swap and the window's size) |
+| `screens/swkbd.c` | the system's keyboard (libnx's swkbd applet) when the game asks for text (a replay's name), its text typed into the game's field as keys (the Vita's ime.c) |
 | `system/cores.c` | the game's thread on core 0, the render thread on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `Makefile` | the lifts, win32hle, `src/dx6`, `platform/common`, `platform/gl`, linked with libnx's `switch.specs`; `elf2nro` and `nacptool` make the `.nro` |
 
