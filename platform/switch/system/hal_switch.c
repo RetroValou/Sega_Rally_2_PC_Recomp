@@ -60,7 +60,7 @@ static int opt_number(const char *q, const char *e, long *out)
 static const struct { const char *name; int lo, hi; } opt_bounds[] = {
     {"mipmaps", 0, 2},          {"mip_bias", -40, 40},      {"aniso", 0, 1},
     {"catchup", 0, 2},          {"light_shader", 0, 2},     {"lang", 0, 4},
-    {"pad_curve", 25, 400},     {"lod_bias", -8, 8},        {"draw_far", 10, 1000},
+    {"pad_curve", 25, 400},     {"resolution", 0, 1080},     {"lod_bias", -8, 8},        {"draw_far", 10, 1000},
     {"course_lod", 10, 1000},   {"lod_far", 10, 1000},      {"view_far", 10, 1000},
     {"freeze_kb", 0, 65536},    {"course_kb", 64, 65536},   {"fz_pf", 0, 4096},
     {"static_min", 1, 65536},   {"static_min_lit", 1, 65536}, {"navi_hold", 0, 600},
@@ -160,6 +160,12 @@ void hal_pump(void)
     }
     if (pad_ready)
         padUpdate(&pad);
+    static int mode = -1;                       /* docked or handheld changed: said, the size kept until a new start */
+    const int now = appletGetOperationMode() == AppletOperationMode_Console;
+    if (mode >= 0 && now != mode)
+        fprintf(stderr, "[hal] now %s: the game keeps %ux%u until the next start (the system scales it)\n",
+                now ? "docked" : "handheld", (unsigned)NX_SCREEN_W, (unsigned)NX_SCREEN_H);
+    mode = now;
 }
 
 int hal_quit_requested(void)
@@ -284,8 +290,12 @@ static int context_make(void)
             fprintf(stderr, "[hal] EGL: no %s config (0x%x)\n", es ? "ES 2" : "OpenGL", (unsigned)eglGetError());
             continue;
         }
-        if (egl_surf == EGL_NO_SURFACE)
-            egl_surf = eglCreateWindowSurface(egl_dpy, cfg, (EGLNativeWindowType)nwindowGetDefault(), NULL);
+        if (egl_surf == EGL_NO_SURFACE) {
+            /* the window's buffers at the screen's size chosen at start (resolution.c: 1920x1080 docked) */
+            NWindow *win = nwindowGetDefault();
+            nwindowSetDimensions(win, NX_SCREEN_W, NX_SCREEN_H);
+            egl_surf = eglCreateWindowSurface(egl_dpy, cfg, (EGLNativeWindowType)win, NULL);
+        }
         if (egl_surf == EGL_NO_SURFACE) {
             fprintf(stderr, "[hal] EGL: no window surface (0x%x)\n", (unsigned)eglGetError());
             return 0;
@@ -308,7 +318,13 @@ static int context_make(void)
         fprintf(stderr, "[hal] glad could not load OpenGL\n");
         return 0;
     }
-    const int vsync = sr2_nx_option("vsync", 1) != 0;
+#ifdef SR2_PROF                         /* off by default in the measuring builds, as the Vita's: the swap then
+                                           waits for the GPU only, which says whether it keeps up */
+#define SR2_VSYNC_DEF 0
+#else
+#define SR2_VSYNC_DEF 1
+#endif
+    const int vsync = sr2_nx_option("vsync", SR2_VSYNC_DEF) != 0;
     eglSwapInterval(egl_dpy, vsync ? 1 : 0);
     fprintf(stderr, "[hal] %s: %s, %s; vsync %s\n", ctx_es ? "OpenGL ES" : "OpenGL", (const char *)glGetString(GL_VERSION),
             (const char *)glGetString(GL_RENDERER), vsync ? "on" : "off (options.txt)");

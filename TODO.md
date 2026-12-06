@@ -164,7 +164,10 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
          `nxlink -s`); read sr2.log: the GL context (compatibility or ES), the cores, the audio.
   2. [ ] A race: its speed (frames over 16.67 ms), the picture against the PC's fast build; then
          the distances (draw_far etc.) raised from the Vita's 140/150 % if there is room.
-  3. [ ] The game at the screen's size (1280x720 and 960x720 4:3), as the Vita's `resolution.c`.
+  3. [x] The game at the console's size (owner): 1920x1080 docked, 1280x720 handheld, chosen at start
+         (platform/switch/system/resolution.c). To see on the console: docking during a game (the
+         start's size kept, the system scaling it).
+  3b. [ ] resolution.c and bench.c are copies of the Vita's: one shared file in platform/common.
   4. [ ] A start screen (the Vita's ImGui `ui.cpp`), screenshots, the bench (`BENCH=1`) for measures.
   5. [ ] A build script for the Switch (as build_vita.py) and a section of HOW_TO_PLAY.md, once it plays.
 

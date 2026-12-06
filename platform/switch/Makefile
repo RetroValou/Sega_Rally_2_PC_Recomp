@@ -26,10 +26,25 @@ OUT     ?= $(ROOT)/build/switch
 OBJ     := $(OUT)/obj
 RT_H    := $(PCR)/recomp32/recomp_types.h
 COMMON  := $(ROOT)/platform/common
-APP_TITLE   ?= SEGA Rally 2 (test)
+APP_TITLE   ?= SEGA Rally 2 (test$(if $(PROF_DEF), diag)$(if $(filter 1,$(ENHANCED)), enhanced))
 APP_AUTHOR  ?= Sega_Rally_2_PC_Recomp
 APP_VERSION ?= 0.1
 KIND        ?= make
+# PROF=1: the probe (src/hal/prof.h, platform/common/prof.c): per-frame figures in sr2.log, vsync and
+# the catch-up off by default; BENCH=1: the bench mode (measure/bench.c): the scenario of
+# sdmc:/switch/sr2/port/bench/ replayed in lockstep, each frame timed (study/tools/vita_bench.py pack
+# makes that folder, report reads a run back). Both: the « diag enhanced » app of the Vita,
+#   make -C platform/switch -j4 PROF=1 BENCH=1 OUT=../../build/switch_diag_enh NRO=sr2_diag_enh
+PROF     ?= 0
+PROF_DEF := $(if $(filter 1,$(PROF)),-DSR2_PROF)
+BENCH    ?= 0
+BENCH_DEF := $(if $(filter 1,$(BENCH)),-DSR2_BENCH)
+WORK_DEF  := $(if $(filter 1,$(BENCH)),-DSR2_WORK)   # src/hal/work.h: per-frame work counters in bench.csv
+# the HLE's self-checks in the measuring apps
+DIAG_DEF := $(if $(filter 1,$(PROF) $(BENCH)),-DSR2_DIAG)
+# the probe and the bench need the entry probe in the exe's lift (harness.c: the gate's steps)
+WATCH   := $(if $(PROF_DEF)$(BENCH_DEF),-DRECOMP_ENTER_WATCH_BASE=0x400000u -DRECOMP_ENTER_WATCH_SIZE=0x240000u)
+NRO      ?= sr2
 # FAST=1 (the default, owner 2026-12-06: « on vise aussi le rapide comme sur vita »): the
 # fast-inaccuracy build (SR2_FAST_INACCURACY) with the game HLE (src/hle, rules.md « Game HLE »);
 # FAST=0 the exact build, in its own OUT (make FAST=0 ENHANCED=0 OUT=../../build/switch_exact)
@@ -77,19 +92,23 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := $(PCR42_DEF) $(SYS_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(FAST_DEF) $(ENH_DEF) $(CORR_DEF)
+INC      := $(PCR42_DEF) $(SYS_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(PROF_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
-            $(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o \
+            $(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/resolution.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
+OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
+OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
 OBJS     += $(if $(GATE_DEF),$(OBJ)/gate.o)
 OBJS     += $(if $(GATE_DEF),$(if $(CORR_DEF),$(OBJ)/navi.o))
 
-all: $(OUT)/sr2.nro
+all: $(OUT)/$(NRO).nro
 
-LINK := $(CXX) -specs=$(LIBNX)/switch.specs -Wl,--gc-sections -Wl,--wrap=pthread_create $(ARCH) -O2 -g -Wl,-Map,$(OUT)/sr2.map
+comma := ,
+PROFLD := $(if $(PROF_DEF),-Wl$(comma)--wrap=sched_yield -Wl$(comma)--wrap=usleep -Wl$(comma)--wrap=pthread_mutex_lock)
+LINK := $(CXX) -specs=$(LIBNX)/switch.specs -Wl,--gc-sections -Wl,--wrap=pthread_create $(PROFLD) $(ARCH) -O2 -g -Wl,-Map,$(OUT)/sr2.map
 $(OUT)/sr2.elf: $(OBJS)
 	sh $(COMMON)/stamp.sh $(ROOT) > $(OBJ)/stamp.c
 	$(CC) -c $(ARCH) $(OBJ)/stamp.c -o $(OBJ)/stamp.o
@@ -99,16 +118,16 @@ $(OUT)/sr2.nacp: Makefile
 	$(TOOLS)/nacptool --create "$(APP_TITLE)" "$(APP_AUTHOR)" "$(APP_VERSION)" $@
 # the icon: icon.jpg here if the user made one (256x256, never committed), else libnx's
 ICON := $(firstword $(wildcard icon.jpg) $(LIBNX)/default_icon.jpg)
-$(OUT)/sr2.nro: $(OUT)/sr2.elf $(OUT)/sr2.nacp
+$(OUT)/$(NRO).nro: $(OUT)/sr2.elf $(OUT)/sr2.nacp
 	$(TOOLS)/elf2nro $< $@ --nacp=$(OUT)/sr2.nacp --icon=$(ICON)
 
 # the exe's lift
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/lift.flag $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_LIFT_H))
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(EXE_HLE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(EXE_HLE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
 $(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
-	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(FAST_DEF) $(GHLE_DEF) $(ENH_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(FAST_DEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 $(OBJ)/gate.o $(OBJ)/navi.o: $(OBJ)/%.o: $(ROOT)/src/hle/exe/%.c $(RT_H) $(OUT)/lift.flag
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
@@ -125,7 +144,7 @@ $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) $(PCR42_DEF) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
 $(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag
 	@mkdir -p $$(dir $$@)
-	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
+	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(DIAG_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
 	$(LD) -r -o $$@.tmp $$^
 	$(OBJCOPY) --localize-hidden --redefine-sym mod_init=mod_init_$(1) --redefine-sym mod_lookup=mod_lookup_$(1) $$@.tmp $$@
@@ -149,20 +168,23 @@ $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h) $(OUT)/host.flag
 
 # switches as files that change only when their flags do (a change of options
 # rebuilds what they reach and nothing else)
+$(OUT)/prof.flag: FORCE
+	@mkdir -p $(OUT)
+	@echo '$(PROF_DEF) $(BENCH_DEF)' | cmp -s - $@ || echo '$(PROF_DEF) $(BENCH_DEF)' > $@
 $(OUT)/host.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(HOSTOPT)' | cmp -s - $@ || echo '$(HOSTOPT)' > $@
 $(OUT)/lift.flag: FORCE
 	@mkdir -p $(OUT)
-	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(GATE_DEF) $(CORR_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(GATE_DEF) $(CORR_DEF)' > $@
+	@echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(GHLE_DEF) $(GATE_DEF) $(CORR_DEF) $(DIAG_DEF) $(WORK_DEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(GHLE_DEF) $(GATE_DEF) $(CORR_DEF) $(DIAG_DEF) $(WORK_DEF)' > $@
 $(OUT)/mods.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF)' > $@
 FORCE:
 
-vpath %.c system
+vpath %.c system measure
 NX_INC := -Isystem
-SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/host.flag system/nx_host.h
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/host.flag $(OUT)/prof.flag system/nx_host.h
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(wildcard $(ROOT)/src/dx6/d3d/* $(ROOT)/src/dx6/com/*) $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
@@ -179,9 +201,16 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o: $(OBJ)/%.o: $(COMMON)/%.c $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/resolution.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) $(NX_INC) -DSR2_BUILD_KIND='"$(KIND)"' -c $< -o $@
+
+$(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(INC) -c $< -o $@
+$(OBJ)/prof_wrap.o $(OBJ)/bench.o: $(OBJ)/%.o: %.c $(SRC_H)
+	@mkdir -p $(dir $@)
+	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) $(NX_INC) -c $< -o $@
 
 clean:
 	rm -rf $(OUT)

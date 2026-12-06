@@ -67,6 +67,16 @@ static void notice(const char *const *lines)
  * out, at its default (hal_switch.c reads the lines `name=value`; a `#` line
  * is ignored), so the file changes nothing until a line is uncommented. An
  * existing file is never touched. */
+#ifdef SR2_PROF                         /* vsync's default as text: off in the measuring builds */
+#define VSYNC_S "0"
+#else
+#define VSYNC_S "1"
+#endif
+#if defined(SR2_PROF) || defined(SR2_BENCH)
+#define CATCHUP_S "0"                   /* the measuring apps: every step drawn (harness.c) */
+#else
+#define CATCHUP_S "2"
+#endif
 #ifdef SR2_ENHANCED
 #define ENH_S(normal, enhanced) enhanced
 #else
@@ -84,12 +94,13 @@ static void options_template(void)
     fputs("# SEGA Rally 2 (Nintendo Switch) - switches, read at start. Remove the # of a line to use it.\n"
           "# Each is shown at its default.\n"
           "#\n"
-          "# vsync=1            the picture waits for the screen's refresh (0: no wait, may tear)\n"
-          "# catchup=2          the catch-up of late frames: 2 smooth, 1 the game's own (30 fps when late), 0 none\n"
+          "# vsync=" VSYNC_S "            the picture waits for the screen's refresh (0: no wait, may tear; off in the diagnostics apps)\n"
+          "# catchup=" CATCHUP_S "          the catch-up of late frames: 2 smooth, 1 the game's own (30 fps when late), 0 none\n"
           "# sound=1            0: no sound\n"
           "# log=1              0: no sr2.log\n"
           "# autosave=1         0: the save written only when the game is quit from its menu\n"
           "# pad_curve=100      the stick's response in percent (100: the game's; 150-200: finer near the centre)\n"
+          "# resolution=0       the game's size: 0 the console's at start (1920x1080 docked, 1280x720 handheld), 720 or 1080 forced\n"
           "# lang=0             the game's text: 0 English, 1 French, 2 German, 3 Italian, 4 Spanish\n"
           "# mipmaps=" ENH_S("2", "2") "          the textures' smaller levels: 2 trilinear, 1 the nearest level, 0 none\n"
           "# aniso=" ENH_S("0", "1") "            1: the textures' anisotropic filtering\n"
@@ -103,6 +114,14 @@ static void *game_main(void *arg)
 {
     (void)arg;
     sr2_cores_pin_game();
+    sr2_nx_screen_choose();                 /* handheld or docked: the game's two sizes (resolution.c) */
+#ifdef SR2_PROF
+    sr2_prof_init();                        /* the probe: per-frame figures in sr2.log (platform/common/prof.c) */
+#endif
+#ifdef SR2_BENCH
+    sr2_bench_setup();                      /* port/bench/bench.txt: a scenario in lockstep, timed (before the
+                                               shims: it says whether sound may play) */
+#endif
     dx6_register();
     /* the sound when played; a test run keeps the oracle's « no audio
      * device » (platform/linux/main.c does the same) */
@@ -114,11 +133,17 @@ static void *game_main(void *arg)
     sr2_harness_register();
     recomp_host_init();
     hle_set_drive('C', GAME_DIR);            /* the game sees C:\ */
+    sr2_nx_cfg_resolution(GAME_DIR "/SR2.CFG");     /* the screen's size (resolution.c; the bench's own: bench.c) */
     hal_init("SEGA Rally Championship 2");
     if (recomp_host_boot_permissive(EXE)) {
         fprintf(stderr, "[sr2] cannot map %s/%s (copy the game there)\n", GAME_DIR, EXE);
         game_exit = 1;
         return NULL;
+    }
+    {                                       /* the Switch's two sizes (resolution.c) */
+        uint32_t pe = 0x400000u + *(uint32_t *)hle_ptr(0x40003cu);
+        sr2_nx_resolutions_exe(0x400000u, *(uint32_t *)hle_ptr(pe + 0x50u));
+        sr2_module_mapped_hook = sr2_nx_module_mapped;
     }
     sr2_sampler_start();
     sr2_harness_start();

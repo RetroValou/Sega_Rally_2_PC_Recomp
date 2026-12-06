@@ -57,6 +57,18 @@ The port's own files are in `sdmc:/switch/sr2/port/`: `sr2.log` (when not
 sent by nxlink) and `options.txt` (written once, every switch commented at its
 default; the same reading as the Vita's).
 
+## The picture's size (owner, 2026-12-06: the console's resolution, handheld and docked)
+
+Chosen once at start (`system/resolution.c`): **1920x1080** (16:9) or 1440x1080 (4:3)
+when the console starts docked, **1280x720** or 960x720 handheld. The game's
+size table (sr2-patcher's resolution patch, in guest memory) offers only those
+two, SR2.CFG's `Resolution` is set to the 16:9 one unless it is one of them,
+and the window's buffers are made at the 16:9 size. The game makes its
+Direct3D device once: docking or undocking during the game keeps the size of
+the start (said in sr2.log), the system scaling the picture (🔶 not seen on a
+console yet), until the next start. `resolution=720` or `1080` in options.txt
+forces one size.
+
 ## Controls
 
 The controllers of player 1 (handheld, a Joy-Con pair, a Pro Controller) are
@@ -74,6 +86,8 @@ lock, as on the Vita.
 | `system/main.c` | the log (nxlink or `sr2.log`), the options' template, the game on a thread of its own (16 MB stack), a text screen when the game's files are missing |
 | `system/hal_switch.c` | `src/hal`: the controllers (libnx pad), the sound (audout, 44.1 → 48 kHz), EGL and Mesa for `platform/gl` (`gl_host.h`, compatibility profile, ES 2.0 if refused), options.txt |
 | `system/posix.c` | `pread` and `futimens`, which newlib and libnx lack (win32hle's MapViewOfFile and SetFileTime) |
+| `system/resolution.c` | the two sizes chosen at start (docked or handheld) and written into the game's size tables and SR2.CFG (the Vita's resolution.c with the Switch's sizes) |
+| `measure/bench.c`, `measure/prof_wrap.c` | `BENCH=1`, `PROF=1`: the Vita's bench and probe waits (copies) |
 | `system/cores.c` | the game's thread on core 0, the render thread on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `Makefile` | the lifts, win32hle, `src/dx6`, `platform/common`, `platform/gl`, linked with libnx's `switch.specs`; `elf2nro` and `nacptool` make the `.nro` |
 
@@ -95,7 +109,5 @@ lock, as on the Vita.
 ## Not done yet
 
 - Checked on the console: nothing yet (2026-12-06).
-- The game at the screen's size (the Vita's `resolution.c`): the game draws at
-  its own size (640x480, or SR2.CFG's) and is scaled to the screen.
 - A start screen, the screenshots, the bench and the probes of the Vita.
 - The network (M7).

@@ -30,6 +30,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   (src/hle/hle_common.h works around it for our HLE code); `hle_neon_exact` is 1 on AArch64; PCR-48
   (the Vita's win32hle exceptions also for the Switch, `UTIME_OMIT`); `pread`/`futimens` in
   platform/switch/system/posix.c. Detail: study/log/2026-12-06.md. Next: TODO.md « M6 » Switch list.
+- Later (owner): the « diag enhanced » bench app (`PROF=1 BENCH=1`, `build/switch_diag_enh/sr2_diag_enh.nro`, the
+  Vita's bench pack champ10_1 in `sdmc:/switch/sr2/port/bench/`) and the console's resolution chosen at start
+  (1920x1080 docked, 1280x720 handheld: platform/switch/system/resolution.c). Both apps and the game folder
+  (`prepare_game.py` into build/switch_game) copied to the console's SD over MTP.
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 
