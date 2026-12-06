@@ -427,7 +427,9 @@ void *gl_host_proc(const char *name)
 
 const char *gl_host_shader_head(void)
 {
-    return ctx_es ? "#version 100\nprecision highp float;\n" : "#version 120\n";
+    /* desktop GL: the lights' loop bounded by their count (gfx_gl/programs.c SR2_LIGHT_LOOP_UNIFORM:
+     * the 32 iterations unrolled took seconds in Mesa and nouveau); ES 2.0 needs a constant bound */
+    return ctx_es ? "#version 100\nprecision highp float;\n" : "#version 120\n#define SR2_LIGHT_LOOP_UNIFORM 1\n";
 }
 
 void gl_host_size(int *w, int *h)

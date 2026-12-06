@@ -22,8 +22,17 @@ static const char *LIGHT_FN =
     "uniform vec4 u_lp[" LIGHT_N "], u_ld[" LIGHT_N "], u_lc[" LIGHT_N "], u_lr[" LIGHT_N "], u_lf[" LIGHT_N "];\n"
     "float points(vec3 p, vec3 nb, inout vec3 c0, inout vec3 c1) {\n"
     "  vec3 s0 = vec3(0.0), s1 = vec3(0.0); float a0 = 0.0, a1 = 0.0;\n"
+    /* SR2_LIGHT_LOOP_UNIFORM (the Switch's head, hal_switch.c): the loop bounded by the lights' count, not
+     * by the arrays' size: Mesa's compiler unrolled the 32 iterations and nouveau then took ~1.2 s to link
+     * and ~3 s at the first draw for each lit case (2026-12-06, sr2.log of the console). The same
+     * iterations: float(i) >= w first holds at i = ceil(w), capped by the arrays' size. */
+    "#ifdef SR2_LIGHT_LOOP_UNIFORM\n"
+    "  int ln = int(min(ceil(max(u_lk.w, 0.0)), float(" LIGHT_N ")));\n"
+    "  for (int i = 0; i < ln; i++) {\n"
+    "#else\n"
     "  for (int i = 0; i < " LIGHT_N "; i++) {\n"
     "    if (float(i) >= u_lk.w) break;\n"
+    "#endif\n"
     "    {\n"
     "      vec3 d = p - u_lp[i].xyz; float d2 = dot(d, d); float w = 0.0;\n"
     "      if (d2 < u_lr[i].x && (u_lf[i].x < 0.5 || dot(d, u_ld[i].xyz) > u_lk.x)) {\n"
@@ -312,6 +321,31 @@ static const scene_prog *program_for(const hal_draw_state *s, int t)
     return P ? P : &mainp;
 }
 
+/* A program drawn once, with nothing to see (three equal vertices): the Switch's Mesa (nouveau) makes
+ * a program's GPU code at its first draw, not at its link (2026-12-06, sr2.log of the console: the
+ * game's waits lasted three times the link), so gfxgl_compile_all draws each one here. Elsewhere
+ * nothing: vitaGL and the PC's drivers make it at the link. */
+static void warm(const scene_prog *P)
+{
+#ifdef __SWITCH__
+    if (!P || !P->p)
+        return;
+    static const float zero[16];
+    p_glUseProgram(P->p);
+    static const int attrs[] = { A_POS, A_DIFF, A_SPEC, A_UV, A_FOG, A_NRM };
+    for (unsigned a = 0; a < sizeof attrs / sizeof attrs[0]; a++) {
+        p_glEnableVertexAttribArray((GLuint)attrs[a]);
+        p_glVertexAttribPointer((GLuint)attrs[a], 4, GL_FLOAT, GL_FALSE, 0, zero);
+    }
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    for (unsigned a = 0; a < sizeof attrs / sizeof attrs[0]; a++)
+        p_glDisableVertexAttribArray((GLuint)attrs[a]);
+    glFinish();
+#else
+    (void)P;
+#endif
+}
+
 /* the programs a former start made (program_list), made now: at the
  * first loading picture (hal_gfx_prewarm), on the thread that draws */
 int gfxgl_compile_all(void (*progress)(int done, int total))
@@ -349,7 +383,7 @@ int gfxgl_compile_all(void (*progress)(int done, int total))
     for (int i = 0; i < n; i++) {
         if (progress)
             progress(i, n);
-        build_case(keys[i]);
+        warm(build_case(keys[i]));
     }
     if (progress)
         progress(n, n);
