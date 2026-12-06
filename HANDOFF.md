@@ -47,6 +47,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - Distances 300 % by default on the Switch (bench: 4.54 ms a frame, p99 9.7). The picture follows the dock live:
   the game at 1280x720, drawn at 1920x1080 docked (platform/gl render size, weak gl_host_render_size; the window
   remade on the render thread). Not seen on the console yet.
+- Docked on the console (started docked): the picture small in the bottom-left corner, though every size logged
+  1920x1080. 🔶 Taken for EGL's surface size staying 1280x720 over 1920x1080 buffers: gl_host_size now gives
+  the window's size as made, and sr2.log's `[hal] ... EGL surface WxH, nwindow WxH` line says. Mesa has no 4x
+  multisampled window: the start no longer remakes the context for it each time. Not seen on the console yet.
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 

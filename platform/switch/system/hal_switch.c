@@ -151,6 +151,7 @@ int hal_option(const char *name, int def)
 static EGLDisplay egl_dpy = EGL_NO_DISPLAY;     /* gl_host.h's context, below */
 
 static int msaa_made;                   /* the window's multisampling (0, 2, 4), made with the context */
+static int msaa_asked;                  /* what was asked then (Mesa has no multisampled window: 0 made for 4) */
 static int want_msaa(void)
 {
     /* `msaa` (options.txt, or the start screen's « Antialiasing »): 4 in the enhanced builds, as the Vita's */
@@ -171,7 +172,7 @@ int hal_init(const char *title)
         return 0;
 #ifdef SR2_START_MENU
     sr2_ui_start_menu();
-    if (want_msaa() != msaa_made) {             /* the antialiasing chosen differs: the window made again */
+    if (want_msaa() != msaa_asked) {             /* the antialiasing chosen differs: the window made again */
         fprintf(stderr, "[hal] the antialiasing chosen (%dx) differs: the window and the context made again\n", want_msaa());
         sr2_ui_done();
         context_drop();
@@ -305,6 +306,7 @@ static EGLSurface egl_surf = EGL_NO_SURFACE;
 static EGLContext egl_ctx = EGL_NO_CONTEXT;
 static EGLConfig egl_cfg;
 static uint32_t win_w, win_h;           /* the window's buffers (out_size at their making) */
+static void window_report(const char *when);
 static int ctx_state;                   /* 0 not tried, 1 ready, -1 failed */
 static int ctx_es;                      /* an OpenGL ES 2 context (the fallback) */
 
@@ -349,7 +351,7 @@ static int context_make(void)
         eglBindAPI(es ? EGL_OPENGL_ES_API : EGL_OPENGL_API);
         /* the window multisampled when `msaa` asks (the picture then drawn straight on it: gl_host_direct),
          * else, or when no such config, plain */
-        int samples = want_msaa();
+        int samples = msaa_asked = want_msaa();
         EGLConfig cfg;
         EGLint n = 0;
         for (;;) {
@@ -409,6 +411,7 @@ static int context_make(void)
     fprintf(stderr, "[hal] %s: %s, %s; vsync %s; msaa %dx (%s)\n", ctx_es ? "OpenGL ES" : "OpenGL",
             (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER), vsync ? "on" : "off (options.txt)",
             msaa_made, msaa_made ? "the race drawn straight on the window" : "through a framebuffer object");
+    window_report("at start");
     return 1;
 }
 
@@ -450,12 +453,34 @@ const char *gl_host_shader_head(void)
 
 void gl_host_size(int *w, int *h)
 {
+    /* the window's buffers as made (nwindowSetDimensions): docked, EGL's own size of the surface is
+     * thought to stay 1280x720 with the buffers at 1920x1080 (the picture in a corner, owner 2026-12-06; the
+     * window_report line says) */
+    if (win_w && win_h && egl_surf != EGL_NO_SURFACE) {
+        *w = (int)win_w, *h = (int)win_h;
+        return;
+    }
     EGLint ew = 0, eh = 0;
     if (egl_surf != EGL_NO_SURFACE && eglQuerySurface(egl_dpy, egl_surf, EGL_WIDTH, &ew) &&
         eglQuerySurface(egl_dpy, egl_surf, EGL_HEIGHT, &eh) && ew > 0 && eh > 0)
         *w = ew, *h = eh;
     else
         *w = NX_SCREEN_W, *h = NX_SCREEN_H;
+}
+
+/* the window as EGL, libnx and GL see it, for the log (the dock's picture in a corner, owner 2026-12-06) */
+static void window_report(const char *when)
+{
+    EGLint ew = 0, eh = 0;
+    eglQuerySurface(egl_dpy, egl_surf, EGL_WIDTH, &ew);
+    eglQuerySurface(egl_dpy, egl_surf, EGL_HEIGHT, &eh);
+    u32 nw = 0, nh = 0;
+    nwindowGetDimensions(nwindowGetDefault(), &nw, &nh);
+    GLint vp[4] = { 0, 0, 0, 0 };
+    glGetIntegerv(GL_VIEWPORT, vp);
+    fprintf(stderr, "[hal] %s: EGL surface %dx%d, nwindow %ux%u, GL viewport %d,%d %dx%d, mode %s\n", when, (int)ew,
+            (int)eh, (unsigned)nw, (unsigned)nh, (int)vp[0], (int)vp[1], (int)vp[2], (int)vp[3],
+            appletGetOperationMode() == AppletOperationMode_Console ? "docked" : "handheld");
 }
 
 /* docked or undocked: the window's buffers made again at the new screen's size, on the render thread
@@ -482,6 +507,7 @@ static void window_follow(void)
             (unsigned)w, (unsigned)h, (unsigned)win_w, (unsigned)win_h,
             (unsigned long long)(armTicksToNs(armGetSystemTick() - t0) / 1000u));
     win_w = w, win_h = h;
+    window_report("after the change");
 }
 
 void gl_host_swap(void)
