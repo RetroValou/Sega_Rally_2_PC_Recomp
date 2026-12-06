@@ -76,6 +76,11 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   bias -1.5, the extension found (16x) and set on; the same code as Linux, whose shots showed both. Not shown
   yet that textures get levels on the Switch: sr2.log now counts them (« after 1800 pictures: N textures given
   mipmaps (GL error), anisotropy set M times ») and the first GL error after each.
+- Owner: « prépare la doc pour la switch » in HOW_TO_PLAY.md: the guide now covers both consoles (step 1 shared;
+  the Switch's copy, start through a game held R, the start screen, the dock, controls with the sideways
+  Joy-Con, two players through HOME → Controllers, the keyboard, the save, options.txt). README.md and the
+  Switch README point to it. What it says of the split screen, resolution=1080 and FXAA is not seen on the
+  console yet.
 - Owner: a sideways Joy-Con did nothing on the start screen: it reads both players through sr2_nx_pad_read
   now, the game's own reading (hal_switch.c).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as

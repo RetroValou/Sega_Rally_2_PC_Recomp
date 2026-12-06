@@ -178,7 +178,8 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
   4e. [ ] Once the console tests are done (owner): `sr2.nro` without sr2.log by default (log=0, as the Vita's
          release), the measuring apps with.
   4b. [ ] Screenshots; a « Resolution » row on the start screen (Auto, 720p, 1080p).
-  5. [ ] A build script for the Switch (as build_vita.py) and a section of HOW_TO_PLAY.md, once it plays.
+  5. [ ] A build script for the Switch (as build_vita.py). HOW_TO_PLAY.md's Switch part written (owner,
+         2026-12-06); to check against the console once the split screen and the dock are seen.
 
 ## M7 — network (after M6; owner, 2026-10-25)
 

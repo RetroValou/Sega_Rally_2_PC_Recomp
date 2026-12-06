@@ -41,10 +41,10 @@ they work under are in [`rules.md`](rules.md).
 **No game data is in this repository.** You need your own two discs; the
 project builds everything else from them, locally.
 
-## Playing on the PS Vita
+## Playing on the PS Vita and the Nintendo Switch
 
 [HOW_TO_PLAY.md](HOW_TO_PLAY.md): from your discs to the game on the
-console, step by step (no build needed: one script makes the game's files, `scripts/prepare_game.py`,
+console (PS Vita or Nintendo Switch), step by step (no build needed: one script makes the game's files, `scripts/prepare_game.py`,
 a single file that needs only Python 3.11+, on Windows, macOS or Linux).
 
 `prepare_game.py` accepts **the European release only** (disc EI-1183-1): the port is a

@@ -45,6 +45,8 @@ The `.nro` holds the lifted game code, game-derived like `generated/`
 
 ## On the console
 
+For players, step by step: [HOW_TO_PLAY.md](../../HOW_TO_PLAY.md) « The Nintendo Switch ». In detail:
+
 1. A console that runs homebrew (Atmosphère and the Homebrew Menu).
 2. The game's files, from the user's own discs (`scripts/prepare_game.py`,
    HOW_TO_PLAY.md), copied to `sdmc:/switch/sr2/` (`SEGA RALLY 2.exe` directly
