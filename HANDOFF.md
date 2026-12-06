@@ -81,6 +81,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Joy-Con, two players through HOME → Controllers, the keyboard, the save, options.txt). README.md and the
   Switch README point to it. What it says of the split screen, resolution=1080 and FXAA is not seen on the
   console yet.
+- Owner: does the Vita still build? `build_vita.py --release --fast-inaccuracy --no-setup` on switch-port
+  (2026-12-06): built, build/vita_pkg/sr2.vpk 18 781 964 bytes; only the 4 LTO memmove warnings of the lifted
+  code that the earlier release logs have too. Not run on the Vita.
 - Owner: a sideways Joy-Con did nothing on the start screen: it reads both players through sr2_nx_pad_read
   now, the game's own reading (hal_switch.c).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
