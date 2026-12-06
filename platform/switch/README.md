@@ -43,6 +43,15 @@ builds and OOM »):
 The `.nro` holds the lifted game code, game-derived like `generated/`
 (rules.md #8): it is never distributed.
 
+## The NRO's icon
+
+Your own image in `platform/switch/logo/`, named `icon.jpg`, `icon.jpeg` or `icon.png`, becomes
+the icon the Homebrew Menu shows: the build makes it a 256x256 baseline JPEG (ImageMagick's
+`convert`, stretched if it is not square) in `$(OUT)/icon.jpg` and puts it in every `.nro` it
+makes. No image: libnx's default icon. That folder's images are never committed (`.gitignore`:
+everything but its `.gitkeep`); do not put there a logo or image taken from the game or its
+discs: it is Sega's (rules.md #8).
+
 ## On the console
 
 For players, step by step: [HOW_TO_PLAY.md](../../HOW_TO_PLAY.md) « The Nintendo Switch ». In detail:

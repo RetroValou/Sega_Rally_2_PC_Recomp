@@ -84,6 +84,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
 - Owner: does the Vita still build? `build_vita.py --release --fast-inaccuracy --no-setup` on switch-port
   (2026-12-06): built, build/vita_pkg/sr2.vpk 18 781 964 bytes; only the 4 LTO memmove warnings of the lifted
   code that the earlier release logs have too. Not run on the Vita.
+- Owner: the NRO's icon from an uncommitted folder, as the Vita's logo/: `platform/switch/logo/` (only its
+  `.gitkeep` tracked), `icon.jpg|jpeg|png` made a 256x256 baseline JPEG by ImageMagick and given to elf2nro;
+  none: libnx's default. Checked on the host (a 300x200 PNG → 256x256 non-interlaced JPEG; no image → the
+  default in `make -n`); not seen in the Homebrew Menu yet.
 - Owner: a sideways Joy-Con did nothing on the start screen: it reads both players through sr2_nx_pad_read
   now, the game's own reading (hal_switch.c).
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as

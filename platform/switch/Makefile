@@ -126,9 +126,16 @@ $(OUT)/sr2.elf: $(OBJS)
 $(OUT)/sr2.nacp: Makefile
 	@mkdir -p $(OUT)
 	$(TOOLS)/nacptool --create "$(APP_TITLE)" "$(APP_AUTHOR)" "$(APP_VERSION)" $@
-# the icon: icon.jpg here if the user made one (256x256, never committed), else libnx's
-ICON := $(firstword $(wildcard icon.jpg) $(LIBNX)/default_icon.jpg)
-$(OUT)/$(NRO).nro: $(OUT)/sr2.elf $(OUT)/sr2.nacp
+# the icon (README.md « The NRO's icon »): the owner's own image in logo/ (never committed:
+# .gitignore), icon.jpg, icon.jpeg or icon.png, any size, made a 256x256 baseline JPEG by
+# ImageMagick; none: libnx's default
+LOGO_SRC := $(firstword $(wildcard logo/icon.jpg logo/icon.jpeg logo/icon.png))
+ICON     := $(if $(LOGO_SRC),$(OUT)/icon.jpg,$(LIBNX)/default_icon.jpg)
+$(OUT)/icon.jpg: $(LOGO_SRC)
+	@mkdir -p $(OUT)
+	convert '$<' -resize '256x256!' -strip -interlace none -sampling-factor 4:2:0 -quality 95 $@
+	@echo '[switch] NRO icon: $<'
+$(OUT)/$(NRO).nro: $(OUT)/sr2.elf $(OUT)/sr2.nacp $(if $(LOGO_SRC),$(ICON))
 	$(TOOLS)/elf2nro $< $@ --nacp=$(OUT)/sr2.nacp --icon=$(ICON)
 
 # the exe's lift

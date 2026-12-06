@@ -39,3 +39,7 @@ ghidra_*/
 # only the README is kept
 platform/vita/logo/*
 !platform/vita/logo/README.md
+# the Switch's NRO icon (platform/switch/README.md « The NRO's icon »): the owner's own, never
+# committed; only the .gitkeep is kept
+platform/switch/logo/*
+!platform/switch/logo/.gitkeep
