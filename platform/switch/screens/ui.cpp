@@ -164,7 +164,7 @@ extern "C" void sr2_ui_progress(int done, int total)
     char label[32];
     snprintf(label, sizeof label, "%d / %d", done, total);
     ImGui::ProgressBar(total ? float(done) / float(total) : 1.0f, ImVec2(-1, 34), label);
-    ImGui::TextDisabled("Compiling shaders, please wait... (at each start: no shader cache here)");
+    ImGui::TextDisabled("Compiling shaders, please wait...");
     ImGui::End();
     ImGui::Render();
     draw(ImGui::GetDrawData());
