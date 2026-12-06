@@ -34,6 +34,9 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   Vita's bench pack champ10_1 in `sdmc:/switch/sr2/port/bench/`) and the console's resolution chosen at start
   (1920x1080 docked, 1280x720 handheld: platform/switch/system/resolution.c). Both apps and the game folder
   (`prepare_game.py` into build/switch_game) copied to the console's SD over MTP.
+- Later (owner, after a first run on the console): A confirms (right), B back; R/ZR accelerate, L/ZL
+  brake; the Vita's start screen (screens/ui.cpp) and every drawing program made at each start with its
+  bar: devkitPro's Mesa has no shader cache (the slow loadings, 🔶 not measured yet); msaa by EGL.
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 

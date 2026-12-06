@@ -159,7 +159,7 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
         for removal (with item 3 above).
   - [ ] ❓ The card's SR2.CFG ends with two more [Display] sections: who wrote them.
 - [ ] **The Nintendo Switch** (owner, 2026-12-06; design D16, platform/switch, branch `switch-port`), in order:
-  1. [ ] The fast build (the target, owner: `FAST=1 ENHANCED=1`, the defaults) to the title screen
+  1. [ ] The fast build (the target, owner: `FAST=1`, the start screen as the Vita's release) to the title screen
          on the console (owner: copy the game to `sdmc:/switch/sr2/`, start `sr2.nro` as a title, or
          `nxlink -s`); read sr2.log: the GL context (compatibility or ES), the cores, the audio.
   2. [ ] A race: its speed (frames over 16.67 ms), the picture against the PC's fast build; then
@@ -167,8 +167,12 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
   3. [x] The game at the console's size (owner): 1920x1080 docked, 1280x720 handheld, chosen at start
          (platform/switch/system/resolution.c). To see on the console: docking during a game (the
          start's size kept, the system scaling it).
-  3b. [ ] resolution.c and bench.c are copies of the Vita's: one shared file in platform/common.
-  4. [ ] A start screen (the Vita's ImGui `ui.cpp`), screenshots, the bench (`BENCH=1`) for measures.
+  3b. [ ] resolution.c, bench.c, screens/graphics.c and ui.cpp are copies of the Vita's: shared files in platform/common.
+  4. [x] The start screen (owner: « fais comme sur vita »): Enhanced, Classic, Enhanced options (screens/ui.cpp,
+         graphics.c), A confirms, B back, X the defaults; every drawing program made at each start with its bar
+         (Mesa keeps no shader cache here); the antialiasing by EGL, the window made again when it changes.
+         The bench (`BENCH=1`) built. To see on the console: the menu, the shaders' time, msaa 4 at 1080p.
+  4b. [ ] Screenshots; a « Resolution » row on the start screen (Auto, 720p, 1080p).
   5. [ ] A build script for the Switch (as build_vita.py) and a section of HOW_TO_PLAY.md, once it plays.
 
 ## M7 — network (after M6; owner, 2026-10-25)

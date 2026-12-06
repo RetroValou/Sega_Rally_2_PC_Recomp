@@ -16,6 +16,8 @@
 #include "hal.h"
 #include "gl_host.h"
 #include "nx_host.h"
+#include "graphics.h"
+#include "gfx_gl.h"
 
 uint32_t hle_guest_guard_check(uint32_t w[8]);   /* pcrecomp's guest_mem.c (PCR-46) */
 
@@ -119,6 +121,12 @@ int sr2_nx_option(const char *name, int def)
 {
     if (!name || !*name)
         return def;
+#ifdef SR2_START_MENU
+    /* not named in options.txt: the graphics chosen at start (graphics.c), as the Vita's */
+    int gv;
+    if (sr2_gfx_option(name, &gv))
+        def = gv;
+#endif
     const int v = opt_lookup(name, def);
     for (unsigned i = 0; i < sizeof opt_bounds / sizeof opt_bounds[0]; i++)
         if (!strcmp(name, opt_bounds[i].name)) {
@@ -139,12 +147,45 @@ int hal_option(const char *name, int def)
 }
 
 /* ---- the window and the input ---- */
+static EGLDisplay egl_dpy = EGL_NO_DISPLAY;     /* gl_host.h's context, below */
+
+static int msaa_made;                   /* the window's multisampling (0, 2, 4), made with the context */
+static int want_msaa(void)
+{
+    /* `msaa` (options.txt, or the start screen's « Antialiasing »): 4 in the enhanced builds, as the Vita's */
+    const int m = sr2_nx_option("msaa", SR2_ENH(0, 4));
+    return m == 2 || m == 4 ? m : 0;
+}
+static void context_drop(void);
+
 int hal_init(const char *title)
 {
     (void)title;
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
     pad_ready = 1;
+    /* Mesa's context made here, on the game's thread, for the start screen and the programs; the render
+     * thread takes it afterwards (gl_host_current) */
+    if (!gl_host_current())
+        return 0;
+#ifdef SR2_START_MENU
+    sr2_ui_start_menu();
+    if (want_msaa() != msaa_made) {             /* the antialiasing chosen differs: the window made again */
+        fprintf(stderr, "[hal] the antialiasing chosen (%dx) differs: the window and the context made again\n", want_msaa());
+        sr2_ui_done();
+        context_drop();
+        if (!gl_host_current())
+            return 0;
+    }
+#endif
+    /* Every drawing program made now, at each start, with its progress screen (owner, 2026-12-06: the
+     * loadings were very slow). devkitPro's Mesa keeps no shader cache (its disk_cache is built
+     * empty): without this each program compiled at its first draw, in the loadings and the race's
+     * start. The marker is removed first, so that gfxgl_compile_all makes them every time. */
+    remove(gl_host_shaders_marker());
+    gfxgl_compile_all(sr2_ui_progress);
+    sr2_ui_done();
+    eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);   /* for the render thread */
     return 0;
 }
 
@@ -189,13 +230,13 @@ void hal_text_wanted(void)
 
 /* The controllers (handheld, Joy-Con pair, Pro Controller: player 1) as one
  * game pad, which the target's xinput patch reads as an Xbox pad
- * (src/dx6/xinput.c). The face buttons by position, as the PS Vita's: the
- * bottom one (B) is the Xbox A, the right one (A) its B, the left one (Y) its
- * X, the top one (X) its Y; L and R the shoulders, + and - Start and Back,
- * the stick clicks the stick buttons, the d-pad the hat. ZR and ZL (digital)
- * are the triggers, accelerate and brake in the patch's default bindings.
- * Two additions, as on the PS Vita: the d-pad's left and right also steer at
- * full lock, and the right stick's y is an analog accelerator (up) and brake
+ * (src/dx6/xinput.c). A and B as the Switch's own games use them (owner, 2026-12-06): A (right)
+ * confirms, the Xbox A, B (bottom) goes back, the Xbox B; Y (left) the Xbox X, X (top) its Y; + and -
+ * Start and Back, the stick clicks the stick buttons, the d-pad the hat. Both shoulders of a side are
+ * one pedal (owner): R and ZR the accelerator (the right trigger), L and ZL the brake (the left one),
+ * digital; no Xbox shoulder button (LB, RB), as on the PS Vita. Two additions, as on the PS Vita: the
+ * d-pad's left and right also steer at full lock, and the right stick's y is an analog accelerator (up)
+ * and brake
  * (down). None while a scenario plays (the harness's keys only). */
 #define STICK_DEAD 6000                         /* of 32767: the right stick's rest */
 static int16_t pedal(int d)                     /* a right-stick half, 0..32767 */
@@ -219,7 +260,7 @@ int hal_pad_count(void)
 int hal_pad_state(int i, hal_pad *out)
 {
     static const uint64_t BUTTONS[10] = {
-        HidNpadButton_B, HidNpadButton_A, HidNpadButton_Y, HidNpadButton_X, HidNpadButton_L, HidNpadButton_R,
+        HidNpadButton_A, HidNpadButton_B, HidNpadButton_Y, HidNpadButton_X, 0, 0,   /* no LB, RB: L, R are pedals */
         HidNpadButton_Minus, HidNpadButton_Plus, HidNpadButton_StickL, HidNpadButton_StickR,
     };
     static const int32_t HAT[3][3] = { { 31500, 0, 4500 }, { 27000, -1, 9000 }, { 22500, 18000, 13500 } };
@@ -233,11 +274,11 @@ int hal_pad_state(int i, hal_pad *out)
     out->axis[0] = left != right ? (left ? -32768 : 32767) : axis_of(l.x);
     out->axis[1] = axis_of(-l.y);               /* DirectInput: up is negative */
     const int16_t gas = pedal(r.y), brake = pedal(-r.y);
-    out->axis[2] = b & HidNpadButton_ZR ? 32767 : gas;
-    out->axis[5] = b & HidNpadButton_ZL ? 32767 : brake;
+    out->axis[2] = b & (HidNpadButton_ZR | HidNpadButton_R) ? 32767 : gas;
+    out->axis[5] = b & (HidNpadButton_ZL | HidNpadButton_L) ? 32767 : brake;
     /* the right stick is the pedals only: not passed on as a stick */
     for (int k = 0; k < 10; k++)
-        out->button[k] = (b & BUTTONS[k]) ? 1 : 0;
+        out->button[k] = BUTTONS[k] && (b & BUTTONS[k]) ? 1 : 0;
     out->hat = HAT[1 - up + down][1 - left + right];
     return 1;
 }
@@ -254,7 +295,6 @@ uint64_t hal_bench_ns(void)
 
 /* ---- gl_host.h: one EGL context of Mesa, made by the first thread that
  * asks (the render thread, platform/gl/gfx_thread.c) ---- */
-static EGLDisplay egl_dpy = EGL_NO_DISPLAY;
 static EGLSurface egl_surf = EGL_NO_SURFACE;
 static EGLContext egl_ctx = EGL_NO_CONTEXT;
 static int ctx_state;                   /* 0 not tried, 1 ready, -1 failed */
@@ -281,15 +321,27 @@ static int context_make(void)
     }
     for (int es = 0; es < 2; es++) {
         eglBindAPI(es ? EGL_OPENGL_ES_API : EGL_OPENGL_API);
-        const EGLint cfg_attr[] = { EGL_RENDERABLE_TYPE, es ? EGL_OPENGL_ES2_BIT : EGL_OPENGL_BIT, EGL_RED_SIZE, 8,
-                                    EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24,
-                                    EGL_STENCIL_SIZE, 8, EGL_NONE };
+        /* the window multisampled when `msaa` asks (the picture then drawn straight on it: gl_host_direct),
+         * else, or when no such config, plain */
+        int samples = want_msaa();
         EGLConfig cfg;
         EGLint n = 0;
-        if (!eglChooseConfig(egl_dpy, cfg_attr, &cfg, 1, &n) || n < 1) {
+        for (;;) {
+            const EGLint cfg_attr[] = { EGL_RENDERABLE_TYPE, es ? EGL_OPENGL_ES2_BIT : EGL_OPENGL_BIT, EGL_RED_SIZE, 8,
+                                        EGL_GREEN_SIZE, 8, EGL_BLUE_SIZE, 8, EGL_ALPHA_SIZE, 8, EGL_DEPTH_SIZE, 24,
+                                        EGL_STENCIL_SIZE, 8, EGL_SAMPLE_BUFFERS, samples ? 1 : 0, EGL_SAMPLES, samples,
+                                        EGL_NONE };
+            n = 0;
+            if ((eglChooseConfig(egl_dpy, cfg_attr, &cfg, 1, &n) && n >= 1) || !samples)
+                break;
+            fprintf(stderr, "[hal] EGL: no %dx multisampled config: none\n", samples);
+            samples = 0;
+        }
+        if (n < 1) {
             fprintf(stderr, "[hal] EGL: no %s config (0x%x)\n", es ? "ES 2" : "OpenGL", (unsigned)eglGetError());
             continue;
         }
+        msaa_made = samples;
         if (egl_surf == EGL_NO_SURFACE) {
             /* the window's buffers at the screen's size chosen at start (resolution.c: 1920x1080 docked) */
             NWindow *win = nwindowGetDefault();
@@ -326,8 +378,9 @@ static int context_make(void)
 #endif
     const int vsync = sr2_nx_option("vsync", SR2_VSYNC_DEF) != 0;
     eglSwapInterval(egl_dpy, vsync ? 1 : 0);
-    fprintf(stderr, "[hal] %s: %s, %s; vsync %s\n", ctx_es ? "OpenGL ES" : "OpenGL", (const char *)glGetString(GL_VERSION),
-            (const char *)glGetString(GL_RENDERER), vsync ? "on" : "off (options.txt)");
+    fprintf(stderr, "[hal] %s: %s, %s; vsync %s; msaa %dx (%s)\n", ctx_es ? "OpenGL ES" : "OpenGL",
+            (const char *)glGetString(GL_VERSION), (const char *)glGetString(GL_RENDERER), vsync ? "on" : "off (options.txt)",
+            msaa_made, msaa_made ? "the race drawn straight on the window" : "through a framebuffer object");
     return 1;
 }
 
@@ -335,7 +388,24 @@ int gl_host_current(void)
 {
     if (ctx_state == 0)
         ctx_state = context_make() ? 1 : -1;
+    /* made on the game's thread (hal_init), then taken by the render thread: current where asked */
+    if (ctx_state == 1 && eglGetCurrentContext() != egl_ctx &&
+        !eglMakeCurrent(egl_dpy, egl_surf, egl_surf, egl_ctx)) {
+        fprintf(stderr, "[hal] EGL: the context cannot be made current here (0x%x)\n", (unsigned)eglGetError());
+        return 0;
+    }
     return ctx_state == 1;
+}
+
+/* the context and the window's surface let go (a change of antialiasing at the start screen) */
+static void context_drop(void)
+{
+    eglMakeCurrent(egl_dpy, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (egl_ctx != EGL_NO_CONTEXT)
+        eglDestroyContext(egl_dpy, egl_ctx);
+    if (egl_surf != EGL_NO_SURFACE)
+        eglDestroySurface(egl_dpy, egl_surf);
+    egl_ctx = EGL_NO_CONTEXT, egl_surf = EGL_NO_SURFACE, ctx_state = 0;
 }
 
 void *gl_host_proc(const char *name)
@@ -380,19 +450,21 @@ void gl_host_picture(uint32_t w, uint32_t h)        /* the screen is fixed: pres
     (void)w, (void)h;
 }
 
-int gl_host_direct(void)                            /* through the framebuffer object */
+int gl_host_direct(void)                /* multisampled window: the race straight on it, as the Vita's */
 {
-    return 0;
+    return msaa_made ? 2 : 0;
 }
 
+/* the drawing cases a former start drew (gfxgl_compile_all makes them with the known ones) */
 const char *gl_host_program_path(void)
 {
-    return NULL;
+    return PORT_DIR "/programs.txt";
 }
 
-const char *gl_host_shaders_marker(void)            /* no start-up compilation step */
+/* written by gfxgl_compile_all, removed by hal_init before it: every program made at each start */
+const char *gl_host_shaders_marker(void)
 {
-    return NULL;
+    return PORT_DIR "/shaders.ok";
 }
 
 /* GL_EXT_texture_filter_anisotropic at the context's maximum, when it has the

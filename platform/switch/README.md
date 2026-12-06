@@ -10,8 +10,9 @@ PCR-20), `src/dx6`, and `platform/gl`'s renderer on **Mesa** (devkitPro's
 **State (2026-12-06):** builds and links: `build/switch/sr2.nro` (37.9 MB; the
 ELF's code 37.2 MB, data and bss 19.5 MB, then the 128 MB guest window). Not run
 yet: no console or emulator here. The target is the fast build, as the Vita's
-release (owner): `FAST=1 ENHANCED=1` are the defaults. First goal: the title
-screen on the console.
+release (owner): `FAST=1` and the start screen (Enhanced, Classic, the enhanced options)
+are the defaults, the measuring apps (`PROF=1`, `BENCH=1`) `ENHANCED=1` without the screen.
+First goal: the title screen on the console.
 
 ## What it needs
 
@@ -29,7 +30,8 @@ screen on the console.
 ## Building
 
 ```bash
-make -C platform/switch -j4              # fast-inaccuracy, Game HLE, enhanced: build/switch/sr2.nro
+make -C platform/switch -j4              # fast-inaccuracy, Game HLE, the start screen: build/switch/sr2.nro
+make -C platform/switch -j4 PROF=1 BENCH=1 OUT=../../build/switch_diag_enh NRO=sr2_diag_enh   # the bench app
 make -C platform/switch -j4 FAST=0 ENHANCED=0 OUT=../../build/switch_exact   # the exact build
 ```
 
@@ -69,14 +71,37 @@ the start (said in sr2.log), the system scaling the picture (🔶 not seen on a
 console yet), until the next start. `resolution=720` or `1080` in options.txt
 forces one size.
 
+## The start screen and the shaders (owner, 2026-12-06: « fais comme sur vita »)
+
+The app the player starts (`MENU=1`, not the measuring ones) opens on the Vita's
+start screen (`screens/ui.cpp`, `screens/graphics.c`, Dear ImGui from
+`extern/imgui`, fetched by `scripts/setup_vita.py`): **Enhanced**, **Classic**,
+**Enhanced options** (the distances, antialiasing, mipmaps, anisotropy); A
+confirms, B goes back, X resets the options. The choice is kept in
+`port/graphics.txt`; a line of `options.txt` still wins.
+
+Then every drawing program is made, with a « Loading shaders » bar, **at each
+start**: devkitPro's Mesa is built without its shader cache (its
+`disk_cache.c` is empty in `libEGL.a`), and without this step each program
+was compiled at its first draw, in the loadings and at the race's start (the
+owner saw them very slow). The cases drawn are remembered in
+`port/programs.txt`, made with the known ones at the next start.
+
+The antialiasing (`msaa` 2 or 4) is the window's: an EGL config with samples,
+the race drawn straight on it (`gl_host_direct`, as the Vita's). When the start
+screen changes it, the window and the context are made again (no restart, as
+the Vita needs). The context is made on the game's thread for these screens,
+then let go for the render thread.
+
 ## Controls
 
 The controllers of player 1 (handheld, a Joy-Con pair, a Pro Controller) are
-one Xbox pad for the target's XInput patch. Face buttons by position: B (bottom)
-is the Xbox A, A its B, Y its X, X its Y; L and R the shoulders; + Start, -
-Back; ZR accelerates, ZL brakes (digital); the right stick's y is an analog
-accelerator (up) and brake (down); the d-pad's left and right steer at full
-lock, as on the Vita.
+one Xbox pad for the target's XInput patch. A (right) confirms, the Xbox A,
+and B (bottom) goes back, its B, as the Switch's own games (owner); Y is its X,
+X its Y; + Start, - Back. **R and ZR accelerate, L and ZL brake** (owner: both
+shoulders of a side, digital); the right stick's y is an analog accelerator
+(up) and brake (down); the d-pad's left and right steer at full lock, as on
+the Vita.
 
 ## Files
 
@@ -88,6 +113,7 @@ lock, as on the Vita.
 | `system/posix.c` | `pread` and `futimens`, which newlib and libnx lack (win32hle's MapViewOfFile and SetFileTime) |
 | `system/resolution.c` | the two sizes chosen at start (docked or handheld) and written into the game's size tables and SR2.CFG (the Vita's resolution.c with the Switch's sizes) |
 | `measure/bench.c`, `measure/prof_wrap.c` | `BENCH=1`, `PROF=1`: the Vita's bench and probe waits (copies) |
+| `screens/ui.cpp`, `screens/graphics.c` | the start screen and the « Loading shaders » bar (the Vita's, with libnx's pad, EGL's swap and the window's size) |
 | `system/cores.c` | the game's thread on core 0, the render thread on core 1, every other `pthread_create`d thread on core 2 (`--wrap=pthread_create`) |
 | `Makefile` | the lifts, win32hle, `src/dx6`, `platform/common`, `platform/gl`, linked with libnx's `switch.specs`; `elf2nro` and `nacptool` make the `.nro` |
 
@@ -109,5 +135,5 @@ lock, as on the Vita.
 ## Not done yet
 
 - Checked on the console: nothing yet (2026-12-06).
-- A start screen, the screenshots, the bench and the probes of the Vita.
+- The screenshots of the Vita's diagnostics app.
 - The network (M7).

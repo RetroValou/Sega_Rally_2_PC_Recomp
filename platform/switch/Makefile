@@ -26,7 +26,7 @@ OUT     ?= $(ROOT)/build/switch
 OBJ     := $(OUT)/obj
 RT_H    := $(PCR)/recomp32/recomp_types.h
 COMMON  := $(ROOT)/platform/common
-APP_TITLE   ?= SEGA Rally 2 (test$(if $(PROF_DEF), diag)$(if $(filter 1,$(ENHANCED)), enhanced))
+APP_TITLE   ?= SEGA Rally 2$(if $(PROF_DEF)$(BENCH_DEF), (test$(if $(PROF_DEF), diag)$(if $(filter 1,$(ENHANCED)), enhanced)))
 APP_AUTHOR  ?= Sega_Rally_2_PC_Recomp
 APP_VERSION ?= 0.1
 KIND        ?= make
@@ -54,12 +54,21 @@ GHLE_DEF := $(if $(filter 1,$(FAST)),-DSR2_GAME_HLE)
 # CORRECTED=1 (the default; owner, 2026-11-15): the original's own bugs fixed (docs/issues.md « Corrections »)
 CORRECTED ?= 1
 CORR_DEF := $(if $(filter 1,$(CORRECTED)),-DSR2_CORRECTED)
-# ENHANCED=1 (the default, with FAST=1, as the Vita's release): the picture's enhancements on by
-# default (SR2_ENH, src/hal/hal.h: mipmaps, anisotropy, the far distances), each still set by
-# options.txt; the distances the Vita's to start with (draw_far, view_far 140 %; course_lod,
+# ENHANCED=1 (the default of the measuring apps, PROF=1 or BENCH=1; with FAST=1): the picture's
+# enhancements on by default (SR2_ENH, src/hal/hal.h: mipmaps, anisotropy, the far distances), each
+# still set by options.txt; the distances the Vita's to start with (draw_far, view_far 140 %; course_lod,
 # lod_far 150 %), to raise once the console's speed is measured
-ENHANCED ?= 1
+ENHANCED ?= $(if $(filter 1,$(PROF) $(BENCH)),1,0)
 ENH_DEF  := $(if $(and $(filter 1,$(ENHANCED)),$(filter 1,$(FAST))),-DSR2_ENHANCED) -DSR2_ENH_DIST=140 -DSR2_ENH_DETAIL=150
+# the start screen (owner, 2026-12-06 « fais comme sur vita »: screens/ui.cpp, graphics.c): Enhanced,
+# Classic or the enhanced options, in the app the player starts (not the measuring ones, which keep
+# their build's defaults); that app is built without ENHANCED, as the Vita's release: Classic is
+# then the plain picture, Enhanced the values chosen
+MENU     ?= $(if $(filter 1,$(PROF) $(BENCH)),0,1)
+MENU_DEF := $(if $(filter 1,$(MENU)),-DSR2_START_MENU)
+IMGUI    := $(ROOT)/extern/imgui
+IMGUI_O  := $(OBJ)/imgui/imgui.o $(OBJ)/imgui/imgui_draw.o $(OBJ)/imgui/imgui_tables.o $(OBJ)/imgui/imgui_widgets.o
+UI_CXX    = -std=gnu++17 -O2 $(ARCH) -fno-exceptions -fno-rtti -fno-threadsafe-statics -DIMGUI_DISABLE_DEFAULT_SHELL_FUNCTIONS
 GHLE_LIFT_H := $(ROOT)/src/hle/game_hle.h
 GHLE_H := $(ROOT)/src/hle/game_hle.h $(ROOT)/src/hle/hle_common.h $(ROOT)/src/hle/hle_helpers.h $(ROOT)/src/hle/hle_dispatch.h $(ROOT)/src/hal/work.h
 GHLE_LIFT = $(if $(GHLE_DEF),$(GHLE_DEF) -DSR2_HLE_MODULE_$(1) -I$(ROOT)/src/hle -include $(ROOT)/src/hle/game_hle.h)
@@ -92,12 +101,13 @@ LIFT_C   := $(wildcard $(LIFT)/recomp_*.c)
 HLE_OMIT := screen.c present.c ddraw.c dsound.c bink.c
 HLE_C    := $(filter-out %_selftest.c $(HLE_OMIT:%=$(HLE)/%),$(wildcard $(HLE)/*.c))
 DLLS     := $(patsubst $(GEN)/%/lift,%,$(wildcard $(GEN)/*/lift))
-INC      := $(PCR42_DEF) $(SYS_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(FAST_DEF) $(ENH_DEF) $(CORR_DEF) $(PROF_DEF) $(BENCH_DEF) $(WORK_DEF)
+INC      := $(PCR42_DEF) $(SYS_INC) -I$(PCR)/recomp32 -I$(HLE) -I$(ROOT)/src/hal -I$(ROOT)/src/trace -I$(ROOT)/platform/gl $(FAST_DEF) $(ENH_DEF) $(MENU_DEF) $(CORR_DEF) $(PROF_DEF) $(BENCH_DEF) $(WORK_DEF)
 OBJS     := $(LIFT_C:$(LIFT)/%.c=$(OBJ)/lift/%.o) $(HLE_C:$(HLE)/%.c=$(OBJ)/hle/%.o) \
             $(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/resolution.o $(OBJ)/gfx_gl.o $(OBJ)/gfx_thread.o \
             $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o \
             $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/sr2trace.o \
             $(OBJ)/static_mods.o $(DLLS:%=$(OBJ)/mods/%.o)
+OBJS     += $(OBJ)/graphics.o $(OBJ)/ui.o $(IMGUI_O)
 OBJS     += $(if $(PROF_DEF),$(OBJ)/prof.o $(OBJ)/prof_wrap.o)
 OBJS     += $(if $(BENCH_DEF),$(OBJ)/bench.o)
 OBJS     += $(if $(GHLE_DEF),$(OBJ)/exe_hle.o)
@@ -125,7 +135,7 @@ $(OUT)/$(NRO).nro: $(OUT)/sr2.elf $(OUT)/sr2.nacp
 $(OBJ)/lift/%.o: $(LIFT)/%.c $(RT_H) $(OUT)/lift.flag $(if $(GHLE_DEF)$(GATE_DEF),$(GHLE_LIFT_H))
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -w $(ARCH) $(LIFTFP) $(LIFTDEF) $(WATCH) $(EXE_HLE_LIFT) -DSR2HP_MODULE=\"exe\" -I$(PCR)/recomp32 -I$(LIFT) -c $< -o $@
-$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag
+$(OBJ)/exe_hle.o: $(ROOT)/src/hle/exe_hle.c $(wildcard $(ROOT)/src/hle/exe/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag $(OUT)/enh.flag
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(ARCH) $(LIFTFP) $(LIFTDEF) $(GUEST) $(FAST_DEF) $(GHLE_DEF) $(ENH_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_exe -I$(PCR)/recomp32 -I$(LIFT) -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $< -o $@
 $(OBJ)/gate.o $(OBJ)/navi.o: $(OBJ)/%.o: $(ROOT)/src/hle/exe/%.c $(RT_H) $(OUT)/lift.flag
@@ -142,7 +152,7 @@ $(OBJ)/mods/$(1)/%.o: $(GEN)/$(1)/lift/%.c $(RT_H) $(COMMON)/module_base.h $(OUT
 $(OBJ)/mods/$(1)/glue.o: $(COMMON)/module_glue.c Makefile $(OUT)/host.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(HOSTOPT) $(MODARCH) $(FP) $(PCR42_DEF) -fvisibility=hidden -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -c $$< -o $$@
-$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag
+$(OBJ)/mods/$(1)/hle.o: $(ROOT)/src/hle/$(1)_hle.c $(wildcard $(ROOT)/src/hle/$(1)/*) $(wildcard $(ROOT)/src/game/*) $(GHLE_H) $(RT_H) $(wildcard $(ROOT)/src/hal/*.h) $(OUT)/lift.flag $(OUT)/enh.flag
 	@mkdir -p $$(dir $$@)
 	$(CC) -std=gnu11 $(LIFTOPT) -Wall -Wextra $(MODARCH) $(LIFTFP) $(LIFTDEF) $(GHLE_DEF) $(ENH_DEF) $(DIAG_DEF) $(WORK_DEF) -DSR2_HLE_MODULE_$(1) -fvisibility=hidden -include $(COMMON)/module_base.h -DBASE_$(1)=mod_base -I$(PCR)/recomp32 -I$(GEN)/$(1)/lift -I$(ROOT)/src/hle -I$(ROOT)/src/hal -c $$< -o $$@
 $(OBJ)/mods/$(1).o: $$($(1)_OBJS) $(OBJ)/mods/$(1)/glue.o $(if $(call GHLE_MOD,$(1)),$(OBJ)/mods/$(1)/hle.o)
@@ -171,6 +181,9 @@ $(OBJ)/hle/%.o: $(HLE)/%.c $(RT_H) $(wildcard $(HLE)/*.h) $(OUT)/host.flag
 $(OUT)/prof.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(PROF_DEF) $(BENCH_DEF)' | cmp -s - $@ || echo '$(PROF_DEF) $(BENCH_DEF)' > $@
+$(OUT)/enh.flag: FORCE
+	@mkdir -p $(OUT)
+	@echo '$(ENH_DEF) $(MENU_DEF)' | cmp -s - $@ || echo '$(ENH_DEF) $(MENU_DEF)' > $@
 $(OUT)/host.flag: FORCE
 	@mkdir -p $(OUT)
 	@echo '$(HOSTOPT)' | cmp -s - $@ || echo '$(HOSTOPT)' > $@
@@ -182,9 +195,9 @@ $(OUT)/mods.flag: FORCE
 	@echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF)' | cmp -s - $@ || echo '$(LIFTOPT) $(MODARCH) $(LIFTFP) $(LIFTDEF)' > $@
 FORCE:
 
-vpath %.c system measure
-NX_INC := -Isystem
-SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/host.flag $(OUT)/prof.flag system/nx_host.h
+vpath %.c system measure screens
+NX_INC := -Isystem -Iscreens
+SRC_H := Makefile $(RT_H) $(wildcard $(HLE)/*.h) $(ROOT)/src/hal/hal.h $(ROOT)/src/hal/prof.h $(ROOT)/src/hal/work.h $(ROOT)/platform/gl/gl_host.h $(OUT)/host.flag $(OUT)/prof.flag $(OUT)/enh.flag system/nx_host.h screens/graphics.h
 $(OBJ)/dx6.o $(OBJ)/d3d.o $(OBJ)/dxrec.o $(OBJ)/dinput.o $(OBJ)/xinput.o $(OBJ)/dsound.o: $(OBJ)/%.o: $(ROOT)/src/dx6/%.c $(wildcard $(ROOT)/src/dx6/d3d/* $(ROOT)/src/dx6/com/*) $(ROOT)/src/dx6/dx6.h $(ROOT)/src/dx6/d3d_math.h $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) -c $< -o $@
@@ -201,7 +214,7 @@ $(OBJ)/gfx_thread.o: $(ROOT)/platform/gl/gfx_thread.c $(ROOT)/platform/gl/gfx_gl
 $(OBJ)/modules.o $(OBJ)/shims.o $(OBJ)/harness.o $(OBJ)/autosave.o $(OBJ)/sampler.o $(OBJ)/aux_worker.o $(OBJ)/hle_omitted.o: $(OBJ)/%.o: $(COMMON)/%.c $(SRC_H) $(ROOT)/src/trace/sr2trace.h
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) -DSR2_STATIC_MODS $(INC) -c $< -o $@
-$(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/resolution.o: $(OBJ)/%.o: %.c $(SRC_H)
+$(OBJ)/main.o $(OBJ)/hal_switch.o $(OBJ)/cores.o $(OBJ)/posix.o $(OBJ)/resolution.o $(OBJ)/graphics.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) $(NX_INC) -DSR2_BUILD_KIND='"$(KIND)"' -c $< -o $@
 
@@ -211,6 +224,14 @@ $(OBJ)/prof.o: $(COMMON)/prof.c $(SRC_H)
 $(OBJ)/prof_wrap.o $(OBJ)/bench.o: $(OBJ)/%.o: %.c $(SRC_H)
 	@mkdir -p $(dir $@)
 	$(CC) -std=gnu11 $(HOSTOPT) -Wall -Wextra $(ARCH) $(FP) $(GUEST) $(INC) $(NX_INC) -c $< -o $@
+
+# the start screen (screens/ui.cpp) on Dear ImGui (extern/imgui, fetched by scripts/setup_vita.py)
+$(OBJ)/imgui/%.o: $(IMGUI)/%.cpp
+	@mkdir -p $(dir $@)
+	$(CXX) $(UI_CXX) -w -I$(IMGUI) -c $< -o $@
+$(OBJ)/ui.o: screens/ui.cpp screens/graphics.h $(IMGUI)/imgui.h Makefile
+	@mkdir -p $(dir $@)
+	$(CXX) $(UI_CXX) -Wall -Wextra $(SYS_INC) -I$(IMGUI) -Iscreens -c $< -o $@
 
 clean:
 	rm -rf $(OUT)
