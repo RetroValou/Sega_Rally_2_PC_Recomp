@@ -63,6 +63,10 @@ The network waits for M7 (owner, 2026-10-25; rules.md #14).
   tests are done (owner; TODO 4e). Not seen on the console yet.
 - Owner, on the console: the sideways Joy-Con's stick was not turned (HID gives it as held upright): turned here by
   default now (`joy_rotate`, default 1).
+- Console log of that run (handheld): `EGL surface 0x0` (eglQuerySurface gives nothing on devkitPro's Mesa), so
+  gl_host_size had fallen back to 1280x720 always: the docked corner explained; the window's size as made is
+  used since 5c3ad52. msaa 4x through the framebuffer object made; players 1 and 2 each a Joy-Con sideways,
+  the game's XInput saw 2 pads.
 - Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
   before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
 

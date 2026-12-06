@@ -516,9 +516,8 @@ const char *gl_host_shader_head(void)
 
 void gl_host_size(int *w, int *h)
 {
-    /* the window's buffers as made (nwindowSetDimensions): docked, EGL's own size of the surface is
-     * thought to stay 1280x720 with the buffers at 1920x1080 (the picture in a corner, owner 2026-12-06; the
-     * window_report line says) */
+    /* the window's buffers as made (nwindowSetDimensions): eglQuerySurface gives 0x0 on devkitPro's Mesa
+     * (sr2.log, 2026-12-06), so the fallback below took 1280x720 docked too (the picture in a corner) */
     if (win_w && win_h && egl_surf != EGL_NO_SURFACE) {
         *w = (int)win_w, *h = (int)win_h;
         return;
