@@ -158,6 +158,28 @@ farther (`lod_force`, the table 0x4bc398 read by 0x44bba0, 🔶 from the patcher
   - [ ] Each options.txt switch's gain on the console; a switch that gains nothing is a candidate
         for removal (with item 3 above).
   - [ ] ❓ The card's SR2.CFG ends with two more [Display] sections: who wrote them.
+- [ ] **The Nintendo Switch** (owner, 2026-12-06; design D16, platform/switch, branch `switch-port`), in order:
+  1. [ ] The fast build (the target, owner: `FAST=1`, the start screen as the Vita's release) to the title screen
+         on the console (owner: copy the game to `sdmc:/switch/sr2/`, start `sr2.nro` as a title, or
+         `nxlink -s`); read sr2.log: the GL context (compatibility or ES), the cores, the audio.
+  2. [ ] A race: its speed (frames over 16.67 ms), the picture against the PC's fast build; then
+         the distances (draw_far etc.) raised from the Vita's 140/150 % if there is room.
+  3. [x] The picture at the console's size (owner), followed live: 1920x1080 docked, 1280x720 handheld,
+         the game at 1280x720 (platform/gl gl_host_render_size, hal_switch.c window_follow). To see on the
+         console: docking during a race and in the menus (a frame lost at the change).
+  3b. [ ] resolution.c, bench.c, screens/graphics.c and ui.cpp are copies of the Vita's: shared files in platform/common.
+  4. [x] The start screen (owner: « fais comme sur vita »): Enhanced, Classic, Enhanced options (screens/ui.cpp,
+         graphics.c), A confirms, B back, X the defaults; every drawing program made at each start with its bar
+         (Mesa keeps no shader cache here); the antialiasing by EGL, the window made again when it changes.
+         The bench (`BENCH=1`) built. To see on the console: the menu, the shaders' time, msaa 4 at 1080p.
+  4c. [x] The system's keyboard for a replay's name (screens/swkbd.c, the Vita's ime.c): to see on the console.
+  4d. [x] Two players, one Joy-Con sideways detected and mapped (hal_switch.c; owner: the buttons work), the
+         start screen reading both players the same way: to see the game's split screen.
+  4e. [ ] Once the console tests are done (owner): `sr2.nro` without sr2.log by default (log=0, as the Vita's
+         release), the measuring apps with.
+  4b. [ ] Screenshots; a « Resolution » row on the start screen (Auto, 720p, 1080p).
+  5. [ ] A build script for the Switch (as build_vita.py). HOW_TO_PLAY.md's Switch part written (owner,
+         2026-12-06); to check against the console once the split screen and the dock are seen.
 
 ## M7 — network (after M6; owner, 2026-10-25)
 

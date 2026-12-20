@@ -50,18 +50,103 @@ GL_FUNCS(DECLARE)
 
 static int state;                       /* 0 not tried, 1 ready, -1 none */
 static GLuint fbo, target, depth, prog, blit_prog;
+/* the picture multisampled in a framebuffer object of its own (gl_host_fbo_samples: the Switch, whose
+ * Mesa has no multisampled window): drawn in ms_fbo, resolved into fbo's texture before it is shown or
+ * read; fb_samples 0 without */
+static GLuint ms_fbo, ms_color, ms_depth;
+static int fb_samples;
+typedef void (*blitfb_fn)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+typedef void (*rbms_fn)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+static blitfb_fn p_blitfb;                                  /* glBlitFramebuffer, glRenderbufferStorageMultisample */
+static rbms_fn p_rbms;
+#ifndef GL_READ_FRAMEBUFFER                                 /* GL 3.0's, for a header without them (the Vita's) */
+#define GL_READ_FRAMEBUFFER 0x8CA8
+#define GL_DRAW_FRAMEBUFFER 0x8CA9
+#endif
+#ifndef GL_MAX_SAMPLES
+#define GL_MAX_SAMPLES 0x8D57
+#endif
+#ifndef GL_RGBA8
+#define GL_RGBA8 0x8058
+#endif
+#ifndef GL_DEPTH_COMPONENT24
+#define GL_DEPTH_COMPONENT24 0x81A6
+#endif
 /* the render target's size here: hal_gfx_w/h are the callers' (gfx_thread.c),
  * these follow when the size command is carried out (with the thread, the
  * frame being drawn may still be at the old size) */
 static uint32_t tw = 640, th = 480;
+/* The size the picture is drawn at: the game's (tw, th), or another the platform asks for
+ * (gl_host_render_size: the Switch's screen, 1920x1080 docked for a game of 1280x720, followed when
+ * the console is docked or undocked, owner 2026-12-06). The game's pixels (viewports, scissors,
+ * clears, the picture read and written back) are scaled to it; its positions are already in GL's
+ * own space, so the same picture drawn with more pixels. */
+static uint32_t rw = 640, rh = 480;
+
+/* the samples of the multisampled framebuffer object, 0 for none (a weak definition: the Switch's
+ * overrides it with its `msaa` option) */
+__attribute__((weak)) int gl_host_fbo_samples(void)
+{
+    return 0;
+}
+
+/* the platform's render size for a game of w x h; by default the game's own (a weak definition:
+ * a platform that has its own overrides it) */
+__attribute__((weak)) void gl_host_render_size(uint32_t w, uint32_t h, uint32_t *out_w, uint32_t *out_h)
+{
+    *out_w = w, *out_h = h;
+}
+
+static int SX(int x)                    /* a game's x (or width) in render pixels */
+{
+    return rw == tw ? x : (int)((int64_t)x * rw / tw);
+}
+static int SY(int y)
+{
+    return rh == th ? y : (int)((int64_t)y * rh / th);
+}
 
 /* the colour texture and the depth buffer at the current size */
 static void target_storage(void)
 {
     glBindTexture(GL_TEXTURE_2D, target);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)tw, (GLsizei)th, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, (GLsizei)rw, (GLsizei)rh, 0, GL_RGBA, GL_UNSIGNED_BYTE, NULL);
     p_glBindRenderbuffer(GL_RENDERBUFFER, depth);
-    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)tw, (GLsizei)th);
+    p_glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, (GLsizei)rw, (GLsizei)rh);
+    if (fb_samples) {
+        p_glBindRenderbuffer(GL_RENDERBUFFER, ms_color);
+        p_rbms(GL_RENDERBUFFER, fb_samples, GL_RGBA8, (GLsizei)rw, (GLsizei)rh);
+        p_glBindRenderbuffer(GL_RENDERBUFFER, ms_depth);
+        p_rbms(GL_RENDERBUFFER, fb_samples, GL_DEPTH_COMPONENT24, (GLsizei)rw, (GLsizei)rh);
+    }
+}
+
+/* the multisampled picture into fbo's texture (shown or read next) */
+static void resolve(void)
+{
+    if (!fb_samples)
+        return;
+    p_glBindFramebuffer(GL_READ_FRAMEBUFFER, ms_fbo);
+    p_glBindFramebuffer(GL_DRAW_FRAMEBUFFER, fbo);
+    glDisable(GL_SCISSOR_TEST);
+    p_blitfb(0, 0, (GLint)rw, (GLint)rh, 0, 0, (GLint)rw, (GLint)rh, GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+}
+
+/* the platform's render size asked again (gfxgl_target, and after each picture shown): 1 when it
+ * changed, the target then made again at it (its picture lost: the next frame draws it) */
+static int render_size_update(void)
+{
+    uint32_t w = tw, h = th;
+    gl_host_render_size(tw, th, &w, &h);
+    if (!w || !h)
+        w = tw, h = th;
+    if (w == rw && h == rh)
+        return 0;
+    rw = w, rh = h;
+    fprintf(stderr, "[gfx] the picture drawn at %ux%u (the game's %ux%u)\n", (unsigned)rw, (unsigned)rh, (unsigned)tw,
+            (unsigned)th);
+    return 1;
 }
 static GLint u_blit_tex;
 
@@ -128,6 +213,8 @@ static int32_t tex_param[MAX_TEX][4];                       /* mag, min, wrap, a
 #endif
 typedef void (*genmip_fn)(GLenum);
 static genmip_fn p_genmip;                                  /* glGenerateMipmap, when the context has it */
+static unsigned n_mipmapped, n_aniso_on;                    /* for sr2.log: textures given levels, anisotropy set */
+static GLenum mip_err, aniso_err;                           /* the first GL error after each, 0 none */
 typedef void *(*mapr_fn)(GLenum, GLintptr, GLsizeiptr, GLbitfield);
 typedef GLboolean (*unmap_fn)(GLenum);
 static mapr_fn p_mapr;                                      /* glMapBufferRange, glUnmapBuffer: the course's arena (static.c) */
@@ -299,6 +386,39 @@ static const char *BLIT_VS =
 static const char *BLIT_FS =
     "uniform sampler2D u_tex; varying vec2 v_uv;\n"
     "void main() { gl_FragColor = texture2D(u_tex, v_uv); }\n";
+/* The picture smoothed as it is shown (gl_host_post_aa: the Switch's « Antialiasing » FXAA, owner
+ * 2026-12-06: the multisampled framebuffer was too slow): an edge-directed blur after Lottes' FXAA
+ * (NVIDIA, 2011; the algorithm, our own code, THIRD_PARTY.md). Where the four diagonal neighbours' luma
+ * spread little, the pixel as it is; else the edge's direction from their differences, and the
+ * average of samples along it, the wider one kept unless it leaves the neighbourhood's luma range. One
+ * pass, nine reads, on the race's frames only (the menus' text stays sharp). */
+static const char *FXAA_FS =
+    "uniform sampler2D u_tex; uniform vec2 u_px; varying vec2 v_uv;\n"
+    "float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }\n"
+    "vec3 at(vec2 d) { return texture2D(u_tex, v_uv + d).rgb; }\n"
+    "void main() {\n"
+    "  vec3 m = at(vec2(0.0));\n"
+    "  float nw = luma(at(vec2(-1.0, -1.0) * u_px)), ne = luma(at(vec2(1.0, -1.0) * u_px));\n"
+    "  float sw = luma(at(vec2(-1.0, 1.0) * u_px)), se = luma(at(vec2(1.0, 1.0) * u_px)), lm = luma(m);\n"
+    "  float lo = min(lm, min(min(nw, ne), min(sw, se))), hi = max(lm, max(max(nw, ne), max(sw, se)));\n"
+    "  if (hi - lo < max(0.0312, hi * 0.125)) { gl_FragColor = vec4(m, 1.0); return; }\n"
+    "  vec2 d = vec2((sw + se) - (nw + ne), (nw + sw) - (ne + se));\n"
+    "  float k = 1.0 / (min(abs(d.x), abs(d.y)) + max((nw + ne + sw + se) * 0.03125, 0.0078125));\n"
+    "  d = clamp(d * k, -8.0, 8.0) * u_px;\n"
+    "  vec3 a = 0.5 * (at(d * -0.1667) + at(d * 0.1667));\n"
+    "  vec3 b = 0.5 * a + 0.25 * (at(d * -0.5) + at(d * 0.5));\n"
+    "  float lb = luma(b);\n"
+    "  gl_FragColor = vec4(lb < lo || lb > hi ? a : b, 1.0);\n"
+    "}\n";
+static GLuint fxaa_prog;
+static GLint u_fxaa_tex, u_fxaa_px;
+
+/* the picture smoothed when shown (FXAA_FS), 0 for not (a weak definition: the Switch's overrides it
+ * with its `msaa` option's value 1) */
+__attribute__((weak)) int gl_host_post_aa(void)
+{
+    return 0;
+}
 
 static GLuint shader(GLenum kind, const char *body)
 {
@@ -378,6 +498,28 @@ static int current(void)
         blit_prog = program(BLIT_VS, BLIT_FS);
         main_uniforms();
         u_blit_tex = p_glGetUniformLocation(blit_prog, "u_tex");
+        if (gl_host_post_aa()) {
+            fxaa_prog = program(BLIT_VS, FXAA_FS);
+            u_fxaa_tex = p_glGetUniformLocation(fxaa_prog, "u_tex");
+            u_fxaa_px = p_glGetUniformLocation(fxaa_prog, "u_px");
+            fprintf(stderr, "[gfx] antialiasing: FXAA when the picture is shown (the race's frames)\n");
+        }
+        fb_samples = gl_host_fbo_samples();
+        if (fb_samples) {
+            *(void **)&p_blitfb = gl_host_proc("glBlitFramebuffer");
+            *(void **)&p_rbms = gl_host_proc("glRenderbufferStorageMultisample");
+            GLint most = 0;
+            glGetIntegerv(GL_MAX_SAMPLES, &most);
+            if (!p_blitfb || !p_rbms || most < 2) {
+                fprintf(stderr, "[gfx] msaa %dx: no multisampled framebuffer here (max %d): none\n", fb_samples, (int)most);
+                fb_samples = 0;
+            } else if (fb_samples > most)
+                fb_samples = most;
+            if (fb_samples) {
+                p_glGenRenderbuffers(1, &ms_color);
+                p_glGenRenderbuffers(1, &ms_depth);
+            }
+        }
         glGenTextures(1, &target);
         p_glGenRenderbuffers(1, &depth);
         target_storage();
@@ -393,6 +535,24 @@ static int current(void)
         if (p_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             fprintf(stderr, "[gfx] framebuffer incomplete: nothing drawn\n");
             return 0;
+        }
+        if (fb_samples) {
+            p_glGenFramebuffers(1, &ms_fbo);
+            p_glBindFramebuffer(GL_FRAMEBUFFER, ms_fbo);
+            p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_RENDERBUFFER, ms_color);
+            p_glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, ms_depth);
+            if (p_glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+                fprintf(stderr, "[gfx] msaa %dx: the multisampled framebuffer incomplete: none\n", fb_samples);
+                fb_samples = 0;
+                p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+            } else {
+                fprintf(stderr, "[gfx] msaa %dx: the picture drawn in a multisampled framebuffer, resolved when shown\n",
+                        fb_samples);
+                glClearColor(0, 0, 0, 1);
+                glClearDepth(1);
+                glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+                p_glBindFramebuffer(GL_FRAMEBUFFER, fbo);
+            }
         }
         glClearColor(0, 0, 0, 1);
         glClearDepth(1);
@@ -417,6 +577,7 @@ void gfxgl_target(uint32_t w, uint32_t h)
 {
     FLUSH_HELD();
     tw = w, th = h;
+    render_size_update();
     if (state == 1 && gl_host_current())
         target_storage();
     forget_texture(0);                  /* target_storage binds the target's texture */
@@ -470,6 +631,8 @@ static void texture_upload(int id, int w, int h, const uint8_t *rgba)
     if (mip_mode() && p_genmip && tex_uploads[id] == 1 && w > 1 && h > 1 && !(w & (w - 1)) && !(h & (h - 1))) {
         p_genmip(GL_TEXTURE_2D);
         tex_mip[id] = 1;
+        if (!n_mipmapped++)
+            mip_err = glGetError();
     }
 #endif
 }
@@ -504,24 +667,24 @@ static void frame_decide(int full_clear)
 
 static GLuint draw_fb(void)
 {
-    int ww = (int)tw, wh = (int)th;
+    int ww = (int)rw, wh = (int)rh;
     if (!frame_mode)
         frame_decide(0);
     if (frame_mode == 2) {
         gl_host_size(&ww, &wh);
-        if ((int)tw <= ww && (int)th <= wh) {
-            ox = (ww - (int)tw) / 2, oy = (wh - (int)th) / 2;
+        if ((int)rw <= ww && (int)rh <= wh) {
+            ox = (ww - (int)rw) / 2, oy = (wh - (int)rh) / 2;
             return 0;
         }
     }
     ox = oy = 0;
-    return fbo;
+    return fb_samples ? ms_fbo : fbo;
 }
 
 static void bind_target(void)
 {
     p_glBindFramebuffer(GL_FRAMEBUFFER, draw_fb());
-    glViewport(ox, oy, tw, th);
+    glViewport(ox, oy, rw, rh);
 }
 
 void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float z)
@@ -533,7 +696,7 @@ void gfxgl_clear(int x1, int y1, int x2, int y2, int flags, uint32_t argb, float
     frame_decide((flags & 1) && x1 <= 0 && y1 <= 0 && x2 >= (int)tw && y2 >= (int)th);
     bind_target();
     glEnable(GL_SCISSOR_TEST);
-    glScissor(x1 + ox, (int)th - y2 + oy, x2 - x1, y2 - y1);
+    glScissor(SX(x1) + ox, (int)rh - SY(y2) + oy, SX(x2) - SX(x1), SY(y2) - SY(y1));
     glClearColor((float)(argb >> 16 & 255) / 255.0f, (float)(argb >> 8 & 255) / 255.0f, (float)(argb & 255) / 255.0f,
                  (float)(argb >> 24) / 255.0f);
     glClearDepth(z);
@@ -657,11 +820,12 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
         (void)draw_fb();                        /* ox, oy for this frame's target */
     if (s->xform == 1)
         frame_3d = 1;
-    if (full || gc.vp[0] != ox || gc.vp[1] != oy || gc.vp[2] != (int)tw || gc.vp[3] != (int)th) {
-        glViewport(ox, oy, tw, th);
-        gc.vp[0] = ox, gc.vp[1] = oy, gc.vp[2] = (int)tw, gc.vp[3] = (int)th;
+    if (full || gc.vp[0] != ox || gc.vp[1] != oy || gc.vp[2] != (int)rw || gc.vp[3] != (int)rh) {
+        glViewport(ox, oy, rw, rh);
+        gc.vp[0] = ox, gc.vp[1] = oy, gc.vp[2] = (int)rw, gc.vp[3] = (int)rh;
     }
-    int sc[4] = { s->vp_x + ox, (int)th - s->vp_y - s->vp_h + oy, s->vp_w, s->vp_h };
+    int sc[4] = { SX(s->vp_x) + ox, (int)rh - SY(s->vp_y + s->vp_h) + oy, SX(s->vp_x + s->vp_w) - SX(s->vp_x),
+                  SY(s->vp_y + s->vp_h) - SY(s->vp_y) };
     {
         /* the game's viewport can reach past the picture (the wide patch's 4:3 menus: above its
          * top); the scissor cut to the picture first, the same pixels in GL, because vitaGL
@@ -669,8 +833,8 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
          * clip) that then disagree: a band cut off the top of SELECT YEAR / GAME / CAR at
          * 720x540 on the console (owner, 2026-11-15) */
         const int x0 = sc[0] > ox ? sc[0] : ox, y0 = sc[1] > oy ? sc[1] : oy;
-        const int x1 = sc[0] + sc[2] < ox + (int)tw ? sc[0] + sc[2] : ox + (int)tw;
-        const int y1 = sc[1] + sc[3] < oy + (int)th ? sc[1] + sc[3] : oy + (int)th;
+        const int x1 = sc[0] + sc[2] < ox + (int)rw ? sc[0] + sc[2] : ox + (int)rw;
+        const int y1 = sc[1] + sc[3] < oy + (int)rh ? sc[1] + sc[3] : oy + (int)rh;
         if (x0 != sc[0] || y0 != sc[1] || x1 != sc[0] + sc[2] || y1 != sc[1] + sc[3]) {
             static unsigned said;
             if (said < 8 && said++ < 8)
@@ -733,8 +897,11 @@ static void draw_now_body(const hal_draw_state *s, int prim, const hal_vertex *v
          * it from a 3D one before (owner, 2026-11-13: lines on the SEGA logo and the title; on Linux
          * the title's picture equals the normal build's with aniso=0) */
         const int32_t an = min != GL_NEAREST && tex_mip[t] && !flat2d && aniso_on();
-        if (min_set || tp[3] != an)
+        if (min_set || tp[3] != an) {
             gl_host_tex_aniso(an), tp[3] = an;
+            if (an && !n_aniso_on++)
+                aniso_err = glGetError();
+        }
 #endif
         if (tp[2] != wrap) {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, wrap);
@@ -935,7 +1102,9 @@ void gfxgl_read(uint8_t *rgba)
         return;
     }
     forget();
-    const GLuint fb = draw_fb();
+    GLuint fb = draw_fb();
+    if (fb && fb == ms_fbo)                     /* multisampled: read from its resolved picture */
+        resolve(), fb = fbo;
     if (fb == 0 && gl_host_direct() == 2) {     /* (not in a menu: those frames keep the object) */     /* on the display, multisampled: not read back */
         static int said;
         if (!said++)
@@ -945,6 +1114,29 @@ void gfxgl_read(uint8_t *rgba)
     }
     p_glBindFramebuffer(GL_FRAMEBUFFER, fb);
     glPixelStorei(GL_PACK_ALIGNMENT, 4);
+    if (rw != tw || rh != th) {                 /* drawn at another size: read there, each game pixel its nearest */
+        static uint8_t *big;
+        static size_t big_size;
+        const size_t nb = (size_t)rw * rh * 4;
+        if (big_size < nb) {
+            free(big);
+            big = malloc(nb);
+            big_size = big ? nb : 0;
+        }
+        if (!big) {
+            memset(rgba, 0, (size_t)tw * th * 4);
+            return;
+        }
+        glReadPixels(ox, oy, (GLsizei)rw, (GLsizei)rh, GL_RGBA, GL_UNSIGNED_BYTE, big);
+        for (uint32_t y = 0; y < th; y++) {     /* the rows turned over as below: the caller's go down */
+            const uint32_t sy = (uint32_t)(((uint64_t)(th - 1 - y) * 2 + 1) * rh / (2 * th));
+            const uint32_t *src = (const uint32_t *)(big + (size_t)sy * rw * 4);
+            uint32_t *dst = (uint32_t *)(rgba + (size_t)y * tw * 4);
+            for (uint32_t x = 0; x < tw; x++)
+                dst[x] = src[(uint32_t)(((uint64_t)x * 2 + 1) * rw / (2 * tw))];
+        }
+        return;
+    }
     glReadPixels(ox, oy, (GLsizei)tw, (GLsizei)th, GL_RGBA, GL_UNSIGNED_BYTE, rgba);
     /* GL's rows go up from the bottom: the caller's go down */
     static uint8_t *row;
@@ -1033,9 +1225,12 @@ void gfxgl_present(void)
         glClearColor(0, 0, 0, 1);
         glClear(GL_COLOR_BUFFER_BIT);
         forget();
+        if (render_size_update())
+            target_storage(), forget_texture(0);
         return;
     }
     PROF_BEGIN(t_blit);
+    resolve();
     int ww = (int)tw, wh = (int)th;
     gl_host_size(&ww, &wh);
     /* the picture, at its own aspect, as large as the window allows, centred */
@@ -1054,9 +1249,15 @@ void gfxgl_present(void)
     glClearColor(0, 0, 0, 1);
     glClear(GL_COLOR_BUFFER_BIT);
     glViewport((ww - w) / 2, (wh - h) / 2, w, h);
-    p_glUseProgram(blit_prog);
     glBindTexture(GL_TEXTURE_2D, target);
-    p_glUniform1i(u_blit_tex, 0);
+    if (fxaa_prog && last_3d) {                 /* a race's frame: smoothed (gl_host_post_aa) */
+        p_glUseProgram(fxaa_prog);
+        p_glUniform1i(u_fxaa_tex, 0);
+        p_glUniform2f(u_fxaa_px, 1.0f / (float)rw, 1.0f / (float)rh);
+    } else {
+        p_glUseProgram(blit_prog);
+        p_glUniform1i(u_blit_tex, 0);
+    }
     p_glDisableVertexAttribArray(A_DIFF);   /* the last draw's arrays are gone */
     p_glDisableVertexAttribArray(A_SPEC);
     p_glDisableVertexAttribArray(A_FOG);
@@ -1068,4 +1269,13 @@ void gfxgl_present(void)
     PROF_BEGIN(t_swap);
     SR2_DS_WRAP(SR2_DS_SWAP, gl_host_swap());
     PROF_END(PROF_B_SWAP, t_swap);
+    if (render_size_update())                   /* the platform's size changed (the Switch docked): from the next frame */
+        target_storage(), forget_texture(0);
+#ifdef SR2_FAST_INACCURACY
+    static unsigned shown;                      /* the filters at work, said twice (owner: « tu es sûr ? ») */
+    if (++shown == 1800 || shown == 18000) {
+        fprintf(stderr, "[gfx] after %u pictures: %u textures given mipmaps (GL error 0x%x), anisotropy set %u times "
+                "(GL error 0x%x)\n", shown, n_mipmapped, (unsigned)mip_err, n_aniso_on, (unsigned)aniso_err);
+    }
+#endif
 }

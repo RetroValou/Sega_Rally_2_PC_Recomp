@@ -131,7 +131,7 @@ static void c_QueryPerformanceFrequency(void)
  * catch-up step's (step), so the pacings can be compared here (the gate's
  * report at the exit: frames by steps and by the time between two ends). */
 #define GATE_CLOCK_READ 0x004287A0u
-#ifdef __vita__
+#if defined(__vita__) || defined(__SWITCH__)   /* the consoles */
 #define CATCHUP_DEF 0
 #else
 #define CATCHUP_DEF 1

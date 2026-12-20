@@ -44,7 +44,7 @@
 #define KEEP_FROM 0x4fdd60u             /* what the writer writes at fixed addresses */
 #define KEEP_SIZE (IMAGE + IMAGE_SIZE - KEEP_FROM)
 #define FAKE_HANDLE 0x7ffffff0u
-#ifdef __vita__
+#if defined(__vita__) || defined(__SWITCH__)   /* the consoles */
 #define AUTOSAVE_DEFAULT 1
 #else
 #define AUTOSAVE_DEFAULT 0

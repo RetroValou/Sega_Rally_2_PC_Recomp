@@ -19,6 +19,80 @@ libm), D12 (relocated addresses as `BASE_<module> + offset`), D13 (Game
 HLE), D14 (graphics that give up authenticity), D15 (the readable layer).
 The network waits for M7 (owner, 2026-10-25; rules.md #14).
 
+## The Nintendo Switch (2026-12-06, branch `switch-port`)
+
+- Owner: the next goal is the Switch; the fast build is the target, as on the Vita (design D16).
+  `platform/switch` (libnx, Mesa through EGL, glad; devkitPro a prerequisite like VitaSDK) builds
+  `build/switch/sr2.nro` with `make -C platform/switch -j4` (FAST=1 ENHANCED=1 by default, the Vita's
+  distances). **Never run yet**: no console or emulator here; the owner's first try decides (README:
+  game in `sdmc:/switch/sr2/`, the app started as a title, or `nxlink -s` for the log).
+- Found: GCC 16.1 for AArch64 crashes on arithmetic on pcrecomp's aligned(1) values as a call's argument
+  (src/hle/hle_common.h works around it for our HLE code); `hle_neon_exact` is 1 on AArch64; PCR-48
+  (the Vita's win32hle exceptions also for the Switch, `UTIME_OMIT`); `pread`/`futimens` in
+  platform/switch/system/posix.c. Detail: study/log/2026-12-06.md. Next: TODO.md « M6 » Switch list.
+- Later (owner): the « diag enhanced » bench app (`PROF=1 BENCH=1`, `build/switch_diag_enh/sr2_diag_enh.nro`, the
+  Vita's bench pack champ10_1 in `sdmc:/switch/sr2/port/bench/`) and the console's resolution chosen at start
+  (1920x1080 docked, 1280x720 handheld: platform/switch/system/resolution.c). Both apps and the game folder
+  (`prepare_game.py` into build/switch_game) copied to the console's SD over MTP.
+- Later (owner, after a first run on the console): A confirms (right), B back; R/ZR accelerate, L/ZL
+  brake; the Vita's start screen (screens/ui.cpp) and every drawing program made at each start with its
+  bar: devkitPro's Mesa has no shader cache (the slow loadings, 🔶 not measured yet); msaa by EGL.
+- The system's keyboard for a replay's name (platform/switch/screens/swkbd.c, the Vita's ime.c on libnx's swkbd).
+- First run on the console (diag, champ10_1 handheld): plays to the end, 4.6 ms a frame mean, p99 8.7 ms. The lit
+  programs took 1.1-1.3 s to link and stalled 4-10 s each (Mesa unrolled the 32-light loop): loop bounded by the
+  count on the Switch, every program drawn once at start (study/log/2026-12-06.md).
+- The shaders' bar reads « Compiling shaders, please wait... » only (owner).
+- Second console bench, distances at 200 %: no stall left (lit programs 56-71 ms), 4.3 ms a frame mean, p99 9.4 ms:
+  it holds, handheld.
+- Distances 300 % by default on the Switch (bench: 4.54 ms a frame, p99 9.7). The picture follows the dock live:
+  the game at 1280x720, drawn at 1920x1080 docked (platform/gl render size, weak gl_host_render_size; the window
+  remade on the render thread). Not seen on the console yet.
+- Docked on the console (started docked): the picture small in the bottom-left corner, though every size logged
+  1920x1080. 🔶 Taken for EGL's surface size staying 1280x720 over 1920x1080 buffers: gl_host_size now gives
+  the window's size as made, and sr2.log's `[hal] ... EGL surface WxH, nwindow WxH` line says. Mesa has no 4x
+  multisampled window: the start no longer remakes the context for it each time. Not seen on the console yet.
+- Owner: are the enhancements all in on the Switch? Read through: the nine of the start screen reach the game
+  (sr2_nx_option → graphics.txt), and sr2.log shows each one at work (distances 300 %, cars, course, mipmaps,
+  bias -1.5, anisotropy 16x, obj_view, smooth catch-up, navi_hold) but the antialiasing: it was asked of the
+  window and Mesa has none, so none at all. Now a multisampled framebuffer object in platform/gl
+  (gl_host_fbo_samples, weak 0 elsewhere: Linux and the Vita compile and draw as before), resolved before the
+  present's blit and the read back. Not seen on the console yet; its cost not measured (docked 1080p 4x).
+- Two players on the Switch (owner): pads No1 (+ handheld) and No2 read apart, Xbox pads 0 and 1; one Joy-Con
+  sideways detected (its style, or JoyDual with one half connected) and its buttons turned; no controller
+  screen in the game (owner chose the system's HOME → Controllers). Log off in the release once the console
+  tests are done (owner; TODO 4e). Not seen on the console yet.
+- Owner, on the console: the sideways Joy-Con's stick was not turned (HID gives it as held upright): turned here by
+  default now (`joy_rotate`, default 1).
+- Console log of that run (handheld): `EGL surface 0x0` (eglQuerySurface gives nothing on devkitPro's Mesa), so
+  gl_host_size had fallen back to 1280x720 always: the docked corner explained; the window's size as made is
+  used since 5c3ad52. msaa 4x through the framebuffer object made; players 1 and 2 each a Joy-Con sideways,
+  the game's XInput saw 2 pads.
+- Owner: msaa 4x (the multisampled object) made the game slow. FXAA now (platform/gl FXAA_FS, a pass of the
+  present on the race's frames, gl_host_post_aa), `msaa=1`, the Switch's default; Off, FXAA, MSAA 2x, 4x on
+  the start screen. Shader compiled on the PC's Mesa (GLSL 1.20); not seen on the console. Why the Vita holds
+  4x: its GPU resolves the samples on chip, tile by tile; here they go through memory (4x the colour and
+  depth, then a resolve), at up to 4x the pixels.
+- Owner: « tu es sûr que le filtre anisotrope marche ? et mipmap ? ». In the console's logs: mipmaps trilinear,
+  bias -1.5, the extension found (16x) and set on; the same code as Linux, whose shots showed both. Not shown
+  yet that textures get levels on the Switch: sr2.log now counts them (« after 1800 pictures: N textures given
+  mipmaps (GL error), anisotropy set M times ») and the first GL error after each.
+- Owner: « prépare la doc pour la switch » in HOW_TO_PLAY.md: the guide now covers both consoles (step 1 shared;
+  the Switch's copy, start through a game held R, the start screen, the dock, controls with the sideways
+  Joy-Con, two players through HOME → Controllers, the keyboard, the save, options.txt). README.md and the
+  Switch README point to it. What it says of the split screen, resolution=1080 and FXAA is not seen on the
+  console yet.
+- Owner: does the Vita still build? `build_vita.py --release --fast-inaccuracy --no-setup` on switch-port
+  (2026-12-06): built, build/vita_pkg/sr2.vpk 18 781 964 bytes; only the 4 LTO memmove warnings of the lifted
+  code that the earlier release logs have too. Not run on the Vita.
+- Owner: the NRO's icon from an uncommitted folder, as the Vita's logo/: `platform/switch/logo/` (only its
+  `.gitkeep` tracked), `icon.jpg|jpeg|png` made a 256x256 baseline JPEG by ImageMagick and given to elf2nro;
+  none: libnx's default. Checked on the host (a 300x200 PNG → 256x256 non-interlaced JPEG; no image → the
+  default in `make -n`); not seen in the Homebrew Menu yet.
+- Owner: a sideways Joy-Con did nothing on the start screen: it reads both players through sr2_nx_pad_read
+  now, the game's own reading (hal_switch.c).
+- Every change to shared code is under `__SWITCH__` or `__aarch64__` (but gfx_gl.c's render size, the game's own elsewhere) (Linux and the Vita compile as
+  before), but `stamp.sh`, moved to platform/common (the Vita's Makefile reads it there).
+
 ## State (2026-11-30)
 
 | Milestone | State |

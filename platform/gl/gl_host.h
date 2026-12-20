@@ -1,12 +1,15 @@
 /* gl_host.h — what platform/gl/gfx_gl.c, the OpenGL renderer shared by the
  * platforms (design D11), asks of the platform it runs on: a context, its
  * entry points, the drawable's size and the swap. Linux: hal_sdl3.c on
- * SDL3; PS Vita: hal_vita.c on vitaGL. */
+ * SDL3; PS Vita: hal_vita.c on vitaGL; Nintendo Switch: hal_switch.c on
+ * Mesa through EGL, its entry points by glad. */
 #ifndef SR2_GL_HOST_H
 #define SR2_GL_HOST_H
 #include <stddef.h>
 #ifdef __vita__
 #include <vitaGL.h>
+#elif defined(__SWITCH__)
+#include <glad/glad.h>
 #else
 #include <SDL3/SDL_opengl.h>
 #endif

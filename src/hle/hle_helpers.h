@@ -36,10 +36,11 @@ static inline __attribute__((always_inline)) uintptr_t hle_mem_base(void)
  * flush-to-zero and default NaN (FPSCR bits 24, 25) with round-to-nearest (bits 22-23 zero): RunFast,
  * the fast builds' default (platform/vita/system/cores.c; options.txt ieee_fp=1 clears it). Read once, on the
  * game's thread, which sets its FPSCR before any guest code runs. On the PC the NEON intrinsics are
- * src/hle/neon_emu.h's IEEE lanes, the scalar code's bits: always 1. */
+ * src/hle/neon_emu.h's IEEE lanes, the scalar code's bits: always 1. On AArch64 (the Nintendo Switch)
+ * the vector lanes follow the same FPCR as the scalar code (no flush of their own): always 1 too. */
 static inline int hle_neon_exact(void)
 {
-#if defined(__ARM_NEON)
+#if defined(__ARM_NEON) && !defined(__aarch64__)
     static int ok = -1;
     if (__builtin_expect(ok < 0, 0)) {
         unsigned v;

@@ -1,0 +1,72 @@
+--- a/runtime/win32hle/winmm.c
++++ b/runtime/win32hle/winmm.c
+@@ -76,7 +76,7 @@
+             g_mmt[i].id = g_mmt_next++, g_mmt[i].delay = A32(0), g_mmt[i].proc = A32(2), g_mmt[i].user = A32(3), g_mmt[i].flags = A32(4);
+             pthread_attr_t at;                  /* the callback is lifted code: a stack as kernel32_crt.c's threads */
+             pthread_attr_init(&at);
+-            #ifdef __vita__
++            #if defined(__vita__) || defined(__SWITCH__)
+     pthread_attr_setstacksize(&at, 1u << 20);
+ #endif
+             if (pthread_create(&g_mmt[i].thread, &at, mmtimer, (void *)(intptr_t)i) != 0) { g_mmt[i].used = 0; RET(0, 5); }
+--- a/runtime/win32hle/kernel32_crt.c
++++ b/runtime/win32hle/kernel32_crt.c
+@@ -53,7 +53,7 @@
+     pthread_t t;
+     pthread_attr_t at;                          /* lifted code: one C frame per guest call; the PS Vita's default stack is small */
+     pthread_attr_init(&at);
+-    #ifdef __vita__
++    #if defined(__vita__) || defined(__SWITCH__)
+     pthread_attr_setstacksize(&at, 1u << 20);
+ #endif
+     if (!h || pthread_create(&t, &at, thread_trampoline, a) != 0) { if (h) hle_handle_close(h); free(a); RET(0, 6); }
+--- a/runtime/win32hle/wsock32.c
++++ b/runtime/win32hle/wsock32.c
+@@ -15,7 +15,7 @@
+  * socket that has become readable posts its window message, as Winsock's
+  * window-message notification does.
+  */
+-#ifdef __vita__
++#if defined(__vita__) || defined(__SWITCH__)
+ /* PS Vita: no network yet (newlib has no BSD sockets of this shape); every
+  * Winsock import is a logging stub */
+ #include "win32hle.h"
+--- a/runtime/win32hle/kernel32_ext.c
++++ b/runtime/win32hle/kernel32_ext.c
+@@ -28,10 +28,13 @@
+ #define st_mtim st_mtimespec
+ #define st_atim st_atimespec
+ #endif
+-#ifdef __vita__                  /* newlib on the PS Vita: whole seconds, no timegm, no tm_gmtoff (local is UTC) */
++#if defined(__vita__) || defined(__SWITCH__)                  /* newlib on the PS Vita: whole seconds, no timegm, no tm_gmtoff (local is UTC) */
+ #define FT_M(st) (st).st_mtime, 0
+ #define FT_A(st) (st).st_atime, 0
+ #define TM_GMTOFF(t) 0
++#ifndef UTIME_OMIT                /* newlib defines it for Cygwin and RTEMS only (the Switch's) */
++#define UTIME_OMIT -1L
++#endif
+ static time_t timegm(struct tm *t) {
+     int64_t y = t->tm_year + 1900 - (t->tm_mon < 2), m = (t->tm_mon + 10) % 12;
+     int64_t era = (y >= 0 ? y : y - 399) / 400, yoe = y - era * 400;
+--- a/runtime/win32hle/gdidc.c
++++ b/runtime/win32hle/gdidc.c
+@@ -211,7 +211,7 @@
+     const char *family = "Liberation Sans", *style = bold && italic ? "Bold Italic" : bold ? "Bold" : italic ? "Italic" : "Regular";
+     if (!strncasecmp(face, "Times", 5) || !strcasecmp(face, "MS Serif") || !strcasecmp(face, "Georgia")) family = "Liberation Serif";
+     else if (!strncasecmp(face, "Courier", 7) || !strcasecmp(face, "Fixedsys") || !strcasecmp(face, "Terminal")) family = "Liberation Mono";
+-#ifndef __vita__                     /* no processes to ask fontconfig */
++#if !defined(__vita__) && !defined(__SWITCH__)                    /* no processes to ask fontconfig */
+     char cmd[256];
+     snprintf(cmd, sizeof cmd, "fc-match -f '%%{file}' '%s:style=%s' 2>/dev/null", family, style);
+     FILE *p = popen(cmd, "r");
+--- a/runtime/win32hle/kernel32.c
++++ b/runtime/win32hle/kernel32.c
+@@ -51,7 +51,7 @@
+     if (!n || _NSGetExecutablePath(raw, &len) != 0 || !realpath(raw, real) || strlen(real) >= n) return 0;
+     memcpy(out, real, strlen(real) + 1);
+     return 1;
+-#elif defined(__vita__)                  /* no /proc: unknown */
++#elif defined(__vita__) || defined(__SWITCH__)                 /* no /proc: unknown */
+     (void)out, (void)n;
+     return 0;
+ #else
